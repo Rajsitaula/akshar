@@ -19,6 +19,7 @@ package dev.patrickgold.florisboard.ime.utilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,29 +31,43 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -63,11 +78,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.patrickgold.florisboard.R
 import kotlinx.coroutines.delay
 import org.akshar.linguistics.BikramSambatCalendar
+import org.akshar.linguistics.DevanagariScript
 import org.florisboard.lib.compose.DisposableLifecycleEffect
 import org.florisboard.lib.compose.stringRes
 
@@ -147,6 +165,8 @@ internal fun BsMonthCalendar(
     val previousMonth = yearMonth.previous()
     val nextMonth = yearMonth.next()
     val todayLabel = stringRes(R.string.akshar__calendar__today)
+    var yearsDropdownOpen by remember { mutableStateOf(false) }
+    var todayLabelWidth by remember { mutableIntStateOf(0) }
 
     Column(
         modifier = modifier,
@@ -162,7 +182,10 @@ internal fun BsMonthCalendar(
                 enabled = previousMonth != null,
                 colors = colors,
                 size = if (compact) 32.dp else 40.dp,
-                onClick = { previousMonth?.let(onYearMonthChange) },
+                onClick = {
+                    yearsDropdownOpen = false
+                    previousMonth?.let(onYearMonthChange)
+                },
             )
             Column(
                 modifier = Modifier
@@ -171,14 +194,31 @@ internal fun BsMonthCalendar(
                     .semantics(mergeDescendants = true) { heading() },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    text = BsCalendarText.monthTitleNepali(yearMonth),
-                    color = colors.content,
-                    fontSize = if (compact) 16.sp else 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) {
+                            yearsDropdownOpen = !yearsDropdownOpen
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = BsCalendarText.monthTitleNepali(yearMonth),
+                        color = colors.content,
+                        fontSize = if (compact) 16.sp else 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = colors.content,
+                        modifier = Modifier.size(if(compact) 16.dp else 20.dp),
+                    )
+                }
                 Text(
                     text = "${BsCalendarText.monthTitleEnglish(yearMonth)} · ${BsCalendarText.adSpan(grid)}",
                     color = colors.muted,
@@ -190,9 +230,11 @@ internal fun BsMonthCalendar(
             if (yearMonth != todayMonth) {
                 Box(
                     modifier = Modifier
+                        .onSizeChanged { todayLabelWidth = it.width }
                         .clip(CircleShape)
                         .background(colors.accent)
                         .clickable(role = Role.Button) {
+                            yearsDropdownOpen = false
                             if (onTodayClick != null) onTodayClick() else onYearMonthChange(todayMonth)
                         }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -213,59 +255,88 @@ internal fun BsMonthCalendar(
                 enabled = nextMonth != null,
                 colors = colors,
                 size = if (compact) 32.dp else 40.dp,
-                onClick = { nextMonth?.let(onYearMonthChange) },
+                onClick = {
+                    yearsDropdownOpen = false
+                    nextMonth?.let(onYearMonthChange)
+                },
             )
         }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    for (dayOfWeek in 0..6) {
+                        Text(
+                            text = BsCalendarText.WEEKDAY_SHORT_NEPALI[dayOfWeek],
+                            color = if (BsCalendarDay.isWeekend(dayOfWeek)) colors.weekend else colors.muted,
+                            fontSize = if (compact) 11.sp else 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 2.dp)
+                                .semantics {
+                                    contentDescription = BikramSambatCalendar.WEEKDAY_NAMES_NEPALI[dayOfWeek]
+                                },
+                        )
+                    }
+                }
 
-        Row(modifier = Modifier.fillMaxWidth()) {
-            for (dayOfWeek in 0..6) {
-                Text(
-                    text = BsCalendarText.WEEKDAY_SHORT_NEPALI[dayOfWeek],
-                    color = if (BsCalendarDay.isWeekend(dayOfWeek)) colors.weekend else colors.muted,
-                    fontSize = if (compact) 11.sp else 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(vertical = 2.dp)
-                        .semantics {
-                            contentDescription = BikramSambatCalendar.WEEKDAY_NAMES_NEPALI[dayOfWeek]
-                        },
-                )
-            }
-        }
-
-        for (week in grid.weeks) {
-            // Every cell of a week is as tall as the tallest one (large font sizes wrap the AD date).
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-            ) {
-                for (day in week) {
-                    Box(
+                for (week in grid.weeks) {
+                    // Every cell of a week is as tall as the tallest one (large font sizes wrap the AD date).
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .heightIn(min = cellHeight),
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
                     ) {
-                        if (day != null) {
-                            BsCalendarDayCell(
-                                day = day,
-                                isSelected = day.epochDay == selectedEpochDay,
-                                colors = colors,
-                                todayLabel = todayLabel,
-                                clickLabel = dayClickLabel,
-                                compact = compact,
-                                onClick = { onDayClick(day) },
-                            )
+                        for (day in week) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .heightIn(min = cellHeight),
+                            ) {
+                                if (day != null) {
+                                    BsCalendarDayCell(
+                                        day = day,
+                                        isSelected = day.epochDay == selectedEpochDay,
+                                        colors = colors,
+                                        todayLabel = todayLabel,
+                                        clickLabel = dayClickLabel,
+                                        compact = compact,
+                                        onClick = { onDayClick(day) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
+            if (yearsDropdownOpen) {
+                // Tapping outside the list closes it instead of picking a day.
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .pointerInput(Unit) { detectTapGestures { yearsDropdownOpen = false } },
+                )
+                YearDropdown(
+                    yearMonth, colors, compact,
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .offset {
+                            // Half of the Today button plus its 6.dp spacer, the same shift as the title.
+                            val shift = if (yearMonth != todayMonth) (todayLabelWidth + 6.dp.roundToPx()) / 2 else 0
+                            val up = (if (compact) 12.dp else 20.dp).roundToPx()
+                            IntOffset(-shift, -up)
+                        },
+                ) {
+                    yearsDropdownOpen = false
+                    onYearMonthChange(it)
+                }
+            }
         }
+
     }
 }
 
@@ -360,4 +431,52 @@ private fun MonthArrowButton(
             modifier = Modifier.size(20.dp),
         )
     }
+}
+
+@Composable
+private fun YearDropdown(
+    current: BsYearMonth,
+    colors: BsCalendarColors,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+    onPick: (BsYearMonth) -> Unit,
+) {
+    val firstYear = BsYearMonth.FIRST.year
+    val rowHeight = 40.dp
+    val rowPx = with(LocalDensity.current) { rowHeight.roundToPx() }
+    val scroll = rememberScrollState((current.year - firstYear - 1).coerceAtLeast(0) * rowPx)
+    val shape = RoundedCornerShape(12.dp)
+
+    Column(
+        modifier = modifier
+            .height(if (compact) 192.dp else 272.dp)
+            .shadow(4.dp, shape)
+            .background(colors.controlBackground, shape)
+            .nestedScroll(KeepScrollInside)
+            .verticalScroll(scroll),
+    ) {
+        for (year in firstYear..BsYearMonth.LAST.year) {
+            val isCurrent = year == current.year
+            Box(
+                modifier = Modifier
+                    .height(rowHeight)
+                    .clickable(role = Role.Button) { onPick(current.copy(year = year)) }
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = DevanagariScript.toNepaliDigits(year.toString()),
+                    color = if (isCurrent) colors.accent else colors.content,
+                    fontSize = if (compact) 14.sp else 18.sp,
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                )
+            }
+        }
+    }
+}
+
+/** Keeps leftover scroll inside the year list, so the screen behind it does not move. */
+private val KeepScrollInside = object : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = available
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
 }
