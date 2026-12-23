@@ -168,7 +168,8 @@ internal fun BsMonthCalendar(
     var todayLabelWidth by remember { mutableIntStateOf(0) }
 
     Column(
-        modifier = modifier,
+        // Taps on blank header space or the subtitle close the year list. Buttons handle their own taps.
+        modifier = modifier.pointerInput(Unit) { detectTapGestures { yearsDropdownOpen = false } },
         verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
     ) {
         Row(
