@@ -88,6 +88,7 @@ DEFAULT_MAVEN_LICENSE_BY_GROUP: List[Tuple[str, str]] = [
     ("com.mikepenz", "Apache-2.0"),
     ("dev.patrickgold", "Apache-2.0"),
     ("com.materialkolor", "MIT"),
+    ("com.microsoft.onnxruntime", "MIT"),
     ("com.squareup.", "Apache-2.0"),
     ("co.touchlab:stately-", "Apache-2.0"),
     ("org.jetbrains.compose.", "Apache-2.0"),
