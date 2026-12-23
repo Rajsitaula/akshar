@@ -83,6 +83,7 @@ import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
 import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
 import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaPlatform
 import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaVoice
+import dev.patrickgold.florisboard.ime.voice.text.VoiceTextProcessing
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.subtypeManager
 import dev.patrickgold.jetpref.datastore.model.collectAsState
@@ -108,6 +109,9 @@ private val MinTouchTarget = 48.dp
 private val MinChipHeight = 52.dp
 
 private val CompactWaveformHeight = 28.dp
+
+/** How much text in front of the cursor the punctuation stage looks at when a dictation starts. */
+private const val COMPOSER_CONTEXT_CHARS = 96
 
 /**
  * The voice typing panel. It replaces the keyboard after a tap on the microphone key and starts
@@ -182,19 +186,31 @@ fun VoiceInputPanel(
         // The field is remembered now and compared again before every commit.
         if (!session.begin(ShrotaVoice.fieldIdentity(editorInstance.activeInfo))) return
         chooserOpen = false
-        val onSegment: (String) -> Unit = { text ->
+        val commit: (String) -> Boolean = { text ->
             commitVoiceSegment(text, session, editorInstance, keyboardManager)
         }
         when (start.engine) {
             VoiceEngine.ON_DEVICE -> {
                 session.system.cancel()
-                session.shrota.startListening(onSegment)
+                // Nepali text goes through the grammar and punctuation stage, which only appends.
+                session.shrota.startDictation(
+                    VoiceDictationWriter(
+                        textBeforeCursor = {
+                            editorInstance.activeContent.textBeforeSelection.takeLast(COMPOSER_CONTEXT_CHARS)
+                        },
+                        newComposer = VoiceTextProcessing::newComposer,
+                        commit = commit,
+                    ),
+                )
             }
             VoiceEngine.SYSTEM -> {
                 session.shrota.cancel()
                 // Without a mode the guaranteed on-device recognizer is the only safe assumption.
                 val mode = start.systemMode ?: SystemRecognizerMode.ON_DEVICE
-                session.system.startListening(start.language, mode, onSegment)
+                // Android's recognizer returns finished text with its own punctuation.
+                session.system.startListening(start.language, mode) { text ->
+                    if (text.isNotBlank()) commit("$text ")
+                }
             }
         }
     }
@@ -491,13 +507,15 @@ fun VoiceInputPanel(
  * - the field is not a password, PIN, OTP or payment field.
  *
  * Live previews never come here: they are drawn in the panel only.
+ *
+ * [text] is written exactly as given, separators included. Returns false when writing was refused.
  */
 private fun commitVoiceSegment(
     text: String,
     session: VoicePanelSession,
     editorInstance: EditorInstance,
     keyboardManager: KeyboardManager,
-) {
+): Boolean {
     val current = editorInstance.activeInfo
     val allowed = VoicePanelModel.canCommit(
         startFieldIdentity = session.startFieldIdentity,
@@ -507,10 +525,10 @@ private fun commitVoiceSegment(
     if (!allowed) {
         // A result can arrive before the panel has reacted to a focus change.
         session.cancel()
-        return
+        return false
     }
-    if (text.isBlank()) return
-    runCatching { editorInstance.commitText("$text ") }
+    if (text.isEmpty()) return true
+    return runCatching { editorInstance.commitText(text) }.isSuccess
 }
 
 private fun readVoiceEnvironment(context: Context): VoiceEnvironment {

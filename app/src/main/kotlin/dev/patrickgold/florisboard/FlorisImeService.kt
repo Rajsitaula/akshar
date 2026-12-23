@@ -55,6 +55,7 @@ import dev.patrickgold.florisboard.ime.lifecycle.LifecycleInputMethodService
 import dev.patrickgold.florisboard.ime.nlp.NlpInlineAutofill
 import dev.patrickgold.florisboard.ime.theme.WallpaperChangeReceiver
 import dev.patrickgold.florisboard.ime.voice.VoiceSessionRegistry
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaVoiceController
 import dev.patrickgold.florisboard.ime.window.ImeRootView
 import dev.patrickgold.florisboard.ime.window.ImeWindowController
 import dev.patrickgold.florisboard.lib.devtools.LogTopic
@@ -375,6 +376,17 @@ class FlorisImeService : LifecycleInputMethodService() {
         VoiceSessionRegistry.releaseActive()
         unregisterReceiver(wallpaperChangeReceiver)
         FlorisImeServiceReference = WeakReference(null)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // The cached speech model is the largest thing the keyboard can give back at once.
+        ShrotaVoiceController.trimMemory()
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        ShrotaVoiceController.trimMemory()
     }
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {

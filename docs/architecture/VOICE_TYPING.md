@@ -190,7 +190,15 @@ works in search fields and does not depend on suggestions or the Smartbar.
   cancelled session is still decoding, and each session has its own feature extractor.
 - The recorder is released only after the thread reading from it has returned.
 - Closing the panel, hiding the keyboard, or switching the keyboard mode disposes the panel, which
-  stops the microphone and unloads the model.
+  stops the microphone at once. The input method service also ends any dictation from
+  `onFinishInputView` and `onWindowHidden`. The loaded model stays cached for 45 s for the next
+  dictation and is freed earlier from `onTrimMemory` and `onLowMemory`.
+- An app that restarts input on the same field (some do after every commit) no longer closes the
+  voice panel; a new or blocked field still ends the dictation.
+- On-device Nepali results are committed through `VoiceDictationWriter` and
+  `VoiceCommitComposer` (see `VOICE_TEXT_PROCESSING.md`): each commit only appends text, the mark
+  that closes a segment is written when the next segment arrives or the dictation ends, and a
+  cancelled dictation leaves what was written untouched.
 
 ## Privacy
 
