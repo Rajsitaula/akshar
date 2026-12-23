@@ -196,6 +196,9 @@ internal object NikitInspiredEnhancements {
         if (candidate.isEmpty()) return candidate
         var w = candidate
 
+        // `गर्यो` -> `गर्‍यो`: the eyelash-ra of a verb stem in `र्` before a `य` ending.
+        if (NepaliOrthography.hasPlainRaYa(w)) w = NepaliOrthography.normalizeEyelashRa(w, lexicon)
+
         if (w.endsWith("उन्छु")) {
             w = w.dropLast(4) + "उँछु"
         }

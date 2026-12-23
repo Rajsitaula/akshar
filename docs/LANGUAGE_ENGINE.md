@@ -279,6 +279,28 @@ Stored strictly in local app-private storage (Android **Room DB** / iOS **SQLite
 - **Suggestion Blocklist:** Long-press any suggestion in the candidate bar to hide/block it permanently from future predictions.
 - **User Control & Portability:** Offline JSON/CSV export & import (user-chosen file via Android Storage Access Framework / iOS Files), one-tap **"Reset Learned Data"**, and a master **"Disable Personalized Learning"** toggle in Settings.
 
+### 4.5 Written-Nepali Rules Shared by Voice Typing, Transliteration and Autocorrect
+
+The rules that turn "nearly right" Devanagari into written Nepali live in `:core:nepali-linguistics` as small, pure Kotlin objects. They were added for the voice text stage (`docs/architecture/VOICE_TEXT_PROCESSING.md`) and are deliberately not speech-specific, so every producer of Devanagari words can use the same engine. None of them contains a table of word pairs: each decision is a rule plus a lexicon lookup, and each of them leaves a word alone when the lexicon gives no single answer.
+
+| Object | What it answers | Who uses it |
+| --- | --- | --- |
+| `DevanagariTextNormalizer` | Is this code-point sequence well formed? Repairs a vowel sign before a virama (`गरि्यौँ`), doubled signs, a sign without a base, stray joiners. No lexicon needed. | Voice text stage; safe for any pasted or generated text. |
+| `NepaliVerbForms` | Is this word a form of a lexicon verb, is it finite, which person, negative, imperative? Covers the paradigm of `docs/skills/nepali-byakaran/references/kriya-vakya.md`: present, simple, habitual and unknown past, future, probable, optative, imperative, their negatives, `नु` + `हुनु`/`पर्नु` compounds, passive and compound verbs. | Sentence boundaries, eyelash-ra, joining rules, and `NepaliMorphologyEngine.isValidInflectedDevanagari` (so autocorrect and suggestions accept `जान्नँ`, `गर्थेँ`, `गरौँ`, `आउनुभएन`). |
+| `NepaliWordForms` | Is this token a headword, a personal word or a regular inflection (`describe`, `isKnown`, `isCoreWord`)? | The gate of every correction: a known word is never changed. |
+| `NepaliOrthography` | Eyelash-ra after a verb stem in `र्` (`गर्यो` to `गर्‍यो`, `गर्नुपर्यो` to `गर्नुपर्‍यो`) and where the lexicon has the eyelash headword (`पुर्‍याउनु`), reph kept in loans (`कार्य`, `सूर्य`, `धैर्य`); plural suffix `हरू`. | Voice text stage, and Romanized candidates through `NikitInspiredEnhancements.canonicalizeOrthography`. |
+| `NepaliConservativeCorrector` | For a token that is not a word: is there exactly one lexicon word one recogniser-style edit away? Same-sound edits first, then near-sound edits on long stems, then the lost vowel sign of a case marker; neighbours may confirm a compound. | Voice text stage. Usable as a strict second opinion for autocorrect. |
+| `NepaliPadayog` | Which words are written joined and which apart (case markers, plural, `नु` + `पर्छ`, `ने` + `छ`, `दै` and `एको` + auxiliary, glued particles). Shares its guards with `NepaliGrammarPostProcessor`. | Voice text stage. |
+| `NepaliGrammarPostProcessor.agreeSpokenClause` | Subject-verb agreement for text that was not typed in Roman letters (`हामी ... जान्छौ` to `जान्छौँ`, `हामी ... जाउँला` to `जाऔँला`). The Roman-keyed disambiguations of `postProcess` stay off. | Voice text stage. |
+| `NepaliSentenceBoundary` | Which mark belongs at a pause: `।`, `?`, `!`, `,` or nothing. | `VoiceCommitComposer`. |
+
+Two existing behaviours changed with this work, both additive:
+
+- `NepaliMorphologyEngine.isValidInflectedDevanagari` now also accepts any form `NepaliVerbForms` can derive from a lexicon infinitive. Before, valid forms such as `जान्नँ`, `गइनँ`, `गर्थेँ`, `जाऔँ`, `पुगेछ` and `गर्नेछैनन्` were treated as unknown.
+- `NikitInspiredEnhancements.canonicalizeOrthography` offers the eyelash spelling for a Romanized candidate that was generated with a reph on a verb stem (`गर्यो`). The bundled lexicon contains both spellings of 83 such words, so lexicon membership alone cannot decide.
+
+A ranked headword is not re-read as a verb form that only the unranked extended list supports: `माला`, `छाला` and `रेडियो` stay nouns although `मानु`, `छानु` and `रेड्नु` are in the extended list.
+
 ---
 
 ## 5. Cross-Platform Kotlin Multiplatform API (`:core:nepali-linguistics`)

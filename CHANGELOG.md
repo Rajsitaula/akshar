@@ -23,6 +23,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Nepali Calendar
 - **Year picker on the Nepali calendar (`BsMonthCalendar`, PR #94):** Tapping the month title in the keyboard date tool or the in-app calendar now opens a scrollable list of Bikram Sambat years (1970 to 2100), so you can jump straight to a distant year while keeping the same month. The list opens near the current year, works with TalkBack (expand, collapse, selected year), and closes when you tap outside it.
 
+### Voice Text Processing (Written Nepali From Dictation)
+- **Offline text stage for dictated Nepali (`ime/voice/text/`, `core/nepali-linguistics`):** Recogniser output is now turned into written Nepali by rules and the bundled lexicon, with no model and no network: Unicode sequence repair (`गरि्यौँ` to `गर्‍यौँ`), eyelash-ra after verb stems (`पर्यो` to `पर्‍यो`) with reph kept in loans (`कार्य`, `सूर्य`), the plural suffix `हरू`, joining and splitting by the grammar reference (`घर मा` to `घरमा`, `जानु पर्छ` to `जानुपर्छ`, `गर्दैछ` to `गर्दै छ`), subject-verb agreement (`हामी ... जान्छौ` to `जान्छौँ`), and a conservative corrector that changes a non-word only when exactly one lexicon word is one recogniser-style edit away. Words the lexicon or the user's personal dictionary knows are left alone; English and digits pass through.
+- **Punctuation restoration (`NepaliSentenceBoundary`):** `।`, `?`, `!` and `,` are placed at pauses only when the grammar supports them (a finite verb for `।`, a question signal for `?`, an interjection for `!`, a short list of conjunction, answer-word and address frames for `,`). A pause alone never produces a mark. Quotation marks are not produced.
+- **Live commit model (`VoiceCommitComposer`):** Text is appended segment by segment and never rewritten; the mark that closes a segment is committed with the next segment or at the end of dictation. Not yet wired into the voice panel by this change.
+- **Shared engine improvements:** `NepaliMorphologyEngine.isValidInflectedDevanagari` now accepts the full verb paradigm through the new `NepaliVerbForms` (`जान्नँ`, `गर्थेँ`, `गरौँ`, `आउनुभएन`), and Romanized candidates get the eyelash-ra through `NikitInspiredEnhancements.canonicalizeOrthography`.
+- **Measured on a Raspberry Pi 5, not on Android:** see `docs/architecture/VOICE_TEXT_PROCESSING.md` for punctuation precision and recall, the harmful-edit rate on correct text, time per segment, and the cases the stage cannot fix.
+
 ---
 
 ## [0.8.0-alpha.1] - 2026-12-22
