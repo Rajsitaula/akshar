@@ -49,7 +49,7 @@ The Romanized key shows `।` and inserts it. It inserts `.` instead:
 
 Two follow-ups apply only while the cursor is still where the key left it:
 
-- **Second tap:** a quick second tap (double tap timeout) swaps the mark just inserted, `।` to `.` or `.` to `।`, once.
+- **Second tap:** a quick second tap (double tap timeout) swaps the mark just inserted, `।` to `.` or `.` to `।`, once. Further taps directly after a period type more periods, so three or more quick taps give an ellipsis (`...`).
 - **Repair:** an ordinary Latin word gets `।`, because a loanword can end a Nepali sentence. If a letter or digit is typed directly after it, with no space, the `।` becomes `.` (`example.com`). The same applies between Devanagari digits (`३.५`).
 
 Limits: a word that auto-commits to Devanagari before the `।` (for example `site`) is not turned back into Latin; use a URL field or the long press. The repair does nothing when the auto-space-after-punctuation setting has already added a space, or on editors that expose no text before the cursor. In number fields switched to the letter keyboard the key shows `।` and types `.`. Physical keyboards are unchanged: in Romanized Nepali `.` types `.`.
