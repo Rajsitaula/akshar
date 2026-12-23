@@ -35,10 +35,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -67,7 +67,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -216,7 +215,7 @@ internal fun BsMonthCalendar(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = null,
                         tint = colors.content,
-                        modifier = Modifier.size(if(compact) 16.dp else 20.dp),
+                        modifier = Modifier.size(if (compact) 16.dp else 20.dp),
                     )
                 }
                 Text(
@@ -442,24 +441,27 @@ private fun YearDropdown(
     onPick: (BsYearMonth) -> Unit,
 ) {
     val firstYear = BsYearMonth.FIRST.year
-    val rowHeight = 40.dp
-    val rowPx = with(LocalDensity.current) { rowHeight.roundToPx() }
-    val scroll = rememberScrollState((current.year - firstYear - 1).coerceAtLeast(0) * rowPx)
+    val listState = rememberLazyListState((current.year - firstYear - 1).coerceAtLeast(0))
+    val rowHeight = if (compact) 40.dp else 48.dp
     val shape = RoundedCornerShape(12.dp)
+    val columnHeight = if (compact) 192.dp else 272.dp
 
-    Column(
+    LazyColumn(
+        state = listState,
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .height(if (compact) 192.dp else 272.dp)
+            .height(columnHeight)
             .shadow(4.dp, shape)
             .background(colors.controlBackground, shape)
             .nestedScroll(KeepScrollInside)
-            .verticalScroll(scroll),
     ) {
-        for (year in firstYear..BsYearMonth.LAST.year) {
+
+        items(BsYearMonth.LAST.year - firstYear + 1) { index ->
+            val year = firstYear + index
             val isCurrent = year == current.year
             Box(
                 modifier = Modifier
-                    .height(rowHeight)
+                    .heightIn(min = rowHeight)
                     .clickable(role = Role.Button) { onPick(current.copy(year = year)) }
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.Center,
