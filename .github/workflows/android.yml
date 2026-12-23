@@ -154,6 +154,16 @@ jobs:
           python3 benchmarks/tools/check_leakage.py
           python3 -B -m unittest discover -v -s benchmarks/tools -p 'test_*.py'
 
+      - name: Verify voice benchmark scorer, smoke fixtures & regression check
+        run: |
+          python3 -B -m unittest discover -v -s benchmarks/voice/tools -p 'test_*.py'
+          python3 -B benchmarks/voice/tools/voice_score.py score benchmarks/voice/smoke/fixtures.hyp.jsonl \
+            --run-info benchmarks/voice/smoke/run_info.json \
+            --lexicon benchmarks/voice/smoke/lexicon.txt \
+            --json-out "$RUNNER_TEMP/voice-smoke.json" --markdown-out "$RUNNER_TEMP/voice-smoke.md"
+          python3 -B benchmarks/voice/tools/voice_regression.py check "$RUNNER_TEMP/voice-smoke.json" \
+            --baseline benchmarks/voice/baselines/smoke.json
+
       - name: Verify Akshar Wiki generation, 14 quality checks & unit tests
         run: |
           python3 -B -m unittest -v scripts/wiki/test_wiki.py
