@@ -974,7 +974,8 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             commitCharacterWithAutoCommit(text)
             return
         }
-        val textBefore = editorInstance.activeContent.getTextBeforeCursor(FULL_STOP_CONTEXT_LENGTH)
+        // getTextBeforeCursor is a member extension of the editor instance, hence the run block.
+        val textBefore = editorInstance.run { activeContent.getTextBeforeCursor(FULL_STOP_CONTEXT_LENGTH) }
             .ifEmpty { editorInstance.effectiveContentForNlp().composingText }
         val cursor = editorInstance.activeContent.selection.end
         if (text != NepaliFullStopSession.DANDA) {

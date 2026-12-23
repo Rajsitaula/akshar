@@ -58,7 +58,10 @@ class NepaliFullStopSession {
         val previous = lastStep
         if (previous != null && !previous.isSwap && isConsecutiveTap && cursor == lastCursor) {
             val tail = if (textBefore.endsWith(" ")) " " else ""
-            if (textBefore.endsWith(previous.insert + tail)) {
+            val marked = previous.insert + tail
+            // The second and later periods of an ellipsis are not swapped back to a danda.
+            val inPeriodRun = previous.insert == PERIOD && textBefore.dropLast(marked.length).endsWith(PERIOD)
+            if (textBefore.endsWith(marked) && !inPeriodRun) {
                 val other = if (previous.insert == DANDA) PERIOD else DANDA
                 return Step(previous.insert.length + tail.length, other, isSwap = true)
             }
@@ -98,13 +101,14 @@ class NepaliFullStopSession {
 
         /**
          * Returns `true` when the key must insert a literal period: a technical field, directly
-         * after an ASCII digit, or at the end of a token that is visibly an address, host name
-         * or identifier. An ordinary Latin word (a loanword ending a sentence) is not one.
+         * after an ASCII digit or another period, or at the end of a token that is visibly an
+         * address, host name or identifier. An ordinary Latin word (a loanword ending a sentence) is not one.
          */
         fun isLiteralPeriod(textBefore: CharSequence, isProseField: Boolean): Boolean {
             if (!isProseField) return true
             val last = textBefore.lastOrNull() ?: return false
-            if (last in '0'..'9') return true
+            // A period directly before the cursor continues a run of periods (an ellipsis).
+            if (last in '0'..'9' || last == '.') return true
             val token = textBefore.takeLastWhile(AksharInputPolicy::isRomanizedTokenChar)
             return token.indexOf('@') > 0 ||
                 token.contains("://") ||

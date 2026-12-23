@@ -119,7 +119,10 @@ class NepaliFullStopSessionTest {
     fun `a quick second tap swaps the inserted mark once`() {
         val editor = FakeEditor("घर").fullStop()
         assertEquals("घर.", editor.fullStop(isConsecutiveTap = true).text.toString())
-        assertEquals("घर.।", editor.fullStop(isConsecutiveTap = true).text.toString())
+        // Further quick taps continue the run of periods (an ellipsis), never ".।".
+        assertEquals("घर..", editor.fullStop(isConsecutiveTap = true).text.toString())
+        assertEquals("घर...", editor.fullStop(isConsecutiveTap = true).text.toString())
+        assertEquals("घर...", FakeEditor("घर..").fullStop().text.toString())
         assertEquals("25।", FakeEditor("25").fullStop().fullStop(isConsecutiveTap = true).text.toString())
         // Slow second tap types a second mark.
         assertEquals("घर।।", FakeEditor("घर").fullStop().fullStop().text.toString())
