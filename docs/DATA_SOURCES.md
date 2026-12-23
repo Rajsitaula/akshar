@@ -46,6 +46,7 @@ Akshar is committed to being **100% open-source, F-Droid reproducible-build elig
 | **Translation Model** | **OPUS-MT (`en-ne` / `mul-ne`)** | Helsinki-NLP (University of Helsinki) | **CC BY 4.0** | Redist: Yes · Mod: Yes · Attr: Required · Commercial use: Allowed | **Compatible for Optional Downloadable Pack** (with attribution) | **Verified** (Helsinki-NLP model cards) |
 | **Translation Model** | **Meta NLLB-200** | Meta Platforms, Inc. | **CC BY-NC 4.0** *(weights)* | **Non-Commercial restriction** forbids commercial redistribution & violates OSD / F-Droid FOSS criteria | **STRICTLY EXCLUDED** | **Verified Incompatible (Permanently Excluded)** |
 | **Calendar Data** | **Bikram Sambat Lookup Tables (BS 1970–2100 / AD 1913–2044)** | Nepal Panchanga Nirnayak Bikash Samiti (official calendar facts) / Open-source MIT & Apache-2.0 reference tables | **Apache-2.0 / MIT** *(code & verified data tables)* | Redist: Yes · Mod: Yes · Attr: Retain upstream table notice where referenced | **Fully Compatible** (Core Offline & Full) | **Verified for historical years; annual Panchanga check required** |
+| **Holiday Data** | **Nepal Public & Government Holidays (BS 2080–2083)** | Government of Nepal, Ministry of Home Affairs (Nepal Rajpatra, Part 5 notices) | **Public government records** *(factual data; no copyright claimed)* | Redist: Yes · Mod: Yes · Attr: Cite Nepal Rajpatra / MoHA source per entry | **Fully Compatible** (`data/holidays/`, offline JSON, not bundled in APK) | **Verified** (160 dated entries, 0 weekday mismatches; Rajpatra reference per year) |
 | **English Lexicon** | **SCOWL `en_US` Wordlist (Size 60, 58,000 words)** *(Replaced unattributed upstream `dict/data.json`)* | Kevin Atkinson & SCOWL Contributors (via LibreOffice) | **Permissive (MIT / BSD-style SCOWL)** | Redist: Yes · Mod: Yes · Attr: Required (`README_en_US.txt` bundled) | **Bundled & Active** (`app/src/main/assets/ime/dict/en_US/` + regenerated `data.json` + `PROVENANCE.json` + AboutLibraries entry) | **Verified & Active (`v1`)** |
 
 ---
@@ -118,6 +119,17 @@ On-device Nepali ↔ English translation is an **optional, user-downloaded pack*
 - **Boundary & Annual Maintenance Process:**
   1. Dates outside **BS 1970–2100 / AD 1913–2044** degrade gracefully with an explicit range notice instead of silently returning inaccurate dates.
   2. **Annual Verification Checklist (Every Chaitra / March):** Before Nepali New Year (Baisakh 1), maintainers verify the upcoming 2 years of month lengths (and Tithi/festival metadata if enabled) against the newly published official Nepal Panchanga Nirnayak Samiti calendar and record the verification date + PR reference in the table header.
+
+### 3.6 Nepal Public Holiday Data (BS 2080–2083)
+
+- **Location:** `data/holidays/` - `holidays_2080.json` … `holidays_2083.json` (one per BS year) and `README.md` (schema, `type` values, verification notes).
+- **Source:** Nepal Rajpatra (नेपाल राजपत्र), Part 5 notices published by the **Ministry of Home Affairs** (`moha.gov.np`). Each year carries its Rajpatra reference (खण्ड, संख्या, मिति) plus the official `page_url` / `pdf_url`; every holiday entry carries its own `source`.
+  - BS 2080 - खण्ड ७२, संख्या ६५, मिति २०७९/१२/०२
+  - BS 2081 - खण्ड ७३, संख्या ५४, मिति २०८०/१०/२९
+  - BS 2082 - खण्ड ७४, संख्या ५९, मिति २०८१/११/१५
+  - BS 2083 - खण्ड ७५, संख्या ६७, मिति २०८२/११/१८
+- **License Basis:** Government gazette facts (public records); no third-party calendar or copyrighted compilation is used. Attribution to the Nepal Rajpatra / MoHA is retained in the data itself.
+- **Verification:** 160 dated entries converted from BS to AD with `nepali_datetime` and compared against the gazette-printed weekday - **0 mismatches**; Saturday lists cross-checked for all 48 months; transcription checked three ways (OCR with tesseract-nep, visual transcription, calendar arithmetic). Canceled holidays follow the `cancelled` / `cancellations` format (e.g. जनयुद्ध दिवस, फागुन १, २०८०). Gazette PDFs are **not** stored in this repository (per issue #76); only the JSON and its official links are.
 
 ---
 

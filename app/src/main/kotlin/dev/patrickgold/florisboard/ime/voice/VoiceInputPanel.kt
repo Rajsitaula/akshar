@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,16 +56,21 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.patrickgold.florisboard.BuildConfig
 import dev.patrickgold.florisboard.FlorisImeService
+import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.ImeUiMode
-import dev.patrickgold.florisboard.ime.editor.InputAttributes
 import dev.patrickgold.florisboard.ime.keyboard.FlorisImeSizing
 import dev.patrickgold.florisboard.ime.keyboard.KeyboardManager
 import dev.patrickgold.florisboard.ime.media.KeyboardLikeButton
 import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
 import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaPlatform
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaVoice
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaVoiceController
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.subtypeManager
+import dev.patrickgold.jetpref.datastore.model.collectAsState
+import kotlinx.coroutines.launch
 import org.florisboard.lib.compose.florisVerticalScroll
 import org.florisboard.lib.snygg.ui.SnyggBox
 import org.florisboard.lib.snygg.ui.SnyggButton
@@ -77,6 +84,10 @@ import org.florisboard.lib.snygg.ui.SnyggText
 private const val PRIVACY_DISCLOSURE =
     "Microphone is only used while you tap Speak. Audio is processed by your device's speech service - never recorded in the background."
 
+private const val ON_DEVICE_DISCLOSURE =
+    "आवाज यही फोनमै चिनिन्छ। अडियो कतै पठाइँदैन र सुरक्षित गरिँदैन। " +
+        "Recognized on this device. Audio is never uploaded or saved."
+
 @Composable
 fun VoiceInputPanel(
     modifier: Modifier = Modifier,
@@ -86,8 +97,17 @@ fun VoiceInputPanel(
     val editorInstance by context.editorInstance()
     val subtypeManager by context.subtypeManager()
 
+    val prefs by FlorisPreferenceStore
+    val scope = rememberCoroutineScope()
+
     val controller = remember(context) { VoiceInputController(context) }
     val voiceState by controller.state.collectAsState()
+
+    // On-device Shrota recognition (Full Edition only). Nothing is loaded until the user taps Speak.
+    val shrotaSupported = ShrotaPlatform.isSupported && !BuildConfig.IS_OFFLINE_EDITION
+    val shrotaController = remember(context) { ShrotaVoiceController(context, ShrotaPlatform) }
+    val shrotaState by shrotaController.state.collectAsState()
+    val nepaliProvider by prefs.voice.nepaliProvider.collectAsState()
     val activeInfo by editorInstance.activeInfoFlow.collectAsState()
     val activeSubtype by subtypeManager.activeSubtypeFlow.collectAsState()
     val permissionFlowResult by VoicePermissionActivity.permissionGrantedFlow.collectAsState()
@@ -101,27 +121,37 @@ fun VoiceInputPanel(
         mutableStateOf(defaultLang)
     }
 
+    // Password, PIN, OTP, and payment fields never get voice input.
     val isPasswordField = remember(activeInfo) {
-        when (activeInfo.inputAttributes.variation) {
-            InputAttributes.Variation.PASSWORD,
-            InputAttributes.Variation.VISIBLE_PASSWORD,
-            InputAttributes.Variation.WEB_PASSWORD,
-            -> true
-            else -> false
-        }
+        ShrotaVoice.isBlockedField(activeInfo, keyboardManager.activeState.keyVariation)
+    }
+    val fieldKey = remember(activeInfo) { ShrotaVoice.fieldIdentity(activeInfo) }
+    val useShrota = shrotaSupported &&
+        selectedLanguage == VoiceLanguage.NEPALI &&
+        nepaliProvider == VoiceProvider.SHROTA_OFFLINE
+
+    fun cancelAll() {
+        controller.cancel()
+        shrotaController.cancel()
     }
 
-    // Immediately stop any active recording if focus moves into a password or PIN field.
-    LaunchedEffect(isPasswordField) {
-        if (isPasswordField) {
-            controller.cancel()
-        }
+    fun closePanel() {
+        controller.destroy()
+        shrotaController.destroy()
+        keyboardManager.activeState.imeUiMode = ImeUiMode.TEXT
     }
 
-    // Always release the SpeechRecognizer when the voice panel leaves composition.
-    DisposableEffect(controller) {
+    // Stop recording at once if focus moves to another field or into a sensitive field, so
+    // nothing spoken for one field can ever be committed into a different one.
+    LaunchedEffect(isPasswordField, fieldKey) {
+        cancelAll()
+    }
+
+    // Always release the recognizer, the microphone, and the model when the panel closes.
+    DisposableEffect(controller, shrotaController) {
         onDispose {
             controller.destroy()
+            shrotaController.destroy()
         }
     }
 
@@ -133,10 +163,7 @@ fun VoiceInputPanel(
             .height(FlorisImeSizing.imeUiHeight()),
     ) {
         VoiceHeaderRow(
-            onBack = {
-                controller.destroy()
-                keyboardManager.activeState.imeUiMode = ImeUiMode.TEXT
-            },
+            onBack = { closePanel() },
             keyboardManager = keyboardManager,
         )
 
@@ -151,10 +178,7 @@ fun VoiceInputPanel(
         ) {
             if (isPasswordField) {
                 PasswordBlockedView(
-                    onBackToKeyboard = {
-                        controller.destroy()
-                        keyboardManager.activeState.imeUiMode = ImeUiMode.TEXT
-                    },
+                    onBackToKeyboard = { closePanel() },
                 )
             } else if (BuildConfig.IS_OFFLINE_EDITION) {
                 OfflineEditionVoiceView(
@@ -167,11 +191,23 @@ fun VoiceInputPanel(
                     selectedLanguage = selectedLanguage,
                     onSelectLanguage = { language ->
                         if (selectedLanguage != language) {
-                            controller.cancel()
+                            cancelAll()
                             selectedLanguage = language
                         }
                     },
                 )
+
+                if (shrotaSupported && selectedLanguage == VoiceLanguage.NEPALI) {
+                    ProviderSwitcherRow(
+                        selectedProvider = nepaliProvider,
+                        onSelectProvider = { provider ->
+                            if (nepaliProvider != provider) {
+                                cancelAll()
+                                scope.launch { prefs.voice.nepaliProvider.set(provider) }
+                            }
+                        },
+                    )
+                }
 
                 if (!hasMicPermission) {
                     PermissionRequiredView(
@@ -184,6 +220,37 @@ fun VoiceInputPanel(
                             }
                         },
                         onSwitchToSystemVoice = {
+                            FlorisImeService.switchToVoiceInputMethod()
+                        },
+                    )
+                } else if (useShrota) {
+                    ActiveVoiceCaptureView(
+                        selectedLanguage = selectedLanguage,
+                        voiceState = shrotaState,
+                        onDevice = true,
+                        onStartListening = {
+                            val startField = ShrotaVoice.fieldIdentity(editorInstance.activeInfo)
+                            shrotaController.startListening { text ->
+                                // Runs on the main thread, only for the still-active session. The
+                                // field is checked again here because a result can arrive before
+                                // the panel has reacted to a focus change.
+                                val current = editorInstance.activeInfo
+                                val sameField = ShrotaVoice.fieldIdentity(current) == startField
+                                val blocked = ShrotaVoice.isBlockedField(
+                                    current,
+                                    keyboardManager.activeState.keyVariation,
+                                )
+                                if (sameField && !blocked) {
+                                    runCatching { editorInstance.commitText("$text ") }
+                                } else {
+                                    shrotaController.cancel()
+                                }
+                            }
+                        },
+                        onStopListening = { shrotaController.stopListening() },
+                        onCancel = { shrotaController.cancel() },
+                        onSwitchToSystemVoice = {
+                            shrotaController.cancel()
                             FlorisImeService.switchToVoiceInputMethod()
                         },
                     )
@@ -201,6 +268,7 @@ fun VoiceInputPanel(
                         ActiveVoiceCaptureView(
                             selectedLanguage = selectedLanguage,
                             voiceState = voiceState,
+                            onDevice = false,
                             onStartListening = {
                                 controller.startListening(selectedLanguage) { text ->
                                     runCatching {
@@ -286,6 +354,37 @@ private fun LanguageSwitcherRow(
                 text = language.label,
             )
         }
+    }
+}
+
+@Composable
+private fun ProviderSwitcherRow(
+    selectedProvider: VoiceProvider,
+    onSelectProvider: (VoiceProvider) -> Unit,
+) {
+    SnyggRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SnyggChip(
+            elementName = FlorisImeUi.ClipboardFilterChip.elementName,
+            attributes = mapOf(
+                "state" to if (selectedProvider == VoiceProvider.SHROTA_OFFLINE) "active" else "inactive",
+            ),
+            onClick = { onSelectProvider(VoiceProvider.SHROTA_OFFLINE) },
+            imageVector = Icons.Default.PhoneAndroid,
+            text = "अफलाइन / On-device",
+        )
+        SnyggChip(
+            elementName = FlorisImeUi.ClipboardFilterChip.elementName,
+            attributes = mapOf(
+                "state" to if (selectedProvider == VoiceProvider.SYSTEM) "active" else "inactive",
+            ),
+            onClick = { onSelectProvider(VoiceProvider.SYSTEM) },
+            imageVector = Icons.Default.KeyboardVoice,
+            text = "System voice",
+        )
     }
 }
 
@@ -443,12 +542,16 @@ private fun RecognitionUnavailableView(
 private fun ActiveVoiceCaptureView(
     selectedLanguage: VoiceLanguage,
     voiceState: VoiceState,
+    onDevice: Boolean,
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
     onCancel: () -> Unit,
     onSwitchToSystemVoice: () -> Unit,
 ) {
-    val isListening = voiceState is VoiceState.Listening || voiceState is VoiceState.Partial
+    val isListening = voiceState is VoiceState.Preparing ||
+        voiceState is VoiceState.Listening ||
+        voiceState is VoiceState.Partial ||
+        voiceState is VoiceState.Finishing
 
     SnyggBox(
         elementName = FlorisImeUi.ClipboardItem.elementName,
@@ -472,10 +575,16 @@ private fun ActiveVoiceCaptureView(
                         },
                     )
                 }
+                VoiceState.Preparing -> {
+                    SnyggText(text = "मोडल तयार हुँदैछ... (Preparing voice model...)")
+                }
+                VoiceState.Finishing -> {
+                    SnyggText(text = "प्रशोधन हुँदैछ... (Processing...)")
+                }
                 VoiceState.Listening -> {
                     SnyggText(
                         text = if (selectedLanguage == VoiceLanguage.NEPALI) {
-                            "सुन्दैछ... अब बोल्नुहोस् (Listening in ne-NP...)"
+                            "सुन्दै छु... बोल्नुहोस् (Listening in ne-NP...)"
                         } else {
                             "Listening in en-US... Speak now"
                         },
@@ -483,7 +592,11 @@ private fun ActiveVoiceCaptureView(
                 }
                 is VoiceState.Partial -> {
                     SnyggText(
-                        text = "Listening (${selectedLanguage.localeTag}): ${voiceState.text}",
+                        text = if (onDevice) {
+                            voiceState.text
+                        } else {
+                            "Listening (${selectedLanguage.localeTag}): ${voiceState.text}"
+                        },
                     )
                 }
                 is VoiceState.Error -> {
@@ -507,14 +620,14 @@ private fun ActiveVoiceCaptureView(
                     contentDescription = "Stop listening",
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                SnyggText(text = "Stop / समाप्त")
+                SnyggText(text = "रोक्नुहोस् / Stop")
             }
             SnyggChip(
                 elementName = FlorisImeUi.ClipboardFilterChip.elementName,
                 attributes = mapOf("state" to "inactive"),
                 onClick = onCancel,
                 imageVector = Icons.Default.Close,
-                text = "Cancel",
+                text = "रद्द गर्नुहोस् / Cancel",
             )
         }
     } else {
@@ -553,7 +666,7 @@ private fun ActiveVoiceCaptureView(
 
     SnyggText(
         elementName = FlorisImeUi.ClipboardItemDescription.elementName,
-        text = PRIVACY_DISCLOSURE,
+        text = if (onDevice) "$ON_DEVICE_DISCLOSURE ${ShrotaVoice.ATTRIBUTION}" else PRIVACY_DISCLOSURE,
     )
 }
 

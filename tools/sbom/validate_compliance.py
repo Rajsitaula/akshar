@@ -327,8 +327,27 @@ def match_any_glob(rel_posix: str, globs: Sequence[str]) -> bool:
     return False
 
 
+# Shrota voice model files bundled unmodified in the Full Edition (assets/voice/shrota/).
+SHROTA_MODEL_SHA256: Dict[str, str] = {
+    "model.int8.onnx": "5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201",
+    "tokenizer.json": "7315937d74e8b56b093c341907a2280f6088a7028d364d28365430b6e58b15de",
+    "cmvn.json": "3f012f6f932cdd9c3c4a259e239ae7002c4584d0352e7924656d4454c572e04c",
+    "boundary-rules.v1.json": "b7b3fb417eb064d38f1cdb62b755d9f547faace429a67a5ad18a1ee9c38abd7e",
+    "LICENSE-MODELS.md": "6d3224bf3120abf782dffa789b7f6e36acf7776cddb991d73af520aeeb54edab",
+}
+
+
 def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
     errors: List[str] = []
+
+    # The model license only allows shipping the unmodified upstream files, so pin every byte.
+    shrota_dir = repo_root / "app" / "src" / "full" / "assets" / "voice" / "shrota"
+    for fname, expected in SHROTA_MODEL_SHA256.items():
+        fpath = shrota_dir / fname
+        if not fpath.is_file():
+            errors.append(f"Missing bundled Shrota voice asset: app/src/full/assets/voice/shrota/{fname}")
+        elif sha256_file(fpath) != expected:
+            errors.append(f"Bundled Shrota voice asset {fname} does not match the pinned upstream SHA-256")
 
     prov_path = repo_root / "docs" / "ASSET_PROVENANCE.json"
     if not prov_path.is_file():
@@ -564,6 +583,21 @@ def validate_apk_packaging(
         for so in so_files:
             if "icu" in so.lower() or "han" in so.lower():
                 errors.append(f"{edition} APK contains unexpected native library: {so}")
+        # On-device voice typing (ONNX Runtime + Shrota assets) is a Full Edition feature only.
+        if edition == "offline":
+            for so in so_files:
+                if "onnxruntime" in so.lower():
+                    errors.append(f"offline APK must not contain an inference runtime: {so}")
+            voice_assets = sorted(n for n in names if n.startswith("assets/voice/"))
+            if voice_assets:
+                errors.append(f"offline APK must not contain voice assets: {voice_assets[:5]}")
+        else:
+            for fname, expected in SHROTA_MODEL_SHA256.items():
+                entry = f"assets/voice/shrota/{fname}"
+                if entry not in names:
+                    errors.append(f"{edition} APK missing bundled Shrota voice asset: {entry}")
+                elif sha256_bytes(zf.read(entry)) != expected:
+                    errors.append(f"{edition} APK {entry} does not match the pinned upstream SHA-256")
 
         # Cross-check built APK contents against SBOM when provided
         if sbom is not None:
