@@ -44,9 +44,18 @@ def view_wer(stage: dict, name: str) -> str:
 
 
 def view_sections(stages: dict) -> List[str]:
+    def applicable(name: str) -> dict:
+        return {n: s["views"][name] for n, s in stages.items()
+                if not isinstance(s["views"][name], str)}
+
+    def rescues(views: dict) -> List[str]:
+        rows = [(n, r["reference"], r["hypothesis"], r["matches"], r["word_errors_removed"])
+                for n, v in views.items() for r in v["by_variant"]]
+        return table(("Stage", "Reference", "Hypothesis", "Matches", "Errors removed"), rows) \
+            if rows else []
+
     out: List[str] = []
-    variants = {n: s["views"]["normalized+variants"] for n, s in stages.items()
-                if not isinstance(s["views"]["normalized+variants"], str)}
+    variants = applicable("normalized+variants")
     if variants:
         out += ["## Accepted spelling variants", "",
                 "What `normalized+variants` counted as correct, per utterance variant.", ""]
@@ -54,20 +63,27 @@ def view_sections(stages: dict) -> List[str]:
                      [(n, pct(v["wer"]["wer"]), interval(v["wer"]["ci95"]), pct(v["cer"]["cer"]),
                        v["variant_matches"], v["word_errors_removed"])
                       for n, v in variants.items()])
-        rows = [(n, r["reference"], r["hypothesis"], r["matches"], r["word_errors_removed"])
-                for n, v in variants.items() for r in v["by_variant"]]
-        if rows:
-            out += table(("Stage", "Reference", "Hypothesis", "Matches", "Errors removed"), rows)
-    spoken = {n: s["views"]["normalized+spoken"] for n, s in stages.items()
-              if not isinstance(s["views"]["normalized+spoken"], str)}
+        out += rescues(variants)
+    won = ("Text won", "Spoken won", "Tie (text used)", "No spoken reference")
+    spoken = applicable("normalized+spoken")
     if spoken:
         out += ["## Spoken references", "",
                 "`normalized+spoken` uses the reference (written or read aloud) with fewer word "
                 "errors. It is not a headline view.", ""]
-        out += table(("Stage", "WER", "CER", "Text won", "Spoken won", "Tie (text used)",
-                      "No spoken reference"),
+        out += table(("Stage", "WER", "CER", *won),
                      [(n, pct(v["wer"]["wer"]), pct(v["cer"]["cer"]),
                        *v["reference_used"].values()) for n, v in spoken.items()])
+    combined = applicable("normalized+variants+spoken")
+    if combined:
+        out += ["## Variants and spoken references combined", "",
+                "`normalized+variants+spoken` accepts the utterance's variants against both "
+                "references. It is not a headline view.", ""]
+        out += table(("Stage", "WER", "95% CI", "CER", "Variant matches", "Word errors removed",
+                      *won),
+                     [(n, pct(v["wer"]["wer"]), interval(v["wer"]["ci95"]), pct(v["cer"]["cer"]),
+                       v["variant_matches"], v["word_errors_removed"],
+                       *v["reference_used"].values()) for n, v in combined.items()])
+        out += rescues(combined)
     return out
 
 
@@ -107,11 +123,12 @@ def markdown(report: dict) -> str:
         rows.append((name, stage["utterances"], stage["missing"],
                      pct(strict["wer"]["wer"]), pct(normal["wer"]["wer"]),
                      view_wer(stage, "normalized+variants"), view_wer(stage, "normalized+spoken"),
+                     view_wer(stage, "normalized+variants+spoken"),
                      interval(normal["wer"]["ci95"]), pct(strict["cer"]["cer"]),
                      pct(normal["cer"]["cer"]), interval(normal["cer"]["ci95"]),
                      pct(normal["sentence_exact"]["rate"])))
     out += table(("Stage", "n", "Missing", "WER strict", "WER norm.", "WER norm.+variants",
-                  "WER norm.+spoken", "WER norm. 95% CI",
+                  "WER norm.+spoken", "WER norm.+variants+spoken", "WER norm. 95% CI",
                   "CER strict", "CER norm.", "CER norm. 95% CI", "Exact sentence norm."), rows)
     out += ["CER is computed with all spaces removed.", ""]
 
@@ -298,7 +315,8 @@ def _wer(report: dict, stage: Optional[str]) -> str:
     profiles = block["profiles"]
     parts = [f"{pct(profiles['normalized']['wer']['wer'])} norm."]
     for name, label in (("normalized+variants", "norm.+variants"),
-                        ("normalized+spoken", "norm.+spoken")):
+                        ("normalized+spoken", "norm.+spoken"),
+                        ("normalized+variants+spoken", "norm.+variants+spoken")):
         if not isinstance(block["views"][name], str):
             parts.append(f"{pct(block['views'][name]['wer']['wer'])} {label}")
     parts.append(f"{pct(profiles['strict']['wer']['wer'])} strict")

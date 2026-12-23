@@ -113,6 +113,40 @@ class SpokenViewTests(unittest.TestCase):
         self.assertEqual(stage["code_switching"]["recall"], 0.0)
 
 
+class CombinedViewTests(unittest.TestCase):
+    def stage_for(self, ident: str, hyp: str) -> dict:
+        prompt = join.load_manifest(str(MANIFEST))[ident]
+        joined = join.join_row({"id": ident, "stages": {"raw": hyp}}, prompt)[0]
+        return score_rows([joined])["stages"]["raw"]
+
+    def test_spoken_only_manifest_variant_is_honoured(self) -> None:
+        prompt = join.load_manifest(str(MANIFEST))["rw-000443"]
+        aloud = prompt["spoken"]
+        self.assertIn("दस", vn.words(aloud))
+        stage = self.stage_for("rw-000443", aloud.replace("दस", "दश"))
+        combined = stage["views"][vs.COMBINED_VIEW]
+        self.assertEqual(combined["wer"]["errors"], 0)
+        self.assertEqual(combined["reference_used"]["spoken"], 1)
+        self.assertIn(("दस", "दश"),
+                      [(r["reference"], r["hypothesis"]) for r in combined["by_variant"]])
+        # The older views keep their definitions and still count it.
+        self.assertGreater(stage["views"][vs.SPOKEN_VIEW]["wer"]["errors"], 0)
+        self.assertGreater(stage["views"][vs.VARIANT_VIEW]["wer"]["errors"], 0)
+
+    def test_real_error_is_not_rescued(self) -> None:
+        aloud = join.load_manifest(str(MANIFEST))["rw-000443"]["spoken"]
+        stage = self.stage_for("rw-000443", aloud.replace("दस", "नौ"))
+        combined = stage["views"][vs.COMBINED_VIEW]
+        self.assertGreaterEqual(combined["wer"]["errors"], 1)
+        self.assertEqual(combined["variant_matches"], 0)
+
+    def test_written_wins_a_tie_and_variants_apply_to_it(self) -> None:
+        meta = {"variants": [["ठूलो", "ठुलो"]], "ref_spoken": "ठूलो घर"}
+        combined = one("ठूलो घर", "ठुलो घर", **meta)["views"][vs.COMBINED_VIEW]
+        self.assertEqual((combined["wer"]["errors"], combined["reference_used"]["tie_text_used"]),
+                         (0, 1))
+
+
 class ManifestJoinTests(unittest.TestCase):
     def test_parsing(self) -> None:
         groups, problems, aloud = join.parse_variants(

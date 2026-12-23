@@ -113,9 +113,10 @@ def default_metrics(report: dict, exact: bool = False) -> Dict[str, dict]:
             for unit, name in (("wer", "wer"), ("cer", "cer")):
                 block = f"{base}.profiles.{profile}.{unit}"
                 add(f"{block}.{name}", "lower", f"{block}.ci95")
-        block = f"{base}.views.normalized+variants"
-        add(f"{block}.wer.wer", "lower", f"{block}.wer.ci95")
-        add(f"{block}.cer.cer", "lower", f"{block}.cer.ci95")
+        for view in ("normalized+variants", "normalized+variants+spoken"):
+            block = f"{base}.views.{view}"
+            add(f"{block}.wer.wer", "lower", f"{block}.wer.ci95")
+            add(f"{block}.cer.cer", "lower", f"{block}.cer.ci95")
         add(f"{base}.word_boundaries.word_boundary_accuracy", "higher")
         add(f"{base}.capture.first_word.capture_rate", "higher")
         add(f"{base}.capture.last_word.capture_rate", "higher")

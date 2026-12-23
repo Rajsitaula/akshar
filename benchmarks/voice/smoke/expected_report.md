@@ -1,6 +1,6 @@
 # Voice typing benchmark report
 
-Scorer 1.1.0, normalisation 1.0.0 (fingerprint `d9cc8b224e3b`), bootstrap seed 20261223, 2000 resamples.
+Scorer 1.2.0, normalisation 1.0.0 (fingerprint `d9cc8b224e3b`), bootstrap seed 20261223, 2000 resamples.
 
 | Input file | Utterances | SHA-256 |
 | --- | --- | --- |
@@ -26,14 +26,14 @@ Known limitation: digits and number words are not equated. A correct spoken numb
 
 Headline view for this set: `normalized`. Strict is always shown.
 
-| Stage | n | Missing | WER strict | WER norm. | WER norm.+variants | WER norm.+spoken | WER norm. 95% CI | CER strict | CER norm. | CER norm. 95% CI | Exact sentence norm. |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| upstream | 28 | 0 | 59.43% | 35.85% | n/a | n/a | 24.53% to 47.75% | 19.48% | 13.40% | 7.42% to 21.10% | 32.14% |
-| raw | 28 | 0 | 59.43% | 35.85% | n/a | n/a | 24.53% to 47.75% | 19.48% | 13.40% | 7.42% to 21.10% | 32.14% |
-| boundary | 28 | 0 | 52.83% | 29.25% | n/a | n/a | 19.05% to 40.00% | 19.48% | 13.40% | 7.42% to 21.10% | 35.71% |
-| grammar | 28 | 0 | 46.23% | 19.81% | n/a | n/a | 12.39% to 28.04% | 17.30% | 11.28% | 5.49% to 19.36% | 42.86% |
-| punct | 28 | 0 | 24.53% | 19.81% | n/a | n/a | 12.39% to 28.04% | 12.52% | 11.28% | 5.49% to 19.36% | 42.86% |
-| live | 28 | 0 | 24.53% | 19.81% | n/a | n/a | 12.39% to 28.04% | 12.52% | 11.28% | 5.49% to 19.36% | 42.86% |
+| Stage | n | Missing | WER strict | WER norm. | WER norm.+variants | WER norm.+spoken | WER norm.+variants+spoken | WER norm. 95% CI | CER strict | CER norm. | CER norm. 95% CI | Exact sentence norm. |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| upstream | 28 | 0 | 59.43% | 35.85% | n/a | n/a | n/a | 24.53% to 47.75% | 19.48% | 13.40% | 7.42% to 21.10% | 32.14% |
+| raw | 28 | 0 | 59.43% | 35.85% | n/a | n/a | n/a | 24.53% to 47.75% | 19.48% | 13.40% | 7.42% to 21.10% | 32.14% |
+| boundary | 28 | 0 | 52.83% | 29.25% | n/a | n/a | n/a | 19.05% to 40.00% | 19.48% | 13.40% | 7.42% to 21.10% | 35.71% |
+| grammar | 28 | 0 | 46.23% | 19.81% | n/a | n/a | n/a | 12.39% to 28.04% | 17.30% | 11.28% | 5.49% to 19.36% | 42.86% |
+| punct | 28 | 0 | 24.53% | 19.81% | n/a | n/a | n/a | 12.39% to 28.04% | 12.52% | 11.28% | 5.49% to 19.36% | 42.86% |
+| live | 28 | 0 | 24.53% | 19.81% | n/a | n/a | n/a | 12.39% to 28.04% | 12.52% | 11.28% | 5.49% to 19.36% | 42.86% |
 
 CER is computed with all spaces removed.
 
