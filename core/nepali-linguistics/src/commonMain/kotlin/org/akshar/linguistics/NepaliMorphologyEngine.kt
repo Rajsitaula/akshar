@@ -209,7 +209,10 @@ object NepaliMorphologyEngine {
         val w = DevanagariUnicodeComposer.normalizeDevanagari(word.trim())
         if (w.isEmpty() || !DevanagariUnicodeComposer.containsDevanagari(w)) return false
         if (overlay != null && overlay.isBlocked(w)) return false
-        return decomposeDevanagariInternal(w, lexicon, overlay) != null
+        if (decomposeDevanagariInternal(w, lexicon, overlay) != null) return true
+        // The full verb paradigm (negatives, habitual past, optative, compound verbs, honorific
+        // and obligation forms) is recognised by NepaliVerbForms.
+        return NepaliVerbForms.analyze(w, lexicon) != null
     }
 
     /**
