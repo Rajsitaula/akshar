@@ -9,6 +9,8 @@ All notable changes to **Akshar (अक्षर)** are tracked canonically in [
 <!-- AKSHAR:GENERATED:START id="changelog-recent" -->
 ### [Unreleased]
 
+- **Year Picker Dropdown on the Nepali Calendar (`BsMonthCalendar`, `YearDropdown`):** Tapping the month title in the keyboard date tool or the in-app calendar now opens a scrollable list of Bikram Sambat years, so you can jump straight to a distant year while keeping the same month. Tapping outside the list closes it.
+
 See [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md) for complete details.
 
 ### [0.8.0-alpha.1] - 2026-12-22
