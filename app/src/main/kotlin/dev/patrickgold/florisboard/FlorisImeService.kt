@@ -54,6 +54,7 @@ import dev.patrickgold.florisboard.ime.landscapeinput.LandscapeInputUiMode
 import dev.patrickgold.florisboard.ime.lifecycle.LifecycleInputMethodService
 import dev.patrickgold.florisboard.ime.nlp.NlpInlineAutofill
 import dev.patrickgold.florisboard.ime.theme.WallpaperChangeReceiver
+import dev.patrickgold.florisboard.ime.voice.VoiceSessionRegistry
 import dev.patrickgold.florisboard.ime.window.ImeRootView
 import dev.patrickgold.florisboard.ime.window.ImeWindowController
 import dev.patrickgold.florisboard.lib.devtools.LogTopic
@@ -371,6 +372,7 @@ class FlorisImeService : LifecycleInputMethodService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        VoiceSessionRegistry.releaseActive()
         unregisterReceiver(wallpaperChangeReceiver)
         FlorisImeServiceReference = WeakReference(null)
     }
@@ -388,8 +390,13 @@ class FlorisImeService : LifecycleInputMethodService() {
         super.onStartInputView(info, restarting)
         if (info == null) return
         val editorInfo = FlorisEditorInfo.wrap(info)
+        // Some apps restart input on the same field after every commit. Dictation must survive
+        // that, so a restart keeps the voice panel; the panel itself stops on a blocked field.
+        val keepVoicePanel = restarting && activeState.imeUiMode == ImeUiMode.VOICE
         activeState.batchEdit {
-            if (activeState.imeUiMode != ImeUiMode.CLIPBOARD || prefs.clipboard.historyHideOnNextTextField.get()) {
+            val keepClipboard = activeState.imeUiMode == ImeUiMode.CLIPBOARD &&
+                !prefs.clipboard.historyHideOnNextTextField.get()
+            if (!keepClipboard && !keepVoicePanel) {
                 activeState.imeUiMode = ImeUiMode.TEXT
             }
             activeState.isSelectionMode = editorInfo.initialSelection.isSelectionMode
@@ -427,6 +434,8 @@ class FlorisImeService : LifecycleInputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         flogInfo { "finishing=$finishingInput" }
         super.onFinishInputView(finishingInput)
+        // The field is gone or the keyboard is closing: end any dictation and free the microphone.
+        VoiceSessionRegistry.stopActive()
         editorInstance.handleFinishInputView()
     }
 
@@ -449,6 +458,7 @@ class FlorisImeService : LifecycleInputMethodService() {
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        VoiceSessionRegistry.stopActive()
         if (windowController.onWindowHidden()) {
             flogInfo(LogTopic.IMS_EVENTS)
             activeState.batchEdit {
