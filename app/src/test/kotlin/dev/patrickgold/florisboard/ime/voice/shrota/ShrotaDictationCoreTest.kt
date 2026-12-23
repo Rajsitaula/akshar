@@ -1,0 +1,565 @@
+/*
+ * Copyright (C) 2026 The Akshar Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+
+package dev.patrickgold.florisboard.ime.voice.shrota
+
+import dev.patrickgold.florisboard.ime.voice.VoiceState
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ShrotaDictationCoreTest {
+    private companion object {
+        const val RATE = ShrotaFeatures.SAMPLE_RATE
+        const val VOCAB = 4
+        const val WORD = 3
+        const val MAIN = "fake-main"
+        val CMVN = "{\"mean\": [${List(80) { "0" }.joinToString()}], \"std\": [${List(80) { "1" }.joinToString()}]}"
+    }
+
+    /** Emits one word per decode and records how much audio each decode covered. */
+    private class FakeModel : ShrotaAcousticModel {
+        val decodedFrames = CopyOnWriteArrayList<Int>()
+        val closed = AtomicBoolean(false)
+
+        override fun logProbs(features: FloatArray, frames: Int): ShrotaLogProbs {
+            check(!closed.get()) { "inference on a closed model" }
+            decodedFrames.add(frames)
+            val out = frames / 4
+            val data = FloatArray(out * VOCAB) { -10f }
+            for (t in 0 until out) data[t * VOCAB + if (t == 1) WORD else 0] = -0.1f
+            return ShrotaLogProbs(data, out, VOCAB)
+        }
+
+        override fun close() {
+            closed.set(true)
+        }
+    }
+
+    /** Hands out [pcm] as fast as it is read, then waits for stop like a quiet microphone would. */
+    private class FakeMicrophone(private val pcm: ShortArray, private val endsByItself: Boolean) : ShrotaAudioSource {
+        val stopped = AtomicBoolean(false)
+        val closed = AtomicBoolean(false)
+        val drained = CountDownLatch(1)
+        private val stopSignal = CountDownLatch(1)
+        private var offset = 0
+
+        override fun read(buffer: ShortArray): Int {
+            if (stopped.get()) return 0
+            if (offset >= pcm.size) {
+                drained.countDown()
+                if (!endsByItself) stopSignal.await()
+                return 0
+            }
+            val n = minOf(buffer.size, pcm.size - offset)
+            System.arraycopy(pcm, offset, buffer, 0, n)
+            offset += n
+            return n
+        }
+
+        override fun stop() {
+            stopped.set(true)
+            stopSignal.countDown()
+        }
+
+        override fun close() {
+            closed.set(true)
+        }
+    }
+
+    private class FakeTimers {
+        private val pending = CopyOnWriteArrayList<Pair<Long, () -> Unit>>()
+
+        val schedule: (Long, () -> Unit) -> (() -> Unit) = { delayMs, block ->
+            val entry = delayMs to block
+            pending.add(entry)
+            val cancel: () -> Unit = { pending.remove(entry) }
+            cancel
+        }
+
+        val delays: List<Long> get() = pending.map { it.first }
+
+        fun fireAll() {
+            val due = ArrayList(pending)
+            pending.clear()
+            for ((_, block) in due) block()
+        }
+    }
+
+    private inner class FakeHost : ShrotaDictationHost {
+        val executor = Executors.newSingleThreadExecutor { Thread(it, MAIN) }
+        val models = CopyOnWriteArrayList<FakeModel>()
+        val microphones = CopyOnWriteArrayList<FakeMicrophone>()
+        val loads = AtomicInteger(0)
+
+        @Volatile var loadGate: CountDownLatch? = null
+
+        @Volatile var loadFailure: Throwable? = null
+
+        @Volatile var microphoneFails = false
+
+        @Volatile var audio = ShortArray(0)
+
+        @Volatile var audioEndsByItself = false
+
+        @Volatile var supported = true
+
+        override val isSupported: Boolean get() = supported
+
+        override fun loadEngine(): ShrotaEngine {
+            loads.incrementAndGet()
+            loadGate?.await()
+            loadFailure?.let { throw it }
+            val model = FakeModel()
+            models.add(model)
+            val tokenizer = ShrotaTokenizer(listOf("<blank>", "<unk>", "\u2581", "\u2581शब्द"))
+            return ShrotaEngine(model, CMVN, tokenizer, ShrotaBoundaryRules.NONE, null)
+        }
+
+        override fun openMicrophone(): ShrotaAudioSource {
+            if (microphoneFails) error("microphone is busy")
+            return FakeMicrophone(audio, audioEndsByItself).also { microphones.add(it) }
+        }
+
+        override fun isMainThread(): Boolean = Thread.currentThread().name == MAIN
+
+        override fun postToMain(block: () -> Unit) {
+            executor.execute(block)
+        }
+    }
+
+    private class Recorder : ShrotaDictationListener {
+        val segments = CopyOnWriteArrayList<ShrotaSegment>()
+        val ends = CopyOnWriteArrayList<ShrotaEndReason>()
+        val threads = CopyOnWriteArrayList<String>()
+        val segmentsAfterEnd = AtomicInteger(0)
+
+        override fun onSegment(segment: ShrotaSegment) {
+            if (ends.isNotEmpty()) segmentsAfterEnd.incrementAndGet()
+            segments.add(segment)
+            threads.add(Thread.currentThread().name)
+        }
+
+        override fun onEnd(reason: ShrotaEndReason) {
+            ends.add(reason)
+            threads.add(Thread.currentThread().name)
+        }
+    }
+
+    private val host = FakeHost()
+    private val timers = FakeTimers()
+    private val engines = ShrotaEngineCache(45_000L, timers.schedule, closeAsync = { it.model.close() })
+    private val core = ShrotaDictationCore(host, engines)
+    private var phase = 0
+
+    @AfterTest
+    fun shutDown() {
+        core.cancel()
+        host.executor.shutdown()
+    }
+
+    private fun speech(seconds: Double): ShortArray = ShortArray((seconds * RATE).toInt()) {
+        val envelope = 0.55 + 0.45 * sin(2.0 * PI * 4.0 * phase / RATE)
+        (9000 * envelope * sin(2.0 * PI * 300.0 * phase++ / RATE)).toInt().toShort()
+    }
+
+    private fun silence(seconds: Double) = ShortArray((seconds * RATE).toInt())
+
+    private fun await(what: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (!condition()) {
+            check(System.nanoTime() < deadline) { "timed out waiting for: $what" }
+            Thread.sleep(5)
+        }
+    }
+
+    /** Lets everything already queued on the fake main thread run. */
+    private fun settle() {
+        repeat(3) {
+            val done = CountDownLatch(1)
+            host.executor.execute { done.countDown() }
+            check(done.await(10, TimeUnit.SECONDS))
+            Thread.sleep(30)
+        }
+    }
+
+    @Test
+    fun `words spoken while the model is still loading are not lost`() {
+        val gate = CountDownLatch(1)
+        host.loadGate = gate
+        // The user starts talking at once: no silence before the first word.
+        host.audio = speech(1.5) + silence(1.0)
+        val recorder = Recorder()
+        core.startDictation(recorder)
+
+        await("microphone opened") { host.microphones.size == 1 }
+        assertTrue(host.microphones[0].drained.await(10, TimeUnit.SECONDS), "audio was not read during loading")
+        await("listening state") { core.state.value == VoiceState.Listening }
+        assertEquals(1, host.loads.get())
+        assertTrue(host.models.isEmpty(), "the model must still be loading")
+        assertTrue(recorder.segments.isEmpty())
+
+        gate.countDown()
+        await("first segment") { recorder.segments.size == 1 }
+        assertEquals(ShrotaSegment("शब्द", 0, false), recorder.segments[0])
+        // The decode covered the speech from its very first sample.
+        assertTrue(host.models[0].decodedFrames.max() >= ShrotaFeatures.frameCount((1.5 * RATE).toInt()))
+
+        core.stopListening()
+        await("end") { recorder.ends.isNotEmpty() }
+        assertEquals(listOf(ShrotaEndReason.STOPPED), recorder.ends.toList())
+        assertEquals(VoiceState.Idle, core.state.value)
+    }
+
+    @Test
+    fun `stop pressed during loading still transcribes what was said`() {
+        val gate = CountDownLatch(1)
+        host.loadGate = gate
+        host.audio = speech(1.2)
+        val recorder = Recorder()
+        core.startDictation(recorder)
+        await("microphone opened") { host.microphones.size == 1 }
+        assertTrue(host.microphones[0].drained.await(10, TimeUnit.SECONDS))
+        core.stopListening()
+        await("microphone closed") { host.microphones[0].closed.get() }
+        assertTrue(recorder.ends.isEmpty())
+        gate.countDown()
+        await("end") { recorder.ends.isNotEmpty() }
+        assertEquals(listOf("शब्द"), recorder.segments.map { it.text })
+        assertEquals(listOf(ShrotaEndReason.STOPPED), recorder.ends.toList())
+    }
+
+    @Test
+    fun `the level follows the captured audio and returns to zero`() {
+        assertEquals(0f, core.level.value)
+        val gate = CountDownLatch(1)
+        host.loadGate = gate
+        host.audio = speech(2.0)
+        core.startDictation(Recorder())
+        // The meter moves while the model is still loading: it shows what the microphone hears.
+        await("level rises") { core.level.value > 0.5f }
+        assertTrue(core.level.value <= 1f)
+        gate.countDown()
+        core.stopListening()
+        await("idle") { core.state.value == VoiceState.Idle }
+        settle()
+        assertEquals(0f, core.level.value)
+    }
+
+    @Test
+    fun `the level stays low for silence and is zero after cancel`() {
+        host.audio = silence(1.0)
+        core.startDictation(Recorder())
+        await("microphone read") { host.microphones.size == 1 && host.microphones[0].drained.count == 0L }
+        settle()
+        assertEquals(0f, core.level.value)
+        core.cancel()
+        settle()
+        assertEquals(0f, core.level.value)
+        assertEquals(0f, ShrotaDictationCore.levelOf(ShortArray(800), 800))
+        assertEquals(1f, ShrotaDictationCore.levelOf(ShortArray(800) { 30000 }, 800))
+        // -36 dBFS sits in the middle of the scale.
+        val mid = ShrotaDictationCore.levelOf(ShortArray(800) { 519 }, 800)
+        assertTrue(abs(mid - 0.5f) < 0.02f, "got $mid")
+    }
+
+    @Test
+    fun `segments carry their pause and the end is reported once on the main thread`() {
+        host.audio = silence(0.3) + speech(1.2) + silence(2.0) + speech(1.2) + silence(1.0)
+        host.audioEndsByItself = true
+        val recorder = Recorder()
+        core.startDictation(recorder)
+        await("end") { recorder.ends.isNotEmpty() }
+        settle()
+        assertEquals(listOf("शब्द", "शब्द"), recorder.segments.map { it.text })
+        assertEquals(0, recorder.segments[0].silenceBeforeMs)
+        val pause = recorder.segments[1].silenceBeforeMs
+        assertTrue(abs(pause - 2000) <= 60, "got $pause")
+        assertFalse(recorder.segments[1].forcedSplit)
+        assertEquals(listOf(ShrotaEndReason.STOPPED), recorder.ends.toList())
+        assertTrue(recorder.threads.all { it == MAIN }, "callbacks ran on ${recorder.threads}")
+        assertEquals(0, recorder.segmentsAfterEnd.get())
+        assertEquals(VoiceState.Idle, core.state.value)
+    }
+
+    @Test
+    fun `startListening still delivers the text of every segment`() {
+        host.audio = speech(1.2) + silence(1.0) + speech(1.2) + silence(1.0)
+        host.audioEndsByItself = true
+        val texts = CopyOnWriteArrayList<String>()
+        core.startListening { texts.add(it) }
+        await("idle after two segments") { texts.size == 2 && core.state.value == VoiceState.Idle }
+        assertEquals(listOf("शब्द", "शब्द"), texts.toList())
+    }
+
+    @Test
+    fun `cancel ends the dictation without committing anything`() {
+        host.audio = speech(1.5)
+        val recorder = Recorder()
+        core.startDictation(recorder)
+        await("audio read") { host.microphones.size == 1 && host.microphones[0].drained.count == 0L }
+        core.cancel()
+        await("cancelled") { recorder.ends.isNotEmpty() }
+        await("microphone closed") { host.microphones[0].closed.get() }
+        settle()
+        assertEquals(listOf(ShrotaEndReason.CANCELLED), recorder.ends.toList())
+        assertTrue(recorder.segments.isEmpty())
+        assertEquals(VoiceState.Idle, core.state.value)
+    }
+
+    @Test
+    fun `a new dictation cancels the one before it and stale results never arrive`() {
+        val gate = CountDownLatch(1)
+        host.loadGate = gate
+        host.audio = speech(1.5) + silence(1.0)
+        val first = Recorder()
+        core.startDictation(first)
+        await("first microphone") { host.microphones.size == 1 }
+        assertTrue(host.microphones[0].drained.await(10, TimeUnit.SECONDS))
+
+        host.audio = speech(1.5) + silence(1.0)
+        host.audioEndsByItself = true
+        val second = Recorder()
+        core.startDictation(second)
+        await("first cancelled") { first.ends.isNotEmpty() }
+        gate.countDown()
+        await("second ended") { second.ends.isNotEmpty() }
+        settle()
+        assertEquals(listOf(ShrotaEndReason.CANCELLED), first.ends.toList())
+        assertTrue(first.segments.isEmpty(), "the cancelled dictation still delivered text")
+        assertEquals(listOf("शब्द"), second.segments.map { it.text })
+        assertEquals(listOf(ShrotaEndReason.STOPPED), second.ends.toList())
+        assertTrue(host.microphones.all { it.closed.get() })
+        // Both dictations shared one load.
+        assertEquals(1, host.loads.get())
+    }
+
+    @Test
+    fun `long silence ends the dictation by itself`() {
+        host.audio = silence(10.0)
+        val recorder = Recorder()
+        core.startDictation(recorder)
+        await("end") { recorder.ends.isNotEmpty() }
+        assertEquals(listOf(ShrotaEndReason.SILENCE_TIMEOUT), recorder.ends.toList())
+        await("microphone closed") { host.microphones[0].closed.get() }
+        assertTrue(recorder.segments.isEmpty())
+        assertTrue(host.models[0].decodedFrames.isEmpty(), "silence must never reach the model")
+    }
+
+    @Test
+    fun `a microphone that cannot be opened is reported as an error`() {
+        host.microphoneFails = true
+        val recorder = Recorder()
+        core.startDictation(recorder)
+        await("error") { recorder.ends.isNotEmpty() }
+        assertEquals(listOf(ShrotaEndReason.ERROR), recorder.ends.toList())
+        assertEquals(VoiceState.Error(ShrotaDictationCore.MESSAGE_MIC_FAILED), core.state.value)
+        core.clearError()
+        await("cleared") { core.state.value == VoiceState.Idle }
+    }
+
+    @Test
+    fun `a model that cannot be loaded is reported and the microphone is closed`() {
+        host.loadFailure = IllegalStateException("out of memory")
+        host.audio = speech(1.0)
+        val recorder = Recorder()
+        core.startDictation(recorder)
+        await("error") { recorder.ends.isNotEmpty() }
+        assertEquals(listOf(ShrotaEndReason.ERROR), recorder.ends.toList())
+        assertEquals(VoiceState.Error(ShrotaDictationCore.MESSAGE_MODEL_MISSING), core.state.value)
+        await("microphone closed") { host.microphones.all { it.closed.get() } }
+        assertFalse(engines.isLoaded)
+    }
+
+    @Test
+    fun `an edition without voice typing never touches the microphone`() {
+        host.supported = false
+        val recorder = Recorder()
+        core.startDictation(recorder)
+        await("error") { recorder.ends.isNotEmpty() }
+        assertEquals(listOf(ShrotaEndReason.ERROR), recorder.ends.toList())
+        assertEquals(VoiceState.Error(ShrotaDictationCore.MESSAGE_UNSUPPORTED), core.state.value)
+        assertTrue(host.microphones.isEmpty())
+        assertEquals(0, host.loads.get())
+    }
+
+    private fun dictateOnce(): Recorder {
+        host.audio = speech(1.2) + silence(1.0)
+        host.audioEndsByItself = true
+        val recorder = Recorder()
+        core.startDictation(recorder)
+        await("end") { recorder.ends.isNotEmpty() }
+        await("microphone closed") { host.microphones.all { it.closed.get() } }
+        return recorder
+    }
+
+    @Test
+    fun `the model is loaded once for repeated dictations and nothing runs while it is cached`() {
+        assertEquals(listOf("शब्द"), dictateOnce().segments.map { it.text })
+        await("idle timer") { timers.delays == listOf(45_000L) }
+        assertEquals(listOf("शब्द"), dictateOnce().segments.map { it.text })
+        assertEquals(listOf("शब्द"), dictateOnce().segments.map { it.text })
+        assertEquals(1, host.loads.get(), "the model was reloaded")
+        await("idle timer") { timers.delays == listOf(45_000L) }
+
+        // Idle: the model stays in memory, with no microphone and no inference.
+        val model = host.models.single()
+        val decodes = model.decodedFrames.size
+        Thread.sleep(150)
+        assertTrue(engines.isLoaded)
+        assertFalse(model.closed.get())
+        assertEquals(decodes, model.decodedFrames.size)
+        assertEquals(3, host.microphones.size)
+        assertTrue(host.microphones.all { it.stopped.get() && it.closed.get() })
+        assertEquals(VoiceState.Idle, core.state.value)
+        assertEquals(0f, core.level.value)
+
+        // The idle period passes: the model is released, and the next dictation loads it again.
+        timers.fireAll()
+        assertTrue(model.closed.get())
+        assertFalse(engines.isLoaded)
+        assertEquals(listOf("शब्द"), dictateOnce().segments.map { it.text })
+        assertEquals(2, host.loads.get())
+    }
+
+    @Test
+    fun `destroy keeps the model cached and trimMemory frees it at once`() {
+        dictateOnce()
+        core.destroy()
+        settle()
+        assertTrue(engines.isLoaded)
+        core.trimMemory()
+        assertFalse(engines.isLoaded)
+        assertTrue(host.models.single().closed.get())
+        assertTrue(timers.delays.isEmpty(), "a timer was left behind")
+    }
+
+    @Test
+    fun `trimMemory during a dictation frees the model when the dictation ends`() {
+        host.audio = speech(1.2)
+        val recorder = Recorder()
+        core.startDictation(recorder)
+        await("model loaded") { host.models.size == 1 }
+        assertTrue(host.microphones[0].drained.await(10, TimeUnit.SECONDS))
+        core.trimMemory()
+        assertTrue(engines.isLoaded, "a running dictation must keep its model")
+        core.stopListening()
+        await("end") { recorder.ends.isNotEmpty() }
+        assertEquals(listOf("शब्द"), recorder.segments.map { it.text })
+        await("released") { !engines.isLoaded }
+        assertTrue(host.models.single().closed.get())
+        assertTrue(timers.delays.isEmpty())
+    }
+}
+
+class ShrotaEngineCacheTest {
+    private class CountingModel : ShrotaAcousticModel {
+        var closes = 0
+
+        override fun logProbs(features: FloatArray, frames: Int) = ShrotaLogProbs(FloatArray(4), 1, 4)
+
+        override fun close() {
+            closes++
+        }
+    }
+
+    private val scheduled = ArrayList<() -> Unit>()
+    private var cancelled = 0
+    private val cache = ShrotaEngineCache(
+        idleReleaseMs = 45_000L,
+        schedule = { _, block ->
+            scheduled.add(block)
+            val cancel: () -> Unit = {
+                scheduled.remove(block)
+                cancelled++
+            }
+            cancel
+        },
+        closeAsync = { it.model.close() },
+    )
+    private val model = CountingModel()
+    private var loads = 0
+
+    private fun load(): ShrotaEngine {
+        loads++
+        val tokenizer = ShrotaTokenizer(listOf("<blank>", "<unk>", "\u2581", "\u2581क"))
+        return ShrotaEngine(model, "{}", tokenizer, ShrotaBoundaryRules.NONE, null)
+    }
+
+    @Test
+    fun `an engine in use is never closed by the idle timer`() {
+        cache.acquire(::load)
+        cache.release()
+        assertEquals(1, scheduled.size)
+        val staleTimer = scheduled[0]
+        // A new dictation starts before the timer fires.
+        cache.acquire(::load)
+        assertEquals(1, loads)
+        assertTrue(scheduled.isEmpty())
+        staleTimer() // even a timer that fires late must not close a model that is in use
+        assertEquals(0, model.closes)
+        assertTrue(cache.isLoaded)
+        cache.release()
+        scheduled.single()()
+        assertEquals(1, model.closes)
+        assertFalse(cache.isLoaded)
+    }
+
+    @Test
+    fun `overlapping users keep the engine until the last one is done`() {
+        cache.acquire(::load)
+        cache.acquire(::load)
+        cache.release()
+        assertTrue(scheduled.isEmpty())
+        cache.release()
+        assertEquals(1, scheduled.size)
+        assertEquals(1, loads)
+    }
+
+    @Test
+    fun `a failed load leaves the cache empty and usable`() {
+        val failure = runCatching { cache.acquire { error("no memory") } }
+        assertTrue(failure.isFailure)
+        assertFalse(cache.isLoaded)
+        cache.trim()
+        cache.acquire(::load)
+        assertTrue(cache.isLoaded)
+        cache.release()
+        cache.trim()
+        assertEquals(1, model.closes)
+    }
+
+    @Test
+    fun `trim on an empty cache does nothing`() {
+        cache.trim()
+        cache.release()
+        assertFalse(cache.isLoaded)
+        assertTrue(scheduled.isEmpty())
+        assertEquals(0, model.closes)
+    }
+}

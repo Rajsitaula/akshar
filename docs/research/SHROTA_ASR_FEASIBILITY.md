@@ -97,13 +97,20 @@ The offline graph is clearly more accurate, needs one file instead of two, and i
 re-decoding the current segment for a preview is cheap (section 4.4). Other variants: Tiny v8.5
 streaming scored 47.0% and Swara streaming 43.9% on the same clips, so Tiny v9 stays the default.
 
-### 4.2 Greedy decoding, no language model pack for now
+### 4.2 Lexicon-aware decoding, no language model pack
 
 Upstream reports that beam search with its 3-gram language model improves WER by about 1 to 2
 points absolute (for example 20.84% to 19.89% on SLR54). The language model is another 29.6 MB
-download and needs a beam search implementation and more memory. That is a poor trade for a first
-release. It was not benchmarked inside Akshar and remains a possible optional "enhanced" pack.
-Akshar-assisted decoding (biasing with the keyboard's own lexicon) is also not implemented.
+and was not benchmarked inside Akshar; it stays out of scope.
+
+The first release decoded greedily. Since 2026-12-24 Akshar decodes with a small CTC prefix beam
+search (`ShrotaLexiconDecoder`: 8 beams, 5 tokens per frame) that gives a small bonus per
+character to words the keyboard's own lexicon or morphology engine knows and a penalty to
+impossible Devanagari sequences. It uses data the keyboard has already loaded, adds no file and
+no language model, and costs under 1% of inference time. Measured on a Raspberry Pi 5 (desktop
+JVM, not Android) on the held-out FLEURS Nepali test split (726 clips, in the model's training
+data, so optimistic): WER 34.49% to 32.68% for whole clips; malformed sequences 118 to 1. Weights
+were chosen on the dev split only. Details: `benchmarks/reports/shrota-asr-accuracy.md`.
 
 ### 4.3 Runtime: ONNX Runtime for Android, Full flavor only
 
@@ -133,14 +140,18 @@ all.
 
 ### 4.4 Performance on the development machine
 
-Raspberry Pi 5, Kotlin pipeline on JVM 17, ONNX Runtime 1.22.0, 47 s of audio. These are not
-Android numbers.
+Raspberry Pi 5, Kotlin pipeline on JVM 17, ONNX Runtime 1.22.0, 47 s of audio (nine upstream
+clips), commit `5b52f295`. These are not Android numbers.
 
 | Threads | Inference RTF | Preview decode p50 / p95 | Finalize decode p50 / p95 | Cold model load |
 | --- | --- | --- | --- | --- |
-| 1 | 0.027 | 78 / 248 ms | 81 / 319 ms | 1.0 s |
-| 2 (app default) | 0.017 | 58 / 157 ms | 59 / 198 ms | 1.0 s |
-| 4 | 0.017 | 55 / 134 ms | 51 / 173 ms | 1.0 s |
+| 1 | 0.028 | 87 / 232 ms | 89 / 325 ms | 1.0 s |
+| 2 (app default) | 0.020 | 64 / 188 ms | 64 / 226 ms | 1.1 s |
+| 4 | 0.017 | 55 / 160 ms | 56 / 201 ms | 1.0 s |
+
+Segments may now be up to 20 s long (12 s before). On FLEURS test (726 clips, same machine) the
+finalize decode was p50 399 ms and p95 915 ms; the total offline real-time factor was 0.045
+(features 0.018, inference 0.026, decoder 0.0002).
 
 Feature extraction costs RTF 0.018 in Kotlin, about the same as inference. It uses a direct
 400-point DFT; a mixed-radix FFT would cut it several times and is a cheap future optimization.
@@ -154,5 +165,7 @@ permission" guarantee stays intact. See `docs/architecture/VOICE_MODEL_DISTRIBUT
 ## 5. What is not known yet
 
 All Android metrics (latency on real phones, memory, battery, thermals, microphone behavior across
-vendors) are NOT_MEASURED. Accuracy on real dictation, accents, and noisy rooms is NOT_MEASURED;
-the 9 clips are read speech from public test sets.
+vendors, the time `AudioRecord` needs to deliver its first sample) are NOT_MEASURED. Accuracy on
+real dictation, accents, and noisy rooms is NOT_MEASURED; the 9 clips and FLEURS are read speech
+from public sets, and FLEURS is in the model's training data. The noise results in
+`benchmarks/reports/shrota-asr-accuracy.md` use synthetic white noise only.

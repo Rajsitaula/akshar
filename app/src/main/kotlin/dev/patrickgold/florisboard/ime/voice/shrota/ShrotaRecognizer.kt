@@ -28,20 +28,39 @@ interface ShrotaAcousticModel : AutoCloseable {
 
 /** All durations are counted in 16 kHz samples so behavior is deterministic and testable. */
 data class ShrotaRecognizerConfig(
-    /** A segment that reaches this length without a pause is split at its quietest recent point. */
-    val maxSegmentSamples: Int = 12 * ShrotaFeatures.SAMPLE_RATE,
+    /** A segment that reaches this length without a pause is split between two words. */
+    val maxSegmentSamples: Int = 20 * ShrotaFeatures.SAMPLE_RATE,
     /** Trailing silence that finalizes the current segment. */
     val endpointSilenceSamples: Int = 700 * ShrotaFeatures.SAMPLE_RATE / 1000,
     /** New audio required between two preview decodes of the same segment. */
     val partialIntervalSamples: Int = 800 * ShrotaFeatures.SAMPLE_RATE / 1000,
     /** Silence kept in front of speech so word onsets are not clipped. */
     val prerollSamples: Int = 320 * ShrotaFeatures.SAMPLE_RATE / 1000,
-    /** How far back from the end a forced split may look for a quiet point. */
-    val splitSearchSamples: Int = 4 * ShrotaFeatures.SAMPLE_RATE,
+    /** How far back from the end a forced split may look for a word boundary. */
+    val splitSearchSamples: Int = 6 * ShrotaFeatures.SAMPLE_RATE,
     /** Speech blocks (20 ms each) required before a segment is worth decoding. */
     val minSpeechBlocks: Int = 8,
-    /** Absolute RMS floor (full scale = 1.0) below which a block is never speech. */
-    val minSpeechRms: Float = 0.006f,
+    /**
+     * Absolute RMS floor (full scale = 1.0) below which a block is never speech: -66 dBFS. It is
+     * this low because the model still understands speech recorded 30 dB quieter than usual, and
+     * a detector that ignores it throws those words away.
+     */
+    val minSpeechRms: Float = 0.0005f,
+    /** A block starts speech when it is this many times louder than the background noise. */
+    val speechOnRatio: Float = 1.6f,
+    /** Once speech has started, a block continues it while it is this many times louder. */
+    val speechOffRatio: Float = 1.3f,
+    /**
+     * A second of sound whose loudest 20 ms block is at most this many times its quietest is
+     * steady background noise, not speech. Steady noise stays below 1.4; speech in noise as
+     * loud as itself still exceeds 1.5 in all but a few windows.
+     */
+    val steadyNoiseRatio: Float = 1.5f,
+    /**
+     * A preview is skipped until this many times the duration of the last decode has passed, so
+     * previews never take more than about one third of the processor on a slow phone.
+     */
+    val previewCostFactor: Int = 3,
 )
 
 sealed interface ShrotaResult {
@@ -51,8 +70,17 @@ sealed interface ShrotaResult {
     /** Preview of the segment still being spoken. It may change and must never be committed. */
     data class Partial(val text: String) : ShrotaResult
 
-    /** Final text of a finished segment. Empty when the segment held no recognizable speech. */
-    data class Final(val text: String) : ShrotaResult
+    /**
+     * Final text of a finished segment. Empty when the segment held no recognizable speech.
+     * [silenceBeforeMs] is the pause between the previous non-empty segment's last speech and
+     * this segment's first speech (0 for the first segment). [forcedSplit] is true when this
+     * segment continues the previous one without a pause because that one grew too long.
+     */
+    data class Final(
+        val text: String,
+        val silenceBeforeMs: Int = 0,
+        val forcedSplit: Boolean = false,
+    ) : ShrotaResult
 }
 
 /**
@@ -61,9 +89,10 @@ sealed interface ShrotaResult {
  *
  * Audio accumulates in a bounded in-memory segment. While the user speaks, the whole segment is
  * re-decoded periodically for a preview ([ShrotaResult.Partial]). The segment is finalized
- * ([ShrotaResult.Final]) after a pause, or split at its quietest recent point when it reaches the
- * maximum length. Finalized text is never revised, and audio is dropped as soon as its segment is
- * finalized. Nothing is written to disk.
+ * ([ShrotaResult.Final]) after a pause. A segment that reaches the maximum length is cut between
+ * two words, at the quietest point between the two places where the model emitted them, so no
+ * word is cut in half, lost or written twice. Finalized text is never revised, and audio is
+ * dropped as soon as it is no longer needed. Nothing is written to disk.
  *
  * Not thread-safe: confine each instance to one worker thread.
  */
@@ -73,6 +102,9 @@ class ShrotaRecognizer(
     private val tokenizer: ShrotaTokenizer,
     private val boundaryRules: ShrotaBoundaryRules,
     private val config: ShrotaRecognizerConfig = ShrotaRecognizerConfig(),
+    /** Lexicon-aware decoder for previews and final text. Null means plain greedy decoding. */
+    private val decoder: ShrotaLexiconDecoder? = null,
+    private val nanoTime: () -> Long = System::nanoTime,
 ) {
     companion object {
         /** Energy analysis block: 20 ms. */
@@ -81,12 +113,22 @@ class ShrotaRecognizer(
         /** Largest chunk [accept] takes in one call. */
         const val MAX_CHUNK = ShrotaFeatures.SAMPLE_RATE
 
+        /** Chunk size the keyboard reads from the microphone and feeds to [accept]: 50 ms. */
+        const val CAPTURE_CHUNK = ShrotaFeatures.SAMPLE_RATE / 20
+
+        /** Audio samples per model output frame (four 10 ms feature frames). */
+        const val FRAME_SAMPLES = 4 * ShrotaFeatures.HOP
+
         private const val MIN_DECODE_FRAMES = 20
         private const val SILENCE_TRIM_SLACK = ShrotaFeatures.SAMPLE_RATE
         private const val FORCED_SPLIT_GUARD = ShrotaFeatures.SAMPLE_RATE / 2
+        private const val NOISE_FLOOR_START = 0.0007f
         private const val NOISE_FLOOR_MIN = 1e-4f
-        private const val NOISE_FLOOR_MAX = 0.05f
-        private const val NOISE_SPEECH_RATIO = 3f
+        private const val NOISE_FLOOR_MAX = 0.3f
+
+        /** One second of blocks: the window used to tell steady noise from speech. */
+        private const val STEADY_BLOCKS = 50
+        private const val NANOS_PER_SAMPLE = 1_000_000_000L / ShrotaFeatures.SAMPLE_RATE
     }
 
     private val capacity = config.maxSegmentSamples + 2 * MAX_CHUNK
@@ -99,17 +141,33 @@ class ShrotaRecognizer(
     private val blockRms = FloatArray(capacity / BLOCK + 1)
     private val blockSpeech = BooleanArray(capacity / BLOCK + 1)
     private var blocks = 0
-    private var noiseFloor = 0.003f
+    private var noiseFloor = NOISE_FLOOR_START
+    private var speechRun = 0
+    private var inSpeech = false
 
     private var speechBlocks = 0
+    private var firstSpeechStart = 0
     private var lastSpeechEnd = 0
     private var lengthAtLastDecode = 0
+    private var lastDecodeNanos = 0L
+
+    /** True while the segment continues one that was split without a pause. */
+    private var continuation = false
+
+    /** Samples removed from the front of the buffer since the session started. */
+    private var dropped = 0L
+
+    /** Session position where the last non-empty segment's speech ended, or -1. */
+    private var previousSpeechEnd = -1L
+
+    private var alignIds = IntArray(capacity / FRAME_SAMPLES + 2)
+    private var alignFrames = IntArray(capacity / FRAME_SAMPLES + 2)
 
     /** Samples received since the last block classified as speech (across segments). */
     var samplesSinceSpeech: Long = 0
         private set
 
-    /** RMS of the most recent 20 ms block, for a level meter. */
+    /** RMS of the most recent 20 ms block. */
     @Volatile
     var level: Float = 0f
         private set
@@ -128,7 +186,9 @@ class ShrotaRecognizer(
         var sum = 0.0
         for (i in start until start + BLOCK) sum += pcm[i] * pcm[i]
         val rms = sqrt(sum / BLOCK).toFloat()
-        val isSpeech = rms > max(config.minSpeechRms, noiseFloor * NOISE_SPEECH_RATIO)
+        val ratio = if (inSpeech) config.speechOffRatio else config.speechOnRatio
+        val isSpeech = rms > max(config.minSpeechRms, noiseFloor * ratio)
+        inSpeech = isSpeech
         noiseFloor = if (isSpeech) noiseFloor * 1.0005f else 0.95f * noiseFloor + 0.05f * rms
         noiseFloor = min(max(noiseFloor, NOISE_FLOOR_MIN), NOISE_FLOOR_MAX)
         blockRms[blocks] = rms
@@ -136,11 +196,53 @@ class ShrotaRecognizer(
         blocks++
         level = rms
         if (isSpeech) {
+            if (speechBlocks == 0) firstSpeechStart = start
             speechBlocks++
+            speechRun++
             lastSpeechEnd = blocks * BLOCK
             samplesSinceSpeech = 0
+            if (speechRun >= STEADY_BLOCKS) releaseSteadyNoise()
         } else {
+            speechRun = 0
             samplesSinceSpeech += BLOCK
+        }
+    }
+
+    /**
+     * A full second that was classified as speech but whose loudness barely changed is steady
+     * background noise (a fan, traffic, a noisier room than a moment ago), not speech. Without
+     * this the detector would stay stuck on "speech" and never find the end of a sentence.
+     */
+    private fun releaseSteadyNoise() {
+        val from = blocks - STEADY_BLOCKS
+        if (from < 0) return
+        var low = blockRms[from]
+        var high = low
+        for (b in from + 1 until blocks) {
+            low = min(low, blockRms[b])
+            high = max(high, blockRms[b])
+        }
+        if (high > low * config.steadyNoiseRatio) return
+        var sum = 0f
+        for (b in from until blocks) sum += blockRms[b]
+        noiseFloor = min(sum / STEADY_BLOCKS, NOISE_FLOOR_MAX)
+        for (b in from until blocks) blockSpeech[b] = false
+        speechRun = 0
+        inSpeech = false
+        samplesSinceSpeech += STEADY_BLOCKS.toLong() * BLOCK
+        recountSpeech()
+    }
+
+    private fun recountSpeech() {
+        speechBlocks = 0
+        firstSpeechStart = 0
+        lastSpeechEnd = 0
+        for (b in 0 until blocks) {
+            if (blockSpeech[b]) {
+                if (speechBlocks == 0) firstSpeechStart = b * BLOCK
+                speechBlocks++
+                lastSpeechEnd = (b + 1) * BLOCK
+            }
         }
     }
 
@@ -149,46 +251,114 @@ class ShrotaRecognizer(
      * behind real time so preview decodes never delay finalization.
      */
     fun step(allowPartial: Boolean = true): ShrotaResult {
-        if (speechBlocks == 0) {
+        if (speechBlocks == 0 && !continuation) {
             // Only silence so far: keep a short pre-roll and drop the rest.
             if (length > config.prerollSamples + SILENCE_TRIM_SLACK) dropLeading(length - config.prerollSamples)
             return ShrotaResult.None
         }
         if (length - lastSpeechEnd >= config.endpointSilenceSamples) {
-            val text = if (speechBlocks >= config.minSpeechBlocks) decode(length) else ""
+            val result = finalResult(if (worthDecoding()) decode(length) else "", lastSpeechEnd)
             dropLeading(length - min(config.prerollSamples, length - lastSpeechEnd))
-            return ShrotaResult.Final(text)
+            continuation = false
+            return result
         }
-        if (length >= config.maxSegmentSamples) {
-            val split = quietestSplitPoint()
-            val text = decode(split)
-            dropLeading(split)
-            return ShrotaResult.Final(text)
-        }
-        val due = length - lengthAtLastDecode >= config.partialIntervalSamples
-        if (allowPartial && due && speechBlocks >= config.minSpeechBlocks) {
-            return ShrotaResult.Partial(decode(length))
-        }
+        if (length >= config.maxSegmentSamples) return forcedSplit()
+        val newAudio = length - lengthAtLastDecode
+        val due = newAudio >= config.partialIntervalSamples &&
+            newAudio * NANOS_PER_SAMPLE >= lastDecodeNanos * config.previewCostFactor
+        if (allowPartial && due && worthDecoding()) return ShrotaResult.Partial(decode(length))
         return ShrotaResult.None
     }
 
     /** Finalizes whatever is buffered (the user pressed stop) and clears the segment. */
     fun finish(): ShrotaResult.Final {
-        val text = if (speechBlocks >= config.minSpeechBlocks) decode(length) else ""
+        val result = finalResult(if (worthDecoding()) decode(length) else "", lastSpeechEnd)
         reset()
-        return ShrotaResult.Final(text)
+        return result
     }
 
-    /** Discards all buffered audio without decoding (cancel). */
+    /** Discards all buffered audio without decoding (cancel) and starts a new session. */
     fun reset() {
         java.util.Arrays.fill(pcm, 0, length, 0f)
         length = 0
         melFrames = 0
         blocks = 0
         speechBlocks = 0
+        speechRun = 0
+        inSpeech = false
+        firstSpeechStart = 0
         lastSpeechEnd = 0
         lengthAtLastDecode = 0
+        lastDecodeNanos = 0L
+        continuation = false
+        dropped = 0L
+        previousSpeechEnd = -1L
+        noiseFloor = NOISE_FLOOR_START
+        samplesSinceSpeech = 0
         level = 0f
+    }
+
+    /** A continued segment is known to hold words, however little energy the detector saw. */
+    private fun worthDecoding(): Boolean = continuation || speechBlocks >= config.minSpeechBlocks
+
+    private fun finalResult(text: String, speechEnd: Int): ShrotaResult.Final {
+        val start = dropped + firstSpeechStart
+        val silence = if (continuation || previousSpeechEnd < 0) 0L else max(0L, start - previousSpeechEnd)
+        val result = ShrotaResult.Final(
+            text = text,
+            silenceBeforeMs = (silence * 1000 / ShrotaFeatures.SAMPLE_RATE).toInt(),
+            forcedSplit = continuation && text.isNotEmpty(),
+        )
+        if (text.isNotEmpty()) previousSpeechEnd = dropped + speechEnd
+        return result
+    }
+
+    /**
+     * Cuts a segment that reached the maximum length. The whole segment is decoded once; the cut
+     * goes to the quietest 20 ms between the last piece of one word and the first piece of the
+     * next. Words before the cut are final and their audio is dropped; the audio after the cut
+     * starts the next segment. No audio is ever decoded into text twice.
+     */
+    private fun forcedSplit(): ShrotaResult.Final {
+        val logProbs = logProbs(length)
+        var cut = -1
+        var cutFrame = 0
+        if (logProbs != null) {
+            if (alignIds.size < logProbs.frames) {
+                alignIds = IntArray(logProbs.frames)
+                alignFrames = IntArray(logProbs.frames)
+            }
+            val count = tokenizer.greedyAlignment(logProbs, alignIds, alignFrames)
+            val windowStart = length - config.splitSearchSamples
+            val windowEnd = length - FORCED_SPLIT_GUARD
+            var quietest = Float.MAX_VALUE
+            for (k in 1 until count) {
+                if (!tokenizer.startsWord(alignIds[k])) continue
+                // Stay a frame away from both pieces so neither can land on the wrong side.
+                val from = max((alignFrames[k - 1] + 1) * FRAME_SAMPLES, windowStart)
+                val to = min(alignFrames[k] * FRAME_SAMPLES - FRAME_SAMPLES / 2, windowEnd)
+                for (b in (from + BLOCK - 1) / BLOCK until min(to / BLOCK, blocks)) {
+                    if (blockRms[b] <= quietest) {
+                        quietest = blockRms[b]
+                        cut = b * BLOCK
+                        cutFrame = alignFrames[k]
+                    }
+                }
+            }
+        }
+        val result: ShrotaResult.Final
+        if (logProbs != null && cut > 0) {
+            result = finalResult(textOf(logProbs, cutFrame), cut)
+            dropLeading(cut)
+        } else {
+            // No word boundary was found (noise, or one very long word): cut at the quietest block.
+            val split = quietestSplitPoint()
+            val text = if (logProbs == null) "" else textOf(logProbs, min(logProbs.frames, split / FRAME_SAMPLES))
+            result = finalResult(text, split)
+            dropLeading(split)
+        }
+        continuation = true
+        return result
     }
 
     /** Block-aligned start of the quietest block in the recent search window. */
@@ -202,15 +372,29 @@ class ShrotaRecognizer(
         return best * BLOCK
     }
 
-    private fun decode(samples: Int): String {
+    private fun logProbs(samples: Int): ShrotaLogProbs? {
         val frames = ShrotaFeatures.frameCount(samples)
         lengthAtLastDecode = length
-        if (frames < MIN_DECODE_FRAMES) return ""
+        if (frames < MIN_DECODE_FRAMES) return null
+        val started = nanoTime()
         if (frames > melFrames) {
             features.compute(pcm, length, melFrames, frames - melFrames, mel, melFrames * ShrotaFeatures.NUM_MELS)
             melFrames = frames
         }
-        return boundaryRules.apply(tokenizer.greedyText(model.logProbs(mel, frames)))
+        val result = model.logProbs(mel, frames)
+        lastDecodeNanos = nanoTime() - started
+        return result
+    }
+
+    private fun decode(samples: Int): String {
+        val logProbs = logProbs(samples) ?: return ""
+        return textOf(logProbs, logProbs.frames)
+    }
+
+    /** Text of the first [frames] output frames. */
+    private fun textOf(logProbs: ShrotaLogProbs, frames: Int): String {
+        val raw = decoder?.decode(logProbs, 0, frames) ?: tokenizer.greedyText(logProbs, 0, frames)
+        return boundaryRules.apply(raw)
     }
 
     /** Removes the first [requested] samples (rounded down to a whole block) from the segment. */
@@ -221,19 +405,13 @@ class ShrotaRecognizer(
         val oldLength = length
         System.arraycopy(pcm, drop, pcm, 0, length - drop)
         length -= drop
+        dropped += drop
         // Zero the vacated tail so no finalized audio lingers in memory.
         java.util.Arrays.fill(pcm, length, oldLength, 0f)
         System.arraycopy(blockRms, dropBlocks, blockRms, 0, blocks - dropBlocks)
         System.arraycopy(blockSpeech, dropBlocks, blockSpeech, 0, blocks - dropBlocks)
         blocks -= dropBlocks
-        speechBlocks = 0
-        lastSpeechEnd = 0
-        for (b in 0 until blocks) {
-            if (blockSpeech[b]) {
-                speechBlocks++
-                lastSpeechEnd = (b + 1) * BLOCK
-            }
-        }
+        recountSpeech()
         // Features are causal from the segment start, so the shifted segment is recomputed lazily.
         melFrames = 0
         lengthAtLastDecode = 0
