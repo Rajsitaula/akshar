@@ -9,20 +9,53 @@ describes how it is built. Why it is built this way is in
 `docs/research/SHROTA_ASR_FEASIBILITY.md`; how the model reaches the device is in
 `docs/architecture/VOICE_MODEL_DISTRIBUTION.md`.
 
-## Providers
+## One tap, and which engine it starts
 
-In the Full Edition the voice panel offers two engines for Nepali, chosen explicitly by the user
-and stored in the `voice__nepali_provider` preference. The Offline Voice Edition has only the
-on-device engine: no engine switch, no English dictation, and no code path to a system recognizer.
+A tap on the microphone key opens the voice panel and starts listening at once. There is no
+language step and no engine step in front of listening. The engine follows the keyboard layout
+that is active when the key is tapped, and `VoiceEngineSelector.decide` is the whole decision
+(pure Kotlin, `ime/voice/VoiceEngineSelector.kt`):
 
-| Provider | Engine | Network |
+| Edition | Keyboard layout | What the tap does |
 | --- | --- | --- |
-| On-device (default) | Shrota Tiny v9 through ONNX Runtime | never |
-| System voice | Android `SpeechRecognizer` (existing behavior) | depends on the system service |
+| Strict Offline | any | A notice that this edition has no voice typing, with a button to the system voice keyboard. |
+| Offline Voice | Nepali (any `ne` layout) | On-device Shrota. |
+| Offline Voice | English | A short notice that English dictation is not part of this edition, with one button to dictate in Nepali. |
+| Full | Nepali | The engine saved in `voice__nepali_provider`. The default is on-device Shrota. |
+| Full | English | Android's `SpeechRecognizer` for `en-US`, on-device when the device has one. |
 
-Akshar never switches from one to the other by itself. The on-device model is bundled in the
-APK, so there is nothing to install; in the Full Edition the user has to pick "System voice" to use the
-system service. English dictation always uses the system service because Shrota is a Nepali model.
+Android's recognizer is created in one of two modes (`SystemRecognizerMode`):
+
+| Mode | How | Leaves the device? |
+| --- | --- | --- |
+| `ON_DEVICE` | `SpeechRecognizer.createOnDeviceSpeechRecognizer` (API 31+, when `isOnDeviceRecognitionAvailable`) | No, by platform contract. |
+| `DEFAULT_PREFER_OFFLINE` | `SpeechRecognizer.createSpeechRecognizer` with `EXTRA_PREFER_OFFLINE` | Possibly. The provider of the device's speech service decides. |
+
+The rules the selector enforces, each covered by `VoiceEngineSelectorTest` (one test walks every
+combination of edition, device support, layout, saved engine, consent and choice):
+
+- Nepali starts on-device unless the user saved or picked Android speech. Nothing else moves
+  Nepali to Android's recognizer.
+- `DEFAULT_PREFER_OFFLINE` never starts without consent. Before its first use the panel shows a
+  one-time notice (what may leave the device, Continue, Cancel). Accepting is stored in
+  `voice__system_voice_consent`. `ON_DEVICE` needs no consent because nothing leaves the device.
+- Akshar never replaces a missing engine silently. On a device where the bundled model cannot run
+  (x86) the panel says so; in the Full Edition it offers Android speech as an explicit button,
+  which still passes the consent rule.
+- When Android's on-device recognizer has no model for the language, or cannot start at all, the
+  language is remembered for the life of the process and the decision is made again: the consent
+  notice appears, or, when the user accepted it earlier, the default recognizer starts and the
+  privacy line under the waveform says that audio may be sent to the provider.
+- The Offline Voice Edition never reaches Android's recognizer, whatever a restored preference
+  says. It does not even ask the system whether a recognizer exists.
+- Password, PIN, OTP and payment fields start nothing (`ShrotaVoice.isBlockedField`).
+
+Where a choice exists (Full Edition, supported device, a recognizer present) a small icon in the
+panel header opens a two-entry chooser: "On-device (Akshar)" and "Android speech". It is never
+between the tap and listening. On a Nepali layout the pick is saved to `voice__nepali_provider`;
+on an English layout the on-device entry dictates Nepali for that opening of the panel only.
+Opening the chooser stops the running dictation first, so the words said so far are committed
+with the engine they were spoken to.
 
 ## Data flow
 
@@ -90,15 +123,17 @@ works in search fields and does not depend on suggestions or the Smartbar.
 - Recognized text is never logged and is not used for personalization or learning.
 - Voice typing is refused in password, PIN, OTP, and payment fields, using the same field
   detection as the personalization privacy gate (`ShrotaVoice.isBlockedField`).
-- The microphone opens only after the user taps Speak and closes on stop, cancel, 8 s of
-  continuous silence, 5 minutes of dictation, or when the panel goes away. There is no background
-  capture, no wake lock, and no foreground service.
+- The microphone opens only after the user taps the microphone key (or Speak, Try again, or an
+  engine entry inside the panel) and closes on stop, cancel, 8 s of continuous silence, 5 minutes
+  of dictation, or when the panel goes away. A permission grant leads to listening only as the
+  answer to a request made from the panel after such a tap. There is no background capture, no
+  wake lock, and no foreground service.
 - Incognito mode needs no special handling because nothing is learned or stored.
 
 ## Idle cost
 
 Nothing related to voice runs at keyboard startup: no model is loaded, no native library is
-loaded, and no thread exists until the user taps Speak in the voice panel. ONNX Runtime's native
+loaded, and no thread exists until the user taps the microphone key. ONNX Runtime's native
 library is loaded on the first dictation. The model (about 31 MB, bundled in the APK) is
 memory-mapped from the APK then, and released when the panel closes.
 
@@ -107,9 +142,10 @@ memory-mapped from the APK then, and released when the panel closes.
 | | Strict Offline (`offline`) | Offline Voice (`voice`) | Full (`full`) |
 | --- | --- | --- | --- |
 | `INTERNET` | absent | absent | absent |
-| `RECORD_AUDIO` | absent | declared, requested on first use | declared, requested on first use |
+| `RECORD_AUDIO` | absent | declared, asked in onboarding (skippable) or on first use | declared, asked in onboarding (skippable) or on first use |
+| Microphone step in the setup wizard | no | yes | yes |
 | On-device Nepali voice typing (Shrota) | no | yes | yes |
-| System speech recognizer, English dictation | no | no | yes, chosen by the user |
+| System speech recognizer, English dictation | no | no | yes: English layouts, and Nepali when the user picks it |
 | `<queries>` for speech recognition services | absent | absent | declared |
 | ONNX Runtime | not linked | linked, ARM ABIs only | linked, ARM ABIs only |
 | Audio capture and inference code | stub (`src/offline`) | `src/shrota` | `src/shrota` |
@@ -126,20 +162,104 @@ Offline Edition plus the microphone: every other feature behaves as in Strict Of
 `onnxruntime` library or anything under `assets/voice/`, and if the Offline Voice manifest gains
 `INTERNET` or a speech-service query. CI checks the same on the merged manifests and built APKs.
 
-## Voice panel states
+## Voice panel
 
-| State | Nepali | English |
+`VoiceInputPanel` (`ime/voice/VoiceInputPanel.kt`) shows exactly one screen at a time.
+`VoicePanelModel.screen` picks it from the selector's decision and the microphone permission, and
+`VoicePanelModel.phase` maps the engine state to what the listening interface shows. Both are
+pure Kotlin.
+
+| Screen or phase | What it shows | How it is reached |
 | --- | --- | --- |
-| Idle | नेपालीमा बोल्न तलको बटन थिच्नुहोस् | Tap Speak to dictate |
-| Preparing | मोडल तयार हुँदैछ... | Preparing voice model... |
-| Listening | सुन्दै छु... बोल्नुहोस् | Listening |
-| Partial | (preview text) | |
-| Finishing | प्रशोधन हुँदैछ... | Processing... |
-| Blocked field | | Voice typing is disabled in password fields |
-| Error | माइक खोल्न सकिएन। / आवाज चिन्न सकिएन। | microphone or recognition failure |
+| Initialising | "Getting ready" (model loading) or "Connecting" (Android speech), a flat waveform, Stop | Right after the tap, while the engine reports `VoiceState.Preparing`. |
+| Listening | "Listening", the live waveform, the newest words of the preview, Stop | The engine reports `Listening` or `Partial`. |
+| Processing | "Processing", Stop disabled | Stop was pressed, or the utterance ended (`VoiceState.Finishing`). |
+| Idle | "Tap the mic to speak", Speak | A dictation ended by itself (silence, end of utterance), or the panel was rebuilt without a tap (rotation). |
+| Error | The message, Try again | The engine reports `VoiceState.Error`. |
+| Permission needed | One sentence and one button: Allow microphone, or Open app settings after a permanent refusal | `RECORD_AUDIO` is not granted. |
+| Consent notice | What Android's speech service may send, Continue, Cancel | The selector answers `NeedsSystemConsent`. |
+| Blocked field | "Voice typing is off in password, PIN and payment fields" | `ShrotaVoice.isBlockedField`. |
+| English not in this edition | The notice, Dictate in Nepali | Offline Voice Edition on an English layout. |
+| On-device unsupported | The notice, Use Android speech (Full) or the system voice keyboard | `ShrotaPlatform.isSupported` is false. |
+| No speech service | The notice, Dictate in Nepali | Full Edition, no Android recognizer on the device. |
+| No voice in this edition | The notice, system voice keyboard | Strict Offline Edition. |
 
-Buttons: बोल्नुहोस् (Speak), रोक्नुहोस् (Stop), रद्द गर्नुहोस् (Cancel). The panel reuses the
-keyboard's Snygg theme elements, so it follows every built-in theme.
+Pressing Stop commits what was said and returns to the keyboard. The header always has "back to
+keyboard" and a backspace key. While the on-device engine is active the panel shows the one-line
+privacy statement and "Powered by Shrota ASR · Nikit Hamal" in small print.
+
+### Waveform
+
+The waveform draws the measured microphone level and nothing else. Both controllers expose
+`level: StateFlow<Float>` in 0..1. `VoiceInputController` feeds it from
+`RecognitionListener.onRmsChanged` through `VoiceLevelMeter` (-2 dB to 10 dB mapped to 0..1, fast
+attack, slow release). The panel samples the level every 50 ms into a short history and redraws a
+`Canvas`; a level change never recomposes or re-measures anything. With the system animator
+duration scale at 0 ("Remove animations") `VoiceWaveformPolicy.mode` picks a static eight-segment
+level bar that refreshes four times a second.
+
+### Layout and accessibility
+
+- The panel is as tall as the keyboard (`FlorisImeSizing.imeUiHeight()`). When less than 200 dp
+  is left under the header (short keyboards, landscape) the listening interface puts the status,
+  waveform and preview beside the Stop button instead of above it. Notices scroll instead of
+  clipping.
+- Every control is at least 48 dp tall and wide and has a role and a label. The status line and
+  the notices are polite live regions and errors are assertive ones, so TalkBack announces each
+  state change. The live preview is not a live region: it would talk over the speaker.
+- Labels are bilingual constants in `VoicePanelStrings`, in the style the panel always used. The
+  buttons and text reuse the keyboard's Snygg theme elements, so the panel follows every theme.
+
+### Microphone permission
+
+An input method cannot show the permission dialog, so `VoicePermissionActivity` (transparent, same
+process) does it. With the permission granted the tap starts listening directly. Without it the
+panel shows one explanation and one button. `VoicePermissionPolicy.classifyDenial` tells a plain
+refusal (ask again) from a permanent one (offer the app settings page) from
+`shouldShowRequestPermissionRationale` before and after the request and from how fast the answer
+came back.
+
+Listening after a grant is tied to the tap that asked for it: the panel arms a resume request
+for the field the microphone key was tapped in, and after a grant `VoiceSessionRegistry` reopens
+the panel (or restarts the one still showing) only when the keyboard is visible again on that
+same, non-sensitive field within 10 s (`VoicePermissionPolicy.shouldReopenPanel`). A grant from the
+setup wizard or from the system settings arms nothing, so it can never open the microphone.
+
+### Lifecycle
+
+The panel owns one `VoicePanelSession` (both controllers and the few flags that must survive
+recomposition). `VoiceSessionRegistry` keeps at most one session alive and releases the previous
+one before it creates the next, so rapid taps or recomposition cannot produce two recognizers.
+
+| Event | What happens |
+| --- | --- |
+| Panel leaves composition (back, mode switch, view torn down) | The session is released: capture stops, Android's recognizer is destroyed, the model is unloaded. |
+| Keyboard window hidden (`ON_PAUSE` of the IME lifecycle) | `session.cancel()`. |
+| Focused field or app changes, or input finishes | `session.cancel()`, from the `activeInfo` flow. |
+| Keyboard layout (subtype) changes | `session.cancel()`, and the engine choice of this opening is forgotten. |
+| Field becomes sensitive | `session.cancel()`. |
+| Screen turns off | `session.cancel()` and the keyboard returns to the text layout. |
+| Keyboard view rebuilt while the panel is showing (rotation) | The new panel is idle. It was not opened by a tap, so it does not listen. |
+
+`cancel()` discards what was not committed and clears every pending wish to start, so nothing
+restarts without a new tap. Android's `SpeechRecognizer` exists only during a dictation: it is
+destroyed on result, error, cancel and timeout (10 s to connect, 8 s to deliver the final result).
+`VoiceSessionRegistry.stopActive()` and `releaseActive()` do the same from any thread for callers
+outside the panel.
+
+All text reaches the app through one function, `commitVoiceSegment` in `VoiceInputPanel.kt`. It
+commits only while the session is active, the focused field is the one the dictation started in,
+and the field is not sensitive (`VoicePanelModel.canCommit`).
+
+## Onboarding
+
+The setup wizard of the Offline Voice and Full Editions has a microphone step between the
+notification step and the layout step (`SetupWizardStep.MICROPHONE`). It explains that Nepali
+voice typing recognizes speech on the phone, and offers "Allow microphone" and a clearly visible
+"Skip". A permission the system already holds shows as done and is not asked again. Declining,
+dismissing the dialog, or skipping all move on, and the wizard does not come back to the step by
+itself (`voice__setup_microphone_state`). The Strict Offline Edition has no such step. The step
+only asks for the permission: it never opens the microphone.
 
 ## Tests
 
@@ -152,6 +272,20 @@ keyboard's Snygg theme elements, so it follows every built-in theme.
   stop, cancel, noise bursts, forced splitting, bounded decode size.
 - `ShrotaModelPackTest`: the bundled file manifest (digest format, sizes, asset paths).
 
+`app/src/test/.../ime/voice/` (JVM, no Android):
+
+- `VoiceEngineSelectorTest`: the engine for every edition, layout, saved engine, consent and
+  device combination, and the privacy rules above.
+- `VoicePermissionPolicyTest`: refusal classification, the permission action, and when a grant
+  may reopen the panel.
+- `VoiceLevelTest`: level normalisation and smoothing, the waveform history, the reduced-motion
+  choice, bar and segment maths.
+- `VoicePanelModelTest`: which screen shows, when listening may start, when text may be
+  committed, the compact layout threshold, labels, and preview trimming for Devanagari.
+
+`app/src/test/.../app/setup/MicrophoneSetupStepTest`: where the microphone step sits, when it is
+asked, its buttons, and its strings in both languages.
+
 `benchmarks/shrota/` runs the same sources end to end against real audio on a desktop.
 
 ## Known limits
@@ -160,5 +294,10 @@ keyboard's Snygg theme elements, so it follows every built-in theme.
   `benchmarks/reports/shrota-android-evaluation.md`.
 - No punctuation, no numerals formatting, no English or mixed-language recognition.
 - No language-model rescoring and no personalization biasing.
-- The session controller and the Compose UI have no instrumented tests yet.
+- The session controller and the Compose UI have no instrumented tests yet. The panel, the
+  permission flow and the system recognizer path have not been run on a device.
+- Android's recognizer hears one utterance per tap; the on-device engine keeps listening across
+  pauses.
+- The consent for Android speech can be withdrawn only by clearing the app's data; there is no
+  switch for it in the settings yet.
 - x86 and x86_64 devices report "not available on this device".

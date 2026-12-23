@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Keyboard
@@ -88,6 +89,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.patrickgold.florisboard.BuildConfig
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisAppActivity
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
@@ -159,14 +161,21 @@ fun SetupScreen() = FlorisScreen {
     val storedSettingsLanguage by prefs.other.settingsLanguage.collectAsState()
 
     val requiresNotificationPermission = AndroidVersion.ATLEAST_API33_T
-    val wizardSteps = remember(requiresNotificationPermission) {
-        SetupWizard.steps(requiresNotificationPermission = requiresNotificationPermission)
+    // The Strict Offline Edition has no microphone permission, so it has no microphone step.
+    val offersVoiceTyping = BuildConfig.HAS_ONDEVICE_VOICE || BuildConfig.HAS_SYSTEM_VOICE
+    val microphoneStep = rememberMicrophoneSetupStep()
+    val wizardSteps = remember(requiresNotificationPermission, offersVoiceTyping) {
+        SetupWizard.steps(
+            requiresNotificationPermission = requiresNotificationPermission,
+            offersVoiceTyping = offersVoiceTyping,
+        )
     }
 
     var hasConfirmedLayouts by rememberSaveable { mutableStateOf(false) }
     var pendingEnableAutoAdvance by rememberSaveable { mutableStateOf(false) }
     var pendingSelectAutoAdvance by rememberSaveable { mutableStateOf(false) }
     var pendingNotificationAutoAdvance by rememberSaveable { mutableStateOf(false) }
+    var pendingMicrophoneAutoAdvance by rememberSaveable { mutableStateOf(false) }
 
     val initialStep = SetupWizard.resolveInitialStep(
         hasChosenLanguage = hasChosenAppLanguage,
@@ -175,6 +184,8 @@ fun SetupScreen() = FlorisScreen {
         requiresNotificationPermission = requiresNotificationPermission,
         notificationPermissionState = hasNotificationPermission,
         hasConfirmedLayouts = hasConfirmedLayouts,
+        offersVoiceTyping = offersVoiceTyping,
+        microphoneState = microphoneStep.state,
     )
     var currentStepName by rememberSaveable { mutableStateOf(initialStep.name) }
     val currentStep = SetupWizard.fromNameOrDefault(
@@ -261,6 +272,17 @@ fun SetupScreen() = FlorisScreen {
         prevNotificationState = hasNotificationPermission
     }
 
+    // Move on once the system dialog was answered, whatever the answer was.
+    LaunchedEffect(currentStep, microphoneStep.state, pendingMicrophoneAutoAdvance) {
+        if (currentStep == SetupWizardStep.MICROPHONE &&
+            microphoneStep.state != MicrophonePermissionState.NOT_SET &&
+            pendingMicrophoneAutoAdvance
+        ) {
+            pendingMicrophoneAutoAdvance = false
+            goTo(SetupWizard.nextStep(wizardSteps, SetupWizardStep.MICROPHONE))
+        }
+    }
+
     // Return automatically from the Android system IME enabler activity once Akshar is enabled.
     LaunchedEffect(currentStep, isFlorisBoardEnabled) {
         if (currentStep != SetupWizardStep.ENABLE_IME || isFlorisBoardEnabled) return@LaunchedEffect
@@ -344,6 +366,20 @@ fun SetupScreen() = FlorisScreen {
                         pendingNotificationAutoAdvance = true
                         requestNotification.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     },
+                )
+            }
+
+            SetupWizardStep.MICROPHONE -> when (SetupWizard.microphonePrimaryAction(microphoneStep.state)) {
+                SetupWizard.MicrophoneStepAction.GRANT -> WizardPrimaryAction(
+                    label = stringRes(R.string.akshar__setup__microphone__grant_btn),
+                    onClick = {
+                        pendingMicrophoneAutoAdvance = true
+                        microphoneStep.grant()
+                    },
+                )
+                else -> WizardPrimaryAction(
+                    label = stringRes(R.string.akshar__setup__continue_btn),
+                    onClick = { goTo(nextStep) },
                 )
             }
 
@@ -488,6 +524,48 @@ fun SetupScreen() = FlorisScreen {
                                 }
                             },
                         )
+
+                        SetupWizardStep.MICROPHONE -> {
+                            val secondaryAction = SetupWizard.microphoneSecondaryAction(
+                                state = microphoneStep.state,
+                                permanentlyDenied = microphoneStep.permanentlyDenied,
+                            )
+                            val microphoneGranted = microphoneStep.state == MicrophonePermissionState.GRANTED
+                            ActionStepContent(
+                                icon = Icons.Default.Mic,
+                                title = stringRes(R.string.akshar__setup__microphone__title),
+                                description = stringRes(R.string.akshar__setup__microphone__description),
+                                completedBadgeText = if (microphoneGranted) {
+                                    stringRes(R.string.akshar__setup__status_allowed)
+                                } else {
+                                    null
+                                },
+                                secondaryActionLabel = when (secondaryAction) {
+                                    SetupWizard.MicrophoneStepAction.CONTINUE ->
+                                        stringRes(R.string.akshar__setup__skip_btn)
+                                    SetupWizard.MicrophoneStepAction.GRANT ->
+                                        stringRes(R.string.akshar__setup__microphone__grant_btn)
+                                    SetupWizard.MicrophoneStepAction.OPEN_APP_SETTINGS ->
+                                        stringRes(R.string.akshar__setup__microphone__open_settings_btn)
+                                    null -> null
+                                },
+                                // Skip is a real button here: declining is as easy to find as granting.
+                                secondaryActionOutlined =
+                                    secondaryAction == SetupWizard.MicrophoneStepAction.CONTINUE,
+                                onSecondaryAction = {
+                                    when (secondaryAction) {
+                                        SetupWizard.MicrophoneStepAction.CONTINUE -> {
+                                            microphoneStep.skip()
+                                            goTo(nextStep)
+                                        }
+                                        SetupWizard.MicrophoneStepAction.GRANT -> microphoneStep.grant()
+                                        SetupWizard.MicrophoneStepAction.OPEN_APP_SETTINGS ->
+                                            microphoneStep.openAppSettings()
+                                        null -> Unit
+                                    }
+                                },
+                            )
+                        }
 
                         SetupWizardStep.CHOOSE_LAYOUTS -> ChooseLayoutsStepContent()
 
@@ -698,6 +776,7 @@ private fun ActionStepContent(
     completedBadgeText: String?,
     secondaryActionLabel: String?,
     onSecondaryAction: () -> Unit,
+    secondaryActionOutlined: Boolean = false,
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -773,8 +852,14 @@ private fun ActionStepContent(
         }
 
         if (secondaryActionLabel != null) {
-            TextButton(onClick = onSecondaryAction) {
-                Text(text = secondaryActionLabel)
+            if (secondaryActionOutlined) {
+                OutlinedButton(onClick = onSecondaryAction) {
+                    Text(text = secondaryActionLabel)
+                }
+            } else {
+                TextButton(onClick = onSecondaryAction) {
+                    Text(text = secondaryActionLabel)
+                }
             }
         }
     }
