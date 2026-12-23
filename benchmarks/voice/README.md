@@ -34,11 +34,13 @@ such as `[["ठूलो","ठुलो"],["एक जना","एकजना"]
 | Dataset | Headline view | Also shown |
 | --- | --- | --- |
 | FLEURS and any set without accepted variants | `normalized` | `strict` |
-| Recording manifest (`akshar-realworld`) | `normalized+variants` | `normalized`, `strict`, `normalized+spoken` |
+| Recording manifest (`akshar-realworld`) | `normalized+variants` | `normalized`, `strict`, `normalized+spoken`, `normalized+variants+spoken` |
 
 `strict` is always shown. The report names the headline view in `headline_view`: it is
 `normalized+variants` only when every utterance belongs to an `akshar-realworld` dataset and at
-least one carries variants. `normalized+spoken` is never a headline.
+least one carries variants. The two spoken views are never a headline.
+`normalized+variants+spoken` is the fairest view for number and code-switch prompts, but it is
+not the headline: read it beside `normalized+variants`.
 
 ## Recording manifest runs
 
@@ -137,7 +139,7 @@ Not done on purpose: chandrabindu and anusvara are not unified, hrasva and dirgh
 unified, visarga is not dropped, and number words are not converted to digits. These are real
 differences in written Nepali.
 
-The scorer version (1.1.0, which added the two views above) and the normalisation version
+The scorer version (1.2.0; the three views above came after 1.0.0) and the normalisation version
 (1.0.0, rules unchanged) are separate. Changing any rule requires a new `NORMALIZATION_VERSION` and a new pinned fingerprint in
 `tools/test_voice_normalize.py`, and every baseline must be pinned again in a reviewed commit
 that says why. The regression check refuses to compare reports from different rules.
@@ -183,8 +185,8 @@ Proper nouns, code switching, boundaries, spelling, capture, punctuation and sta
 are computed as before, without variants.
 
 Manifest notes can list a variant of a word that occurs only in the read-aloud form (mostly
-number words and रुपैयाँ). These change no score today, and the join tool reports how many there
-are.
+number words and रुपैयाँ). These count only in `normalized+variants+spoken`, and the join tool
+reports how many there are.
 
 ### `normalized+spoken`
 
@@ -198,7 +200,16 @@ no number words are parsed. A recogniser that writes `साढे सात` fo
 much of the error is formatting. Code-switching recall is unchanged and still counts Devanagari
 words found instead of Latin ones.
 
-Each view is computed on its own: there is no combined variants and spoken view.
+Each view is computed on its own.
+
+### `normalized+variants+spoken`
+
+For each utterance, the hypothesis is scored against the written reference and against
+`ref_spoken`, both with the utterance's own variant groups accepted (so `दश` matches a spoken
+`दस`). The one with fewer word errors is used; a tie uses the written text. The report counts
+which reference won, and lists the accepted pairs and errors removed for the references that were
+used. A variant applies only where it is aligned, as in `normalized+variants`. It is computed
+when the set has variants or spoken references.
 
 ## Metric definitions
 

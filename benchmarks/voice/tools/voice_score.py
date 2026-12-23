@@ -29,10 +29,11 @@ import voice_metrics as vm
 import voice_normalize as vn
 import voice_report
 
-SCORER_VERSION = "1.1.0"
+SCORER_VERSION = "1.2.0"
 REALWORLD_DATASET = "akshar-realworld"
 VARIANT_VIEW = "normalized+variants"
 SPOKEN_VIEW = "normalized+spoken"
+COMBINED_VIEW = "normalized+variants+spoken"
 HYP_SCHEMA = "akshar.voice.hyp/1"
 REPORT_SCHEMA = "akshar.voice.report/1"
 STAGES = ("upstream", "raw", "boundary", "grammar", "punct", "live")
@@ -196,52 +197,89 @@ def profile_block(items: Sequence[Scored]) -> dict:
             "sentence_exact": {"count": exact, "rate": vm.rate(exact, len(items))}}
 
 
-def variant_view(items: Sequence[Scored]) -> Any:
-    """``normalized`` with each utterance's own accepted variants counted as correct."""
-    if not any(s.utt.meta.get("variants") for s in items):
-        return "NOT_APPLICABLE (no accepted variants in this set)"
-    rescored: List[Scored] = []
+@dataclass
+class Rescued:
+    """One utterance with its variants applied, and what they changed."""
+
+    scored: Scored
+    matches: Counter
+    saved: Counter
+    removed: int
+
+
+def apply_variants(s: Scored) -> Rescued:
+    """Rescore against ``s.ref`` accepting the utterance's own variant forms."""
+    table = vm.variant_table(s.utt.meta.get("variants") or [])
     matches: Counter = Counter()
     saved: Counter = Counter()
-    carrying = 0
-    for s in items:
-        table = vm.variant_table(s.utt.meta.get("variants") or [])
-        carrying += bool(table)
-        if not table or s.ref == s.hyp:
-            rescored.append(s)
+    if not table or s.ref == s.hyp:
+        return Rescued(s, matches, saved, 0)
+    ops = vm.align(s.ref, s.hyp, variants=table)
+    best_form = list(s.ref)
+    for op in reversed(ops):
+        if op.kind != "var":
             continue
-        ops = vm.align(s.ref, s.hyp, variants=table)
-        best_form = list(s.ref)
-        for op in reversed(ops):
-            if op.kind != "var":
-                continue
-            ref_span, hyp_span = s.ref[op.i:op.i + op.n], s.hyp[op.j:op.j + op.m]
-            best_form[op.i:op.i + op.n] = hyp_span
-            pair = (" ".join(ref_span), " ".join(hyp_span))
-            matches[pair] += 1
-            saved[pair] += vm.count_ops(vm.align(ref_span, hyp_span), op.n).errors
-        words = vm.count_ops(ops, len(s.ref))
-        chars = _char_counts("".join(best_form), "".join(s.hyp))
-        if chars.errors > s.chars.errors:
-            chars = s.chars
-        # Denominators stay those of the reference as written.
-        rescored.append(Scored(s.utt, s.ref, s.hyp, ops, words,
-                               chars._replace(ref=s.chars.ref)))
-    exact = sum(s.words.errors == 0 for s in rescored)
-    return {
-        "utterances": len(rescored),
-        "utterances_with_variants": carrying,
-        "wer": error_block(rescored, "word"),
-        "cer": error_block(rescored, "char"),
-        "sentence_exact": {"count": exact, "rate": vm.rate(exact, len(rescored))},
+        ref_span, hyp_span = s.ref[op.i:op.i + op.n], s.hyp[op.j:op.j + op.m]
+        best_form[op.i:op.i + op.n] = hyp_span
+        pair = (" ".join(ref_span), " ".join(hyp_span))
+        matches[pair] += 1
+        saved[pair] += vm.count_ops(vm.align(ref_span, hyp_span), op.n).errors
+    words = vm.count_ops(ops, len(s.ref))
+    chars = _char_counts("".join(best_form), "".join(s.hyp))
+    if chars.errors > s.chars.errors:
+        chars = s.chars
+    # Denominators stay those of the reference as written.
+    scored = Scored(s.utt, s.ref, s.hyp, ops, words, chars._replace(ref=s.chars.ref))
+    return Rescued(scored, matches, saved, s.words.errors - words.errors)
+
+
+def _rescue_block(items: Sequence[Rescued]) -> dict:
+    matches: Counter = Counter()
+    saved: Counter = Counter()
+    for item in items:
+        matches.update(item.matches)
+        saved.update(item.saved)
+    block = profile_block([item.scored for item in items])
+    # Exact here means no word error, since an accepted variant differs as text.
+    exact = sum(item.scored.words.errors == 0 for item in items)
+    block["sentence_exact"] = {"count": exact, "rate": vm.rate(exact, len(items))}
+    block.update({
+        "utterances_with_variants": sum(bool(i.scored.utt.meta.get("variants")) for i in items),
         "variant_matches": sum(matches.values()),
-        "word_errors_removed": sum(s.words.errors for s in items)
-        - sum(s.words.errors for s in rescored),
+        "word_errors_removed": sum(item.removed for item in items),
         "by_variant": [{"reference": a, "hypothesis": b, "matches": count,
                         "word_errors_removed": saved[(a, b)]}
                        for (a, b), count in sorted(matches.items(),
                                                    key=lambda x: (-x[1], x[0]))],
-    }
+    })
+    return block
+
+
+def variant_view(items: Sequence[Scored]) -> Any:
+    """``normalized`` with each utterance's own accepted variants counted as correct."""
+    if not any(s.utt.meta.get("variants") for s in items):
+        return "NOT_APPLICABLE (no accepted variants in this set)"
+    return _rescue_block([apply_variants(s) for s in items])
+
+
+def _spoken_score(s: Scored, stage: str) -> Optional[Scored]:
+    spoken = s.utt.meta.get("ref_spoken")
+    if not spoken or not vn.words(spoken):
+        return None
+    return score_text(s.utt, vn.normalize(spoken), vn.normalize(s.utt.stages[stage]))
+
+
+def _winner(written: Scored, spoken: Optional[Scored]) -> str:
+    if spoken is None:
+        return "no_spoken_reference"
+    if spoken.words.errors < written.words.errors:
+        return "spoken"
+    return "text" if written.words.errors < spoken.words.errors else "tie_text_used"
+
+
+def _used(winners: Counter) -> dict:
+    return {name: winners[name]
+            for name in ("text", "spoken", "tie_text_used", "no_spoken_reference")}
 
 
 def spoken_view(items: Sequence[Scored], stage: str) -> Any:
@@ -251,22 +289,30 @@ def spoken_view(items: Sequence[Scored], stage: str) -> Any:
     chosen: List[Scored] = []
     winners: Counter = Counter()
     for s in items:
-        spoken = s.utt.meta.get("ref_spoken")
-        if not spoken or not vn.words(spoken):
-            winners["no_spoken_reference"] += 1
-            chosen.append(s)
-            continue
-        other = score_text(s.utt, vn.normalize(spoken), vn.normalize(s.utt.stages[stage]))
-        if other.words.errors < s.words.errors:
-            winners["spoken"] += 1
-            chosen.append(other)
-        else:
-            winners["text" if s.words.errors < other.words.errors else "tie_text_used"] += 1
-            chosen.append(s)
+        other = _spoken_score(s, stage)
+        winner = _winner(s, other)
+        winners[winner] += 1
+        chosen.append(other if winner == "spoken" and other else s)
     block = profile_block(chosen)
-    block["reference_used"] = {
-        name: winners[name]
-        for name in ("text", "spoken", "tie_text_used", "no_spoken_reference")}
+    block["reference_used"] = _used(winners)
+    return block
+
+
+def combined_view(items: Sequence[Scored], stage: str) -> Any:
+    """Both references with the utterance's variants, then the one with fewer word errors."""
+    if not any(s.utt.meta.get("variants") or s.utt.meta.get("ref_spoken") for s in items):
+        return "NOT_APPLICABLE (no accepted variants or spoken references in this set)"
+    chosen: List[Rescued] = []
+    winners: Counter = Counter()
+    for s in items:
+        written = apply_variants(s)
+        other = _spoken_score(s, stage)
+        aloud = apply_variants(other) if other else None
+        winner = _winner(written.scored, aloud.scored if aloud else None)
+        winners[winner] += 1
+        chosen.append(aloud if winner == "spoken" and aloud else written)
+    block = _rescue_block(chosen)
+    block["reference_used"] = _used(winners)
     return block
 
 
@@ -730,7 +776,8 @@ def build_report(paths: Sequence[str], run_info_paths: Sequence[str] = (),
             "missing": len(utterances) - len(present),
             "empty_hypotheses": sum(not u.stages[stage].strip() for u in present),
             "profiles": {p: profile_block(v) for p, v in scored[stage].items()},
-            "views": {VARIANT_VIEW: variant_view(items), SPOKEN_VIEW: spoken_view(items, stage)},
+            "views": {VARIANT_VIEW: variant_view(items), SPOKEN_VIEW: spoken_view(items, stage),
+                      COMBINED_VIEW: combined_view(items, stage)},
             "dataset_reference_view": profile_block(dataset_ref) if dataset_ref else NOT_MEASURED,
             "excluding_number_references": {
                 "excluded": len(items) - len(plain),

@@ -30,8 +30,8 @@ def parse_variants(notes: str, text: str,
 
     Returns the groups (form in the prompt first), a message for every entry that mentions a
     variant but cannot be used, and the entries whose form occurs only in the read-aloud form.
-    Those are kept in the groups but change no score, because variants are applied to the
-    written reference only. Free-text entries are ignored.
+    Those are kept in the groups and count only in ``normalized+variants+spoken``. Free-text
+    entries are ignored.
     """
     groups: List[List[str]] = []
     problems: List[str] = []
@@ -129,7 +129,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     print(f"joined {len(output)} utterances, {len(problems)} unusable variant entries, "
-          f"{len(aloud)} entries for the read-aloud form only (they change no score)")
+          f"{len(aloud)} entries for the read-aloud form only "
+          "(counted only in normalized+variants+spoken)")
     return 0
 
 
