@@ -105,20 +105,61 @@ stages, none of them normalized:
 | `raw` | greedy CTC only |
 | `boundary` | greedy CTC plus boundary rules |
 | `decoder` | lexicon decoder plus boundary rules, whole clip |
-| `live` | what the keyboard would commit: the shipped recognizer on chunked audio, segments joined by spaces |
-| `grammar`, `punct` | only when a text stage is plugged in with `--text-stage` |
+| `live` | what the recognizer emits before the text stage: the shipped recognizer on chunked audio, segments joined by spaces |
+| `grammar` | with `--text-stage`: the committed text without the marks the composer added (word-level processing only) |
+| `punct` | with `--text-stage`: the text exactly as the keyboard commits it, marks and trailing space included |
+
+Stage names are pipeline positions. `live` is never the final text: the final text is `punct`.
+With `--text-stage` each line also stores the recognizer's segments in `meta.live_segments`
+(`text`, `silence_before_ms`, `forced_split`), so the text stage can be run again without audio.
 
 `--hyp-main-out` writes the same file for the pipeline as on `main` (`live` then comes from the
 frozen baseline recognizer and there is no `decoder` stage). `--run-info` writes the machine, the
 thread count, the SHA-256 of every model file, the commit, load time, memory, CPU time, real-time
-factor, the command and the scores.
+factor, segment and forced-split counts, the text stage and its total time, the command and the
+scores.
 
-### Text stage hook
+### Text stage
 
-Grammar correction and punctuation are not part of this benchmark. `ShrotaBenchTextStage` in
-`ShrotaBenchSupport.kt` is the hook for them: a class with a no-argument constructor that
-implements `grammar(text)` and `punctuate(segments)`, named with `--text-stage` and present on the
-class path. Its output is scored and written to the `grammar` and `punct` stages.
+`--text-stage shrotabench.ShrotaBenchAksharTextStage` runs the keyboard's own commit path on the
+segments of each clip: a `VoiceDictationWriter` (the listener `VoicePanelSession` gives the
+recognizer) with a `VoiceCommitComposer` on a `NepaliSpeechPostProcessor`, every segment with its
+real pause length and forced-split flag, and a normal end of dictation. Three things differ from a
+phone and are fixed here: the text field is empty, there is no user dictionary, and the lexicon is
+the bundled one.
+
+```bash
+# every stage from one command
+benchmarks/shrota/run.sh --dataset fleurs:<root>:test --no-previews \
+  --upstream-hyp <out>/upstream-test.jsonl --text-stage shrotabench.ShrotaBenchAksharTextStage \
+  --hyp-out <out>/fleurs-test.jsonl --run-info <out>/fleurs-test.run.json
+
+# the text stage again on stored segments, no model and no audio (seconds, not minutes)
+benchmarks/shrota/run.sh --text-stage shrotabench.ShrotaBenchAksharTextStage \
+  --replay-hyp <out>/fleurs-dev.jsonl --hyp-out <out>/fleurs-dev.replay.jsonl
+
+# the same with one rule family switched off, to attribute edits to it
+benchmarks/shrota/run.sh --text-stage shrotabench.ShrotaBenchAksharTextStage \
+  --replay-hyp <out>/fleurs-dev.jsonl --text-options off=joining --hyp-out <out>/dev.off-joining.jsonl
+```
+
+`--text-options off=<name>+<name>` takes the fields of `NepaliSpeechPostProcessor.Rules`:
+`sequenceRepair`, `eyelashRa`, `pluralSuffix`, `joining`, `correction`, `boundaryMove`,
+`agreement`, `firstPersonOwnClause`. Without it the shipped rules run. A replay gives the same
+`grammar` and `punct` text as the run that wrote the segments (checked on all 305 FLEURS dev
+clips). `--live-only` skips the offline systems and the frozen `main` recognizer when only the
+live stages are wanted.
+
+Another text stage can be plugged in the same way: a class with a no-argument constructor that
+implements `ShrotaBenchTextStage` (`configure`, `commit(segments)`, `describe`) in
+`ShrotaBenchSupport.kt` and is on the class path.
+
+### What the keyboard's lexicon knows
+
+`--word-info <words.txt> --word-info-out <tsv>` needs no audio. For every line of the word list it
+writes whether the keyboard's lexicon and morphology accept the word (`NepaliWordForms.isKnown`)
+and whether it is ranked vocabulary. `benchmarks/voice/tools/voice_gap_analysis.py` uses the
+table to compare what a dataset asks the recognizer to write with what the keyboard knows.
 
 ## Reading the numbers
 

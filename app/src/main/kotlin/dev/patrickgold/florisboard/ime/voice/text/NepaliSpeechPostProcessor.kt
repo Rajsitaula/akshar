@@ -72,6 +72,11 @@ class NepaliSpeechPostProcessor(
         val boundaryMove: Boolean = true,
         /** Subject-verb agreement ([NepaliGrammarPostProcessor.agreeSpokenClause]). */
         val agreement: Boolean = true,
+        /**
+         * A first-person singular subject (`म`, `मैले`) completes verbs only up to the first finite
+         * verb after it. Off: it stays in force to the end of the segment, as before this switch.
+         */
+        val firstPersonOwnClause: Boolean = true,
     )
 
     /** Processes a whole utterance and returns it as one string without punctuation. */
@@ -246,13 +251,13 @@ class NepaliSpeechPostProcessor(
 
     private fun agree(words: MutableList<String>, context: List<String>) {
         if (context.isEmpty()) {
-            NepaliGrammarPostProcessor.agreeSpokenClause(words, lexicon)
+            NepaliGrammarPostProcessor.agreeSpokenClause(words, lexicon, rules.firstPersonOwnClause)
             return
         }
         val clause = ArrayList<String>(context.size + words.size)
         clause.addAll(context)
         clause.addAll(words)
-        if (!NepaliGrammarPostProcessor.agreeSpokenClause(clause, lexicon)) return
+        if (!NepaliGrammarPostProcessor.agreeSpokenClause(clause, lexicon, rules.firstPersonOwnClause)) return
         for (i in words.indices) words[i] = clause[context.size + i]
     }
 

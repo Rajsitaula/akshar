@@ -36,6 +36,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.NepaliWordForms
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -529,4 +530,23 @@ fun replayTextStage(input: File, output: File, stage: ShrotaBenchTextStage): Dou
         }
     }
     return postMs
+}
+
+/**
+ * `--word-info`: one line per input word with two flags, as the keyboard's own engine sees it:
+ * `known` (a headword or a regular inflection, [NepaliWordForms.isKnown], the test the text stage
+ * uses before it touches a word) and `ranked` (the word or its headword belongs to the ranked
+ * core vocabulary, [NepaliWordForms.isCoreWord]). Used to describe a text, not to score it.
+ */
+fun writeWordInfo(input: File, output: File, lexicon: NepaliCoreLexicon) {
+    output.absoluteFile.parentFile.mkdirs()
+    output.bufferedWriter().use { out ->
+        out.write("word\tknown\tranked\n")
+        for (word in input.readLines()) {
+            if (word.isBlank()) continue
+            val known = NepaliWordForms.isKnown(word, lexicon, null)
+            val ranked = NepaliWordForms.isCoreWord(word, lexicon, null)
+            out.write("$word\t${if (known) 1 else 0}\t${if (ranked) 1 else 0}\n")
+        }
+    }
 }

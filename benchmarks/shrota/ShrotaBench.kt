@@ -82,6 +82,8 @@ private const val USAGE = """usage: ShrotaBench --pack <dir> --rules <boundary-r
   --hyp-out <jsonl>              hypothesis file, improved pipeline (akshar.voice.hyp/1)
   --hyp-main-out <jsonl>         hypothesis file, pipeline as on main
   --run-info <json>              machine, model digests, timings and scores of this run
+  --word-info <words.txt>        no audio: for every line, whether the keyboard's lexicon and morphology know the
+                                 word and whether it is ranked vocabulary; written to --word-info-out <tsv>
   --mel-ref <mel.f32>            numeric parity check against a float32 mel dump
   --print N                      print the transcripts of the first N clips"""
 
@@ -245,6 +247,12 @@ fun main(args: Array<String>) {
         val postMs = replayTextStage(File(replayed), File(out), textStage)
         println("replayed the text stage (${textStage.describe()}) on the live segments of $replayed")
         println("text stage time: ${"%.0f".format(postMs)} ms in total on ${Machine.describe()}")
+        return
+    }
+    options.text("--word-info")?.let { path ->
+        val out = options.text("--word-info-out")
+        require(coreLexicon != null && out != null) { "--word-info needs --lexicon and --word-info-out" }
+        writeWordInfo(File(path), File(out), coreLexicon)
         return
     }
     if (packPath == null || rulesPath == null || datasetSpec == null) {

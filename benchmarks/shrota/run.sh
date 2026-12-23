@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds and runs the Shrota voice pipeline benchmark on a desktop or single-board computer.
 # Requirements: JDK 17+, kotlinc 2.x on PATH, curl. See benchmarks/shrota/README.md.
+# The compiler needs more than its default heap for the linguistics module: JAVA_OPTS is set to
+# -Xmx1200m for kotlinc unless the caller has set it.
 #
 # usage: benchmarks/shrota/run.sh --dataset <spec> [ShrotaBench options]
 # The model pack, the boundary rules and the lexicon default to the files in this repository.
@@ -29,13 +31,15 @@ ORT="$(fetch com/microsoft/onnxruntime/onnxruntime/1.22.0/onnxruntime-1.22.0.jar
 CP="$SER_CORE:$SER_JSON:$ORT"
 
 # The lexicon and morphology the decoder consults: the app's own linguistics module.
+export JAVA_OPTS="${JAVA_OPTS:--Xmx1200m}"
 CORE_SRC="$ROOT/core/nepali-linguistics/src/commonMain/kotlin"
 CORE_JAR="$WORK/nepali-linguistics.jar"
 if newer_than "$CORE_JAR" "$CORE_SRC"; then
   kotlinc -nowarn "$CORE_SRC" -d "$CORE_JAR"
 fi
 
-SRC="$ROOT/app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/shrota"
+VOICE="$ROOT/app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice"
+SRC="$VOICE/shrota"
 FULL="$ROOT/app/src/shrota/kotlin/dev/patrickgold/florisboard/ime/voice/shrota"
 BENCH="$ROOT/benchmarks/shrota"
 BENCH_JAR="$WORK/shrota-bench.jar"
@@ -44,8 +48,13 @@ APP_SOURCES=(
   "$SRC/ShrotaFeatures.kt" "$SRC/ShrotaCtc.kt" "$SRC/ShrotaBoundary.kt" "$SRC/ShrotaDecoder.kt"
   "$SRC/ShrotaRecognizer.kt" "$SRC/ShrotaModelPack.kt" "$SRC/ShrotaCoreLexicon.kt"
   "$SRC/ShrotaDictation.kt" "$FULL/ShrotaOrtModel.kt"
+  # The text stage and the class that commits its output (used with --text-stage).
+  "$VOICE/text/NepaliSpeechPostProcessor.kt" "$VOICE/text/VoiceCommitComposer.kt" "$VOICE/VoiceDictationWriter.kt"
 )
-BENCH_SOURCES=("$BENCH/ShrotaBench.kt" "$BENCH/ShrotaBenchSupport.kt" "$BENCH/baseline/BaselineRecognizer.kt")
+BENCH_SOURCES=(
+  "$BENCH/ShrotaBench.kt" "$BENCH/ShrotaBenchSupport.kt" "$BENCH/ShrotaBenchAksharTextStage.kt"
+  "$BENCH/baseline/BaselineRecognizer.kt"
+)
 if newer_than "$BENCH_JAR" "${APP_SOURCES[@]}" "${BENCH_SOURCES[@]}" || [ "$CORE_JAR" -nt "$BENCH_JAR" ]; then
   kotlinc -nowarn -include-runtime -cp "$CP:$CORE_JAR" "${APP_SOURCES[@]}" "${BENCH_SOURCES[@]}" -d "$BENCH_JAR"
 fi

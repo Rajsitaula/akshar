@@ -235,6 +235,30 @@ class NepaliSpeechTextRulesTest {
         assertEquals(listOf("चिया", "कि", "पानी"), agree("चिया", "कि", "पानी"))
     }
 
+    @Test
+    fun firstPersonSingularGovernsItsOwnClauseOnly() {
+        fun words(text: String): List<String> = text.split(' ')
+        // The subject's own verb is completed. The next clause has its own subject, and its `ए`
+        // forms are ordinary third-person pasts.
+        assertEquals(
+            words("म घर गएँ र केटाहरू स्कुल गए रे"),
+            agree(*words("म घर गए र केटाहरू स्कुल गए रे").toTypedArray()),
+        )
+        assertEquals(
+            words("म बिरामी थिएँ र डाक्टरहरू आए अनि गए रे"),
+            agree(*words("म बिरामी थिए र डाक्टरहरू आए अनि गए रे").toTypedArray()),
+        )
+        // The price: a second verb that does share the subject is left as it was heard.
+        assertEquals(
+            words("म घर गएँ र खाना खाए अनि सुते रे"),
+            agree(*words("म घर गए र खाना खाए अनि सुते रे").toTypedArray()),
+        )
+        // Without the limit the subject stays in force to the end of the words.
+        val unlimited = words("म घर गए र केटाहरू स्कुल गए रे").toMutableList()
+        NepaliGrammarPostProcessor.agreeSpokenClause(unlimited, lexicon, firstPersonOwnClause = false)
+        assertEquals(words("म घर गएँ र केटाहरू स्कुल गएँ रे"), unlimited)
+    }
+
     // ---- Sentence boundaries ---------------------------------------------------------------------
 
     @Test

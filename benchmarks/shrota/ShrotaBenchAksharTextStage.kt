@@ -50,6 +50,7 @@ class ShrotaBenchAksharTextStage : ShrotaBenchTextStage {
         val off = (options["off"] ?: "").split("+").filter { it.isNotEmpty() }.toSet()
         val known = setOf(
             "sequenceRepair", "eyelashRa", "pluralSuffix", "joining", "correction", "boundaryMove", "agreement",
+            "firstPersonOwnClause",
         )
         require(known.containsAll(off)) { "unknown rule family in off=: ${off - known}; known: $known" }
         val rules = NepaliSpeechPostProcessor.Rules(
@@ -60,6 +61,7 @@ class ShrotaBenchAksharTextStage : ShrotaBenchTextStage {
             correction = "correction" !in off,
             boundaryMove = "boundaryMove" !in off,
             agreement = "agreement" !in off,
+            firstPersonOwnClause = "firstPersonOwnClause" !in off,
         )
         processor = NepaliSpeechPostProcessor(lexicon, overlay = null, rules = rules)
         description = "VoiceDictationWriter + VoiceCommitComposer + NepaliSpeechPostProcessor, " +

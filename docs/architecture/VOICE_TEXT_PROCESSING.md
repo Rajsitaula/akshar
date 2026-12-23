@@ -189,6 +189,16 @@ Recognisers drop the chandrabindu that separates persons. With an explicit subje
   conditional. `म गए पनि हुन्छ` and `म आए भने` are not touched, and neither is a `गए` at the end
   of a segment, because the next segment may begin with `भने`.
 
+A first-person singular subject governs only its own clause. Speech has no punctuation, and one
+segment often holds several clauses: in `मैले साथी गुमाए र बाटामा मानिसहरू बसिरहेका थिए` the first
+verb becomes `गुमाएँ` and the second stays `थिए`, because its subject is `मानिसहरू`. The rule ends
+the subject's reach at the first finite verb after it. Before this limit the subject stayed in
+force to the end of the segment and turned later third-person verbs into first person (measured
+on recogniser output, see "On recogniser output" below). Two things follow from the limit and
+are accepted: a second verb that does share the subject (`म घर गएँ र खाना खाए`) is left as it was
+heard, and a past form that the rule does not complete (`मैले किताब पढे र ...`, because `पढेँ` is not
+in the lexicon) does not end the clause.
+
 The disambiguations that `postProcess` applies to Romanized typing (`ma`, `khana`, `pani`, `ki`,
 and `पठाउ` to `पढाउ` after `शिक्षक`) are off for speech. The `कि`/`की` rule in particular would turn
 `चिया कि कफी` into `की`.
