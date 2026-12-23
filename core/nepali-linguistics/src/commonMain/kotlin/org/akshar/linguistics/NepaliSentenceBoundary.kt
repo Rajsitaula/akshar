@@ -363,10 +363,38 @@ object NepaliSentenceBoundary {
         var found = false
         for (i in sentence.indices) {
             if (sentence[i] in EMBEDDING_WORDS) return false
-            if (!found && interrogativeAt(sentence, i, lexicon)) found = true
+            if (!found && interrogativeAt(sentence, i, lexicon) && asksInFinalClause(sentence, i, verbAt, lexicon)) {
+                found = true
+            }
         }
         return found
     }
+
+    /**
+     * Whether the interrogative word at [index] belongs to the clause that ends the sentence. In a
+     * long sentence an interrogative word far from the end is usually a relative, an indefinite or
+     * part of an embedded question (`... के हो भनी निर्धारण गर्न ... कुरा गर्नुहोस्`), and such a
+     * sentence is a statement. The word counts only when all of this holds:
+     * - it opens the sentence (first or second word) or stands within the last
+     *   [QUESTION_WINDOW_WORDS] words;
+     * - no finite verb closes its clause before the final verb (`कति ठूलो थियो र ...`);
+     * - it does not follow the complementizer `कि` (`प्रश्न गर्‍यो कि के ...`).
+     */
+    private fun asksInFinalClause(
+        sentence: List<String>,
+        index: Int,
+        verbAt: Int,
+        lexicon: NepaliCoreLexicon,
+    ): Boolean {
+        if (index > 1 && sentence.size - index > QUESTION_WINDOW_WORDS) return false
+        if (index > 0 && sentence[index - 1] == "कि") return false
+        for (i in index + 1 until verbAt) {
+            if (NepaliVerbForms.isFinite(sentence[i], lexicon)) return false
+        }
+        return true
+    }
+
+    private const val QUESTION_WINDOW_WORDS = 7
 
     /** At the end of the text only: `तिम्रो नाम के`, `अनि तिमी नि`, `चिया कि कफी`. */
     private fun isVerblessQuestion(sentence: List<String>, lexicon: NepaliCoreLexicon): Boolean {

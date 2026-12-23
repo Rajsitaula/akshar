@@ -99,6 +99,36 @@ class VoiceCommitComposerTest {
     }
 
     @Test
+    fun `an interrogative word far from the end does not make a long statement a question`() {
+        // The clause with the interrogative word is closed by its own finite verb.
+        assertEquals(
+            "यो कति ठूलो थियो र अब के हुनेछ हामी अझै पनि बुझ्ने कोसिस गर्दै छौँ$danda",
+            dictateText("यो कति ठूलो थियो र अब के हुनेछ हामी अझै पनि बुझ्ने कोसिस गर्दै छौँ"),
+        )
+        // Mid-sentence and more than seven words from the end.
+        assertEquals(
+            "हामी भोलि कुन बाटो भएर गाउँको पुरानो घरमा बिहानै सबै जना सँगै जानेछौँ$danda",
+            dictateText("हामी भोलि कुन बाटो भएर गाउँको पुरानो घरमा बिहानै सबै जना सँगै जानेछौँ"),
+        )
+        // After the complementizer the question is reported, not asked.
+        assertFalse(dictateText("उसले मलाई सोध्यो कि के यो काम आज नै सकिन्छ").contains('?'))
+    }
+
+    @Test
+    fun `real questions keep their mark whatever their length`() {
+        assertEquals("के तिमी भोलि बिहान हामीसँग पोखरा जान सक्छौ?", dictateText("के तिमी भोलि बिहान हामीसँग पोखरा जान सक्छौ"))
+        assertEquals(
+            "हिजो किन तिमीले मलाई फोन गर्दा पनि जवाफ दिएनौ?",
+            dictateText("हिजो किन तिमीले मलाई फोन गर्दा पनि जवाफ दिएनौ"),
+        )
+        assertEquals(
+            "तपाईंले यो फोन कहाँबाट कति रुपैयाँमा किन्नुभएको हो?",
+            dictateText("तपाईंले यो फोन कहाँबाट कति रुपैयाँमा किन्नुभएको हो"),
+        )
+        assertEquals("तिमीले खाना खायौ र अब कहाँ जाँदै छौ?", dictateText("तिमीले खाना खायौ र अब कहाँ जाँदै छौ"))
+    }
+
+    @Test
     fun `exclamation only for interjections`() {
         assertEquals("ओहो! कति राम्रो फूल फुलेको रहेछ!", dictateText("ओहो", "कति राम्रो फूल फुलेको रहेछ"))
         assertEquals(
