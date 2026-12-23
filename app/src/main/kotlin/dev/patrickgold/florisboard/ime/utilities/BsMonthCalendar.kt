@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -69,7 +70,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -190,15 +193,25 @@ internal fun BsMonthCalendar(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 6.dp)
-                    .semantics(mergeDescendants = true) { heading() },
+                    .padding(horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) {
+                        .clickable(
+                            onClickLabel = if (yearsDropdownOpen) null else stringRes(R.string.akshar__calendar__choose_year),
+                            role = Role.Button
+                        ) {
                             yearsDropdownOpen = !yearsDropdownOpen
+                        }
+                        .semantics {
+                            heading()
+                            if (yearsDropdownOpen) {
+                                collapse { yearsDropdownOpen = false; true }
+                            } else {
+                                expand { yearsDropdownOpen = true; true }
+                            }
                         }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -216,7 +229,9 @@ internal fun BsMonthCalendar(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = null,
                         tint = colors.content,
-                        modifier = Modifier.size(if (compact) 16.dp else 20.dp),
+                        modifier = Modifier
+                            .size(if (compact) 16.dp else 20.dp)
+                            .rotate(if (yearsDropdownOpen) 180f else 0f),
                     )
                 }
                 Text(
@@ -262,7 +277,11 @@ internal fun BsMonthCalendar(
             )
         }
         Box(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
+            Column(
+                // Hidden from TalkBack while the year list covers it.
+                modifier = if (yearsDropdownOpen) Modifier.clearAndSetSemantics { } else Modifier,
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
+            ) {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     for (dayOfWeek in 0..6) {
                         Text(
@@ -336,7 +355,6 @@ internal fun BsMonthCalendar(
                 }
             }
         }
-
     }
 }
 
@@ -456,7 +474,6 @@ private fun YearDropdown(
             .background(colors.controlBackground, shape)
             .nestedScroll(KeepScrollInside)
     ) {
-
         items(BsYearMonth.LAST.year - firstYear + 1) { index ->
             val year = firstYear + index
             val isCurrent = year == current.year
@@ -464,6 +481,7 @@ private fun YearDropdown(
                 modifier = Modifier
                     .heightIn(min = rowHeight)
                     .clickable(role = Role.Button) { onPick(current.copy(year = year)) }
+                    .semantics { selected = isCurrent }
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.Center,
             ) {

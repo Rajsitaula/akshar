@@ -1402,5 +1402,6 @@
     <string name="akshar__widget__bs_date__label">नेपाली मिति</string>
     <string name="akshar__widget__bs_date__description">आजको वि.सं. मिति, बार र अङ्ग्रेजी मिति। मध्यरातपछि मिति आफैँ फेरिन्छ। ट्याप गर्दा नेपाली पात्रो खुल्छ।</string>
     <string name="akshar__widget__bs_date__unsupported">नेपाली मिति हेर्न उपकरणको मिति जाँच गर्नुहोस्</string>
+    <string name="akshar__calendar__choose_year">वर्ष छान्नुहोस्</string>
 
 </resources>
