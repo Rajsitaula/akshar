@@ -60,5 +60,8 @@ alongside). Copy lives in the `SLIDES`, `PRIVACY` and `LARGE` tables at the top 
   prefer captures from a real tablet or unfolded foldable. Use these until you have those, and
   replace them before foldable screenshots become mandatory (April 2027, per the Android Developers blog).
 - **Claims.** "No ads", "Offline core" and "No keystroke tracking" match README.md and
-  PRIVACY.md. If the Play build is the Full Edition (voice typing needs `RECORD_AUDIO`), keep the
-  wording "offline core" and do not say "100% offline".
+  PRIVACY.md. The Play bundle is now built from the Offline Voice Edition (`edition=voice` in
+  `.github/workflows/play-aab.yml`), which adds `RECORD_AUDIO` for on-device voice typing and still
+  has no `INTERNET` permission. Before uploading it, declare the microphone in Play Console (Data
+  safety: audio is processed on the device and not collected or shared) and mention voice typing
+  in the listing. "Works fully offline" stays true; do not say "no microphone".

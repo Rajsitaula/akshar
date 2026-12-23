@@ -120,7 +120,8 @@ configure<ApplicationExtension> {
     }
 
     androidResources {
-        // The bundled Shrota voice model (Full Edition) is memory-mapped straight from the APK.
+        // The bundled Shrota voice model (Offline Voice and Full Editions) is memory-mapped straight
+        // from the APK.
         noCompress += "onnx"
     }
 
@@ -147,13 +148,38 @@ configure<ApplicationExtension> {
 
     flavorDimensions += "edition"
     productFlavors {
+        // Strict Offline: no INTERNET, no RECORD_AUDIO, no voice typing code path at all.
         create("offline") {
             dimension = "edition"
             buildConfigField("boolean", "IS_OFFLINE_EDITION", "true")
+            buildConfigField("boolean", "HAS_ONDEVICE_VOICE", "false")
+            buildConfigField("boolean", "HAS_SYSTEM_VOICE", "false")
         }
+        // Offline Voice: Strict Offline plus RECORD_AUDIO and on-device Shrota voice typing.
+        // Still no INTERNET, and it never talks to a system speech recognition service.
+        create("voice") {
+            dimension = "edition"
+            buildConfigField("boolean", "IS_OFFLINE_EDITION", "true")
+            buildConfigField("boolean", "HAS_ONDEVICE_VOICE", "true")
+            buildConfigField("boolean", "HAS_SYSTEM_VOICE", "false")
+        }
+        // Full: on-device voice typing plus the optional system speech recognizer.
         create("full") {
             dimension = "edition"
             buildConfigField("boolean", "IS_OFFLINE_EDITION", "false")
+            buildConfigField("boolean", "HAS_ONDEVICE_VOICE", "true")
+            buildConfigField("boolean", "HAS_SYSTEM_VOICE", "true")
+        }
+    }
+
+    // The Shrota runtime glue (ONNX Runtime, AudioRecord) and the bundled model are shared by the
+    // two editions that have on-device voice typing. The Strict Offline Edition never sees them.
+    sourceSets {
+        listOf("voice", "full").forEach { edition ->
+            maybeCreate(edition).apply {
+                kotlin.directories += "src/shrota/kotlin"
+                assets.directories += "src/shrota/assets"
+            }
         }
     }
 
@@ -301,8 +327,9 @@ dependencies {
     implementation(projects.lib.native)
     implementation(projects.lib.snygg)
 
-    // On-device Nepali voice typing (Shrota ASR). Full Edition only: the Strict Offline Edition
-    // never links an inference runtime.
+    // On-device Nepali voice typing (Shrota ASR). Offline Voice and Full Editions only: the
+    // Strict Offline Edition never links an inference runtime.
+    "voiceImplementation"(libs.onnxruntime.android)
     "fullImplementation"(libs.onnxruntime.android)
 
     testImplementation(libs.kotest.assertions.core)
@@ -529,9 +556,9 @@ abstract class ExportSbomDependencyGraphTask : DefaultTask() {
 
 extensions.configure<ApplicationAndroidComponentsExtension> {
     onVariants { variant ->
-        if (variant.flavorName == "full") {
+        if (variant.flavorName == "full" || variant.flavorName == "voice") {
             // ONNX Runtime is a large native library. Store native libraries compressed in the
-            // Full APK and ship the runtime for ARM devices only; on other ABIs voice typing
+            // voice-capable APKs and ship the runtime for ARM devices only; on other ABIs voice typing
             // reports itself as unsupported. Pass -Pakshar.voice.x86=true to keep the x86
             // libraries for emulator testing.
             variant.packaging.jniLibs.useLegacyPackaging.set(true)

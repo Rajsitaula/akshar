@@ -24,15 +24,15 @@ Akshar requires **no mandatory accounts**, displays **zero advertisements**, sen
 
 ## 2. Actual Android Permissions by Edition
 
-Verified directly from [`app/src/main/AndroidManifest.xml`](app/src/main/AndroidManifest.xml) and [`app/src/full/AndroidManifest.xml`](app/src/full/AndroidManifest.xml):
+Verified directly from [`app/src/main/AndroidManifest.xml`](app/src/main/AndroidManifest.xml) [`app/src/voice/AndroidManifest.xml`](app/src/voice/AndroidManifest.xml) and [`app/src/full/AndroidManifest.xml`](app/src/full/AndroidManifest.xml):
 
-| Permission | Strict Offline Edition (`offline`) | Full Edition (`full`) | Purpose |
-| :--- | :--- | :--- | :--- |
-| `android.permission.INTERNET` | **ABSENT (CI-verified)** | **ABSENT today** *(reserved strictly for future opt-in connected features)* | Zero network access in Strict Offline Edition; core typing is 100% offline in both editions. |
-| `android.permission.RECORD_AUDIO` | **ABSENT (CI-verified)** | Declared *(opt-in runtime prompt)* | Used exclusively while the user taps **Speak** in Voice Typing; never used in background or in password, PIN, OTP, or payment fields. |
-| `android.permission.VIBRATE` | Declared | Declared | Optional keypress haptic feedback. |
-| `android.permission.POST_NOTIFICATIONS` | Declared | Declared | Optional crash alert notification (Android 13+). |
-| `android.permission.CAMERA` | **ABSENT** | **ABSENT** | Not requested. |
+| Permission | Strict Offline Edition (`offline`) | Offline Voice Edition (`voice`) | Full Edition (`full`) | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| `android.permission.INTERNET` | **ABSENT (CI-verified)** | **ABSENT (CI-verified)** | **ABSENT today** *(reserved strictly for future opt-in connected features)* | Zero network access in Strict Offline Edition; core typing is 100% offline in both editions. |
+| `android.permission.RECORD_AUDIO` | **ABSENT (CI-verified)** | Declared *(opt-in runtime prompt; on-device recognition only)* | Declared *(opt-in runtime prompt)* | Used exclusively while the user taps **Speak** in Voice Typing; never used in background or in password, PIN, OTP, or payment fields. |
+| `android.permission.VIBRATE` | Declared | Declared | Declared | Optional keypress haptic feedback. |
+| `android.permission.POST_NOTIFICATIONS` | Declared | Declared | Declared | Optional crash alert notification (Android 13+). |
+| `android.permission.CAMERA` | **ABSENT** | **ABSENT** | **ABSENT** | Not requested. |
 
 ---
 
@@ -59,6 +59,7 @@ All keyboard data remains strictly inside Android's private application sandbox:
 ## 4. Strict Offline vs. Full Edition & Optional Connected Features
 
 - **Strict Offline Edition (`offline`):** Never declares `INTERNET` or `RECORD_AUDIO` (enforced by GitHub Actions CI). Receives updated dictionaries strictly through app releases or explicit local user imports - never via automatic network requests.
+- **Offline Voice Edition (`voice`):** The Strict Offline Edition plus on-device Nepali voice typing. Declares `RECORD_AUDIO` and never `INTERNET` (enforced by GitHub Actions CI). Speech is recognized on your phone by the bundled Shrota ASR model (by Nikit Hamal) only while you tap **Speak**; audio stays in memory for the sentence being spoken, is never written to storage, and cannot leave the device. This edition has no system speech recognizer and no English dictation, and voice typing is refused in password, PIN, OTP, and payment fields. This is the edition built for Google Play.
 - **Full Edition (`full`):** Core typing intelligence, 193,423-word Nepali & 58,000-word English dictionaries, handwriting, clipboard, text editing, and Nepali utilities still run **100% offline**. Optional connected features require explicit user activation:
   - **Voice Typing (`ne-NP` / `en-US`):** Requests `RECORD_AUDIO` only after displaying a clear privacy notice and only captures audio when the user taps **Speak**. Capture stops immediately on password, PIN, OTP, and payment fields, on a field change, and on panel dismissal, and never happens in the background. For Nepali you choose the engine yourself, and Akshar never switches engines on its own:
     - **On-device (experimental, default for Nepali):** Speech is recognized on your phone by the Shrota ASR model (by Nikit Hamal), which is included in the Full Edition app. Audio stays in memory only for the sentence being spoken, is never written to storage, and never leaves the device. The Full Edition has no `INTERNET` permission, so it cannot upload audio or text. Recognized text is not logged and is not used for learning.

@@ -38,6 +38,7 @@ on:
       - 'gradle/wrapper/gradle-wrapper.properties'
       - 'app/src/main/AndroidManifest.xml'
       - 'app/src/full/AndroidManifest.xml'
+      - 'app/src/voice/AndroidManifest.xml'
       - 'app/src/main/kotlin/dev/patrickgold/florisboard/ime/core/AksharDefaultSubtypes.kt'
       - 'app/src/main/assets/ime/keyboard/**'
       - 'app/src/main/assets/ime/dict/**/PROVENANCE.json'

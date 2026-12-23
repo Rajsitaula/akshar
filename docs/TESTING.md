@@ -212,7 +212,7 @@ Because headless CI verifies JSON mapping integrity, zero `U+25CC` emission, and
 
 | CI Job | Trigger | Commands / Checks | Merge Gate |
 | --- | --- | --- | --- |
-| **1. Build Matrix** | Every PR & push | `./gradlew assembleOfflineDebug assembleFullDebug` | Required |
+| **1. Build Matrix** | Every PR & push | `./gradlew assembleOfflineDebug assembleVoiceDebug assembleFullDebug` | Required |
 | **2. Unit & KMP Tests + Coverage** | Every PR & push | `./gradlew testOfflineDebugUnitTest :core:nepali-linguistics:jvmTest koverXmlReport` | Required |
 | **3. Static Analysis & Formatting** | Every PR & push | `./gradlew lintOfflineDebug ktlintCheck detekt` | Required |
 | **4. Security & Manifest Gate** | Every PR & push | Merged-manifest zero-`INTERNET` assertion on `offline`, backup-rules check, zero-keystroke-log lint | Required |

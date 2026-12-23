@@ -93,7 +93,7 @@ jobs:
       - name: Run KMP & Android Unit Tests
         run: |
           bash scripts/ci/gradlew-retry.sh :core:nepali-linguistics:jvmTest :lib:kotlin:test
-          bash scripts/ci/gradlew-retry.sh :app:testOfflineDebugUnitTest :app:testFullDebugUnitTest
+          bash scripts/ci/gradlew-retry.sh :app:testOfflineDebugUnitTest :app:testVoiceDebugUnitTest :app:testFullDebugUnitTest
 
       - name: Decode permanent release keystore
         id: keystore
@@ -107,14 +107,14 @@ jobs:
           test -s "$KEYSTORE_PATH"
           echo "path=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
 
-      - name: Build Signed Strict Offline & Full Release APKs
+      - name: Build Signed Strict Offline, Offline Voice & Full Release APKs
         if: steps.signing.outputs.enabled == 'true'
         env:
           AKSHAR_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
           AKSHAR_KEYSTORE_PASSWORD: ${{ secrets.AKSHAR_KEYSTORE_PASSWORD }}
           AKSHAR_KEY_ALIAS: ${{ secrets.AKSHAR_KEY_ALIAS }}
           AKSHAR_KEY_PASSWORD: ${{ secrets.AKSHAR_KEY_PASSWORD }}
-        run: bash scripts/ci/gradlew-retry.sh assembleOfflineRelease assembleFullRelease
+        run: bash scripts/ci/gradlew-retry.sh assembleOfflineRelease assembleVoiceRelease assembleFullRelease
 
       - name: Clean up temporary release keystore
         if: always()
@@ -123,9 +123,9 @@ jobs:
             shred -u "$RUNNER_TEMP/akshar-release.jks" 2>/dev/null || rm -f "$RUNNER_TEMP/akshar-release.jks"
           fi
 
-      - name: Build Installable Strict Offline & Full Debug APKs (Fallback)
+      - name: Build Installable Strict Offline, Offline Voice & Full Debug APKs (Fallback)
         if: steps.signing.outputs.enabled != 'true'
-        run: bash scripts/ci/gradlew-retry.sh assembleOfflineDebug assembleFullDebug
+        run: bash scripts/ci/gradlew-retry.sh assembleOfflineDebug assembleVoiceDebug assembleFullDebug
 
       - name: Verify Strict Offline APK has zero INTERNET & zero RECORD_AUDIO permissions
         run: |
@@ -159,14 +159,45 @@ jobs:
           fi
           echo "Verified: Strict Offline APK contains zero INTERNET and zero RECORD_AUDIO permissions."
 
+      - name: Verify Offline Voice APK has RECORD_AUDIO, zero INTERNET & no system speech service query
+        run: |
+          BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/36.0.0"
+          if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
+            VOICE_APK="app/build/outputs/apk/voice/release/app-voice-release.apk"
+            MERGED=$(find app/build/intermediates/merged_manifests/voiceRelease -name AndroidManifest.xml | head -n 1)
+          else
+            VOICE_APK="app/build/outputs/apk/voice/debug/app-voice-debug.apk"
+            MERGED=$(find app/build/intermediates/merged_manifests/voiceDebug -name AndroidManifest.xml | head -n 1)
+          fi
+          test -f "$VOICE_APK"
+          test -n "$MERGED"
+          PERMS=$("$BUILD_TOOLS_DIR/aapt2" dump permissions "$VOICE_APK")
+          echo "$PERMS"
+          if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
+            echo "ERROR: Unexpected INTERNET permission in Offline Voice APK!"
+            exit 1
+          fi
+          echo "$PERMS" | grep -q "android.permission.RECORD_AUDIO"
+          if grep -q "android.permission.INTERNET" "$MERGED"; then
+            echo "ERROR: Unexpected INTERNET permission in Offline Voice merged manifest!"
+            exit 1
+          fi
+          if grep -q "android.speech.RecognitionService" "$MERGED"; then
+            echo "ERROR: Offline Voice merged manifest must not query system speech recognition services!"
+            exit 1
+          fi
+          echo "Verified: Offline Voice APK has RECORD_AUDIO, zero INTERNET, and no system speech service query."
+
       - name: Verify release APK signatures & extract signing certificate SHA-256
         if: steps.signing.outputs.enabled == 'true'
         run: |
           BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/36.0.0"
           OFFLINE_APK="app/build/outputs/apk/offline/release/app-offline-release.apk"
           FULL_APK="app/build/outputs/apk/full/release/app-full-release.apk"
+          VOICE_APK="app/build/outputs/apk/voice/release/app-voice-release.apk"
           test -f "$OFFLINE_APK"
           test -f "$FULL_APK"
+          test -f "$VOICE_APK"
           mkdir -p release-assets
           echo "=== Verifying Offline Release APK Signature ==="
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$OFFLINE_APK"
@@ -174,8 +205,12 @@ jobs:
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$FULL_APK"
           OFFLINE_SHA256=$("$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$OFFLINE_APK" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')
           FULL_SHA256=$("$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$FULL_APK" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')
+          echo "=== Verifying Offline Voice Release APK Signature ==="
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$VOICE_APK"
+          VOICE_SHA256=$("$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$VOICE_APK" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')
           test -n "$OFFLINE_SHA256"
           test "$OFFLINE_SHA256" = "$FULL_SHA256"
+          test "$OFFLINE_SHA256" = "$VOICE_SHA256"
           COLON_SHA256=$(echo "$OFFLINE_SHA256" | tr '[:lower:]' '[:upper:]' | sed 's/../&:/g; s/:$//')
           {
             echo "Akshar Official Release Signing Certificate (SHA-256)"
@@ -185,7 +220,7 @@ jobs:
           } > release-assets/SIGNING_CERT_SHA256.txt
           cat release-assets/SIGNING_CERT_SHA256.txt
 
-      - name: Generate & Validate Reproducible CycloneDX 1.5 SBOMs (Offline, Full, Rust, Website)
+      - name: Generate & Validate Reproducible CycloneDX 1.5 SBOMs (Offline, Offline Voice, Full, Rust, Website)
         run: |
           set -euo pipefail
           TAG="${{ steps.meta.outputs.tag }}"
@@ -199,6 +234,10 @@ jobs:
             FULL_MANIFEST=$(find app/build/intermediates/merged_manifests/fullRelease -name AndroidManifest.xml | head -n 1)
             OFF_APK="app/build/outputs/apk/offline/release/app-offline-release.apk"
             FULL_APK="app/build/outputs/apk/full/release/app-full-release.apk"
+            VOICE_TASK=":app:exportSbomGraphVoiceRelease"
+            VOICE_GRAPH="app/build/reports/sbom/gradle-deps-voiceRelease.json"
+            VOICE_MANIFEST=$(find app/build/intermediates/merged_manifests/voiceRelease -name AndroidManifest.xml | head -n 1)
+            VOICE_APK="app/build/outputs/apk/voice/release/app-voice-release.apk"
           else
             OFF_TASK=":app:exportSbomGraphOfflineDebug"
             FULL_TASK=":app:exportSbomGraphFullDebug"
@@ -208,14 +247,20 @@ jobs:
             FULL_MANIFEST=$(find app/build/intermediates/merged_manifests/fullDebug -name AndroidManifest.xml | head -n 1)
             OFF_APK="app/build/outputs/apk/offline/debug/app-offline-debug.apk"
             FULL_APK="app/build/outputs/apk/full/debug/app-full-debug.apk"
+            VOICE_TASK=":app:exportSbomGraphVoiceDebug"
+            VOICE_GRAPH="app/build/reports/sbom/gradle-deps-voiceDebug.json"
+            VOICE_MANIFEST=$(find app/build/intermediates/merged_manifests/voiceDebug -name AndroidManifest.xml | head -n 1)
+            VOICE_APK="app/build/outputs/apk/voice/debug/app-voice-debug.apk"
           fi
-          bash scripts/ci/gradlew-retry.sh "$OFF_TASK" "$FULL_TASK" --stacktrace
+          bash scripts/ci/gradlew-retry.sh "$OFF_TASK" "$VOICE_TASK" "$FULL_TASK" --stacktrace
           test -n "$OFF_MANIFEST"
           test -n "$FULL_MANIFEST"
+          test -n "$VOICE_MANIFEST"
           BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p release-assets /tmp/akshar-release-perms
           "$BUILD_TOOLS_DIR/aapt2" dump permissions "$OFF_APK" > /tmp/akshar-release-perms/offline-aapt2-permissions.txt
           "$BUILD_TOOLS_DIR/aapt2" dump permissions "$FULL_APK" > /tmp/akshar-release-perms/full-aapt2-permissions.txt
+          "$BUILD_TOOLS_DIR/aapt2" dump permissions "$VOICE_APK" > /tmp/akshar-release-perms/voice-aapt2-permissions.txt
           rm -rf /tmp/akshar-release-sbom-repro
           for OUT_DIR in release-assets /tmp/akshar-release-sbom-repro; do
             python3 -B tools/sbom/generate_sbom.py all \
@@ -223,12 +268,16 @@ jobs:
               --tag "$TAG" \
               --offline-gradle-graph "$OFF_GRAPH" \
               --full-gradle-graph "$FULL_GRAPH" \
+              --voice-gradle-graph "$VOICE_GRAPH" \
               --offline-manifest "$OFF_MANIFEST" \
               --full-manifest "$FULL_MANIFEST" \
+              --voice-manifest "$VOICE_MANIFEST" \
               --offline-aapt2-permissions /tmp/akshar-release-perms/offline-aapt2-permissions.txt \
               --full-aapt2-permissions /tmp/akshar-release-perms/full-aapt2-permissions.txt \
+              --voice-aapt2-permissions /tmp/akshar-release-perms/voice-aapt2-permissions.txt \
               --offline-apk "$OFF_APK" \
               --full-apk "$FULL_APK" \
+              --voice-apk "$VOICE_APK" \
               --output-dir "$OUT_DIR"
           done
           diff -u release-assets/SBOM_SHA256SUMS.txt /tmp/akshar-release-sbom-repro/SBOM_SHA256SUMS.txt
@@ -236,10 +285,12 @@ jobs:
           python3 -B tools/sbom/validate_compliance.py \
             --offline-sbom "release-assets/akshar-${TAG}-offline-${VARIANT}.cdx.json" \
             --full-sbom "release-assets/akshar-${TAG}-full-${VARIANT}.cdx.json" \
+            --voice-sbom "release-assets/akshar-${TAG}-voice-${VARIANT}.cdx.json" \
             --rust-sbom "release-assets/akshar-${TAG}-rust.cdx.json" \
             --website-sbom "release-assets/akshar-${TAG}-website.cdx.json" \
             --offline-apk "$OFF_APK" \
             --full-apk "$FULL_APK" \
+            --voice-apk "$VOICE_APK" \
             --require-gradle-graph
 
       - name: Stage Direct Installable APK, SBOM Assets & Checksums
@@ -250,9 +301,11 @@ jobs:
           if [ "$VARIANT" = "release" ]; then
             cp app/build/outputs/apk/offline/release/app-offline-release.apk "release-assets/akshar-${TAG}-offline-release.apk"
             cp app/build/outputs/apk/full/release/app-full-release.apk "release-assets/akshar-${TAG}-full-release.apk"
+            cp app/build/outputs/apk/voice/release/app-voice-release.apk "release-assets/akshar-${TAG}-voice-release.apk"
           else
             cp app/build/outputs/apk/offline/debug/app-offline-debug.apk "release-assets/akshar-${TAG}-offline-debug.apk"
             cp app/build/outputs/apk/full/debug/app-full-debug.apk "release-assets/akshar-${TAG}-full-debug.apk"
+            cp app/build/outputs/apk/voice/debug/app-voice-debug.apk "release-assets/akshar-${TAG}-voice-debug.apk"
           fi
           (cd release-assets && sha256sum *.apk *.cdx.json > SHA256SUMS.txt)
           ls -lh release-assets/
@@ -277,8 +330,10 @@ jobs:
 
           ASSETS=(
             "release-assets/akshar-${TAG}-offline-${VARIANT}.apk"
+            "release-assets/akshar-${TAG}-voice-${VARIANT}.apk"
             "release-assets/akshar-${TAG}-full-${VARIANT}.apk"
             "release-assets/akshar-${TAG}-offline-${VARIANT}.cdx.json"
+            "release-assets/akshar-${TAG}-voice-${VARIANT}.cdx.json"
             "release-assets/akshar-${TAG}-full-${VARIANT}.cdx.json"
             "release-assets/akshar-${TAG}-rust.cdx.json"
             "release-assets/akshar-${TAG}-website.cdx.json"

@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       edition:
-        description: "Google Play strictly ships the Offline Edition (org.projectakshar.keyboard)"
+        description: "Google Play edition: voice = Fully Offline with on-device Voice Typing (default), offline = Strict Offline without microphone. Both have zero INTERNET."
         required: true
-        default: "offline"
+        default: "voice"
         type: choice
-        options: [offline]
+        options: [voice, offline]
 
 permissions:
   contents: read
@@ -47,28 +47,41 @@ jobs:
         run: |
           set -euo pipefail
           : "${KEYSTORE_BASE64:?Missing Play upload keystore}" "${AKSHAR_KEYSTORE_PASSWORD:?}" "${AKSHAR_KEY_ALIAS:?}" "${AKSHAR_KEY_PASSWORD:?}"
-          if [ "$EDITION" != "offline" ]; then
-            echo "ERROR: Google Play strictly ships the Offline Edition (edition=offline) only; got '$EDITION'."
-            exit 1
-          fi
+          case "$EDITION" in
+            voice) CAP="Voice" ;;
+            offline) CAP="Offline" ;;
+            *)
+              echo "ERROR: Google Play only ships editions without INTERNET (voice or offline); got '$EDITION'."
+              exit 1
+              ;;
+          esac
           export AKSHAR_KEYSTORE_PATH="$RUNNER_TEMP/play-upload.jks"
           umask 077
           trap 'rm -f "$AKSHAR_KEYSTORE_PATH"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$AKSHAR_KEYSTORE_PATH"
           unset KEYSTORE_BASE64
-          bash scripts/ci/gradlew-retry.sh :app:testOfflineDebugUnitTest :app:bundleOfflineRelease
-          merged_manifest=$(find "app/build/intermediates/merged_manifests/offlineRelease" -name AndroidManifest.xml -print -quit)
+          bash scripts/ci/gradlew-retry.sh ":app:test${CAP}DebugUnitTest" ":app:bundle${CAP}Release"
+          merged_manifest=$(find "app/build/intermediates/merged_manifests/${EDITION}Release" -name AndroidManifest.xml -print -quit)
           test -n "$merged_manifest"
           grep -q 'package="org.projectakshar.keyboard"' "$merged_manifest"
           if grep -q "android.permission.INTERNET" "$merged_manifest"; then
-            echo "ERROR: Unexpected android.permission.INTERNET found in offlineRelease manifest!"
+            echo "ERROR: Unexpected android.permission.INTERNET found in ${EDITION}Release manifest!"
             exit 1
           fi
-          if grep -q "android.permission.RECORD_AUDIO" "$merged_manifest"; then
-            echo "ERROR: Unexpected android.permission.RECORD_AUDIO found in offlineRelease manifest!"
+          if grep -q "android.speech.RecognitionService" "$merged_manifest"; then
+            echo "ERROR: ${EDITION}Release manifest must not query system speech recognition services!"
             exit 1
           fi
-          aab=$(find "app/build/outputs/bundle/offlineRelease" -type f -name '*.aab' -print -quit)
+          if [ "$EDITION" = "offline" ]; then
+            if grep -q "android.permission.RECORD_AUDIO" "$merged_manifest"; then
+              echo "ERROR: Unexpected android.permission.RECORD_AUDIO found in offlineRelease manifest!"
+              exit 1
+            fi
+          else
+            # Offline Voice: the microphone is the only added permission.
+            grep -q "android.permission.RECORD_AUDIO" "$merged_manifest"
+          fi
+          aab=$(find "app/build/outputs/bundle/${EDITION}Release" -type f -name '*.aab' -print -quit)
           test -n "$aab"
           jarsigner -verify "$aab" | tee "$RUNNER_TEMP/aab-verification"
           grep -q 'jar verified' "$RUNNER_TEMP/aab-verification"

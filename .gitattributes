@@ -1,4 +1,4 @@
 * text=auto eol=lf
 *.bat text=auto eol=crlf
 # Upstream Shrota voice files must stay byte-identical (license requires unmodified files).
-app/src/full/assets/voice/shrota/* -text
+app/src/shrota/assets/voice/shrota/* -text

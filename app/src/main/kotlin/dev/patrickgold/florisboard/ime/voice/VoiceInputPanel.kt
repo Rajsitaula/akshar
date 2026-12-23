@@ -84,6 +84,10 @@ import org.florisboard.lib.snygg.ui.SnyggText
 private const val PRIVACY_DISCLOSURE =
     "Microphone is only used while you tap Speak. Audio is processed by your device's speech service - never recorded in the background."
 
+private const val ON_DEVICE_UNSUPPORTED =
+    "यो फोनमा अफलाइन आवाज टाइपिङ चल्दैन। " +
+        "On-device voice typing is not supported on this device."
+
 private const val ON_DEVICE_DISCLOSURE =
     "आवाज यही फोनमै चिनिन्छ। अडियो कतै पठाइँदैन र सुरक्षित गरिँदैन। " +
         "Recognized on this device. Audio is never uploaded or saved."
@@ -103,8 +107,9 @@ fun VoiceInputPanel(
     val controller = remember(context) { VoiceInputController(context) }
     val voiceState by controller.state.collectAsState()
 
-    // On-device Shrota recognition (Full Edition only). Nothing is loaded until the user taps Speak.
-    val shrotaSupported = ShrotaPlatform.isSupported && !BuildConfig.IS_OFFLINE_EDITION
+    // On-device Shrota recognition (Offline Voice and Full Editions). Nothing is loaded until the
+    // user taps Speak.
+    val shrotaSupported = ShrotaPlatform.isSupported && BuildConfig.HAS_ONDEVICE_VOICE
     val shrotaController = remember(context) { ShrotaVoiceController(context, ShrotaPlatform) }
     val shrotaState by shrotaController.state.collectAsState()
     val nepaliProvider by prefs.voice.nepaliProvider.collectAsState()
@@ -113,7 +118,9 @@ fun VoiceInputPanel(
     val permissionFlowResult by VoicePermissionActivity.permissionGrantedFlow.collectAsState()
 
     var selectedLanguage by remember {
-        val defaultLang = if (activeSubtype.primaryLocale.language.equals("en", ignoreCase = true)) {
+        // English dictation needs the system recognizer, which only the Full Edition has.
+        val englishSubtype = activeSubtype.primaryLocale.language.equals("en", ignoreCase = true)
+        val defaultLang = if (BuildConfig.HAS_SYSTEM_VOICE && englishSubtype) {
             VoiceLanguage.ENGLISH
         } else {
             VoiceLanguage.NEPALI
@@ -128,7 +135,7 @@ fun VoiceInputPanel(
     val fieldKey = remember(activeInfo) { ShrotaVoice.fieldIdentity(activeInfo) }
     val useShrota = shrotaSupported &&
         selectedLanguage == VoiceLanguage.NEPALI &&
-        nepaliProvider == VoiceProvider.SHROTA_OFFLINE
+        (nepaliProvider == VoiceProvider.SHROTA_OFFLINE || !BuildConfig.HAS_SYSTEM_VOICE)
 
     fun cancelAll() {
         controller.cancel()
@@ -180,24 +187,37 @@ fun VoiceInputPanel(
                 PasswordBlockedView(
                     onBackToKeyboard = { closePanel() },
                 )
-            } else if (BuildConfig.IS_OFFLINE_EDITION) {
+            } else if (!BuildConfig.HAS_ONDEVICE_VOICE && !BuildConfig.HAS_SYSTEM_VOICE) {
                 OfflineEditionVoiceView(
                     onSwitchToSystemVoice = {
                         FlorisImeService.switchToVoiceInputMethod()
                     },
                 )
-            } else {
-                LanguageSwitcherRow(
-                    selectedLanguage = selectedLanguage,
-                    onSelectLanguage = { language ->
-                        if (selectedLanguage != language) {
-                            cancelAll()
-                            selectedLanguage = language
-                        }
+            } else if (!BuildConfig.HAS_SYSTEM_VOICE && !shrotaSupported) {
+                // Offline Voice Edition on a device without the bundled runtime (x86). There is
+                // deliberately no fallback to a system or network recognizer in this edition.
+                RecognitionUnavailableView(
+                    message = ON_DEVICE_UNSUPPORTED,
+                    onSwitchToSystemVoice = {
+                        FlorisImeService.switchToVoiceInputMethod()
                     },
                 )
+            } else {
+                // The Offline Voice Edition is Nepali and on-device only, so it has neither the
+                // language switch nor the engine switch.
+                if (BuildConfig.HAS_SYSTEM_VOICE) {
+                    LanguageSwitcherRow(
+                        selectedLanguage = selectedLanguage,
+                        onSelectLanguage = { language ->
+                            if (selectedLanguage != language) {
+                                cancelAll()
+                                selectedLanguage = language
+                            }
+                        },
+                    )
+                }
 
-                if (shrotaSupported && selectedLanguage == VoiceLanguage.NEPALI) {
+                if (BuildConfig.HAS_SYSTEM_VOICE && shrotaSupported && selectedLanguage == VoiceLanguage.NEPALI) {
                     ProviderSwitcherRow(
                         selectedProvider = nepaliProvider,
                         onSelectProvider = { provider ->
@@ -211,6 +231,7 @@ fun VoiceInputPanel(
 
                 if (!hasMicPermission) {
                     PermissionRequiredView(
+                        disclosure = if (useShrota) ON_DEVICE_DISCLOSURE else PRIVACY_DISCLOSURE,
                         onGrantPermission = {
                             runCatching {
                                 val intent = Intent(context, VoicePermissionActivity::class.java).addFlags(
@@ -260,6 +281,7 @@ fun VoiceInputPanel(
                     }
                     if (!recognitionAvailable) {
                         RecognitionUnavailableView(
+                            message = "No Android SpeechRecognizer service was found on this device.",
                             onSwitchToSystemVoice = {
                                 FlorisImeService.switchToVoiceInputMethod()
                             },
@@ -462,6 +484,7 @@ private fun OfflineEditionVoiceView(
 
 @Composable
 private fun PermissionRequiredView(
+    disclosure: String,
     onGrantPermission: () -> Unit,
     onSwitchToSystemVoice: () -> Unit,
 ) {
@@ -477,7 +500,7 @@ private fun PermissionRequiredView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SnyggText(text = PRIVACY_DISCLOSURE)
+            SnyggText(text = disclosure)
             SnyggButton(
                 elementName = FlorisImeUi.ClipboardHistoryDisabledButton.elementName,
                 onClick = onGrantPermission,
@@ -502,6 +525,7 @@ private fun PermissionRequiredView(
 
 @Composable
 private fun RecognitionUnavailableView(
+    message: String,
     onSwitchToSystemVoice: () -> Unit,
 ) {
     SnyggBox(
@@ -520,9 +544,7 @@ private fun RecognitionUnavailableView(
                 imageVector = Icons.Default.MicOff,
                 contentDescription = null,
             )
-            SnyggText(
-                text = "No Android SpeechRecognizer service was found on this device.",
-            )
+            SnyggText(text = message)
             SnyggButton(
                 elementName = FlorisImeUi.ClipboardHistoryDisabledButton.elementName,
                 onClick = onSwitchToSystemVoice,
@@ -674,7 +696,7 @@ private fun checkMicPermission(
     context: Context,
     @Suppress("UNUSED_PARAMETER") permissionFlowTrigger: Boolean?,
 ): Boolean {
-    if (BuildConfig.IS_OFFLINE_EDITION) return false
+    if (!BuildConfig.HAS_ONDEVICE_VOICE && !BuildConfig.HAS_SYSTEM_VOICE) return false
     return ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.RECORD_AUDIO,

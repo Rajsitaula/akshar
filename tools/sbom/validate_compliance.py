@@ -233,10 +233,14 @@ def validate_android_sbom_pair(
     offline_bom: Dict[str, Any],
     full_bom: Dict[str, Any],
     require_gradle_graph: bool = False,
+    voice_bom: Optional[Dict[str, Any]] = None,
 ) -> List[str]:
     errors: List[str] = []
 
-    for expected_edition, bom in (("offline", offline_bom), ("full", full_bom)):
+    boms = [("offline", offline_bom), ("full", full_bom)]
+    if voice_bom is not None:
+        boms.insert(1, ("voice", voice_bom))
+    for expected_edition, bom in boms:
         root = bom["metadata"]["component"]
         rprops = props_to_dict(root)
         if rprops.get("akshar:edition") != expected_edition:
@@ -254,6 +258,16 @@ def validate_android_sbom_pair(
                 errors.append("Offline SBOM akshar:offline_zero_internet must be 'true'")
             if rprops.get("akshar:offline_zero_record_audio") != "true":
                 errors.append("Offline SBOM akshar:offline_zero_record_audio must be 'true'")
+        elif expected_edition == "voice":
+            # Offline Voice: the microphone is allowed, the network never is.
+            if "android.permission.INTERNET" in perms:
+                errors.append("Offline Voice SBOM declares forbidden android.permission.INTERNET")
+            if rprops.get("akshar:offline_zero_internet") != "true":
+                errors.append("Offline Voice SBOM akshar:offline_zero_internet must be 'true'")
+            if "android.permission.RECORD_AUDIO" not in perms:
+                errors.append("Offline Voice SBOM must reflect android.permission.RECORD_AUDIO")
+            if rprops.get("akshar:voice_typing_included") != "true":
+                errors.append("Offline Voice SBOM akshar:voice_typing_included must be 'true'")
         else:
             if "android.permission.RECORD_AUDIO" not in perms:
                 errors.append("Full SBOM must reflect android.permission.RECORD_AUDIO")
@@ -305,8 +319,9 @@ def validate_android_sbom_pair(
                     if not lic.get("name") or "unknown" not in lic["name"].lower():
                         errors.append(f"{ref}: license name must explicitly state unknown data license")
 
-    if offline_bom["serialNumber"] == full_bom["serialNumber"]:
-        errors.append("Offline and Full SBOMs must have distinct serialNumbers reflecting variant differences")
+    serials = [bom["serialNumber"] for _, bom in boms]
+    if len(set(serials)) != len(serials):
+        errors.append("Android edition SBOMs must have distinct serialNumbers reflecting variant differences")
 
     return errors
 
@@ -327,7 +342,8 @@ def match_any_glob(rel_posix: str, globs: Sequence[str]) -> bool:
     return False
 
 
-# Shrota voice model files bundled unmodified in the Full Edition (assets/voice/shrota/).
+# Shrota voice model files bundled unmodified in the Offline Voice and Full Editions
+# (assets/voice/shrota/).
 SHROTA_MODEL_SHA256: Dict[str, str] = {
     "model.int8.onnx": "5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201",
     "tokenizer.json": "7315937d74e8b56b093c341907a2280f6088a7028d364d28365430b6e58b15de",
@@ -341,13 +357,34 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
     errors: List[str] = []
 
     # The model license only allows shipping the unmodified upstream files, so pin every byte.
-    shrota_dir = repo_root / "app" / "src" / "full" / "assets" / "voice" / "shrota"
+    shrota_dir = repo_root / "app" / "src" / "shrota" / "assets" / "voice" / "shrota"
     for fname, expected in SHROTA_MODEL_SHA256.items():
         fpath = shrota_dir / fname
         if not fpath.is_file():
-            errors.append(f"Missing bundled Shrota voice asset: app/src/full/assets/voice/shrota/{fname}")
+            errors.append(f"Missing bundled Shrota voice asset: app/src/shrota/assets/voice/shrota/{fname}")
         elif sha256_file(fpath) != expected:
             errors.append(f"Bundled Shrota voice asset {fname} does not match the pinned upstream SHA-256")
+
+    # Edition permission guarantees, checked on the source manifests so a mistake fails before a build.
+    main_manifest = repo_root / "app" / "src" / "main" / "AndroidManifest.xml"
+    voice_manifest = repo_root / "app" / "src" / "voice" / "AndroidManifest.xml"
+    if main_manifest.is_file():
+        mtext = main_manifest.read_text(encoding="utf-8")
+        for forbidden in ("android.permission.INTERNET", "android.permission.RECORD_AUDIO"):
+            if forbidden in mtext:
+                errors.append(f"app/src/main/AndroidManifest.xml must not declare {forbidden}")
+    if (repo_root / "app" / "src" / "offline" / "AndroidManifest.xml").is_file():
+        errors.append("Strict Offline Edition must not have its own manifest (no extra permissions)")
+    if not voice_manifest.is_file():
+        errors.append("Missing app/src/voice/AndroidManifest.xml (Offline Voice Edition)")
+    else:
+        vtext = voice_manifest.read_text(encoding="utf-8")
+        if "android.permission.RECORD_AUDIO" not in vtext:
+            errors.append("Offline Voice manifest must declare android.permission.RECORD_AUDIO")
+        if "android.permission.INTERNET" in vtext:
+            errors.append("Offline Voice manifest must not declare android.permission.INTERNET")
+        if "<queries" in vtext or "android.speech.RecognitionService" in vtext:
+            errors.append("Offline Voice manifest must not query system speech recognition services")
 
     prov_path = repo_root / "docs" / "ASSET_PROVENANCE.json"
     if not prov_path.is_file():
@@ -583,7 +620,8 @@ def validate_apk_packaging(
         for so in so_files:
             if "icu" in so.lower() or "han" in so.lower():
                 errors.append(f"{edition} APK contains unexpected native library: {so}")
-        # On-device voice typing (ONNX Runtime + Shrota assets) is a Full Edition feature only.
+        # On-device voice typing (ONNX Runtime + Shrota assets) ships in the Offline Voice and Full
+        # Editions only.
         if edition == "offline":
             for so in so_files:
                 if "onnxruntime" in so.lower():
@@ -694,10 +732,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--repo-root", type=Path, default=Path("."))
     parser.add_argument("--offline-sbom", type=Path, default=None)
     parser.add_argument("--full-sbom", type=Path, default=None)
+    parser.add_argument("--voice-sbom", type=Path, default=None)
     parser.add_argument("--rust-sbom", type=Path, default=None)
     parser.add_argument("--website-sbom", type=Path, default=None)
     parser.add_argument("--offline-apk", type=Path, default=None)
     parser.add_argument("--full-apk", type=Path, default=None)
+    parser.add_argument("--voice-apk", type=Path, default=None)
     parser.add_argument("--require-gradle-graph", action="store_true")
     args = parser.parse_args(argv)
 
@@ -714,8 +754,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.full_sbom:
         full_bom, errs = validate_cyclonedx_sbom(args.full_sbom)
         all_errors.extend(errs)
+    voice_bom = None
+    if args.voice_sbom:
+        voice_bom, errs = validate_cyclonedx_sbom(args.voice_sbom)
+        all_errors.extend(errs)
     if offline_bom and full_bom:
-        all_errors.extend(validate_android_sbom_pair(offline_bom, full_bom, require_gradle_graph=args.require_gradle_graph))
+        all_errors.extend(
+            validate_android_sbom_pair(
+                offline_bom,
+                full_bom,
+                require_gradle_graph=args.require_gradle_graph,
+                voice_bom=voice_bom,
+            )
+        )
 
     if args.rust_sbom:
         rbom, errs = validate_cyclonedx_sbom(args.rust_sbom)
@@ -731,6 +782,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if args.offline_apk:
         all_errors.extend(validate_apk_packaging(args.offline_apk, "offline", repo_root, sbom=offline_bom))
+    if args.voice_apk:
+        all_errors.extend(validate_apk_packaging(args.voice_apk, "voice", repo_root, sbom=voice_bom))
     if args.full_apk:
         all_errors.extend(validate_apk_packaging(args.full_apk, "full", repo_root, sbom=full_bom))
 

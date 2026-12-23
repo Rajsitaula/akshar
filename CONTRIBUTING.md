@@ -28,7 +28,7 @@ Pinned in [`gradle/tools.versions.toml`](gradle/tools.versions.toml): JDK 17 (JV
 ```bash
 git clone https://github.com/Rajsitaula/akshar.git
 cd akshar
-./gradlew assembleOfflineDebug assembleFullDebug
+./gradlew assembleOfflineDebug assembleVoiceDebug assembleFullDebug
 ./gradlew :core:nepali-linguistics:jvmTest :lib:kotlin:test :app:testOfflineDebugUnitTest
 ```
 

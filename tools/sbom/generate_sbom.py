@@ -6,7 +6,8 @@
 Generates reproducible, schema-compliant CycloneDX 1.5 SBOMs using only the
 Python 3 standard library:
   1. Android Strict Offline variant (`offline`)
-  2. Android Full variant (`full`)
+  2. Android Offline Voice variant (`voice`)
+  3. Android Full variant (`full`)
   3. Rust native JNI library (`lib/native/src/main/rust/Cargo.lock`)
   4. Official Website & Akshar Lab (`website/package-lock.json`)
 
@@ -865,6 +866,17 @@ def maven_purl(group: str, artifact: str, version: str) -> str:
     )
 
 
+ANDROID_EDITIONS = ("offline", "voice", "full")
+ANDROID_EDITION_DESCRIPTIONS = {
+    "offline": "Akshar (अक्षर) Strict Offline Edition Android IME (zero INTERNET, zero RECORD_AUDIO)",
+    "voice": (
+        "Akshar (अक्षर) Offline Voice Edition Android IME "
+        "(zero INTERNET; RECORD_AUDIO for on-device Nepali voice typing only)"
+    ),
+    "full": "Akshar (अक्षर) Full Edition Android IME (includes opt-in Voice Typing RECORD_AUDIO)",
+}
+
+
 def generate_android_sbom(
     repo_root: Path,
     edition: str,
@@ -877,7 +889,7 @@ def generate_android_sbom(
     aapt2_permissions_path: Optional[Path] = None,
     apk_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    if edition not in ("offline", "full"):
+    if edition not in ANDROID_EDITIONS:
         raise ValueError(f"Unsupported edition: {edition}")
     if build_type not in ("debug", "release"):
         raise ValueError(f"Unsupported build_type: {build_type}")
@@ -909,8 +921,8 @@ def generate_android_sbom(
         perm_source = str(merged_manifest_path.relative_to(repo_root)) if merged_manifest_path.is_relative_to(repo_root) else merged_manifest_path.name
     else:
         manifests = [repo_root / "app" / "src" / "main" / "AndroidManifest.xml"]
-        if edition == "full":
-            manifests.append(repo_root / "app" / "src" / "full" / "AndroidManifest.xml")
+        if edition in ("voice", "full"):
+            manifests.append(repo_root / "app" / "src" / edition / "AndroidManifest.xml")
         manifest_perms = parse_manifest_permissions(manifests)
         perm_source = "source-manifests"
 
@@ -934,7 +946,7 @@ def generate_android_sbom(
         {"name": "akshar:manifest_permissions", "value": ",".join(manifest_perms)},
         {"name": "akshar:offline_zero_internet", "value": "true" if not has_internet else "false"},
         {"name": "akshar:offline_zero_record_audio", "value": "true" if not has_record_audio else "false"},
-        {"name": "akshar:voice_typing_included", "value": "true" if edition == "full" else "false"},
+        {"name": "akshar:voice_typing_included", "value": "true" if edition in ("voice", "full") else "false"},
         {"name": "akshar:aboutlibraries_bundled", "value": "true" if ab_data else "false"},
     ]
 
@@ -945,9 +957,7 @@ def generate_android_sbom(
         "name": f"akshar-keyboard-{edition}",
         "version": version,
         "description": (
-            "Akshar (अक्षर) Strict Offline Edition Android IME (zero INTERNET, zero RECORD_AUDIO)"
-            if edition == "offline"
-            else "Akshar (अक्षर) Full Edition Android IME (includes opt-in Voice Typing RECORD_AUDIO)"
+            ANDROID_EDITION_DESCRIPTIONS[edition]
         ),
         "purl": apk_purl,
         "licenses": [{"license": {"id": "Apache-2.0"}}],
@@ -1117,7 +1127,7 @@ def generate_android_sbom(
     # Bundled asset groups from docs/ASSET_PROVENANCE.json
     akd_ref = f"data:nepali-compiled-akd1-lexicon@{ne_prov['dictionary_version']}"
     for grp in asset_prov.get("bundled_asset_groups", []):
-        if edition not in grp.get("editions", ["offline", "full"]):
+        if edition not in grp.get("editions", list(ANDROID_EDITIONS)):
             continue
         gid = grp["id"]
         if gid == "akshar-project-license-and-notice":
@@ -1230,7 +1240,7 @@ def generate_android_sbom(
 
     # Non-asset icon/code attributions (AOSP, Google Material Icons, Pictogrammers)
     for attr in asset_prov.get("non_asset_bundled_attributions", []):
-        if edition not in attr.get("editions", ["offline", "full"]):
+        if edition not in attr.get("editions", list(ANDROID_EDITIONS)):
             continue
         aref = f"asset:{attr['id']}@{version}"
         components.append(
@@ -1285,7 +1295,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_android = sub.add_parser("android", help="Generate Android variant CycloneDX 1.5 SBOM")
-    p_android.add_argument("--edition", choices=("offline", "full"), required=True)
+    p_android.add_argument("--edition", choices=ANDROID_EDITIONS, required=True)
     p_android.add_argument("--build-type", choices=("debug", "release"), default="debug")
     p_android.add_argument("--gradle-graph", type=Path, default=None)
     p_android.add_argument("--aboutlibraries-json", type=Path, default=None)
@@ -1305,12 +1315,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_all.add_argument("--tag", default=None, help="Artifact filename tag (defaults to v<version>)")
     p_all.add_argument("--offline-gradle-graph", type=Path, default=None)
     p_all.add_argument("--full-gradle-graph", type=Path, default=None)
+    p_all.add_argument("--voice-gradle-graph", type=Path, default=None)
     p_all.add_argument("--offline-manifest", type=Path, default=None)
     p_all.add_argument("--full-manifest", type=Path, default=None)
+    p_all.add_argument("--voice-manifest", type=Path, default=None)
     p_all.add_argument("--offline-aapt2-permissions", type=Path, default=None)
     p_all.add_argument("--full-aapt2-permissions", type=Path, default=None)
+    p_all.add_argument("--voice-aapt2-permissions", type=Path, default=None)
     p_all.add_argument("--offline-apk", type=Path, default=None)
     p_all.add_argument("--full-apk", type=Path, default=None)
+    p_all.add_argument("--voice-apk", type=Path, default=None)
     p_all.add_argument("--output-dir", type=Path, required=True)
 
     args = parser.parse_args(argv)
@@ -1366,6 +1380,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     merged_manifest_path=args.offline_manifest,
                     aapt2_permissions_path=args.offline_aapt2_permissions,
                     apk_path=args.offline_apk,
+                ),
+            ),
+            (
+                out_dir / f"akshar-{tag}-voice-{args.build_type}.cdx.json",
+                generate_android_sbom(
+                    repo_root=repo_root,
+                    edition="voice",
+                    build_type=args.build_type,
+                    version=version,
+                    timestamp=timestamp,
+                    gradle_graph_path=args.voice_gradle_graph,
+                    merged_manifest_path=args.voice_manifest,
+                    aapt2_permissions_path=args.voice_aapt2_permissions,
+                    apk_path=args.voice_apk,
                 ),
             ),
             (

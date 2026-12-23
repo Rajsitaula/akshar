@@ -1287,6 +1287,7 @@
     <string name="akshar__typing__dictionary_summary">व्यक्तिगत नेपाली र अङ्ग्रेजी शब्दहरू तथा पाठ सर्टकट व्यवस्थापन गर्नुहोस्</string>
     <string name="akshar__privacy__group_title">गोपनीयता र संस्करण</string>
     <string name="akshar__privacy__edition_offline">अक्षर Strict Offline संस्करण - शून्य इन्टरनेट र माइक्रोफोन अनुमति। सबै नेपाली रूपान्तरण, सुझाव, इमोजी खोज र शब्दकोश १००% तपाईंको उपकरणमै रहन्छन्।</string>
+    <string name="akshar__privacy__edition_voice">अक्षर Offline Voice संस्करण - शून्य इन्टरनेट अनुमति। माइक्रोफोन तपाईंले “बोल्नुहोस्” थिच्दा मात्र प्रयोग हुन्छ र आवाज यही फोनमै चिनिन्छ; अडियो कहिल्यै फोनबाहिर जाँदैन र सुरक्षित गरिँदैन।</string>
     <string name="akshar__privacy__edition_full">अक्षर Full संस्करण - पूर्वनिर्धारित रूपमा शून्य इन्टरनेट अनुमति; माइक्रोफोन केवल तपाईंले आवाज टाइपिङ छान्दा मात्र प्रयोग हुन्छ। पासवर्ड, PIN र इन्कग्निटो सत्र कहिल्यै सिकिँदैनन्।</string>
     <string name="akshar__privacy__clipboard_link_summary">क्लिपबोर्ड इतिहास र संवेदनशील फिल्ड सुरक्षा मिलाउनुहोस्</string>
     <string name="akshar__clipboard__privacy_note">गोपनीयता सुरक्षा सक्रिय: पासवर्ड, PIN, इन्कग्निटो सत्र र प्रणालीद्वारा संवेदनशील चिह्नित क्लिपहरू कहिल्यै क्लिपबोर्ड इतिहासमा बचत वा सुझाव गरिँदैनन्।</string>

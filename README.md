@@ -161,10 +161,10 @@ git clone https://github.com/Rajsitaula/akshar.git
 cd akshar
 
 # Build Strict Offline and Full Android debug APKs
-./gradlew assembleOfflineDebug assembleFullDebug
+./gradlew assembleOfflineDebug assembleVoiceDebug assembleFullDebug
 
 # Run shared KMP linguistic tests & Android unit tests
-./gradlew :core:nepali-linguistics:jvmTest :app:testOfflineDebugUnitTest :app:testFullDebugUnitTest
+./gradlew :core:nepali-linguistics:jvmTest :app:testOfflineDebugUnitTest :app:testVoiceDebugUnitTest :app:testFullDebugUnitTest
 ```
 
 ---

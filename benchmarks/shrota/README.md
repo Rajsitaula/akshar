@@ -16,10 +16,10 @@ It reports, for a folder of reference clips:
 
 You need JDK 17 or newer, `kotlinc` 2.x, `curl`, and a local copy of the upstream repository
 (<https://github.com/NikitHamal/asr>) for the sample clips. The model files are bundled in this
-repository under `app/src/full/assets/voice/shrota/` (Shrota Model License 1.0).
+repository under `app/src/shrota/assets/voice/shrota/` (Shrota Model License 1.0).
 
 ```bash
-V=app/src/full/assets/voice/shrota
+V=app/src/shrota/assets/voice/shrota
 benchmarks/shrota/run.sh $V $V/boundary-rules.v1.json <asr>/samples 2
 ```
 

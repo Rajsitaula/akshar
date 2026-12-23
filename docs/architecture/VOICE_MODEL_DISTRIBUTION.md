@@ -1,13 +1,13 @@
 # Voice model distribution
 
-The Shrota Tiny v9 model ships inside the Full Edition APK. There is nothing to download or import:
-voice typing works as soon as the Full Edition is installed and the microphone permission is
-granted. An earlier draft of this feature asked users to download and import the model themselves;
+The Shrota Tiny v9 model ships inside the Offline Voice and Full Edition APKs. There is nothing to
+download or import: voice typing works as soon as one of them is installed and the microphone
+permission is granted. An earlier draft of this feature asked users to download and import the model themselves;
 that was dropped because it is too difficult for many Nepali users.
 
 ## Bundled files
 
-`app/src/full/assets/voice/shrota/` holds five files taken unmodified from
+`app/src/shrota/assets/voice/shrota/` holds five files taken unmodified from
 <https://github.com/NikitHamal/asr> at commit `53151b0284a223083e7c70c63807cb37c5250645`:
 
 | Role | File | Bytes | SHA-256 |
@@ -24,7 +24,7 @@ has no `voice/` assets at all.
 ## Integrity
 
 - `tools/sbom/validate_compliance.py` fails if any of the five source files differs from its pinned
-  SHA-256, if a Full APK is missing one or carries different bytes, or if a Strict Offline APK
+  SHA-256, if an Offline Voice or Full APK is missing one or carries different bytes, or if a Strict Offline APK
   contains anything under `assets/voice/`.
 - `.gitattributes` marks the directory `-text` so git never rewrites line endings in these files.
 - On the device the files are read straight from the installed APK, which Android verifies against
@@ -32,14 +32,14 @@ has no `voice/` assets at all.
 
 ## Loading
 
-`.onnx` assets are stored uncompressed (`androidResources.noCompress`), so the Full Edition
+`.onnx` assets are stored uncompressed (`androidResources.noCompress`), so the app
 memory-maps the model directly from the APK (`AssetManager.openFd` plus `FileChannel.map`) and
 hands the mapped buffer to ONNX Runtime. No copy is written to app storage. If mapping is not
 possible the asset is read into memory instead. Nothing is opened until the user taps Speak, and
 the session is released when the voice panel closes.
 
 A newer model means a new app release. There is no remote manifest, no download, and no
-auto-update, and the Full Edition still has no `INTERNET` permission. Akshar never downloads or
+auto-update, and no edition has the `INTERNET` permission. Akshar never downloads or
 loads native code from outside the APK.
 
 ## License and permission
@@ -61,16 +61,18 @@ The voice panel shows "Powered by Shrota ASR · Nikit Hamal". The same attributi
 
 ## Cost and open decisions
 
-1. **APK size.** The model adds about 31.1 MB to every Full APK (it is stored uncompressed, and
+1. **APK size.** The model adds about 31.1 MB to every Offline Voice and Full APK (it is stored uncompressed, and
    INT8 weights compress poorly anyway) on top of the ONNX Runtime libraries. The size of a built
    APK is NOT_MEASURED; see `benchmarks/reports/shrota-android-evaluation.md`.
 2. **Repository size.** The 31 MB model is committed to git as an ordinary binary file. Every model
    update adds another copy to the history.
-3. **Google Play.** Play builds use the Strict Offline Edition, so they contain no voice typing and
-   are unaffected. Shipping voice typing on Play would need a separate decision about the
-   microphone permission and listing.
-4. **Official F-Droid.** The model license is not an open-source license, so the Full Edition is
-   not eligible for the official F-Droid repository as it stands. Nothing has been submitted. The
+3. **Google Play.** The Play bundle is built from the Offline Voice Edition
+   (`.github/workflows/play-aab.yml`, `edition=voice`), so Play users get on-device voice typing.
+   This adds `RECORD_AUDIO` to the Play build: the store listing, the Data safety form, and the
+   permission declaration in Play Console have to be updated by the owner before that bundle is
+   uploaded. The workflow can still build the Strict Offline bundle (`edition=offline`).
+4. **Official F-Droid.** The model license is not an open-source license, so the Offline Voice and Full Editions
+   are not eligible for the official F-Droid repository as it stands. Nothing has been submitted. The
    self-hosted repository carries only the Strict Offline Edition and is unaffected.
 5. **Language model.** Upstream's 29.6 MB 3-gram model gives about 1 to 2 WER points. Not
    implemented.

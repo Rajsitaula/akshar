@@ -1,8 +1,9 @@
 # On-device Nepali voice typing (Shrota)
 
-Status: experimental. Full Edition only. The Strict Offline Edition contains no part of it.
+Status: experimental. Offline Voice and Full Editions. The Strict Offline Edition contains no part
+of it.
 
-Akshar's Full Edition can turn Nepali speech into Unicode Devanagari text entirely on the device,
+Akshar's Offline Voice and Full Editions can turn Nepali speech into Unicode Devanagari text entirely on the device,
 using the Shrota ASR model by Nikit Hamal (<https://github.com/NikitHamal/asr>). This document
 describes how it is built. Why it is built this way is in
 `docs/research/SHROTA_ASR_FEASIBILITY.md`; how the model reaches the device is in
@@ -10,8 +11,9 @@ describes how it is built. Why it is built this way is in
 
 ## Providers
 
-The voice panel offers two engines for Nepali, chosen explicitly by the user and stored in the
-`voice__nepali_provider` preference:
+In the Full Edition the voice panel offers two engines for Nepali, chosen explicitly by the user
+and stored in the `voice__nepali_provider` preference. The Offline Voice Edition has only the
+on-device engine: no engine switch, no English dictation, and no code path to a system recognizer.
 
 | Provider | Engine | Network |
 | --- | --- | --- |
@@ -19,18 +21,18 @@ The voice panel offers two engines for Nepali, chosen explicitly by the user and
 | System voice | Android `SpeechRecognizer` (existing behavior) | depends on the system service |
 
 Akshar never switches from one to the other by itself. The on-device model is bundled in the
-Full Edition APK, so there is nothing to install; the user has to pick "System voice" to use the
+APK, so there is nothing to install; in the Full Edition the user has to pick "System voice" to use the
 system service. English dictation always uses the system service because Shrota is a Nepali model.
 
 ## Data flow
 
 ```
-AudioRecord (16 kHz mono, VOICE_RECOGNITION)      full flavor: ShrotaPlatform
+AudioRecord (16 kHz mono, VOICE_RECOGNITION)      src/shrota: ShrotaPlatform
    | 100 ms chunks, bounded queue (5 s)
 ShrotaRecognizer                                  main: pure Kotlin, unit tested
    |- energy VAD on 20 ms blocks, adaptive noise floor
    |- ShrotaFeatures: log-mel + CMVN, computed once per frame
-   |- ShrotaAcousticModel.logProbs  ------------> full flavor: ShrotaOrtModel (ONNX Runtime)
+   |- ShrotaAcousticModel.logProbs  ------------> src/shrota: ShrotaOrtModel (ONNX Runtime)
    |- ShrotaTokenizer: greedy CTC
    |- ShrotaBoundaryRules: word-boundary post-processing
    v
@@ -102,19 +104,27 @@ memory-mapped from the APK then, and released when the panel closes.
 
 ## Editions
 
-| | Strict Offline | Full |
-| --- | --- | --- |
-| `RECORD_AUDIO` | absent | declared, requested on first use |
-| `INTERNET` | absent | absent |
-| ONNX Runtime | not linked | linked, ARM ABIs only |
-| Audio capture and inference code | stub (`src/offline`) | `src/full` |
-| Boundary rules asset | absent | bundled (MIT) |
-| Model weights | absent | bundled, unmodified (Shrota Model License 1.0) |
+| | Strict Offline (`offline`) | Offline Voice (`voice`) | Full (`full`) |
+| --- | --- | --- | --- |
+| `INTERNET` | absent | absent | absent |
+| `RECORD_AUDIO` | absent | declared, requested on first use | declared, requested on first use |
+| On-device Nepali voice typing (Shrota) | no | yes | yes |
+| System speech recognizer, English dictation | no | no | yes, chosen by the user |
+| `<queries>` for speech recognition services | absent | absent | declared |
+| ONNX Runtime | not linked | linked, ARM ABIs only | linked, ARM ABIs only |
+| Audio capture and inference code | stub (`src/offline`) | `src/shrota` | `src/shrota` |
+| Boundary rules and model weights | absent | bundled | bundled |
+| `BuildConfig` flags (`IS_OFFLINE_EDITION`, `HAS_ONDEVICE_VOICE`, `HAS_SYSTEM_VOICE`) | true, false, false | true, true, false | false, true, true |
+| Where it ships | GitHub, self-hosted F-Droid | GitHub, Google Play bundle | GitHub |
 
-The edition-specific code sits behind `ShrotaRuntime`. `src/full` provides `ShrotaPlatform` with
-ONNX Runtime and `AudioRecord`; `src/offline` provides a `ShrotaPlatform` that reports
-"unsupported". `tools/sbom/validate_compliance.py` fails the build if an offline APK contains an
-`onnxruntime` library or anything under `assets/voice/`.
+The edition-specific code sits behind `ShrotaRuntime`. `app/src/shrota/` is an extra source
+directory that `app/build.gradle.kts` adds to the `voice` and `full` flavors only; it provides
+`ShrotaPlatform` with ONNX Runtime and `AudioRecord` and holds the bundled model. `src/offline`
+provides a `ShrotaPlatform` that reports "unsupported". The Offline Voice Edition is the Strict
+Offline Edition plus the microphone: every other feature behaves as in Strict Offline.
+`tools/sbom/validate_compliance.py` fails the build if an offline APK contains an
+`onnxruntime` library or anything under `assets/voice/`, and if the Offline Voice manifest gains
+`INTERNET` or a speech-service query. CI checks the same on the merged manifests and built APKs.
 
 ## Voice panel states
 
