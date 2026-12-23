@@ -55,6 +55,7 @@ import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
 import dev.patrickgold.florisboard.ime.theme.ThemeMode
 import dev.patrickgold.florisboard.ime.theme.extCoreTheme
 import dev.patrickgold.florisboard.ime.theme.migrateLegacyThemeId
+import dev.patrickgold.florisboard.ime.voice.VoiceProvider
 import dev.patrickgold.florisboard.ime.window.ImeWindowConfig
 import dev.patrickgold.florisboard.lib.ext.ExtensionComponentName
 import dev.patrickgold.florisboard.lib.util.VersionName
@@ -728,6 +729,14 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         val forceIncognitoModeFromDynamic = boolean(
             key = "suggestion__force_incognito_mode_from_dynamic",
             default = false,
+        )
+    }
+
+    val voice = Voice()
+    inner class Voice {
+        val nepaliProvider = enum(
+            key = "voice__nepali_provider",
+            default = VoiceProvider.SHROTA_OFFLINE,
         )
     }
 

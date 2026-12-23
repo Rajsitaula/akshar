@@ -564,6 +564,14 @@ def validate_apk_packaging(
         for so in so_files:
             if "icu" in so.lower() or "han" in so.lower():
                 errors.append(f"{edition} APK contains unexpected native library: {so}")
+        # On-device voice typing (ONNX Runtime + Shrota assets) is a Full Edition feature only.
+        if edition == "offline":
+            for so in so_files:
+                if "onnxruntime" in so.lower():
+                    errors.append(f"offline APK must not contain an inference runtime: {so}")
+            voice_assets = sorted(n for n in names if n.startswith("assets/voice/"))
+            if voice_assets:
+                errors.append(f"offline APK must not contain voice assets: {voice_assets[:5]}")
 
         # Cross-check built APK contents against SBOM when provided
         if sbom is not None:

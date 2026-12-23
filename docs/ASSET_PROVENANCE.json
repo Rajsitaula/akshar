@@ -14,7 +14,8 @@
     "leipzig-nepali-corpora",
     "nepali-extended-headwords",
     "scowl-en-us",
-    "rust-jni-rs"
+    "rust-jni-rs",
+    "shrota-asr"
   ],
   "forbidden_aboutlibraries_ids": [
     "icu4c"
@@ -197,6 +198,17 @@
       "provenance_file": "app/src/main/assets/ime/dict/en_US/PROVENANCE.json",
       "editions": ["offline", "full"],
       "aboutlibraries_id": "scowl-en-us"
+    },
+    {
+      "id": "shrota-boundary-rules",
+      "name": "Shrota ASR Nepali word-boundary rules (boundary-rules.v1.json)",
+      "asset_globs": ["voice/shrota/boundary-rules.v1.json"],
+      "license_spdx": "MIT",
+      "license_status": "verified-open",
+      "copyright": "Copyright (c) 2026 Nikit Hamal (NikitHamal/asr @ 53151b0284a223083e7c70c63807cb37c5250645, data/boundary-rules.v1.json, unmodified, SHA-256 b7b3fb417eb064d38f1cdb62b755d9f547faace429a67a5ad18a1ee9c38abd7e)",
+      "source_url": "https://github.com/NikitHamal/asr",
+      "editions": ["full"],
+      "aboutlibraries_id": "shrota-asr"
     }
   ],
   "non_asset_bundled_attributions": [

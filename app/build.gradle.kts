@@ -296,6 +296,10 @@ dependencies {
     implementation(projects.lib.native)
     implementation(projects.lib.snygg)
 
+    // On-device Nepali voice typing (Shrota ASR). Full Edition only: the Strict Offline Edition
+    // never links an inference runtime.
+    "fullImplementation"(libs.onnxruntime.android)
+
     testImplementation(libs.kotest.assertions.core)
     testImplementation(libs.kotest.property)
     testImplementation(libs.kotest.runner.junit5)
@@ -520,6 +524,19 @@ abstract class ExportSbomDependencyGraphTask : DefaultTask() {
 
 extensions.configure<ApplicationAndroidComponentsExtension> {
     onVariants { variant ->
+        if (variant.flavorName == "full") {
+            // ONNX Runtime is a large native library. Store native libraries compressed in the
+            // Full APK and ship the runtime for ARM devices only; on other ABIs voice typing
+            // reports itself as unsupported. Pass -Pakshar.voice.x86=true to keep the x86
+            // libraries for emulator testing.
+            variant.packaging.jniLibs.useLegacyPackaging.set(true)
+            if (providers.gradleProperty("akshar.voice.x86").orNull != "true") {
+                variant.packaging.jniLibs.excludes.addAll(
+                    "**/x86/libonnxruntime*.so",
+                    "**/x86_64/libonnxruntime*.so",
+                )
+            }
+        }
         val variantCap = variant.name.replaceFirstChar { it.uppercaseChar() }
         val artifactCollection = variant.runtimeConfiguration.incoming.artifactView {
             isLenient = true

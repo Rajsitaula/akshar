@@ -19,6 +19,14 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:theme="@style/FlorisAppTheme.Transparent" />
+
+        <!-- Import, verify, and delete the optional on-device Shrota voice model -->
+        <activity
+            android:name="dev.patrickgold.florisboard.ime.voice.shrota.ShrotaModelActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="Akshar voice model"
+            android:theme="@style/FlorisAppTheme" />
     </application>
 
 </manifest>

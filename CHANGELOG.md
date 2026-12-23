@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### On-Device Nepali Voice Typing (Experimental, Full Edition Only)
+- **Shrota ASR on-device recognition (`ime/voice/shrota/`):** The Full Edition voice panel can now recognize Nepali speech entirely on the phone with the Shrota Tiny v9 model by Nikit Hamal (https://github.com/NikitHamal/asr), through ONNX Runtime 1.22.0. Feature extraction, greedy CTC decoding, and word-boundary post-processing are a pure Kotlin port of the upstream MIT code with JVM parity tests; a segmenting recognizer previews the sentence being spoken and commits each finished segment as Unicode Devanagari. Neither edition gains the `INTERNET` permission.
+- **Optional, verified model pack (`ShrotaModelPack`, `ShrotaModelStore`, `ShrotaModelActivity`):** The 31 MB model is not bundled and is never downloaded by the app. Users import the unmodified upstream files through the system file picker; every file is identified by pinned SHA-256, installed atomically into no-backup storage, re-verified before each load, and can be deleted. The weights stay under the Shrota Model License 1.0.
+- **Explicit engine choice (`VoiceProvider`, `voice__nepali_provider`):** Nepali dictation offers "On-device" and "System voice". Akshar never falls back from on-device to a network recognizer by itself.
+- **Safety:** Dictation is refused in password, PIN, OTP, and payment fields, is cancelled when the focused field changes, never commits results from a cancelled or stale session, keeps audio in memory only, and loads nothing until Speak is tapped.
+- **Strict Offline Edition unchanged:** It contains no microphone permission, no audio capture code, no inference runtime, and no voice assets; `tools/sbom/validate_compliance.py` now fails if an offline APK contains an `onnxruntime` library or `assets/voice/`.
+- **Known cost and limits:** ONNX Runtime adds an expected 12.6 MB to the universal Full APK (ARM only, not yet measured on a built APK). Nothing has been measured on Android devices yet; see `benchmarks/reports/shrota-android-evaluation.md`. Docs: `docs/research/SHROTA_ASR_FEASIBILITY.md`, `docs/architecture/VOICE_TYPING.md`, `docs/architecture/VOICE_MODEL_DISTRIBUTION.md`.
+
 ### Holiday Data
 - **Nepal public holidays data (BS 2080–2083):** Added `data/holidays/` with Rajpatra-sourced public/government holiday JSON for four BS years (plus schema notes) and a JVM test validating every date against `BikramSambatCalendar`; provenance recorded in `docs/DATA_SOURCES.md`.
 
