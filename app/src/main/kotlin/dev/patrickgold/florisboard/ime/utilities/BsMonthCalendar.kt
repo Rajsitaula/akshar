@@ -464,6 +464,8 @@ private fun YearDropdown(
     val rowHeight = if (compact) 40.dp else 48.dp
     val shape = RoundedCornerShape(12.dp)
     val columnHeight = if (compact) 192.dp else 272.dp
+    // Larger alpha for dark theme for border visibility
+    val borderAlpha = if (colors.content.luminance() > 0.5f) 0.3f else 0.1f
 
     LazyColumn(
         state = listState,
@@ -472,6 +474,7 @@ private fun YearDropdown(
             .height(columnHeight)
             .shadow(4.dp, shape)
             .background(colors.controlBackground, shape)
+            .border(1.dp, colors.muted.copy(alpha = borderAlpha), shape)
             .nestedScroll(KeepScrollInside)
     ) {
         items(BsYearMonth.LAST.year - firstYear + 1) { index ->
