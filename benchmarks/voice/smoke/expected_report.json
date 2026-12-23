@@ -2,7 +2,7 @@
  "schema": "akshar.voice.report/1",
  "headline_view": "normalized",
  "scorer": {
-  "version": "1.2.0",
+  "version": "1.3.1",
   "normalization_version": "1.0.0",
   "normalization_fingerprint": "d9cc8b224e3bebe3b07e1f850a1c9b9242b73bbadd249f4ff5034ce155a462e0",
   "profiles": {
@@ -2461,6 +2461,736 @@
     }
    }
   },
+  "live": {
+   "utterances": 28,
+   "missing": 0,
+   "empty_hypotheses": 1,
+   "profiles": {
+    "strict": {
+     "utterances": 28,
+     "wer": {
+      "substitutions": 20,
+      "insertions": 2,
+      "deletions": 4,
+      "errors": 26,
+      "reference_units": 106,
+      "wer": 0.245283,
+      "mean_utterance_wer": 0.302976,
+      "ci95": {
+       "low": 0.169492,
+       "high": 0.333333
+      }
+     },
+     "cer": {
+      "substitutions": 27,
+      "insertions": 15,
+      "deletions": 21,
+      "errors": 63,
+      "reference_units": 503,
+      "cer": 0.125249,
+      "mean_utterance_cer": 0.176078,
+      "ci95": {
+       "low": 0.065789,
+       "high": 0.206667
+      }
+     },
+     "sentence_exact": {
+      "count": 8,
+      "rate": 0.285714
+     }
+    },
+    "normalized": {
+     "utterances": 28,
+     "wer": {
+      "substitutions": 15,
+      "insertions": 2,
+      "deletions": 4,
+      "errors": 21,
+      "reference_units": 106,
+      "wer": 0.198113,
+      "mean_utterance_wer": 0.246429,
+      "ci95": {
+       "low": 0.123894,
+       "high": 0.280374
+      }
+     },
+     "cer": {
+      "substitutions": 22,
+      "insertions": 14,
+      "deletions": 17,
+      "errors": 53,
+      "reference_units": 470,
+      "cer": 0.112766,
+      "mean_utterance_cer": 0.167884,
+      "ci95": {
+       "low": 0.054902,
+       "high": 0.193634
+      }
+     },
+     "sentence_exact": {
+      "count": 12,
+      "rate": 0.428571
+     }
+    },
+    "lenient_orthography": {
+     "utterances": 28,
+     "wer": {
+      "substitutions": 12,
+      "insertions": 2,
+      "deletions": 4,
+      "errors": 18,
+      "reference_units": 106,
+      "wer": 0.169811,
+      "mean_utterance_wer": 0.216667,
+      "ci95": {
+       "low": 0.099099,
+       "high": 0.247312
+      }
+     },
+     "cer": {
+      "substitutions": 20,
+      "insertions": 14,
+      "deletions": 18,
+      "errors": 52,
+      "reference_units": 468,
+      "cer": 0.111111,
+      "mean_utterance_cer": 0.162899,
+      "ci95": {
+       "low": 0.052434,
+       "high": 0.192105
+      }
+     },
+     "sentence_exact": {
+      "count": 14,
+      "rate": 0.5
+     }
+    }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)",
+    "normalized+variants+spoken": "NOT_APPLICABLE (no accepted variants or spoken references in this set)"
+   },
+   "dataset_reference_view": "NOT_MEASURED",
+   "excluding_number_references": {
+    "excluded": 2,
+    "profile": {
+     "utterances": 26,
+     "wer": {
+      "substitutions": 14,
+      "insertions": 2,
+      "deletions": 4,
+      "errors": 20,
+      "reference_units": 98,
+      "wer": 0.204082,
+      "mean_utterance_wer": 0.255769,
+      "ci95": {
+       "low": 0.128713,
+       "high": 0.298851
+      }
+     },
+     "cer": {
+      "substitutions": 21,
+      "insertions": 12,
+      "deletions": 17,
+      "errors": 50,
+      "reference_units": 446,
+      "cer": 0.112108,
+      "mean_utterance_cer": 0.170309,
+      "ci95": {
+       "low": 0.051502,
+       "high": 0.19888
+      }
+     },
+     "sentence_exact": {
+      "count": 11,
+      "rate": 0.423077
+     }
+    }
+   },
+   "word_boundaries": {
+    "utterances_differing_only_in_spaces": 1,
+    "join_events": 1,
+    "split_events": 0,
+    "boundaries_preserved": 50,
+    "boundaries_missed": 1,
+    "boundaries_spurious": 0,
+    "word_boundary_accuracy": 0.980392,
+    "wer_if_boundaries_free": 0.179245,
+    "wer_points_due_to_boundaries": 0.018868,
+    "examples": [
+     {
+      "reference": "सबैजना सँगै",
+      "hypothesis": "सबैजनासँगै",
+      "count": 1
+     }
+    ]
+   },
+   "unicode": {
+    "matched_words": 86,
+    "code_point_only_differences": {
+     "nfc_only": 0,
+     "zero_width_only": 1,
+     "mark_order": 0
+    },
+    "unicode_accuracy": 0.988372,
+    "reference_words_not_nfc": 0,
+    "hypothesis_words_not_nfc": 0
+   },
+   "spelling": {
+    "substitutions": 15,
+    "near_miss_proxies": {
+     "halant_conjunct_only": {
+      "count": 2,
+      "share": 0.133333,
+      "examples": [
+       {
+        "reference": "गइन्",
+        "hypothesis": "गइन",
+        "count": 1
+       },
+       {
+        "reference": "छस्",
+        "hypothesis": "छस",
+        "count": 1
+       }
+      ]
+     },
+     "hrasva_dirgha_only": {
+      "count": 3,
+      "share": 0.2,
+      "examples": [
+       {
+        "reference": "देऊ",
+        "hypothesis": "देउ",
+        "count": 1
+       },
+       {
+        "reference": "धुलिखेल",
+        "hypothesis": "धुलीखेल",
+        "count": 1
+       },
+       {
+        "reference": "सीता",
+        "hypothesis": "सिता",
+        "count": 1
+       }
+      ]
+     },
+     "matra_only": {
+      "count": 1,
+      "share": 0.066667,
+      "examples": [
+       {
+        "reference": "उसको",
+        "hypothesis": "उसका",
+        "count": 1
+       }
+      ]
+     },
+     "other": {
+      "count": 9,
+      "share": 0.6,
+      "examples": [
+       {
+        "reference": "7",
+        "hypothesis": "सात",
+        "count": 1
+       },
+       {
+        "reference": "email",
+        "hypothesis": "इमेल",
+        "count": 1
+       },
+       {
+        "reference": "phone",
+        "hypothesis": "फोन",
+        "count": 1
+       },
+       {
+        "reference": "wifi",
+        "hypothesis": "वाइफाइ",
+        "count": 1
+       },
+       {
+        "reference": "जिम्मेवारी",
+        "hypothesis": "जिम्वारी",
+        "count": 1
+       }
+      ]
+     }
+    },
+    "word_list": {
+     "hypothesis_words_checked": 102,
+     "hypothesis_words_in_list": 0.892157,
+     "non_word_rate": 0.107843,
+     "reference_words_in_list": 1.0,
+     "substitutions_by_kind": {
+      "non_word_error": {
+       "count": 10,
+       "share": 0.666667
+      },
+      "real_word_error": {
+       "count": 1,
+       "share": 0.066667
+      },
+      "reference_not_in_list": {
+       "count": 0,
+       "share": 0.0
+      },
+      "not_checkable": {
+       "count": 4,
+       "share": 0.266667
+      }
+     }
+    }
+   },
+   "punctuation": {
+    "utterances_scored": 28,
+    "utterances_with_unpunctuated_reference": 0,
+    "marks_added_to_unpunctuated_references": 0,
+    "doubled_punctuation_runs": 1,
+    "doubled_per_100_utterances": 3.571429,
+    "marks": {
+     "।": {
+      "tp": 21,
+      "fp": 2,
+      "fn": 1,
+      "reference": 22,
+      "precision": 0.913043,
+      "recall": 0.954545,
+      "f1": 0.933333
+     },
+     ",": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "reference": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+     },
+     "?": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "reference": 4,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+     },
+     "!": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 1,
+      "reference": 2,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.666667
+     }
+    },
+    "all_marks": {
+     "tp": 27,
+     "fp": 2,
+     "fn": 2,
+     "reference": 29,
+     "precision": 0.931034,
+     "recall": 0.931034,
+     "f1": 0.931034
+    }
+   },
+   "capture": {
+    "first_word": {
+     "captured": 24,
+     "substituted": 2,
+     "deleted": 2,
+     "capture_rate": 0.857143,
+     "failures": [
+      {
+       "utterance": "smoke-fixture/dev/fx-012#12",
+       "expected": "अब",
+       "got": "",
+       "outcome": "deleted"
+      },
+      {
+       "utterance": "smoke-fixture/dev/fx-017#17",
+       "expected": "सीता",
+       "got": "सिता",
+       "outcome": "substituted"
+      },
+      {
+       "utterance": "smoke-fixture/dev/fx-026#26",
+       "expected": "उसको",
+       "got": "उसका",
+       "outcome": "substituted"
+      },
+      {
+       "utterance": "smoke-fixture/dev/fx-027#27",
+       "expected": "खाना",
+       "got": "",
+       "outcome": "deleted"
+      }
+     ]
+    },
+    "last_word": {
+     "captured": 25,
+     "substituted": 2,
+     "deleted": 1,
+     "capture_rate": 0.892857,
+     "failures": [
+      {
+       "utterance": "smoke-fixture/dev/fx-003#3",
+       "expected": "देऊ",
+       "got": "देउ",
+       "outcome": "substituted"
+      },
+      {
+       "utterance": "smoke-fixture/dev/fx-017#17",
+       "expected": "गइन्",
+       "got": "गइन",
+       "outcome": "substituted"
+      },
+      {
+       "utterance": "smoke-fixture/dev/fx-027#27",
+       "expected": "पाक्यो",
+       "got": "",
+       "outcome": "deleted"
+      }
+     ]
+    }
+   },
+   "repetition": {
+    "count": 2,
+    "per_100_utterances": 7.142857,
+    "per_1000_words": 19.230769,
+    "examples": [
+     {
+      "repeated": "धन्यवाद",
+      "count": 1
+     },
+     {
+      "repeated": "बाल",
+      "count": 1
+     }
+    ]
+   },
+   "proper_nouns": {
+    "utterances": 2,
+    "total": 5,
+    "recalled": 3,
+    "recall": 0.6,
+    "missed": [
+     {
+      "proper_noun": "धुलिखेल",
+      "count": 1
+     },
+     {
+      "proper_noun": "सीता",
+      "count": 1
+     }
+    ]
+   },
+   "code_switching": {
+    "utterances": 2,
+    "total": 4,
+    "recalled_in_latin": 1,
+    "recall": 0.25,
+    "devanagari_word_at_that_position": 3,
+    "otherwise_missing": 0
+   },
+   "breakdowns": {
+    "category": {
+     "code_switch": {
+      "strict": {
+       "utterances": 2,
+       "reference_words": 9,
+       "wer": 0.333333,
+       "cer": 0.428571
+      },
+      "normalized": {
+       "utterances": 2,
+       "reference_words": 9,
+       "wer": 0.333333,
+       "cer": 0.454545
+      }
+     },
+     "command": {
+      "strict": {
+       "utterances": 3,
+       "reference_words": 7,
+       "wer": 0.285714,
+       "cer": 0.192308
+      },
+      "normalized": {
+       "utterances": 3,
+       "reference_words": 7,
+       "wer": 0.285714,
+       "cer": 0.217391
+      }
+     },
+     "exclamation": {
+      "strict": {
+       "utterances": 1,
+       "reference_words": 3,
+       "wer": 0.0,
+       "cer": 0.0
+      },
+      "normalized": {
+       "utterances": 1,
+       "reference_words": 3,
+       "wer": 0.0,
+       "cer": 0.0
+      }
+     },
+     "formal": {
+      "strict": {
+       "utterances": 3,
+       "reference_words": 15,
+       "wer": 0.066667,
+       "cer": 0.021277
+      },
+      "normalized": {
+       "utterances": 3,
+       "reference_words": 15,
+       "wer": 0.066667,
+       "cer": 0.022222
+      }
+     },
+     "household": {
+      "strict": {
+       "utterances": 4,
+       "reference_words": 13,
+       "wer": 0.384615,
+       "cer": 0.2
+      },
+      "normalized": {
+       "utterances": 4,
+       "reference_words": 13,
+       "wer": 0.384615,
+       "cer": 0.196429
+      }
+     },
+     "informal": {
+      "strict": {
+       "utterances": 3,
+       "reference_words": 12,
+       "wer": 0.333333,
+       "cer": 0.119048
+      },
+      "normalized": {
+       "utterances": 3,
+       "reference_words": 12,
+       "wer": 0.333333,
+       "cer": 0.128205
+      }
+     },
+     "literature": {
+      "strict": {
+       "utterances": 1,
+       "reference_words": 4,
+       "wer": 0.25,
+       "cer": 0.037037
+      },
+      "normalized": {
+       "utterances": 1,
+       "reference_words": 4,
+       "wer": 0.0,
+       "cer": 0.0
+      }
+     },
+     "messaging": {
+      "strict": {
+       "utterances": 4,
+       "reference_words": 9,
+       "wer": 0.222222,
+       "cer": 0.205128
+      },
+      "normalized": {
+       "utterances": 4,
+       "reference_words": 9,
+       "wer": 0.111111,
+       "cer": 0.205882
+      }
+     },
+     "names_places": {
+      "strict": {
+       "utterances": 2,
+       "reference_words": 9,
+       "wer": 0.333333,
+       "cer": 0.051724
+      },
+      "normalized": {
+       "utterances": 2,
+       "reference_words": 9,
+       "wer": 0.333333,
+       "cer": 0.053571
+      }
+     },
+     "numbers_dates_money": {
+      "strict": {
+       "utterances": 2,
+       "reference_words": 8,
+       "wer": 0.375,
+       "cer": 0.321429
+      },
+      "normalized": {
+       "utterances": 2,
+       "reference_words": 8,
+       "wer": 0.125,
+       "cer": 0.125
+      }
+     },
+     "paragraph": {
+      "strict": {
+       "utterances": 1,
+       "reference_words": 6,
+       "wer": 0.166667,
+       "cer": 0.052632
+      },
+      "normalized": {
+       "utterances": 1,
+       "reference_words": 6,
+       "wer": 0.166667,
+       "cer": 0.054054
+      }
+     },
+     "question": {
+      "strict": {
+       "utterances": 2,
+       "reference_words": 11,
+       "wer": 0.090909,
+       "cer": 0.02439
+      },
+      "normalized": {
+       "utterances": 2,
+       "reference_words": 11,
+       "wer": 0.0,
+       "cer": 0.0
+      }
+     }
+    },
+    "speaker": {
+     "spk-a": {
+      "strict": {
+       "utterances": 10,
+       "reference_words": 36,
+       "wer": 0.277778,
+       "cer": 0.122905
+      },
+      "normalized": {
+       "utterances": 10,
+       "reference_words": 36,
+       "wer": 0.25,
+       "cer": 0.119048
+      }
+     },
+     "spk-b": {
+      "strict": {
+       "utterances": 9,
+       "reference_words": 27,
+       "wer": 0.259259,
+       "cer": 0.238532
+      },
+      "normalized": {
+       "utterances": 9,
+       "reference_words": 27,
+       "wer": 0.222222,
+       "cer": 0.252525
+      }
+     },
+     "spk-c": {
+      "strict": {
+       "utterances": 9,
+       "reference_words": 43,
+       "wer": 0.209302,
+       "cer": 0.069767
+      },
+      "normalized": {
+       "utterances": 9,
+       "reference_words": 43,
+       "wer": 0.139535,
+       "cer": 0.039409
+      }
+     }
+    },
+    "utterance_length": {
+     "01-05 words": {
+      "strict": {
+       "utterances": 23,
+       "reference_words": 74,
+       "wer": 0.310811,
+       "cer": 0.181818
+      },
+      "normalized": {
+       "utterances": 23,
+       "reference_words": 74,
+       "wer": 0.243243,
+       "cer": 0.164948
+      }
+     },
+     "06-10 words": {
+      "strict": {
+       "utterances": 5,
+       "reference_words": 32,
+       "wer": 0.09375,
+       "cer": 0.027174
+      },
+      "normalized": {
+       "utterances": 5,
+       "reference_words": 32,
+       "wer": 0.09375,
+       "cer": 0.027933
+      }
+     }
+    },
+    "dataset": {
+     "smoke-fixture": {
+      "strict": {
+       "utterances": 28,
+       "reference_words": 106,
+       "wer": 0.245283,
+       "cer": 0.125249
+      },
+      "normalized": {
+       "utterances": 28,
+       "reference_words": 106,
+       "wer": 0.198113,
+       "cer": 0.112766
+      }
+     }
+    },
+    "split": {
+     "dev": {
+      "strict": {
+       "utterances": 28,
+       "reference_words": 106,
+       "wer": 0.245283,
+       "cer": 0.125249
+      },
+      "normalized": {
+       "utterances": 28,
+       "reference_words": 106,
+       "wer": 0.198113,
+       "cer": 0.112766
+      }
+     }
+    },
+    "speaker_wer_spread": {
+     "strict": {
+      "speakers": 3,
+      "min": 0.209302,
+      "median": 0.259259,
+      "max": 0.277778
+     },
+     "normalized": {
+      "speakers": 3,
+      "min": 0.139535,
+      "median": 0.222222,
+      "max": 0.25
+     }
+    }
+   }
+  },
   "grammar": {
    "utterances": 28,
    "missing": 0,
@@ -3867,736 +4597,6 @@
      }
     }
    }
-  },
-  "live": {
-   "utterances": 28,
-   "missing": 0,
-   "empty_hypotheses": 1,
-   "profiles": {
-    "strict": {
-     "utterances": 28,
-     "wer": {
-      "substitutions": 20,
-      "insertions": 2,
-      "deletions": 4,
-      "errors": 26,
-      "reference_units": 106,
-      "wer": 0.245283,
-      "mean_utterance_wer": 0.302976,
-      "ci95": {
-       "low": 0.169492,
-       "high": 0.333333
-      }
-     },
-     "cer": {
-      "substitutions": 27,
-      "insertions": 15,
-      "deletions": 21,
-      "errors": 63,
-      "reference_units": 503,
-      "cer": 0.125249,
-      "mean_utterance_cer": 0.176078,
-      "ci95": {
-       "low": 0.065789,
-       "high": 0.206667
-      }
-     },
-     "sentence_exact": {
-      "count": 8,
-      "rate": 0.285714
-     }
-    },
-    "normalized": {
-     "utterances": 28,
-     "wer": {
-      "substitutions": 15,
-      "insertions": 2,
-      "deletions": 4,
-      "errors": 21,
-      "reference_units": 106,
-      "wer": 0.198113,
-      "mean_utterance_wer": 0.246429,
-      "ci95": {
-       "low": 0.123894,
-       "high": 0.280374
-      }
-     },
-     "cer": {
-      "substitutions": 22,
-      "insertions": 14,
-      "deletions": 17,
-      "errors": 53,
-      "reference_units": 470,
-      "cer": 0.112766,
-      "mean_utterance_cer": 0.167884,
-      "ci95": {
-       "low": 0.054902,
-       "high": 0.193634
-      }
-     },
-     "sentence_exact": {
-      "count": 12,
-      "rate": 0.428571
-     }
-    },
-    "lenient_orthography": {
-     "utterances": 28,
-     "wer": {
-      "substitutions": 12,
-      "insertions": 2,
-      "deletions": 4,
-      "errors": 18,
-      "reference_units": 106,
-      "wer": 0.169811,
-      "mean_utterance_wer": 0.216667,
-      "ci95": {
-       "low": 0.099099,
-       "high": 0.247312
-      }
-     },
-     "cer": {
-      "substitutions": 20,
-      "insertions": 14,
-      "deletions": 18,
-      "errors": 52,
-      "reference_units": 468,
-      "cer": 0.111111,
-      "mean_utterance_cer": 0.162899,
-      "ci95": {
-       "low": 0.052434,
-       "high": 0.192105
-      }
-     },
-     "sentence_exact": {
-      "count": 14,
-      "rate": 0.5
-     }
-    }
-   },
-   "views": {
-    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
-    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)",
-    "normalized+variants+spoken": "NOT_APPLICABLE (no accepted variants or spoken references in this set)"
-   },
-   "dataset_reference_view": "NOT_MEASURED",
-   "excluding_number_references": {
-    "excluded": 2,
-    "profile": {
-     "utterances": 26,
-     "wer": {
-      "substitutions": 14,
-      "insertions": 2,
-      "deletions": 4,
-      "errors": 20,
-      "reference_units": 98,
-      "wer": 0.204082,
-      "mean_utterance_wer": 0.255769,
-      "ci95": {
-       "low": 0.128713,
-       "high": 0.298851
-      }
-     },
-     "cer": {
-      "substitutions": 21,
-      "insertions": 12,
-      "deletions": 17,
-      "errors": 50,
-      "reference_units": 446,
-      "cer": 0.112108,
-      "mean_utterance_cer": 0.170309,
-      "ci95": {
-       "low": 0.051502,
-       "high": 0.19888
-      }
-     },
-     "sentence_exact": {
-      "count": 11,
-      "rate": 0.423077
-     }
-    }
-   },
-   "word_boundaries": {
-    "utterances_differing_only_in_spaces": 1,
-    "join_events": 1,
-    "split_events": 0,
-    "boundaries_preserved": 50,
-    "boundaries_missed": 1,
-    "boundaries_spurious": 0,
-    "word_boundary_accuracy": 0.980392,
-    "wer_if_boundaries_free": 0.179245,
-    "wer_points_due_to_boundaries": 0.018868,
-    "examples": [
-     {
-      "reference": "सबैजना सँगै",
-      "hypothesis": "सबैजनासँगै",
-      "count": 1
-     }
-    ]
-   },
-   "unicode": {
-    "matched_words": 86,
-    "code_point_only_differences": {
-     "nfc_only": 0,
-     "zero_width_only": 1,
-     "mark_order": 0
-    },
-    "unicode_accuracy": 0.988372,
-    "reference_words_not_nfc": 0,
-    "hypothesis_words_not_nfc": 0
-   },
-   "spelling": {
-    "substitutions": 15,
-    "near_miss_proxies": {
-     "halant_conjunct_only": {
-      "count": 2,
-      "share": 0.133333,
-      "examples": [
-       {
-        "reference": "गइन्",
-        "hypothesis": "गइन",
-        "count": 1
-       },
-       {
-        "reference": "छस्",
-        "hypothesis": "छस",
-        "count": 1
-       }
-      ]
-     },
-     "hrasva_dirgha_only": {
-      "count": 3,
-      "share": 0.2,
-      "examples": [
-       {
-        "reference": "देऊ",
-        "hypothesis": "देउ",
-        "count": 1
-       },
-       {
-        "reference": "धुलिखेल",
-        "hypothesis": "धुलीखेल",
-        "count": 1
-       },
-       {
-        "reference": "सीता",
-        "hypothesis": "सिता",
-        "count": 1
-       }
-      ]
-     },
-     "matra_only": {
-      "count": 1,
-      "share": 0.066667,
-      "examples": [
-       {
-        "reference": "उसको",
-        "hypothesis": "उसका",
-        "count": 1
-       }
-      ]
-     },
-     "other": {
-      "count": 9,
-      "share": 0.6,
-      "examples": [
-       {
-        "reference": "7",
-        "hypothesis": "सात",
-        "count": 1
-       },
-       {
-        "reference": "email",
-        "hypothesis": "इमेल",
-        "count": 1
-       },
-       {
-        "reference": "phone",
-        "hypothesis": "फोन",
-        "count": 1
-       },
-       {
-        "reference": "wifi",
-        "hypothesis": "वाइफाइ",
-        "count": 1
-       },
-       {
-        "reference": "जिम्मेवारी",
-        "hypothesis": "जिम्वारी",
-        "count": 1
-       }
-      ]
-     }
-    },
-    "word_list": {
-     "hypothesis_words_checked": 102,
-     "hypothesis_words_in_list": 0.892157,
-     "non_word_rate": 0.107843,
-     "reference_words_in_list": 1.0,
-     "substitutions_by_kind": {
-      "non_word_error": {
-       "count": 10,
-       "share": 0.666667
-      },
-      "real_word_error": {
-       "count": 1,
-       "share": 0.066667
-      },
-      "reference_not_in_list": {
-       "count": 0,
-       "share": 0.0
-      },
-      "not_checkable": {
-       "count": 4,
-       "share": 0.266667
-      }
-     }
-    }
-   },
-   "punctuation": {
-    "utterances_scored": 28,
-    "utterances_with_unpunctuated_reference": 0,
-    "marks_added_to_unpunctuated_references": 0,
-    "doubled_punctuation_runs": 1,
-    "doubled_per_100_utterances": 3.571429,
-    "marks": {
-     "।": {
-      "tp": 21,
-      "fp": 2,
-      "fn": 1,
-      "reference": 22,
-      "precision": 0.913043,
-      "recall": 0.954545,
-      "f1": 0.933333
-     },
-     ",": {
-      "tp": 1,
-      "fp": 0,
-      "fn": 0,
-      "reference": 1,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0
-     },
-     "?": {
-      "tp": 4,
-      "fp": 0,
-      "fn": 0,
-      "reference": 4,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0
-     },
-     "!": {
-      "tp": 1,
-      "fp": 0,
-      "fn": 1,
-      "reference": 2,
-      "precision": 1.0,
-      "recall": 0.5,
-      "f1": 0.666667
-     }
-    },
-    "all_marks": {
-     "tp": 27,
-     "fp": 2,
-     "fn": 2,
-     "reference": 29,
-     "precision": 0.931034,
-     "recall": 0.931034,
-     "f1": 0.931034
-    }
-   },
-   "capture": {
-    "first_word": {
-     "captured": 24,
-     "substituted": 2,
-     "deleted": 2,
-     "capture_rate": 0.857143,
-     "failures": [
-      {
-       "utterance": "smoke-fixture/dev/fx-012#12",
-       "expected": "अब",
-       "got": "",
-       "outcome": "deleted"
-      },
-      {
-       "utterance": "smoke-fixture/dev/fx-017#17",
-       "expected": "सीता",
-       "got": "सिता",
-       "outcome": "substituted"
-      },
-      {
-       "utterance": "smoke-fixture/dev/fx-026#26",
-       "expected": "उसको",
-       "got": "उसका",
-       "outcome": "substituted"
-      },
-      {
-       "utterance": "smoke-fixture/dev/fx-027#27",
-       "expected": "खाना",
-       "got": "",
-       "outcome": "deleted"
-      }
-     ]
-    },
-    "last_word": {
-     "captured": 25,
-     "substituted": 2,
-     "deleted": 1,
-     "capture_rate": 0.892857,
-     "failures": [
-      {
-       "utterance": "smoke-fixture/dev/fx-003#3",
-       "expected": "देऊ",
-       "got": "देउ",
-       "outcome": "substituted"
-      },
-      {
-       "utterance": "smoke-fixture/dev/fx-017#17",
-       "expected": "गइन्",
-       "got": "गइन",
-       "outcome": "substituted"
-      },
-      {
-       "utterance": "smoke-fixture/dev/fx-027#27",
-       "expected": "पाक्यो",
-       "got": "",
-       "outcome": "deleted"
-      }
-     ]
-    }
-   },
-   "repetition": {
-    "count": 2,
-    "per_100_utterances": 7.142857,
-    "per_1000_words": 19.230769,
-    "examples": [
-     {
-      "repeated": "धन्यवाद",
-      "count": 1
-     },
-     {
-      "repeated": "बाल",
-      "count": 1
-     }
-    ]
-   },
-   "proper_nouns": {
-    "utterances": 2,
-    "total": 5,
-    "recalled": 3,
-    "recall": 0.6,
-    "missed": [
-     {
-      "proper_noun": "धुलिखेल",
-      "count": 1
-     },
-     {
-      "proper_noun": "सीता",
-      "count": 1
-     }
-    ]
-   },
-   "code_switching": {
-    "utterances": 2,
-    "total": 4,
-    "recalled_in_latin": 1,
-    "recall": 0.25,
-    "devanagari_word_at_that_position": 3,
-    "otherwise_missing": 0
-   },
-   "breakdowns": {
-    "category": {
-     "code_switch": {
-      "strict": {
-       "utterances": 2,
-       "reference_words": 9,
-       "wer": 0.333333,
-       "cer": 0.428571
-      },
-      "normalized": {
-       "utterances": 2,
-       "reference_words": 9,
-       "wer": 0.333333,
-       "cer": 0.454545
-      }
-     },
-     "command": {
-      "strict": {
-       "utterances": 3,
-       "reference_words": 7,
-       "wer": 0.285714,
-       "cer": 0.192308
-      },
-      "normalized": {
-       "utterances": 3,
-       "reference_words": 7,
-       "wer": 0.285714,
-       "cer": 0.217391
-      }
-     },
-     "exclamation": {
-      "strict": {
-       "utterances": 1,
-       "reference_words": 3,
-       "wer": 0.0,
-       "cer": 0.0
-      },
-      "normalized": {
-       "utterances": 1,
-       "reference_words": 3,
-       "wer": 0.0,
-       "cer": 0.0
-      }
-     },
-     "formal": {
-      "strict": {
-       "utterances": 3,
-       "reference_words": 15,
-       "wer": 0.066667,
-       "cer": 0.021277
-      },
-      "normalized": {
-       "utterances": 3,
-       "reference_words": 15,
-       "wer": 0.066667,
-       "cer": 0.022222
-      }
-     },
-     "household": {
-      "strict": {
-       "utterances": 4,
-       "reference_words": 13,
-       "wer": 0.384615,
-       "cer": 0.2
-      },
-      "normalized": {
-       "utterances": 4,
-       "reference_words": 13,
-       "wer": 0.384615,
-       "cer": 0.196429
-      }
-     },
-     "informal": {
-      "strict": {
-       "utterances": 3,
-       "reference_words": 12,
-       "wer": 0.333333,
-       "cer": 0.119048
-      },
-      "normalized": {
-       "utterances": 3,
-       "reference_words": 12,
-       "wer": 0.333333,
-       "cer": 0.128205
-      }
-     },
-     "literature": {
-      "strict": {
-       "utterances": 1,
-       "reference_words": 4,
-       "wer": 0.25,
-       "cer": 0.037037
-      },
-      "normalized": {
-       "utterances": 1,
-       "reference_words": 4,
-       "wer": 0.0,
-       "cer": 0.0
-      }
-     },
-     "messaging": {
-      "strict": {
-       "utterances": 4,
-       "reference_words": 9,
-       "wer": 0.222222,
-       "cer": 0.205128
-      },
-      "normalized": {
-       "utterances": 4,
-       "reference_words": 9,
-       "wer": 0.111111,
-       "cer": 0.205882
-      }
-     },
-     "names_places": {
-      "strict": {
-       "utterances": 2,
-       "reference_words": 9,
-       "wer": 0.333333,
-       "cer": 0.051724
-      },
-      "normalized": {
-       "utterances": 2,
-       "reference_words": 9,
-       "wer": 0.333333,
-       "cer": 0.053571
-      }
-     },
-     "numbers_dates_money": {
-      "strict": {
-       "utterances": 2,
-       "reference_words": 8,
-       "wer": 0.375,
-       "cer": 0.321429
-      },
-      "normalized": {
-       "utterances": 2,
-       "reference_words": 8,
-       "wer": 0.125,
-       "cer": 0.125
-      }
-     },
-     "paragraph": {
-      "strict": {
-       "utterances": 1,
-       "reference_words": 6,
-       "wer": 0.166667,
-       "cer": 0.052632
-      },
-      "normalized": {
-       "utterances": 1,
-       "reference_words": 6,
-       "wer": 0.166667,
-       "cer": 0.054054
-      }
-     },
-     "question": {
-      "strict": {
-       "utterances": 2,
-       "reference_words": 11,
-       "wer": 0.090909,
-       "cer": 0.02439
-      },
-      "normalized": {
-       "utterances": 2,
-       "reference_words": 11,
-       "wer": 0.0,
-       "cer": 0.0
-      }
-     }
-    },
-    "speaker": {
-     "spk-a": {
-      "strict": {
-       "utterances": 10,
-       "reference_words": 36,
-       "wer": 0.277778,
-       "cer": 0.122905
-      },
-      "normalized": {
-       "utterances": 10,
-       "reference_words": 36,
-       "wer": 0.25,
-       "cer": 0.119048
-      }
-     },
-     "spk-b": {
-      "strict": {
-       "utterances": 9,
-       "reference_words": 27,
-       "wer": 0.259259,
-       "cer": 0.238532
-      },
-      "normalized": {
-       "utterances": 9,
-       "reference_words": 27,
-       "wer": 0.222222,
-       "cer": 0.252525
-      }
-     },
-     "spk-c": {
-      "strict": {
-       "utterances": 9,
-       "reference_words": 43,
-       "wer": 0.209302,
-       "cer": 0.069767
-      },
-      "normalized": {
-       "utterances": 9,
-       "reference_words": 43,
-       "wer": 0.139535,
-       "cer": 0.039409
-      }
-     }
-    },
-    "utterance_length": {
-     "01-05 words": {
-      "strict": {
-       "utterances": 23,
-       "reference_words": 74,
-       "wer": 0.310811,
-       "cer": 0.181818
-      },
-      "normalized": {
-       "utterances": 23,
-       "reference_words": 74,
-       "wer": 0.243243,
-       "cer": 0.164948
-      }
-     },
-     "06-10 words": {
-      "strict": {
-       "utterances": 5,
-       "reference_words": 32,
-       "wer": 0.09375,
-       "cer": 0.027174
-      },
-      "normalized": {
-       "utterances": 5,
-       "reference_words": 32,
-       "wer": 0.09375,
-       "cer": 0.027933
-      }
-     }
-    },
-    "dataset": {
-     "smoke-fixture": {
-      "strict": {
-       "utterances": 28,
-       "reference_words": 106,
-       "wer": 0.245283,
-       "cer": 0.125249
-      },
-      "normalized": {
-       "utterances": 28,
-       "reference_words": 106,
-       "wer": 0.198113,
-       "cer": 0.112766
-      }
-     }
-    },
-    "split": {
-     "dev": {
-      "strict": {
-       "utterances": 28,
-       "reference_words": 106,
-       "wer": 0.245283,
-       "cer": 0.125249
-      },
-      "normalized": {
-       "utterances": 28,
-       "reference_words": 106,
-       "wer": 0.198113,
-       "cer": 0.112766
-      }
-     }
-    },
-    "speaker_wer_spread": {
-     "strict": {
-      "speakers": 3,
-      "min": 0.209302,
-      "median": 0.259259,
-      "max": 0.277778
-     },
-     "normalized": {
-      "speakers": 3,
-      "min": 0.139535,
-      "median": 0.222222,
-      "max": 0.25
-     }
-    }
-   }
   }
  },
  "contributions": [
@@ -4728,26 +4728,26 @@
   },
   {
    "from": "boundary",
-   "to": "grammar",
+   "to": "live",
    "profiles": {
     "strict": {
      "paired_utterances": 28,
      "utterances": {
-      "improved": 5,
-      "worsened": 1,
-      "unchanged": 22
+      "improved": 23,
+      "worsened": 0,
+      "unchanged": 5
      },
      "reference_words": {
-      "fixed": 8,
+      "fixed": 31,
       "broken": 1,
       "kept_correct": 51,
-      "kept_wrong": 46
+      "kept_wrong": 23
      },
-     "net_error_change": -7,
-     "wer_change": -0.066038,
+     "net_error_change": -30,
+     "wer_change": -0.283019,
      "wer_change_ci95": {
-      "low": -0.140187,
-      "high": 0.0
+      "low": -0.361905,
+      "high": -0.212389
      },
      "harmful_edits": [
       {
@@ -4759,10 +4759,34 @@
      ],
      "fixes": [
       {
+       "before": "छ",
+       "correct_after": "छ।",
+       "count": 3,
+       "example": "smoke-fixture/dev/fx-006#6"
+      },
+      {
+       "before": "गर",
+       "correct_after": "गर।",
+       "count": 2,
+       "example": "smoke-fixture/dev/fx-010#10"
+      },
+      {
+       "before": "हो",
+       "correct_after": "हो।",
+       "count": 2,
+       "example": "smoke-fixture/dev/fx-009#9"
+      },
+      {
        "before": "अनुकुल",
        "correct_after": "अनुकूल",
        "count": 1,
        "example": "smoke-fixture/dev/fx-022#22"
+      },
+      {
+       "before": "आऊ",
+       "correct_after": "आऊ।",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-020#20"
       },
       {
        "before": "आवस्यक",
@@ -4777,6 +4801,66 @@
        "example": "smoke-fixture/dev/fx-014#14"
       },
       {
+       "before": "खायौ",
+       "correct_after": "खायौ?",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-001#1"
+      },
+      {
+       "before": "गर्यौँ",
+       "correct_after": "गर्‍यौँ।",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-008#8"
+      },
+      {
+       "before": "छु",
+       "correct_after": "छु,",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-004#4"
+      },
+      {
+       "before": "छैन",
+       "correct_after": "छैन।",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-018#18"
+      },
+      {
+       "before": "जाऔँला",
+       "correct_after": "जाऔँला।",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-002#2"
+      },
+      {
+       "before": "जान्छौ",
+       "correct_after": "जान्छौँ।",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-016#16"
+      },
+      {
+       "before": "धन्यवाद",
+       "correct_after": "धन्यवाद।",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-028#28"
+      },
+      {
+       "before": "नि",
+       "correct_after": "नि।",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-025#25"
+      },
+      {
+       "before": "पर्ख",
+       "correct_after": "पर्ख।",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-004#4"
+      },
+      {
+       "before": "बाल",
+       "correct_after": "बाल।",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-011#11"
+      },
+      {
        "before": "बिकास",
        "correct_after": "विकास",
        "count": 1,
@@ -4789,22 +4873,10 @@
        "example": "smoke-fixture/dev/fx-005#5"
       },
       {
-       "before": "सिक्षा",
-       "correct_after": "शिक्षा",
+       "before": "यार",
+       "correct_after": "यार?",
        "count": 1,
-       "example": "smoke-fixture/dev/fx-007#7"
-      },
-      {
-       "before": "सुर्यबिनायक",
-       "correct_after": "सूर्यविनायक",
-       "count": 1,
-       "example": "smoke-fixture/dev/fx-016#16"
-      },
-      {
-       "before": "हुदै",
-       "correct_after": "हुँदै",
-       "count": 1,
-       "example": "smoke-fixture/dev/fx-016#16"
+       "example": "smoke-fixture/dev/fx-024#24"
       }
      ]
     },
@@ -4903,6 +4975,171 @@
        "example": "smoke-fixture/dev/fx-022#22"
       }
      ]
+    }
+   }
+  },
+  {
+   "from": "live",
+   "to": "grammar",
+   "profiles": {
+    "strict": {
+     "paired_utterances": 28,
+     "utterances": {
+      "improved": 0,
+      "worsened": 22,
+      "unchanged": 6
+     },
+     "reference_words": {
+      "fixed": 0,
+      "broken": 23,
+      "kept_correct": 59,
+      "kept_wrong": 24
+     },
+     "net_error_change": 23,
+     "wer_change": 0.216981,
+     "wer_change_ci95": {
+      "low": 0.169643,
+      "high": 0.271739
+     },
+     "harmful_edits": [
+      {
+       "correct_before": "छ।",
+       "after": "छ",
+       "count": 3,
+       "example": "smoke-fixture/dev/fx-006#6"
+      },
+      {
+       "correct_before": "गर।",
+       "after": "गर",
+       "count": 2,
+       "example": "smoke-fixture/dev/fx-010#10"
+      },
+      {
+       "correct_before": "हो।",
+       "after": "हो",
+       "count": 2,
+       "example": "smoke-fixture/dev/fx-009#9"
+      },
+      {
+       "correct_before": "आऊ।",
+       "after": "आऊ",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-020#20"
+      },
+      {
+       "correct_before": "खायौ?",
+       "after": "खायौ",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-001#1"
+      },
+      {
+       "correct_before": "गर्‍यौँ।",
+       "after": "गर्‍यौँ",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-008#8"
+      },
+      {
+       "correct_before": "छु,",
+       "after": "छु",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-004#4"
+      },
+      {
+       "correct_before": "छैन।",
+       "after": "छैन",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-018#18"
+      },
+      {
+       "correct_before": "जाऔँला।",
+       "after": "जाऔँला",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-002#2"
+      },
+      {
+       "correct_before": "जान्छौँ।",
+       "after": "जान्छौँ",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-016#16"
+      },
+      {
+       "correct_before": "धन्यवाद।",
+       "after": "धन्यवाद",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-028#28"
+      },
+      {
+       "correct_before": "नि।",
+       "after": "नि",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-025#25"
+      },
+      {
+       "correct_before": "पर्ख।",
+       "after": "पर्ख",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-004#4"
+      },
+      {
+       "correct_before": "बाल।",
+       "after": "बाल",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-011#11"
+      },
+      {
+       "correct_before": "यार?",
+       "after": "यार",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-024#24"
+      },
+      {
+       "correct_before": "र?",
+       "after": "र",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-013#13"
+      },
+      {
+       "correct_before": "सुत।",
+       "after": "सुत",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-012#12"
+      },
+      {
+       "correct_before": "हिमाल!",
+       "after": "हिमाल",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-015#15"
+      },
+      {
+       "correct_before": "हेर्नेछौँ।",
+       "after": "हेर्नेछौँ",
+       "count": 1,
+       "example": "smoke-fixture/dev/fx-022#22"
+      }
+     ],
+     "fixes": []
+    },
+    "normalized": {
+     "paired_utterances": 28,
+     "utterances": {
+      "improved": 0,
+      "worsened": 0,
+      "unchanged": 28
+     },
+     "reference_words": {
+      "fixed": 0,
+      "broken": 0,
+      "kept_correct": 87,
+      "kept_wrong": 19
+     },
+     "net_error_change": 0,
+     "wer_change": 0.0,
+     "wer_change_ci95": {
+      "low": 0.0,
+      "high": 0.0
+     },
+     "harmful_edits": [],
+     "fixes": []
     }
    }
   },
@@ -5072,58 +5309,8 @@
    }
   },
   {
-   "from": "punct",
-   "to": "live",
-   "profiles": {
-    "strict": {
-     "paired_utterances": 28,
-     "utterances": {
-      "improved": 0,
-      "worsened": 0,
-      "unchanged": 28
-     },
-     "reference_words": {
-      "fixed": 0,
-      "broken": 0,
-      "kept_correct": 82,
-      "kept_wrong": 24
-     },
-     "net_error_change": 0,
-     "wer_change": 0.0,
-     "wer_change_ci95": {
-      "low": 0.0,
-      "high": 0.0
-     },
-     "harmful_edits": [],
-     "fixes": []
-    },
-    "normalized": {
-     "paired_utterances": 28,
-     "utterances": {
-      "improved": 0,
-      "worsened": 0,
-      "unchanged": 28
-     },
-     "reference_words": {
-      "fixed": 0,
-      "broken": 0,
-      "kept_correct": 87,
-      "kept_wrong": 19
-     },
-     "net_error_change": 0,
-     "wer_change": 0.0,
-     "wer_change_ci95": {
-      "low": 0.0,
-      "high": 0.0
-     },
-     "harmful_edits": [],
-     "fixes": []
-    }
-   }
-  },
-  {
    "from": "upstream",
-   "to": "live",
+   "to": "punct",
    "profiles": {
     "strict": {
      "paired_utterances": 28,

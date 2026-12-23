@@ -351,7 +351,7 @@ def _column(report: Optional[dict]) -> List[str]:
     return [
         str(corpus["utterances"]), str(corpus["speakers"]), ", ".join(corpus["splits"]),
         report["headline_view"],
-        _wer(report, "raw"), _wer(report, corrected), _wer(report, "live"),
+        _wer(report, "raw"), _wer(report, corrected), _wer(report, list(stages)[-1]),
         f"{pct(cer)} ({final})", pct(block["word_boundaries"]["word_boundary_accuracy"]),
         punctuation, latency,
         str(corpus["excluded_total"]),

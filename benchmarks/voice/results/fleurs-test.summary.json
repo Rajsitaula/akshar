@@ -1,0 +1,3281 @@
+{
+ "schema": "akshar.voice.report/1",
+ "headline_view": "normalized",
+ "scorer": {
+  "version": "1.3.1",
+  "normalization_version": "1.0.0",
+  "normalization_fingerprint": "d9cc8b224e3bebe3b07e1f850a1c9b9242b73bbadd249f4ff5034ce155a462e0",
+  "profiles": {
+   "strict": [
+    "nfc",
+    "collapse_whitespace"
+   ],
+   "normalized": [
+    "nfc",
+    "remove_zero_width",
+    "nukta_form",
+    "unify_digits",
+    "digit_grouping",
+    "hyphen_as_space",
+    "remove_punctuation",
+    "lowercase_latin",
+    "collapse_whitespace"
+   ],
+   "lenient_orthography": [
+    "nfc",
+    "remove_zero_width",
+    "nukta_form",
+    "unify_digits",
+    "digit_grouping",
+    "hyphen_as_space",
+    "remove_punctuation",
+    "lowercase_latin",
+    "fold_vowel_length",
+    "fold_sibilants",
+    "fold_ba_va",
+    "fold_nasals",
+    "collapse_whitespace"
+   ]
+  },
+  "rules": [
+   {
+    "name": "nfc",
+    "description": "Unicode Normalization Form C.",
+    "justification": "Canonically equivalent code-point sequences are the same text. NFC also gives one form for the nukta letters U+0958 to U+095F (base letter plus U+093C).",
+    "profiles": [
+     "strict",
+     "normalized",
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "remove_zero_width",
+    "description": "Delete ZWJ, ZWNJ, ZWSP, word joiner, BOM and soft hyphen.",
+    "justification": "These control glyph shaping, not sound. The Shrota vocabulary has no ZWJ or ZWNJ, so counting them measures the text layer only. Strict scores keep them.",
+    "profiles": [
+     "normalized",
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "nukta_form",
+    "description": "Write U+0929, U+0931 and U+0934 as base letter plus U+093C.",
+    "justification": "Makes every nukta letter use the same two-code-point form. Nukta is never dropped.",
+    "profiles": [
+     "normalized",
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "unify_digits",
+    "description": "Devanagari digits become ASCII digits.",
+    "justification": "The digit script is a keyboard setting, not a recognition result.",
+    "profiles": [
+     "normalized",
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "digit_grouping",
+    "description": "Delete a comma that groups digits (1,00,000 or 100,000).",
+    "justification": "Grouping commas are typography. Decimal points and clock colons are kept.",
+    "profiles": [
+     "normalized",
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "hyphen_as_space",
+    "description": "Hyphens and dashes become a space (this rule splits words).",
+    "justification": "Speech has no hyphen. A compound written joined is then counted as a word-boundary error, which is reported separately.",
+    "profiles": [
+     "normalized",
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "remove_punctuation",
+    "description": "Apostrophes between letters are deleted, and so is a closing bracket or quote between a letter and a Devanagari suffix ('(FTIR)मार्फत' is one word); '.' and ':' between digits are kept; % ‰ & @ # are kept; every other punctuation character and '|' becomes a space.",
+    "justification": "Punctuation is scored on its own. A space, not deletion, so that 'हो,तर' stays two words; symbols that are read aloud are words.",
+    "profiles": [
+     "normalized",
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "lowercase_latin",
+    "description": "Lower-case letters that have case (Latin).",
+    "justification": "Capitalisation is not spoken. Devanagari has no case.",
+    "profiles": [
+     "normalized",
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "fold_vowel_length",
+    "description": "Diagnosis only: ई→इ, ऊ→उ, ी→ि, ू→ु.",
+    "justification": "Shows how much error is hrasva/dirgha spelling. These are real spelling errors.",
+    "profiles": [
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "fold_sibilants",
+    "description": "Diagnosis only: श and ष become स.",
+    "justification": "Sibilants sound alike in speech. These are real spelling errors.",
+    "profiles": [
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "fold_ba_va",
+    "description": "Diagnosis only: व becomes ब.",
+    "justification": "Ba and va sound alike in speech. These are real spelling errors.",
+    "profiles": [
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "fold_nasals",
+    "description": "Diagnosis only: homorganic nasal plus virama and ँ become ं.",
+    "justification": "Shows how much error is nasal spelling (सङ्घ/संघ, आँ/आं).",
+    "profiles": [
+     "lenient_orthography"
+    ]
+   },
+   {
+    "name": "collapse_whitespace",
+    "description": "Runs of white space become one space; trim both ends.",
+    "justification": "Spacing amount carries no meaning.",
+    "profiles": [
+     "strict",
+     "normalized",
+     "lenient_orthography"
+    ]
+   }
+  ],
+  "bootstrap": {
+   "seed": 20261223,
+   "resamples": 2000
+  },
+  "lexicon": {
+   "file": "lexicon.tsv",
+   "entries": 193123,
+   "sha256": "81efa5a455dfa295bc613a74b8fcefb8ef9ca4606c66dc15e1bd5c324debea78"
+  }
+ },
+ "inputs": [
+  {
+   "file": "fleurs-test.jsonl",
+   "sha256": "4601c78d97dca052f3f4c2c56358a366c9b0444b49a34f0bcad318140af0319d",
+   "utterances": 726
+  }
+ ],
+ "corpus": {
+  "utterances": 726,
+  "distinct_prompts": 343,
+  "utterances_sharing_a_prompt_id": 653,
+  "excluded": {},
+  "excluded_total": 0,
+  "reference_words": {
+   "strict": 13307,
+   "normalized": 13349
+  },
+  "number_bearing_references": 138,
+  "reference_sha256": "be83d610e90d40641fe3643f3f4298880c0429eec507b895aa6425ae97026b7b",
+  "datasets": [
+   "fleurs-ne_np"
+  ],
+  "splits": [
+   "fleurs-ne_np/test"
+  ],
+  "speakers": "NOT_MEASURED",
+  "utterances_without_speaker": 726,
+  "audio_sec": 8224.14,
+  "dataset_reference_audit": {
+   "compared": 726,
+   "disagreements": 0
+  }
+ },
+ "stages": {
+  "upstream": {
+   "utterances": 726,
+   "missing": 0,
+   "empty_hypotheses": 0,
+   "profiles": {
+    "strict": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 4719,
+      "insertions": 347,
+      "deletions": 667,
+      "errors": 5733,
+      "reference_units": 13307,
+      "wer": 0.430826,
+      "mean_utterance_wer": 0.438338,
+      "ci95": {
+       "low": 0.41529,
+       "high": 0.446667
+      }
+     },
+     "cer": {
+      "substitutions": 4795,
+      "insertions": 1602,
+      "deletions": 4960,
+      "errors": 11357,
+      "reference_units": 77190,
+      "cer": 0.14713,
+      "mean_utterance_cer": 0.149797,
+      "ci95": {
+       "low": 0.138675,
+       "high": 0.155933
+      }
+     },
+     "sentence_exact": {
+      "count": 0,
+      "rate": 0.0
+     }
+    },
+    "normalized": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3460,
+      "insertions": 336,
+      "deletions": 698,
+      "errors": 4494,
+      "reference_units": 13349,
+      "wer": 0.336654,
+      "mean_utterance_wer": 0.338946,
+      "ci95": {
+       "low": 0.3213,
+       "high": 0.352805
+      }
+     },
+     "cer": {
+      "substitutions": 4162,
+      "insertions": 1715,
+      "deletions": 3387,
+      "errors": 9264,
+      "reference_units": 75504,
+      "cer": 0.122695,
+      "mean_utterance_cer": 0.124075,
+      "ci95": {
+       "low": 0.11497,
+       "high": 0.131359
+      }
+     },
+     "sentence_exact": {
+      "count": 17,
+      "rate": 0.023416
+     }
+    },
+    "lenient_orthography": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3205,
+      "insertions": 339,
+      "deletions": 701,
+      "errors": 4245,
+      "reference_units": 13349,
+      "wer": 0.318001,
+      "mean_utterance_wer": 0.321096,
+      "ci95": {
+       "low": 0.30284,
+       "high": 0.333946
+      }
+     },
+     "cer": {
+      "substitutions": 3566,
+      "insertions": 1670,
+      "deletions": 3392,
+      "errors": 8628,
+      "reference_units": 74815,
+      "cer": 0.115324,
+      "mean_utterance_cer": 0.116621,
+      "ci95": {
+       "low": 0.107736,
+       "high": 0.124047
+      }
+     },
+     "sentence_exact": {
+      "count": 22,
+      "rate": 0.030303
+     }
+    }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)",
+    "normalized+variants+spoken": "NOT_APPLICABLE (no accepted variants or spoken references in this set)"
+   },
+   "dataset_reference_view": {
+    "utterances": 726,
+    "wer": {
+     "substitutions": 3702,
+     "insertions": 356,
+     "deletions": 670,
+     "errors": 4728,
+     "reference_units": 13301,
+     "wer": 0.355462,
+     "mean_utterance_wer": 0.357326,
+     "ci95": {
+      "low": 0.338904,
+      "high": 0.372291
+     }
+    },
+    "cer": {
+     "substitutions": 4681,
+     "insertions": 1683,
+     "deletions": 3600,
+     "errors": 9964,
+     "reference_units": 75749,
+     "cer": 0.13154,
+     "mean_utterance_cer": 0.133658,
+     "ci95": {
+      "low": 0.123159,
+      "high": 0.140465
+     }
+    },
+    "sentence_exact": {
+     "count": 13,
+     "rate": 0.017906
+    }
+   },
+   "excluding_number_references": {
+    "excluded": 138,
+    "profile": {
+     "utterances": 588,
+     "wer": {
+      "substitutions": 2740,
+      "insertions": 243,
+      "deletions": 498,
+      "errors": 3481,
+      "reference_units": 10609,
+      "wer": 0.328118,
+      "mean_utterance_wer": 0.329673,
+      "ci95": {
+       "low": 0.311934,
+       "high": 0.345334
+      }
+     },
+     "cer": {
+      "substitutions": 3272,
+      "insertions": 1297,
+      "deletions": 2627,
+      "errors": 7196,
+      "reference_units": 60863,
+      "cer": 0.118233,
+      "mean_utterance_cer": 0.118819,
+      "ci95": {
+       "low": 0.110007,
+       "high": 0.127119
+      }
+     },
+     "sentence_exact": {
+      "count": 16,
+      "rate": 0.027211
+     }
+    }
+   },
+   "word_boundaries": {
+    "utterances_differing_only_in_spaces": 5,
+    "join_events": 123,
+    "split_events": 88,
+    "boundaries_preserved": 6852,
+    "boundaries_missed": 123,
+    "boundaries_spurious": 88,
+    "word_boundary_accuracy": 0.970126,
+    "wer_if_boundaries_free": 0.305566,
+    "wer_points_due_to_boundaries": 0.031088
+   },
+   "unicode": {
+    "matched_words": 9087,
+    "code_point_only_differences": {
+     "nfc_only": 0,
+     "zero_width_only": 11,
+     "mark_order": 0
+    },
+    "unicode_accuracy": 0.998789,
+    "reference_words_not_nfc": 0,
+    "hypothesis_words_not_nfc": 0
+   },
+   "spelling": {
+    "substitutions": 3460,
+    "near_miss_proxies": {
+     "halant_conjunct_only": {
+      "count": 46,
+      "share": 0.013295
+     },
+     "hrasva_dirgha_only": {
+      "count": 120,
+      "share": 0.034682
+     },
+     "matra_only": {
+      "count": 262,
+      "share": 0.075723
+     },
+     "nasal_sign_only": {
+      "count": 73,
+      "share": 0.021098
+     },
+     "other": {
+      "count": 2835,
+      "share": 0.819364
+     },
+     "suffix_marker_only": {
+      "count": 124,
+      "share": 0.035838
+     }
+    },
+    "word_list": {
+     "hypothesis_words_checked": 12719,
+     "hypothesis_words_in_list": 0.76995,
+     "non_word_rate": 0.23005,
+     "reference_words_in_list": 0.836807,
+     "substitutions_by_kind": {
+      "non_word_error": {
+       "count": 1098,
+       "share": 0.317341
+      },
+      "real_word_error": {
+       "count": 969,
+       "share": 0.280058
+      },
+      "reference_not_in_list": {
+       "count": 1141,
+       "share": 0.329769
+      },
+      "not_checkable": {
+       "count": 252,
+       "share": 0.072832
+      }
+     }
+    }
+   },
+   "punctuation": "NOT_APPLICABLE (stage does not restore punctuation)",
+   "capture": {
+    "first_word": {
+     "captured": 460,
+     "substituted": 202,
+     "deleted": 64,
+     "capture_rate": 0.633609
+    },
+    "last_word": {
+     "captured": 637,
+     "substituted": 88,
+     "deleted": 1,
+     "capture_rate": 0.87741
+    }
+   },
+   "repetition": {
+    "count": 9,
+    "per_100_utterances": 1.239669,
+    "per_1000_words": 0.693001
+   },
+   "proper_nouns": "NOT_MEASURED",
+   "code_switching": "NOT_MEASURED",
+   "breakdowns": {
+    "category": "NOT_MEASURED",
+    "speaker": "NOT_MEASURED",
+    "utterance_length": {
+     "06-10 words": {
+      "strict": {
+       "utterances": 72,
+       "reference_words": 627,
+       "wer": 0.503987,
+       "cer": 0.17377
+      },
+      "normalized": {
+       "utterances": 72,
+       "reference_words": 630,
+       "wer": 0.385714,
+       "cer": 0.148062
+      }
+     },
+     "11-20 words": {
+      "strict": {
+       "utterances": 419,
+       "reference_words": 6543,
+       "wer": 0.433899,
+       "cer": 0.145162
+      },
+      "normalized": {
+       "utterances": 419,
+       "reference_words": 6555,
+       "wer": 0.333486,
+       "cer": 0.119478
+      }
+     },
+     "21+ words": {
+      "strict": {
+       "utterances": 235,
+       "reference_words": 6137,
+       "wer": 0.420075,
+       "cer": 0.146269
+      },
+      "normalized": {
+       "utterances": 235,
+       "reference_words": 6164,
+       "wer": 0.33501,
+       "cer": 0.123363
+      }
+     }
+    },
+    "dataset": {
+     "fleurs-ne_np": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.430826,
+       "cer": 0.14713
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.336654,
+       "cer": 0.122695
+      }
+     }
+    },
+    "split": {
+     "test": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.430826,
+       "cer": 0.14713
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.336654,
+       "cer": 0.122695
+      }
+     }
+    }
+   }
+  },
+  "raw": {
+   "utterances": 726,
+   "missing": 0,
+   "empty_hypotheses": 0,
+   "profiles": {
+    "strict": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 4708,
+      "insertions": 364,
+      "deletions": 666,
+      "errors": 5738,
+      "reference_units": 13307,
+      "wer": 0.431202,
+      "mean_utterance_wer": 0.438781,
+      "ci95": {
+       "low": 0.415804,
+       "high": 0.447403
+      }
+     },
+     "cer": {
+      "substitutions": 4780,
+      "insertions": 1600,
+      "deletions": 4949,
+      "errors": 11329,
+      "reference_units": 77190,
+      "cer": 0.146768,
+      "mean_utterance_cer": 0.149686,
+      "ci95": {
+       "low": 0.138391,
+       "high": 0.15571
+      }
+     },
+     "sentence_exact": {
+      "count": 0,
+      "rate": 0.0
+     }
+    },
+    "normalized": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3456,
+      "insertions": 349,
+      "deletions": 693,
+      "errors": 4498,
+      "reference_units": 13349,
+      "wer": 0.336954,
+      "mean_utterance_wer": 0.339559,
+      "ci95": {
+       "low": 0.321687,
+       "high": 0.352649
+      }
+     },
+     "cer": {
+      "substitutions": 4158,
+      "insertions": 1705,
+      "deletions": 3368,
+      "errors": 9231,
+      "reference_units": 75504,
+      "cer": 0.122258,
+      "mean_utterance_cer": 0.123868,
+      "ci95": {
+       "low": 0.114455,
+       "high": 0.130722
+      }
+     },
+     "sentence_exact": {
+      "count": 16,
+      "rate": 0.022039
+     }
+    },
+    "lenient_orthography": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3209,
+      "insertions": 350,
+      "deletions": 694,
+      "errors": 4253,
+      "reference_units": 13349,
+      "wer": 0.318601,
+      "mean_utterance_wer": 0.321941,
+      "ci95": {
+       "low": 0.303247,
+       "high": 0.334703
+      }
+     },
+     "cer": {
+      "substitutions": 3581,
+      "insertions": 1655,
+      "deletions": 3366,
+      "errors": 8602,
+      "reference_units": 74815,
+      "cer": 0.114977,
+      "mean_utterance_cer": 0.116498,
+      "ci95": {
+       "low": 0.10713,
+       "high": 0.12349
+      }
+     },
+     "sentence_exact": {
+      "count": 20,
+      "rate": 0.027548
+     }
+    }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)",
+    "normalized+variants+spoken": "NOT_APPLICABLE (no accepted variants or spoken references in this set)"
+   },
+   "dataset_reference_view": {
+    "utterances": 726,
+    "wer": {
+     "substitutions": 3697,
+     "insertions": 373,
+     "deletions": 669,
+     "errors": 4739,
+     "reference_units": 13301,
+     "wer": 0.356289,
+     "mean_utterance_wer": 0.358298,
+     "ci95": {
+      "low": 0.339766,
+      "high": 0.373204
+     }
+    },
+    "cer": {
+     "substitutions": 4677,
+     "insertions": 1676,
+     "deletions": 3584,
+     "errors": 9937,
+     "reference_units": 75749,
+     "cer": 0.131183,
+     "mean_utterance_cer": 0.133534,
+     "ci95": {
+      "low": 0.122899,
+      "high": 0.140234
+     }
+    },
+    "sentence_exact": {
+     "count": 13,
+     "rate": 0.017906
+    }
+   },
+   "excluding_number_references": {
+    "excluded": 138,
+    "profile": {
+     "utterances": 588,
+     "wer": {
+      "substitutions": 2731,
+      "insertions": 253,
+      "deletions": 501,
+      "errors": 3485,
+      "reference_units": 10609,
+      "wer": 0.328495,
+      "mean_utterance_wer": 0.330165,
+      "ci95": {
+       "low": 0.312005,
+       "high": 0.345839
+      }
+     },
+     "cer": {
+      "substitutions": 3274,
+      "insertions": 1282,
+      "deletions": 2613,
+      "errors": 7169,
+      "reference_units": 60863,
+      "cer": 0.117789,
+      "mean_utterance_cer": 0.118571,
+      "ci95": {
+       "low": 0.109586,
+       "high": 0.126378
+      }
+     },
+     "sentence_exact": {
+      "count": 15,
+      "rate": 0.02551
+     }
+    }
+   },
+   "word_boundaries": {
+    "utterances_differing_only_in_spaces": 7,
+    "join_events": 123,
+    "split_events": 98,
+    "boundaries_preserved": 6858,
+    "boundaries_missed": 123,
+    "boundaries_spurious": 98,
+    "word_boundary_accuracy": 0.968781,
+    "wer_if_boundaries_free": 0.304517,
+    "wer_points_due_to_boundaries": 0.032437
+   },
+   "unicode": {
+    "matched_words": 9095,
+    "code_point_only_differences": {
+     "nfc_only": 0,
+     "zero_width_only": 11,
+     "mark_order": 0
+    },
+    "unicode_accuracy": 0.998791,
+    "reference_words_not_nfc": 0,
+    "hypothesis_words_not_nfc": 0
+   },
+   "spelling": {
+    "substitutions": 3456,
+    "near_miss_proxies": {
+     "halant_conjunct_only": {
+      "count": 46,
+      "share": 0.01331
+     },
+     "hrasva_dirgha_only": {
+      "count": 114,
+      "share": 0.032986
+     },
+     "matra_only": {
+      "count": 250,
+      "share": 0.072338
+     },
+     "nasal_sign_only": {
+      "count": 77,
+      "share": 0.02228
+     },
+     "other": {
+      "count": 2843,
+      "share": 0.822627
+     },
+     "suffix_marker_only": {
+      "count": 126,
+      "share": 0.036458
+     }
+    },
+    "word_list": {
+     "hypothesis_words_checked": 12735,
+     "hypothesis_words_in_list": 0.77181,
+     "non_word_rate": 0.22819,
+     "reference_words_in_list": 0.836807,
+     "substitutions_by_kind": {
+      "non_word_error": {
+       "count": 1093,
+       "share": 0.316262
+      },
+      "real_word_error": {
+       "count": 958,
+       "share": 0.277199
+      },
+      "reference_not_in_list": {
+       "count": 1153,
+       "share": 0.333623
+      },
+      "not_checkable": {
+       "count": 252,
+       "share": 0.072917
+      }
+     }
+    }
+   },
+   "punctuation": "NOT_APPLICABLE (stage does not restore punctuation)",
+   "capture": {
+    "first_word": {
+     "captured": 464,
+     "substituted": 199,
+     "deleted": 63,
+     "capture_rate": 0.639118
+    },
+    "last_word": {
+     "captured": 639,
+     "substituted": 86,
+     "deleted": 1,
+     "capture_rate": 0.880165
+    }
+   },
+   "repetition": {
+    "count": 9,
+    "per_100_utterances": 1.239669,
+    "per_1000_words": 0.692042
+   },
+   "proper_nouns": "NOT_MEASURED",
+   "code_switching": "NOT_MEASURED",
+   "breakdowns": {
+    "category": "NOT_MEASURED",
+    "speaker": "NOT_MEASURED",
+    "utterance_length": {
+     "06-10 words": {
+      "strict": {
+       "utterances": 72,
+       "reference_words": 627,
+       "wer": 0.502392,
+       "cer": 0.175788
+      },
+      "normalized": {
+       "utterances": 72,
+       "reference_words": 630,
+       "wer": 0.384127,
+       "cer": 0.149871
+      }
+     },
+     "11-20 words": {
+      "strict": {
+       "utterances": 419,
+       "reference_words": 6543,
+       "wer": 0.435274,
+       "cer": 0.144876
+      },
+      "normalized": {
+       "utterances": 419,
+       "reference_words": 6555,
+       "wer": 0.335774,
+       "cer": 0.119053
+      }
+     },
+     "21+ words": {
+      "strict": {
+       "utterances": 235,
+       "reference_words": 6137,
+       "wer": 0.419586,
+       "cer": 0.14555
+      },
+      "normalized": {
+       "utterances": 235,
+       "reference_words": 6164,
+       "wer": 0.333387,
+       "cer": 0.122658
+      }
+     }
+    },
+    "dataset": {
+     "fleurs-ne_np": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.431202,
+       "cer": 0.146768
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.336954,
+       "cer": 0.122258
+      }
+     }
+    },
+    "split": {
+     "test": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.431202,
+       "cer": 0.146768
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.336954,
+       "cer": 0.122258
+      }
+     }
+    }
+   }
+  },
+  "boundary": {
+   "utterances": 726,
+   "missing": 0,
+   "empty_hypotheses": 0,
+   "profiles": {
+    "strict": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 4703,
+      "insertions": 346,
+      "deletions": 669,
+      "errors": 5718,
+      "reference_units": 13307,
+      "wer": 0.429699,
+      "mean_utterance_wer": 0.437151,
+      "ci95": {
+       "low": 0.414185,
+       "high": 0.445765
+      }
+     },
+     "cer": {
+      "substitutions": 4780,
+      "insertions": 1600,
+      "deletions": 4949,
+      "errors": 11329,
+      "reference_units": 77190,
+      "cer": 0.146768,
+      "mean_utterance_cer": 0.149686,
+      "ci95": {
+       "low": 0.138391,
+       "high": 0.15571
+      }
+     },
+     "sentence_exact": {
+      "count": 0,
+      "rate": 0.0
+     }
+    },
+    "normalized": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3447,
+      "insertions": 334,
+      "deletions": 699,
+      "errors": 4480,
+      "reference_units": 13349,
+      "wer": 0.335606,
+      "mean_utterance_wer": 0.337805,
+      "ci95": {
+       "low": 0.320177,
+       "high": 0.351662
+      }
+     },
+     "cer": {
+      "substitutions": 4158,
+      "insertions": 1705,
+      "deletions": 3368,
+      "errors": 9231,
+      "reference_units": 75504,
+      "cer": 0.122258,
+      "mean_utterance_cer": 0.123868,
+      "ci95": {
+       "low": 0.114455,
+       "high": 0.130722
+      }
+     },
+     "sentence_exact": {
+      "count": 16,
+      "rate": 0.022039
+     }
+    },
+    "lenient_orthography": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3197,
+      "insertions": 335,
+      "deletions": 700,
+      "errors": 4232,
+      "reference_units": 13349,
+      "wer": 0.317027,
+      "mean_utterance_wer": 0.320055,
+      "ci95": {
+       "low": 0.301924,
+       "high": 0.333409
+      }
+     },
+     "cer": {
+      "substitutions": 3581,
+      "insertions": 1655,
+      "deletions": 3366,
+      "errors": 8602,
+      "reference_units": 74815,
+      "cer": 0.114977,
+      "mean_utterance_cer": 0.116498,
+      "ci95": {
+       "low": 0.10713,
+       "high": 0.12349
+      }
+     },
+     "sentence_exact": {
+      "count": 20,
+      "rate": 0.027548
+     }
+    }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)",
+    "normalized+variants+spoken": "NOT_APPLICABLE (no accepted variants or spoken references in this set)"
+   },
+   "dataset_reference_view": {
+    "utterances": 726,
+    "wer": {
+     "substitutions": 3688,
+     "insertions": 355,
+     "deletions": 672,
+     "errors": 4715,
+     "reference_units": 13301,
+     "wer": 0.354485,
+     "mean_utterance_wer": 0.356219,
+     "ci95": {
+      "low": 0.338021,
+      "high": 0.371619
+     }
+    },
+    "cer": {
+     "substitutions": 4677,
+     "insertions": 1676,
+     "deletions": 3584,
+     "errors": 9937,
+     "reference_units": 75749,
+     "cer": 0.131183,
+     "mean_utterance_cer": 0.133534,
+     "ci95": {
+      "low": 0.122899,
+      "high": 0.140234
+     }
+    },
+    "sentence_exact": {
+     "count": 13,
+     "rate": 0.017906
+    }
+   },
+   "excluding_number_references": {
+    "excluded": 138,
+    "profile": {
+     "utterances": 588,
+     "wer": {
+      "substitutions": 2725,
+      "insertions": 241,
+      "deletions": 504,
+      "errors": 3470,
+      "reference_units": 10609,
+      "wer": 0.327081,
+      "mean_utterance_wer": 0.328427,
+      "ci95": {
+       "low": 0.31044,
+       "high": 0.344139
+      }
+     },
+     "cer": {
+      "substitutions": 3274,
+      "insertions": 1282,
+      "deletions": 2613,
+      "errors": 7169,
+      "reference_units": 60863,
+      "cer": 0.117789,
+      "mean_utterance_cer": 0.118571,
+      "ci95": {
+       "low": 0.109586,
+       "high": 0.126378
+      }
+     },
+     "sentence_exact": {
+      "count": 15,
+      "rate": 0.02551
+     }
+    }
+   },
+   "word_boundaries": {
+    "utterances_differing_only_in_spaces": 7,
+    "join_events": 127,
+    "split_events": 86,
+    "boundaries_preserved": 6852,
+    "boundaries_missed": 127,
+    "boundaries_spurious": 86,
+    "word_boundary_accuracy": 0.969851,
+    "wer_if_boundaries_free": 0.304442,
+    "wer_points_due_to_boundaries": 0.031163
+   },
+   "unicode": {
+    "matched_words": 9098,
+    "code_point_only_differences": {
+     "nfc_only": 0,
+     "zero_width_only": 11,
+     "mark_order": 0
+    },
+    "unicode_accuracy": 0.998791,
+    "reference_words_not_nfc": 0,
+    "hypothesis_words_not_nfc": 0
+   },
+   "spelling": {
+    "substitutions": 3447,
+    "near_miss_proxies": {
+     "halant_conjunct_only": {
+      "count": 47,
+      "share": 0.013635
+     },
+     "hrasva_dirgha_only": {
+      "count": 117,
+      "share": 0.033943
+     },
+     "matra_only": {
+      "count": 250,
+      "share": 0.072527
+     },
+     "nasal_sign_only": {
+      "count": 77,
+      "share": 0.022338
+     },
+     "other": {
+      "count": 2830,
+      "share": 0.821004
+     },
+     "suffix_marker_only": {
+      "count": 126,
+      "share": 0.036554
+     }
+    },
+    "word_list": {
+     "hypothesis_words_checked": 12714,
+     "hypothesis_words_in_list": 0.770961,
+     "non_word_rate": 0.229039,
+     "reference_words_in_list": 0.836807,
+     "substitutions_by_kind": {
+      "non_word_error": {
+       "count": 1095,
+       "share": 0.317668
+      },
+      "real_word_error": {
+       "count": 949,
+       "share": 0.275312
+      },
+      "reference_not_in_list": {
+       "count": 1153,
+       "share": 0.334494
+      },
+      "not_checkable": {
+       "count": 250,
+       "share": 0.072527
+      }
+     }
+    }
+   },
+   "punctuation": "NOT_APPLICABLE (stage does not restore punctuation)",
+   "capture": {
+    "first_word": {
+     "captured": 464,
+     "substituted": 199,
+     "deleted": 63,
+     "capture_rate": 0.639118
+    },
+    "last_word": {
+     "captured": 639,
+     "substituted": 86,
+     "deleted": 1,
+     "capture_rate": 0.880165
+    }
+   },
+   "repetition": {
+    "count": 9,
+    "per_100_utterances": 1.239669,
+    "per_1000_words": 0.693161
+   },
+   "proper_nouns": "NOT_MEASURED",
+   "code_switching": "NOT_MEASURED",
+   "breakdowns": {
+    "category": "NOT_MEASURED",
+    "speaker": "NOT_MEASURED",
+    "utterance_length": {
+     "06-10 words": {
+      "strict": {
+       "utterances": 72,
+       "reference_words": 627,
+       "wer": 0.502392,
+       "cer": 0.175788
+      },
+      "normalized": {
+       "utterances": 72,
+       "reference_words": 630,
+       "wer": 0.384127,
+       "cer": 0.149871
+      }
+     },
+     "11-20 words": {
+      "strict": {
+       "utterances": 419,
+       "reference_words": 6543,
+       "wer": 0.432829,
+       "cer": 0.144876
+      },
+      "normalized": {
+       "utterances": 419,
+       "reference_words": 6555,
+       "wer": 0.332418,
+       "cer": 0.119053
+      }
+     },
+     "21+ words": {
+      "strict": {
+       "utterances": 235,
+       "reference_words": 6137,
+       "wer": 0.418934,
+       "cer": 0.14555
+      },
+      "normalized": {
+       "utterances": 235,
+       "reference_words": 6164,
+       "wer": 0.334036,
+       "cer": 0.122658
+      }
+     }
+    },
+    "dataset": {
+     "fleurs-ne_np": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.429699,
+       "cer": 0.146768
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.335606,
+       "cer": 0.122258
+      }
+     }
+    },
+    "split": {
+     "test": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.429699,
+       "cer": 0.146768
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.335606,
+       "cer": 0.122258
+      }
+     }
+    }
+   }
+  },
+  "decoder": {
+   "utterances": 726,
+   "missing": 0,
+   "empty_hypotheses": 0,
+   "profiles": {
+    "strict": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 4598,
+      "insertions": 492,
+      "deletions": 431,
+      "errors": 5521,
+      "reference_units": 13307,
+      "wer": 0.414894,
+      "mean_utterance_wer": 0.423933,
+      "ci95": {
+       "low": 0.398635,
+       "high": 0.430955
+      }
+     },
+     "cer": {
+      "substitutions": 4814,
+      "insertions": 1603,
+      "deletions": 4562,
+      "errors": 10979,
+      "reference_units": 77190,
+      "cer": 0.142233,
+      "mean_utterance_cer": 0.145258,
+      "ci95": {
+       "low": 0.134043,
+       "high": 0.150938
+      }
+     },
+     "sentence_exact": {
+      "count": 0,
+      "rate": 0.0
+     }
+    },
+    "normalized": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3312,
+      "insertions": 471,
+      "deletions": 452,
+      "errors": 4235,
+      "reference_units": 13349,
+      "wer": 0.317252,
+      "mean_utterance_wer": 0.321044,
+      "ci95": {
+       "low": 0.301859,
+       "high": 0.333631
+      }
+     },
+     "cer": {
+      "substitutions": 4188,
+      "insertions": 1717,
+      "deletions": 2990,
+      "errors": 8895,
+      "reference_units": 75504,
+      "cer": 0.117808,
+      "mean_utterance_cer": 0.119473,
+      "ci95": {
+       "low": 0.110021,
+       "high": 0.126296
+      }
+     },
+     "sentence_exact": {
+      "count": 23,
+      "rate": 0.03168
+     }
+    },
+    "lenient_orthography": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3038,
+      "insertions": 473,
+      "deletions": 454,
+      "errors": 3965,
+      "reference_units": 13349,
+      "wer": 0.297026,
+      "mean_utterance_wer": 0.30158,
+      "ci95": {
+       "low": 0.281932,
+       "high": 0.31366
+      }
+     },
+     "cer": {
+      "substitutions": 3595,
+      "insertions": 1659,
+      "deletions": 2995,
+      "errors": 8249,
+      "reference_units": 74815,
+      "cer": 0.110259,
+      "mean_utterance_cer": 0.111837,
+      "ci95": {
+       "low": 0.102556,
+       "high": 0.118751
+      }
+     },
+     "sentence_exact": {
+      "count": 27,
+      "rate": 0.03719
+     }
+    }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)",
+    "normalized+variants+spoken": "NOT_APPLICABLE (no accepted variants or spoken references in this set)"
+   },
+   "dataset_reference_view": {
+    "utterances": 726,
+    "wer": {
+     "substitutions": 3552,
+     "insertions": 500,
+     "deletions": 433,
+     "errors": 4485,
+     "reference_units": 13301,
+     "wer": 0.337193,
+     "mean_utterance_wer": 0.340434,
+     "ci95": {
+      "low": 0.32046,
+      "high": 0.354467
+     }
+    },
+    "cer": {
+     "substitutions": 4710,
+     "insertions": 1687,
+     "deletions": 3205,
+     "errors": 9602,
+     "reference_units": 75749,
+     "cer": 0.126761,
+     "mean_utterance_cer": 0.129215,
+     "ci95": {
+      "low": 0.118602,
+      "high": 0.135754
+     }
+    },
+    "sentence_exact": {
+     "count": 19,
+     "rate": 0.026171
+    }
+   },
+   "excluding_number_references": {
+    "excluded": 138,
+    "profile": {
+     "utterances": 588,
+     "wer": {
+      "substitutions": 2626,
+      "insertions": 335,
+      "deletions": 316,
+      "errors": 3277,
+      "reference_units": 10609,
+      "wer": 0.308889,
+      "mean_utterance_wer": 0.311638,
+      "ci95": {
+       "low": 0.292674,
+       "high": 0.325658
+      }
+     },
+     "cer": {
+      "substitutions": 3283,
+      "insertions": 1277,
+      "deletions": 2309,
+      "errors": 6869,
+      "reference_units": 60863,
+      "cer": 0.11286,
+      "mean_utterance_cer": 0.113628,
+      "ci95": {
+       "low": 0.104949,
+       "high": 0.121501
+      }
+     },
+     "sentence_exact": {
+      "count": 21,
+      "rate": 0.035714
+     }
+    }
+   },
+   "word_boundaries": {
+    "utterances_differing_only_in_spaces": 9,
+    "join_events": 104,
+    "split_events": 115,
+    "boundaries_preserved": 7272,
+    "boundaries_missed": 104,
+    "boundaries_spurious": 116,
+    "word_boundary_accuracy": 0.970635,
+    "wer_if_boundaries_free": 0.285115,
+    "wer_points_due_to_boundaries": 0.032137
+   },
+   "unicode": {
+    "matched_words": 9477,
+    "code_point_only_differences": {
+     "nfc_only": 0,
+     "zero_width_only": 12,
+     "mark_order": 0
+    },
+    "unicode_accuracy": 0.998734,
+    "reference_words_not_nfc": 0,
+    "hypothesis_words_not_nfc": 0
+   },
+   "spelling": {
+    "substitutions": 3312,
+    "near_miss_proxies": {
+     "halant_conjunct_only": {
+      "count": 39,
+      "share": 0.011775
+     },
+     "hrasva_dirgha_only": {
+      "count": 131,
+      "share": 0.039553
+     },
+     "matra_only": {
+      "count": 211,
+      "share": 0.063708
+     },
+     "nasal_sign_only": {
+      "count": 76,
+      "share": 0.022947
+     },
+     "other": {
+      "count": 2715,
+      "share": 0.819746
+     },
+     "suffix_marker_only": {
+      "count": 140,
+      "share": 0.042271
+     }
+    },
+    "word_list": {
+     "hypothesis_words_checked": 13111,
+     "hypothesis_words_in_list": 0.805583,
+     "non_word_rate": 0.194417,
+     "reference_words_in_list": 0.836807,
+     "substitutions_by_kind": {
+      "non_word_error": {
+       "count": 783,
+       "share": 0.236413
+      },
+      "real_word_error": {
+       "count": 1116,
+       "share": 0.336957
+      },
+      "reference_not_in_list": {
+       "count": 1170,
+       "share": 0.353261
+      },
+      "not_checkable": {
+       "count": 243,
+       "share": 0.07337
+      }
+     }
+    }
+   },
+   "punctuation": "NOT_APPLICABLE (stage does not restore punctuation)",
+   "capture": {
+    "first_word": {
+     "captured": 487,
+     "substituted": 202,
+     "deleted": 37,
+     "capture_rate": 0.670799
+    },
+    "last_word": {
+     "captured": 647,
+     "substituted": 78,
+     "deleted": 1,
+     "capture_rate": 0.891185
+    }
+   },
+   "repetition": {
+    "count": 11,
+    "per_100_utterances": 1.515152,
+    "per_1000_words": 0.822861
+   },
+   "proper_nouns": "NOT_MEASURED",
+   "code_switching": "NOT_MEASURED",
+   "breakdowns": {
+    "category": "NOT_MEASURED",
+    "speaker": "NOT_MEASURED",
+    "utterance_length": {
+     "06-10 words": {
+      "strict": {
+       "utterances": 72,
+       "reference_words": 627,
+       "wer": 0.519936,
+       "cer": 0.174527
+      },
+      "normalized": {
+       "utterances": 72,
+       "reference_words": 630,
+       "wer": 0.395238,
+       "cer": 0.147804
+      }
+     },
+     "11-20 words": {
+      "strict": {
+       "utterances": 419,
+       "reference_words": 6543,
+       "wer": 0.416781,
+       "cer": 0.139905
+      },
+      "normalized": {
+       "utterances": 419,
+       "reference_words": 6555,
+       "wer": 0.313349,
+       "cer": 0.114156
+      }
+     },
+     "21+ words": {
+      "strict": {
+       "utterances": 235,
+       "reference_words": 6137,
+       "wer": 0.402151,
+       "cer": 0.141125
+      },
+      "normalized": {
+       "utterances": 235,
+       "reference_words": 6164,
+       "wer": 0.313433,
+       "cer": 0.11843
+      }
+     }
+    },
+    "dataset": {
+     "fleurs-ne_np": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.414894,
+       "cer": 0.142233
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.317252,
+       "cer": 0.117808
+      }
+     }
+    },
+    "split": {
+     "test": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.414894,
+       "cer": 0.142233
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.317252,
+       "cer": 0.117808
+      }
+     }
+    }
+   }
+  },
+  "live": {
+   "utterances": 726,
+   "missing": 0,
+   "empty_hypotheses": 0,
+   "profiles": {
+    "strict": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 4597,
+      "insertions": 499,
+      "deletions": 428,
+      "errors": 5524,
+      "reference_units": 13307,
+      "wer": 0.41512,
+      "mean_utterance_wer": 0.423617,
+      "ci95": {
+       "low": 0.39873,
+       "high": 0.431317
+      }
+     },
+     "cer": {
+      "substitutions": 4797,
+      "insertions": 1603,
+      "deletions": 4541,
+      "errors": 10941,
+      "reference_units": 77190,
+      "cer": 0.141741,
+      "mean_utterance_cer": 0.144611,
+      "ci95": {
+       "low": 0.133626,
+       "high": 0.150323
+      }
+     },
+     "sentence_exact": {
+      "count": 0,
+      "rate": 0.0
+     }
+    },
+    "normalized": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3313,
+      "insertions": 478,
+      "deletions": 449,
+      "errors": 4240,
+      "reference_units": 13349,
+      "wer": 0.317627,
+      "mean_utterance_wer": 0.320706,
+      "ci95": {
+       "low": 0.302242,
+       "high": 0.334152
+      }
+     },
+     "cer": {
+      "substitutions": 4173,
+      "insertions": 1717,
+      "deletions": 2969,
+      "errors": 8859,
+      "reference_units": 75504,
+      "cer": 0.117332,
+      "mean_utterance_cer": 0.118839,
+      "ci95": {
+       "low": 0.109481,
+       "high": 0.125813
+      }
+     },
+     "sentence_exact": {
+      "count": 21,
+      "rate": 0.028926
+     }
+    },
+    "lenient_orthography": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3034,
+      "insertions": 481,
+      "deletions": 452,
+      "errors": 3967,
+      "reference_units": 13349,
+      "wer": 0.297176,
+      "mean_utterance_wer": 0.300958,
+      "ci95": {
+       "low": 0.282134,
+       "high": 0.31365
+      }
+     },
+     "cer": {
+      "substitutions": 3583,
+      "insertions": 1659,
+      "deletions": 2974,
+      "errors": 8216,
+      "reference_units": 74815,
+      "cer": 0.109818,
+      "mean_utterance_cer": 0.111221,
+      "ci95": {
+       "low": 0.102015,
+       "high": 0.118384
+      }
+     },
+     "sentence_exact": {
+      "count": 25,
+      "rate": 0.034435
+     }
+    }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)",
+    "normalized+variants+spoken": "NOT_APPLICABLE (no accepted variants or spoken references in this set)"
+   },
+   "dataset_reference_view": {
+    "utterances": 726,
+    "wer": {
+     "substitutions": 3553,
+     "insertions": 507,
+     "deletions": 430,
+     "errors": 4490,
+     "reference_units": 13301,
+     "wer": 0.337569,
+     "mean_utterance_wer": 0.340195,
+     "ci95": {
+      "low": 0.32108,
+      "high": 0.354947
+     }
+    },
+    "cer": {
+     "substitutions": 4693,
+     "insertions": 1687,
+     "deletions": 3184,
+     "errors": 9564,
+     "reference_units": 75749,
+     "cer": 0.126259,
+     "mean_utterance_cer": 0.128568,
+     "ci95": {
+      "low": 0.118148,
+      "high": 0.135141
+     }
+    },
+    "sentence_exact": {
+     "count": 18,
+     "rate": 0.024793
+    }
+   },
+   "excluding_number_references": {
+    "excluded": 138,
+    "profile": {
+     "utterances": 588,
+     "wer": {
+      "substitutions": 2626,
+      "insertions": 341,
+      "deletions": 314,
+      "errors": 3281,
+      "reference_units": 10609,
+      "wer": 0.309266,
+      "mean_utterance_wer": 0.311343,
+      "ci95": {
+       "low": 0.292973,
+       "high": 0.326436
+      }
+     },
+     "cer": {
+      "substitutions": 3267,
+      "insertions": 1277,
+      "deletions": 2292,
+      "errors": 6836,
+      "reference_units": 60863,
+      "cer": 0.112318,
+      "mean_utterance_cer": 0.112878,
+      "ci95": {
+       "low": 0.104394,
+       "high": 0.121091
+      }
+     },
+     "sentence_exact": {
+      "count": 20,
+      "rate": 0.034014
+     }
+    }
+   },
+   "word_boundaries": {
+    "utterances_differing_only_in_spaces": 9,
+    "join_events": 108,
+    "split_events": 114,
+    "boundaries_preserved": 7274,
+    "boundaries_missed": 108,
+    "boundaries_spurious": 115,
+    "word_boundary_accuracy": 0.970255,
+    "wer_if_boundaries_free": 0.285115,
+    "wer_points_due_to_boundaries": 0.032512
+   },
+   "unicode": {
+    "matched_words": 9481,
+    "code_point_only_differences": {
+     "nfc_only": 0,
+     "zero_width_only": 12,
+     "mark_order": 0
+    },
+    "unicode_accuracy": 0.998734,
+    "reference_words_not_nfc": 0,
+    "hypothesis_words_not_nfc": 0
+   },
+   "spelling": {
+    "substitutions": 3313,
+    "near_miss_proxies": {
+     "halant_conjunct_only": {
+      "count": 41,
+      "share": 0.012375
+     },
+     "hrasva_dirgha_only": {
+      "count": 131,
+      "share": 0.039541
+     },
+     "matra_only": {
+      "count": 209,
+      "share": 0.063085
+     },
+     "nasal_sign_only": {
+      "count": 75,
+      "share": 0.022638
+     },
+     "other": {
+      "count": 2717,
+      "share": 0.820103
+     },
+     "suffix_marker_only": {
+      "count": 140,
+      "share": 0.042258
+     }
+    },
+    "word_list": {
+     "hypothesis_words_checked": 13126,
+     "hypothesis_words_in_list": 0.805729,
+     "non_word_rate": 0.194271,
+     "reference_words_in_list": 0.836807,
+     "substitutions_by_kind": {
+      "non_word_error": {
+       "count": 781,
+       "share": 0.235738
+      },
+      "real_word_error": {
+       "count": 1120,
+       "share": 0.338062
+      },
+      "reference_not_in_list": {
+       "count": 1174,
+       "share": 0.354362
+      },
+      "not_checkable": {
+       "count": 238,
+       "share": 0.071838
+      }
+     }
+    }
+   },
+   "punctuation": {
+    "utterances_scored": 726,
+    "utterances_with_unpunctuated_reference": 0,
+    "marks_added_to_unpunctuated_references": 0,
+    "doubled_punctuation_runs": 0,
+    "doubled_per_100_utterances": 0.0,
+    "marks": {
+     "।": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 851,
+      "reference": 851,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+     },
+     ",": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 443,
+      "reference": 443,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+     },
+     "?": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "reference": 1,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+     },
+     "!": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "reference": 2,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+     }
+    },
+    "all_marks": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 1297,
+     "reference": 1297,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   },
+   "capture": {
+    "first_word": {
+     "captured": 487,
+     "substituted": 202,
+     "deleted": 37,
+     "capture_rate": 0.670799
+    },
+    "last_word": {
+     "captured": 646,
+     "substituted": 79,
+     "deleted": 1,
+     "capture_rate": 0.889807
+    }
+   },
+   "repetition": {
+    "count": 12,
+    "per_100_utterances": 1.652893,
+    "per_1000_words": 0.896995
+   },
+   "proper_nouns": "NOT_MEASURED",
+   "code_switching": "NOT_MEASURED",
+   "breakdowns": {
+    "category": "NOT_MEASURED",
+    "speaker": "NOT_MEASURED",
+    "utterance_length": {
+     "06-10 words": {
+      "strict": {
+       "utterances": 72,
+       "reference_words": 627,
+       "wer": 0.515152,
+       "cer": 0.170744
+      },
+      "normalized": {
+       "utterances": 72,
+       "reference_words": 630,
+       "wer": 0.388889,
+       "cer": 0.144186
+      }
+     },
+     "11-20 words": {
+      "strict": {
+       "utterances": 419,
+       "reference_words": 6543,
+       "wer": 0.416781,
+       "cer": 0.139671
+      },
+      "normalized": {
+       "utterances": 419,
+       "reference_words": 6555,
+       "wer": 0.313349,
+       "cer": 0.113917
+      }
+     },
+     "21+ words": {
+      "strict": {
+       "utterances": 235,
+       "reference_words": 6137,
+       "wer": 0.403129,
+       "cer": 0.140722
+      },
+      "normalized": {
+       "utterances": 235,
+       "reference_words": 6164,
+       "wer": 0.314893,
+       "cer": 0.118048
+      }
+     }
+    },
+    "dataset": {
+     "fleurs-ne_np": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.41512,
+       "cer": 0.141741
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.317627,
+       "cer": 0.117332
+      }
+     }
+    },
+    "split": {
+     "test": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.41512,
+       "cer": 0.141741
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.317627,
+       "cer": 0.117332
+      }
+     }
+    }
+   }
+  },
+  "grammar": {
+   "utterances": 726,
+   "missing": 0,
+   "empty_hypotheses": 0,
+   "profiles": {
+    "strict": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 4562,
+      "insertions": 494,
+      "deletions": 435,
+      "errors": 5491,
+      "reference_units": 13307,
+      "wer": 0.41264,
+      "mean_utterance_wer": 0.421246,
+      "ci95": {
+       "low": 0.39652,
+       "high": 0.428813
+      }
+     },
+     "cer": {
+      "substitutions": 4794,
+      "insertions": 1598,
+      "deletions": 4513,
+      "errors": 10905,
+      "reference_units": 77190,
+      "cer": 0.141275,
+      "mean_utterance_cer": 0.144089,
+      "ci95": {
+       "low": 0.133211,
+       "high": 0.149976
+      }
+     },
+     "sentence_exact": {
+      "count": 0,
+      "rate": 0.0
+     }
+    },
+    "normalized": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3275,
+      "insertions": 473,
+      "deletions": 456,
+      "errors": 4204,
+      "reference_units": 13349,
+      "wer": 0.31493,
+      "mean_utterance_wer": 0.318103,
+      "ci95": {
+       "low": 0.299585,
+       "high": 0.331779
+      }
+     },
+     "cer": {
+      "substitutions": 4166,
+      "insertions": 1707,
+      "deletions": 2946,
+      "errors": 8819,
+      "reference_units": 75504,
+      "cer": 0.116802,
+      "mean_utterance_cer": 0.118278,
+      "ci95": {
+       "low": 0.108995,
+       "high": 0.125311
+      }
+     },
+     "sentence_exact": {
+      "count": 21,
+      "rate": 0.028926
+     }
+    },
+    "lenient_orthography": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3006,
+      "insertions": 476,
+      "deletions": 459,
+      "errors": 3941,
+      "reference_units": 13349,
+      "wer": 0.295228,
+      "mean_utterance_wer": 0.298922,
+      "ci95": {
+       "low": 0.2803,
+       "high": 0.312025
+      }
+     },
+     "cer": {
+      "substitutions": 3582,
+      "insertions": 1649,
+      "deletions": 2953,
+      "errors": 8184,
+      "reference_units": 74815,
+      "cer": 0.10939,
+      "mean_utterance_cer": 0.110749,
+      "ci95": {
+       "low": 0.101617,
+       "high": 0.11791
+      }
+     },
+     "sentence_exact": {
+      "count": 25,
+      "rate": 0.034435
+     }
+    }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)",
+    "normalized+variants+spoken": "NOT_APPLICABLE (no accepted variants or spoken references in this set)"
+   },
+   "dataset_reference_view": {
+    "utterances": 726,
+    "wer": {
+     "substitutions": 3514,
+     "insertions": 502,
+     "deletions": 437,
+     "errors": 4453,
+     "reference_units": 13301,
+     "wer": 0.334787,
+     "mean_utterance_wer": 0.337509,
+     "ci95": {
+      "low": 0.318226,
+      "high": 0.351855
+     }
+    },
+    "cer": {
+     "substitutions": 4688,
+     "insertions": 1683,
+     "deletions": 3157,
+     "errors": 9528,
+     "reference_units": 75749,
+     "cer": 0.125784,
+     "mean_utterance_cer": 0.128036,
+     "ci95": {
+      "low": 0.117572,
+      "high": 0.134732
+     }
+    },
+    "sentence_exact": {
+     "count": 18,
+     "rate": 0.024793
+    }
+   },
+   "excluding_number_references": {
+    "excluded": 138,
+    "profile": {
+     "utterances": 588,
+     "wer": {
+      "substitutions": 2590,
+      "insertions": 339,
+      "deletions": 318,
+      "errors": 3247,
+      "reference_units": 10609,
+      "wer": 0.306061,
+      "mean_utterance_wer": 0.308324,
+      "ci95": {
+       "low": 0.289957,
+       "high": 0.323253
+      }
+     },
+     "cer": {
+      "substitutions": 3259,
+      "insertions": 1272,
+      "deletions": 2270,
+      "errors": 6801,
+      "reference_units": 60863,
+      "cer": 0.111743,
+      "mean_utterance_cer": 0.112306,
+      "ci95": {
+       "low": 0.103811,
+       "high": 0.120468
+      }
+     },
+     "sentence_exact": {
+      "count": 20,
+      "rate": 0.034014
+     }
+    }
+   },
+   "word_boundaries": {
+    "utterances_differing_only_in_spaces": 9,
+    "join_events": 108,
+    "split_events": 108,
+    "boundaries_preserved": 7317,
+    "boundaries_missed": 108,
+    "boundaries_spurious": 109,
+    "word_boundary_accuracy": 0.971197,
+    "wer_if_boundaries_free": 0.283092,
+    "wer_points_due_to_boundaries": 0.031838
+   },
+   "unicode": {
+    "matched_words": 9512,
+    "code_point_only_differences": {
+     "nfc_only": 0,
+     "zero_width_only": 14,
+     "mark_order": 0
+    },
+    "unicode_accuracy": 0.998528,
+    "reference_words_not_nfc": 0,
+    "hypothesis_words_not_nfc": 0
+   },
+   "spelling": {
+    "substitutions": 3275,
+    "near_miss_proxies": {
+     "halant_conjunct_only": {
+      "count": 36,
+      "share": 0.010992
+     },
+     "hrasva_dirgha_only": {
+      "count": 128,
+      "share": 0.039084
+     },
+     "matra_only": {
+      "count": 202,
+      "share": 0.061679
+     },
+     "nasal_sign_only": {
+      "count": 75,
+      "share": 0.022901
+     },
+     "other": {
+      "count": 2692,
+      "share": 0.821985
+     },
+     "suffix_marker_only": {
+      "count": 142,
+      "share": 0.043359
+     }
+    },
+    "word_list": {
+     "hypothesis_words_checked": 13114,
+     "hypothesis_words_in_list": 0.809288,
+     "non_word_rate": 0.190712,
+     "reference_words_in_list": 0.836807,
+     "substitutions_by_kind": {
+      "non_word_error": {
+       "count": 741,
+       "share": 0.22626
+      },
+      "real_word_error": {
+       "count": 1125,
+       "share": 0.343511
+      },
+      "reference_not_in_list": {
+       "count": 1172,
+       "share": 0.357863
+      },
+      "not_checkable": {
+       "count": 237,
+       "share": 0.072366
+      }
+     }
+    }
+   },
+   "punctuation": "NOT_APPLICABLE (stage does not restore punctuation)",
+   "capture": {
+    "first_word": {
+     "captured": 488,
+     "substituted": 201,
+     "deleted": 37,
+     "capture_rate": 0.672176
+    },
+    "last_word": {
+     "captured": 646,
+     "substituted": 79,
+     "deleted": 1,
+     "capture_rate": 0.889807
+    }
+   },
+   "repetition": {
+    "count": 11,
+    "per_100_utterances": 1.515152,
+    "per_1000_words": 0.822984
+   },
+   "proper_nouns": "NOT_MEASURED",
+   "code_switching": "NOT_MEASURED",
+   "breakdowns": {
+    "category": "NOT_MEASURED",
+    "speaker": "NOT_MEASURED",
+    "utterance_length": {
+     "06-10 words": {
+      "strict": {
+       "utterances": 72,
+       "reference_words": 627,
+       "wer": 0.516746,
+       "cer": 0.170744
+      },
+      "normalized": {
+       "utterances": 72,
+       "reference_words": 630,
+       "wer": 0.390476,
+       "cer": 0.144444
+      }
+     },
+     "11-20 words": {
+      "strict": {
+       "utterances": 419,
+       "reference_words": 6543,
+       "wer": 0.41403,
+       "cer": 0.138968
+      },
+      "normalized": {
+       "utterances": 419,
+       "reference_words": 6555,
+       "wer": 0.309992,
+       "cer": 0.113199
+      }
+     },
+     "21+ words": {
+      "strict": {
+       "utterances": 235,
+       "reference_words": 6137,
+       "wer": 0.400521,
+       "cer": 0.140464
+      },
+      "normalized": {
+       "utterances": 235,
+       "reference_words": 6164,
+       "wer": 0.312459,
+       "cer": 0.117637
+      }
+     }
+    },
+    "dataset": {
+     "fleurs-ne_np": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.41264,
+       "cer": 0.141275
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.31493,
+       "cer": 0.116802
+      }
+     }
+    },
+    "split": {
+     "test": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.41264,
+       "cer": 0.141275
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.31493,
+       "cer": 0.116802
+      }
+     }
+    }
+   }
+  },
+  "punct": {
+   "utterances": 726,
+   "missing": 0,
+   "empty_hypotheses": 0,
+   "profiles": {
+    "strict": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3998,
+      "insertions": 494,
+      "deletions": 435,
+      "errors": 4927,
+      "reference_units": 13307,
+      "wer": 0.370256,
+      "mean_utterance_wer": 0.371526,
+      "ci95": {
+       "low": 0.353707,
+       "high": 0.386941
+      }
+     },
+     "cer": {
+      "substitutions": 4785,
+      "insertions": 1613,
+      "deletions": 3859,
+      "errors": 10257,
+      "reference_units": 77190,
+      "cer": 0.13288,
+      "mean_utterance_cer": 0.134381,
+      "ci95": {
+       "low": 0.124739,
+       "high": 0.141612
+      }
+     },
+     "sentence_exact": {
+      "count": 8,
+      "rate": 0.011019
+     }
+    },
+    "normalized": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3275,
+      "insertions": 473,
+      "deletions": 456,
+      "errors": 4204,
+      "reference_units": 13349,
+      "wer": 0.31493,
+      "mean_utterance_wer": 0.318103,
+      "ci95": {
+       "low": 0.299585,
+       "high": 0.331779
+      }
+     },
+     "cer": {
+      "substitutions": 4166,
+      "insertions": 1707,
+      "deletions": 2946,
+      "errors": 8819,
+      "reference_units": 75504,
+      "cer": 0.116802,
+      "mean_utterance_cer": 0.118278,
+      "ci95": {
+       "low": 0.108995,
+       "high": 0.125311
+      }
+     },
+     "sentence_exact": {
+      "count": 21,
+      "rate": 0.028926
+     }
+    },
+    "lenient_orthography": {
+     "utterances": 726,
+     "wer": {
+      "substitutions": 3006,
+      "insertions": 476,
+      "deletions": 459,
+      "errors": 3941,
+      "reference_units": 13349,
+      "wer": 0.295228,
+      "mean_utterance_wer": 0.298922,
+      "ci95": {
+       "low": 0.2803,
+       "high": 0.312025
+      }
+     },
+     "cer": {
+      "substitutions": 3582,
+      "insertions": 1649,
+      "deletions": 2953,
+      "errors": 8184,
+      "reference_units": 74815,
+      "cer": 0.10939,
+      "mean_utterance_cer": 0.110749,
+      "ci95": {
+       "low": 0.101617,
+       "high": 0.11791
+      }
+     },
+     "sentence_exact": {
+      "count": 25,
+      "rate": 0.034435
+     }
+    }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)",
+    "normalized+variants+spoken": "NOT_APPLICABLE (no accepted variants or spoken references in this set)"
+   },
+   "dataset_reference_view": {
+    "utterances": 726,
+    "wer": {
+     "substitutions": 3948,
+     "insertions": 502,
+     "deletions": 437,
+     "errors": 4887,
+     "reference_units": 13301,
+     "wer": 0.367416,
+     "mean_utterance_wer": 0.377759,
+     "ci95": {
+      "low": 0.351477,
+      "high": 0.383448
+     }
+    },
+    "cer": {
+     "substitutions": 4703,
+     "insertions": 2235,
+     "deletions": 3040,
+     "errors": 9978,
+     "reference_units": 75749,
+     "cer": 0.131725,
+     "mean_utterance_cer": 0.135323,
+     "ci95": {
+      "low": 0.123771,
+      "high": 0.140472
+     }
+    },
+    "sentence_exact": {
+     "count": 1,
+     "rate": 0.001377
+    }
+   },
+   "excluding_number_references": {
+    "excluded": 138,
+    "profile": {
+     "utterances": 588,
+     "wer": {
+      "substitutions": 2590,
+      "insertions": 339,
+      "deletions": 318,
+      "errors": 3247,
+      "reference_units": 10609,
+      "wer": 0.306061,
+      "mean_utterance_wer": 0.308324,
+      "ci95": {
+       "low": 0.289957,
+       "high": 0.323253
+      }
+     },
+     "cer": {
+      "substitutions": 3259,
+      "insertions": 1272,
+      "deletions": 2270,
+      "errors": 6801,
+      "reference_units": 60863,
+      "cer": 0.111743,
+      "mean_utterance_cer": 0.112306,
+      "ci95": {
+       "low": 0.103811,
+       "high": 0.120468
+      }
+     },
+     "sentence_exact": {
+      "count": 20,
+      "rate": 0.034014
+     }
+    }
+   },
+   "word_boundaries": {
+    "utterances_differing_only_in_spaces": 9,
+    "join_events": 108,
+    "split_events": 108,
+    "boundaries_preserved": 7317,
+    "boundaries_missed": 108,
+    "boundaries_spurious": 109,
+    "word_boundary_accuracy": 0.971197,
+    "wer_if_boundaries_free": 0.283092,
+    "wer_points_due_to_boundaries": 0.031838
+   },
+   "unicode": {
+    "matched_words": 9512,
+    "code_point_only_differences": {
+     "nfc_only": 0,
+     "zero_width_only": 14,
+     "mark_order": 0
+    },
+    "unicode_accuracy": 0.998528,
+    "reference_words_not_nfc": 0,
+    "hypothesis_words_not_nfc": 0
+   },
+   "spelling": {
+    "substitutions": 3275,
+    "near_miss_proxies": {
+     "halant_conjunct_only": {
+      "count": 36,
+      "share": 0.010992
+     },
+     "hrasva_dirgha_only": {
+      "count": 128,
+      "share": 0.039084
+     },
+     "matra_only": {
+      "count": 202,
+      "share": 0.061679
+     },
+     "nasal_sign_only": {
+      "count": 75,
+      "share": 0.022901
+     },
+     "other": {
+      "count": 2692,
+      "share": 0.821985
+     },
+     "suffix_marker_only": {
+      "count": 142,
+      "share": 0.043359
+     }
+    },
+    "word_list": {
+     "hypothesis_words_checked": 13114,
+     "hypothesis_words_in_list": 0.809288,
+     "non_word_rate": 0.190712,
+     "reference_words_in_list": 0.836807,
+     "substitutions_by_kind": {
+      "non_word_error": {
+       "count": 741,
+       "share": 0.22626
+      },
+      "real_word_error": {
+       "count": 1125,
+       "share": 0.343511
+      },
+      "reference_not_in_list": {
+       "count": 1172,
+       "share": 0.357863
+      },
+      "not_checkable": {
+       "count": 237,
+       "share": 0.072366
+      }
+     }
+    }
+   },
+   "punctuation": {
+    "utterances_scored": 726,
+    "utterances_with_unpunctuated_reference": 0,
+    "marks_added_to_unpunctuated_references": 0,
+    "doubled_punctuation_runs": 0,
+    "doubled_per_100_utterances": 0.0,
+    "marks": {
+     "।": {
+      "tp": 659,
+      "fp": 5,
+      "fn": 192,
+      "reference": 851,
+      "precision": 0.99247,
+      "recall": 0.774383,
+      "f1": 0.869967
+     },
+     ",": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 443,
+      "reference": 443,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+     },
+     "?": {
+      "tp": 0,
+      "fp": 5,
+      "fn": 1,
+      "reference": 1,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+     },
+     "!": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "reference": 2,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+     }
+    },
+    "all_marks": {
+     "tp": 659,
+     "fp": 10,
+     "fn": 638,
+     "reference": 1297,
+     "precision": 0.985052,
+     "recall": 0.508096,
+     "f1": 0.670397
+    }
+   },
+   "capture": {
+    "first_word": {
+     "captured": 488,
+     "substituted": 201,
+     "deleted": 37,
+     "capture_rate": 0.672176
+    },
+    "last_word": {
+     "captured": 646,
+     "substituted": 79,
+     "deleted": 1,
+     "capture_rate": 0.889807
+    }
+   },
+   "repetition": {
+    "count": 11,
+    "per_100_utterances": 1.515152,
+    "per_1000_words": 0.822984
+   },
+   "proper_nouns": "NOT_MEASURED",
+   "code_switching": "NOT_MEASURED",
+   "breakdowns": {
+    "category": "NOT_MEASURED",
+    "speaker": "NOT_MEASURED",
+    "utterance_length": {
+     "06-10 words": {
+      "strict": {
+       "utterances": 72,
+       "reference_words": 627,
+       "wer": 0.422648,
+       "cer": 0.154098
+      },
+      "normalized": {
+       "utterances": 72,
+       "reference_words": 630,
+       "wer": 0.390476,
+       "cer": 0.144444
+      }
+     },
+     "11-20 words": {
+      "strict": {
+       "utterances": 419,
+       "reference_words": 6543,
+       "wer": 0.362219,
+       "cer": 0.128975
+      },
+      "normalized": {
+       "utterances": 419,
+       "reference_words": 6555,
+       "wer": 0.309992,
+       "cer": 0.113199
+      }
+     },
+     "21+ words": {
+      "strict": {
+       "utterances": 235,
+       "reference_words": 6137,
+       "wer": 0.373472,
+       "cer": 0.134774
+      },
+      "normalized": {
+       "utterances": 235,
+       "reference_words": 6164,
+       "wer": 0.312459,
+       "cer": 0.117637
+      }
+     }
+    },
+    "dataset": {
+     "fleurs-ne_np": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.370256,
+       "cer": 0.13288
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.31493,
+       "cer": 0.116802
+      }
+     }
+    },
+    "split": {
+     "test": {
+      "strict": {
+       "utterances": 726,
+       "reference_words": 13307,
+       "wer": 0.370256,
+       "cer": 0.13288
+      },
+      "normalized": {
+       "utterances": 726,
+       "reference_words": 13349,
+       "wer": 0.31493,
+       "cer": 0.116802
+      }
+     }
+    }
+   }
+  }
+ },
+ "contributions": [
+  {
+   "from": "upstream",
+   "to": "raw",
+   "profiles": {
+    "strict": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 83,
+      "worsened": 90,
+      "unchanged": 553
+     },
+     "reference_words": {
+      "fixed": 120,
+      "broken": 108,
+      "kept_correct": 7813,
+      "kept_wrong": 5266
+     },
+     "net_error_change": 5,
+     "wer_change": 0.000376,
+     "wer_change_ci95": {
+      "low": -0.00246,
+      "high": 0.003238
+     }
+    },
+    "normalized": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 89,
+      "worsened": 90,
+      "unchanged": 547
+     },
+     "reference_words": {
+      "fixed": 136,
+      "broken": 127,
+      "kept_correct": 9064,
+      "kept_wrong": 4022
+     },
+     "net_error_change": 4,
+     "wer_change": 0.0003,
+     "wer_change_ci95": {
+      "low": -0.002833,
+      "high": 0.003487
+     }
+    }
+   }
+  },
+  {
+   "from": "raw",
+   "to": "boundary",
+   "profiles": {
+    "strict": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 19,
+      "worsened": 5,
+      "unchanged": 702
+     },
+     "reference_words": {
+      "fixed": 8,
+      "broken": 6,
+      "kept_correct": 7927,
+      "kept_wrong": 5366
+     },
+     "net_error_change": -20,
+     "wer_change": -0.001503,
+     "wer_change_ci95": {
+      "low": -0.003067,
+      "high": -0.000151
+     }
+    },
+    "normalized": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 17,
+      "worsened": 7,
+      "unchanged": 702
+     },
+     "reference_words": {
+      "fixed": 15,
+      "broken": 12,
+      "kept_correct": 9188,
+      "kept_wrong": 4134
+     },
+     "net_error_change": -18,
+     "wer_change": -0.001348,
+     "wer_change_ci95": {
+      "low": -0.003425,
+      "high": 0.00052
+     }
+    }
+   }
+  },
+  {
+   "from": "boundary",
+   "to": "decoder",
+   "profiles": {
+    "strict": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 227,
+      "worsened": 96,
+      "unchanged": 403
+     },
+     "reference_words": {
+      "fixed": 395,
+      "broken": 52,
+      "kept_correct": 7883,
+      "kept_wrong": 4977
+     },
+     "net_error_change": -197,
+     "wer_change": -0.014804,
+     "wer_change_ci95": {
+      "low": -0.019107,
+      "high": -0.010653
+     }
+    },
+    "normalized": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 241,
+      "worsened": 89,
+      "unchanged": 396
+     },
+     "reference_words": {
+      "fixed": 440,
+      "broken": 58,
+      "kept_correct": 9145,
+      "kept_wrong": 3706
+     },
+     "net_error_change": -245,
+     "wer_change": -0.018353,
+     "wer_change_ci95": {
+      "low": -0.023016,
+      "high": -0.014001
+     }
+    }
+   }
+  },
+  {
+   "from": "decoder",
+   "to": "live",
+   "profiles": {
+    "strict": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 19,
+      "worsened": 18,
+      "unchanged": 689
+     },
+     "reference_words": {
+      "fixed": 28,
+      "broken": 24,
+      "kept_correct": 8254,
+      "kept_wrong": 5001
+     },
+     "net_error_change": 3,
+     "wer_change": 0.000225,
+     "wer_change_ci95": {
+      "low": -0.000942,
+      "high": 0.001445
+     }
+    },
+    "normalized": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 19,
+      "worsened": 19,
+      "unchanged": 688
+     },
+     "reference_words": {
+      "fixed": 30,
+      "broken": 28,
+      "kept_correct": 9557,
+      "kept_wrong": 3734
+     },
+     "net_error_change": 5,
+     "wer_change": 0.000375,
+     "wer_change_ci95": {
+      "low": -0.000969,
+      "high": 0.001774
+     }
+    }
+   }
+  },
+  {
+   "from": "live",
+   "to": "grammar",
+   "profiles": {
+    "strict": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 47,
+      "worsened": 15,
+      "unchanged": 664
+     },
+     "reference_words": {
+      "fixed": 50,
+      "broken": 22,
+      "kept_correct": 8260,
+      "kept_wrong": 4975
+     },
+     "net_error_change": -33,
+     "wer_change": -0.00248,
+     "wer_change_ci95": {
+      "low": -0.00417,
+      "high": -0.000795
+     }
+    },
+    "normalized": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 50,
+      "worsened": 15,
+      "unchanged": 661
+     },
+     "reference_words": {
+      "fixed": 56,
+      "broken": 25,
+      "kept_correct": 9562,
+      "kept_wrong": 3706
+     },
+     "net_error_change": -36,
+     "wer_change": -0.002697,
+     "wer_change_ci95": {
+      "low": -0.004607,
+      "high": -0.000881
+     }
+    }
+   }
+  },
+  {
+   "from": "grammar",
+   "to": "punct",
+   "profiles": {
+    "strict": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 568,
+      "worsened": 4,
+      "unchanged": 154
+     },
+     "reference_words": {
+      "fixed": 568,
+      "broken": 4,
+      "kept_correct": 8306,
+      "kept_wrong": 4429
+     },
+     "net_error_change": -564,
+     "wer_change": -0.042384,
+     "wer_change_ci95": {
+      "low": -0.045419,
+      "high": -0.039451
+     }
+    },
+    "normalized": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 0,
+      "worsened": 0,
+      "unchanged": 726
+     },
+     "reference_words": {
+      "fixed": 0,
+      "broken": 0,
+      "kept_correct": 9618,
+      "kept_wrong": 3731
+     },
+     "net_error_change": 0,
+     "wer_change": 0.0,
+     "wer_change_ci95": {
+      "low": 0.0,
+      "high": 0.0
+     }
+    }
+   }
+  },
+  {
+   "from": "upstream",
+   "to": "punct",
+   "profiles": {
+    "strict": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 554,
+      "worsened": 50,
+      "unchanged": 122
+     },
+     "reference_words": {
+      "fixed": 1059,
+      "broken": 106,
+      "kept_correct": 7815,
+      "kept_wrong": 4327
+     },
+     "net_error_change": -806,
+     "wer_change": -0.06057,
+     "wer_change_ci95": {
+      "low": -0.065987,
+      "high": -0.0552
+     }
+    },
+    "normalized": {
+     "paired_utterances": 726,
+     "utterances": {
+      "improved": 281,
+      "worsened": 103,
+      "unchanged": 342
+     },
+     "reference_words": {
+      "fixed": 541,
+      "broken": 114,
+      "kept_correct": 9077,
+      "kept_wrong": 3617
+     },
+     "net_error_change": -290,
+     "wer_change": -0.021724,
+     "wer_change_ci95": {
+      "low": -0.027039,
+      "high": -0.016715
+     }
+    }
+   }
+  }
+ ],
+ "timing": {
+  "offline_compute_ms": {
+   "n": 726,
+   "p50": 432.9,
+   "p95": 915.0
+  },
+  "offline_real_time_factor": 0.042703,
+  "live_total_compute_ms": {
+   "n": 726,
+   "p50": 424.0,
+   "p95": 916.775
+  },
+  "live_real_time_factor": 0.041489,
+  "cold_load_ms": 1053.58073,
+  "peak_rss_mb": 387.195312,
+  "cpu_seconds": 1567.38,
+  "cpu_percent": "NOT_MEASURED",
+  "mic_startup_ms": "NOT_MEASURED",
+  "real_time_factor_reported": 0.042406,
+  "machine": [
+   "Raspberry Pi 5 Model B Rev 1.0, Linux aarch64, 4 cores, JVM 17.0.21.1 (desktop JVM, NOT an Android device)"
+  ]
+ },
+ "grammatical_correctness": "NOT_MEASURED (needs human rating)",
+ "run_info": [
+  {
+   "machine": "Raspberry Pi 5 Model B Rev 1.0, Linux aarch64, 4 cores, JVM 17.0.21.1 (desktop JVM, NOT an Android device)",
+   "threads": 2,
+   "model_sha256": "5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201",
+   "tokenizer_sha256": "7315937d74e8b56b093c341907a2280f6088a7028d364d28365430b6e58b15de",
+   "cmvn_sha256": "3f012f6f932cdd9c3c4a259e239ae7002c4584d0352e7924656d4454c572e04c",
+   "boundary_rules_sha256": "b7b3fb417eb064d38f1cdb62b755d9f547faace429a67a5ad18a1ee9c38abd7e",
+   "lexicon_sha256": "071c162186492c29122d6612f7c8e8aaa7cbde7fd7d46b4a8376662ae5d0db9e",
+   "git_commit": "7160f707",
+   "dataset": "fleurs-ne_np",
+   "split": "test",
+   "dataset_version": "google/fleurs ne_np (Hugging Face, data/ne_np)",
+   "clips": 726,
+   "audio_sec": 8224.14,
+   "cold_load_ms": 1053.58073,
+   "peak_rss_mb": 387.195312,
+   "rss_before_load_mb": 69.214844,
+   "rss_after_load_mb": 179.03125,
+   "rss_after_close_mb": 293.375,
+   "cpu_seconds": 1567.38,
+   "wall_seconds": 1000.93978,
+   "rtf": 0.042406,
+   "rtf_features": 0.018064,
+   "rtf_inference": 0.024026,
+   "rtf_live_main": 0.036914,
+   "rtf_live": 0.041489,
+   "finalize_ms_p50": 367.50161,
+   "finalize_ms_p95": 846.54943,
+   "live_segments": 757,
+   "live_forced_splits": 23,
+   "text_stage": "VoiceDictationWriter + VoiceCommitComposer + NepaliSpeechPostProcessor, shipped rules",
+   "post_ms_total": 2445.603114,
+   "gain_db": 0.0,
+   "command": "benchmarks/shrota/run.sh --dataset fleurs:<fleurs>:test --threads 2 --no-previews --upstream-hyp <hyp>/upstream-js/fleurs-test.jsonl --text-stage shrotabench.ShrotaBenchAksharTextStage --hyp-out <out>/fleurs-test.jsonl --run-info <out>/fleurs-test.run.json",
+   "note": "Desktop JVM run. Not an Android measurement.",
+   "scores": {
+    "upstream JavaScript reference (its default: greedy + its boundary rules)": {
+     "wer": 34.588657,
+     "cer": 12.909635,
+     "words": 13383,
+     "word_errors": 4629,
+     "boundary_only_error_words": 166,
+     "first_word_ok": 421,
+     "last_word_ok": 624,
+     "clips": 726
+    },
+    "raw model, greedy CTC (offline, whole clip)": {
+     "wer": 34.626018,
+     "cer": 12.871222,
+     "words": 13383,
+     "word_errors": 4634,
+     "boundary_only_error_words": 170,
+     "first_word_ok": 424,
+     "last_word_ok": 625,
+     "clips": 726
+    },
+    "main offline: greedy + boundary rules": {
+     "wer": 34.491519,
+     "cer": 12.871222,
+     "words": 13383,
+     "word_errors": 4616,
+     "boundary_only_error_words": 168,
+     "first_word_ok": 427,
+     "last_word_ok": 625,
+     "clips": 726
+    },
+    "new offline: lexicon decoder + boundary rules": {
+     "wer": 32.668311,
+     "cer": 12.428802,
+     "words": 13383,
+     "word_errors": 4372,
+     "boundary_only_error_words": 150,
+     "first_word_ok": 450,
+     "last_word_ok": 632,
+     "clips": 726
+    },
+    "main live: 12 s segments, greedy (100 ms chunks)": {
+     "wer": 36.905029,
+     "cer": 15.340292,
+     "words": 13383,
+     "word_errors": 4939,
+     "boundary_only_error_words": 167,
+     "first_word_ok": 421,
+     "last_word_ok": 559,
+     "clips": 726
+    },
+    "new live: word-boundary splits, lexicon decoder (50 ms chunks)": {
+     "wer": 32.690727,
+     "cer": 12.378467,
+     "words": 13383,
+     "word_errors": 4375,
+     "boundary_only_error_words": 158,
+     "first_word_ok": 450,
+     "last_word_ok": 632,
+     "clips": 726
+    },
+    "new live + text stage, words only (stage grammar)": {
+     "wer": 32.436673,
+     "cer": 12.330781,
+     "words": 13383,
+     "word_errors": 4341,
+     "boundary_only_error_words": 165,
+     "first_word_ok": 451,
+     "last_word_ok": 628,
+     "clips": 726
+    },
+    "new live + text stage as committed (stage punct; marks are removed for this table)": {
+     "wer": 32.436673,
+     "cer": 12.330781,
+     "words": 13383,
+     "word_errors": 4341,
+     "boundary_only_error_words": 165,
+     "first_word_ok": 451,
+     "last_word_ok": 628,
+     "clips": 726
+    }
+   }
+  }
+ ],
+ "omitted_lists": [
+  "examples",
+  "failures",
+  "fixes",
+  "harmful_edits"
+ ]
+}

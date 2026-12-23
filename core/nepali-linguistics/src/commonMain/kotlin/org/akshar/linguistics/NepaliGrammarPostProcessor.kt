@@ -205,13 +205,24 @@ object NepaliGrammarPostProcessor {
      * and nothing else: the Roman-keyed disambiguations, the `पठाउ`/`पढाउ` rule and the `कि`/`की`
      * rule are off, and a first-person `ए` past is completed to `एँ` only when the clause goes on
      * after it with a word that cannot make it a conditional (`गए भने`, `गए पनि`, `गए हुन्छ`).
+     *
+     * Speech has no punctuation to end a clause, and one segment can hold several clauses. With
+     * [firstPersonOwnClause] a first-person singular subject therefore governs only up to the first
+     * finite verb after it: in `मैले साथी गुमाएँ र मानिसहरू बसिरहेका थिए` the second verb has its own
+     * subject and stays `थिए`. The price is a second verb that does share the subject
+     * (`म घर गएँ र सुते`), which is then left as it was heard. Measured on recogniser output in
+     * `benchmarks/reports/voice-benchmark-comparative.md`.
      * Returns `true` when a word changed.
      */
-    fun agreeSpokenClause(words: MutableList<String>, lexicon: NepaliCoreLexicon): Boolean {
+    fun agreeSpokenClause(
+        words: MutableList<String>,
+        lexicon: NepaliCoreLexicon,
+        firstPersonOwnClause: Boolean = true,
+    ): Boolean {
         if (words.size < 2) return false
         val segs = ArrayList<TokenSpan>(words.size)
         for (w in words) segs.add(TokenSpan(sourceRoman = "", output = w, isWord = true))
-        applyAgreement(segs, lexicon, spoken = true)
+        applyAgreement(segs, lexicon, spoken = true, ownClauseOnly = firstPersonOwnClause)
         var changed = false
         for (i in words.indices) {
             if (segs[i].output != words[i]) {
@@ -227,7 +238,12 @@ object NepaliGrammarPostProcessor {
         "अनुसार", "बमोजिम", "जति", "सरह", "बापत", "लगत्तै", "सँगै", "बराबर", "जस्तै", "भन्दा", "बाहेक",
     )
 
-    private fun applyAgreement(segs: MutableList<TokenSpan>, lexicon: NepaliCoreLexicon, spoken: Boolean = false) {
+    private fun applyAgreement(
+        segs: MutableList<TokenSpan>,
+        lexicon: NepaliCoreLexicon,
+        spoken: Boolean = false,
+        ownClauseOnly: Boolean = false,
+    ) {
         var subj: String? = null
         var teach = false
         var lastSubj = -9
@@ -360,6 +376,10 @@ object NepaliGrammarPostProcessor {
                     segs[i] = segs[i].copy(output = cand)
                 }
             }
+
+            // The clause of a first-person singular subject ends at its finite verb (see
+            // agreeSpokenClause): `ए` forms after it are ordinary third-person pasts.
+            if (ownClauseOnly && subj == "1s" && NepaliVerbForms.isFinite(segs[i].output, lexicon)) subj = null
 
             // 7. `ki` conjunction (कि) vs feminine possessive (की)
             if (!spoken && (t == "की" || t == "कि")) {

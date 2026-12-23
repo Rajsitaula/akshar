@@ -5,7 +5,8 @@
 
 Usage:
   voice_score.py score HYP.jsonl [HYP.jsonl ...] [--run-info RUN.json] [--lexicon WORDS]
-                 [--json-out report.json] [--markdown-out report.md]
+                 [--json-out report.json] [--summary-json-out summary.json]
+                 [--markdown-out report.md]
   voice_score.py compare [--fleurs A.json] [--real-world B.json] [--android C.json]
 
 There is deliberately no option to drop utterances by error rate or by any other property of a
@@ -29,14 +30,26 @@ import voice_metrics as vm
 import voice_normalize as vn
 import voice_report
 
-SCORER_VERSION = "1.2.0"
+SCORER_VERSION = "1.3.1"
 REALWORLD_DATASET = "akshar-realworld"
 VARIANT_VIEW = "normalized+variants"
 SPOKEN_VIEW = "normalized+spoken"
 COMBINED_VIEW = "normalized+variants+spoken"
 HYP_SCHEMA = "akshar.voice.hyp/1"
 REPORT_SCHEMA = "akshar.voice.report/1"
-STAGES = ("upstream", "raw", "boundary", "grammar", "punct", "live")
+# Pipeline order: each stage is the input of the next one from `raw` on, so the contribution of
+# a stage is the step from its predecessor. `upstream` is a different implementation of `raw`.
+#   upstream  the original upstream implementation
+#   raw       Akshar inference, whole clip, greedy CTC, nothing else
+#   boundary  raw + word-boundary rules
+#   decoder   whole clip, lexicon-aware decoder + word-boundary rules
+#   live      what the recogniser emits: audio streamed through its segmentation, the decoder and
+#             the boundary rules, segments joined by spaces, before any text stage
+#   grammar   live + the text stage's word-level processing, without the marks it adds
+#   punct     the text exactly as the keyboard commits it: grammar + punctuation
+STAGES = ("upstream", "raw", "boundary", "decoder", "live", "grammar", "punct")
+# `live` is scored for punctuation too: a producer that follows an older contract may put the
+# final text there, and for a recogniser without punctuation the block shows recall 0.
 PUNCT_STAGES = ("punct", "live")
 NOT_MEASURED = "NOT_MEASURED"
 EXAMPLES = 20
@@ -132,9 +145,14 @@ def load(paths: Sequence[str]) -> Tuple[List[Utterance], List[dict], Counter]:
                 excluded["reference_empty"] += 1
                 continue
             _check_meta(data.get("meta") or {}, where)
-            cluster = f"{data['dataset']}/{data['split']}/{data['id']}"
-            utterances.append(Utterance(f"{cluster}#{len(utterances) + 1}", cluster, data,
-                                        ref_raw, stages, data.get("meta") or {}))
+            meta = data.get("meta") or {}
+            prefix = f"{data['dataset']}/{data['split']}"
+            # Several recordings of one sentence are one cluster for the confidence intervals. A
+            # producer whose ids are per recording (the harness on FLEURS) names the sentence.
+            prompt = meta.get("sentence_id")
+            cluster = f"{prefix}/{data['id'] if prompt in (None, '') else prompt}"
+            utterances.append(Utterance(f"{prefix}/{data['id']}#{len(utterances) + 1}", cluster,
+                                        data, ref_raw, stages, meta))
         inputs.append({"file": Path(path).name, "sha256": hashlib.sha256(content).hexdigest(),
                        "utterances": lines})
     return utterances, inputs, excluded
@@ -833,6 +851,27 @@ def dump_json(report: dict) -> str:
     return json.dumps(report, ensure_ascii=False, indent=1) + "\n"
 
 
+SUMMARY_OMITS = ("examples", "failures", "fixes", "harmful_edits")
+
+
+def summary_report(report: dict) -> dict:
+    """The report without its example lists: every number is kept, so it is small enough to commit.
+
+    The regression check and the comparison table read a summary the same way as a full report.
+    """
+    def strip(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {key: strip(value) for key, value in node.items()
+                    if not (key in SUMMARY_OMITS and isinstance(value, list))}
+        if isinstance(node, list):
+            return [strip(value) for value in node]
+        return node
+
+    summary = strip(report)
+    summary["omitted_lists"] = list(SUMMARY_OMITS)
+    return summary
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -841,6 +880,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     score.add_argument("--run-info", action="append", default=[])
     score.add_argument("--lexicon")
     score.add_argument("--json-out")
+    score.add_argument("--summary-json-out",
+                       help="the same report without example lists (small enough to commit)")
     score.add_argument("--markdown-out")
     compare = commands.add_parser("compare", help="render the comparison table")
     for name in ("fleurs", "real-world", "android"):
@@ -853,6 +894,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             markdown = voice_report.markdown(report)
             if args.json_out:
                 Path(args.json_out).write_text(dump_json(report), encoding="utf-8")
+            if args.summary_json_out:
+                Path(args.summary_json_out).write_text(dump_json(summary_report(report)),
+                                                       encoding="utf-8")
         else:
             reports = [
                 json.loads(Path(p).read_text(encoding="utf-8")) if p else None

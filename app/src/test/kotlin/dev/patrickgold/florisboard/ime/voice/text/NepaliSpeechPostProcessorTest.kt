@@ -165,6 +165,28 @@ class NepaliSpeechPostProcessorTest {
     }
 
     @Test
+    fun `a first person subject governs its own clause only`() {
+        // One segment can hold several clauses. Only the subject's own verb is completed.
+        assertEquals(
+            "म हिजो बजार गएँ र त्यहाँ धेरै मानिसहरू थिए भनेर छक्क परेँ",
+            fix("म हिजो बजार गए र त्यहाँ धेरै मानिसहरू थिए भनेर छक्क परेँ"),
+        )
+        assertEquals("म बिरामी थिएँ र डाक्टरहरू आए अनि गए रे", fix("म बिरामी थिए र डाक्टरहरू आए अनि गए रे"))
+        // The same holds when the subject's clause was committed by an earlier segment.
+        assertEquals(
+            listOf("र", "केटाहरू", "स्कुल", "गए", "रे"),
+            processor.processSegment("र केटाहरू स्कुल गए रे", listOf("म", "घर", "गएँ")),
+        )
+        // The benchmark can switch the limit off to measure it.
+        val unlimited = NepaliSpeechPostProcessor(
+            VoiceTextTestSupport.lexicon,
+            rules = NepaliSpeechPostProcessor.Rules(firstPersonOwnClause = false),
+        )
+        assertEquals("म घर गएँ र केटाहरू स्कुल गएँ रे", unlimited.process("म घर गए र केटाहरू स्कुल गए रे"))
+        assertEquals("म घर गएँ र केटाहरू स्कुल गए रे", fix("म घर गए र केटाहरू स्कुल गए रे"))
+    }
+
+    @Test
     fun `agreement reads the committed part of the sentence`() {
         assertEquals(listOf("पोखरा", "जान्छौँ"), processor.processSegment("पोखरा जान्छौ", listOf("हामी", "भोलि")))
         assertEquals(listOf("पोखरा", "जान्छौ"), processor.processSegment("पोखरा जान्छौ", listOf("तिमी", "भोलि")))
