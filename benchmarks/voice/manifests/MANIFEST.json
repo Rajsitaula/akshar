@@ -1,0 +1,555 @@
+{
+  "schema_version": "1.0",
+  "benchmark_suite": "akshar-voice-benchmark",
+  "dataset": "akshar-realworld",
+  "dataset_version": "0.1.0",
+  "date": "2026-12-23",
+  "license": "CC0-1.0",
+  "status": [
+    "prompts_only_no_recordings_yet",
+    "awaiting_native_linguist_review"
+  ],
+  "human_verified": false,
+  "recordings": 0,
+  "speakers": 0,
+  "prompt_schema": "akshar.voice.prompt/1",
+  "total_items": 668,
+  "description": "Recording manifest for the Akshar Real-World Nepali Speech Benchmark: prompts for volunteers to read aloud, with reference transcriptions. It contains text only. No audio has been recorded, no speaker has taken part and no recogniser has been scored on it. All prompts were written by one author and await review by native Nepali linguists.",
+  "ground_truth_policy": {
+    "source": "Original text written for this benchmark (Unicode NFC), following the spelling, joining and punctuation rules in docs/skills/nepali-byakaran. The owner's four manual test samples are included verbatim from the owner's request.",
+    "copied_text_prohibited": true,
+    "recogniser_output_consulted": false,
+    "notes": "No sentence was copied from a book, news site, song, poem or other dataset. Proverbs and idioms are common-knowledge sayings. Personal names are invented, except two classical authors named in the literature category. Place names are real. Phone-number-like digit strings are deliberately not real numbers."
+  },
+  "splits": {
+    "dev": "Tuning allowed. Holds the owner's manual test samples, which have already been used to look at the recogniser and are therefore not unseen.",
+    "validation": "Model and threshold selection only.",
+    "test": "Held out. Reported, never tuned on, never used to write rules or word lists.",
+    "assignment": "Stratified by category and sub-type with a fixed repeating pattern (about 30 / 20 / 50). No sentence is shared between splits. Speakers are assigned to exactly one split when recordings are collected."
+  },
+  "files": [
+    {
+      "name": "akshar-realworld",
+      "path": "akshar-realworld-v0.1.0.jsonl",
+      "sha256": "036c14a435ac08db9af6b3e92e9a8fd8dd754d5813f8dfce05618d258e98a4f4",
+      "item_count": 668,
+      "word_count": 5805,
+      "category_counts": {
+        "household": 55,
+        "messaging": 69,
+        "informal": 56,
+        "formal": 51,
+        "command": 60,
+        "question": 44,
+        "exclamation": 32,
+        "narrative": 39,
+        "paragraph": 40,
+        "literature": 49,
+        "code_switch": 54,
+        "names_places": 54,
+        "numbers_dates_money": 65
+      },
+      "split_counts": {
+        "dev": 202,
+        "validation": 138,
+        "test": 328
+      },
+      "category_split_counts": {
+        "household": {
+          "dev": 16,
+          "validation": 11,
+          "test": 28
+        },
+        "messaging": {
+          "dev": 20,
+          "validation": 14,
+          "test": 35
+        },
+        "informal": {
+          "dev": 17,
+          "validation": 13,
+          "test": 26
+        },
+        "formal": {
+          "dev": 15,
+          "validation": 11,
+          "test": 25
+        },
+        "command": {
+          "dev": 18,
+          "validation": 13,
+          "test": 29
+        },
+        "question": {
+          "dev": 13,
+          "validation": 9,
+          "test": 22
+        },
+        "exclamation": {
+          "dev": 9,
+          "validation": 7,
+          "test": 16
+        },
+        "narrative": {
+          "dev": 17,
+          "validation": 7,
+          "test": 15
+        },
+        "paragraph": {
+          "dev": 14,
+          "validation": 6,
+          "test": 20
+        },
+        "literature": {
+          "dev": 14,
+          "validation": 11,
+          "test": 24
+        },
+        "code_switch": {
+          "dev": 16,
+          "validation": 11,
+          "test": 27
+        },
+        "names_places": {
+          "dev": 16,
+          "validation": 11,
+          "test": 27
+        },
+        "numbers_dates_money": {
+          "dev": 17,
+          "validation": 14,
+          "test": 34
+        }
+      },
+      "condition_matrix_count": 39,
+      "owner_manual_test_count": 17,
+      "description": "One prompt per line in the akshar.voice.prompt/1 format. Thirteen text categories, three splits, 39 prompts tagged condition_matrix (13 per split)."
+    }
+  ],
+  "owner_manual_test": {
+    "source": "SPEC-BENCH section 4, verbatim, NFC",
+    "split": "dev",
+    "whole_paragraph_prompts": 4,
+    "sentence_prompts": 13,
+    "note": "Sample 2 is a single sentence, so its whole-paragraph prompt is also its sentence-level prompt (a second copy would be a duplicate).",
+    "sha256_nfc_utf8": {
+      "owner_sample_1": "c9cb912e37714adffd29220f2bc50375bc98090abde64272dcd570e89609d1cd",
+      "owner_sample_2": "16dd25d76e0bcc576fb9688e9e496583f1b7cd5117ba692a7101af1b6b5dd447",
+      "owner_sample_3": "fb38c4006d02496821d8b914a0d5130ad5c47b3b945627b6e3a54f6762b6cecc",
+      "owner_sample_4": "43fb660d651e23d46d52a3d723df27d04ce70a4fdddb648943d76e16a16a5c34"
+    }
+  },
+  "number_normalisation_required": "Prompts tagged has_digits give the typed form in 'text' and the read-aloud form in 'spoken'. A score on them is only meaningful under a documented number normalisation that treats digits, number words and the listed alternative readings as equal.",
+  "accepted_variant_rules": [
+    {
+      "preferred": "ठूल",
+      "variants": [
+        "ठुल"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "मीठ",
+      "variants": [
+        "मिठ"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "धूलो",
+      "variants": [
+        "धुलो"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "रूख",
+      "variants": [
+        "रुख"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "दूध",
+      "variants": [
+        "दुध"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "बूढ",
+      "variants": [
+        "बुढ"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "ठीक",
+      "variants": [
+        "ठिक"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "बीच",
+      "variants": [
+        "बिच"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "झूट",
+      "variants": [
+        "झुट"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "स्कुल",
+      "variants": [
+        "स्कूल"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "कानुन",
+      "variants": [
+        "कानून"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "गरिब",
+      "variants": [
+        "गरीब"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "जागिर",
+      "variants": [
+        "जागीर"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "तरिका",
+      "variants": [
+        "तरीका"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "सहर",
+      "variants": [
+        "शहर"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "काठमाडौँ",
+      "variants": [
+        "काठमाडौं",
+        "काठमाण्डौ"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "लिम्बू",
+      "variants": [
+        "लिम्बु"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "थारू",
+      "variants": [
+        "थारु"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "तपाईं",
+      "variants": [
+        "तपाईँ"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "SKILL 1, 5"
+    },
+    {
+      "preferred": "बिहीबार",
+      "variants": [
+        "बिहिबार"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "SKILL 12"
+    },
+    {
+      "preferred": "बधाइ",
+      "variants": [
+        "बधाई"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "SKILL 15 (skill writes बधाइ; बधाई is widespread)"
+    },
+    {
+      "preferred": "मङ्सिर",
+      "variants": [
+        "मंसिर"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "SKILL 5 (कवर्गअघिको नासिक्य) by analogy"
+    },
+    {
+      "preferred": "दसैँ",
+      "variants": [
+        "दशैँ",
+        "दसैं",
+        "दशैं"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 3 (श/स in तद्भव) and SKILL 5"
+    },
+    {
+      "preferred": "दस",
+      "variants": [
+        "दश"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 3 (श/स in तद्भव)"
+    },
+    {
+      "preferred": "रुपैयाँ",
+      "variants": [
+        "रूपैयाँ"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6; lexicon lists रूपैयाँ"
+    },
+    {
+      "preferred": "बिदा",
+      "variants": [
+        "विदा"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 2 (ब/व); lexicon lists विदा"
+    },
+    {
+      "preferred": "लागू",
+      "variants": [
+        "लागु"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6; lexicon lists लागु"
+    },
+    {
+      "preferred": "चालु",
+      "variants": [
+        "चालू"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 6; lexicon lists चालू"
+    },
+    {
+      "preferred": "विद्युत्",
+      "variants": [
+        "विद्युत"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "SKILL (हलन्त); lexicon lists विद्युत"
+    },
+    {
+      "preferred": "चस्मा",
+      "variants": [
+        "चश्मा"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "varnavinyas 3 (श/स in आगन्तुक)"
+    },
+    {
+      "preferred": "चन्द्रबिन्दु after ी े ै ो ौ (सधैँ, छौँ, गरेँ)",
+      "variants": [
+        "शिरबिन्दु in the same place (सधैं, छौं, गरें)"
+      ],
+      "kind": "pattern",
+      "skill_reference": "SKILL 5"
+    },
+    {
+      "preferred": "ङ् before क ख ग घ (सङ्ख्या, अङ्क, हिमशृङ्खला)",
+      "variants": [
+        "शिरबिन्दु (संख्या, अंक, हिमशृंखला)"
+      ],
+      "kind": "pattern",
+      "skill_reference": "SKILL 5, 12"
+    },
+    {
+      "preferred": "number words in ीस and ाईस (बीस, चालीस, उन्नाईस)",
+      "variants": [
+        "िस and ाइस (बिस, चालिस, उन्नाइस)"
+      ],
+      "kind": "pattern",
+      "skill_reference": "varnavinyas 6"
+    },
+    {
+      "preferred": "counting word written apart (दुई जना, तीन वटा)",
+      "variants": [
+        "joined (दुईजना, तीनवटा)"
+      ],
+      "kind": "pattern",
+      "skill_reference": "SKILL 12"
+    },
+    {
+      "preferred": "अनुसार and अन्तर्गत joined to the noun (स्वादअनुसार)",
+      "variants": [
+        "written apart (स्वाद अनुसार)"
+      ],
+      "kind": "pattern",
+      "skill_reference": "SKILL 1, 12"
+    },
+    {
+      "preferred": "इच्छार्थ ending ऊन् (गरून्)",
+      "variants": [
+        "उन् (गरुन्)"
+      ],
+      "kind": "pattern",
+      "skill_reference": "varnavinyas 1 ग"
+    },
+    {
+      "preferred": "सबैजना (as the owner's sample writes it)",
+      "variants": [
+        "सबै जना"
+      ],
+      "kind": "word_or_stem",
+      "skill_reference": "SKILL 12"
+    }
+  ],
+  "accepted_variant_note_format": "Each prompt's 'notes' field lists the variants that apply to that prompt as entries separated by '; ', each written variant:<form in the prompt>=<alternative>|<alternative>. Other entries in 'notes' are free text.",
+  "latin_token_renderings": {
+    "account": "अकाउन्ट",
+    "app": "एप",
+    "approve": "अप्रुभ",
+    "assignment": "असाइनमेन्ट",
+    "attach": "अट्याच",
+    "backup": "ब्याकअप",
+    "birthday": "बर्थडे",
+    "bluetooth": "ब्लुटुथ",
+    "book": "बुक",
+    "boss": "बोस",
+    "budget": "बजेट",
+    "bye": "बाई",
+    "call": "कल",
+    "cancel": "क्यान्सिल",
+    "cash": "क्यास",
+    "charger": "चार्जर",
+    "check": "चेक",
+    "class": "क्लास",
+    "client": "क्लाइन्ट",
+    "color": "कलर",
+    "complaint": "कम्प्लेन",
+    "cv": "सिभी",
+    "data": "डाटा",
+    "deadline": "डेडलाइन",
+    "delivery": "डेलिभरी",
+    "design": "डिजाइन",
+    "down": "डाउन",
+    "download": "डाउनलोड",
+    "edit": "एडिट",
+    "email": "इमेल",
+    "exam": "एक्जाम",
+    "exchange": "एक्सचेन्ज",
+    "feature": "फिचर",
+    "feedback": "फिडब्याक",
+    "file": "फाइल",
+    "final": "फाइनल",
+    "free": "फ्री",
+    "good": "गुड",
+    "group": "ग्रुप",
+    "gym": "जिम",
+    "hang": "ह्याङ",
+    "happy": "ह्याप्पी",
+    "hi": "हाई",
+    "hiking": "हाइकिङ",
+    "interview": "इन्टरभ्यु",
+    "keyboard": "किबोर्ड",
+    "last": "लास्ट",
+    "late": "लेट",
+    "leave": "लिभ",
+    "link": "लिङ्क",
+    "loan": "लोन",
+    "location": "लोकेसन",
+    "login": "लगइन",
+    "mail": "मेल",
+    "meeting": "मिटिङ",
+    "message": "म्यासेज",
+    "network": "नेटवर्क",
+    "night": "नाइट",
+    "ok": "ओके",
+    "on": "अन",
+    "online": "अनलाइन",
+    "order": "अर्डर",
+    "otp": "ओटीपी",
+    "pack": "प्याक",
+    "pass": "पास",
+    "password": "पासवर्ड",
+    "payment": "पेमेन्ट",
+    "pdf": "पिडिएफ",
+    "plan": "प्लान",
+    "please": "प्लिज",
+    "presentation": "प्रिजेन्टेसन",
+    "project": "प्रोजेक्ट",
+    "qr": "क्युआर",
+    "recharge": "रिचार्ज",
+    "refund": "रिफन्ड",
+    "report": "रिपोर्ट",
+    "research": "रिसर्च",
+    "restart": "रिस्टार्ट",
+    "result": "रिजल्ट",
+    "room": "रुम",
+    "router": "राउटर",
+    "routine": "रुटिन",
+    "salary": "स्यालरी",
+    "screenshot": "स्क्रिनसट",
+    "server": "सर्भर",
+    "setting": "सेटिङ",
+    "share": "सेयर",
+    "sim": "सिम",
+    "size": "साइज",
+    "slide": "स्लाइड",
+    "software": "सफ्टवेयर",
+    "sorry": "सरी",
+    "speaker": "स्पिकर",
+    "speed": "स्पिड",
+    "submit": "सबमिट",
+    "technician": "टेक्निसियन",
+    "tension": "टेन्सन",
+    "testing": "टेस्टिङ",
+    "thank": "थ्याङ्क",
+    "topic": "टपिक",
+    "try": "ट्राई",
+    "update": "अपडेट",
+    "version": "भर्सन",
+    "video": "भिडियो",
+    "weekend": "विकेन्ड",
+    "wifi": "वाइफाइ",
+    "you": "यु"
+  },
+  "latin_token_renderings_note": "How each Latin-script token is said, written in Devanagari. The 'spoken' field of a prompt with Latin tokens is 'text' with these renderings applied. Spellings of English loanwords in Devanagari vary, so a scorer should treat them as one accepted form, not the only one."
+}

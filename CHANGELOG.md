@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Nepali Calendar
 - **Year picker on the Nepali calendar (`BsMonthCalendar`, PR #94):** Tapping the month title in the keyboard date tool or the in-app calendar now opens a scrollable list of Bikram Sambat years (1970 to 2100), so you can jump straight to a distant year while keeping the same month. The list opens near the current year, works with TalkBack (expand, collapse, selected year), and closes when you tap outside it.
 
+### Voice Benchmark Recording Manifest (Prompts Only, No Recordings Yet)
+- **Real-world Nepali speech benchmark, prompt manifest v0.1.0 (`benchmarks/voice/manifests/`):** Added 668 original Nepali prompts (5,805 words, CC0-1.0) with reference transcriptions for volunteers to read aloud, in 13 text categories and three splits (`dev` 202, `validation` 138, `test` 328; the test split must not be tuned on). The owner's four manual test paragraphs are included verbatim and kept in `dev`. This is text only: no audio has been recorded, no speaker has taken part, and no accuracy figure exists for it (`NOT_MEASURED`). All prompts come from one author and await review by native Nepali linguists. Also added a recording protocol, a draft consent text in Nepali and English (for owner review, not legal advice), and an empty speaker sheet under `benchmarks/voice/recording/`, plus a pure Python validator with unit tests (`benchmarks/voice/tools/check_manifest.py`, `test_check_manifest.py`). No app code or APK content changes.
+
 ---
 
 ## [0.8.0-alpha.1] - 2026-12-22
