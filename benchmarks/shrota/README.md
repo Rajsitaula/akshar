@@ -59,9 +59,21 @@ benchmarks/shrota/run.sh --dataset upstream:<asr>/samples --scenarios normal,imm
 benchmarks/shrota/run.sh --dataset fleurs:<root>:test --no-previews \
   --hyp-out <out>/fleurs-test.jsonl --run-info <out>/fleurs-test.run.json
 
+# quiet speech and SYNTHETIC white noise (always label these results as synthetic)
+benchmarks/shrota/run.sh --dataset fleurs:<root>:test --stride 5 --gain-db -30
+benchmarks/shrota/run.sh --dataset fleurs:<root>:test --stride 5 --noise-snr 10
+
 # choose decoder weights: only allowed on a dev split
 benchmarks/shrota/run.sh --dataset fleurs:<root>:dev --no-live --cache <cache dir> --tune
+
+# compare speech detector settings on quiet and noisy versions: only allowed on a dev split
+benchmarks/shrota/run.sh --dataset fleurs:<root>:dev --stride 5 --tune-vad
 ```
+
+`--tune-vad` prints, for each detector setting, WER, how often the end of speech was found and the
+number of segments, on the clips as recorded, 20 and 30 dB quieter, and with synthetic noise.
+`--vad-set shipped` prints only the shipped setting instead of the whole grid; `--vad
+ON,OFF,STEADY` overrides the shipped ratios for a normal run (experiments only).
 
 Run `run.sh` without arguments for the full option list. `--threads` defaults to 2, the number the
 app uses.
@@ -72,7 +84,9 @@ app uses.
 messages the upstream page sends, so feature extraction, ONNX Runtime Web, segmentation, decoding
 and boundary post-processing are upstream's own code. It needs Node 22 and no network: model files
 and the WASM runtime are read from the clone. It uses the page's defaults for an uploaded file:
-decoder `greedy` (greedy CTC plus upstream's boundary rules) and "whisper boost" on.
+decoder `greedy` (greedy CTC plus upstream's boundary rules) and "whisper boost" on. `--no-boost`
+turns the boost off, and `--pcm16` rounds the samples to 16 bits first, which is what the Kotlin
+path and a phone's `AudioRecord` see.
 
 ```bash
 node benchmarks/shrota/upstream/run_upstream.mjs --upstream <asr> \

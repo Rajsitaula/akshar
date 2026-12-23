@@ -31,10 +31,11 @@
 // Settings: the upstream page's defaults for an uploaded file, which are decoder "greedy" (greedy
 // CTC followed by upstream's boundary rules) and "whisper boost" on (`enhanceWave`). Pass
 // --no-boost to switch the boost off, or --mode beam for upstream's beam search with its n-gram
-// language model, which the page only uses after the user picks it.
+// language model, which the page only uses after the user picks it. --pcm16 rounds float files
+// to 16 bits before decoding, which is what ShrotaBench does with them.
 //
 // usage: node run_upstream.mjs --upstream <clone> --dataset <spec> --out <file.jsonl>
-//            [--tier model_tiny_v8] [--mode greedy|beam] [--no-boost] [--offset N] [--limit N]
+//            [--tier model_tiny_v8] [--mode greedy|beam] [--no-boost] [--pcm16] [--offset N] [--limit N]
 // <spec> is `upstream:<clone>/samples` or `fleurs:<root>:<dev|test>`, as for ShrotaBench.
 
 import fs from "node:fs";
@@ -42,10 +43,11 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 function parseArgs(argv) {
-  const args = { tier: "model_tiny_v8", mode: "greedy", boost: true, offset: 0, limit: Infinity };
+  const args = { tier: "model_tiny_v8", mode: "greedy", boost: true, pcm16: false, offset: 0, limit: Infinity };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (flag === "--no-boost") args.boost = false;
+    else if (flag === "--pcm16") args.pcm16 = true;
     else if (flag === "--upstream") args.upstream = path.resolve(argv[++i]);
     else if (flag === "--dataset") args.dataset = argv[++i];
     else if (flag === "--out") args.out = argv[++i];
@@ -180,6 +182,12 @@ let boosted = 0;
 let decoder = null;
 for (const clip of clips) {
   const wave = readWav(clip.file);
+  if (args.pcm16) {
+    // Round to 16 bits first, as ShrotaBench does, so both sides see exactly the same samples.
+    for (let i = 0; i < wave.length; i++) {
+      wave[i] = Math.max(-32768, Math.min(32767, Math.round(wave[i] * 32768))) / 32768;
+    }
+  }
   const enhanced = enhanceWave(wave, { enabled: args.boost });
   if (enhanced.boosted) boosted++;
   const result = await call({ type: "transcribe", tierKey, wave: enhanced.pcm, opts: { mode: args.mode } });

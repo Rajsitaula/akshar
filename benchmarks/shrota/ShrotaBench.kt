@@ -550,8 +550,11 @@ fun main(args: Array<String>) {
             if (runLive && "normal" in scenarios) {
                 put("rtf_live_main", liveMainMs / 1000 / audioSec)
                 put("rtf_live", liveNewMs / 1000 / audioSec)
-                put("preview_ms_p50", pipeline.previewMs.percentile(0.5))
-                put("preview_ms_p95", pipeline.previewMs.percentile(0.95))
+                // Without previews there is nothing to report, and NaN is not valid JSON.
+                if (pipeline.previews) {
+                    put("preview_ms_p50", pipeline.previewMs.percentile(0.5))
+                    put("preview_ms_p95", pipeline.previewMs.percentile(0.95))
+                }
                 put("finalize_ms_p50", pipeline.finalizeMs.percentile(0.5))
                 put("finalize_ms_p95", pipeline.finalizeMs.percentile(0.95))
             }
