@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Holiday Data
+- **Nepal public holidays data (BS 2080–2083):** Added `data/holidays/` with Rajpatra-sourced public/government holiday JSON for four BS years (plus schema notes) and a JVM test validating every date against `BikramSambatCalendar`; provenance recorded in `docs/DATA_SOURCES.md`.
+
 ---
 
 ## [0.8.0-alpha.1] - 2026-12-22

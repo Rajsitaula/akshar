@@ -1,0 +1,907 @@
+{
+  "barsha": 2081,
+  "barsha_label": "विक्रम संवत् 2081",
+  "gazette": {
+    "reference": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+    "gazette_date_bs": "2080-10-29",
+    "title": "नेपाल सरकार, गृह मन्त्रालयको सूचना — सार्वजनिक, पर्व एवम् सट्टा बिदा र कार्यालय समय",
+    "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+    "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf",
+    "signatory": "दिनेश भट्टराई, नेपाल सरकारको सचिव"
+  },
+  "saturdays_by_month": {
+    "वैशाख": [
+      1,
+      8,
+      15,
+      22,
+      29
+    ],
+    "जेठ": [
+      5,
+      12,
+      19,
+      26
+    ],
+    "असार": [
+      1,
+      8,
+      15,
+      22,
+      29
+    ],
+    "साउन": [
+      5,
+      12,
+      19,
+      26
+    ],
+    "भदौ": [
+      1,
+      8,
+      15,
+      22,
+      29
+    ],
+    "असोज": [
+      5,
+      12,
+      19,
+      26
+    ],
+    "कात्तिक": [
+      3,
+      10,
+      17,
+      24
+    ],
+    "मङ्सिर": [
+      1,
+      8,
+      15,
+      22,
+      29
+    ],
+    "पुस": [
+      6,
+      13,
+      20,
+      27
+    ],
+    "माघ": [
+      5,
+      12,
+      19,
+      26
+    ],
+    "फागुन": [
+      3,
+      10,
+      17,
+      24
+    ],
+    "चैत": [
+      2,
+      9,
+      16,
+      23,
+      30
+    ]
+  },
+  "holidays": [
+    {
+      "date_bs": "2081-01-01",
+      "end_date_bs": null,
+      "weekday": "शनिबार",
+      "date_ad": "2024-04-13",
+      "name": "नव वर्ष",
+      "name_en": "Nepali New Year",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-01-05",
+      "end_date_bs": null,
+      "weekday": "बुधबार",
+      "date_ad": "2024-04-17",
+      "name": "रामनवमी",
+      "name_en": "Ram Navami",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-02-10",
+      "end_date_bs": null,
+      "weekday": "बिहीबार",
+      "date_ad": "2024-05-23",
+      "name": "चण्डी पूर्णिमा (वैशाख पूर्णिमा), बुद्ध जयन्ती, राई, लिम्बू, याक्खा, सुनुवारलगायतका किराँत समुदायको उभौली पर्व",
+      "name_en": "Ubhauli Parva / Chandi Purnima / Buddha Jayanti",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-05-03",
+      "end_date_bs": null,
+      "weekday": "सोमबार",
+      "date_ad": "2024-08-19",
+      "name": "रक्षाबन्धन",
+      "name_en": "Rakshabandhan (Janai Purnima)",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-05-10",
+      "end_date_bs": null,
+      "weekday": "सोमबार",
+      "date_ad": "2024-08-26",
+      "name": "श्रीकृष्ण जन्माष्टमी",
+      "name_en": "Shri Krishna Janmashtami",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-06-17",
+      "end_date_bs": null,
+      "weekday": "बिहीबार",
+      "date_ad": "2024-10-03",
+      "name": "घटस्थापना",
+      "name_en": "Ghatasthapana",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-06-24",
+      "end_date_bs": "2081-06-28",
+      "weekday": "बिहीबार",
+      "date_ad": "2024-10-10",
+      "end_weekday": "सोमबार",
+      "end_date_ad": "2024-10-14",
+      "name": "दशैं बिदा",
+      "name_en": "Dashain holiday (Fulpati to Dwadashi)",
+      "type": "public",
+      "scope": "nationwide",
+      "days": [
+        {
+          "date_bs": "2081-06-24",
+          "weekday": "बिहीबार",
+          "date_ad": "2024-10-10",
+          "name": "फूलपाती (दशैं बिदा सुरु)",
+          "name_en": "Fulpati"
+        },
+        {
+          "date_bs": "2081-06-28",
+          "weekday": "सोमबार",
+          "date_ad": "2024-10-14",
+          "name": "द्वादशी (दशैं बिदा अन्तिम दिन)",
+          "name_en": "Dwadashi",
+          "note": "गजेटको बिदा दायराको अन्तिम दिन"
+        }
+      ],
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-07-15",
+      "end_date_bs": "2081-07-19",
+      "weekday": "बिहीबार",
+      "date_ad": "2024-10-31",
+      "end_weekday": "सोमबार",
+      "end_date_ad": "2024-11-04",
+      "name": "तिहार बिदा",
+      "name_en": "Tihar holiday (Laxmi Puja to day after Bhai Tika)",
+      "type": "public",
+      "scope": "nationwide",
+      "days": [
+        {
+          "date_bs": "2081-07-15",
+          "weekday": "बिहीबार",
+          "date_ad": "2024-10-31",
+          "name": "लक्ष्मी पूजा",
+          "name_en": "Laxmi Puja"
+        },
+        {
+          "date_bs": "2081-07-17",
+          "weekday": "शनिबार",
+          "date_ad": "2024-11-02",
+          "name": "म्हपूजा, नेपाल संवत् प्रारम्भ, गोवर्धन पूजा",
+          "name_en": "Mha Puja / Nepal Sambat / Govardhan Puja"
+        },
+        {
+          "date_bs": "2081-07-18",
+          "weekday": "आइतबार",
+          "date_ad": "2024-11-03",
+          "name": "भाइ टीका/किजा पूजा",
+          "name_en": "Bhai Tika / Kija Puja"
+        }
+      ],
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-07-22",
+      "end_date_bs": null,
+      "weekday": "बिहीबार",
+      "date_ad": "2024-11-07",
+      "name": "छठ पर्व",
+      "name_en": "Chhath Parva",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-09-10",
+      "end_date_bs": null,
+      "weekday": "बुधबार",
+      "date_ad": "2024-12-25",
+      "name": "इसाई धर्मावलम्बीहरूको पर्व क्रिसमस डे (डिसेम्बर २५)",
+      "name_en": "Christmas Day (Dec 25)",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-08-30",
+      "end_date_bs": null,
+      "weekday": "आइतबार",
+      "date_ad": "2024-12-15",
+      "name": "धान्य पूर्णिमा - किराँत समुदायको उधौली पर्व, योमरी पुन्हि (ज्यापु दिवस)",
+      "name_en": "Udhauli Parva / Yomari Punhi / Jyapu Diwas",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-09-15",
+      "end_date_bs": null,
+      "weekday": "सोमबार",
+      "date_ad": "2024-12-30",
+      "name": "तमु ल्होसार",
+      "name_en": "Tamu Lhosar",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-10-01",
+      "end_date_bs": null,
+      "weekday": "मङ्गलबार",
+      "date_ad": "2025-01-14",
+      "name": "माघी पर्व/माघे सङ्क्रान्ति",
+      "name_en": "Maghi Parva / Maghe Sankranti",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-10-17",
+      "end_date_bs": null,
+      "weekday": "बिहीबार",
+      "date_ad": "2025-01-30",
+      "name": "सोनम ल्होसार",
+      "name_en": "Sonam Lhosar",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-11-14",
+      "end_date_bs": null,
+      "weekday": "बुधबार",
+      "date_ad": "2025-02-26",
+      "name": "महाशिवरात्री",
+      "name_en": "Maha Shivaratri",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-11-16",
+      "end_date_bs": null,
+      "weekday": "शुक्रबार",
+      "date_ad": "2025-02-28",
+      "name": "हिमाली आदिवासी शेर्पाहरूले मनाउने ग्याल्पो ल्होसार",
+      "name_en": "Gyalpo Lhosar (Sherpa)",
+      "type": "public",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": null,
+      "end_date_bs": null,
+      "weekday": null,
+      "date_ad": null,
+      "name": "इस्लाम धर्मावलम्बीहरूको पर्व ईद (ईद उल फित्र) को दिन",
+      "name_en": "Eid (Eid ul-Fitr)",
+      "type": "public",
+      "scope": "nationwide",
+      "note": "गजेटमा मिति तोकिएको छैन; पछि गृह मन्त्रालयको सूचनाबाट तोकिन्छ",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": null,
+      "end_date_bs": null,
+      "weekday": null,
+      "date_ad": null,
+      "name": "इस्लाम धर्मावलम्बीहरूको पर्व बकर ईद (ईद उल अजहा) को दिन",
+      "name_en": "Bakar Id (Eid ul-Adha)",
+      "type": "public",
+      "scope": "nationwide",
+      "note": "गजेटमा मिति तोकिएको छैन; पछि सूचनाबाट तोकिन्छ",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-11-29",
+      "end_date_bs": null,
+      "weekday": "बिहीबार",
+      "date_ad": "2025-03-13",
+      "name": "फागुपूर्णिमा (हिमाली र पहाडी जिल्ला लगायतका ५६ जिल्लामा)",
+      "name_en": "Fagu Purnima (Holi) - 56 hill/himali districts",
+      "type": "public",
+      "scope": "५६ जिल्ला (हिमाली र पहाडी लगायत)",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-12-01",
+      "end_date_bs": null,
+      "weekday": "शुक्रबार",
+      "date_ad": "2025-03-14",
+      "name": "फागुपूर्णिमा (तराईका जिल्लामा)",
+      "name_en": "Fagu Purnima (Holi) - Tarai districts",
+      "type": "public",
+      "scope": "तराईका २१ जिल्ला",
+      "scope_list": [
+        "झापा",
+        "मोरङ",
+        "सुनसरी",
+        "सप्तरी",
+        "सिराहा",
+        "उदयपुर",
+        "धनुषा",
+        "महोत्तरी",
+        "सर्लाही",
+        "रौतहट",
+        "बारा",
+        "पर्सा",
+        "नवलपरासी (बर्दघाट सुस्ता पूर्व)",
+        "नवलपरासी (बर्दघाट सुस्ता पश्चिम)",
+        "रुपन्देही",
+        "कपिलवस्तु",
+        "दाङ",
+        "बाँके",
+        "बर्दिया",
+        "कैलाली",
+        "कञ्चनपुर"
+      ],
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-05-04",
+      "end_date_bs": null,
+      "weekday": "मङ्गलबार",
+      "date_ad": "2024-08-20",
+      "name": "गाईजात्रा",
+      "name_en": "Gai Jatra",
+      "type": "public_limited",
+      "scope": "देशभरका नेवार समुदायका लागि मात्र",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-05-10",
+      "end_date_bs": null,
+      "weekday": "सोमबार",
+      "date_ad": "2024-08-26",
+      "name": "गौरा पर्व",
+      "name_en": "Gaura Parva",
+      "type": "public_limited",
+      "scope": "सम्बन्धित क्षेत्र/समुदायका लागि मात्र",
+      "note": "गजेट प्रकरण २.२ — सम्बन्धित क्षेत्र/समुदायका लागि मात्र सार्वजनिक बिदा",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": null,
+      "end_date_bs": null,
+      "weekday": null,
+      "date_ad": null,
+      "name": "सिरुवा पावनीको दिन",
+      "name_en": "Siruwa Pawni",
+      "type": "public_limited",
+      "scope": "सो पर्व मनाउने झापा, मोरङ, सुनसरी, सिराहा र सप्तरी जिल्लामा",
+      "note": "गजेटमा मिति तोकिएको छैन",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-05-21",
+      "end_date_bs": null,
+      "weekday": "शुक्रबार",
+      "date_ad": "2024-09-06",
+      "name": "हरितालिका (तीज) व्रत",
+      "name_en": "Haritalika Teej",
+      "type": "public_women",
+      "scope": "महिला कर्मचारीको लागि मात्र",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-06-09",
+      "end_date_bs": null,
+      "weekday": "बुधबार",
+      "date_ad": "2024-09-25",
+      "name": "जितिया पर्व",
+      "name_en": "Jitiya Parva",
+      "type": "public_women",
+      "scope": "जितिया पर्व मनाउने महिला कर्मचारीको लागि मात्र",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-10-21",
+      "end_date_bs": null,
+      "weekday": "सोमबार",
+      "date_ad": "2025-02-03",
+      "name": "वसन्त पञ्चमी",
+      "name_en": "Vasant Panchami",
+      "type": "public_schools",
+      "scope": "शिक्षण संस्थाहरूको लागि मात्र",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-05-04",
+      "end_date_bs": null,
+      "weekday": "मङ्गलबार",
+      "date_ad": "2024-08-20",
+      "name": "गाईजात्रा",
+      "name_en": "Gai Jatra (Kathmandu Valley)",
+      "type": "jatra_valley",
+      "scope": "काठमाडौं उपत्यकालाई मात्र",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-06-01",
+      "end_date_bs": null,
+      "weekday": "मङ्गलबार",
+      "date_ad": "2024-09-17",
+      "name": "इन्द्रजात्रा",
+      "name_en": "Indra Jatra",
+      "type": "jatra_valley",
+      "scope": "काठमाडौं उपत्यकालाई मात्र",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-04-20",
+      "end_date_bs": null,
+      "weekday": "आइतबार",
+      "date_ad": "2024-08-04",
+      "name": "मत्स्येन्द्रनाथको भोटो देखाउने जात्रा",
+      "name_en": "Matsyendranath Bhoto Jatra",
+      "type": "jatra_valley",
+      "scope": "काठमाडौं उपत्यकाका ३ जिल्लामा",
+      "note": "गजेटमा 'सो जात्रा हुने दिन' भनी मिति तोकिएको थिएन; सूचना (मिति २०८१/४/१८) बाट श्रावण २० गते तोकिएको",
+      "source": {
+        "gazette": null,
+        "gazette_date_bs": null,
+        "page_url": "https://www.moha.gov.np/post/sa-ra-vajana-ka-b-tha-sama-bna-thha-sa-cana-19",
+        "pdf_url": null,
+        "is_supplementary_notice": true,
+        "notice": "सार्वजनिक बिदा सम्बन्धी सूचना, मिति २०८१/४/१८: मत्स्येन्द्रनाथको भोटो देखाउने जात्रा (राजपत्र मिति २०८०/१०/२९ को सूचना अनुसार) — श्रावण २० गते काठमाडौं उपत्यकाका ३ जिल्लामा बिदा"
+      }
+    },
+    {
+      "date_bs": "2081-12-16",
+      "end_date_bs": null,
+      "weekday": "शनिबार",
+      "date_ad": "2025-03-29",
+      "name": "घोडेजात्रा",
+      "name_en": "Ghode Jatra",
+      "type": "jatra_valley",
+      "scope": "काठमाडौं उपत्यकालाई मात्र",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-01-19",
+      "end_date_bs": null,
+      "weekday": "बुधबार",
+      "date_ad": "2024-05-01",
+      "name": "विश्व मजदुर दिवस (मे १)",
+      "name_en": "International Labour Day (May 1)",
+      "type": "public_day",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-02-15",
+      "end_date_bs": null,
+      "weekday": "मङ्गलबार",
+      "date_ad": "2024-05-28",
+      "name": "गणतन्त्र दिवस",
+      "name_en": "Republic Day",
+      "type": "public_day",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-06-03",
+      "end_date_bs": null,
+      "weekday": "बिहीबार",
+      "date_ad": "2024-09-19",
+      "name": "संविधान दिवस (राष्ट्रिय दिवस)",
+      "name_en": "Constitution Day (National Day)",
+      "type": "public_day",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-10-16",
+      "end_date_bs": null,
+      "weekday": "बुधबार",
+      "date_ad": "2025-01-29",
+      "name": "सहिद दिवस",
+      "name_en": "Martyrs' Day",
+      "type": "public_day",
+      "scope": "nationwide",
+      "note": "२०८१ गजेटअनुसार यो दिवस बिदा हुने दिवस बिदाअन्तर्गत परेको छ (२०८० मा कार्यालय खुल्ने दिवस थियो)",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-11-07",
+      "end_date_bs": null,
+      "weekday": "बुधबार",
+      "date_ad": "2025-02-19",
+      "name": "राष्ट्रिय प्रजातन्त्र दिवस",
+      "name_en": "National Democracy Day",
+      "type": "public_day",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-11-24",
+      "end_date_bs": null,
+      "weekday": "शनिबार",
+      "date_ad": "2025-03-08",
+      "name": "अन्तर्राष्ट्रिय महिला दिवस (मार्च ८)",
+      "name_en": "International Women's Day (Mar 8)",
+      "type": "public_day",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-08-18",
+      "end_date_bs": null,
+      "weekday": "मङ्गलबार",
+      "date_ad": "2024-12-03",
+      "name": "अन्तर्राष्ट्रिय अपाङ्गता दिवस (डिसेम्बर ३)",
+      "name_en": "International Disability Day (Dec 3)",
+      "type": "public_disabled",
+      "scope": "अपाङ्गता भएका नेपालभित्रका सम्पूर्ण कर्मचारीको लागि मात्र",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-02-10",
+      "end_date_bs": null,
+      "weekday": "बिहीबार",
+      "date_ad": "2024-05-23",
+      "name": "बुद्ध जयन्ती",
+      "name_en": "Buddha Jayanti",
+      "type": "public_birthday",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-09-27",
+      "end_date_bs": null,
+      "weekday": "शनिबार",
+      "date_ad": "2025-01-11",
+      "name": "पृथ्वी जयन्ती (राष्ट्रिय एकता दिवस)",
+      "name_en": "Prithvi Jayanti (National Unity Day)",
+      "type": "public_birthday",
+      "scope": "nationwide",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-07-25",
+      "end_date_bs": null,
+      "weekday": "आइतबार",
+      "date_ad": "2024-11-10",
+      "name": "फाल्गुनन्द जयन्ती",
+      "name_en": "Phalgunanda Jayanti",
+      "type": "public_birthday_limited",
+      "scope": "किराँत धर्मावलम्बी",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": null,
+      "end_date_bs": null,
+      "weekday": null,
+      "date_ad": null,
+      "name": "मोहम्मद जयन्तीका दिन",
+      "name_en": "Mohammad Jayanti",
+      "type": "public_birthday_limited",
+      "scope": "नेपाली मुस्लिम धर्मावलम्बी",
+      "note": "गजेटमा मिति तोकिएको छैन",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-07-30",
+      "end_date_bs": null,
+      "weekday": "शुक्रबार",
+      "date_ad": "2024-11-15",
+      "name": "गुरु नानक जयन्ती",
+      "name_en": "Guru Nanak Jayanti",
+      "type": "public_birthday_limited",
+      "scope": "नेपाली सिख धर्मावलम्बी",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-02-21",
+      "end_date_bs": null,
+      "weekday": "सोमबार",
+      "date_ad": "2024-06-03",
+      "name": "जातीय भेदभाव तथा छुवाछुत उन्मूलन राष्ट्रिय दिवस",
+      "name_en": "National Day Against Racial Discrimination & Untouchability",
+      "type": "office_open",
+      "scope": "nationwide",
+      "note": "कार्यालय खुल्ने दिवस (बिदा होइन)",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-05-22",
+      "end_date_bs": null,
+      "weekday": "शनिबार",
+      "date_ad": "2024-09-07",
+      "name": "निजामती सेवा दिवस",
+      "name_en": "Civil Service Day",
+      "type": "office_open",
+      "scope": "nationwide",
+      "note": "कार्यालय खुल्ने दिवस (बिदा होइन)",
+      "source": {
+        "gazette": "खण्ड ७३, संख्या ५४, नेपाल राजपत्र भाग ५, मिति २०८०/१०/२९",
+        "gazette_date_bs": "2080-10-29",
+        "page_url": "https://www.moha.gov.np/en/post/government-and-public-holidays-in-2081-2",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/२०८१_सालको_सरकारी_तथा_सार्वजनिक_विदा_(५४_१०_२९)(1).pdf"
+      }
+    },
+    {
+      "date_bs": "2081-12-24",
+      "end_date_bs": null,
+      "weekday": "आइतबार",
+      "date_ad": "2025-04-06",
+      "name": "रामनवमी (पर्वको अवसरमा देशभरका सरकारी कार्यालय तथा सार्वजनिक निकायमा सार्वजनिक बिदा)",
+      "name_en": "Ram Navami (supplementary nationwide holiday)",
+      "type": "public",
+      "scope": "nationwide",
+      "note": "मुख्य गजेटमा रामनवमी वैशाख ५ गते मात्र थियो; पछि राजपत्र खण्ड ७४, संख्या ६२ (मिति २०८१/१२/११) बाट चैत्र २४ गते पनि सार्वजनिक बिदा घोषणा भएको",
+      "source": {
+        "gazette": "खण्ड ७४, संख्या ६२, नेपाल राजपत्र भाग ५, मिति २०८१/१२/११",
+        "gazette_date_bs": "2081-12-11",
+        "page_url": "https://www.moha.gov.np/en/post/notice-regarding-public-holidays-on-the-occasion-of-ram-navami-festival",
+        "pdf_url": "https://www.moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/रामनवमी_पर्वको_अवसरमा_सार्वजनिक_बिदा_सम्बन्धी_सूचना.pdf",
+        "is_supplementary_notice": true,
+        "notice": "सूचना (नेपाल राजपत्र खण्ड ७४, संख्या ६२, भाग ५, मिति २०८१/१२/११): संवत् २०८१ साल चैत्र २४ गते रामनवमी पर्वको अवसरमा देशभर सार्वजनिक बिदा (सचिव: गोकर्णमणि दुवाडी)"
+      }
+    }
+  ],
+  "cancellations": [],
+  "meta": {
+    "total_entries": 45,
+    "dated_entries": 41,
+    "undated_entries": 4,
+    "undated_reason": "गजेटमा मिति तोकिएको छैन (मुस्लिम पात्रो/जात्रा/सिरुवा आदि) — पछि गृह मन्त्रालयको सूचनाबाट तोकिन्छ",
+    "verification": {
+      "weekday_check": "हरेक मितिको बार आधिकारिक बिक्रम सम्वत् पात्रो (nepali_datetime, AD conversion verified) संग मिलेको छ",
+      "saturday_check": "गजेटका शनिबार मितिहरू पात्रोबाट निस्कने शनिबारसंग मिलेका छन्",
+      "duplicate_dates": "एउटै मितिमा एकभन्दा बढी पर्व पर्ने (जस्तै चण्डी पूर्णिमा = बुद्ध जयन्ती = उभौली) गजेटअनुसार नै राखिएको छ",
+      "transcription": "OCR (tesseract-nep) + स्क्यानको visual transcription + पात्रो-प्रमाणीकरण, तीनै तरिकाले cross-check गरिएको"
+    }
+  }
+}
