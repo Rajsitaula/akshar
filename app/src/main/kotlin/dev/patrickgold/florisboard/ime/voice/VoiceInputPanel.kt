@@ -528,7 +528,9 @@ private fun commitVoiceSegment(
         return false
     }
     if (text.isEmpty()) return true
-    return runCatching { editorInstance.commitText(text) }.isSuccess
+    // A write the editor refuses (no input connection) ends the dictation's output: appending
+    // later segments after a gap would produce text the speaker never said in that order.
+    return runCatching { editorInstance.commitText(text) }.getOrDefault(false)
 }
 
 private fun readVoiceEnvironment(context: Context): VoiceEnvironment {
