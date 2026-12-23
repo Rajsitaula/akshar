@@ -156,6 +156,7 @@ jobs:
 
       - name: Verify voice benchmark scorer, smoke fixtures & regression check
         run: |
+          python3 -B benchmarks/voice/tools/check_manifest.py
           python3 -B -m unittest discover -v -s benchmarks/voice/tools -p 'test_*.py'
           python3 -B benchmarks/voice/tools/voice_score.py score benchmarks/voice/smoke/fixtures.hyp.jsonl \
             --run-info benchmarks/voice/smoke/run_info.json \
