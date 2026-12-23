@@ -29,14 +29,26 @@ import voice_metrics as vm
 import voice_normalize as vn
 import voice_report
 
-SCORER_VERSION = "1.2.0"
+SCORER_VERSION = "1.3.0"
 REALWORLD_DATASET = "akshar-realworld"
 VARIANT_VIEW = "normalized+variants"
 SPOKEN_VIEW = "normalized+spoken"
 COMBINED_VIEW = "normalized+variants+spoken"
 HYP_SCHEMA = "akshar.voice.hyp/1"
 REPORT_SCHEMA = "akshar.voice.report/1"
-STAGES = ("upstream", "raw", "boundary", "grammar", "punct", "live")
+# Pipeline order: each stage is the input of the next one from `raw` on, so the contribution of
+# a stage is the step from its predecessor. `upstream` is a different implementation of `raw`.
+#   upstream  the original upstream implementation
+#   raw       Akshar inference, whole clip, greedy CTC, nothing else
+#   boundary  raw + word-boundary rules
+#   decoder   whole clip, lexicon-aware decoder + word-boundary rules
+#   live      what the recogniser emits: audio streamed through its segmentation, the decoder and
+#             the boundary rules, segments joined by spaces, before any text stage
+#   grammar   live + the text stage's word-level processing, without the marks it adds
+#   punct     the text exactly as the keyboard commits it: grammar + punctuation
+STAGES = ("upstream", "raw", "boundary", "decoder", "live", "grammar", "punct")
+# `live` is scored for punctuation too: a producer that follows an older contract may put the
+# final text there, and for a recogniser without punctuation the block shows recall 0.
 PUNCT_STAGES = ("punct", "live")
 NOT_MEASURED = "NOT_MEASURED"
 EXAMPLES = 20

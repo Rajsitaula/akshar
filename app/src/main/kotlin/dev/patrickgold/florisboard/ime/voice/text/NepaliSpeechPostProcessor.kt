@@ -49,7 +49,30 @@ class NepaliSpeechPostProcessor(
     private val lexicon: NepaliCoreLexicon,
     private val overlay: UserLexiconOverlay? = null,
     private val boundaryConfig: NepaliSentenceBoundary.Config = NepaliSentenceBoundary.DEFAULT_CONFIG,
+    private val rules: Rules = Rules(),
 ) {
+
+    /**
+     * Which rule families run. The default is what the keyboard ships. The switches exist so that
+     * the voice benchmark (`benchmarks/shrota`) can measure each family on real recogniser output
+     * by turning one off at a time; the keyboard never changes them.
+     */
+    data class Rules(
+        /** Unicode sequence repair ([NepaliOrthography.repairSequence]). */
+        val sequenceRepair: Boolean = true,
+        /** Eyelash-ra and reph ([NepaliOrthography.normalizeEyelashRa]). */
+        val eyelashRa: Boolean = true,
+        /** `हरु` to `हरू` ([NepaliOrthography.normalizePluralSuffix]). */
+        val pluralSuffix: Boolean = true,
+        /** Joining and splitting of words ([NepaliPadayog]). */
+        val joining: Boolean = true,
+        /** Lexicon-backed repair of words that are not words ([NepaliConservativeCorrector]). */
+        val correction: Boolean = true,
+        /** Moving a word boundary next to a word that is not a word. */
+        val boundaryMove: Boolean = true,
+        /** Subject-verb agreement ([NepaliGrammarPostProcessor.agreeSpokenClause]). */
+        val agreement: Boolean = true,
+    )
 
     /** Processes a whole utterance and returns it as one string without punctuation. */
     fun process(rawText: String): String = processSegment(rawText, emptyList()).joinToString(" ")
@@ -63,12 +86,27 @@ class NepaliSpeechPostProcessor(
         val words = ArrayList<String>()
         splitWords(rawText, words)
         if (words.isEmpty()) return words
-        for (i in words.indices) words[i] = NepaliOrthography.normalizeWord(words[i], lexicon, overlay)
+        for (i in words.indices) words[i] = orthography(words[i])
 
-        NepaliPadayog.apply(words, context, lexicon, overlay)
-        if (correctUnknownWords(words, context)) NepaliPadayog.apply(words, context, lexicon, overlay)
-        agree(words, context)
+        if (rules.joining) NepaliPadayog.apply(words, context, lexicon, overlay)
+        if ((rules.correction || rules.boundaryMove) && correctUnknownWords(words, context) && rules.joining) {
+            NepaliPadayog.apply(words, context, lexicon, overlay)
+        }
+        if (rules.agreement) agree(words, context)
         return words
+    }
+
+    /** The context-free spelling conventions of [NepaliOrthography.normalizeWord], family by family. */
+    private fun orthography(word: String): String {
+        if (rules.sequenceRepair && rules.eyelashRa && rules.pluralSuffix) {
+            return NepaliOrthography.normalizeWord(word, lexicon, overlay)
+        }
+        if (word.isEmpty()) return word
+        var w = if (rules.sequenceRepair) NepaliOrthography.repairSequence(word, lexicon, overlay) else word
+        if (!NepaliWordForms.isDevanagariWord(w)) return w
+        if (rules.eyelashRa) w = NepaliOrthography.normalizeEyelashRa(w, lexicon, overlay)
+        if (rules.pluralSuffix) w = NepaliOrthography.normalizePluralSuffix(w, lexicon, overlay)
+        return w
     }
 
     /**
@@ -120,7 +158,11 @@ class NepaliSpeechPostProcessor(
             }
             val previous = if (i > 0) words[i - 1] else context.lastOrNull()
             val next = if (i + 1 < words.size) words[i + 1] else null
-            val fix = NepaliConservativeCorrector.correct(word, previous, next, lexicon, overlay)
+            val fix = if (rules.correction) {
+                NepaliConservativeCorrector.correct(word, previous, next, lexicon, overlay)
+            } else {
+                null
+            }
             if (fix != null) {
                 changed = true
                 when (fix.compound) {
@@ -137,7 +179,7 @@ class NepaliSpeechPostProcessor(
                     }
                     NepaliConservativeCorrector.Compound.NONE -> words[i] = fix.word
                 }
-            } else if (shiftBoundary(words, i)) {
+            } else if (rules.boundaryMove && shiftBoundary(words, i)) {
                 changed = true
             }
             i++

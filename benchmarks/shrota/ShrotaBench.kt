@@ -72,7 +72,12 @@ private const val USAGE = """usage: ShrotaBench --pack <dir> --rules <boundary-r
   --tune-vad                     speech detector grid on quiet and SYNTHETIC noisy audio; dev split only
   --cache <dir>                  reuse offline log-probabilities (timings are then not measured)
   --tune                         grid over decoder weights; allowed on a dev split only
-  --text-stage <class>           grammar and punctuation hook (see ShrotaBenchTextStage)
+  --live-only                    only the shipped live path: no whole-clip decoding, no baseline recognizer
+  --text-stage <class>           run the keyboard's text stage on the live segments; fills the stages
+                                 grammar and punct (shrotabench.ShrotaBenchAksharTextStage is the app's own)
+  --text-options k=v,...         options for the text stage (ShrotaBenchAksharTextStage: off=<rule,...>)
+  --replay-hyp <jsonl>           text stage only, on the live segments stored in an earlier --hyp-out file;
+                                 needs --text-stage and --hyp-out, reads no audio and loads no model
   --upstream-hyp <jsonl>         output of upstream/run_upstream.mjs, copied into stage "upstream"
   --hyp-out <jsonl>              hypothesis file, improved pipeline (akshar.voice.hyp/1)
   --hyp-main-out <jsonl>         hypothesis file, pipeline as on main
@@ -222,6 +227,26 @@ fun main(args: Array<String>) {
     val packPath = options.text("--pack")
     val rulesPath = options.text("--rules")
     val datasetSpec = options.text("--dataset")
+    val lexiconFile = options.text("--lexicon")?.let { File(it) }
+    val coreLexicon: NepaliCoreLexicon? = lexiconFile?.let {
+        AksharDictionaryLoader.loadNepaliBinaryLexicon(
+            bytes = it.readBytes(), base = NepaliCoreLexicon.default(), verifyChecksum = true,
+        )
+    }
+    val textOptions = (options.text("--text-options") ?: "").split(",").filter { it.contains("=") }
+        .associate { it.substringBefore("=") to it.substringAfter("=") }
+    val textStage = options.text("--text-stage")?.let {
+        (Class.forName(it).getDeclaredConstructor().newInstance() as ShrotaBenchTextStage)
+            .also { stage -> stage.configure(coreLexicon, textOptions) }
+    }
+    options.text("--replay-hyp")?.let { replayed ->
+        val out = options.text("--hyp-out")
+        require(textStage != null && out != null) { "--replay-hyp needs --text-stage and --hyp-out" }
+        val postMs = replayTextStage(File(replayed), File(out), textStage)
+        println("replayed the text stage (${textStage.describe()}) on the live segments of $replayed")
+        println("text stage time: ${"%.0f".format(postMs)} ms in total on ${Machine.describe()}")
+        return
+    }
     if (packPath == null || rulesPath == null || datasetSpec == null) {
         System.err.println(USAGE)
         return
@@ -238,16 +263,7 @@ fun main(args: Array<String>) {
     val tokenizer = ShrotaTokenizer.fromJson(File(packDir, "tokenizer.json").readText())
     val cmvnJson = File(packDir, "cmvn.json").readText()
     val rules = ShrotaBoundaryRules.fromJson(File(rulesPath).readText())
-    val lexiconFile = options.text("--lexicon")?.let { File(it) }
-    val coreLexicon: NepaliCoreLexicon? = lexiconFile?.let {
-        AksharDictionaryLoader.loadNepaliBinaryLexicon(
-            bytes = it.readBytes(), base = NepaliCoreLexicon.default(), verifyChecksum = true,
-        )
-    }
     val lexicon: ShrotaLexicon? = coreLexicon?.let { loaded -> ShrotaCoreLexicon { loaded } }
-    val textStage = options.text("--text-stage")?.let {
-        Class.forName(it).getDeclaredConstructor().newInstance() as ShrotaBenchTextStage
-    }
     val upstream = options.text("--upstream-hyp")?.let { UpstreamHypotheses.read(File(it)) }
 
     val rssBeforeLoad = Machine.rssMb(peak = false)
@@ -321,6 +337,12 @@ fun main(args: Array<String>) {
 
     val scenarios = (options.text("--scenarios") ?: "normal").split(",").toSet()
     val runLive = !options.has("--no-live")
+    // --live-only: the shipped live path alone, for the text stage. Nothing else is decoded.
+    val liveOnly = options.has("--live-only")
+    require(!liveOnly || (runLive && scenarios == setOf("normal"))) { "--live-only runs the normal live scenario" }
+    require(textStage == null || (runLive && "normal" in scenarios)) {
+        "--text-stage works on the live segments: do not combine it with --no-live"
+    }
     val micGapSamples = (options.double("--main-mic-gap-ms") ?: loadMs).toInt() * 16
     val mainChunk = 1600 // main's controller read 100 ms chunks
     val newChunk = ShrotaRecognizer.CAPTURE_CHUNK
@@ -328,9 +350,9 @@ fun main(args: Array<String>) {
     // Warm up the JIT and the runtime on a few clips; none of this is reported.
     for (clip in clips.take(3)) {
         val pcm = prepare(clip)
-        pipeline.decoder.decode(offlineLogProbs(clip, pcm, null))
+        if (!liveOnly) pipeline.decoder.decode(offlineLogProbs(clip, pcm, null))
         if (runLive) {
-            pipeline.simulate(pipeline.mainRecognizer(), pcm, mainChunk, 0, record = false)
+            if (!liveOnly) pipeline.simulate(pipeline.mainRecognizer(), pcm, mainChunk, 0, record = false)
             pipeline.simulate(pipeline.newRecognizer(), pcm, newChunk, 0, record = false)
         }
     }
@@ -342,6 +364,8 @@ fun main(args: Array<String>) {
     val upstreamScore = Score("upstream JavaScript reference (its default: greedy + its boundary rules)")
     val liveMain = Score("main live: 12 s segments, greedy (100 ms chunks)")
     val liveNew = Score("new live: word-boundary splits, lexicon decoder (50 ms chunks)")
+    val grammarScore = Score("new live + text stage, words only (stage grammar)")
+    val punctScore = Score("new live + text stage as committed (stage punct; marks are removed for this table)")
     val immediateCold = Score("main live, speech starts at the tap, cold: microphone opens after the model loaded")
     val immediateWarm = Score("main live, speech starts at the tap, model already loaded")
     val immediateNew = Score("new live, speech starts at the tap: microphone opens at once, audio waits for the model")
@@ -374,63 +398,70 @@ fun main(args: Array<String>) {
         val line = HypothesisLine(dataset, clip, seconds)
         val mainLine = HypothesisLine(dataset, clip, seconds)
 
-        val logProbs = offlineLogProbs(clip, pcm, line)
-        featureMsTotal += line.featuresMs
-        inferMsTotal += line.decodeMs
-        val rawText = tokenizer.greedyText(logProbs)
-        val boundaryText = rules.apply(rawText)
-        val started = System.nanoTime()
-        val decoderText = rules.apply(pipeline.decoder.decode(logProbs))
-        val decoderMs = ms(started)
-        decoderMsTotal += decoderMs
-        line.decodeMs += decoderMs
-        mainLine.featuresMs = line.featuresMs
-        mainLine.decodeMs = line.decodeMs - decoderMs
-        raw.add(reference, rawText)
-        boundary.add(reference, boundaryText)
-        line.stages["raw"] = rawText
-        line.stages["boundary"] = boundaryText
-        mainLine.stages["raw"] = rawText
-        mainLine.stages["boundary"] = boundaryText
-        if (lexicon != null) {
-            improved.add(reference, decoderText)
-            line.stages["decoder"] = decoderText
-        }
-        upstream?.get(clip.id)?.let {
-            upstreamScore.add(reference, it)
-            line.stages["upstream"] = it
-            mainLine.stages["upstream"] = it
-        }
-        val committedOffline = if (lexicon != null) decoderText else boundaryText
-        if (textStage != null) {
-            val postStarted = System.nanoTime()
-            val grammar = textStage.grammar(committedOffline)
-            line.stages["grammar"] = grammar
-            line.stages["punct"] = textStage.punctuate(listOf(ShrotaSegment(grammar, 0, false)))
-            line.postMs = ms(postStarted)
-            postMsTotal += line.postMs
+        var rawText = ""
+        var decoderText = ""
+        if (!liveOnly) {
+            val logProbs = offlineLogProbs(clip, pcm, line)
+            featureMsTotal += line.featuresMs
+            inferMsTotal += line.decodeMs
+            rawText = tokenizer.greedyText(logProbs)
+            val boundaryText = rules.apply(rawText)
+            val started = System.nanoTime()
+            decoderText = rules.apply(pipeline.decoder.decode(logProbs))
+            val decoderMs = ms(started)
+            decoderMsTotal += decoderMs
+            line.decodeMs += decoderMs
+            mainLine.featuresMs = line.featuresMs
+            mainLine.decodeMs = line.decodeMs - decoderMs
+            raw.add(reference, rawText)
+            boundary.add(reference, boundaryText)
+            line.stages["raw"] = rawText
+            line.stages["boundary"] = boundaryText
+            mainLine.stages["raw"] = rawText
+            mainLine.stages["boundary"] = boundaryText
+            if (lexicon != null) {
+                improved.add(reference, decoderText)
+                line.stages["decoder"] = decoderText
+            }
+            upstream?.get(clip.id)?.let {
+                upstreamScore.add(reference, it)
+                line.stages["upstream"] = it
+                mainLine.stages["upstream"] = it
+            }
         }
 
         var mainText = ""
         var newText = ""
         if (runLive && "normal" in scenarios) {
-            val main = pipeline.simulate(pipeline.mainRecognizer(), pcm, mainChunk, 0, record = false)
+            if (!liveOnly) {
+                val main = pipeline.simulate(pipeline.mainRecognizer(), pcm, mainChunk, 0, record = false)
+                mainText = main.text
+                liveMain.add(reference, mainText)
+                liveMainMs += main.totalMs
+                liveSegmentsMain += main.segments.size
+                if (pcm.size > 12 * Audio.RATE) forcedMainApprox++
+                mainLine.stages["live"] = mainText
+                mainLine.liveTotalMs = main.totalMs
+            }
             val new = pipeline.simulate(pipeline.newRecognizer(), pcm, newChunk, 0, record = true)
-            mainText = main.text
             newText = new.text
-            liveMain.add(reference, mainText)
             liveNew.add(reference, newText)
-            liveMainMs += main.totalMs
             liveNewMs += new.totalMs
-            liveSegmentsMain += main.segments.size
             liveSegmentsNew += new.segments.size
             forcedNew += new.forcedSplits
-            if (pcm.size > 12 * Audio.RATE) forcedMainApprox++
-            mainLine.stages["live"] = mainText
-            mainLine.liveTotalMs = main.totalMs
             line.liveTotalMs = new.totalMs
-            line.stages["live"] = if (textStage == null) newText else {
-                textStage.punctuate(new.segments.map { it.copy(text = textStage.grammar(it.text)) })
+            // Stage live is what the recognizer emits. The text stage never changes it.
+            line.stages["live"] = newText
+            line.liveSegments = new.segments
+            if (textStage != null) {
+                val postStarted = System.nanoTime()
+                val committed = textStage.commit(new.segments)
+                line.postMs = ms(postStarted)
+                postMsTotal += line.postMs
+                line.stages["grammar"] = committed.words
+                line.stages["punct"] = committed.text
+                grammarScore.add(reference, committed.words)
+                punctScore.add(reference, committed.text)
             }
         }
         if (runLive && "immediate" in scenarios) {
@@ -472,20 +503,23 @@ fun main(args: Array<String>) {
     val offlineRtf = (featureMsTotal + inferMsTotal + decoderMsTotal) / 1000 / audioSec
     val scores = ArrayList<Score>()
     upstream?.let { scores.add(upstreamScore) }
-    scores.add(raw)
-    scores.add(boundary)
-    if (lexicon != null) scores.add(improved)
-    if (runLive && "normal" in scenarios) scores += listOf(liveMain, liveNew)
+    if (!liveOnly) {
+        scores.add(raw)
+        scores.add(boundary)
+        if (lexicon != null) scores.add(improved)
+    }
+    if (runLive && "normal" in scenarios) scores += if (liveOnly) listOf(liveNew) else listOf(liveMain, liveNew)
+    if (textStage != null) scores += listOf(grammarScore, punctScore)
     if (runLive && "immediate" in scenarios) scores += listOf(immediateCold, immediateWarm, immediateNew)
     if (runLive && "pauses" in scenarios) scores += listOf(pausesMain, pausesNew)
 
     println("---")
     println("machine: ${Machine.describe()}")
     println("dataset: ${dataset.name} ${dataset.split} (${dataset.version}), clips=${clips.size}," +
-        " audio=${"%.1f".format(audioSec)} s, reference words=${raw.words}")
+        " audio=${"%.1f".format(audioSec)} s, reference words=${scores.first().words}")
     val noiseLabel = noiseSnr?.let { "SYNTHETIC white noise, SNR $it dB" } ?: "none"
     println("threads=$threads gain=$gainDb dB noise=$noiseLabel" +
-        " lexicon=${lexiconFile?.name ?: "none"} text-stage=${options.text("--text-stage") ?: "none"}")
+        " lexicon=${lexiconFile?.name ?: "none"} text-stage=${textStage?.describe() ?: "none"}")
     println("scoring: corpus level (total errors / total reference words), reference = the dataset's normalized" +
         " column, both sides NFC, punctuation and symbols removed (benchmarks/shrota/README.md)")
     println()
@@ -496,7 +530,9 @@ fun main(args: Array<String>) {
         " resident memory before load ${"%.0f".format(rssBeforeLoad)} MB," +
         " after load ${"%.0f".format(rssAfterLoad)} MB, after close ${"%.0f".format(rssAfterClose)} MB," +
         " peak ${"%.0f".format(peakRss)} MB (whole JVM, not comparable to Android)")
-    if (timed) {
+    if (liveOnly) {
+        println("offline timings: NOT_MEASURED (--live-only)")
+    } else if (timed) {
         println("offline real-time factor: features ${"%.4f".format(featureMsTotal / 1000 / audioSec)}," +
             " inference ${"%.4f".format(inferMsTotal / 1000 / audioSec)}," +
             " lexicon decoder ${"%.5f".format(decoderMsTotal / 1000 / audioSec)}, total ${"%.4f".format(offlineRtf)}")
@@ -504,12 +540,17 @@ fun main(args: Array<String>) {
         println("offline timings: NOT_MEASURED (log-probabilities came from --cache)")
     }
     if (runLive && "normal" in scenarios) {
-        println("live real-time factor incl. previews: main ${"%.4f".format(liveMainMs / 1000 / audioSec)}," +
+        val mainRtf = if (liveOnly) "not run" else "%.4f".format(liveMainMs / 1000 / audioSec)
+        println("live real-time factor incl. previews: main $mainRtf," +
             " new ${"%.4f".format(liveNewMs / 1000 / audioSec)}")
         println("new live preview decode: ${pipeline.previewMs.summary()}")
         println("new live finalize decode: ${pipeline.finalizeMs.summary()}")
         println("segments: main $liveSegmentsMain, new $liveSegmentsNew; forced splits: new $forcedNew," +
             " clips longer than main's 12 s segment: $forcedMainApprox")
+        if (textStage != null) {
+            println("text stage: ${"%.0f".format(postMsTotal)} ms in total," +
+                " ${"%.2f".format(postMsTotal / maxOf(liveSegmentsNew, 1))} ms per segment")
+        }
     }
     if (runLive && "immediate" in scenarios) {
         println("immediate-speech simulation: main on a cold start loses the first ${micGapSamples / 16} ms" +
@@ -544,11 +585,11 @@ fun main(args: Array<String>) {
             put("rss_after_close_mb", rssAfterClose)
             put("cpu_seconds", cpuSec)
             put("wall_seconds", wallSec)
-            if (timed) put("rtf", offlineRtf)
-            if (timed) put("rtf_features", featureMsTotal / 1000 / audioSec)
-            if (timed) put("rtf_inference", inferMsTotal / 1000 / audioSec)
+            if (timed && !liveOnly) put("rtf", offlineRtf)
+            if (timed && !liveOnly) put("rtf_features", featureMsTotal / 1000 / audioSec)
+            if (timed && !liveOnly) put("rtf_inference", inferMsTotal / 1000 / audioSec)
             if (runLive && "normal" in scenarios) {
-                put("rtf_live_main", liveMainMs / 1000 / audioSec)
+                if (!liveOnly) put("rtf_live_main", liveMainMs / 1000 / audioSec)
                 put("rtf_live", liveNewMs / 1000 / audioSec)
                 // Without previews there is nothing to report, and NaN is not valid JSON.
                 if (pipeline.previews) {
@@ -558,7 +599,14 @@ fun main(args: Array<String>) {
                 put("finalize_ms_p50", pipeline.finalizeMs.percentile(0.5))
                 put("finalize_ms_p95", pipeline.finalizeMs.percentile(0.95))
             }
-            if (textStage != null) put("post_ms_total", postMsTotal)
+            if (runLive && "normal" in scenarios) {
+                put("live_segments", liveSegmentsNew)
+                put("live_forced_splits", forcedNew)
+            }
+            if (textStage != null) {
+                put("text_stage", textStage.describe())
+                put("post_ms_total", postMsTotal)
+            }
             put("gain_db", gainDb)
             noiseSnr?.let { put("synthetic_noise_snr_db", it) }
             put("command", System.getenv("SHROTA_BENCH_COMMAND") ?: args.joinToString(" "))

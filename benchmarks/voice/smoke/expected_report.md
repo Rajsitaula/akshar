@@ -1,6 +1,6 @@
 # Voice typing benchmark report
 
-Scorer 1.2.0, normalisation 1.0.0 (fingerprint `d9cc8b224e3b`), bootstrap seed 20261223, 2000 resamples.
+Scorer 1.3.0, normalisation 1.0.0 (fingerprint `d9cc8b224e3b`), bootstrap seed 20261223, 2000 resamples.
 
 | Input file | Utterances | SHA-256 |
 | --- | --- | --- |
@@ -31,9 +31,9 @@ Headline view for this set: `normalized`. Strict is always shown.
 | upstream | 28 | 0 | 59.43% | 35.85% | n/a | n/a | n/a | 24.53% to 47.75% | 19.48% | 13.40% | 7.42% to 21.10% | 32.14% |
 | raw | 28 | 0 | 59.43% | 35.85% | n/a | n/a | n/a | 24.53% to 47.75% | 19.48% | 13.40% | 7.42% to 21.10% | 32.14% |
 | boundary | 28 | 0 | 52.83% | 29.25% | n/a | n/a | n/a | 19.05% to 40.00% | 19.48% | 13.40% | 7.42% to 21.10% | 35.71% |
+| live | 28 | 0 | 24.53% | 19.81% | n/a | n/a | n/a | 12.39% to 28.04% | 12.52% | 11.28% | 5.49% to 19.36% | 42.86% |
 | grammar | 28 | 0 | 46.23% | 19.81% | n/a | n/a | n/a | 12.39% to 28.04% | 17.30% | 11.28% | 5.49% to 19.36% | 42.86% |
 | punct | 28 | 0 | 24.53% | 19.81% | n/a | n/a | n/a | 12.39% to 28.04% | 12.52% | 11.28% | 5.49% to 19.36% | 42.86% |
-| live | 28 | 0 | 24.53% | 19.81% | n/a | n/a | n/a | 12.39% to 28.04% | 12.52% | 11.28% | 5.49% to 19.36% | 42.86% |
 
 CER is computed with all spaces removed.
 
@@ -47,12 +47,12 @@ CER is computed with all spaces removed.
 | raw | normalized | 27 | 7 | 4 | 106 | 37.14% | 27 | 14 | 22 | 470 |
 | boundary | strict | 50 | 2 | 4 | 106 | 60.92% | 33 | 12 | 53 | 503 |
 | boundary | normalized | 25 | 2 | 4 | 106 | 33.27% | 27 | 14 | 22 | 470 |
+| live | strict | 20 | 2 | 4 | 106 | 30.30% | 27 | 15 | 21 | 503 |
+| live | normalized | 15 | 2 | 4 | 106 | 24.64% | 22 | 14 | 17 | 470 |
 | grammar | strict | 43 | 2 | 4 | 106 | 55.27% | 28 | 12 | 47 | 503 |
 | grammar | normalized | 15 | 2 | 4 | 106 | 24.64% | 22 | 14 | 17 | 470 |
 | punct | strict | 20 | 2 | 4 | 106 | 30.30% | 27 | 15 | 21 | 503 |
 | punct | normalized | 15 | 2 | 4 | 106 | 24.64% | 22 | 14 | 17 | 470 |
-| live | strict | 20 | 2 | 4 | 106 | 30.30% | 27 | 15 | 21 | 503 |
-| live | normalized | 15 | 2 | 4 | 106 | 24.64% | 22 | 14 | 17 | 470 |
 
 ## Other views (none of these is the headline)
 
@@ -61,9 +61,9 @@ CER is computed with all spaces removed.
 | upstream | 28.30% | NOT_MEASURED | 37.76% | 2 | 1 |
 | raw | 28.30% | NOT_MEASURED | 37.76% | 2 | 1 |
 | boundary | 20.75% | NOT_MEASURED | 30.61% | 2 | 1 |
+| live | 16.98% | NOT_MEASURED | 20.41% | 2 | 1 |
 | grammar | 16.98% | NOT_MEASURED | 20.41% | 2 | 1 |
 | punct | 16.98% | NOT_MEASURED | 20.41% | 2 | 1 |
-| live | 16.98% | NOT_MEASURED | 20.41% | 2 | 1 |
 
 ## Word boundaries
 
@@ -72,9 +72,9 @@ CER is computed with all spaces removed.
 | upstream | 93.18% | 1 | 2 | 2 | 35.85% | 30.19% | +5.66 |
 | raw | 93.18% | 1 | 2 | 2 | 35.85% | 30.19% | +5.66 |
 | boundary | 97.62% | 1 | 0 | 1 | 29.25% | 27.36% | +1.89 |
+| live | 98.04% | 1 | 0 | 1 | 19.81% | 17.92% | +1.89 |
 | grammar | 98.04% | 1 | 0 | 1 | 19.81% | 17.92% | +1.89 |
 | punct | 98.04% | 1 | 0 | 1 | 19.81% | 17.92% | +1.89 |
-| live | 98.04% | 1 | 0 | 1 | 19.81% | 17.92% | +1.89 |
 
 ## Spelling proxies
 
@@ -85,11 +85,11 @@ These are proxies. Grammatical correctness is NOT_MEASURED (needs human rating).
 | upstream | 23.36% | 100.00% | 70.37% | 14.81% |
 | raw | 23.36% | 100.00% | 70.37% | 14.81% |
 | boundary | 18.63% | 100.00% | 72.00% | 12.00% |
+| live | 10.78% | 100.00% | 66.67% | 6.67% |
 | grammar | 10.78% | 100.00% | 66.67% | 6.67% |
 | punct | 10.78% | 100.00% | 66.67% | 6.67% |
-| live | 10.78% | 100.00% | 66.67% | 6.67% |
 
-| Near-miss category (share of substitutions) | upstream | raw | boundary | grammar | punct | live |
+| Near-miss category (share of substitutions) | upstream | raw | boundary | live | grammar | punct |
 | --- | --- | --- | --- | --- | --- | --- |
 | halant_conjunct_only | 2 (7.41%) | 2 (7.41%) | 2 (8.00%) | 2 (13.33%) | 2 (13.33%) | 2 (13.33%) |
 | hrasva_dirgha_only | 5 (18.52%) | 5 (18.52%) | 5 (20.00%) | 3 (20.00%) | 3 (20.00%) | 3 (20.00%) |
@@ -104,28 +104,28 @@ These are proxies. Grammatical correctness is NOT_MEASURED (needs human rating).
 | upstream | 97.30% | 0 | 2 | 0 | 0 |
 | raw | 97.30% | 0 | 2 | 0 | 0 |
 | boundary | 97.37% | 0 | 2 | 0 | 0 |
+| live | 98.84% | 0 | 1 | 0 | 0 |
 | grammar | 98.84% | 0 | 1 | 0 | 0 |
 | punct | 98.84% | 0 | 1 | 0 | 0 |
-| live | 98.84% | 0 | 1 | 0 | 0 |
 
 ## Punctuation (scored apart from words)
 
-Stage `punct`: 28 utterances with punctuated references, 0 without (0 marks added to those), 1 doubled-punctuation runs.
-
 Stage `live`: 28 utterances with punctuated references, 0 without (0 marks added to those), 1 doubled-punctuation runs.
+
+Stage `punct`: 28 utterances with punctuated references, 0 without (0 marks added to those), 1 doubled-punctuation runs.
 
 | Stage | Mark | In reference | Precision | Recall | F1 |
 | --- | --- | --- | --- | --- | --- |
-| punct | । | 22 | 91.30% | 95.45% | 93.33% |
-| punct | , | 1 | 100.00% | 100.00% | 100.00% |
-| punct | ? | 4 | 100.00% | 100.00% | 100.00% |
-| punct | ! | 2 | 100.00% | 50.00% | 66.67% |
-| punct | all | 29 | 93.10% | 93.10% | 93.10% |
 | live | । | 22 | 91.30% | 95.45% | 93.33% |
 | live | , | 1 | 100.00% | 100.00% | 100.00% |
 | live | ? | 4 | 100.00% | 100.00% | 100.00% |
 | live | ! | 2 | 100.00% | 50.00% | 66.67% |
 | live | all | 29 | 93.10% | 93.10% | 93.10% |
+| punct | । | 22 | 91.30% | 95.45% | 93.33% |
+| punct | , | 1 | 100.00% | 100.00% | 100.00% |
+| punct | ? | 4 | 100.00% | 100.00% | 100.00% |
+| punct | ! | 2 | 100.00% | 50.00% | 66.67% |
+| punct | all | 29 | 93.10% | 93.10% | 93.10% |
 
 ## Capture, repetition, names and code switching
 
@@ -134,11 +134,11 @@ Stage `live`: 28 utterances with punctuated references, 0 without (0 marks added
 | upstream | 78.57% | 2 | 78.57% | 1 | 7.14 / 18.35 | 40.00% of 5 | 25.00% of 4 (Devanagari instead: 3) |
 | raw | 78.57% | 2 | 78.57% | 1 | 7.14 / 18.35 | 40.00% of 5 | 25.00% of 4 (Devanagari instead: 3) |
 | boundary | 78.57% | 2 | 78.57% | 1 | 7.14 / 19.23 | 40.00% of 5 | 25.00% of 4 (Devanagari instead: 3) |
+| live | 85.71% | 2 | 89.29% | 1 | 7.14 / 19.23 | 60.00% of 5 | 25.00% of 4 (Devanagari instead: 3) |
 | grammar | 85.71% | 2 | 89.29% | 1 | 7.14 / 19.23 | 60.00% of 5 | 25.00% of 4 (Devanagari instead: 3) |
 | punct | 85.71% | 2 | 89.29% | 1 | 7.14 / 19.23 | 60.00% of 5 | 25.00% of 4 (Devanagari instead: 3) |
-| live | 85.71% | 2 | 89.29% | 1 | 7.14 / 19.23 | 60.00% of 5 | 25.00% of 4 (Devanagari instead: 3) |
 
-Capture failures in stage `live` (first 10 of each):
+Capture failures in stage `punct` (first 10 of each):
 
 | Position | Utterance | Expected | Got | Outcome |
 | --- | --- | --- | --- | --- |
@@ -160,14 +160,14 @@ Change in WER is in percentage points; negative is better.
 | upstream to raw | normalized | 28 | 0 | 0 | 28 | 0 | 0 | +0.00 | +0.00 to +0.00 |
 | raw to boundary | strict | 28 | 4 | 0 | 24 | 2 | 0 | -6.60 | -11.97 to -1.05 |
 | raw to boundary | normalized | 28 | 4 | 0 | 24 | 2 | 0 | -6.60 | -11.97 to -1.05 |
-| boundary to grammar | strict | 28 | 5 | 1 | 22 | 8 | 1 | -6.60 | -14.02 to +0.00 |
-| boundary to grammar | normalized | 28 | 5 | 1 | 22 | 11 | 1 | -9.43 | -18.85 to -0.93 |
+| boundary to live | strict | 28 | 23 | 0 | 5 | 31 | 1 | -28.30 | -36.19 to -21.24 |
+| boundary to live | normalized | 28 | 5 | 1 | 22 | 11 | 1 | -9.43 | -18.85 to -0.93 |
+| live to grammar | strict | 28 | 0 | 22 | 6 | 0 | 23 | +21.70 | +16.96 to +27.17 |
+| live to grammar | normalized | 28 | 0 | 0 | 28 | 0 | 0 | +0.00 | +0.00 to +0.00 |
 | grammar to punct | strict | 28 | 22 | 0 | 6 | 23 | 0 | -21.70 | -27.17 to -16.96 |
 | grammar to punct | normalized | 28 | 0 | 0 | 28 | 0 | 0 | +0.00 | +0.00 to +0.00 |
-| punct to live | strict | 28 | 0 | 0 | 28 | 0 | 0 | +0.00 | +0.00 to +0.00 |
-| punct to live | normalized | 28 | 0 | 0 | 28 | 0 | 0 | +0.00 | +0.00 to +0.00 |
-| upstream to live | strict | 28 | 23 | 0 | 5 | 33 | 1 | -34.91 | -43.55 to -26.09 |
-| upstream to live | normalized | 28 | 7 | 1 | 20 | 13 | 1 | -16.04 | -27.19 to -5.21 |
+| upstream to punct | strict | 28 | 23 | 0 | 5 | 33 | 1 | -34.91 | -43.55 to -26.09 |
+| upstream to punct | normalized | 28 | 7 | 1 | 20 | 13 | 1 | -16.04 | -27.19 to -5.21 |
 
 Fixes, raw to boundary (normalised, top 10):
 
@@ -176,13 +176,13 @@ Fixes, raw to boundary (normalised, top 10):
 | आमाको | हजुरआमाको | 1 | smoke-fixture/dev/fx-013#13 |
 | भाषाको | मातृभाषाको | 1 | smoke-fixture/dev/fx-009#9 |
 
-Harmful edits, boundary to grammar (normalised, top 10):
+Harmful edits, boundary to live (normalised, top 10):
 
 | correct_before | after | count | example |
 | --- | --- | --- | --- |
 | थिएँ | थियो | 1 | smoke-fixture/dev/fx-025#25 |
 
-Fixes, boundary to grammar (normalised, top 10):
+Fixes, boundary to live (normalised, top 10):
 
 | before | correct_after | count | example |
 | --- | --- | --- | --- |
@@ -197,13 +197,13 @@ Fixes, boundary to grammar (normalised, top 10):
 | सुर्यबिनायक | सूर्यविनायक | 1 | smoke-fixture/dev/fx-016#16 |
 | हुदै | हुँदै | 1 | smoke-fixture/dev/fx-016#16 |
 
-Harmful edits, upstream to live (normalised, top 10):
+Harmful edits, upstream to punct (normalised, top 10):
 
 | correct_before | after | count | example |
 | --- | --- | --- | --- |
 | थिएँ | थियो | 1 | smoke-fixture/dev/fx-025#25 |
 
-Fixes, upstream to live (normalised, top 10):
+Fixes, upstream to punct (normalised, top 10):
 
 | before | correct_after | count | example |
 | --- | --- | --- | --- |
@@ -220,7 +220,7 @@ Fixes, upstream to live (normalised, top 10):
 
 ## Breakdowns (normalised WER)
 
-| Category | n | upstream | raw | boundary | grammar | punct | live |
+| Category | n | upstream | raw | boundary | live | grammar | punct |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | code_switch | 2 | 33.33% | 33.33% | 33.33% | 33.33% | 33.33% | 33.33% |
 | command | 3 | 28.57% | 28.57% | 28.57% | 28.57% | 28.57% | 28.57% |
@@ -235,22 +235,22 @@ Fixes, upstream to live (normalised, top 10):
 | paragraph | 1 | 83.33% | 83.33% | 50.00% | 16.67% | 16.67% | 16.67% |
 | question | 2 | 27.27% | 27.27% | 9.09% | 0.00% | 0.00% | 0.00% |
 
-| Speaker | n | upstream | raw | boundary | grammar | punct | live |
+| Speaker | n | upstream | raw | boundary | live | grammar | punct |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | spk-a | 10 | 33.33% | 33.33% | 30.56% | 25.00% | 25.00% | 25.00% |
 | spk-b | 9 | 29.63% | 29.63% | 29.63% | 22.22% | 22.22% | 22.22% |
 | spk-c | 9 | 41.86% | 41.86% | 27.91% | 13.95% | 13.95% | 13.95% |
 
-| Utterance length | n | upstream | raw | boundary | grammar | punct | live |
+| Utterance length | n | upstream | raw | boundary | live | grammar | punct |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 01-05 words | 23 | 27.03% | 27.03% | 27.03% | 24.32% | 24.32% | 24.32% |
 | 06-10 words | 5 | 56.25% | 56.25% | 34.38% | 9.38% | 9.38% | 9.38% |
 
-| Dataset | n | upstream | raw | boundary | grammar | punct | live |
+| Dataset | n | upstream | raw | boundary | live | grammar | punct |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | smoke-fixture | 28 | 35.85% | 35.85% | 29.25% | 19.81% | 19.81% | 19.81% |
 
-| Split | n | upstream | raw | boundary | grammar | punct | live |
+| Split | n | upstream | raw | boundary | live | grammar | punct |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | dev | 28 | 35.85% | 35.85% | 29.25% | 19.81% | 19.81% | 19.81% |
 

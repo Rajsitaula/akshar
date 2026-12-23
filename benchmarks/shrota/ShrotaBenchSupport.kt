@@ -23,6 +23,7 @@ package shrotabench
 
 import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaSegment
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -34,6 +35,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import org.akshar.linguistics.NepaliCoreLexicon
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -46,22 +48,30 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Optional later text stages. The harness itself stops at what the recognizer commits. To measure
- * grammar correction and punctuation restoration on the same audio, implement this interface
- * (anywhere on the class path, with a public no-argument constructor) and pass its class name with
- * `--text-stage`. The harness then fills the `grammar` and `punct` stages of the hypothesis file
- * and applies both to the `live` stage.
+ * Optional text stage: what the keyboard does to the recognizer's segments before they reach the
+ * editor. The harness itself stops at what the recognizer emits (stage `live`). With
+ * `--text-stage <class>` it hands the live segments of every clip, with their real pauses and
+ * forced-split flags, to an implementation of this interface (a class with a public no-argument
+ * constructor on the class path) and writes the result to the stages `grammar` and `punct`.
+ * [ShrotaBenchAksharTextStage] is the implementation that runs the app's own commit path.
  */
 interface ShrotaBenchTextStage {
-    /** Grammar and orthography correction of the text of one committed segment. */
-    fun grammar(text: String): String = text
+    /** Called once before the first clip. [options] come from `--text-options key=value,...`. */
+    fun configure(lexicon: NepaliCoreLexicon?, options: Map<String, String>) = Unit
 
-    /**
-     * Final text of one dictation, built from its segments in order. The pause before each
-     * segment and whether it was a forced split are what a punctuation stage has to work with.
-     */
-    fun punctuate(segments: List<ShrotaSegment>): String = segments.joinToString(" ") { it.text }
+    /** The text one dictation commits for [segments], in order. */
+    fun commit(segments: List<ShrotaSegment>): ShrotaBenchCommittedText
+
+    /** A description of the configuration, recorded in the run information. */
+    fun describe(): String = javaClass.name
 }
+
+/**
+ * [words] is the committed text without the marks the text stage added (stage `grammar`); [text]
+ * is exactly what was appended to the editor, marks and trailing separator included (stage
+ * `punct`).
+ */
+class ShrotaBenchCommittedText(val words: String, val text: String)
 
 class Clip(
     /** Unique per recording. */
@@ -417,6 +427,9 @@ class HypothesisLine(
     private val audioSec: Double,
 ) {
     val stages = LinkedHashMap<String, String>()
+
+    /** The segments behind stage `live`, written to `meta.live_segments` when the live path ran. */
+    var liveSegments: List<ShrotaSegment>? = null
     var featuresMs = 0.0
     var decodeMs = 0.0
     var postMs = 0.0
@@ -443,6 +456,7 @@ class HypothesisLine(
             if (clip.sentenceId != null) put("sentence_id", clip.sentenceId)
             put("audio_file", clip.file.name)
             putJsonArray("tags") {}
+            liveSegments?.let { segments -> put("live_segments", segmentsToJson(segments)) }
         }
     }
 
@@ -458,3 +472,61 @@ object UpstreamHypotheses {
 }
 
 fun jsonArrayOf(values: List<String>) = buildJsonArray { for (value in values) add(JsonPrimitive(value)) }
+
+/** `meta.live_segments`: recognizer text, the pause before it and whether continuous speech was cut. */
+fun segmentsToJson(segments: List<ShrotaSegment>): JsonArray = buildJsonArray {
+    for (segment in segments) add(buildJsonObject {
+        put("text", segment.text)
+        put("silence_before_ms", segment.silenceBeforeMs)
+        put("forced_split", segment.forcedSplit)
+    })
+}
+
+fun segmentsFromJson(array: JsonArray): List<ShrotaSegment> = array.map { item ->
+    val segment = item.jsonObject
+    ShrotaSegment(
+        segment.getValue("text").jsonPrimitive.content,
+        segment.getValue("silence_before_ms").jsonPrimitive.content.toInt(),
+        segment.getValue("forced_split").jsonPrimitive.content.toBoolean(),
+    )
+}
+
+/**
+ * `--replay-hyp`: runs only the text stage, on the live segments stored in an earlier hypothesis
+ * file. No audio is read and no model is loaded, so rule families can be switched off one at a
+ * time in seconds. Every other stage and field is copied unchanged; `grammar`, `punct` and
+ * `timing.post_ms` are replaced.
+ */
+fun replayTextStage(input: File, output: File, stage: ShrotaBenchTextStage): Double {
+    var postMs = 0.0
+    output.absoluteFile.parentFile.mkdirs()
+    output.bufferedWriter().use { out ->
+        for (line in input.readLines()) {
+            if (line.isBlank()) continue
+            val item = Json.parseToJsonElement(line).jsonObject
+            val stored = item.getValue("meta").jsonObject["live_segments"]
+                ?: error("${input.name}: a line has no meta.live_segments; produce it with --text-stage or --live-only")
+            val started = System.nanoTime()
+            val committed = stage.commit(segmentsFromJson(stored.jsonArray))
+            val ms = (System.nanoTime() - started) / 1e6
+            postMs += ms
+            val replayed = buildJsonObject {
+                for ((key, value) in item) when (key) {
+                    "stages" -> putJsonObject("stages") {
+                        for ((name, text) in value.jsonObject) if (name != "grammar" && name != "punct") put(name, text)
+                        put("grammar", committed.words)
+                        put("punct", committed.text)
+                    }
+                    "timing" -> putJsonObject("timing") {
+                        for ((name, number) in value.jsonObject) if (name != "post_ms") put(name, number)
+                        put("post_ms", (ms * 10).roundToInt() / 10.0)
+                    }
+                    else -> put(key, value)
+                }
+            }
+            out.write(replayed.toString())
+            out.newLine()
+        }
+    }
+    return postMs
+}
