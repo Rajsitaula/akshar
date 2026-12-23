@@ -58,6 +58,16 @@ python3 -B benchmarks/voice/tools/voice_score.py score JOINED.jsonl --json-out r
 The join stops on an unknown id, or when a `ref_raw` already in the file differs from the
 manifest text. The manifest overrides any `variants` or `ref_spoken` in the input.
 
+## Android developer utility
+
+Debug builds of the Offline Voice and Full Editions contain **Akshar Voice Bench**, a screen
+that runs the keyboard's own voice pipeline on a prompt of the recording manifest and exports
+`akshar.voice.hyp/1` files with the stages `raw` and `live`, a run-info file and a CSV. Score
+its `hyp-live.jsonl` with the two commands above. Its on-screen error rates are a convenience;
+the report from `voice_score.py` is the number of record. Its `raw` stage is the text before
+the grammar stage, not the greedy CTC `raw` of the desktop harness. See
+[`docs/development/VOICE_BENCH_UTILITY.md`](../../docs/development/VOICE_BENCH_UTILITY.md).
+
 ## Commands
 
 Run from the repository root.
