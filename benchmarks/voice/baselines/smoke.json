@@ -1,0 +1,333 @@
+{
+  "schema": "akshar.voice.baseline/1",
+  "name": "smoke fixtures",
+  "source": "hand-written fixtures in benchmarks/voice/smoke; not a measurement",
+  "identity": {
+    "normalization_version": "1.0.0",
+    "normalization_fingerprint": "d9cc8b224e3bebe3b07e1f850a1c9b9242b73bbadd249f4ff5034ce155a462e0",
+    "reference_sha256": "24e74b254e94e2952776bcd1099cf0cffea84bdfee76246e4db6a702f7ec67e0",
+    "utterances": 28,
+    "excluded_total": 0,
+    "stage_utterances": {
+      "upstream": 28,
+      "raw": 28,
+      "boundary": 28,
+      "grammar": 28,
+      "punct": 28,
+      "live": 28
+    },
+    "lexicon_sha256": "2d4f6c2f9a194739b34e2d09b2c31c79d31e751b218e4d83e0e7d89d8432a8a8"
+  },
+  "metrics": {
+    "stages.upstream.profiles.strict.wer.wer": {
+      "value": 0.59434,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.upstream.profiles.strict.cer.cer": {
+      "value": 0.194831,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.upstream.profiles.normalized.wer.wer": {
+      "value": 0.358491,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.upstream.profiles.normalized.cer.cer": {
+      "value": 0.134043,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.upstream.word_boundaries.word_boundary_accuracy": {
+      "value": 0.931818,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.upstream.capture.first_word.capture_rate": {
+      "value": 0.785714,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.upstream.capture.last_word.capture_rate": {
+      "value": 0.785714,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.upstream.repetition.per_1000_words": {
+      "value": 18.348624,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.upstream.proper_nouns.recall": {
+      "value": 0.4,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.upstream.code_switching.recall": {
+      "value": 0.25,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.raw.profiles.strict.wer.wer": {
+      "value": 0.59434,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.raw.profiles.strict.cer.cer": {
+      "value": 0.194831,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.raw.profiles.normalized.wer.wer": {
+      "value": 0.358491,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.raw.profiles.normalized.cer.cer": {
+      "value": 0.134043,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.raw.word_boundaries.word_boundary_accuracy": {
+      "value": 0.931818,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.raw.capture.first_word.capture_rate": {
+      "value": 0.785714,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.raw.capture.last_word.capture_rate": {
+      "value": 0.785714,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.raw.repetition.per_1000_words": {
+      "value": 18.348624,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.raw.proper_nouns.recall": {
+      "value": 0.4,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.raw.code_switching.recall": {
+      "value": 0.25,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.boundary.profiles.strict.wer.wer": {
+      "value": 0.528302,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.boundary.profiles.strict.cer.cer": {
+      "value": 0.194831,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.boundary.profiles.normalized.wer.wer": {
+      "value": 0.292453,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.boundary.profiles.normalized.cer.cer": {
+      "value": 0.134043,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.boundary.word_boundaries.word_boundary_accuracy": {
+      "value": 0.97619,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.boundary.capture.first_word.capture_rate": {
+      "value": 0.785714,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.boundary.capture.last_word.capture_rate": {
+      "value": 0.785714,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.boundary.repetition.per_1000_words": {
+      "value": 19.230769,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.boundary.proper_nouns.recall": {
+      "value": 0.4,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.boundary.code_switching.recall": {
+      "value": 0.25,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.grammar.profiles.strict.wer.wer": {
+      "value": 0.462264,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.grammar.profiles.strict.cer.cer": {
+      "value": 0.172962,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.grammar.profiles.normalized.wer.wer": {
+      "value": 0.198113,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.grammar.profiles.normalized.cer.cer": {
+      "value": 0.112766,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.grammar.word_boundaries.word_boundary_accuracy": {
+      "value": 0.980392,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.grammar.capture.first_word.capture_rate": {
+      "value": 0.857143,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.grammar.capture.last_word.capture_rate": {
+      "value": 0.892857,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.grammar.repetition.per_1000_words": {
+      "value": 19.230769,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.grammar.proper_nouns.recall": {
+      "value": 0.6,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.grammar.code_switching.recall": {
+      "value": 0.25,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.punct.profiles.strict.wer.wer": {
+      "value": 0.245283,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.punct.profiles.strict.cer.cer": {
+      "value": 0.125249,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.punct.profiles.normalized.wer.wer": {
+      "value": 0.198113,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.punct.profiles.normalized.cer.cer": {
+      "value": 0.112766,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.punct.word_boundaries.word_boundary_accuracy": {
+      "value": 0.980392,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.punct.capture.first_word.capture_rate": {
+      "value": 0.857143,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.punct.capture.last_word.capture_rate": {
+      "value": 0.892857,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.punct.repetition.per_1000_words": {
+      "value": 19.230769,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.punct.punctuation.all_marks.f1": {
+      "value": 0.931034,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.punct.proper_nouns.recall": {
+      "value": 0.6,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.punct.code_switching.recall": {
+      "value": 0.25,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.live.profiles.strict.wer.wer": {
+      "value": 0.245283,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.live.profiles.strict.cer.cer": {
+      "value": 0.125249,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.live.profiles.normalized.wer.wer": {
+      "value": 0.198113,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.live.profiles.normalized.cer.cer": {
+      "value": 0.112766,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.live.word_boundaries.word_boundary_accuracy": {
+      "value": 0.980392,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.live.capture.first_word.capture_rate": {
+      "value": 0.857143,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.live.capture.last_word.capture_rate": {
+      "value": 0.892857,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.live.repetition.per_1000_words": {
+      "value": 19.230769,
+      "tolerance": 0.0,
+      "direction": "lower"
+    },
+    "stages.live.punctuation.all_marks.f1": {
+      "value": 0.931034,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.live.proper_nouns.recall": {
+      "value": 0.6,
+      "tolerance": 0.0,
+      "direction": "higher"
+    },
+    "stages.live.code_switching.recall": {
+      "value": 0.25,
+      "tolerance": 0.0,
+      "direction": "higher"
+    }
+  }
+}

@@ -1,0 +1,285 @@
+# Voice typing benchmark
+
+Everything about measuring Akshar's Nepali voice typing. The aim is a measurement that can be
+trusted, not a high score. All tools are pure Python 3 (3.9 or newer, standard library only).
+
+## How the pieces fit
+
+| Path | What it is |
+| --- | --- |
+| [`../shrota/`](../shrota/) | Kotlin harness that runs the shipped pipeline and writes hypothesis files |
+| [`DATASET_RESEARCH.md`](DATASET_RESEARCH.md), [`datasets.json`](datasets.json) | Dataset survey and registry (approved or quarantined) |
+| [`manifests/`](manifests/), [`recording/`](recording/) | Prompts for people to read, and the recording protocol |
+| [`tools/check_manifest.py`](tools/check_manifest.py) | Manifest validation |
+| `tools/voice_normalize.py` | Every rule that can change a score |
+| `tools/voice_metrics.py` | Alignment and metric definitions |
+| `tools/voice_score.py`, `tools/voice_report.py` | Scorer, JSON and Markdown reports, comparison table |
+| `tools/voice_regression.py` | Regression check and metric history |
+| `smoke/` | Hand-written fixtures for CI. They are not measurements |
+| `baselines/` | Pinned values for regression detection |
+| `history/` | Append-only metric history |
+
+Audio and datasets stay outside the repository and are never committed.
+
+The scorer reads hypothesis files with schema `akshar.voice.hyp/1`: one JSON object per line with
+`dataset`, `split`, `id`, `ref_raw`, optional `ref_norm`, `speaker`, `category`, `audio_sec`,
+`timing`, `meta`, and `stages` (any of `upstream`, `raw`, `boundary`, `grammar`, `punct`, `live`).
+A stage that was not run is left out. An empty string means the pipeline produced nothing.
+
+## Commands
+
+Run from the repository root.
+
+```bash
+# Unit tests
+python3 -B -m unittest discover -v -s benchmarks/voice/tools -p 'test_*.py'
+
+# Score hypothesis files. --run-info may be repeated. --lexicon enables the spelling proxies.
+python3 -B benchmarks/voice/tools/voice_score.py score HYP.jsonl \
+  --run-info RUN.json \
+  --lexicon app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv \
+  --json-out report.json --markdown-out report.md
+
+# Comparison table across datasets. A missing report prints NO_DATA (n=0).
+python3 -B benchmarks/voice/tools/voice_score.py compare \
+  --fleurs fleurs.json --real-world realworld.json --android android.json
+
+# Regression check, and pinning a new baseline
+python3 -B benchmarks/voice/tools/voice_regression.py check report.json --baseline BASE.json
+python3 -B benchmarks/voice/tools/voice_regression.py pin report.json \
+  --name "FLEURS test" --source "commit, command and machine" --out BASE.json
+
+# Record a deliberate benchmark run in the history
+python3 -B benchmarks/voice/tools/voice_regression.py check report.json --baseline BASE.json \
+  --append-history benchmarks/voice/history/fleurs.jsonl --commit "$(git rev-parse HEAD)"
+
+# The CI smoke check
+python3 -B benchmarks/voice/tools/voice_score.py score benchmarks/voice/smoke/fixtures.hyp.jsonl \
+  --run-info benchmarks/voice/smoke/run_info.json \
+  --lexicon benchmarks/voice/smoke/lexicon.txt --json-out /tmp/voice-smoke.json \
+  --markdown-out /tmp/voice-smoke.md
+python3 -B benchmarks/voice/tools/voice_regression.py check /tmp/voice-smoke.json \
+  --baseline benchmarks/voice/baselines/smoke.json
+```
+
+The word list for `--lexicon` is one word per line, or a TSV with the word in the first column.
+Lines starting with `#` are skipped, so the shipped `akshar_ne_v1.tsv` works as it is. The list
+used is recorded in the report by SHA-256. A larger list gives different spelling numbers, so
+compare only runs with the same list.
+
+`RUN.json` keys that are read: `machine`, `model_sha256`, `dataset_version`, `manifest_version`,
+`cold_load_ms`, `peak_rss_mb`, `cpu_seconds`, `cpu_percent`, `mic_startup_ms`,
+`real_time_factor`. The whole object is copied into the report.
+
+## Normalisation
+
+Two headline profiles are always reported side by side.
+
+- `strict`: Unicode NFC, collapse white space, trim. Punctuation, ZWJ, ZWNJ, digit script, Latin
+  case and spelling variants all count.
+- `normalized`: the rules below up to `lowercase_latin`, plus white space.
+
+`lenient_orthography` adds the `fold_` rules. It is for diagnosis and is never the headline.
+
+| Rule | strict | normalized | lenient | What it does and why |
+| --- | --- | --- | --- | --- |
+| `nfc` | yes | yes | yes | Canonically equivalent text is the same text. This also gives one form for U+0958 to U+095F |
+| `remove_zero_width` | | yes | yes | ZWJ, ZWNJ, ZWSP, word joiner, BOM, soft hyphen. They shape glyphs, not sound. `गर्‍यो` and `गर्यो` become equal |
+| `nukta_form` | | yes | yes | U+0929, U+0931, U+0934 written as base plus nukta. Nukta is never dropped |
+| `unify_digits` | | yes | yes | Devanagari to ASCII digits. Digit script is a keyboard setting |
+| `digit_grouping` | | yes | yes | `1,00,000` becomes `100000`. Decimal points and clock colons are kept, so `3.5` is not `35` |
+| `hyphen_as_space` | | yes | yes | Hyphens and dashes split words. A compound written joined then counts as a boundary error, reported separately |
+| `remove_punctuation` | | yes | yes | See below |
+| `lowercase_latin` | | yes | yes | Capitals are not spoken |
+| `fold_vowel_length` | | | yes | ई/इ, ऊ/उ, ी/ि, ू/ु. Real spelling errors, folded only to measure their share |
+| `fold_sibilants` | | | yes | श, ष, स |
+| `fold_ba_va` | | | yes | ब, व |
+| `fold_nasals` | | | yes | ँ and ं, and homorganic nasal plus virama (सङ्घ, संघ) |
+| `collapse_whitespace` | yes | yes | yes | Spacing amount carries no meaning |
+
+`remove_punctuation` in detail: apostrophes between letters are deleted; a closing bracket or
+quote between a letter or digit and a Devanagari suffix is deleted, so `(FTIR)मार्फत` is one
+word; `.` and `:` between digits are kept; `% ‰ & @ #` are kept because they are read aloud;
+every other punctuation character (including `।`, `॥` and `|`) becomes a space, so that `हो,तर`
+stays two words. Symbols such as `$` and `~` are kept.
+
+Not done on purpose: chandrabindu and anusvara are not unified, hrasva and dirgha are not
+unified, visarga is not dropped, and number words are not converted to digits. These are real
+differences in written Nepali.
+
+Changing any rule requires a new `NORMALIZATION_VERSION` and a new pinned fingerprint in
+`tools/test_voice_normalize.py`, and every baseline must be pinned again in a reviewed commit
+that says why. The regression check refuses to compare reports from different rules.
+
+### Numbers
+
+Digits and number words are not equated (`७` and `सात` differ). The report counts references that
+contain a digit and shows a second WER without them, labelled as such. Number words written out in
+both reference and hypothesis are unaffected.
+
+### Audit against the FLEURS normalised column
+
+Measured on the FLEURS `ne_np` TSV files (reference text only, no model involved):
+
+- Our `normalized` form of the raw transcription equals our `normalized` form of the dataset's
+  normalised column for all 305 dev and 726 test rows.
+- The dataset's column, as shipped, is not free of punctuation. It keeps 55 of 328 `।` in dev and
+  139 of 851 in test, along with some hyphens, commas, quotes and ZWJ. A hypothesis with every word
+  right and no punctuation would score 2.86% WER on dev and 2.06% on test against that column.
+  Any WER computed directly against it is inflated by about that much.
+- The reference text keeps parenthesised English after the Nepali term, which speakers may or may
+  not read. This is a property of the dataset that no rule should hide.
+
+## Metric definitions
+
+`S`, `I`, `D` are substitutions, insertions and deletions. `N` is the number of reference units.
+
+**Alignment.** Levenshtein with unit costs. The table is filled from the start and traced from the
+end; among equal costs the preference is match or substitution, then deletion, then insertion.
+The distance, and so WER, equals `benchmarks/tools/metrics.py` on the same text (tested). The split
+into S, I and D depends on the tie-break.
+
+| Metric | Definition |
+| --- | --- |
+| WER | (S + I + D) / N over all words of all utterances (corpus level). `mean_utterance_wer` is the plain mean of each utterance's WER and is labelled separately. Can exceed 100% |
+| CER | The same over code points, with all spaces removed from both sides, so that word boundaries do not count twice. Matras and virama are separate code points |
+| Sentence exact match | Utterances whose word lists are identical / utterances |
+| Confidence interval | 95% percentile bootstrap, 2000 resamples, fixed seed. Utterances that share a prompt id (FLEURS has several readings of one sentence) are resampled together |
+| Dataset reference view | Strict WER against `ref_norm` instead of `ref_raw` |
+
+**Word boundaries** (normalised profile). A second alignment lets 2 to 4 reference words match one
+identical hypothesis word (a join), or one reference word match several (a split), at no cost.
+
+- `wer_if_boundaries_free`: errors of that alignment / N. The difference from WER is the share due
+  to boundaries alone.
+- Preserved boundaries: places between two neighbouring correct segments (match, join or split).
+  Missed: k - 1 for a join of k words. Spurious: k - 1 for a split into k.
+- Word-boundary accuracy: preserved / (preserved + missed + spurious). A boundary next to a
+  misrecognised word is not judged, and a join that also has a spelling error counts as an ordinary
+  error, not a boundary error.
+- `utterances_differing_only_in_spaces`: texts equal once all spaces are removed, but not equal.
+
+**Unicode.** Words are aligned on a key that ignores NFC, zero-width characters and the order of
+dependent signs (virama excluded). Unicode accuracy is the share of matched words that are also
+identical code point by code point. Differences are labelled NFC only, zero width only or mark
+order. Punctuation is removed first.
+
+**Spelling proxies** (normalised profile). These are not a spelling or grammar score.
+
+- Non-word rate: Devanagari hypothesis words absent from the word list / Devanagari hypothesis
+  words.
+- Each substitution is a non-word error (reference in the list, hypothesis not), a real-word error
+  (both in the list), reference not in the list (a vocabulary limit), or not checkable.
+- Near-miss category, first match wins: zero width only; hrasva/dirgha only; nasal sign only
+  (ँ, ं, homorganic nasal); halant or conjunct only; vowel sign only (`matra_only`); case marker
+  or particle only (`suffix_marker_only`); other.
+
+**Punctuation**, scored apart from words, for stages `punct` and `live` only. Words are aligned in
+the normalised profile and the marks that follow each aligned word are compared, for `।`, `,`,
+`?`, `!` separately (`॥` and `|` count as `।`). Precision = TP / (TP + FP), recall =
+TP / (TP + FN), F1 = 2 TP / (2 TP + FP + FN). Marks on unaligned words count against the score.
+Only utterances whose reference has punctuation are scored; marks added to the others are counted
+separately. Doubled punctuation is a run of two or more marks.
+
+**Capture.** The first (last) reference word is captured if the boundary-free alignment matches it
+exactly, joined or split. Otherwise it is substituted or deleted. A high deletion count points at
+clipped audio at the start or end. Failures are listed in the report.
+
+**Repeated-word hallucination.** Adjacent repeated words or repeated word pairs in the hypothesis
+beyond those in the reference, per 100 utterances and per 1,000 hypothesis words. Real
+reduplication (`बिस्तारै बिस्तारै`) in the reference is not counted.
+
+**Proper nouns.** Recall of `meta.proper_nouns` as a contiguous phrase in the hypothesis; the last
+word may carry a different case marker. **Code switching.** Recall of `meta.latin_tokens`, ignoring
+case. It also counts when a Devanagari word stands at that position (not verified to be the same
+word). Both are `NOT_MEASURED` without metadata.
+
+**Stage contribution.** For each pair of consecutive stages, and from the first stage to the last,
+on utterances that have both: utterances improved, worsened and unchanged; reference words fixed
+and broken; change in WER with a paired bootstrap interval; and the most frequent harmful edits
+(a word that was right and became wrong) and fixes. `punct` to `live` also changes segmentation,
+so it is not a pure text step.
+
+**Breakdowns** by category, speaker (with spread), reference length, dataset and split.
+
+**Timing.** p50 and p95 of `features_ms + decode_ms + post_ms` per utterance, and of
+`live_total_ms`. Real-time factor is total compute time / total audio time. These are compute
+times on the machine named in the run info, not the delay a person feels. A Raspberry Pi or CI
+number is never an Android number. Microphone startup latency exists only for device runs.
+Anything absent is `NOT_MEASURED`.
+
+## Safeguards
+
+- No option drops utterances. The only exclusion is an empty reference, and it is counted.
+- Empty hypotheses count as all deletions. Malformed lines stop the run.
+- Reports carry input SHA-256, the rule list, its version and a behaviour fingerprint.
+- A baseline pins the fingerprint, the SHA-256 of all ids, references and metadata, the utterance
+  count per stage and the word list. Dropping hard utterances or editing references makes the check
+  fail with exit code 2.
+- Strict and normalised scores are always printed together.
+
+## What is automatic and what needs people
+
+Automatic: everything above. Needs people:
+
+- Recording the manifest prompts (see `recording/`).
+- Checking that references match what was actually said.
+- Grammatical correctness, reported as `NOT_MEASURED (needs human rating)`. Procedure:
+  1. Draw a fixed random sample of at least 100 utterances from a held-out set, before looking at
+     any output, and keep the list.
+  2. Two Nepali readers, not the developer of the change under test, rate each final output
+     without seeing the stage or version it came from: 2 grammatical, 1 minor error (matra, nasal
+     sign or marker) that keeps the meaning, 0 ungrammatical or meaning changed. Rate the sentence
+     as written, not against the reference.
+  3. Report the share of each rating per reader and Cohen's kappa, and list disagreements.
+
+## Adding a dataset
+
+1. Register it in `datasets.json` with licence and status. Quarantined data is not scored in
+   published reports.
+2. Keep audio outside the repository. Assign `dev`, `validation` and `test` splits, with no speaker
+   in two of them.
+3. Give `dataset`, `split`, unique `id` (or the prompt id for repeated readings), `ref_raw`, and
+   when known `speaker`, `category`, `meta.proper_nouns`, `meta.latin_tokens`.
+4. Produce hypotheses, score each dataset into its own report, then pin a baseline.
+
+Never tune on a `test` split.
+
+## Reading a regression failure
+
+| Exit code | Meaning | What to do |
+| --- | --- | --- |
+| 1 | A metric is worse than its allowed tolerance | Read the `REGRESSION` lines, then the harmful edits and breakdowns in the report |
+| 2 | Not comparable: rules, references, utterance count or word list differ, or a pinned metric is missing | Find out why. Pin again only if the change is intended, in a reviewed commit |
+
+Tolerance for a real dataset is a quarter of the 95% interval half-width, at least 0.2 points
+(1 per 1,000 words for repetitions). The interval describes how results might differ for other
+speakers; re-running the same audio has far less noise. Fixtures are pinned with zero tolerance.
+
+History is appended only from deliberate benchmark runs, never from routine CI, and only with
+`--append-history`. A run that regressed is recorded too.
+
+## CI
+
+Routine CI downloads nothing and runs no speech model. The step for
+`.github/workflows/android.yml`, next to the existing benchmark step:
+
+```yaml
+      - name: Verify voice benchmark scorer, smoke fixtures & regression check
+        run: |
+          python3 -B -m unittest discover -v -s benchmarks/voice/tools -p 'test_*.py'
+          python3 -B benchmarks/voice/tools/voice_score.py score benchmarks/voice/smoke/fixtures.hyp.jsonl \
+            --run-info benchmarks/voice/smoke/run_info.json \
+            --lexicon benchmarks/voice/smoke/lexicon.txt \
+            --json-out "$RUNNER_TEMP/voice-smoke.json" --markdown-out "$RUNNER_TEMP/voice-smoke.md"
+          python3 -B benchmarks/voice/tools/voice_regression.py check "$RUNNER_TEMP/voice-smoke.json" \
+            --baseline benchmarks/voice/baselines/smoke.json
+```
+
+The manual workflow [`voice-benchmark.yml`](../../.github/workflows/voice-benchmark.yml) scores a
+committed hypothesis file and checks it against a baseline. Producing hypotheses on a runner is a
+placeholder job there until the harness supports it.
+
+After an intended change to scoring or fixtures, regenerate `smoke/expected_report.json` and
+`.md` with the smoke command above (with `--json-out` and `--markdown-out` pointing at them), then
+pin `baselines/smoke.json` with `pin --exact`.

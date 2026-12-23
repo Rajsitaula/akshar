@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Nepali Calendar
 - **Year picker on the Nepali calendar (`BsMonthCalendar`, PR #94):** Tapping the month title in the keyboard date tool or the in-app calendar now opens a scrollable list of Bikram Sambat years (1970 to 2100), so you can jump straight to a distant year while keeping the same month. The list opens near the current year, works with TalkBack (expand, collapse, selected year), and closes when you tap outside it.
 
+### Voice Typing Benchmark Scoring
+- Added `benchmarks/voice/`: a documented scorer for voice typing hypothesis files (strict and normalised WER and CER, word boundaries, punctuation, spelling proxies, stage contribution), a regression check, CI smoke fixtures and a manually triggered workflow. No app code changes.
+
 ---
 
 ### पूर्णविराम in Romanized Nepali

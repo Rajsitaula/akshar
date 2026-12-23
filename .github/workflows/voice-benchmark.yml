@@ -1,0 +1,116 @@
+# Larger voice typing benchmark. Manual only: routine CI runs just the smoke fixtures.
+# It reads the repository and uploads a report. It publishes, releases and pushes nothing.
+# See benchmarks/voice/README.md.
+name: Akshar Voice Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      hypotheses:
+        description: 'Committed hypothesis file (akshar.voice.hyp/1), path from the repository root'
+        required: true
+        default: 'benchmarks/voice/smoke/fixtures.hyp.jsonl'
+        type: string
+      baseline:
+        description: 'Baseline to check against (empty: report only)'
+        required: false
+        default: 'benchmarks/voice/baselines/smoke.json'
+        type: string
+      lexicon:
+        description: 'Word list for the spelling proxies (must match the one the baseline pinned)'
+        required: false
+        default: 'benchmarks/voice/smoke/lexicon.txt'
+        type: string
+      run_info:
+        description: 'Run information JSON (optional)'
+        required: false
+        default: 'benchmarks/voice/smoke/run_info.json'
+        type: string
+  # The owner can enable a weekly run once produce-hypotheses is complete. A scheduled run has no
+  # inputs, so give the defaults in the "Score" step the dataset to use.
+  # schedule:
+  #   - cron: '30 2 * * 1'
+
+concurrency:
+  group: akshar-voice-benchmark-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  produce-hypotheses:
+    name: Produce hypotheses (placeholder)
+    runs-on: ubuntu-latest
+    outputs:
+      produced: ${{ steps.harness.outputs.produced }}
+
+    steps:
+      # To be completed once benchmarks/shrota/ can write hypothesis files on a runner:
+      #   1. Check out, set up JDK 17 and kotlinc.
+      #   2. Download the audio at run time from the dataset's public source (for FLEURS, the
+      #      google/fleurs ne_np files; only datasets with status "approved" in
+      #      benchmarks/voice/datasets.json), verify checksums and keep it with actions/cache.
+      #      Audio is never committed and never uploaded as an artifact.
+      #   3. Run the harness, then upload hypotheses.jsonl and run-info.json as the artifact
+      #      "voice-hypotheses" and set produced=true below.
+      - name: Harness not wired up yet
+        id: harness
+        run: |
+          echo "produced=false" >> "$GITHUB_OUTPUT"
+          echo "No harness on runners yet: scoring the committed hypothesis file." >> "$GITHUB_STEP_SUMMARY"
+
+  score:
+    name: Score and check for regressions
+    needs: produce-hypotheses
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Run scorer unit tests
+        run: python3 -B -m unittest discover -v -s benchmarks/voice/tools -p 'test_*.py'
+
+      - name: Download produced hypotheses
+        if: needs.produce-hypotheses.outputs.produced == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: voice-hypotheses
+          path: build/voice-input
+
+      - name: Score
+        env:
+          PRODUCED: ${{ needs.produce-hypotheses.outputs.produced }}
+          HYPOTHESES: ${{ inputs.hypotheses }}
+          LEXICON: ${{ inputs.lexicon }}
+          RUN_INFO: ${{ inputs.run_info }}
+        run: |
+          mkdir -p build/voice
+          if [ "$PRODUCED" = "true" ]; then
+            HYPOTHESES=build/voice-input/hypotheses.jsonl
+            RUN_INFO=build/voice-input/run-info.json
+          fi
+          args=(score "$HYPOTHESES" --json-out build/voice/report.json --markdown-out build/voice/report.md)
+          if [ -n "$LEXICON" ]; then args+=(--lexicon "$LEXICON"); fi
+          if [ -n "$RUN_INFO" ]; then args+=(--run-info "$RUN_INFO"); fi
+          python3 -B benchmarks/voice/tools/voice_score.py "${args[@]}"
+          cat build/voice/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check for regressions
+        if: inputs.baseline != ''
+        shell: bash
+        env:
+          BASELINE: ${{ inputs.baseline }}
+        run: |
+          python3 -B benchmarks/voice/tools/voice_regression.py check build/voice/report.json \
+            --baseline "$BASELINE" | tee build/voice/changes.md "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload voice benchmark report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: akshar-voice-benchmark-report
+          path: build/voice/
+          retention-days: 30
