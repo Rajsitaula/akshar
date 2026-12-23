@@ -40,36 +40,116 @@ enum class VoiceLanguage(val localeTag: String, val label: String) {
 
 /** Engine behind Nepali voice typing. The user picks it explicitly; Akshar never switches silently. */
 enum class VoiceProvider {
-    /** On-device Shrota ASR model. No network is ever used. Full Edition only. */
+    /** On-device Shrota ASR model. No network is ever used. Offline Voice and Full Editions. */
     SHROTA_OFFLINE,
 
-    /** Android's system speech recognition service, which may use the network. */
+    /** Android's system speech recognition service, which may use the network. Full Edition only. */
     SYSTEM,
+}
+
+/** Why a dictation failed, for the parts of the panel that react to more than the message. */
+enum class VoiceErrorReason {
+    OTHER,
+
+    /** Nothing was said, or nothing could be understood. */
+    NO_SPEECH,
+
+    /** The recognizer needs a network connection or its servers failed. */
+    NETWORK,
+
+    /** The microphone permission is missing. */
+    PERMISSION,
+
+    /**
+     * Android's on-device recognizer has no model for the language. The panel may offer the default
+     * recognizer, under the consent rule, but never moves to it without the user knowing.
+     */
+    ON_DEVICE_LANGUAGE_UNAVAILABLE,
 }
 
 sealed interface VoiceState {
     data object Idle : VoiceState
 
-    /** The on-device model is being verified and loaded. The microphone is not open yet. */
+    /**
+     * The engine is getting ready: the on-device model is loading, or Android's recognizer is
+     * connecting. Nothing is heard yet.
+     */
     data object Preparing : VoiceState
     data object Listening : VoiceState
     data class Partial(val text: String) : VoiceState
 
     /** Recording has stopped and the last words are being recognized. */
     data object Finishing : VoiceState
-    data class Error(val message: String, val isNetworkError: Boolean = false) : VoiceState
+    data class Error(
+        val message: String,
+        val isNetworkError: Boolean = false,
+        val reason: VoiceErrorReason = if (isNetworkError) VoiceErrorReason.NETWORK else VoiceErrorReason.OTHER,
+    ) : VoiceState
 }
 
 /**
- * Main-thread-safe wrapper around Android's [SpeechRecognizer] for in-IME voice typing.
+ * Main-thread-safe wrapper around Android's [SpeechRecognizer] for in-IME voice typing. Full
+ * Edition only: in every other edition [startListening] reports an error and touches nothing.
  *
- * Always call [destroy] when the host panel leaves composition so the microphone is never
- * retained in the background.
+ * Lifecycle guarantees:
+ * - No recognizer exists while idle. One is created by [startListening] and destroyed as soon as
+ *   its dictation ends, fails, or is cancelled, so the microphone is never held in the background.
+ * - A new [startListening] destroys the previous recognizer first, so two can never run at once.
+ * - After [cancel] or [destroy] no result is delivered.
+ * - A recognizer that stops answering is destroyed by a watchdog instead of leaving the panel
+ *   stuck in "connecting" or "processing".
  */
 class VoiceInputController(context: Context) {
     companion object {
+        /** A recognition service that never reports "ready" is given up on after this long. */
+        const val CONNECT_TIMEOUT_MS = 10_000L
+
+        /** After stop, the final result is awaited for this long. */
+        const val FINISH_TIMEOUT_MS = 8_000L
+
+        const val MESSAGE_NOT_IN_EDITION =
+            "यो संस्करणमा Android स्पिच छैन। " +
+                "Android speech is not part of this Akshar edition."
+        const val MESSAGE_PERMISSION =
+            "माइक्रोफोन अनुमति चाहिन्छ। " +
+                "Microphone permission is needed."
+        const val MESSAGE_NO_SERVICE =
+            "यो फोनमा Android स्पिच सेवा भेटिएन। " +
+                "No Android speech service was found on this device."
+        const val MESSAGE_START_FAILED =
+            "Android स्पिच सुरु गर्न सकिएन। " +
+                "Android speech could not be started."
+        const val MESSAGE_NETWORK =
+            "Android स्पिचलाई इन्टरनेट वा अफलाइन भाषा प्याक चाहिन्छ। " +
+                "Android speech needs a connection or an offline language pack."
+        const val MESSAGE_MIC_FAILED =
+            "माइक खोल्न सकिएन। " +
+                "The microphone could not be opened. Another app may be using it."
+        const val MESSAGE_NO_SPEECH =
+            "केही सुनिएन। " +
+                "Nothing was heard."
+        const val MESSAGE_BUSY =
+            "स्पिच सेवा व्यस्त छ। " +
+                "The speech service is busy. Try again in a moment."
+        const val MESSAGE_LANGUAGE_UNAVAILABLE =
+            "यो भाषाको स्पिच प्याक यो फोनमा छैन। " +
+                "This language has no speech pack on this device."
+        const val MESSAGE_TIMEOUT =
+            "स्पिच सेवाले जवाफ दिएन। " +
+                "The speech service did not respond."
+        const val MESSAGE_FAILED =
+            "आवाज चिन्न सकिएन। " +
+                "Voice recognition failed. Please try again."
+
+        /** Whether the device has a default speech recognition service. */
         fun isRecognitionAvailable(context: Context): Boolean =
-            SpeechRecognizer.isRecognitionAvailable(context)
+            runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)
+
+        /** Whether the platform's on-device recognizer exists (API 31+). */
+        fun isOnDeviceRecognitionAvailable(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+            return runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
+        }
     }
 
     private val appContext = context.applicationContext
@@ -78,19 +158,29 @@ class VoiceInputController(context: Context) {
     private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle)
     val state: StateFlow<VoiceState> = _state.asStateFlow()
 
+    private val _level = MutableStateFlow(0f)
+
+    /** Smoothed microphone level in 0..1 while the recognizer is hearing, 0 otherwise. */
+    val level: StateFlow<Float> = _level.asStateFlow()
+
+    private val levelMeter = VoiceLevelMeter()
+
     private var speechRecognizer: SpeechRecognizer? = null
     private var onFinalResultCallback: ((String) -> Unit)? = null
+    private var watchdog: Runnable? = null
+    private var activeMode: SystemRecognizerMode? = null
 
-    fun isRecognitionAvailable(context: Context): Boolean =
-        SpeechRecognizer.isRecognitionAvailable(context)
+    fun isRecognitionAvailable(context: Context): Boolean = Companion.isRecognitionAvailable(context)
 
-    fun startListening(language: VoiceLanguage, onFinalResult: (String) -> Unit) {
+    /**
+     * Starts one dictation. [mode] is chosen by [VoiceEngineSelector], which is also where the
+     * consent rule for [SystemRecognizerMode.DEFAULT_PREFER_OFFLINE] lives; this class never
+     * changes the mode by itself. [onFinalResult] runs on the main thread, at most once.
+     */
+    fun startListening(language: VoiceLanguage, mode: SystemRecognizerMode, onFinalResult: (String) -> Unit) {
         runOnMain {
             if (!BuildConfig.HAS_SYSTEM_VOICE) {
-                _state.value = VoiceState.Error(
-                    message = "System voice recognition is not part of this Akshar edition.",
-                    isNetworkError = false,
-                )
+                fail(VoiceState.Error(MESSAGE_NOT_IN_EDITION))
                 return@runOnMain
             }
 
@@ -99,36 +189,23 @@ class VoiceInputController(context: Context) {
                 Manifest.permission.RECORD_AUDIO,
             ) == PackageManager.PERMISSION_GRANTED
             if (!hasPermission) {
-                _state.value = VoiceState.Error(
-                    message = "Microphone permission is required for voice typing.",
-                    isNetworkError = false,
-                )
-                return@runOnMain
-            }
-
-            if (!isRecognitionAvailable(appContext)) {
-                _state.value = VoiceState.Error(
-                    message = "No speech recognition service is installed on this device.",
-                    isNetworkError = false,
-                )
+                fail(VoiceState.Error(MESSAGE_PERMISSION, reason = VoiceErrorReason.PERMISSION))
                 return@runOnMain
             }
 
             destroyRecognizerInternal()
-            onFinalResultCallback = onFinalResult
 
-            val recognizer = runCatching {
-                SpeechRecognizer.createSpeechRecognizer(appContext)
-            }.getOrElse { error ->
-                _state.value = VoiceState.Error(
-                    message = error.localizedMessage ?: "Failed to initialize speech recognizer.",
-                    isNetworkError = false,
-                )
+            val recognizer = runCatching { createRecognizer(mode) }.getOrNull()
+            if (recognizer == null) {
+                val onDevice = mode == SystemRecognizerMode.ON_DEVICE
+                fail(if (onDevice) onDeviceUnavailable() else VoiceState.Error(MESSAGE_NO_SERVICE))
                 return@runOnMain
             }
 
             speechRecognizer = recognizer
-            recognizer.setRecognitionListener(createRecognitionListener(language))
+            activeMode = mode
+            onFinalResultCallback = onFinalResult
+            recognizer.setRecognitionListener(createRecognitionListener(recognizer, mode))
 
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -137,27 +214,46 @@ class VoiceInputController(context: Context) {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
+                if (mode == SystemRecognizerMode.DEFAULT_PREFER_OFFLINE) {
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                }
             }
 
-            _state.value = VoiceState.Listening
+            levelMeter.reset()
+            _level.value = 0f
+            _state.value = VoiceState.Preparing
+            armWatchdog(CONNECT_TIMEOUT_MS)
             runCatching {
                 recognizer.startListening(intent)
-            }.onFailure { error ->
-                destroyRecognizerInternal()
-                _state.value = VoiceState.Error(
-                    message = error.localizedMessage ?: "Unable to start speech recognition.",
-                    isNetworkError = false,
-                )
+            }.onFailure {
+                fail(VoiceState.Error(MESSAGE_START_FAILED))
             }
         }
     }
 
+    /** Stops hearing and lets the recognizer finish what was said. */
     fun stopListening() {
         runOnMain {
-            runCatching { speechRecognizer?.stopListening() }
+            val recognizer = speechRecognizer ?: return@runOnMain
+            when (_state.value) {
+                VoiceState.Preparing -> {
+                    // Nothing was heard yet, so there is nothing to finish.
+                    runCatching { recognizer.cancel() }
+                    destroyRecognizerInternal()
+                    _state.value = VoiceState.Idle
+                }
+                VoiceState.Listening, is VoiceState.Partial -> {
+                    quietLevel()
+                    _state.value = VoiceState.Finishing
+                    armWatchdog(FINISH_TIMEOUT_MS)
+                    runCatching { recognizer.stopListening() }
+                }
+                else -> Unit
+            }
         }
     }
 
+    /** Stops at once and discards everything that was not delivered yet. */
     fun cancel() {
         runOnMain {
             runCatching { speechRecognizer?.cancel() }
@@ -166,22 +262,74 @@ class VoiceInputController(context: Context) {
         }
     }
 
-    fun destroy() {
+    /** Same as [cancel]. Kept as its own name because the panel calls it when it goes away. */
+    fun destroy() = cancel()
+
+    fun clearError() {
         runOnMain {
-            runCatching { speechRecognizer?.cancel() }
-            destroyRecognizerInternal()
-            _state.value = VoiceState.Idle
+            if (_state.value is VoiceState.Error) {
+                _state.value = VoiceState.Idle
+            }
         }
     }
 
-    fun clearError() {
-        if (_state.value is VoiceState.Error) {
-            _state.value = VoiceState.Idle
+    private fun createRecognizer(mode: SystemRecognizerMode): SpeechRecognizer? = when (mode) {
+        SystemRecognizerMode.ON_DEVICE -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
+        } else {
+            null
         }
+        SystemRecognizerMode.DEFAULT_PREFER_OFFLINE -> if (isRecognitionAvailable(appContext)) {
+            SpeechRecognizer.createSpeechRecognizer(appContext)
+        } else {
+            null
+        }
+    }
+
+    private fun onDeviceUnavailable() = VoiceState.Error(
+        message = MESSAGE_LANGUAGE_UNAVAILABLE,
+        reason = VoiceErrorReason.ON_DEVICE_LANGUAGE_UNAVAILABLE,
+    )
+
+    private fun fail(error: VoiceState.Error) {
+        destroyRecognizerInternal()
+        _state.value = error
+    }
+
+    private fun quietLevel() {
+        levelMeter.reset()
+        _level.value = 0f
+    }
+
+    private fun armWatchdog(timeoutMs: Long) {
+        disarmWatchdog()
+        val recognizer = speechRecognizer ?: return
+        val task = Runnable {
+            if (speechRecognizer === recognizer) {
+                val unusable = VoiceEngineSelector.isOnDeviceRecognizerUnusable(
+                    mode = activeMode,
+                    failedBeforeHearing = _state.value == VoiceState.Preparing,
+                    reason = VoiceErrorReason.OTHER,
+                    retryable = false,
+                )
+                runCatching { recognizer.cancel() }
+                fail(if (unusable) onDeviceUnavailable() else VoiceState.Error(MESSAGE_TIMEOUT))
+            }
+        }
+        watchdog = task
+        mainHandler.postDelayed(task, timeoutMs)
+    }
+
+    private fun disarmWatchdog() {
+        watchdog?.let { mainHandler.removeCallbacks(it) }
+        watchdog = null
     }
 
     private fun destroyRecognizerInternal() {
+        disarmWatchdog()
+        quietLevel()
         onFinalResultCallback = null
+        activeMode = null
         val recognizer = speechRecognizer
         speechRecognizer = null
         if (recognizer != null) {
@@ -189,49 +337,89 @@ class VoiceInputController(context: Context) {
         }
     }
 
-    private fun createRecognitionListener(language: VoiceLanguage): RecognitionListener {
+    /**
+     * Every callback first checks that [recognizer] is still the current one. A recognizer that was
+     * cancelled or replaced can therefore never change the state or deliver text.
+     */
+    private fun createRecognitionListener(
+        recognizer: SpeechRecognizer,
+        mode: SystemRecognizerMode,
+    ): RecognitionListener {
         return object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {
-                _state.value = VoiceState.Listening
-            }
+            private fun isCurrent() = speechRecognizer === recognizer
 
-            override fun onBeginningOfSpeech() {
-                if (_state.value !is VoiceState.Partial) {
+            /** Any sign that the service is hearing counts as ready, not only "ready for speech". */
+            private fun markReady() {
+                if (_state.value == VoiceState.Preparing) {
+                    disarmWatchdog()
                     _state.value = VoiceState.Listening
                 }
             }
 
-            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onReadyForSpeech(params: Bundle?) {
+                if (isCurrent()) markReady()
+            }
+
+            override fun onBeginningOfSpeech() {
+                if (isCurrent()) markReady()
+            }
+
+            override fun onRmsChanged(rmsdB: Float) {
+                if (!isCurrent()) return
+                markReady()
+                val hearing = _state.value == VoiceState.Listening || _state.value is VoiceState.Partial
+                if (hearing) _level.value = levelMeter.update(rmsdB)
+            }
 
             override fun onBufferReceived(buffer: ByteArray?) = Unit
 
-            override fun onEndOfSpeech() = Unit
+            override fun onEndOfSpeech() {
+                if (!isCurrent()) return
+                quietLevel()
+                if (_state.value == VoiceState.Listening || _state.value is VoiceState.Partial) {
+                    _state.value = VoiceState.Finishing
+                    armWatchdog(FINISH_TIMEOUT_MS)
+                }
+            }
 
             override fun onError(error: Int) {
-                val mappedError = mapRecognitionError(error, language)
-                destroyRecognizerInternal()
-                _state.value = mappedError
+                if (!isCurrent()) return
+                val mapped = mapRecognitionError(error, mode)
+                val unusable = VoiceEngineSelector.isOnDeviceRecognizerUnusable(
+                    mode = mode,
+                    failedBeforeHearing = _state.value == VoiceState.Preparing,
+                    reason = mapped.reason,
+                    retryable = isRetryableError(error),
+                )
+                fail(if (unusable) onDeviceUnavailable() else mapped)
             }
 
             override fun onResults(results: Bundle?) {
+                if (!isCurrent()) return
                 val finalText = results
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull { it.isNotBlank() }
                     ?.trim()
                 val callback = onFinalResultCallback
                 destroyRecognizerInternal()
-                _state.value = VoiceState.Idle
                 if (!finalText.isNullOrEmpty()) {
                     callback?.invoke(finalText)
+                }
+                // The callback may have cancelled or restarted this controller.
+                if (speechRecognizer == null && _state.value !is VoiceState.Error) {
+                    _state.value = VoiceState.Idle
                 }
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
+                if (!isCurrent()) return
+                markReady()
                 val partialText = partialResults
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull { it.isNotBlank() }
                     ?.trim()
-                if (!partialText.isNullOrEmpty()) {
+                val hearing = _state.value == VoiceState.Listening || _state.value is VoiceState.Partial
+                if (hearing && !partialText.isNullOrEmpty()) {
                     _state.value = VoiceState.Partial(partialText)
                 }
             }
@@ -240,75 +428,45 @@ class VoiceInputController(context: Context) {
         }
     }
 
-    private fun mapRecognitionError(error: Int, language: VoiceLanguage): VoiceState.Error {
+    private fun mapRecognitionError(error: Int, mode: SystemRecognizerMode): VoiceState.Error {
         return when (error) {
             SpeechRecognizer.ERROR_NETWORK,
             SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-            -> {
-                val msg = if (language == VoiceLanguage.NEPALI) {
-                    "Network required: Nepali (ne-NP) speech recognition requires an internet connection when an offline speech pack is unavailable."
-                } else {
-                    "Network required: speech recognition requires an internet connection when an offline speech pack is unavailable."
-                }
-                VoiceState.Error(message = msg, isNetworkError = true)
+            SpeechRecognizer.ERROR_SERVER,
+            -> VoiceState.Error(MESSAGE_NETWORK, isNetworkError = true)
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                VoiceState.Error(MESSAGE_PERMISSION, reason = VoiceErrorReason.PERMISSION)
+            SpeechRecognizer.ERROR_AUDIO -> VoiceState.Error(MESSAGE_MIC_FAILED)
+            SpeechRecognizer.ERROR_NO_MATCH,
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+            -> VoiceState.Error(MESSAGE_NO_SPEECH, reason = VoiceErrorReason.NO_SPEECH)
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> VoiceState.Error(MESSAGE_BUSY)
+            else -> mapNewerRecognitionError(error, mode)
+        }
+    }
+
+    /** Failures that say nothing about whether the recognizer can serve the language. */
+    private fun isRetryableError(error: Int): Boolean = when (error) {
+        SpeechRecognizer.ERROR_AUDIO,
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+        -> true
+        else -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS
+    }
+
+    /** Error codes that exist from API 31 on. Their values never collide with older codes. */
+    private fun mapNewerRecognitionError(error: Int, mode: SystemRecognizerMode): VoiceState.Error {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return VoiceState.Error(MESSAGE_FAILED)
+        return when (error) {
+            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
+            -> if (mode == SystemRecognizerMode.ON_DEVICE) {
+                onDeviceUnavailable()
+            } else {
+                VoiceState.Error(MESSAGE_NETWORK, isNetworkError = true)
             }
-            SpeechRecognizer.ERROR_SERVER -> VoiceState.Error(
-                message = "Speech recognition service returned a server error. Check your connection and try again.",
-                isNetworkError = true,
-            )
-            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> VoiceState.Error(
-                message = "Microphone permission denied. Please grant RECORD_AUDIO permission to use voice typing.",
-                isNetworkError = false,
-            )
-            SpeechRecognizer.ERROR_AUDIO -> VoiceState.Error(
-                message = "Microphone recording error. Make sure no other app is exclusively using the microphone.",
-                isNetworkError = false,
-            )
-            SpeechRecognizer.ERROR_NO_MATCH -> VoiceState.Error(
-                message = "No speech matched. Tap Speak and try again clearly.",
-                isNetworkError = false,
-            )
-            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> VoiceState.Error(
-                message = "No speech detected. Tap Speak when you are ready.",
-                isNetworkError = false,
-            )
-            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> VoiceState.Error(
-                message = "Speech service is busy. Wait a moment and try again.",
-                isNetworkError = false,
-            )
-            SpeechRecognizer.ERROR_CLIENT -> VoiceState.Error(
-                message = "Voice recognition was interrupted. Tap Speak to try again.",
-                isNetworkError = false,
-            )
-            else -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    when (error) {
-                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
-                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
-                        -> VoiceState.Error(
-                            message = "${language.label} speech pack is unavailable on this device. Connect to the internet or switch language.",
-                            isNetworkError = true,
-                        )
-                        SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> VoiceState.Error(
-                            message = "Disconnected from the speech recognition service. Please try again.",
-                            isNetworkError = true,
-                        )
-                        SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> VoiceState.Error(
-                            message = "Too many speech recognition requests. Please wait a moment.",
-                            isNetworkError = true,
-                        )
-                        else -> VoiceState.Error(
-                            message = "Speech recognition failed (error $error). Please try again.",
-                            isNetworkError = false,
-                        )
-                    }
-                } else {
-                    VoiceState.Error(
-                        message = "Speech recognition failed (error $error). Please try again.",
-                        isNetworkError = false,
-                    )
-                }
-            }
+            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> VoiceState.Error(MESSAGE_NETWORK, isNetworkError = true)
+            SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> VoiceState.Error(MESSAGE_BUSY)
+            else -> VoiceState.Error(MESSAGE_FAILED)
         }
     }
 

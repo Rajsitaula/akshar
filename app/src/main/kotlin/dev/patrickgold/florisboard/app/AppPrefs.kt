@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import dev.patrickgold.florisboard.app.settings.theme.ColorPreferenceSerializer
 import dev.patrickgold.florisboard.app.settings.theme.DisplayKbdAfterDialogs
 import dev.patrickgold.florisboard.app.settings.theme.SnyggLevel
+import dev.patrickgold.florisboard.app.setup.MicrophonePermissionState
 import dev.patrickgold.florisboard.app.setup.NotificationPermissionState
 import dev.patrickgold.florisboard.ime.clipboard.CLIPBOARD_HISTORY_NUM_GRID_COLUMNS_AUTO
 import dev.patrickgold.florisboard.ime.clipboard.ClipboardSyncBehavior
@@ -737,6 +738,24 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         val nepaliProvider = enum(
             key = "voice__nepali_provider",
             default = VoiceProvider.SHROTA_OFFLINE,
+        )
+
+        /**
+         * The user accepted, once, the notice that Android's speech service may send audio to its
+         * provider. Without it no recognizer that is not guaranteed on-device is ever started.
+         */
+        val systemVoiceConsent = boolean(
+            key = "voice__system_voice_consent",
+            default = false,
+        )
+
+        /**
+         * What the user answered on the microphone step of the setup wizard. The system's own
+         * permission state always wins over this; it only keeps a skipped step from asking again.
+         */
+        val setupMicrophoneState = enum(
+            key = "voice__setup_microphone_state",
+            default = MicrophonePermissionState.NOT_SET,
         )
     }
 
