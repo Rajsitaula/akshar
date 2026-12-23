@@ -4,7 +4,7 @@ Scorer 1.3.1, normalisation 1.0.0 (fingerprint `d9cc8b224e3b`), bootstrap seed 2
 
 | Input file | Utterances | SHA-256 |
 | --- | --- | --- |
-| fleurs-dev.jsonl | 305 | `4ea11f95fc22` |
+| fleurs-dev.jsonl | 305 | `a59f94701dda` |
 
 ## What was scored
 
@@ -34,7 +34,7 @@ Headline view for this set: `normalized`. Strict is always shown.
 | decoder | 305 | 0 | 42.43% | 31.35% | n/a | n/a | n/a | 28.54% to 34.19% | 15.15% | 12.57% | 10.54% to 14.77% | 1.97% |
 | live | 305 | 0 | 42.70% | 31.64% | n/a | n/a | n/a | 28.76% to 34.59% | 15.29% | 12.76% | 10.65% to 15.00% | 1.97% |
 | grammar | 305 | 0 | 42.50% | 31.48% | n/a | n/a | n/a | 28.56% to 34.44% | 15.25% | 12.73% | 10.63% to 14.99% | 1.64% |
-| punct | 305 | 0 | 37.85% | 31.48% | n/a | n/a | n/a | 28.56% to 34.44% | 14.38% | 12.73% | 10.63% to 14.99% | 1.64% |
+| punct | 305 | 0 | 37.79% | 31.48% | n/a | n/a | n/a | 28.56% to 34.44% | 14.37% | 12.73% | 10.63% to 14.99% | 1.64% |
 
 CER is computed with all spaces removed.
 
@@ -54,7 +54,7 @@ CER is computed with all spaces removed.
 | live | normalized | 1276 | 180 | 190 | 5203 | 31.24% | 1760 | 817 | 1197 | 29585 |
 | grammar | strict | 1825 | 192 | 183 | 5176 | 42.25% | 2017 | 760 | 1846 | 30305 |
 | grammar | normalized | 1268 | 176 | 194 | 5203 | 31.21% | 1759 | 819 | 1188 | 29585 |
-| punct | strict | 1584 | 192 | 183 | 5176 | 36.93% | 2017 | 770 | 1571 | 30305 |
+| punct | strict | 1581 | 192 | 183 | 5176 | 36.89% | 2013 | 770 | 1571 | 30305 |
 | punct | normalized | 1268 | 176 | 194 | 5203 | 31.21% | 1759 | 819 | 1188 | 29585 |
 
 ## Other views (none of these is the headline)
@@ -67,7 +67,7 @@ CER is computed with all spaces removed.
 | decoder | 29.43% | 34.04% | 29.64% | 38 | 0 |
 | live | 29.71% | 34.31% | 29.73% | 38 | 0 |
 | grammar | 29.58% | 34.14% | 29.62% | 38 | 0 |
-| punct | 29.58% | 37.81% | 29.62% | 38 | 0 |
+| punct | 29.58% | 37.77% | 29.62% | 38 | 0 |
 
 Reference audit: our normalisation of the raw reference differs from our normalisation of the dataset's normalised reference in 0 of 305 utterances.
 
@@ -131,11 +131,11 @@ Stage `punct`: 302 utterances with punctuated references, 3 without (3 marks add
 | live | ? | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
 | live | ! | 3 | NOT_MEASURED | 0.00% | 0.00% |
 | live | all | 537 | NOT_MEASURED | 0.00% | 0.00% |
-| punct | । | 328 | 98.92% | 83.84% | 90.76% |
+| punct | । | 328 | 98.94% | 85.06% | 91.48% |
 | punct | , | 206 | NOT_MEASURED | 0.00% | 0.00% |
-| punct | ? | 0 | 0.00% | NOT_MEASURED | 0.00% |
+| punct | ? | 0 | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
 | punct | ! | 3 | NOT_MEASURED | 0.00% | 0.00% |
-| punct | all | 537 | 97.52% | 51.21% | 67.16% |
+| punct | all | 537 | 98.94% | 51.96% | 68.13% |
 
 ## Capture, repetition, names and code switching
 
@@ -190,9 +190,9 @@ Change in WER is in percentage points; negative is better.
 | decoder to live | normalized | 305 | 5 | 11 | 289 | 6 | 11 | +0.29 | +0.00 to +0.61 |
 | live to grammar | strict | 305 | 16 | 10 | 279 | 17 | 12 | -0.19 | -0.46 to +0.06 |
 | live to grammar | normalized | 305 | 18 | 11 | 276 | 19 | 15 | -0.15 | -0.46 to +0.15 |
-| grammar to punct | strict | 305 | 244 | 3 | 58 | 244 | 3 | -4.66 | -5.13 to -4.20 |
+| grammar to punct | strict | 305 | 247 | 3 | 55 | 247 | 3 | -4.71 | -5.18 to -4.26 |
 | grammar to punct | normalized | 305 | 0 | 0 | 305 | 0 | 0 | +0.00 | +0.00 to +0.00 |
-| upstream to punct | strict | 305 | 232 | 19 | 54 | 417 | 46 | -6.20 | -7.07 to -5.35 |
+| upstream to punct | strict | 305 | 234 | 19 | 52 | 420 | 46 | -6.26 | -7.14 to -5.41 |
 | upstream to punct | normalized | 305 | 102 | 42 | 161 | 193 | 48 | -1.77 | -2.55 to -0.97 |
 
 Harmful edits, upstream to raw (normalised, top 10):

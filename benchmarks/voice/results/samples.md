@@ -4,7 +4,7 @@ Scorer 1.3.1, normalisation 1.0.0 (fingerprint `d9cc8b224e3b`), bootstrap seed 2
 
 | Input file | Utterances | SHA-256 |
 | --- | --- | --- |
-| samples.jsonl | 9 | `311627a5f843` |
+| samples.jsonl | 9 | `bb3409bcb60b` |
 
 ## What was scored
 

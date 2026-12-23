@@ -1,7 +1,9 @@
 # Voice typing benchmark: FLEURS, real-world Nepali and Android
 
-Date: 2026-12-24. Branch `wip/eval`. Pipeline measured: commit `7160f707`. Scorer 1.3.1,
-normalisation 1.0.0.
+Date: 2026-12-24. Branch `wip/eval`. Pipeline measured: recognition, segmentation and the
+word-level text stage at commit `7160f707`; the committed text with its marks (stage `punct`)
+at commit `b2ad3ae9`, by replaying the text stage on the same segments (section 8.1). Scorer
+1.3.1, normalisation 1.0.0.
 
 Every measured number in this report comes from one machine: **Raspberry Pi 5 Model B Rev 1.0,
 Linux aarch64, 4 cores, JVM 17.0.21, ONNX Runtime Java 1.22.0, 2 threads**. It is a desktop JVM
@@ -17,7 +19,7 @@ is the owner's observation. It is not a result of this benchmark, it cannot be s
 
 - **The trustworthy FLEURS number.** On the held-out FLEURS Nepali test split (726 clips of 343
   sentences, 13,349 words) the text the keyboard would commit has a normalized WER of 31.49%
-  (95% interval 29.96 to 33.18), a strict WER of 37.03% and a CER of 11.68%. The raw model alone
+  (95% interval 29.96 to 33.18), a strict WER of 36.99% and a CER of 11.68%. The raw model alone
   has 33.70%. The original upstream implementation has 33.67%.
 - **The scoring is right.** 14,560 alignments were checked against an independent implementation
   with no mismatch, and 48 scored utterances were read by hand with no wrong count. One defect
@@ -30,8 +32,12 @@ is the owner's observation. It is not a result of this benchmark, it cannot be s
 - **What the linguistic stage does.** On test it removes 36 word errors net (31.76% to 31.49%,
   -0.27 points, interval -0.46 to -0.09). On dev it removes 8 (-0.15 points, interval -0.46 to
   +0.15, which includes zero). It is a small help for words and not harmful. Its large visible
-  effect is the closing `।`: strict WER falls by 4.24 points on test. Of its 109 edits on test,
+  effect is the closing `।`: strict WER falls by 4.28 points on test. Of its 109 edits on test,
   59 fixed an error and 5 were plainly harmful (section 7).
+- **Question marks.** Before the last change the stage placed 9 `?` on FLEURS dev and test and
+  all 9 were wrong. A stricter rule now places none. That rule was written after reading those 9
+  cases, so FLEURS holds no unseen evidence for it, and FLEURS has one real question in 1,031
+  clips, so its recall on recognised speech is unknown (section 8.1).
 - **Where the rest of the gain comes from.** The lexicon decoder: -1.84 points on test. The live
   path costs nothing measurable against decoding the whole clip (+0.04 points on test).
 - **Why FLEURS says 31.5% WER and a phone looked like 80 to 97% right.** Three measured facts
@@ -54,8 +60,10 @@ is the owner's observation. It is not a result of this benchmark, it cannot be s
 
 ## 2. Comparative table
 
-All FLEURS numbers: Raspberry Pi 5, desktop JVM, commit `7160f707`, scorer 1.3.1. "Raw model"
-is stage `raw`. "Corrected" is stage `punct`, the text exactly as the keyboard commits it.
+All FLEURS numbers: Raspberry Pi 5, desktop JVM, scorer 1.3.1. Recognition, segments, the
+word-level stages and all timings are from the run at commit `7160f707`. Stage `punct` is the
+text stage replayed on those segments at commit `b2ad3ae9`. "Raw model" is stage `raw`.
+"Corrected" is stage `punct`, the text exactly as the keyboard commits it.
 Intervals are 95% bootstrap intervals over sentences.
 
 | Metric | FLEURS test (held out) | FLEURS dev (tuning split) | Real-world Nepali | Android live testing |
@@ -65,22 +73,24 @@ Intervals are 95% bootstrap intervals over sentences.
 | Raw model WER, normalized | 33.70% (32.17 to 35.26) | 33.21% (30.44 to 36.05) | NO_DATA (0 recordings) | NOT_MEASURED |
 | Raw model WER, strict | 43.12% (41.58 to 44.74) | 43.95% (40.99 to 46.89) | NO_DATA (0 recordings) | NOT_MEASURED |
 | Corrected WER, normalized | 31.49% (29.96 to 33.18) | 31.48% (28.56 to 34.44) | NO_DATA (0 recordings) | NOT_MEASURED |
-| Corrected WER, strict | 37.03% (35.37 to 38.69) | 37.85% (34.64 to 41.00) | NO_DATA (0 recordings) | NOT_MEASURED |
+| Corrected WER, strict | 36.99% (35.35 to 38.65) | 37.79% (34.58 to 40.93) | NO_DATA (0 recordings) | NOT_MEASURED |
 | CER, normalized (raw, corrected) | 12.23%, 11.68% | 13.03%, 12.73% | NO_DATA (0 recordings) | NOT_MEASURED |
-| CER, strict (raw, corrected) | 14.68%, 13.29% | 15.62%, 14.38% | NO_DATA (0 recordings) | NOT_MEASURED |
+| CER, strict (raw, corrected) | 14.68%, 13.28% | 15.62%, 14.37% | NO_DATA (0 recordings) | NOT_MEASURED |
 | Word-boundary accuracy (raw, corrected) | 96.88%, 97.12% | 97.28%, 97.60% | NO_DATA (0 recordings) | NOT_MEASURED |
-| Punctuation, `।` (corrected) | precision 99.2%, recall 77.4%, F1 0.870 (659 right, 5 wrong, 192 missed of 851) | precision 98.9%, recall 83.8%, F1 0.908 (275 right, 3 wrong, 53 missed of 328) | NO_DATA (0 recordings) | NOT_MEASURED |
+| Punctuation, `।` (corrected) | precision 99.3%, recall 78.0%, F1 0.874 (664 right, 5 wrong, 187 missed of 851) | precision 98.9%, recall 85.1%, F1 0.915 (279 right, 3 wrong, 49 missed of 328) | NO_DATA (0 recordings) | NOT_MEASURED |
 | Punctuation, `,` (corrected) | 0 placed, 443 in the reference | 0 placed, 206 in the reference | NO_DATA (0 recordings) | NOT_MEASURED |
-| Punctuation, `?` (corrected) | 5 placed, all wrong; 1 in the reference, missed | 4 placed, all wrong; 0 in the reference | NO_DATA (0 recordings) | NOT_MEASURED |
+| Punctuation, `?` (corrected) | 0 placed; 1 in the reference, missed (before the rule of section 8.1: 5 placed, all wrong) | 0 placed; 0 in the reference (before: 4 placed, all wrong) | NO_DATA (0 recordings) | NOT_MEASURED |
 | Punctuation, `!` (corrected) | 0 placed, 2 in the reference | 0 placed, 3 in the reference | NO_DATA (0 recordings) | NOT_MEASURED |
-| Punctuation, all marks (corrected) | precision 98.5%, recall 50.8%, F1 0.670 | precision 97.5%, recall 51.2%, F1 0.672 | NO_DATA (0 recordings) | NOT_MEASURED |
+| Punctuation, all marks (corrected) | precision 99.3%, recall 51.2%, F1 0.675 | precision 98.9%, recall 52.0%, F1 0.681 | NO_DATA (0 recordings) | NOT_MEASURED |
 | Inference latency, Raspberry Pi 5 desktop JVM (not a phone number) | Compute per clip p50 424 ms, p95 917 ms (clips average 11.3 s). Real-time factor 0.041. End of segment to text p50 368 ms, p95 847 ms. Model load 1.05 s. Text stage 3.2 ms per segment | Compute per clip p50 412 ms, p95 815 ms (clips average 10.7 s). Real-time factor 0.042. End of segment to text p50 353 ms, p95 791 ms. Model load 1.02 s. Text stage 3.2 ms per segment | NO_DATA (0 recordings) | NOT_MEASURED |
 | Microphone startup latency | NOT_MEASURED (files, no microphone) | NOT_MEASURED | NO_DATA | NOT_MEASURED |
 | Grammatical correctness | NOT_MEASURED (needs human rating) | NOT_MEASURED | NO_DATA | NOT_MEASURED |
 
 FLEURS is in the model's training data. The splits are not named. Every FLEURS figure is
 therefore optimistic for speech the model has not seen. "Held out" in the table means
-held out from our own tuning only.
+held out from our own tuning only. One row is not held out even in that sense: the question
+rule was written after its failures on test had been read, so the `?` row is a fit to known
+cases on both splits (section 8.1).
 
 The nine upstream sample clips (66 words, references without marks) were also run through every
 stage: `raw` 28.79%, `live` 22.73%, `punct` 27.27% normalized WER (19, 15 and 18 word errors).
@@ -126,7 +136,7 @@ effect was measured, and where.
 | Word-boundary correction | `ShrotaBoundaryRules` with `boundary-rules.v1.json` | Same code and file | Same | `raw` to `boundary`: -0.13 points on test |
 | Nepali Unicode normalization | Sequence repair inside `NepaliSpeechPostProcessor` | The same class | Same | Part of `live` to `grammar` (1 edit on test) |
 | व्याकरण and contextual correction | `NepaliSpeechPostProcessor` with the user's personal dictionary overlay | The same class, overlay empty | Same rules. A phone that has learned words can leave more words alone | `live` to `grammar`: -0.27 points on test. Effect of a personal dictionary: NOT_MEASURED |
-| Final post-processing | `VoiceDictationWriter` and `VoiceCommitComposer`, text before the cursor is read, the editor can refuse a commit | The same two classes, empty text field, nothing refused | Same code. Differs when dictation continues existing text | `grammar` to `punct`: -4.24 points strict on test |
+| Final post-processing | `VoiceDictationWriter` and `VoiceCommitComposer`, text before the cursor is read, the editor can refuse a commit | The same two classes, empty text field, nothing refused | Same code. Differs when dictation continues existing text | `grammar` to `punct`: -4.28 points strict on test |
 
 Three more differences are not on the owner's list:
 
@@ -245,7 +255,7 @@ Normalized unless marked. S, D, I are substituted, deleted and inserted words. "
 | `decoder` | 31.73 | 30.19 to 33.36 | 3312 / 452 / 471 | 11.78 | 41.49 | 14.22 | 97.06 | 67.08 | 89.12 |
 | `live` | 31.76 | 30.22 to 33.42 | 3313 / 449 / 478 | 11.73 | 41.51 | 14.17 | 97.03 | 67.08 | 88.98 |
 | `grammar` | 31.49 | 29.96 to 33.18 | 3275 / 456 / 473 | 11.68 | 41.26 | 14.13 | 97.12 | 67.22 | 88.98 |
-| `punct` | 31.49 | 29.96 to 33.18 | 3275 / 456 / 473 | 11.68 | 37.03 | 13.29 | 97.12 | 67.22 | 88.98 |
+| `punct` | 31.49 | 29.96 to 33.18 | 3275 / 456 / 473 | 11.68 | 36.99 | 13.28 | 97.12 | 67.22 | 88.98 |
 
 | Step | Profile | Clips improved / worsened / unchanged | Word errors, net | WER change, points | 95% interval |
 | --- | --- | --- | --- | --- | --- |
@@ -256,9 +266,9 @@ Normalized unless marked. S, D, I are substituted, deleted and inserted words. "
 | `live` to `grammar` | normalized | 50 / 15 / 661 | -36 | -0.27 | -0.46 to -0.09 |
 | `live` to `grammar` | strict | 47 / 15 / 664 | -33 | -0.25 | -0.42 to -0.08 |
 | `grammar` to `punct` | normalized | 0 / 0 / 726 | +0 | +0.00 | zero by construction |
-| `grammar` to `punct` | strict | 568 / 4 / 154 | -564 | -4.24 | -4.54 to -3.95 |
+| `grammar` to `punct` | strict | 573 / 4 / 149 | -569 | -4.28 | -4.57 to -3.99 |
 | `upstream` to `punct` | normalized | 281 / 103 / 342 | -290 | -2.17 | -2.70 to -1.67 |
-| `upstream` to `punct` | strict | 554 / 50 / 122 | -806 | -6.06 | -6.60 to -5.52 |
+| `upstream` to `punct` | strict | 557 / 50 / 119 | -811 | -6.09 | -6.63 to -5.56 |
 
 ### 6.2 FLEURS dev (305 clips, 146 sentences, 5,203 words normalized, 5,176 strict)
 
@@ -270,7 +280,7 @@ Normalized unless marked. S, D, I are substituted, deleted and inserted words. "
 | `decoder` | 31.35 | 28.54 to 34.19 | 1273 / 188 / 170 | 12.57 | 42.43 | 15.15 | 97.70 | 74.75 | 91.48 |
 | `live` | 31.64 | 28.76 to 34.59 | 1276 / 190 / 180 | 12.76 | 42.70 | 15.29 | 97.66 | 74.75 | 91.15 |
 | `grammar` | 31.48 | 28.56 to 34.44 | 1268 / 194 / 176 | 12.73 | 42.50 | 15.25 | 97.60 | 74.43 | 91.48 |
-| `punct` | 31.48 | 28.56 to 34.44 | 1268 / 194 / 176 | 12.73 | 37.85 | 14.38 | 97.60 | 74.43 | 91.48 |
+| `punct` | 31.48 | 28.56 to 34.44 | 1268 / 194 / 176 | 12.73 | 37.79 | 14.37 | 97.60 | 74.43 | 91.48 |
 
 | Step | Profile | Clips improved / worsened / unchanged | Word errors, net | WER change, points | 95% interval |
 | --- | --- | --- | --- | --- | --- |
@@ -281,9 +291,9 @@ Normalized unless marked. S, D, I are substituted, deleted and inserted words. "
 | `live` to `grammar` | normalized | 18 / 11 / 276 | -8 | -0.15 | -0.46 to +0.15 |
 | `live` to `grammar` | strict | 16 / 10 / 279 | -10 | -0.19 | -0.46 to +0.06 |
 | `grammar` to `punct` | normalized | 0 / 0 / 305 | +0 | +0.00 | zero by construction |
-| `grammar` to `punct` | strict | 244 / 3 / 58 | -241 | -4.66 | -5.13 to -4.20 |
+| `grammar` to `punct` | strict | 247 / 3 / 55 | -244 | -4.71 | -5.18 to -4.26 |
 | `upstream` to `punct` | normalized | 102 / 42 / 161 | -92 | -1.77 | -2.55 to -0.97 |
-| `upstream` to `punct` | strict | 232 / 19 / 54 | -321 | -6.20 | -7.07 to -5.35 |
+| `upstream` to `punct` | strict | 234 / 19 / 52 | -324 | -6.26 | -7.14 to -5.41 |
 
 ### 6.3 Other metrics at the final stage (`punct`)
 
@@ -301,7 +311,7 @@ Normalized unless marked. S, D, I are substituted, deleted and inserted words. "
 | Reference words in that list | 83.68% | 82.67% |
 | WER with the `lenient_orthography` folds (diagnosis only) | 29.52% | 29.58% |
 | WER without the references that hold a digit (labelled view) | 30.61% (588 clips) | 29.62% (267 clips) |
-| Strict WER against the dataset's "normalized" column | 36.74% | 37.81% |
+| Strict WER against the dataset's "normalized" column | 36.74% | 37.77% |
 | Proper nouns, code switching | NOT_MEASURED (FLEURS has no such labels) | NOT_MEASURED |
 
 Reading the tables:
@@ -435,43 +445,101 @@ Whoever implements these needs fresh held-out data. FLEURS test has now been rea
 ## 8. Punctuation
 
 Scored apart from words, on the raw punctuated references, for stage `punct`. The tokenizer
-cannot write any mark, so `live` has none and every mark comes from the text stage.
+cannot write any mark, so `live` has none and every mark comes from the text stage. The table
+is for the final code (commit `b2ad3ae9`). Section 8.1 shows what changed against the first
+measurement at `7160f707`.
 
 | Mark | Test: right / wrong / missed | Precision | Recall | F1 | Dev: right / wrong / missed | Precision | Recall | F1 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `।` | 659 / 5 / 192 | 0.992 | 0.774 | 0.870 | 275 / 3 / 53 | 0.989 | 0.838 | 0.908 |
+| `।` | 664 / 5 / 187 | 0.993 | 0.780 | 0.874 | 279 / 3 / 49 | 0.989 | 0.851 | 0.915 |
 | `,` | 0 / 0 / 443 | none placed | 0.000 | 0.000 | 0 / 0 / 206 | none placed | 0.000 | 0.000 |
-| `?` | 0 / 5 / 1 | 0.000 | 0.000 | 0.000 | 0 / 4 / 0 | 0.000 | none in the reference | 0.000 |
+| `?` | 0 / 0 / 1 | none placed | 0.000 | 0.000 | 0 / 0 / 0 | none placed | none in the reference | not defined |
 | `!` | 0 / 0 / 2 | none placed | 0.000 | 0.000 | 0 / 0 / 3 | none placed | 0.000 | 0.000 |
-| All | 659 / 10 / 638 | 0.985 | 0.508 | 0.670 | 275 / 7 / 262 | 0.975 | 0.512 | 0.672 |
+| All | 664 / 5 / 633 | 0.993 | 0.512 | 0.675 | 279 / 3 / 258 | 0.989 | 0.520 | 0.681 |
 
 - **Doubled marks:** 0 on test, 0 on dev.
 - **A pause inside a sentence that produced a wrong `।`:** 0 of 8 on test, 0 of 5 on dev. Those
   13 are all the pauses of 700 ms or more inside a clip that the recogniser found. All 13 fell
   inside a sentence, and the stage placed no mark at any of them. The 31 forced splits of long
   segments (23 on test, 8 on dev) are not pauses, and no mark was placed at any of them either.
-- **The closing `।`.** 720 of the 726 test references end in `।`. The stage closed 660 of them
-  with `।` (91.7%), closed 5 with a wrong `?`, and left 55 open. It leaves a clip open when it
-  does not take the last word for a finite verb: endings such as `गरे`, `रहे`, `लिए`, `भनिन्छ`,
-  `सकिन्छ`, or a noun where the recogniser lost the verb. On dev: 275 of 299 (92.0%).
+- **The closing `।`.** 720 of the 726 test references end in `।`. The stage closed 665 of them
+  with `।` (92.4%) and left 55 open. It leaves a clip open when it does not take the last word
+  for a finite verb: endings such as `गरे`, `रहे`, `लिए`, `भनिन्छ`, `सकिन्छ`, or a noun where the
+  recogniser lost the verb. On dev: 279 of 299 (93.3%), 20 left open.
 - **Sentence ends inside a clip.** 131 of the 851 reference `।` on test sit inside a clip. None
   was restored, because the readers did not pause there and the stage never places a mark
-  without a pause. This is the larger part of the 192 missed.
-- **`?` is wrong every time on this data.** 9 placed on dev and test together, 9 wrong. Each is
-  a long statement that holds a question word, either in an embedded clause (`के हो भने निर्धारण
-  गर्न`, `कि के यदि`) or produced by a misrecognition (`कहिलेका`, `कतिले`). The stage already
-  excludes some embedded questions. On long formal sentences that is not enough. FLEURS has one
-  real question on test and none on dev, so it cannot say what a stricter rule would cost in
-  recall. This is a finding, not a fix.
+  without a pause. This is the larger part of the 187 missed.
+- **`?`: none placed, and the one real question is missed.** The only question on FLEURS test is
+  a tag question with no question word (`... महसुस गर्दैन, गर्छ त?`). The stage closes it with
+  `।`, before and after the change of section 8.1. Dev has no question.
+
+### 8.1 The question rule, before and after
+
+The first measurement (commit `7160f707`) found that every `?` the stage placed on FLEURS was
+wrong: 9 placed on dev and test together, 9 wrong. Each was a long statement that holds a
+question word, either in an embedded clause (`के हो भने निर्धारण गर्न`, `कि के यदि`) or produced by
+a misrecognition (`कहिलेका`, `कतिले`).
+
+Because of that finding the text stage was changed (commit `6ab4953d`,
+`NepaliSentenceBoundary.asksInFinalClause`). An interrogative word now counts as a question
+signal only when all of this holds: it is the first or second word of the sentence or stands
+within the last seven words; no finite verb closes its clause before the final verb; and it
+does not follow the complementizer `कि`.
+
+The text stage was then replayed on the stored recogniser segments at the merged commit
+`b2ad3ae9` (`benchmarks/shrota/run.sh --replay-hyp`). The stages `upstream`, `raw`, `boundary`,
+`decoder`, `live` and `grammar` are byte-identical to the first measurement on all 1,040 clips
+(726 test, 305 dev, 9 samples). Stage `punct` differs in 9 clips: the 9 that had the wrong `?`.
+Each of them now ends in `।`, which is the mark its reference has.
+
+| | Test before | Test after | Dev before | Dev after |
+| --- | --- | --- | --- | --- |
+| `?` placed | 5 | 0 | 4 | 0 |
+| `?` correct | 0 | 0 | 0 | 0 |
+| `?` wrong | 5 | 0 | 4 | 0 |
+| `?` in the reference, missed | 1 of 1 | 1 of 1 | 0 of 0 | 0 of 0 |
+| `।`: right / wrong / missed | 659 / 5 / 192 | 664 / 5 / 187 | 275 / 3 / 53 | 279 / 3 / 49 |
+| `।`: precision, recall, F1 | 0.992, 0.774, 0.870 | 0.993, 0.780, 0.874 | 0.989, 0.838, 0.908 | 0.989, 0.851, 0.915 |
+| All marks: precision, recall, F1 | 0.985, 0.508, 0.670 | 0.993, 0.512, 0.675 | 0.975, 0.512, 0.672 | 0.989, 0.520, 0.681 |
+| Strict WER at `punct` | 37.03% (4,927 errors) | 36.99% (4,922 errors) | 37.85% (1,959 errors) | 37.79% (1,956 errors) |
+| Strict CER at `punct` | 13.29% | 13.28% | 14.38% | 14.37% |
+| Normalized WER and CER at `punct` | 31.49%, 11.68% | unchanged | 31.48%, 12.73% | unchanged |
+
+Strict WER falls by 5 word errors on test and by 3 on dev. On dev the fourth clip keeps its
+strict error on the last word for another reason (`गर्दै छन्।` against `गर्दैछन्।`).
+
+How far this result can be trusted:
+
+- **It is not held-out evidence.** The rule was designed after reading the 9 failures from
+  both FLEURS splits. That it removes exactly those 9 shows that the rule does what it was
+  written to do. It does not show how the rule behaves on sentences nobody looked at. FLEURS
+  has no unseen data left for this rule.
+- **Recall is unknown.** Real questions are almost absent from FLEURS: 1 in 1,031 clips, and
+  that one has no question word. So FLEURS cannot say how many real spoken questions the
+  stricter rule now closes with `।`. A real question whose question word sits in the middle of
+  a long sentence is exactly what the rule gives up.
+- **What exists instead:** on the text stage's own corpus of 216 written sentences
+  (`VoiceTextEvaluationTest`, correct text, not recogniser output) question precision and
+  recall are the same before and after the change: 0.969 and 0.795 (31 right, 1 wrong, 8
+  missed). This was run again at `b2ad3ae9` for this report. On the 489 clean FLEURS reference
+  sentences of the same test the two wrong `?` are gone (0 placed, 1 missed) and `।` moved from
+  508 right and 53 missed to 510 and 51.
+- **What would settle it:** the 44 question prompts of the recording manifest, read by people
+  and scored. Until then question recall on dictated speech is NOT_MEASURED.
+
+One of the nine sample clips still ends in `?` (`महाभारतमा लेखिएको छ कि?`). It comes from another
+signal, a final `कि` at the end of dictation, which this change does not touch. The clip is cut
+off in the middle of a sentence and its reference has no punctuation, so it is not scored.
 
 What FLEURS can show: whether a statement that ends in a finite verb is closed, that marks are
 not doubled, and that a pause inside a sentence does not get a mark (on 13 pauses only).
 
 What FLEURS cannot show: commas (the stage places a comma only at a pause, and these readers
-make almost none), `?` and `!` recall (1 and 2 cases on test), sentence ends found by pauses in
-continuous dictation, and anything about dictation that continues existing text. Each clip is
-one read sentence in one breath. Real dictation is many segments with pauses. The manifest has
-44 question prompts, 32 exclamations and 40 paragraphs for exactly this. They need recordings.
+make almost none), `?` and `!` recall (1 and 2 cases on test), `?` precision on unseen text
+(section 8.1), sentence ends found by pauses in continuous dictation, and anything about
+dictation that continues existing text. Each clip is one read sentence in one breath. Real
+dictation is many segments with pauses. The manifest has 44 question prompts, 32 exclamations
+and 40 paragraphs for exactly this. They need recordings.
 
 ## 9. Why FLEURS and the phone disagree
 
@@ -519,7 +587,7 @@ real mistake.
 | All classes together (a floor for diagnosis, never a result) | 1,679 | 39.9% | 18.92% | 617 (dev floor 19.62%) |
 
 Punctuation remnants are not a class here: the normalized profile already removes punctuation.
-Their size shows in the strict profile instead, together with digit script and joiners: 37.03%
+Their size shows in the strict profile instead, together with digit script and joiners: 36.99%
 strict against 31.49% normalized at `punct`, and 41.51% against 31.76% at `live`, where no mark
 exists.
 
@@ -695,6 +763,7 @@ oracle beyond the whole-clip `decoder` stage.
 | Text stage rules (text work) | The author's own corpus and the grammar reference | According to `VOICE_TEXT_PROCESSING.md`, the reference text of FLEURS dev and test was used read-only, as clean text, to count harmful edits. So the test sentences were seen as text before this benchmark, not as recogniser output |
 | `firstPersonOwnClause` | FLEURS dev (1 clip), frozen before test text-stage numbers were read | Measured once: 0 clips change |
 | "Ranked targets only" for the corrector | FLEURS dev, rejected | Never run |
+| Question rule `asksInFinalClause` (commit `6ab4953d`) | Written after reading the 9 wrong `?` of FLEURS dev (4) and test (5) in the first measurement | Not held out. Test was seen before the rule existed, so the 0 wrong `?` after the change is a fit to known cases, not a test result (section 8.1) |
 | Scorer rules | Fixed at normalisation 1.0.0 before these runs | The interval fix in 1.3.1 changes no score |
 | Edit judgements in section 7.2 | Read on test after the freeze | No code change followed. The proposals in 7.5 are therefore not held out any more |
 
@@ -706,9 +775,10 @@ No clip was dropped from any split, anywhere.
   with `voice_regression.py pin`. A baseline holds the identity of the scored set (references,
   rules, clip count per stage, word list) and 58 metrics with tolerances. The tolerance is a
   quarter of the half-width of the 95% interval, at least 0.2 points.
-- **History:** one line per dataset in `benchmarks/voice/history/fleurs-dev.jsonl` and
-  `fleurs-test.jsonl`, appended with the explicit flag, with the commit, the model SHA-256 and
-  the machine.
+- **History:** `benchmarks/voice/history/fleurs-dev.jsonl` and `fleurs-test.jsonl`, appended
+  with the explicit flag, with the commit, the model SHA-256 and the machine. Each file has two
+  lines: the first measurement at `7160f707` and the final code at `b2ad3ae9`. Between them only
+  the strict figures of `punct` differ. The baselines are pinned to the second.
 - **Reports:** `benchmarks/voice/results/` holds the scorer's Markdown and a summary JSON for
   dev, test and the samples. The full JSON for test is 346 KB, so it is not committed. The
   summary JSON (`--summary-json-out`, 73 KB) keeps every number and drops only the lists of
@@ -738,11 +808,20 @@ No clip was dropped from any split, anywhere.
   and keep parenthesised English that a reader may or may not say.
 - The harness is not a phone: no microphone, no Android audio stack, a different native build
   of the runtime, faster than real time, an empty text field, no personal dictionary.
+- A developer utility for phones now exists (Akshar Voice Bench, debug builds only,
+  `docs/development/VOICE_BENCH_UTILITY.md`). It has been compiled and unit tested on the
+  Raspberry Pi. It has not been run on a device. It produced none of the numbers here, and the
+  Android column stays NOT_MEASURED until someone runs it on a phone.
 - Timings are from a shared Raspberry Pi. They are not Android numbers and not idle-machine
   numbers.
 - The edit judgements in section 7.2 are one reader's. Grammatical correctness of the output
   has not been rated by people.
 - The tightening in section 7.5 changed nothing on test, so it has no held-out evidence.
+- The question rule of section 8.1 was designed on the FLEURS failures of both splits. It has
+  no held-out FLEURS evidence, and its recall on real spoken questions is not measured.
+- Stage `punct` at the final code comes from a replay of the text stage on stored segments, not
+  from a second run over the audio. Every other stage was compared and is byte-identical. The
+  timings are those of the `7160f707` run and were not measured again.
 - The discounts in section 9.2 are upper bounds and overlap. They are diagnostics.
 - "Unknown to the keyboard" depends on the bundled lexicon. A personal dictionary changes it.
 - There is no best-of-beam oracle, so the decoder's remaining headroom is not known.
@@ -760,13 +839,16 @@ Human recordings (any microphone), scored with this scorer:
    sentences and the 4 whole paragraphs), recorded again and scored. This is the only way to
    put the 80 to 97% observation on the same scale as FLEURS.
 3. Question, exclamation and paragraph prompts with natural pauses, for `?`, `!`, `,` and for
-   sentence ends found by pauses.
+   sentence ends found by pauses. This is the only way to measure the recall of the question
+   rule of section 8.1, and its precision on sentences it was not written on.
 4. Women and men, several regions, several speaking speeds, for a speaker count and a
    between-speaker spread.
 5. Human rating of grammatical correctness on a fixed random sample (procedure in
    `benchmarks/voice/README.md`).
 
-A phone:
+A phone. The developer utility Akshar Voice Bench (debug builds,
+`docs/development/VOICE_BENCH_UTILITY.md`) was built for items 6 to 8 and exports files this
+scorer reads. It has not been run on a device yet, so none of these has a number:
 
 6. The same recordings played or spoken into the phone and committed by the keyboard, to
    compare the phone path with the harness on identical speech.
@@ -791,6 +873,11 @@ python3 -B benchmarks/voice/tools/voice_score.py score <out>/fleurs-test.jsonl \
   --json-out <out>/fleurs-test.json --markdown-out <out>/fleurs-test.md
 python3 -B benchmarks/voice/tools/voice_regression.py check <out>/fleurs-test.json \
   --baseline benchmarks/voice/baselines/fleurs-test.json
+
+# The text stage alone at a later commit, on the stored segments (stage punct of this report:
+# only stages.punct of the result was joined onto the first file, so its timings stay)
+benchmarks/shrota/run.sh --text-stage shrotabench.ShrotaBenchAksharTextStage \
+  --replay-hyp <out>/fleurs-test.jsonl --hyp-out <out>/fleurs-test.replayed.jsonl
 
 # The text stage again without audio, one rule family off, and the edit analysis
 benchmarks/shrota/run.sh --text-stage shrotabench.ShrotaBenchAksharTextStage \

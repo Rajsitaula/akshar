@@ -167,7 +167,7 @@
  "inputs": [
   {
    "file": "samples.jsonl",
-   "sha256": "311627a5f843e157d7c592b1663a511816a75e5cd3b23aec15a06f86bd8b83f2",
+   "sha256": "bb3409bcb60bba231a3b63b081aae718b6acf81899716cbf2650bb485afbe7d0",
    "utterances": 9
   }
  ],
@@ -2989,7 +2989,7 @@
    "post_ms_total": 55.649536,
    "gain_db": 0.0,
    "command": "benchmarks/shrota/run.sh --dataset upstream:<asr>/samples --threads 2 --no-previews --upstream-hyp <hyp>/upstream-js/samples.jsonl --text-stage shrotabench.ShrotaBenchAksharTextStage --hyp-out <out>/samples.jsonl --run-info <out>/samples.run.json",
-   "note": "Desktop JVM run. Not an Android measurement.",
+   "note": "Desktop JVM run. Not an Android measurement. Recognition, segments, the grammar stage and every timing are from the run at commit 7160f707. Stage punct is the text stage replayed on the same segments at commit b2ad3ae9 (benchmarks/shrota/run.sh --replay-hyp); every other stage is byte-identical in that replay.",
    "scores": {
     "upstream JavaScript reference (its default: greedy + its boundary rules)": {
      "wer": 25.757576,
@@ -3071,7 +3071,8 @@
      "last_word_ok": 7,
      "clips": 9
     }
-   }
+   },
+   "text_stage_git_commit": "b2ad3ae9"
   }
  ],
  "omitted_lists": [
