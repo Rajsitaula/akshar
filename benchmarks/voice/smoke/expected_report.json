@@ -1,7 +1,8 @@
 {
  "schema": "akshar.voice.report/1",
+ "headline_view": "normalized",
  "scorer": {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "normalization_version": "1.0.0",
   "normalization_fingerprint": "d9cc8b224e3bebe3b07e1f850a1c9b9242b73bbadd249f4ff5034ce155a462e0",
   "profiles": {
@@ -298,6 +299,10 @@
       "rate": 0.392857
      }
     }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)"
    },
    "dataset_reference_view": "NOT_MEASURED",
    "excluding_number_references": {
@@ -1051,6 +1056,10 @@
      }
     }
    },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)"
+   },
    "dataset_reference_view": "NOT_MEASURED",
    "excluding_number_references": {
     "excluded": 2,
@@ -1803,6 +1812,10 @@
      }
     }
    },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)"
+   },
    "dataset_reference_view": "NOT_MEASURED",
    "excluding_number_references": {
     "excluded": 2,
@@ -2550,6 +2563,10 @@
      }
     }
    },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)"
+   },
    "dataset_reference_view": "NOT_MEASURED",
    "excluding_number_references": {
     "excluded": 2,
@@ -3221,6 +3238,10 @@
       "rate": 0.5
      }
     }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)"
    },
    "dataset_reference_view": "NOT_MEASURED",
    "excluding_number_references": {
@@ -3946,6 +3967,10 @@
       "rate": 0.5
      }
     }
+   },
+   "views": {
+    "normalized+variants": "NOT_APPLICABLE (no accepted variants in this set)",
+    "normalized+spoken": "NOT_APPLICABLE (no spoken references in this set)"
    },
    "dataset_reference_view": "NOT_MEASURED",
    "excluding_number_references": {
