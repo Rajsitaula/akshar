@@ -167,6 +167,7 @@ internal fun BsMonthCalendar(
     val previousMonth = yearMonth.previous()
     val nextMonth = yearMonth.next()
     val todayLabel = stringRes(R.string.akshar__calendar__today)
+    val chooseYearLabel = stringRes(R.string.akshar__calendar__choose_year)
     var yearsDropdownOpen by remember { mutableStateOf(false) }
     var todayLabelWidth by remember { mutableIntStateOf(0) }
 
@@ -200,8 +201,8 @@ internal fun BsMonthCalendar(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(
-                            onClickLabel = if (yearsDropdownOpen) null else stringRes(R.string.akshar__calendar__choose_year),
-                            role = Role.Button
+                            onClickLabel = if (yearsDropdownOpen) null else chooseYearLabel,
+                            role = Role.Button,
                         ) {
                             yearsDropdownOpen = !yearsDropdownOpen
                         }

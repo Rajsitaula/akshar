@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Holiday Data
 - **Nepal public holidays data (BS 2080–2083):** Added `data/holidays/` with Rajpatra-sourced public/government holiday JSON for four BS years (plus schema notes) and a JVM test validating every date against `BikramSambatCalendar`; provenance recorded in `docs/DATA_SOURCES.md`.
 
+### Nepali Calendar
+- **Year picker on the Nepali calendar (`BsMonthCalendar`, PR #94):** Tapping the month title in the keyboard date tool or the in-app calendar now opens a scrollable list of Bikram Sambat years (1970 to 2100), so you can jump straight to a distant year while keeping the same month. The list opens near the current year, works with TalkBack (expand, collapse, selected year), and closes when you tap outside it.
+
 ---
 
 ## [0.8.0-alpha.1] - 2026-12-22
