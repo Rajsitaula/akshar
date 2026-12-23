@@ -46,6 +46,3 @@
 
 # Keep Rust JNI bridge methods intact.
 -keep class org.florisboard.libnative.** { *; }
-
-# ONNX Runtime (Full Edition voice typing) looks up its Java classes and members from native code.
--keep class ai.onnxruntime.** { *; }

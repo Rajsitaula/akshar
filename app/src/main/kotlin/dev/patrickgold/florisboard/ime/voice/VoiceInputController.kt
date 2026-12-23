@@ -38,25 +38,10 @@ enum class VoiceLanguage(val localeTag: String, val label: String) {
     ENGLISH("en-US", "English (en-US)"),
 }
 
-/** Engine behind Nepali voice typing. The user picks it explicitly; Akshar never switches silently. */
-enum class VoiceProvider {
-    /** On-device Shrota ASR model. No network is ever used. Full Edition only. */
-    SHROTA_OFFLINE,
-
-    /** Android's system speech recognition service, which may use the network. */
-    SYSTEM,
-}
-
 sealed interface VoiceState {
     data object Idle : VoiceState
-
-    /** The on-device model is being verified and loaded. The microphone is not open yet. */
-    data object Preparing : VoiceState
     data object Listening : VoiceState
     data class Partial(val text: String) : VoiceState
-
-    /** Recording has stopped and the last words are being recognized. */
-    data object Finishing : VoiceState
     data class Error(val message: String, val isNetworkError: Boolean = false) : VoiceState
 }
 

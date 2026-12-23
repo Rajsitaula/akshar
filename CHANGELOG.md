@@ -8,14 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### On-Device Nepali Voice Typing (Experimental, Full Edition Only)
-- **Shrota ASR on-device recognition (`ime/voice/shrota/`):** The Full Edition voice panel can now recognize Nepali speech entirely on the phone with the Shrota Tiny v9 model by Nikit Hamal (https://github.com/NikitHamal/asr), through ONNX Runtime 1.22.0. Feature extraction, greedy CTC decoding, and word-boundary post-processing are a pure Kotlin port of the upstream MIT code with JVM parity tests; a segmenting recognizer previews the sentence being spoken and commits each finished segment as Unicode Devanagari. Neither edition gains the `INTERNET` permission.
-- **Model bundled in the Full Edition (`ShrotaModelPack`, `app/src/full/assets/voice/shrota/`):** The unmodified 31 MB Shrota Tiny v9 model, tokenizer, and CMVN files ship inside the Full APK with `LICENSE-MODELS.md`, so voice typing works right after install with nothing to download or import. The model is stored uncompressed and memory-mapped from the APK only when Speak is tapped. The files stay under the Shrota Model License 1.0 (not open source; used with the author's permission), are pinned by SHA-256 in `docs/ASSET_PROVENANCE.json`, and `tools/sbom/validate_compliance.py` fails if a Full APK carries different bytes. Expected Full APK growth is about 44 MB including ONNX Runtime (not yet measured on a built APK).
-- **Explicit engine choice (`VoiceProvider`, `voice__nepali_provider`):** Nepali dictation offers "On-device" and "System voice". Akshar never falls back from on-device to a network recognizer by itself.
-- **Safety:** Dictation is refused in password, PIN, OTP, and payment fields, is cancelled when the focused field changes, never commits results from a cancelled or stale session, keeps audio in memory only, and loads nothing until Speak is tapped.
-- **Strict Offline Edition unchanged:** It contains no microphone permission, no audio capture code, no inference runtime, and no voice assets; `tools/sbom/validate_compliance.py` now fails if an offline APK contains an `onnxruntime` library or `assets/voice/`.
-- **Known cost and limits:** ONNX Runtime adds an expected 12.6 MB to the universal Full APK (ARM only, not yet measured on a built APK). Nothing has been measured on Android devices yet; see `benchmarks/reports/shrota-android-evaluation.md`. Docs: `docs/research/SHROTA_ASR_FEASIBILITY.md`, `docs/architecture/VOICE_TYPING.md`, `docs/architecture/VOICE_MODEL_DISTRIBUTION.md`.
-
 ### Holiday Data
 - **Nepal public holidays data (BS 2080–2083):** Added `data/holidays/` with Rajpatra-sourced public/government holiday JSON for four BS years (plus schema notes) and a JVM test validating every date against `BikramSambatCalendar`; provenance recorded in `docs/DATA_SOURCES.md`.
 

@@ -19,7 +19,6 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:theme="@style/FlorisAppTheme.Transparent" />
-
     </application>
 
 </manifest>

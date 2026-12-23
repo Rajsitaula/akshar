@@ -73,23 +73,7 @@ Additional Attribution Notices
    Full SIL OFL 1.1 text is included in Settings -> About -> Third-party licenses
    and THIRD_PARTY_NOTICES.md.
 
-9. Shrota ASR On-Device Nepali Voice Typing (Full Edition only)
-   Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr,
-   commit 53151b0284a223083e7c70c63807cb37c5250645). The Full Edition ports
-   Shrota's feature extraction, greedy CTC decoding and word-boundary
-   post-processing to Kotlin and bundles its unmodified
-   data/boundary-rules.v1.json, Copyright (c) 2026 Nikit Hamal, under the MIT
-   License. The Full Edition also bundles the unmodified Shrota Tiny v9
-   model files (model.int8.onnx, tokenizer.json, cmvn.json) together with
-   their license file under assets/voice/shrota/. The model files are not
-   open source: they are Copyright (c) 2026 Nikit Hamal and are distributed
-   under the Shrota Model License 1.0
-   (https://github.com/NikitHamal/asr/blob/main/LICENSE-MODELS.md), with the
-   author's permission for use in Project Akshar. Inference uses ONNX Runtime,
-   Copyright (c) Microsoft Corporation, under the MIT License. The Strict
-   Offline Edition contains no voice typing code, runtime, or permission.
-
-10. Third-Party Dependencies, Native Crates & Dataset Provenance
+9. Third-Party Dependencies, Native Crates & Dataset Provenance
    For the complete inventory of third-party software libraries, Rust Cargo
    crates, bundled datasets (including the project-owner-authorized
    headword-only Nepali vocabulary provenance disclosure), and CycloneDX SBOM
