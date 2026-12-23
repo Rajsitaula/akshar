@@ -1420,5 +1420,6 @@
     <string name="akshar__widget__bs_date__label">Nepali date</string>
     <string name="akshar__widget__bs_date__description">Today\'s Bikram Sambat date, weekday and AD date. It changes on its own after midnight. Tap it to open the Nepali calendar.</string>
     <string name="akshar__widget__bs_date__unsupported">Check the device date to see the Nepali date</string>
+    <string name="akshar__calendar__choose_year">Choose year</string>
 
 </resources>
