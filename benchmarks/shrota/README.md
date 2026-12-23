@@ -1,29 +1,110 @@
 # Shrota voice pipeline benchmark
 
-`ShrotaBench.kt` compiles the exact Kotlin sources the app ships (feature extraction, greedy CTC,
-boundary rules, the segmenting recognizer, and the ONNX Runtime wrapper) and runs them on the JVM
-with the ONNX Runtime Java API, the same API the Android build uses.
+`ShrotaBench.kt` compiles the exact Kotlin sources the app ships (feature extraction, CTC
+decoding, the lexicon decoder, boundary rules, the segmenting recognizer, the ONNX Runtime
+wrapper, and the app's own lexicon and morphology module) and runs them on the JVM with the ONNX
+Runtime Java API, the same API the Android build uses. It answers one question: on identical audio,
+what does each stage of the pipeline do to the text?
 
-It reports, for a folder of reference clips:
+## Systems compared
 
-- word error rate for offline greedy decoding, with and without boundary rules, and for the live
-  segmented path the keyboard uses (100 ms chunks through `ShrotaRecognizer`);
-- real-time factors for feature extraction and inference;
-- preview and finalize decode latency (p50 and p95) and cold model load time;
-- optional numeric parity of the mel features against a float32 dump from a reference pipeline.
+| Name in the output | What it is |
+| --- | --- |
+| upstream JavaScript reference | The original upstream implementation, run headless by `upstream/run_upstream.mjs` (optional) |
+| raw model, greedy CTC | The acoustic model alone: whole clip, greedy CTC, nothing else |
+| main offline | Greedy CTC plus boundary rules: what `main` at `51039463` produces for a whole clip |
+| new offline | Lexicon decoder plus boundary rules on a whole clip |
+| main live | The recognizer as on `main`, frozen in `baseline/BaselineRecognizer.kt`, fed 100 ms chunks |
+| new live | The shipped `ShrotaRecognizer` with the lexicon decoder, fed 50 ms chunks like the app's capture thread |
+
+`baseline/BaselineRecognizer.kt` is a frozen copy of the recognizer from `main` so that "before"
+can be measured after `main` moves on. It is benchmark code and is not part of the app.
+
+Live simulations (`--scenarios`):
+
+- `normal`: each clip as recorded.
+- `immediate`: the clip is cut so that speech starts at the first sample, as when a user talks the
+  moment they tap. "main, cold" also loses the audio spoken while the model loads, because `main`
+  opened the microphone only after loading; the improved pipeline captures from the first sample
+  and feeds the backlog to the recognizer once the model is ready.
+- `pauses`: two clips joined by 1.5 s of silence; reports whether the pause is reported to the
+  caller (`silenceBeforeMs`) and whether words are lost or repeated at the join.
+
+## What is reported
+
+- Word error rate and character error rate, corpus level (all errors over all reference words),
+  with substitutions, deletions and insertions.
+- Boundary-only error words: reference words that are wrong only because a space is missing or
+  extra (the letters match).
+- First-word and last-word capture: how often the first and last reference word is recognized.
+- Real-time factors for features, inference and decoding; preview and finalize decode latency
+  (p50, p95, max); cold model load time; resident memory; process CPU time.
+- Segment counts and forced splits.
+
+Scoring normalizes both sides the same way: Unicode NFC, lower case, punctuation and symbols
+replaced by spaces. Hypothesis files are written without any normalization.
 
 ## Running
 
-You need JDK 17 or newer, `kotlinc` 2.x, `curl`, and a local copy of the upstream repository
-(<https://github.com/NikitHamal/asr>) for the sample clips. The model files are bundled in this
-repository under `app/src/shrota/assets/voice/shrota/` (Shrota Model License 1.0).
+You need JDK 17 or newer, `kotlinc` 2.x and `curl` (the script downloads the ONNX Runtime and
+kotlinx.serialization jars from Maven Central on first use). The model files are bundled in this
+repository under `app/src/shrota/assets/voice/shrota/` (Shrota Model License 1.0). Speech data is
+not in the repository: see `DATASETS.md`.
 
 ```bash
-V=app/src/shrota/assets/voice/shrota
-benchmarks/shrota/run.sh $V $V/boundary-rules.v1.json <asr>/samples 2
+# the nine upstream clips, every simulation
+benchmarks/shrota/run.sh --dataset upstream:<asr>/samples --scenarios normal,immediate,pauses
+
+# FLEURS test, accuracy only, with hypothesis and run-info files
+benchmarks/shrota/run.sh --dataset fleurs:<root>:test --no-previews \
+  --hyp-out <out>/fleurs-test.jsonl --run-info <out>/fleurs-test.run.json
+
+# choose decoder weights: only allowed on a dev split
+benchmarks/shrota/run.sh --dataset fleurs:<root>:dev --no-live --cache <cache dir> --tune
 ```
 
-The fourth argument is the number of intra-op threads (the app uses 2).
+Run `run.sh` without arguments for the full option list. `--threads` defaults to 2, the number the
+app uses.
+
+### The upstream reference
+
+`upstream/run_upstream.mjs` imports the upstream worker module from a local clone and sends it the
+messages the upstream page sends, so feature extraction, ONNX Runtime Web, segmentation, decoding
+and boundary post-processing are upstream's own code. It needs Node 22 and no network: model files
+and the WASM runtime are read from the clone. It uses the page's defaults for an uploaded file:
+decoder `greedy` (greedy CTC plus upstream's boundary rules) and "whisper boost" on.
+
+```bash
+node benchmarks/shrota/upstream/run_upstream.mjs --upstream <asr> \
+  --dataset fleurs:<root>:test --out <out>/upstream-test.jsonl
+benchmarks/shrota/run.sh --dataset fleurs:<root>:test --upstream-hyp <out>/upstream-test.jsonl ...
+```
+
+### Hypothesis files
+
+`--hyp-out` writes one JSON line per recording in the `akshar.voice.hyp/1` format, with these
+stages, none of them normalized:
+
+| Stage | Content |
+| --- | --- |
+| `upstream` | the upstream reference, when `--upstream-hyp` is given |
+| `raw` | greedy CTC only |
+| `boundary` | greedy CTC plus boundary rules |
+| `decoder` | lexicon decoder plus boundary rules, whole clip |
+| `live` | what the keyboard would commit: the shipped recognizer on chunked audio, segments joined by spaces |
+| `grammar`, `punct` | only when a text stage is plugged in with `--text-stage` |
+
+`--hyp-main-out` writes the same file for the pipeline as on `main` (`live` then comes from the
+frozen baseline recognizer and there is no `decoder` stage). `--run-info` writes the machine, the
+thread count, the SHA-256 of every model file, the commit, load time, memory, CPU time, real-time
+factor, the command and the scores.
+
+### Text stage hook
+
+Grammar correction and punctuation are not part of this benchmark. `ShrotaBenchTextStage` in
+`ShrotaBenchSupport.kt` is the hook for them: a class with a no-argument constructor that
+implements `grammar(text)` and `punctuate(segments)`, named with `--text-stage` and present on the
+class path. Its output is scored and written to the `grammar` and `punct` stages.
 
 ## Reading the numbers
 
@@ -31,3 +112,6 @@ Numbers from this tool describe the machine it ran on. They are desktop or singl
 numbers and must never be reported as Android numbers. Android latency, memory, battery, and
 thermal behavior have to be measured on physical devices; see
 `benchmarks/reports/shrota-android-evaluation.md` for the protocol and the current results table.
+
+The audio is a clean file, not a phone microphone. `benchmarks/reports/shrota-asr-accuracy.md`
+lists every place where this benchmark differs from the phone.

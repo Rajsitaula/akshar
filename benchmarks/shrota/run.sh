@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # Builds and runs the Shrota voice pipeline benchmark on a desktop or single-board computer.
 # Requirements: JDK 17+, kotlinc 2.x on PATH, curl. See benchmarks/shrota/README.md.
+#
+# usage: benchmarks/shrota/run.sh --dataset <spec> [ShrotaBench options]
+# The model pack, the boundary rules and the lexicon default to the files in this repository.
 set -euo pipefail
-
-if [ "$#" -lt 3 ]; then
-  echo "usage: $0 <pack-dir> <boundary-rules.json> <samples-dir> [threads] [mel-ref.f32]" >&2
-  exit 2
-fi
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="${SHROTA_BENCH_WORK:-$ROOT/benchmarks/shrota/.work}"
@@ -19,17 +17,47 @@ fetch() { # <relative maven path>
   echo "$target"
 }
 
+newer_than() { # <jar> <source dirs or files...>: true when the jar is missing or older than a source
+  local jar="$1"
+  shift
+  [ ! -f "$jar" ] || [ -n "$(find "$@" -name '*.kt' -newer "$jar" -print -quit)" ]
+}
+
 SER_CORE="$(fetch org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.11.0/kotlinx-serialization-core-jvm-1.11.0.jar)"
 SER_JSON="$(fetch org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.11.0/kotlinx-serialization-json-jvm-1.11.0.jar)"
 ORT="$(fetch com/microsoft/onnxruntime/onnxruntime/1.22.0/onnxruntime-1.22.0.jar)"
 CP="$SER_CORE:$SER_JSON:$ORT"
 
+# The lexicon and morphology the decoder consults: the app's own linguistics module.
+CORE_SRC="$ROOT/core/nepali-linguistics/src/commonMain/kotlin"
+CORE_JAR="$WORK/nepali-linguistics.jar"
+if newer_than "$CORE_JAR" "$CORE_SRC"; then
+  kotlinc -nowarn "$CORE_SRC" -d "$CORE_JAR"
+fi
+
 SRC="$ROOT/app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/shrota"
 FULL="$ROOT/app/src/shrota/kotlin/dev/patrickgold/florisboard/ime/voice/shrota"
-kotlinc -nowarn -include-runtime -cp "$CP" \
-  "$SRC/ShrotaFeatures.kt" "$SRC/ShrotaCtc.kt" "$SRC/ShrotaBoundary.kt" \
-  "$SRC/ShrotaRecognizer.kt" "$SRC/ShrotaModelPack.kt" \
-  "$FULL/ShrotaOrtModel.kt" "$ROOT/benchmarks/shrota/ShrotaBench.kt" \
-  -d "$WORK/shrota-bench.jar"
+BENCH="$ROOT/benchmarks/shrota"
+BENCH_JAR="$WORK/shrota-bench.jar"
+# Exactly the files the app ships, minus the Android session wrapper and its microphone.
+APP_SOURCES=(
+  "$SRC/ShrotaFeatures.kt" "$SRC/ShrotaCtc.kt" "$SRC/ShrotaBoundary.kt" "$SRC/ShrotaDecoder.kt"
+  "$SRC/ShrotaRecognizer.kt" "$SRC/ShrotaModelPack.kt" "$SRC/ShrotaCoreLexicon.kt"
+  "$SRC/ShrotaDictation.kt" "$FULL/ShrotaOrtModel.kt"
+)
+BENCH_SOURCES=("$BENCH/ShrotaBench.kt" "$BENCH/ShrotaBenchSupport.kt" "$BENCH/baseline/BaselineRecognizer.kt")
+if newer_than "$BENCH_JAR" "${APP_SOURCES[@]}" "${BENCH_SOURCES[@]}" || [ "$CORE_JAR" -nt "$BENCH_JAR" ]; then
+  kotlinc -nowarn -include-runtime -cp "$CP:$CORE_JAR" "${APP_SOURCES[@]}" "${BENCH_SOURCES[@]}" -d "$BENCH_JAR"
+fi
 
-exec java -cp "$WORK/shrota-bench.jar:$CP" ShrotaBenchKt "$@"
+PACK="$ROOT/app/src/shrota/assets/voice/shrota"
+DEFAULTS=()
+case " $* " in *" --pack "*) ;; *) DEFAULTS+=(--pack "$PACK") ;; esac
+case " $* " in *" --rules "*) ;; *) DEFAULTS+=(--rules "$PACK/boundary-rules.v1.json") ;; esac
+case " $* " in *" --lexicon "*) ;; *) DEFAULTS+=(--lexicon "$ROOT/app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd") ;; esac
+
+# Recorded in the run-info file. Paths are written as given: keep private paths out of shared files.
+export SHROTA_BENCH_GIT_COMMIT="${SHROTA_BENCH_GIT_COMMIT:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+export SHROTA_BENCH_COMMAND="${SHROTA_BENCH_COMMAND:-benchmarks/shrota/run.sh $*}"
+
+exec java ${SHROTA_BENCH_JAVA_OPTS:--Xmx1500m} -cp "$BENCH_JAR:$CORE_JAR:$CP" shrotabench.ShrotaBenchKt "${DEFAULTS[@]}" "$@"
