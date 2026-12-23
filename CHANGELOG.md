@@ -35,14 +35,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Lifecycle safety (`VoicePanelSession`, `VoiceSessionRegistry`):** Capture stops and the microphone and Android's recognizer are released when the panel closes, the keyboard is hidden, input finishes, the field, app or keyboard layout changes, or the screen turns off. Android's recognizer no longer stays alive between dictations, a recognizer that stops answering is cleaned up by a timeout, rapid taps cannot start two sessions, and a panel rebuilt by a rotation does not start listening by itself.
 - **Tests:** `VoiceEngineSelectorTest`, `VoicePermissionPolicyTest`, `VoiceLevelTest`, `VoicePanelModelTest`, `MicrophoneSetupStepTest`. Not yet run on an Android device. Docs: `docs/architecture/VOICE_TYPING.md`, `PRIVACY.md`.
 
----
-
 ### पूर्णविराम in Romanized Nepali
 
 - The Romanized Nepali full stop key now shows and types `।`; long press gives `.`. Literal periods are kept in technical
   fields, after ASCII digits and in addresses, and a quick second tap swaps between `।` and `.`.
 - Double space types `। ` on Nepali subtypes even after a Latin word or a number. `।` and `॥` now behave like `.` for
   auto-space and phantom space.
+
+---
 
 ## [0.8.0-alpha.1] - 2026-12-22
 
