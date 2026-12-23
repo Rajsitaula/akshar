@@ -71,8 +71,13 @@ works in search fields and does not depend on suggestions or the Smartbar.
   and was not cancelled. `cancel()` runs on the main thread too, so a cancelled or replaced session
   can never commit, even if its decode finishes later.
 - Cancel discards buffered audio without decoding it. Stop decodes and commits what was said.
-- The panel cancels the session when the focused field changes (package, field id, or input type)
-  and when the field is sensitive, and checks the field again right before each commit.
+- The panel cancels the session when the focused field changes and when the field is sensitive.
+  The field (package, field id, input type, hint, name, and label) is compared again right before
+  each commit, because a result can arrive before the panel has reacted to a focus change; a
+  mismatch cancels the session instead of committing.
+- Every use of the native model goes through one lock, so the model is never unloaded while a
+  cancelled session is still decoding, and each session has its own feature extractor.
+- The recorder is released only after the thread reading from it has returned.
 - Closing the panel, hiding the keyboard, or switching the keyboard mode disposes the panel, which
   stops the microphone and unloads the model.
 

@@ -64,9 +64,36 @@ object ShrotaVoice {
     /** Whether the model pack is installed. Null until [refreshInstalled] first runs. */
     val installed: StateFlow<Boolean?> = _installed.asStateFlow()
 
-    /** Model files live in no-backup storage: they are large, reproducible, and never backed up. */
-    fun store(context: Context): ShrotaModelStore =
-        ShrotaModelStore(File(context.applicationContext.noBackupFilesDir, STORE_DIR))
+    @Volatile
+    private var sharedStore: ShrotaModelStore? = null
+
+    /**
+     * Model files live in no-backup storage: they are large, reproducible, and never backed up.
+     * One instance is shared by the whole process so imports, deletes, and loads are serialized.
+     */
+    fun store(context: Context): ShrotaModelStore {
+        sharedStore?.let { return it }
+        synchronized(this) {
+            sharedStore?.let { return it }
+            val created = ShrotaModelStore(File(context.applicationContext.noBackupFilesDir, STORE_DIR))
+            sharedStore = created
+            return created
+        }
+    }
+
+    /**
+     * Identifies the focused text field for the lifetime of one dictation. It deliberately leaves
+     * out the selection and caps mode, which change every time an app restarts input.
+     */
+    fun fieldIdentity(editorInfo: FlorisEditorInfo): String = listOf(
+        editorInfo.packageName,
+        editorInfo.base.fieldId,
+        editorInfo.base.inputType,
+        editorInfo.hintText,
+        editorInfo.fieldName,
+        editorInfo.label,
+        editorInfo.privateImeOptions,
+    ).joinToString("\u0000")
 
     fun refreshInstalled(context: Context) {
         _installed.value = store(context).isInstalled()

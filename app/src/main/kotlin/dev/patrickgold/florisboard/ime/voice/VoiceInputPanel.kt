@@ -127,9 +127,7 @@ fun VoiceInputPanel(
     val isPasswordField = remember(activeInfo) {
         ShrotaVoice.isBlockedField(activeInfo, keyboardManager.activeState.keyVariation)
     }
-    val fieldKey = remember(activeInfo) {
-        "${activeInfo.packageName}/${activeInfo.base.fieldId}/${activeInfo.base.inputType}"
-    }
+    val fieldKey = remember(activeInfo) { ShrotaVoice.fieldIdentity(activeInfo) }
     val useShrota = shrotaSupported &&
         selectedLanguage == VoiceLanguage.NEPALI &&
         nepaliProvider == VoiceProvider.SHROTA_OFFLINE
@@ -241,14 +239,21 @@ fun VoiceInputPanel(
                         voiceState = shrotaState,
                         onDevice = true,
                         onStartListening = {
+                            val startField = ShrotaVoice.fieldIdentity(editorInstance.activeInfo)
                             shrotaController.startListening { text ->
-                                // Runs on the main thread, only for the still-active session.
+                                // Runs on the main thread, only for the still-active session. The
+                                // field is checked again here because a result can arrive before
+                                // the panel has reacted to a focus change.
+                                val current = editorInstance.activeInfo
+                                val sameField = ShrotaVoice.fieldIdentity(current) == startField
                                 val blocked = ShrotaVoice.isBlockedField(
-                                    editorInstance.activeInfo,
+                                    current,
                                     keyboardManager.activeState.keyVariation,
                                 )
-                                if (!blocked) {
+                                if (sameField && !blocked) {
                                     runCatching { editorInstance.commitText("$text ") }
+                                } else {
+                                    shrotaController.cancel()
                                 }
                             }
                         },

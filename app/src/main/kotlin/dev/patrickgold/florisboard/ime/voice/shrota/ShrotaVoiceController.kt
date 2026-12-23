@@ -66,9 +66,31 @@ class ShrotaVoiceController(
         private const val MAX_SESSION_SAMPLES = 300L * ShrotaFeatures.SAMPLE_RATE
     }
 
+    /**
+     * Serializes every use of the native model. A cancelled session may still be inside a decode
+     * when the next session starts or when the model is unloaded, so decode and close must never
+     * overlap. After [close], late decodes fail instead of touching freed native memory.
+     */
+    private class GuardedModel(private val delegate: ShrotaAcousticModel) : ShrotaAcousticModel {
+        private var closed = false
+
+        @Synchronized
+        override fun logProbs(features: FloatArray, frames: Int): ShrotaLogProbs {
+            check(!closed) { "Model is unloaded" }
+            return delegate.logProbs(features, frames)
+        }
+
+        @Synchronized
+        override fun close() {
+            if (closed) return
+            closed = true
+            delegate.close()
+        }
+    }
+
     private class Engine(
-        val model: ShrotaAcousticModel,
-        val features: ShrotaFeatures,
+        val model: GuardedModel,
+        val cmvnJson: String,
         val tokenizer: ShrotaTokenizer,
         val rules: ShrotaBoundaryRules,
     )
@@ -89,6 +111,9 @@ class ShrotaVoiceController(
     private var nextSessionId = 1
     private var activeSession: Session? = null
 
+    /** Threads of sessions that may still be running, including cancelled ones. */
+    private val sessionThreads = ArrayList<Thread>()
+
     /** Starts a new session. [onFinalResult] runs on the main thread once per finished segment. */
     fun startListening(onFinalResult: (String) -> Unit) {
         runOnMain {
@@ -100,6 +125,8 @@ class ShrotaVoiceController(
             val session = Session(nextSessionId++, onFinalResult)
             activeSession = session
             _state.value = VoiceState.Preparing
+            sessionThreads.removeAll { !it.isAlive }
+            sessionThreads.add(session.thread)
             session.thread.start()
         }
     }
@@ -121,12 +148,15 @@ class ShrotaVoiceController(
     /** Cancels any session and unloads the model so no memory is held while the panel is closed. */
     fun destroy() {
         runOnMain {
-            val session = activeSession
-            session?.cancel()
+            activeSession?.cancel()
             activeSession = null
             _state.value = VoiceState.Idle
+            // Wait for every session thread, including ones cancelled earlier that may still be
+            // loading or decoding, so the model is closed exactly once and never leaked.
+            val pending = ArrayList(sessionThreads)
+            sessionThreads.clear()
             Thread({
-                runCatching { session?.thread?.join() }
+                for (thread in pending) runCatching { thread.join() }
                 synchronized(engineLock) {
                     runCatching { engine?.model?.close() }
                     engine = null
@@ -147,14 +177,16 @@ class ShrotaVoiceController(
             if (cached != null) return cached
             if (!store.verifyInstalled()) throw ModelMissingException()
             val tokenizer = ShrotaTokenizer.fromJson(store.fileFor(ShrotaModelPack.Role.TOKENIZER).readText())
-            val features = ShrotaModelPack.featuresFromCmvnJson(store.fileFor(ShrotaModelPack.Role.CMVN).readText())
+            val cmvnJson = store.fileFor(ShrotaModelPack.Role.CMVN).readText()
+            // Parse once now so a malformed file fails here instead of in the middle of a session.
+            ShrotaModelPack.featuresFromCmvnJson(cmvnJson)
             val rules = runCatching {
                 appContext.assets.open(ShrotaVoice.BOUNDARY_RULES_ASSET).use { input ->
                     ShrotaBoundaryRules.fromJson(input.readBytes().toString(Charsets.UTF_8))
                 }
             }.getOrDefault(ShrotaBoundaryRules.NONE)
-            val model = runtime.openModel(store.fileFor(ShrotaModelPack.Role.MODEL), MODEL_THREADS)
-            val created = Engine(model, features, tokenizer, rules)
+            val model = GuardedModel(runtime.openModel(store.fileFor(ShrotaModelPack.Role.MODEL), MODEL_THREADS))
+            val created = Engine(model, cmvnJson, tokenizer, rules)
             engine = created
             return created
         }
@@ -170,6 +202,8 @@ class ShrotaVoiceController(
         @Volatile private var cancelled = false
 
         @Volatile private var microphone: ShrotaAudioSource? = null
+
+        @Volatile private var readerThread: Thread? = null
 
         val thread = Thread({ run() }, "shrota-voice-$id")
 
@@ -206,7 +240,8 @@ class ShrotaVoiceController(
                 }
                 is ShrotaResult.Final -> postIfActive {
                     if (result.text.isNotEmpty()) onFinalResult(result.text)
-                    _state.value = VoiceState.Listening
+                    // The callback may cancel the session (for example after a focus change).
+                    if (activeSession === this && !cancelled) _state.value = VoiceState.Listening
                 }
             }
         }
@@ -222,13 +257,23 @@ class ShrotaVoiceController(
                 return fail(MESSAGE_MODEL_MISSING)
             }
             if (cancelled) return
+            if (stopRequested) {
+                // Stop was pressed while the model was loading: never open the microphone.
+                postIfActive {
+                    activeSession = null
+                    _state.value = VoiceState.Idle
+                }
+                return
+            }
             val mic = try {
                 runtime.openMicrophone(appContext)
             } catch (_: Exception) {
                 return fail(MESSAGE_MIC_FAILED)
             }
             microphone = mic
-            val recognizer = ShrotaRecognizer(loaded.model, loaded.features, loaded.tokenizer, loaded.rules)
+            // The feature extractor keeps scratch buffers, so every session gets its own.
+            val features = ShrotaModelPack.featuresFromCmvnJson(loaded.cmvnJson)
+            val recognizer = ShrotaRecognizer(loaded.model, features, loaded.tokenizer, loaded.rules)
             try {
                 if (cancelled) return
                 if (stopRequested) {
@@ -246,7 +291,7 @@ class ShrotaVoiceController(
                 val last = recognizer.finish()
                 postIfActive {
                     if (last.text.isNotEmpty()) onFinalResult(last.text)
-                    activeSession = null
+                    if (activeSession === this) activeSession = null
                     _state.value = VoiceState.Idle
                 }
             } catch (_: Exception) {
@@ -254,8 +299,21 @@ class ShrotaVoiceController(
             } finally {
                 recognizer.reset()
                 runCatching { mic.stop() }
-                runCatching { mic.close() }
+                releaseMicrophone(mic)
             }
+        }
+
+        /** Releases the recorder only after the reader thread has left its blocking read. */
+        private fun releaseMicrophone(mic: ShrotaAudioSource) {
+            val reader = readerThread
+            if (reader == null || !reader.isAlive) {
+                runCatching { mic.close() }
+                return
+            }
+            Thread({
+                runCatching { reader.join() }
+                runCatching { mic.close() }
+            }, "shrota-voice-mic-release-$id").start()
         }
 
         private fun capture(mic: ShrotaAudioSource, recognizer: ShrotaRecognizer) {
@@ -274,6 +332,7 @@ class ShrotaVoiceController(
                     // Treated as end of audio below.
                 }
             }, "shrota-voice-mic-$id")
+            readerThread = reader
             reader.start()
             var total = 0L
             try {
