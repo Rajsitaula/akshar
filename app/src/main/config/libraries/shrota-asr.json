@@ -1,8 +1,8 @@
 {
   "uniqueId": "shrota-asr",
-  "name": "Shrota ASR (on-device Nepali voice typing, Full Edition)",
+  "name": "Shrota ASR (on-device Nepali voice typing, Offline Voice and Full Editions)",
   "artifactVersion": "53151b0",
-  "description": "Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr, commit 53151b0284a223083e7c70c63807cb37c5250645). Akshar's Full Edition ports Shrota's MIT-licensed feature extraction, greedy CTC decoding and word-boundary post-processing to Kotlin and bundles its unmodified MIT-licensed boundary-rules.v1.json. The Shrota Tiny v9 model weights are bundled separately under the Shrota Model License 1.0 (see the 'Shrota Tiny v9 model' entry). Inference runs through ONNX Runtime (MIT, Microsoft). The Strict Offline Edition contains none of this.",
+  "description": "Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr, commit 53151b0284a223083e7c70c63807cb37c5250645). Akshar's Offline Voice and Full Editions port Shrota's MIT-licensed feature extraction, greedy CTC decoding and word-boundary post-processing to Kotlin and bundle its unmodified MIT-licensed boundary-rules.v1.json. The Shrota Tiny v9 model weights are bundled separately under the Shrota Model License 1.0 (see the 'Shrota Tiny v9 model' entry). Inference runs through ONNX Runtime (MIT, Microsoft). The Strict Offline Edition contains none of this.",
   "developers": [
     {
       "name": "Nikit Hamal",

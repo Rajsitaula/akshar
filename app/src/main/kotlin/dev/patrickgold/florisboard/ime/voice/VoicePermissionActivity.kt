@@ -46,7 +46,7 @@ class VoicePermissionActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (BuildConfig.IS_OFFLINE_EDITION) {
+        if (!BuildConfig.HAS_ONDEVICE_VOICE && !BuildConfig.HAS_SYSTEM_VOICE) {
             permissionGrantedFlow.value = false
             finish()
             return

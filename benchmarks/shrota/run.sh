@@ -25,7 +25,7 @@ ORT="$(fetch com/microsoft/onnxruntime/onnxruntime/1.22.0/onnxruntime-1.22.0.jar
 CP="$SER_CORE:$SER_JSON:$ORT"
 
 SRC="$ROOT/app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/shrota"
-FULL="$ROOT/app/src/full/kotlin/dev/patrickgold/florisboard/ime/voice/shrota"
+FULL="$ROOT/app/src/shrota/kotlin/dev/patrickgold/florisboard/ime/voice/shrota"
 kotlinc -nowarn -include-runtime -cp "$CP" \
   "$SRC/ShrotaFeatures.kt" "$SRC/ShrotaCtc.kt" "$SRC/ShrotaBoundary.kt" \
   "$SRC/ShrotaRecognizer.kt" "$SRC/ShrotaModelPack.kt" \

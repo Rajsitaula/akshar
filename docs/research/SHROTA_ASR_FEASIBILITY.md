@@ -62,7 +62,7 @@ redistributing modified, converted, fine-tuned, or distilled weights. Decisions 
 
 - The unmodified model files are bundled in the Full Edition APK together with `LICENSE-MODELS.md`
   and an in-app credit, which is what the license asks for. They are committed to this repository
-  under `app/src/full/assets/voice/shrota/`. An earlier draft kept them out of the APK and asked
+  under `app/src/shrota/assets/voice/shrota/`. An earlier draft kept them out of the APK and asked
   users to import them; the owner rejected that as too hard for most users.
 - The owner also has the author's permission to use and optimize Shrota ASR for Project Akshar.
   Akshar still ships the upstream files byte for byte and pins them by SHA-256.

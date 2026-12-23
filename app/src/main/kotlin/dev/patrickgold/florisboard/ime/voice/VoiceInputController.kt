@@ -86,9 +86,9 @@ class VoiceInputController(context: Context) {
 
     fun startListening(language: VoiceLanguage, onFinalResult: (String) -> Unit) {
         runOnMain {
-            if (BuildConfig.IS_OFFLINE_EDITION) {
+            if (!BuildConfig.HAS_SYSTEM_VOICE) {
                 _state.value = VoiceState.Error(
-                    message = "Voice recognition is disabled in Akshar Offline Edition.",
+                    message = "System voice recognition is not part of this Akshar edition.",
                     isNetworkError = false,
                 )
                 return@runOnMain

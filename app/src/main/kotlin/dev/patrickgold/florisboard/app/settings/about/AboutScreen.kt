@@ -90,10 +90,11 @@ fun AboutScreen() = FlorisScreen {
         FlorisInfoCard(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             text = stringRes(
-                if (BuildConfig.IS_OFFLINE_EDITION) {
-                    R.string.akshar__privacy__edition_offline
-                } else {
-                    R.string.akshar__privacy__edition_full
+                when {
+                    BuildConfig.HAS_ONDEVICE_VOICE && BuildConfig.IS_OFFLINE_EDITION ->
+                        R.string.akshar__privacy__edition_voice
+                    BuildConfig.IS_OFFLINE_EDITION -> R.string.akshar__privacy__edition_offline
+                    else -> R.string.akshar__privacy__edition_full
                 }
             ),
         )

@@ -54,7 +54,7 @@
       "license_status": "verified-open",
       "copyright": "Copyright 2020-2026 The FlorisBoard Contributors; Copyright 2026 The Akshar Contributors",
       "source_url": "https://github.com/Rajsitaula/akshar",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "florisboard-upstream",
       "sync_checks": {
         "license/project_license.txt": "LICENSE",
@@ -74,7 +74,7 @@
       "license_status": "verified-open",
       "copyright": "Copyright 2020-2026 The FlorisBoard Contributors; Modified 2026 by The Akshar Contributors",
       "source_url": "https://github.com/florisboard/florisboard",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "florisboard-upstream"
     },
     {
@@ -87,7 +87,7 @@
       "license_status": "verified-open",
       "copyright": "Copyright (C) 1991-2026 Unicode, Inc.",
       "source_url": "https://github.com/unicode-org/cldr",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "unicode-cldr-v48"
     },
     {
@@ -102,7 +102,7 @@
       "copyright": "Copyright (C) 1991-2026 Unicode, Inc.; Romanized aliases Copyright 2026 The Akshar Contributors (Apache-2.0)",
       "source_url": "https://github.com/unicode-org/cldr/blob/release-48/common/annotations/ne.xml",
       "provenance_file": "app/src/main/assets/ime/emoji/PROVENANCE.json",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "unicode-cldr-v48"
     },
     {
@@ -119,7 +119,7 @@
       "copyright": "Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal",
       "source_url": "https://github.com/LibreOffice/dictionaries/tree/master/ne_NP",
       "provenance_file": "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "nepali-hunspell-mpp"
     },
     {
@@ -134,7 +134,7 @@
       "copyright": "Madan Puraskar Pustakalaya (LGPL-2.1); University of Leipzig (CC-BY-4.0); Nepal Academy / bikashpadhikari headwords and definition-derived word forms (unknown data license, owner overrides 2026-12-19 and 2026-12-22)",
       "source_url": "https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
       "provenance_file": "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "nepali-extended-headwords",
       "component_datasets": [
         {
@@ -197,7 +197,7 @@
       "copyright": "Copyright 2000-2018 Kevin Atkinson (SCOWL), Alan Beale (12Dicts/ENABLE), Geoff Kuenning (Ispell BSD)",
       "source_url": "https://github.com/LibreOffice/dictionaries/tree/master/en",
       "provenance_file": "app/src/main/assets/ime/dict/en_US/PROVENANCE.json",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "scowl-en-us"
     },
     {
@@ -208,7 +208,7 @@
       "license_status": "verified-open",
       "copyright": "Copyright (c) 2026 Nikit Hamal (NikitHamal/asr @ 53151b0284a223083e7c70c63807cb37c5250645, data/boundary-rules.v1.json, unmodified, SHA-256 b7b3fb417eb064d38f1cdb62b755d9f547faace429a67a5ad18a1ee9c38abd7e)",
       "source_url": "https://github.com/NikitHamal/asr",
-      "editions": ["full"],
+      "editions": ["voice", "full"],
       "aboutlibraries_id": "shrota-asr"
     },
     {
@@ -224,7 +224,7 @@
       "license_status": "source-available-redistributable-unmodified",
       "copyright": "Copyright (c) 2026 Nikit Hamal (NikitHamal/asr @ 53151b0284a223083e7c70c63807cb37c5250645, model_tiny_v8/ and LICENSE-MODELS.md, all unmodified. SHA-256: model.int8.onnx 5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201, tokenizer.json 7315937d74e8b56b093c341907a2280f6088a7028d364d28365430b6e58b15de, cmvn.json 3f012f6f932cdd9c3c4a259e239ae7002c4584d0352e7924656d4454c572e04c, LICENSE-MODELS.md 6d3224bf3120abf782dffa789b7f6e36acf7776cddb991d73af520aeeb54edab)",
       "source_url": "https://github.com/NikitHamal/asr",
-      "editions": ["full"],
+      "editions": ["voice", "full"],
       "aboutlibraries_id": "shrota-tiny-v9-model"
     }
   ],
@@ -235,7 +235,7 @@
       "license_spdx": "Apache-2.0",
       "copyright": "Copyright (C) 2020-2025 The Android Open Source Project",
       "source_url": "https://source.android.com",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "aosp-components"
     },
     {
@@ -244,7 +244,7 @@
       "license_spdx": "Apache-2.0",
       "copyright": "Google Inc.",
       "source_url": "https://github.com/google/material-design-icons",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "google-material-icons"
     },
     {
@@ -253,7 +253,7 @@
       "license_spdx": "Apache-2.0",
       "copyright": "Pictogrammers Icon Group (Christopher Schreiner, nilsfast)",
       "source_url": "https://github.com/Templarian/MaterialDesign",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "pictogrammers-material-icons"
     }
   ]
