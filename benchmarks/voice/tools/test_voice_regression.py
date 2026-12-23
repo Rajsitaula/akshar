@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 
 import voice_regression as vr
+import voice_score as vs
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = json.loads((ROOT / "smoke" / "expected_report.json").read_text(encoding="utf-8"))
@@ -24,6 +25,13 @@ PATH = "stages.raw.profiles.normalized.wer.wer"
 class RegressionTests(unittest.TestCase):
     def test_committed_baseline_passes(self) -> None:
         self.assertEqual(vr.compare(REPORT, BASELINE)[1], [])
+
+    def test_a_summary_report_checks_like_the_full_one(self) -> None:
+        summary = vs.summary_report(REPORT)
+        self.assertEqual(vr.compare(summary, BASELINE), vr.compare(REPORT, BASELINE))
+        self.assertEqual(vr.default_metrics(summary), vr.default_metrics(REPORT))
+        self.assertEqual(vr.history_record(summary, "abc", "2026-12-24"),
+                         vr.history_record(REPORT, "abc", "2026-12-24"))
 
     def test_worse_fails_and_better_passes(self) -> None:
         worse = copy.deepcopy(REPORT)

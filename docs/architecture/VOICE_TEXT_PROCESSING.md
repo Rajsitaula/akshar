@@ -367,6 +367,51 @@ sit inside lists and between phrases where the grammar gives no reliable signal,
 does not guess. There are too few `?` and `!` in the set to say anything about them; the two `?`
 it placed were wrong.
 
+### On recogniser output
+
+The two evaluations above feed the stage correct text. What it does to the text the recogniser
+really emits was measured with the benchmark harness (`benchmarks/shrota/`, text stage hook
+`ShrotaBenchAksharTextStage`) on all FLEURS Nepali clips: every segment with its real pause
+goes through `VoiceDictationWriter`, `VoiceCommitComposer` and `NepaliSpeechPostProcessor`, as
+on the phone, with an empty text field and no personal dictionary. Raspberry Pi 5, desktop JVM,
+commit `7160f707`. Not an Android measurement. Full method and every table:
+`benchmarks/reports/voice-benchmark-comparative.md`.
+
+| | FLEURS test (726 clips, 13,349 words) | FLEURS dev (305 clips, 5,203 words) |
+| --- | --- | --- |
+| Normalized WER before and after the word-level rules | 31.76% to 31.49% | 31.64% to 31.48% |
+| Change, with 95% interval | -0.27 points (-0.46 to -0.09) | -0.15 points (-0.46 to +0.15) |
+| Word errors, net | -36 | -8 |
+| Clips changed, edits | 92, 109 | 40, 45 |
+| Strict WER change from the marks | -4.24 points | -4.66 points |
+| `।`: precision, recall | 0.992, 0.774 | 0.989, 0.838 |
+| `?` placed, right | 5, 0 | 4, 0 |
+| `,` placed | 0 | 0 |
+
+All 109 edits on test were read one by one (one reader): 59 fixed an error, 5 broke a correct
+word, 6 are debatable, 16 are neutral (two acceptable spellings, or a reference that does not
+follow the grammar reference), 23 changed a wrong word into another wrong word. Plainly harmful
+edits are 4.6% of edits, 0.37 per 1,000 recognised words. By family, trusting the reference:
+correction nets -33 word errors on test and -10 on dev, joining -3 and +4, and the eyelash-ra is
+invisible to normalized WER because joiners are removed.
+
+What this shows:
+
+- The stage is a small help for words on held-out recogniser output and does no net harm. On
+  dev its gain does not exclude zero.
+- Its closing `।` is reliable: 660 of the 720 test clips that end in `।` get it.
+- Every `?` it placed on this data was wrong (9 of 9, dev and test). Each is a long statement
+  that contains a question word. FLEURS has one real question, so the cost of a stricter rule in
+  recall cannot be measured there.
+- Commas and sentence ends inside a clip are not tested: the readers make almost no pauses
+  (13 pauses in 1,031 clips, all inside a sentence, none given a mark).
+- Plainly harmful edits: `क्याल्सियम` to `क्याल्सीयम`, `बङ्गलादेशी` to `बङ्गलादेश`, `कस्ता देखि` to
+  `कस्तादेखि`. Debatable: `गरिने छैन` to `गरिनेछैन`, `क्रिश्चियन` to `क्रिस्चियन`.
+
+The one change made after this measurement is the own-clause limit of first-person agreement
+(section 6 above). It was chosen on dev, where it removes two wrong `थिएँ` in one clip, and it
+changes none of the 726 test clips.
+
 ### Cost
 
 Measured with a separate benchmark program (not part of the repository) on the same

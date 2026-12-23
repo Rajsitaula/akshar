@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from typing import Any, List
 
+import voice_metrics
 import voice_report
 import voice_score as vs
 
@@ -142,6 +143,48 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(step["utterances"]["unchanged"], 1)
 
 
+class ClusterTests(unittest.TestCase):
+    """Recordings of one sentence are resampled together, whatever the ids look like."""
+
+    @staticmethod
+    def rows(with_sentence: bool) -> List[dict]:
+        out = []
+        for sentence in range(6):
+            for take in range(2):
+                wrong = sentence % 3
+                hyp = " ".join(["क"] * (4 - wrong) + ["ख"] * wrong)
+                meta = {"sentence_id": sentence} if with_sentence else {}
+                out.append(row(f"{sentence}:{take}", "क क क क", {"raw": hyp}, meta=meta))
+        return out
+
+    def test_sentence_id_groups_recordings_with_distinct_ids(self) -> None:
+        grouped = score_rows(self.rows(True))
+        single = score_rows(self.rows(False))
+        self.assertEqual(grouped["corpus"]["utterances"], 12)
+        self.assertEqual(grouped["corpus"]["distinct_prompts"], 6)
+        self.assertEqual(grouped["corpus"]["utterances_sharing_a_prompt_id"], 12)
+        self.assertEqual(single["corpus"]["distinct_prompts"], 12)
+        self.assertEqual(single["corpus"]["utterances_sharing_a_prompt_id"], 0)
+
+        def wer(report: dict) -> dict:
+            return report["stages"]["raw"]["profiles"]["normalized"]["wer"]
+
+        self.assertEqual(wer(grouped)["wer"], wer(single)["wer"])
+        self.assertEqual(wer(grouped)["errors"], 12)
+        pairs = [(float(i % 3), 4) for i in range(6) for _ in range(2)]
+        self.assertEqual(wer(grouped)["ci95"],
+                         vm_ci(pairs, [str(i) for i in range(6) for _ in range(2)]))
+        self.assertEqual(wer(single)["ci95"], vm_ci(pairs, [str(i) for i in range(12)]))
+        self.assertNotEqual(wer(grouped)["ci95"], wer(single)["ci95"])
+        self.assertEqual(grouped["corpus"]["reference_sha256"],
+                         single["corpus"]["reference_sha256"])
+
+
+def vm_ci(pairs: List[tuple], keys: List[str]) -> dict:
+    interval = voice_metrics.bootstrap_ci(pairs, keys)
+    return {name: round(value, 6) for name, value in interval.items()}
+
+
 class ReportTests(unittest.TestCase):
     maxDiff = None
 
@@ -151,6 +194,35 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(vs.dump_json(report), expected)
         self.assertEqual(voice_report.markdown(report),
                          (SMOKE / "expected_report.md").read_text(encoding="utf-8"))
+
+    def test_summary_keeps_every_number_and_drops_only_example_lists(self) -> None:
+        report = smoke_report()
+        summary = vs.summary_report(report)
+        self.assertEqual(summary["omitted_lists"], list(vs.SUMMARY_OMITS))
+
+        def numbers(node: Any, path: str = "") -> dict:
+            if isinstance(node, dict):
+                found: dict = {}
+                for key, value in node.items():
+                    if not (key in vs.SUMMARY_OMITS and isinstance(value, list)):
+                        found.update(numbers(value, f"{path}.{key}"))
+                return found
+            if isinstance(node, list):
+                found = {}
+                for index, value in enumerate(node):
+                    found.update(numbers(value, f"{path}[{index}]"))
+                return found
+            return {path: node}
+
+        kept = numbers(summary)
+        del kept[".omitted_lists[0]"], kept[".omitted_lists[1]"]
+        del kept[".omitted_lists[2]"], kept[".omitted_lists[3]"]
+        self.assertEqual(kept, numbers(report))
+        self.assertNotIn("failures", summary["stages"]["raw"]["capture"]["first_word"])
+        self.assertIn("failures", report["stages"]["raw"]["capture"]["first_word"])
+        self.assertLess(len(vs.dump_json(summary)), len(vs.dump_json(report)))
+        self.assertEqual(voice_report.comparison([summary, None, None]),
+                         voice_report.comparison([report, None, None]))
 
     def test_comparison_never_invents_numbers(self) -> None:
         text = voice_report.comparison([None, smoke_report(), None])

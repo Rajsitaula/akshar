@@ -1,6 +1,6 @@
 # Voice typing benchmark report
 
-Scorer 1.3.0, normalisation 1.0.0 (fingerprint `d9cc8b224e3b`), bootstrap seed 20261223, 2000 resamples.
+Scorer 1.3.1, normalisation 1.0.0 (fingerprint `d9cc8b224e3b`), bootstrap seed 20261223, 2000 resamples.
 
 | Input file | Utterances | SHA-256 |
 | --- | --- | --- |

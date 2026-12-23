@@ -15,19 +15,44 @@ trusted, not a high score. All tools are pure Python 3 (3.9 or newer, standard l
 | `tools/voice_metrics.py` | Alignment and metric definitions |
 | `tools/voice_score.py`, `tools/voice_report.py` | Scorer, JSON and Markdown reports, comparison table |
 | `tools/voice_regression.py` | Regression check and metric history |
+| `tools/voice_stage_edits.py` | Every edit one stage made to the stage before it, judged one at a time |
+| `tools/voice_gap_analysis.py` | Diagnostics that explain a WER: distribution, labelled discounts, text buckets |
 | `tools/voice_manifest_join.py` | Fills references and metadata from a recording manifest |
 | `smoke/` | Hand-written fixtures for CI. They are not measurements |
-| `baselines/` | Pinned values for regression detection |
+| `baselines/` | Pinned values for regression detection (`smoke`, `fleurs-dev`, `fleurs-test`) |
 | `history/` | Append-only metric history |
+| `results/` | Scorer output of the last deliberate FLEURS run: Markdown and summary JSON. Measurements of a desktop JVM, not of a phone |
+| [`../reports/voice-benchmark-comparative.md`](../reports/voice-benchmark-comparative.md) | The comparative report: what was measured, what was not, and why FLEURS and a phone disagree |
 
 Audio and datasets stay outside the repository and are never committed.
 
 The scorer reads hypothesis files with schema `akshar.voice.hyp/1`: one JSON object per line with
 `dataset`, `split`, `id`, `ref_raw`, optional `ref_norm`, `speaker`, `category`, `audio_sec`,
-`timing`, `meta`, and `stages` (any of `upstream`, `raw`, `boundary`, `grammar`, `punct`, `live`).
-A stage that was not run is left out. An empty string means the pipeline produced nothing.
+`timing`, `meta`, and `stages` (any of `upstream`, `raw`, `boundary`, `decoder`, `live`,
+`grammar`, `punct`). A stage that was not run is left out. An empty string means the pipeline
+produced nothing.
+`meta.sentence_id` names the sentence when `id` is per recording.
 Two optional `meta` fields add views: `variants`, a list of groups of equally valid written forms
 such as `[["ठूलो","ठुलो"],["एक जना","एकजना"]]`, and `ref_spoken`, the reference as read aloud.
+
+## Stages
+
+A stage name is a position in the pipeline. The scorer keeps this order, and the contribution of a
+stage is always measured against the stage before it.
+
+| Stage | Pipeline that produced the text |
+| --- | --- |
+| `upstream` | The original upstream JavaScript implementation with its defaults (greedy CTC plus its boundary rules), whole clip |
+| `raw` | Akshar's Kotlin feature extraction and model run, greedy CTC, whole clip, nothing else |
+| `boundary` | `raw` plus Akshar's word-boundary rules |
+| `decoder` | The lexicon decoder plus the boundary rules, whole clip. This replaces greedy CTC, so `boundary` to `decoder` is the effect of the decoder |
+| `live` | What the recogniser emits before the text stage: the shipped `ShrotaRecognizer` on 50 ms chunks (speech detection, segmentation, lexicon decoder, boundary rules), its segments joined by single spaces |
+| `grammar` | `live` after the keyboard's text stage, word level only: the committed text with the marks the composer added taken out |
+| `punct` | The text exactly as the keyboard commits it: every segment through `VoiceDictationWriter` and `VoiceCommitComposer` as on the phone, with pause marks and the closing mark |
+
+`live` is never the final text. The final text is `punct`. On a phone the last step also sees the
+text already in the field and the user's own dictionary; the harness uses an empty field and the
+bundled lexicon (see [`../shrota/README.md`](../shrota/README.md)).
 
 ## Which view is the headline
 
@@ -71,6 +96,11 @@ python3 -B benchmarks/voice/tools/voice_score.py score HYP.jsonl \
   --run-info RUN.json \
   --lexicon app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv \
   --json-out report.json --markdown-out report.md
+
+# The same, plus a summary JSON: the report without its example lists. Every number is kept and
+# the regression check reads it like the full report. Use it when the full JSON is too big to commit.
+python3 -B benchmarks/voice/tools/voice_score.py score HYP.jsonl --run-info RUN.json \
+  --lexicon WORDS --summary-json-out summary.json --markdown-out report.md
 
 # Comparison table across datasets. A missing report prints NO_DATA (n=0).
 python3 -B benchmarks/voice/tools/voice_score.py compare \
@@ -139,8 +169,9 @@ Not done on purpose: chandrabindu and anusvara are not unified, hrasva and dirgh
 unified, visarga is not dropped, and number words are not converted to digits. These are real
 differences in written Nepali.
 
-The scorer version (1.2.0; the three views above came after 1.0.0) and the normalisation version
-(1.0.0, rules unchanged) are separate. Changing any rule requires a new `NORMALIZATION_VERSION` and a new pinned fingerprint in
+The scorer version (1.3.1; the three views above came after 1.0.0, 1.3.0 put the stages in
+pipeline order and added `decoder`, and 1.3.1 groups recordings by `meta.sentence_id` for the
+confidence intervals) and the normalisation version (1.0.0, rules unchanged) are separate. Changing any rule requires a new `NORMALIZATION_VERSION` and a new pinned fingerprint in
 `tools/test_voice_normalize.py`, and every baseline must be pinned again in a reviewed commit
 that says why. The regression check refuses to compare reports from different rules.
 
@@ -225,7 +256,7 @@ into S, I and D depends on the tie-break.
 | WER | (S + I + D) / N over all words of all utterances (corpus level). `mean_utterance_wer` is the plain mean of each utterance's WER and is labelled separately. Can exceed 100% |
 | CER | The same over code points, with all spaces removed from both sides, so that word boundaries do not count twice. Matras and virama are separate code points |
 | Sentence exact match | Utterances whose word lists are identical / utterances |
-| Confidence interval | 95% percentile bootstrap, 2000 resamples, fixed seed. Utterances that share a prompt id (FLEURS has several readings of one sentence) are resampled together |
+| Confidence interval | 95% percentile bootstrap, 2000 resamples, fixed seed. Recordings of one prompt are resampled together: utterances with the same `id`, or with the same `meta.sentence_id` when ids are per recording (the harness writes it for FLEURS, where most sentences have two or three recordings). The report shows the count as `distinct_prompts` |
 | Dataset reference view | Strict WER against `ref_norm` instead of `ref_raw` |
 
 **Word boundaries** (normalised profile). A second alignment lets 2 to 4 reference words match one
@@ -255,7 +286,8 @@ order. Punctuation is removed first.
   (ँ, ं, homorganic nasal); halant or conjunct only; vowel sign only (`matra_only`); case marker
   or particle only (`suffix_marker_only`); other.
 
-**Punctuation**, scored apart from words, for stages `punct` and `live` only. Words are aligned in
+**Punctuation**, scored apart from words, for stages `punct` and `live` only (`live` has no
+marks, so its recall is the floor). Words are aligned in
 the normalised profile and the marks that follow each aligned word are compared, for `।`, `,`,
 `?`, `!` separately (`॥` and `|` count as `।`). Precision = TP / (TP + FP), recall =
 TP / (TP + FN), F1 = 2 TP / (2 TP + FP + FN). Marks on unaligned words count against the score.
@@ -278,8 +310,9 @@ word). Both are `NOT_MEASURED` without metadata.
 **Stage contribution.** For each pair of consecutive stages, and from the first stage to the last,
 on utterances that have both: utterances improved, worsened and unchanged; reference words fixed
 and broken; change in WER with a paired bootstrap interval; and the most frequent harmful edits
-(a word that was right and became wrong) and fixes. `punct` to `live` also changes segmentation,
-so it is not a pure text step.
+(a word that was right and became wrong) and fixes. `decoder` to `live` changes how the audio is
+cut and fed, not the text rules. `grammar` to `punct` only adds marks, so it is zero in the
+normalised profile by construction and shows in `strict` only.
 
 **Breakdowns** by category, speaker (with spread), reference length, dataset and split.
 
@@ -288,6 +321,38 @@ so it is not a pure text step.
 times on the machine named in the run info, not the delay a person feels. A Raspberry Pi or CI
 number is never an Android number. Microphone startup latency exists only for device runs.
 Anything absent is `NOT_MEASURED`.
+
+## Diagnostics beside the score
+
+Two tools explain a score. Neither changes one, and neither drops an utterance.
+
+```bash
+# Every place where the text stage changed the recogniser's text, one edit at a time.
+# OFF.jsonl is the same run with one rule family switched off (see ../shrota/README.md).
+python3 -B benchmarks/voice/tools/voice_stage_edits.py HYP.jsonl --from live --to grammar \
+  --without joining=OFF-joining.jsonl --without correction=OFF-correction.jsonl \
+  --json-out edits.json --tsv-out edits.tsv
+
+# What the keyboard's lexicon knows about the words involved, then the gap analysis.
+python3 -B benchmarks/voice/tools/voice_gap_analysis.py words HYP.jsonl \
+  --manifest benchmarks/voice/manifests/akshar-realworld-v0.1.0.jsonl --out words.txt
+benchmarks/shrota/run.sh --word-info words.txt --word-info-out word-info.tsv
+python3 -B benchmarks/voice/tools/voice_gap_analysis.py analyse HYP.jsonl --stage punct \
+  --word-info word-info.tsv --manifest benchmarks/voice/manifests/akshar-realworld-v0.1.0.jsonl \
+  --json-out gap.json
+```
+
+`voice_stage_edits.py` applies each edit alone to the earlier stage and scores the utterance
+again. The verdict is `fixed`, `broke` or `neutral` under four lenses: `strict`, `normalized`,
+`normalized_keep_joiners` (so that an eyelash-ra repair can be seen) and `lenient_orthography`
+(so that a repair hidden by the reference's own spelling can be seen). The verdict trusts the
+reference. Whether a `broke` edit is a real mistake or a second valid spelling needs a reader;
+the TSV has an empty `judgement` column for that.
+
+`voice_gap_analysis.py` reports the spread of WER over utterances, "words right" next to WER,
+WER by properties of the reference text, and labelled discounts: what WER would be if one class
+of difference (boundaries only, number form, Latin words, spelling folds, words the keyboard does
+not know) were not counted. A discount is an upper bound for its class and is never a headline.
 
 ## Safeguards
 
@@ -358,8 +423,54 @@ Routine CI downloads nothing and runs no speech model. The step for
 ```
 
 The manual workflow [`voice-benchmark.yml`](../../.github/workflows/voice-benchmark.yml) scores a
-committed hypothesis file and checks it against a baseline. Producing hypotheses on a runner is a
-placeholder job there until the harness supports it.
+committed hypothesis file and checks it against a baseline. Producing hypotheses on a runner is
+still a placeholder job there. The harness itself needs only JDK 17, `kotlinc` 2.x and `curl`, and
+it was run end to end with `benchmarks/shrota/run.sh` on a Raspberry Pi 5. What has not been done
+is a run on a GitHub runner: installing `kotlinc` there, fetching FLEURS at run time with
+checksums, and the upstream reference (a Node 22 run from a local clone of the upstream
+repository). The job stays a placeholder until someone has watched it pass once. FLEURS
+hypothesis files carry the dataset's sentences, so they are not committed either; a run on a
+runner has to produce them.
+
+## The FLEURS run, by hand
+
+This is the procedure behind `baselines/fleurs-dev.json`, `baselines/fleurs-test.json` and
+`results/`. `<fleurs>` is a local copy of the `google/fleurs` `ne_np` files, `<asr>` a clone of
+the upstream repository, `<out>` a folder outside the repository.
+
+```bash
+# 1. Upstream reference (optional; without it the `upstream` stage is absent)
+node benchmarks/shrota/upstream/run_upstream.mjs --upstream <asr> \
+  --dataset fleurs:<fleurs>:test --out <out>/upstream-test.jsonl
+
+# 2. Every stage from one command (about 17 minutes for the 726 test clips on a Raspberry Pi 5)
+benchmarks/shrota/run.sh --dataset fleurs:<fleurs>:test --threads 2 --no-previews \
+  --upstream-hyp <out>/upstream-test.jsonl --text-stage shrotabench.ShrotaBenchAksharTextStage \
+  --hyp-out <out>/fleurs-test.jsonl --run-info <out>/fleurs-test.run.json
+
+# 3. Score with the keyboard's full word list (see the note on <cache>/lexicon.tsv below)
+python3 -B benchmarks/voice/tools/voice_score.py score <out>/fleurs-test.jsonl \
+  --run-info <out>/fleurs-test.run.json --lexicon <cache>/lexicon.tsv \
+  --json-out <out>/fleurs-test.json --summary-json-out benchmarks/voice/results/fleurs-test.summary.json \
+  --markdown-out benchmarks/voice/results/fleurs-test.md
+
+# 4. Check against the pinned baseline and record the run
+python3 -B benchmarks/voice/tools/voice_regression.py check <out>/fleurs-test.json \
+  --baseline benchmarks/voice/baselines/fleurs-test.json \
+  --append-history benchmarks/voice/history/fleurs-test.jsonl --commit "$(git rev-parse HEAD)"
+```
+
+`<cache>/lexicon.tsv` is a 193,530-line export of the keyboard's lexicon: the 193,423 words of
+`akshar_ne_v1.akd` plus the 107 extra words of the core lexicon, one `word<TAB>frequency<TAB>flags`
+line each (SHA-256 `81efa5a455dfa295bc613a74b8fcefb8ef9ca4606c66dc15e1bd5c324debea78`). It was
+made outside the repository and no repository command writes it yet. WER, CER, boundaries,
+capture and punctuation do not depend on the word list; the spelling proxies and the identity of
+the baseline do, so the check refuses a run scored with another list.
+
+Use `dev` in place of `test` for the tuning split. Tune on `dev` only. A baseline is pinned again
+(`voice_regression.py pin`) only when the references, the rules or the word list change on
+purpose, or when a measured change to the pipeline is accepted, in a reviewed commit that says
+why. The word list is part of the baseline's identity: the check refuses another list.
 
 After an intended change to scoring or fixtures, regenerate `smoke/expected_report.json` and
 `.md` with the smoke command above (with `--json-out` and `--markdown-out` pointing at them), then
