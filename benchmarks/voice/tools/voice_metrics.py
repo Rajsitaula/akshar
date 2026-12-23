@@ -55,12 +55,13 @@ def align(ref: Sequence[str], hyp: Sequence[str], boundaries: bool = False,
     The table is filled from the start and traced back from the end. Among equal-cost
     predecessors the order of preference is: diagonal (match or substitution), variant, join,
     split, deletion, insertion. A variant step (cost 0) matches a reference span against an
-    accepted form of exactly that span. With ``boundaries=True``, joining 2 to ``MAX_JOIN`` reference words into
-    one identical hypothesis word, or splitting one into several, costs nothing.
+    accepted form of exactly that span. With ``boundaries=True``, joining 2 to ``MAX_JOIN``
+    reference words into one identical hypothesis word, or splitting one into several, costs
+    nothing.
 
-    Without ``boundaries`` or ``variants`` only a diagonal band is filled, widened until it is at least as wide
-    as the distance. Every optimal path lies inside such a band, so the result is the same as
-    for the full table.
+    Without ``boundaries`` or ``variants`` only a diagonal band is filled, widened until it is
+    at least as wide as the distance. Every optimal path lies inside such a band, so the result
+    is the same as for the full table.
     """
     width = max(abs(len(ref) - len(hyp)), 8)
     if boundaries or variants:
