@@ -48,14 +48,14 @@ reports greedy WER of 20.84% (SLR54), 33.65% (FLEURS), 34.35% (Common Voice 17),
 | Battery per 10 minutes of dictation | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
 | Thermal throttling during 5 minutes | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED |
 | Real dictation WER (own voice, quiet / noisy) | NOT_MEASURED | NOT_MEASURED | NOT_MEASURED | n/a |
-| Full APK size, universal and arm64 split | NOT_MEASURED (expected +12.6 MB / +6.6 MB from the published AAR) | | | |
+| Full APK size, universal and arm64 split | NOT_MEASURED (expected about +43.9 MB / +37.9 MB: 12.6 / 6.6 MB of ONNX Runtime from the published AAR, 31.1 MB of uncompressed model, 0.2 MB of other voice files) | | | |
 | Strict Offline APK size change | NOT_MEASURED (expected 0) | | | |
 
 ## How to fill this in
 
 1. Install the Full debug APK from the CI artifacts of this branch on a physical ARM phone.
-2. Open any text field, tap the mic key, tap "Get voice model", download the three files with the
-   browser, and import them.
+2. Open any text field, tap the mic key, allow the microphone, and tap Speak. The model is bundled,
+   so nothing has to be downloaded.
 3. Size: compare the `full` and `offline` APK sizes in the CI artifacts with the previous release.
 4. Latency: record the screen while dictating a 10 word sentence. Measure from the tap on Speak to
    "Listening", and from the end of speech to the text appearing.

@@ -31,7 +31,8 @@ import java.util.concurrent.TimeUnit
  * Runs on-device Nepali dictation sessions with the Shrota model.
  *
  * Lifecycle guarantees:
- * - Nothing is loaded and the microphone is closed until [startListening] is called.
+ * - Nothing is loaded and the microphone is closed until [startListening] is called. The model
+ *   is read from the APK's own assets; nothing is downloaded.
  * - Every session has an id. Text reaches the editor only on the main thread and only while its
  *   session is still the active one, so stale or cancelled results can never be committed.
  * - [cancel] discards buffered audio without decoding it. [destroy] also unloads the model.
@@ -44,8 +45,8 @@ class ShrotaVoiceController(
 ) {
     companion object {
         const val MESSAGE_MODEL_MISSING =
-            "आवाज मोडल भेटिएन। " +
-                "The offline voice model is missing or damaged. Import it again."
+            "आवाज मोडल खोल्न सकिएन। " +
+                "The voice model could not be loaded. Free up some memory and try again."
         const val MESSAGE_UNSUPPORTED =
             "Offline voice typing is not available on this device."
         const val MESSAGE_MIC_FAILED =
@@ -95,11 +96,8 @@ class ShrotaVoiceController(
         val rules: ShrotaBoundaryRules,
     )
 
-    private class ModelMissingException : Exception()
-
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val store = ShrotaVoice.store(appContext)
 
     private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle)
     val state: StateFlow<VoiceState> = _state.asStateFlow()
@@ -175,9 +173,9 @@ class ShrotaVoiceController(
         synchronized(engineLock) {
             val cached = engine
             if (cached != null) return cached
-            if (!store.verifyInstalled()) throw ModelMissingException()
-            val tokenizer = ShrotaTokenizer.fromJson(store.fileFor(ShrotaModelPack.Role.TOKENIZER).readText())
-            val cmvnJson = store.fileFor(ShrotaModelPack.Role.CMVN).readText()
+            // The model files ship inside the signed APK, so they need no separate verification.
+            val tokenizer = ShrotaTokenizer.fromJson(readAsset(ShrotaModelPack.entry(ShrotaModelPack.Role.TOKENIZER)))
+            val cmvnJson = readAsset(ShrotaModelPack.entry(ShrotaModelPack.Role.CMVN))
             // Parse once now so a malformed file fails here instead of in the middle of a session.
             ShrotaModelPack.featuresFromCmvnJson(cmvnJson)
             val rules = runCatching {
@@ -185,12 +183,15 @@ class ShrotaVoiceController(
                     ShrotaBoundaryRules.fromJson(input.readBytes().toString(Charsets.UTF_8))
                 }
             }.getOrDefault(ShrotaBoundaryRules.NONE)
-            val model = GuardedModel(runtime.openModel(store.fileFor(ShrotaModelPack.Role.MODEL), MODEL_THREADS))
+            val model = GuardedModel(runtime.openModel(appContext, MODEL_THREADS))
             val created = Engine(model, cmvnJson, tokenizer, rules)
             engine = created
             return created
         }
     }
+
+    private fun readAsset(entry: ShrotaModelPack.Entry): String =
+        appContext.assets.open(entry.assetPath).use { it.readBytes().toString(Charsets.UTF_8) }
 
     private fun runOnMain(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
@@ -249,8 +250,6 @@ class ShrotaVoiceController(
         private fun run() {
             val loaded = try {
                 obtainEngine()
-            } catch (_: ModelMissingException) {
-                return fail(MESSAGE_MODEL_MISSING)
             } catch (_: UnsupportedOperationException) {
                 return fail(MESSAGE_UNSUPPORTED)
             } catch (_: Exception) {

@@ -20,6 +20,7 @@ package dev.patrickgold.florisboard.ime.voice.shrota
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import java.nio.ByteBuffer
 import java.nio.FloatBuffer
 
 /**
@@ -27,10 +28,23 @@ import java.nio.FloatBuffer
  * `logp [1, T / 4, 512]`) on the CPU through ONNX Runtime. Full Edition only: the Strict Offline
  * Edition is built without this class and without the ONNX Runtime dependency.
  */
-class ShrotaOrtModel(modelPath: String, threads: Int) : ShrotaAcousticModel {
+class ShrotaOrtModel private constructor(
+    threads: Int,
+    open: (OrtEnvironment, OrtSession.SessionOptions) -> OrtSession,
+) : ShrotaAcousticModel {
     private companion object {
         const val INPUT_NAME = "feats"
     }
+
+    /** Loads the model from a file (desktop benchmark). */
+    constructor(modelPath: String, threads: Int) : this(threads, { env, options ->
+        env.createSession(modelPath, options)
+    })
+
+    /** Loads the model from a direct buffer, such as the memory-mapped APK asset. */
+    constructor(model: ByteBuffer, threads: Int) : this(threads, { env, options ->
+        env.createSession(model, options)
+    })
 
     private val environment: OrtEnvironment = OrtEnvironment.getEnvironment()
     private val options = OrtSession.SessionOptions()
@@ -39,7 +53,7 @@ class ShrotaOrtModel(modelPath: String, threads: Int) : ShrotaAcousticModel {
     init {
         options.setIntraOpNumThreads(threads)
         options.setInterOpNumThreads(1)
-        session = environment.createSession(modelPath, options)
+        session = open(environment, options)
     }
 
     override fun logProbs(features: FloatArray, frames: Int): ShrotaLogProbs {

@@ -18,16 +18,15 @@
 package dev.patrickgold.florisboard.ime.voice.shrota
 
 import android.content.Context
-import java.io.File
 
 /**
  * Strict Offline Edition: on-device voice typing does not exist in this build. There is no
- * microphone permission, no audio capture code, and no inference runtime.
+ * microphone permission, no audio capture code, no inference runtime, and no model.
  */
 object ShrotaPlatform : ShrotaRuntime {
     override val isSupported: Boolean = false
 
-    override fun openModel(modelFile: File, threads: Int): ShrotaAcousticModel =
+    override fun openModel(context: Context, threads: Int): ShrotaAcousticModel =
         throw UnsupportedOperationException("Voice typing is not part of the Strict Offline Edition")
 
     override fun openMicrophone(context: Context): ShrotaAudioSource =

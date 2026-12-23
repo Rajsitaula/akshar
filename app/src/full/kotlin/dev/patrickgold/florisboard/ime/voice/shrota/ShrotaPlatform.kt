@@ -26,7 +26,10 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
-import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 
@@ -34,7 +37,7 @@ import kotlin.math.max
 object ShrotaPlatform : ShrotaRuntime {
     override val isSupported: Boolean = true
 
-    override fun openModel(modelFile: File, threads: Int): ShrotaAcousticModel {
+    override fun openModel(context: Context, threads: Int): ShrotaAcousticModel {
         // The native runtime is packaged for ARM devices only. Anywhere else, or if the library
         // cannot be loaded, report "unsupported" instead of blaming the model files.
         try {
@@ -42,7 +45,33 @@ object ShrotaPlatform : ShrotaRuntime {
         } catch (e: Throwable) {
             throw UnsupportedOperationException("ONNX Runtime is not available on this device", e)
         }
-        return ShrotaOrtModel(modelFile.path, threads)
+        return ShrotaOrtModel(mapModelAsset(context), threads)
+    }
+
+    /**
+     * Maps the model straight out of the APK. The asset is stored uncompressed (`noCompress` in
+     * `app/build.gradle.kts`), so this needs no copy on disk. If a repackaged APK compressed it,
+     * fall back to reading it into a direct buffer.
+     */
+    private fun mapModelAsset(context: Context): ByteBuffer {
+        val path = ShrotaModelPack.entry(ShrotaModelPack.Role.MODEL).assetPath
+        try {
+            context.assets.openFd(path).use { descriptor ->
+                FileInputStream(descriptor.fileDescriptor).use { stream ->
+                    return stream.channel.map(
+                        FileChannel.MapMode.READ_ONLY,
+                        descriptor.startOffset,
+                        descriptor.declaredLength,
+                    )
+                }
+            }
+        } catch (_: IOException) {
+            val bytes = context.assets.open(path).use { it.readBytes() }
+            val buffer = ByteBuffer.allocateDirect(bytes.size)
+            buffer.put(bytes)
+            buffer.flip()
+            return buffer
+        }
     }
 
     override fun openMicrophone(context: Context): ShrotaAudioSource {

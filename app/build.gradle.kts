@@ -119,6 +119,11 @@ configure<ApplicationExtension> {
         }
     }
 
+    androidResources {
+        // The bundled Shrota voice model (Full Edition) is memory-mapped straight from the APK.
+        noCompress += "onnx"
+    }
+
     bundle {
         language {
             // We disable language split because Akshar does not use

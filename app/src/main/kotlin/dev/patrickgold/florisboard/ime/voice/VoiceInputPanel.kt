@@ -33,7 +33,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardVoice
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
@@ -108,7 +107,6 @@ fun VoiceInputPanel(
     val shrotaSupported = ShrotaPlatform.isSupported && !BuildConfig.IS_OFFLINE_EDITION
     val shrotaController = remember(context) { ShrotaVoiceController(context, ShrotaPlatform) }
     val shrotaState by shrotaController.state.collectAsState()
-    val shrotaInstalled by ShrotaVoice.installed.collectAsState()
     val nepaliProvider by prefs.voice.nepaliProvider.collectAsState()
     val activeInfo by editorInstance.activeInfoFlow.collectAsState()
     val activeSubtype by subtypeManager.activeSubtypeFlow.collectAsState()
@@ -147,10 +145,6 @@ fun VoiceInputPanel(
     // nothing spoken for one field can ever be committed into a different one.
     LaunchedEffect(isPasswordField, fieldKey) {
         cancelAll()
-    }
-
-    LaunchedEffect(shrotaSupported) {
-        if (shrotaSupported) ShrotaVoice.refreshInstalled(context)
     }
 
     // Always release the recognizer, the microphone, and the model when the panel closes.
@@ -229,10 +223,6 @@ fun VoiceInputPanel(
                             FlorisImeService.switchToVoiceInputMethod()
                         },
                     )
-                } else if (useShrota && shrotaInstalled != true) {
-                    ShrotaModelMissingView(
-                        onManageModel = { ShrotaVoice.openModelManager(context) },
-                    )
                 } else if (useShrota) {
                     ActiveVoiceCaptureView(
                         selectedLanguage = selectedLanguage,
@@ -263,7 +253,6 @@ fun VoiceInputPanel(
                             shrotaController.cancel()
                             FlorisImeService.switchToVoiceInputMethod()
                         },
-                        onManageModel = { ShrotaVoice.openModelManager(context) },
                     )
                 } else {
                     val recognitionAvailable = remember(context) {
@@ -293,7 +282,6 @@ fun VoiceInputPanel(
                                 controller.cancel()
                                 FlorisImeService.switchToVoiceInputMethod()
                             },
-                            onManageModel = null,
                         )
                     }
                 }
@@ -397,45 +385,6 @@ private fun ProviderSwitcherRow(
             imageVector = Icons.Default.KeyboardVoice,
             text = "System voice",
         )
-    }
-}
-
-@Composable
-private fun ShrotaModelMissingView(
-    onManageModel: () -> Unit,
-) {
-    SnyggBox(
-        elementName = FlorisImeUi.ClipboardItem.elementName,
-        attributes = mapOf("type" to "text"),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        SnyggColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SnyggText(
-                text = "अफलाइन नेपाली भ्वाइस टाइपिङका लागि आवाज मोडल चाहिन्छ। " +
-                    "Offline Nepali voice typing needs the optional voice model (about 31 MB).",
-            )
-            SnyggButton(
-                elementName = FlorisImeUi.ClipboardHistoryDisabledButton.elementName,
-                onClick = onManageModel,
-            ) {
-                SnyggIcon(
-                    imageVector = Icons.Default.Download,
-                    contentDescription = null,
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                SnyggText(text = "मोडल थप्नुहोस् / Get voice model")
-            }
-            SnyggText(
-                elementName = FlorisImeUi.ClipboardItemDescription.elementName,
-                text = ShrotaVoice.ATTRIBUTION,
-            )
-        }
     }
 }
 
@@ -598,7 +547,6 @@ private fun ActiveVoiceCaptureView(
     onStopListening: () -> Unit,
     onCancel: () -> Unit,
     onSwitchToSystemVoice: () -> Unit,
-    onManageModel: (() -> Unit)?,
 ) {
     val isListening = voiceState is VoiceState.Preparing ||
         voiceState is VoiceState.Listening ||
@@ -714,16 +662,6 @@ private fun ActiveVoiceCaptureView(
                 )
             }
         }
-    }
-
-    if (!isListening && onManageModel != null) {
-        SnyggChip(
-            elementName = FlorisImeUi.ClipboardFilterChip.elementName,
-            attributes = mapOf("state" to "inactive"),
-            onClick = onManageModel,
-            imageVector = Icons.Default.Download,
-            text = "आवाज मोडल / Voice model",
-        )
     }
 
     SnyggText(

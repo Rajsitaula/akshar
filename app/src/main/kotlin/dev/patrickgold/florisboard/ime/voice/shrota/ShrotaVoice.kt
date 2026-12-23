@@ -18,15 +18,10 @@
 package dev.patrickgold.florisboard.ime.voice.shrota
 
 import android.content.Context
-import android.content.Intent
 import dev.patrickgold.florisboard.ime.editor.FlorisEditorInfo
 import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
 import dev.patrickgold.florisboard.ime.nlp.PersonalizationPrivacyGate
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import java.io.File
 
 /** A live 16 kHz mono 16-bit microphone stream. */
 interface ShrotaAudioSource : AutoCloseable {
@@ -44,42 +39,18 @@ interface ShrotaAudioSource : AutoCloseable {
 interface ShrotaRuntime {
     val isSupported: Boolean
 
-    fun openModel(modelFile: File, threads: Int): ShrotaAcousticModel
+    /** Opens the model bundled in the APK. */
+    fun openModel(context: Context, threads: Int): ShrotaAcousticModel
 
     fun openMicrophone(context: Context): ShrotaAudioSource
 }
 
-/** Shared entry points for the optional on-device Shrota voice model. */
+/** Shared helpers for on-device Shrota voice typing. */
 object ShrotaVoice {
     const val ATTRIBUTION = "Powered by Shrota ASR \u00B7 Nikit Hamal"
 
     /** Upstream MIT-licensed word-boundary rules bundled with the Full Edition only. */
-    const val BOUNDARY_RULES_ASSET = "voice/shrota/boundary-rules.v1.json"
-
-    private const val MODEL_ACTIVITY = "dev.patrickgold.florisboard.ime.voice.shrota.ShrotaModelActivity"
-    private const val STORE_DIR = "voice"
-
-    private val _installed = MutableStateFlow<Boolean?>(null)
-
-    /** Whether the model pack is installed. Null until [refreshInstalled] first runs. */
-    val installed: StateFlow<Boolean?> = _installed.asStateFlow()
-
-    @Volatile
-    private var sharedStore: ShrotaModelStore? = null
-
-    /**
-     * Model files live in no-backup storage: they are large, reproducible, and never backed up.
-     * One instance is shared by the whole process so imports, deletes, and loads are serialized.
-     */
-    fun store(context: Context): ShrotaModelStore {
-        sharedStore?.let { return it }
-        synchronized(this) {
-            sharedStore?.let { return it }
-            val created = ShrotaModelStore(File(context.applicationContext.noBackupFilesDir, STORE_DIR))
-            sharedStore = created
-            return created
-        }
-    }
+    const val BOUNDARY_RULES_ASSET = "${ShrotaModelPack.ASSET_DIR}/boundary-rules.v1.json"
 
     /**
      * Identifies the focused text field for the lifetime of one dictation. It deliberately leaves
@@ -94,19 +65,6 @@ object ShrotaVoice {
         editorInfo.label,
         editorInfo.privateImeOptions,
     ).joinToString("\u0000")
-
-    fun refreshInstalled(context: Context) {
-        _installed.value = store(context).isInstalled()
-    }
-
-    /** Opens the model management screen (Full Edition only). */
-    fun openModelManager(context: Context) {
-        runCatching {
-            context.startActivity(
-                Intent().setClassName(context, MODEL_ACTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
-    }
 
     /**
      * Voice typing is refused in password, PIN, OTP, and payment fields. This reuses the same

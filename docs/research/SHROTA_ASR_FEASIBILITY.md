@@ -60,19 +60,21 @@ The model license allows shipping the unmodified model files and commercial use,
 "Powered by Shrota" credit with a link and the license file when redistributing, and forbids
 redistributing modified, converted, fine-tuned, or distilled weights. Decisions that follow:
 
-- The weights are never bundled in an APK and never committed to this repository.
-- Akshar uses the upstream files byte for byte and identifies them by SHA-256.
-- No re-quantization, pruning, or format conversion is published. The model is already INT8.
-- `tokenizer.json` and `cmvn.json` are named in the model license, so they are part of the optional
-  pack and not bundled.
+- The unmodified model files are bundled in the Full Edition APK together with `LICENSE-MODELS.md`
+  and an in-app credit, which is what the license asks for. They are committed to this repository
+  under `app/src/full/assets/voice/shrota/`. An earlier draft kept them out of the APK and asked
+  users to import them; the owner rejected that as too hard for most users.
+- The owner also has the author's permission to use and optimize Shrota ASR for Project Akshar.
+  Akshar still ships the upstream files byte for byte and pins them by SHA-256.
+- No re-quantization, pruning, or format conversion is shipped. The model is already INT8.
 - `data/boundary-rules.v1.json` lives in the MIT-licensed repository and is not listed in the model
   license. It is bundled unmodified in the Full Edition with attribution. Open question for the
   owner: its header says it was derived from statistics of the Shrota language model, so it is
   worth one explicit confirmation from the author that MIT covers it.
-- Because the model license is not an open-source license, a build that requires the model would
-  not be acceptable to F-Droid. The model is optional and user-imported, and the Strict Offline
-  Edition (the only edition in the self-hosted F-Droid repository) contains none of this. Official
-  F-Droid eligibility of the Full Edition has not been verified and nothing has been submitted.
+- Because the model license is not an open-source license, the Full Edition with the bundled model
+  is not eligible for the official F-Droid repository as it stands. The Strict Offline Edition (the
+  only edition in the self-hosted F-Droid repository) contains none of this. Nothing has been
+  submitted.
 
 ## 4. Decisions
 
@@ -123,8 +125,11 @@ Size, read from the published AAR (not from a built Akshar APK):
 
 The Full flavor stores native libraries compressed and ships the runtime for ARM only, so the
 expected growth of the universal Full APK is about 12.6 MB, or about 6.6 MB for an arm64-only
-split. This is above the 5 MB target and is the main open cost of this feature. The Strict Offline
-Edition does not grow at all.
+split, for the runtime alone. The bundled model adds another 31.1 MB, stored uncompressed so it can
+be memory-mapped, which brings the expected growth to about 44 MB (universal) or 38 MB (arm64
+split). This is far above the 5 MB target and is the main cost of this feature; the owner accepted
+it so that voice typing works without any download. The Strict Offline Edition does not grow at
+all.
 
 ### 4.4 Performance on the development machine
 
@@ -143,10 +148,8 @@ Feature extraction costs RTF 0.018 in Kotlin, about the same as inference. It us
 ### 4.5 No INTERNET permission
 
 Neither Akshar edition declares `INTERNET`, and this feature does not add it. The model is
-therefore imported, not downloaded: the user downloads the files with a browser and picks them in
-the system file picker. See `docs/architecture/VOICE_MODEL_DISTRIBUTION.md`. An in-app downloader
-would be more convenient but would end the "Full Edition has no internet permission" guarantee, so
-it is left as an explicit owner decision.
+bundled in the Full Edition APK, so no download is needed and the "Full Edition has no internet
+permission" guarantee stays intact. See `docs/architecture/VOICE_MODEL_DISTRIBUTION.md`.
 
 ## 5. What is not known yet
 

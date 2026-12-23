@@ -79,9 +79,11 @@ Additional Attribution Notices
    Shrota's feature extraction, greedy CTC decoding and word-boundary
    post-processing to Kotlin and bundles its unmodified
    data/boundary-rules.v1.json, Copyright (c) 2026 Nikit Hamal, under the MIT
-   License. The Shrota Tiny v9 model weights are NOT bundled in any Akshar
-   build. They are an optional pack the user imports; Akshar verifies it by
-   SHA-256 and uses it unmodified under the Shrota Model License 1.0
+   License. The Full Edition also bundles the unmodified Shrota Tiny v9
+   model files (model.int8.onnx, tokenizer.json, cmvn.json) together with
+   their license file under assets/voice/shrota/. The model files are not
+   open source: they are Copyright (c) 2026 Nikit Hamal and are distributed
+   under the Shrota Model License 1.0
    (https://github.com/NikitHamal/asr/blob/main/LICENSE-MODELS.md), with the
    author's permission for use in Project Akshar. Inference uses ONNX Runtime,
    Copyright (c) Microsoft Corporation, under the MIT License. The Strict

@@ -15,11 +15,12 @@ It reports, for a folder of reference clips:
 ## Running
 
 You need JDK 17 or newer, `kotlinc` 2.x, `curl`, and a local copy of the upstream repository
-(<https://github.com/NikitHamal/asr>) for the model files and sample clips. The model files are
-under the Shrota Model License and are never committed here.
+(<https://github.com/NikitHamal/asr>) for the sample clips. The model files are bundled in this
+repository under `app/src/full/assets/voice/shrota/` (Shrota Model License 1.0).
 
 ```bash
-benchmarks/shrota/run.sh <asr>/model_tiny_v8 <asr>/data/boundary-rules.v1.json <asr>/samples 2
+V=app/src/full/assets/voice/shrota
+benchmarks/shrota/run.sh $V $V/boundary-rules.v1.json <asr>/samples 2
 ```
 
 The fourth argument is the number of intra-op threads (the app uses 2).

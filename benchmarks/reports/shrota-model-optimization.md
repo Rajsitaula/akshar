@@ -9,8 +9,9 @@ The upstream model is already dynamically quantized to INT8 (115 `MatMulInteger`
 pruned, distilled, or converted:
 
 - Quantizing an already quantized graph again cannot shrink it further and can only cost accuracy.
-- The Shrota Model License forbids redistributing modified or converted weights, so any changed
-  file could not be shipped to users anyway.
+- The written Shrota Model License forbids redistributing modified or converted weights. The owner
+  has the author's permission to optimize the model for Akshar, but no measured gain justifies a
+  modified file yet, so the bundled model is the upstream file.
 - Loading the upstream bytes unchanged is what makes SHA-256 pinning meaningful.
 
 ## Variant comparison

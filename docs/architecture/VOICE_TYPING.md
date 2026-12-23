@@ -18,9 +18,9 @@ The voice panel offers two engines for Nepali, chosen explicitly by the user and
 | On-device (default) | Shrota Tiny v9 through ONNX Runtime | never |
 | System voice | Android `SpeechRecognizer` (existing behavior) | depends on the system service |
 
-Akshar never switches from one to the other by itself. If the on-device model is missing, the
-panel says so and offers to install it; the user has to pick "System voice" to use the system
-service. English dictation always uses the system service because Shrota is a Nepali model.
+Akshar never switches from one to the other by itself. The on-device model is bundled in the
+Full Edition APK, so there is nothing to install; the user has to pick "System voice" to use the
+system service. English dictation always uses the system service because Shrota is a Nepali model.
 
 ## Data flow
 
@@ -97,8 +97,8 @@ works in search fields and does not depend on suggestions or the Smartbar.
 
 Nothing related to voice runs at keyboard startup: no model is loaded, no native library is
 loaded, and no thread exists until the user taps Speak in the voice panel. ONNX Runtime's native
-library is loaded on the first dictation. The model (about 31 MB on disk) is verified by SHA-256
-and loaded then, and released when the panel closes.
+library is loaded on the first dictation. The model (about 31 MB, bundled in the APK) is
+memory-mapped from the APK then, and released when the panel closes.
 
 ## Editions
 
@@ -109,7 +109,7 @@ and loaded then, and released when the panel closes.
 | ONNX Runtime | not linked | linked, ARM ABIs only |
 | Audio capture and inference code | stub (`src/offline`) | `src/full` |
 | Boundary rules asset | absent | bundled (MIT) |
-| Model weights | never | optional user import |
+| Model weights | absent | bundled, unmodified (Shrota Model License 1.0) |
 
 The edition-specific code sits behind `ShrotaRuntime`. `src/full` provides `ShrotaPlatform` with
 ONNX Runtime and `AudioRecord`; `src/offline` provides a `ShrotaPlatform` that reports
@@ -125,7 +125,6 @@ ONNX Runtime and `AudioRecord`; `src/offline` provides a `ShrotaPlatform` that r
 | Listening | सुन्दै छु... बोल्नुहोस् | Listening |
 | Partial | (preview text) | |
 | Finishing | प्रशोधन हुँदैछ... | Processing... |
-| Model missing | आवाज मोडल चाहिन्छ | Get voice model |
 | Blocked field | | Voice typing is disabled in password fields |
 | Error | माइक खोल्न सकिएन। / आवाज चिन्न सकिएन। | microphone or recognition failure |
 
@@ -141,8 +140,7 @@ keyboard's Snygg theme elements, so it follows every built-in theme.
   guarantee that only spaces change.
 - `ShrotaRecognizerTest`: silence never reaches the model, pause finalization, preview throttling,
   stop, cancel, noise bursts, forced splitting, bounded decode size.
-- `ShrotaModelStoreTest`: content-addressed import, tamper rejection, zip import without trusting
-  entry names, partial imports, corruption detection, failed import leaving the old pack intact.
+- `ShrotaModelPackTest`: the bundled file manifest (digest format, sizes, asset paths).
 
 `benchmarks/shrota/` runs the same sources end to end against real audio on a desktop.
 
