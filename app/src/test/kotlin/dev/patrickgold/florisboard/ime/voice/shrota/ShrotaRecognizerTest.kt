@@ -179,6 +179,35 @@ class ShrotaRecognizerTest {
     }
 
     @Test
+    fun `a whisper level voice 43 dB below normal is still recognized`() {
+        // Peaks near -58 dBFS. The model understands speech this quiet, so the detector must too.
+        feed(10) { silence() }
+        feed(15) { speech(amplitude = 60) }
+        val finals = feed(10) { silence() }.filterIsInstance<ShrotaResult.Final>()
+        assertEquals(listOf("शब्द"), finals.map { it.text })
+    }
+
+    @Test
+    fun `speech only a little louder than steady noise is kept whole and its end is found`() {
+        val random = java.util.Random(11)
+        val noise = { ShortArray(CHUNK) { (random.nextGaussian() * 1000).toInt().toShort() } }
+        // Loud steady noise (-30 dBFS), then two seconds of speech about 5 dB above it.
+        feed(30, noise)
+        val decodesOnNoise = model.decodedFrames.size
+        val results = feed(20) {
+            val n = noise()
+            val v = speech(amplitude = 4000)
+            ShortArray(CHUNK) { (n[it] + v[it]).toShort() }
+        } + feed(20, noise)
+        val finals = results.filterIsInstance<ShrotaResult.Final>().filter { it.text.isNotEmpty() }
+        assertEquals(1, finals.size, "the end of speech was not found in the noise")
+        // The final decode saw all two seconds of speech, not just its loudest parts.
+        val decodes = model.decodedFrames.drop(decodesOnNoise)
+        assertTrue(decodes.max() >= ShrotaFeatures.frameCount(20 * CHUNK), "speech was cut: $decodes")
+        assertEquals("", recognizer.finish().text)
+    }
+
+    @Test
     fun `steady background noise is not mistaken for endless speech`() {
         val random = java.util.Random(7)
         val noise = { ShortArray(CHUNK) { (random.nextGaussian() * 330).toInt().toShort() } }

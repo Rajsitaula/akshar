@@ -465,6 +465,7 @@ class ShrotaDictationCoreTest {
         val recorder = Recorder()
         core.startDictation(recorder)
         await("model loaded") { host.models.size == 1 }
+        assertTrue(host.microphones[0].drained.await(10, TimeUnit.SECONDS))
         core.trimMemory()
         assertTrue(engines.isLoaded, "a running dictation must keep its model")
         core.stopListening()

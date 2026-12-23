@@ -75,10 +75,16 @@ dictation is capturing and is 0 at all other times.
 The model is an offline (whole utterance) model, so the recognizer keeps the audio of the segment
 being spoken in memory and decodes it as a whole:
 
-- Speech is detected on 20 ms blocks against an adaptive noise floor that starts low (-63 dBFS),
-  so quiet speech and speech in the very first block are detected. One second of steady sound
-  (loudest block at most 2.5 times the quietest) is reclassified as background and raises the
-  floor, so a fan or hiss cannot hold a segment open.
+- Speech is detected on 20 ms blocks against an adaptive noise floor. A block starts speech when
+  it is 1.6 times louder than the floor and continues it while it is 1.3 times louder, and in any
+  case louder than -66 dBFS. The thresholds are low on purpose: the model still understands speech
+  recorded 30 dB quieter than usual and speech in noise, and it writes nothing for noise alone, so
+  a missed word costs more than a decoded stretch of noise. The floor starts low, so speech in the
+  very first block is detected.
+- One second of steady sound (loudest block at most 1.5 times the quietest) is reclassified as
+  background and sets the floor, so a fan or hiss cannot hold a segment open. In noise whose level
+  keeps changing, the end of speech can be found late; the segment is then closed by the 20 s
+  limit or by Stop, and no words are lost.
 - While the user speaks, the segment is re-decoded at most every 800 ms of new audio for a preview.
   Previews are skipped whenever recognition is behind the microphone, and are spaced at least three
   times the duration of the last decode apart, so a slow phone spends at most about a third of

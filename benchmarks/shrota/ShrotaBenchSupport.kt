@@ -189,12 +189,32 @@ object Audio {
     /**
      * SYNTHETIC noise: adds white Gaussian noise at [snrDb] relative to the clip's speech
      * loudness ([activeRms]). This is a robustness probe, not a recording made in a noisy room.
+     * With [varying] the noise level wanders within 6 dB above and below that level, changing
+     * every half second. [tailSamples] of noise alone are appended after the clip.
      */
-    fun addNoise(pcm: ShortArray, snrDb: Double, seed: Long): ShortArray {
+    fun addNoise(
+        pcm: ShortArray,
+        snrDb: Double,
+        seed: Long,
+        varying: Boolean = false,
+        tailSamples: Int = 0,
+    ): ShortArray {
         val noiseRms = activeRms(pcm) / 10.0.pow(snrDb / 20.0) * 32768.0
         val random = Random(seed)
-        return ShortArray(pcm.size) {
-            (pcm[it] + random.nextGaussian() * noiseRms).roundToInt().coerceIn(-32768, 32767).toShort()
+        val total = pcm.size + tailSamples
+        val step = RATE / 2
+        val levels = if (!varying) null else {
+            val wander = Random(seed xor 0x5DEECE66DL)
+            DoubleArray(total / step + 2) { 10.0.pow((wander.nextDouble() * 12.0 - 6.0) / 20.0) }
+        }
+        return ShortArray(total) {
+            val level = if (levels == null) 1.0 else {
+                val at = it.toDouble() / step
+                val k = at.toInt()
+                levels[k] + (levels[k + 1] - levels[k]) * (at - k)
+            }
+            val speech = if (it < pcm.size) pcm[it].toInt() else 0
+            (speech + random.nextGaussian() * noiseRms * level).roundToInt().coerceIn(-32768, 32767).toShort()
         }
     }
 

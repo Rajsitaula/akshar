@@ -68,6 +68,8 @@ private const val USAGE = """usage: ShrotaBench --pack <dir> --rules <boundary-r
   --noise-snr D                  SYNTHETIC: add white noise at D dB below the speech level
   --main-mic-gap-ms N            audio main lost on a cold start (default: this run's load time)
   --max-seg-s S, --min-rms R     override recognizer settings (experiments only)
+  --vad ON,OFF,STEADY            override the speech detector ratios (experiments only)
+  --tune-vad                     speech detector grid on quiet and SYNTHETIC noisy audio; dev split only
   --cache <dir>                  reuse offline log-probabilities (timings are then not measured)
   --tune                         grid over decoder weights; allowed on a dev split only
   --text-stage <class>           grammar and punctuation hook (see ShrotaBenchTextStage)
@@ -259,7 +261,11 @@ fun main(args: Array<String>) {
         maxSegmentSamples = options.double("--max-seg-s")?.let { (it * Audio.RATE).toInt() }
             ?: defaults.maxSegmentSamples,
         minSpeechRms = options.double("--min-rms")?.toFloat() ?: defaults.minSpeechRms,
-    )
+    ).let { base ->
+        // --vad on,off,steady overrides the speech detector ratios (experiments only).
+        val vad = options.text("--vad")?.split(",")?.map { it.toFloat() } ?: return@let base
+        base.copy(speechOnRatio = vad[0], speechOffRatio = vad[1], steadyNoiseRatio = vad[2])
+    }
     val pipeline = Pipeline(
         model, ShrotaModelPack.featuresFromCmvnJson(cmvnJson), tokenizer, rules, lexicon, recognizerConfig,
         previews = !options.has("--no-previews"),
@@ -300,6 +306,15 @@ fun main(args: Array<String>) {
     if (options.has("--tune")) {
         require(dataset.split == "dev") { "decoder weights may only be tuned on a dev split, not '${dataset.split}'" }
         tune(clips, tokenizer, rules, lexicon) { clip -> offlineLogProbs(clip, prepare(clip), null) }
+        model.close()
+        return
+    }
+
+    if (options.has("--tune-vad")) {
+        require(dataset.split == "dev") {
+            "the speech detector may only be tuned on a dev split, not '${dataset.split}'"
+        }
+        tuneVad(clips, model, pipeline, options.text("--vad-set") ?: "all")
         model.close()
         return
     }
@@ -606,6 +621,93 @@ private fun tune(
     for (beam in listOf(2, 4, 16)) {
         val decoder = ShrotaLexiconDecoder(tokenizer, lexicon, ShrotaDecoderConfig(beamWidth = beam))
         run("shipped weights, beam width $beam") { rules.apply(decoder.decode(it)) }
+    }
+}
+
+/**
+ * Speech detector grid. Every clip is played clean, quieter, and with SYNTHETIC noise, followed by
+ * two seconds without speech, through the live recognizer with each candidate setting. Reported per
+ * setting and condition: word error rate, and how often the end of speech was found before the
+ * audio ran out ("end found"). The whole-clip row is the same audio decoded without any speech
+ * detector, which is the best a detector can reach. Dev split only (checked by the caller).
+ */
+private fun tuneVad(clips: List<Clip>, model: ShrotaOrtModel, pipeline: Pipeline, which: String) {
+    class Condition(val name: String, val gainDb: Double, val snrDb: Double?, val varying: Boolean)
+    val conditions = listOf(
+        Condition("clean", 0.0, null, false),
+        Condition("quiet -20 dB", -20.0, null, false),
+        Condition("quiet -30 dB", -30.0, null, false),
+        Condition("noise 20 dB", 0.0, 20.0, false),
+        Condition("noise 10 dB", 0.0, 10.0, false),
+        Condition("noise 5 dB", 0.0, 5.0, false),
+        Condition("varying noise 10 dB", 0.0, 10.0, true),
+    )
+    val base = pipeline.recognizerConfig
+    fun config(on: Float, off: Float, steady: Float, minRms: Float) = "on $on off $off steady $steady min $minRms" to
+        base.copy(speechOnRatio = on, speechOffRatio = off, steadyNoiseRatio = steady, minSpeechRms = minRms)
+    val configs = when (which) {
+        "shipped" -> listOf("shipped" to base)
+        else -> listOf(
+            config(3f, 3f, 2.5f, 0.002f),
+            config(2f, 1.4f, 1.5f, 0.002f),
+            config(2f, 1.4f, 1.5f, 0.001f),
+            config(2f, 1.4f, 1.5f, 0.0005f),
+            config(1.6f, 1.3f, 1.5f, 0.0005f),
+            config(2.5f, 1.5f, 1.5f, 0.0005f),
+            config(2f, 1.4f, 2f, 0.0005f),
+        )
+    }
+    val tail = 2 * Audio.RATE
+    val chunk = ShrotaRecognizer.CAPTURE_CHUNK
+    val whole = conditions.map { Score(it.name) }
+    val scores = configs.map { conditions.map { c -> Score(c.name) } }
+    val endFound = configs.map { IntArray(conditions.size) }
+    val segments = configs.map { IntArray(conditions.size) }
+    val buffer = ShortArray(chunk)
+    for ((index, clip) in clips.withIndex()) {
+        val original = Audio.readWav(clip.file)
+        for ((c, condition) in conditions.withIndex()) {
+            val quiet = Audio.gain(original, condition.gainDb)
+            val pcm = if (condition.snrDb == null) quiet.copyOf(quiet.size + tail) else {
+                Audio.addNoise(quiet, condition.snrDb, clip.id.hashCode().toLong(), condition.varying, tail)
+            }
+            val floats = FloatArray(pcm.size) { pcm[it] / 32768f }
+            val frames = ShrotaFeatures.frameCount(pcm.size)
+            val mel = FloatArray(frames * ShrotaFeatures.NUM_MELS)
+            pipeline.features.compute(floats, floats.size, 0, frames, mel, 0)
+            whole[c].add(clip.scoringRef, pipeline.rules.apply(pipeline.decoder.decode(model.logProbs(mel, frames))))
+            for ((k, entry) in configs.withIndex()) {
+                val recognizer = ShrotaRecognizer(
+                    model, pipeline.features, pipeline.tokenizer, pipeline.rules, entry.second, pipeline.decoder,
+                )
+                val texts = ArrayList<String>()
+                var offset = 0
+                while (offset < pcm.size) {
+                    val n = min(chunk, pcm.size - offset)
+                    System.arraycopy(pcm, offset, buffer, 0, n)
+                    offset += n
+                    recognizer.accept(buffer, n)
+                    val result = recognizer.step(allowPartial = false)
+                    if (result is ShrotaResult.Final && result.text.isNotEmpty()) texts.add(result.text)
+                }
+                val last = recognizer.finish().text
+                if (last.isEmpty()) endFound[k][c]++ else texts.add(last)
+                segments[k][c] += texts.size
+                scores[k][c].add(clip.scoringRef, texts.joinToString(" "))
+            }
+        }
+        if ((index + 1) % 20 == 0) System.err.println("  ${index + 1}/${clips.size} clips")
+    }
+    println("speech detector grid, ${clips.size} clips; noise is SYNTHETIC white noise")
+    println("each cell: WER % / end of speech found % / segments")
+    println("| Setting | " + conditions.joinToString(" | ") { it.name } + " |")
+    println("| --- |" + " --- |".repeat(conditions.size))
+    println("| whole clip, no detector | " + whole.joinToString(" | ") { "%.2f".format(it.wer) } + " |")
+    for ((k, entry) in configs.withIndex()) {
+        val cells = conditions.indices.joinToString(" | ") { c ->
+            "%.2f / %.0f / %d".format(scores[k][c].wer, 100.0 * endFound[k][c] / clips.size, segments[k][c])
+        }
+        println("| ${entry.first} | $cells |")
     }
 }
 

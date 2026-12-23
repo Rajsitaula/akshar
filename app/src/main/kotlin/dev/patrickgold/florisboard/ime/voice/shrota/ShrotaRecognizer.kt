@@ -40,8 +40,22 @@ data class ShrotaRecognizerConfig(
     val splitSearchSamples: Int = 6 * ShrotaFeatures.SAMPLE_RATE,
     /** Speech blocks (20 ms each) required before a segment is worth decoding. */
     val minSpeechBlocks: Int = 8,
-    /** Absolute RMS floor (full scale = 1.0) below which a block is never speech. */
-    val minSpeechRms: Float = 0.002f,
+    /**
+     * Absolute RMS floor (full scale = 1.0) below which a block is never speech: -66 dBFS. It is
+     * this low because the model still understands speech recorded 30 dB quieter than usual, and
+     * a detector that ignores it throws those words away.
+     */
+    val minSpeechRms: Float = 0.0005f,
+    /** A block starts speech when it is this many times louder than the background noise. */
+    val speechOnRatio: Float = 1.6f,
+    /** Once speech has started, a block continues it while it is this many times louder. */
+    val speechOffRatio: Float = 1.3f,
+    /**
+     * A second of sound whose loudest 20 ms block is at most this many times its quietest is
+     * steady background noise, not speech. Steady noise stays below 1.4; speech in noise as
+     * loud as itself still exceeds 1.5 in all but a few windows.
+     */
+    val steadyNoiseRatio: Float = 1.5f,
     /**
      * A preview is skipped until this many times the duration of the last decode has passed, so
      * previews never take more than about one third of the processor on a slow phone.
@@ -110,14 +124,10 @@ class ShrotaRecognizer(
         private const val FORCED_SPLIT_GUARD = ShrotaFeatures.SAMPLE_RATE / 2
         private const val NOISE_FLOOR_START = 0.0007f
         private const val NOISE_FLOOR_MIN = 1e-4f
-        private const val NOISE_FLOOR_MAX = 0.05f
-        private const val NOISE_SPEECH_RATIO = 3f
+        private const val NOISE_FLOOR_MAX = 0.3f
 
         /** One second of blocks: the window used to tell steady noise from speech. */
         private const val STEADY_BLOCKS = 50
-
-        /** Speech varies far more than this between its loudest and quietest 20 ms in a second. */
-        private const val STEADY_RATIO = 2.5f
         private const val NANOS_PER_SAMPLE = 1_000_000_000L / ShrotaFeatures.SAMPLE_RATE
     }
 
@@ -133,6 +143,7 @@ class ShrotaRecognizer(
     private var blocks = 0
     private var noiseFloor = NOISE_FLOOR_START
     private var speechRun = 0
+    private var inSpeech = false
 
     private var speechBlocks = 0
     private var firstSpeechStart = 0
@@ -175,7 +186,9 @@ class ShrotaRecognizer(
         var sum = 0.0
         for (i in start until start + BLOCK) sum += pcm[i] * pcm[i]
         val rms = sqrt(sum / BLOCK).toFloat()
-        val isSpeech = rms > max(config.minSpeechRms, noiseFloor * NOISE_SPEECH_RATIO)
+        val ratio = if (inSpeech) config.speechOffRatio else config.speechOnRatio
+        val isSpeech = rms > max(config.minSpeechRms, noiseFloor * ratio)
+        inSpeech = isSpeech
         noiseFloor = if (isSpeech) noiseFloor * 1.0005f else 0.95f * noiseFloor + 0.05f * rms
         noiseFloor = min(max(noiseFloor, NOISE_FLOOR_MIN), NOISE_FLOOR_MAX)
         blockRms[blocks] = rms
@@ -209,10 +222,13 @@ class ShrotaRecognizer(
             low = min(low, blockRms[b])
             high = max(high, blockRms[b])
         }
-        if (high > low * STEADY_RATIO) return
-        noiseFloor = min(high, NOISE_FLOOR_MAX)
+        if (high > low * config.steadyNoiseRatio) return
+        var sum = 0f
+        for (b in from until blocks) sum += blockRms[b]
+        noiseFloor = min(sum / STEADY_BLOCKS, NOISE_FLOOR_MAX)
         for (b in from until blocks) blockSpeech[b] = false
         speechRun = 0
+        inSpeech = false
         samplesSinceSpeech += STEADY_BLOCKS.toLong() * BLOCK
         recountSpeech()
     }
@@ -269,6 +285,7 @@ class ShrotaRecognizer(
         blocks = 0
         speechBlocks = 0
         speechRun = 0
+        inSpeech = false
         firstSpeechStart = 0
         lastSpeechEnd = 0
         lengthAtLastDecode = 0
