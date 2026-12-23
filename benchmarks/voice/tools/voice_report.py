@@ -38,6 +38,39 @@ def table(header: Sequence[str], rows: Iterable[Sequence[Any]]) -> List[str]:
     return lines + [""]
 
 
+def view_wer(stage: dict, name: str) -> str:
+    view = stage["views"][name]
+    return "n/a" if isinstance(view, str) else pct(view["wer"]["wer"])
+
+
+def view_sections(stages: dict) -> List[str]:
+    out: List[str] = []
+    variants = {n: s["views"]["normalized+variants"] for n, s in stages.items()
+                if not isinstance(s["views"]["normalized+variants"], str)}
+    if variants:
+        out += ["## Accepted spelling variants", "",
+                "What `normalized+variants` counted as correct, per utterance variant.", ""]
+        out += table(("Stage", "WER", "95% CI", "CER", "Variant matches", "Word errors removed"),
+                     [(n, pct(v["wer"]["wer"]), interval(v["wer"]["ci95"]), pct(v["cer"]["cer"]),
+                       v["variant_matches"], v["word_errors_removed"])
+                      for n, v in variants.items()])
+        rows = [(n, r["reference"], r["hypothesis"], r["matches"], r["word_errors_removed"])
+                for n, v in variants.items() for r in v["by_variant"]]
+        if rows:
+            out += table(("Stage", "Reference", "Hypothesis", "Matches", "Errors removed"), rows)
+    spoken = {n: s["views"]["normalized+spoken"] for n, s in stages.items()
+              if not isinstance(s["views"]["normalized+spoken"], str)}
+    if spoken:
+        out += ["## Spoken references", "",
+                "`normalized+spoken` uses the reference (written or read aloud) with fewer word "
+                "errors. It is not a headline view.", ""]
+        out += table(("Stage", "WER", "CER", "Text won", "Spoken won", "Tie (text used)",
+                      "No spoken reference"),
+                     [(n, pct(v["wer"]["wer"]), pct(v["cer"]["cer"]),
+                       *v["reference_used"].values()) for n, v in spoken.items()])
+    return out
+
+
 def markdown(report: dict) -> str:
     scorer, corpus, stages = report["scorer"], report["corpus"], report["stages"]
     out = ["# Voice typing benchmark report", ""]
@@ -65,19 +98,24 @@ def markdown(report: dict) -> str:
                 "number written the other way counts as an error. See the view without "
                 "number-bearing references below.", ""]
 
-    out += ["## Headline: strict and normalised side by side", ""]
+    out += ["## Headline: all views side by side", "",
+            f"Headline view for this set: `{report['headline_view']}`. Strict is always shown.", ""]
     rows = []
     for name, stage in stages.items():
         strict = stage["profiles"]["strict"]
         normal = stage["profiles"]["normalized"]
         rows.append((name, stage["utterances"], stage["missing"],
                      pct(strict["wer"]["wer"]), pct(normal["wer"]["wer"]),
+                     view_wer(stage, "normalized+variants"), view_wer(stage, "normalized+spoken"),
                      interval(normal["wer"]["ci95"]), pct(strict["cer"]["cer"]),
                      pct(normal["cer"]["cer"]), interval(normal["cer"]["ci95"]),
                      pct(normal["sentence_exact"]["rate"])))
-    out += table(("Stage", "n", "Missing", "WER strict", "WER norm.", "WER norm. 95% CI",
+    out += table(("Stage", "n", "Missing", "WER strict", "WER norm.", "WER norm.+variants",
+                  "WER norm.+spoken", "WER norm. 95% CI",
                   "CER strict", "CER norm.", "CER norm. 95% CI", "Exact sentence norm."), rows)
     out += ["CER is computed with all spaces removed.", ""]
+
+    out += view_sections(stages)
 
     out += ["## Error counts", ""]
     rows = []
@@ -256,14 +294,20 @@ def _corrected(report: dict) -> Optional[str]:
 def _wer(report: dict, stage: Optional[str]) -> str:
     if stage is None or stage not in report["stages"]:
         return NOT_MEASURED
-    profiles = report["stages"][stage]["profiles"]
-    return (f"{pct(profiles['normalized']['wer']['wer'])} norm. / "
-            f"{pct(profiles['strict']['wer']['wer'])} strict ({stage})")
+    block = report["stages"][stage]
+    profiles = block["profiles"]
+    parts = [f"{pct(profiles['normalized']['wer']['wer'])} norm."]
+    for name, label in (("normalized+variants", "norm.+variants"),
+                        ("normalized+spoken", "norm.+spoken")):
+        if not isinstance(block["views"][name], str):
+            parts.append(f"{pct(block['views'][name]['wer']['wer'])} {label}")
+    parts.append(f"{pct(profiles['strict']['wer']['wer'])} strict")
+    return f"{' / '.join(parts)} ({stage})"
 
 
 def _column(report: Optional[dict]) -> List[str]:
     if report is None:
-        return [NO_DATA] * 11
+        return [NO_DATA] * 12
     stages, corpus = report["stages"], report["corpus"]
     corrected = _corrected(report)
     final = corrected or ("raw" if "raw" in stages else list(stages)[0])
@@ -288,6 +332,7 @@ def _column(report: Optional[dict]) -> List[str]:
             break
     return [
         str(corpus["utterances"]), str(corpus["speakers"]), ", ".join(corpus["splits"]),
+        report["headline_view"],
         _wer(report, "raw"), _wer(report, corrected), _wer(report, "live"),
         f"{pct(cer)} ({final})", pct(block["word_boundaries"]["word_boundary_accuracy"]),
         punctuation, latency,
@@ -300,7 +345,8 @@ def comparison(reports: Sequence[Optional[dict]]) -> str:
     versions = {r["scorer"]["normalization_fingerprint"] for r in reports if r}
     if len(versions) > 1:
         raise ValueError("reports were scored with different normalisation rules; score again")
-    labels = ("Sample count", "Speaker count", "Datasets and splits", "Raw model WER",
+    labels = ("Sample count", "Speaker count", "Datasets and splits", "Headline view",
+              "Raw model WER",
               "Corrected WER", "Production pipeline WER", "CER", "Word-boundary accuracy",
               "Punctuation accuracy", "Inference latency", "Excluded utterances")
     columns = [_column(r) for r in reports]

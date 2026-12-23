@@ -15,6 +15,7 @@ trusted, not a high score. All tools are pure Python 3 (3.9 or newer, standard l
 | `tools/voice_metrics.py` | Alignment and metric definitions |
 | `tools/voice_score.py`, `tools/voice_report.py` | Scorer, JSON and Markdown reports, comparison table |
 | `tools/voice_regression.py` | Regression check and metric history |
+| `tools/voice_manifest_join.py` | Fills references and metadata from a recording manifest |
 | `smoke/` | Hand-written fixtures for CI. They are not measurements |
 | `baselines/` | Pinned values for regression detection |
 | `history/` | Append-only metric history |
@@ -25,6 +26,35 @@ The scorer reads hypothesis files with schema `akshar.voice.hyp/1`: one JSON obj
 `dataset`, `split`, `id`, `ref_raw`, optional `ref_norm`, `speaker`, `category`, `audio_sec`,
 `timing`, `meta`, and `stages` (any of `upstream`, `raw`, `boundary`, `grammar`, `punct`, `live`).
 A stage that was not run is left out. An empty string means the pipeline produced nothing.
+Two optional `meta` fields add views: `variants`, a list of groups of equally valid written forms
+such as `[["ठूलो","ठुलो"],["एक जना","एकजना"]]`, and `ref_spoken`, the reference as read aloud.
+
+## Which view is the headline
+
+| Dataset | Headline view | Also shown |
+| --- | --- | --- |
+| FLEURS and any set without accepted variants | `normalized` | `strict` |
+| Recording manifest (`akshar-realworld`) | `normalized+variants` | `normalized`, `strict`, `normalized+spoken` |
+
+`strict` is always shown. The report names the headline view in `headline_view`: it is
+`normalized+variants` only when every utterance belongs to an `akshar-realworld` dataset and at
+least one carries variants. `normalized+spoken` is never a headline.
+
+## Recording manifest runs
+
+A producer writes only `id` (the prompt id) and `stages`, plus `speaker`, `audio_sec` and
+`timing` when it has them. The join adds the schema, dataset, split, category, `ref_raw` and
+`meta` (`proper_nouns`, `latin_tokens`, `tags`, `variants`, `ref_spoken`) from the manifest.
+
+```bash
+python3 -B benchmarks/voice/tools/voice_manifest_join.py HYP.jsonl \
+  --manifest benchmarks/voice/manifests/akshar-realworld-v0.1.0.jsonl --out JOINED.jsonl
+python3 -B benchmarks/voice/tools/voice_score.py score JOINED.jsonl --json-out report.json \
+  --markdown-out report.md
+```
+
+The join stops on an unknown id, or when a `ref_raw` already in the file differs from the
+manifest text. The manifest overrides any `variants` or `ref_spoken` in the input.
 
 ## Commands
 
@@ -107,7 +137,8 @@ Not done on purpose: chandrabindu and anusvara are not unified, hrasva and dirgh
 unified, visarga is not dropped, and number words are not converted to digits. These are real
 differences in written Nepali.
 
-Changing any rule requires a new `NORMALIZATION_VERSION` and a new pinned fingerprint in
+The scorer version (1.1.0, which added the two views above) and the normalisation version
+(1.0.0, rules unchanged) are separate. Changing any rule requires a new `NORMALIZATION_VERSION` and a new pinned fingerprint in
 `tools/test_voice_normalize.py`, and every baseline must be pinned again in a reviewed commit
 that says why. The regression check refuses to compare reports from different rules.
 
@@ -129,6 +160,45 @@ Measured on the FLEURS `ne_np` TSV files (reference text only, no model involved
   Any WER computed directly against it is inflated by about that much.
 - The reference text keeps parenthesised English after the Nepali term, which speakers may or may
   not read. This is a property of the dataset that no rule should hide.
+
+### `normalized+variants`
+
+`normalized` text, with one change to the alignment: a span of reference words may match, at no
+cost, another form from a variant group attached to that same utterance. The form may have a
+different number of words (`एक जना` and `एकजना`).
+
+- The match applies only to the words aligned at that place. There is no global replacement, and
+  one utterance's variants never apply to another. An utterance without variants scores as in
+  `normalized`. So do `MANIFEST.json` dataset-level rules: they count only where a prompt lists
+  them.
+- Among equal costs the order is match or substitution, variant, deletion, insertion.
+- WER and CER keep the denominators of the reference as written. CER is measured against the
+  reference with the matched spans written the way the hypothesis wrote them, and is never
+  higher than the `normalized` CER.
+- The report lists every accepted pair with its number of matches and the word errors it removed,
+  and the total errors removed. Nothing is truncated.
+- Variants are part of the reference set SHA-256, so adding one breaks a pinned baseline.
+
+Proper nouns, code switching, boundaries, spelling, capture, punctuation and stage contribution
+are computed as before, without variants.
+
+Manifest notes can list a variant of a word that occurs only in the read-aloud form (mostly
+number words and रुपैयाँ). These change no score today, and the join tool reports how many there
+are.
+
+### `normalized+spoken`
+
+For each utterance with `ref_spoken`, the hypothesis is scored against both `ref_raw` and
+`ref_spoken` under `normalized`, and the one with fewer word errors is used for WER, CER and
+exact match. A tie uses the written text. The report counts which reference won. Because a
+spoken reference usually has more words, the denominator changes; it is shown as
+`reference_units`. Utterances without `ref_spoken` use the text. Variants are not applied, and
+no number words are parsed. A recogniser that writes `साढे सात` for `7:30`, or `वाइफाइको` for
+`WiFi को`, heard correctly but did not format; compare this view with `normalized` to see how
+much of the error is formatting. Code-switching recall is unchanged and still counts Devanagari
+words found instead of Latin ones.
+
+Each view is computed on its own: there is no combined variants and spoken view.
 
 ## Metric definitions
 

@@ -9,7 +9,7 @@ import functools
 import random
 import unicodedata
 from dataclasses import dataclass
-from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
+from typing import Dict, FrozenSet, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 import voice_normalize as vn
 
@@ -19,7 +19,7 @@ MAX_JOIN = 4
 
 
 class Op(NamedTuple):
-    """One alignment step. ``kind`` is ok, sub, del, ins, join or split.
+    """One alignment step. ``kind`` is ok, sub, del, ins, join, split or var.
 
     ``i`` and ``j`` are the start indices in reference and hypothesis; ``n`` and ``m`` are the
     number of reference and hypothesis items consumed.
@@ -32,23 +32,41 @@ class Op(NamedTuple):
     m: int
 
 
-def align(ref: Sequence[str], hyp: Sequence[str], boundaries: bool = False) -> List[Op]:
+Variants = Dict[Tuple[str, ...], FrozenSet[Tuple[str, ...]]]
+
+
+def variant_table(groups: Sequence[Sequence[str]]) -> Variants:
+    """Lookup from a normalised reference span to the spans accepted in its place.
+
+    ``groups`` are lists of equally valid written forms; a form may be more than one word.
+    """
+    table: Dict[Tuple[str, ...], Set[Tuple[str, ...]]] = {}
+    for group in groups:
+        forms = sorted({tuple(vn.words(form)) for form in group} - {()})
+        for form in forms:
+            table.setdefault(form, set()).update(f for f in forms if f != form)
+    return {key: frozenset(value) for key, value in table.items() if value}
+
+
+def align(ref: Sequence[str], hyp: Sequence[str], boundaries: bool = False,
+          variants: Optional[Variants] = None) -> List[Op]:
     """Levenshtein alignment with unit costs and a fixed tie-break.
 
     The table is filled from the start and traced back from the end. Among equal-cost
-    predecessors the order of preference is: diagonal (match or substitution), join, split,
-    deletion, insertion. With ``boundaries=True``, joining 2 to ``MAX_JOIN`` reference words into
+    predecessors the order of preference is: diagonal (match or substitution), variant, join,
+    split, deletion, insertion. A variant step (cost 0) matches a reference span against an
+    accepted form of exactly that span. With ``boundaries=True``, joining 2 to ``MAX_JOIN`` reference words into
     one identical hypothesis word, or splitting one into several, costs nothing.
 
-    Without ``boundaries`` only a diagonal band is filled, widened until it is at least as wide
+    Without ``boundaries`` or ``variants`` only a diagonal band is filled, widened until it is at least as wide
     as the distance. Every optimal path lies inside such a band, so the result is the same as
     for the full table.
     """
     width = max(abs(len(ref) - len(hyp)), 8)
-    if boundaries:
+    if boundaries or variants:
         width = max(len(ref), len(hyp))
     while True:
-        distance, back = _fill(ref, hyp, boundaries, width)
+        distance, back = _fill(ref, hyp, boundaries, width, variants)
         if distance <= width or width >= max(len(ref), len(hyp)):
             break
         width *= 2
@@ -68,7 +86,7 @@ _OK, _SUB, _DEL, _INS = ("ok", 1, 1), ("sub", 1, 1), ("del", 1, 0), ("ins", 0, 1
 
 
 def _fill(ref: Sequence[str], hyp: Sequence[str], boundaries: bool,
-          width: int) -> Tuple[int, list]:
+          width: int, variants: Optional[Variants] = None) -> Tuple[int, list]:
     rows, cols = len(ref), len(hyp)
     far = 1 << 30
     cost: List[List[int]] = []
@@ -90,6 +108,16 @@ def _fill(ref: Sequence[str], hyp: Sequence[str], boundaries: bool,
                     best, step = above[j - 1], _OK
                 else:
                     best, step = above[j - 1] + 1, _SUB
+                if variants:
+                    for key, forms in variants.items():
+                        n = len(key)
+                        if n > i or tuple(ref[i - n:i]) != key:
+                            continue
+                        for form in sorted(forms):
+                            m = len(form)
+                            if m <= j and tuple(hyp[j - m:j]) == form \
+                                    and cost[i - n][j - m] < best:
+                                best, step = cost[i - n][j - m], ("var", n, m)
                 if boundaries:
                     for k in range(2, min(MAX_JOIN, i) + 1):
                         if "".join(ref[i - k:i]) == hyp[j - 1] and cost[i - k][j - 1] < best:

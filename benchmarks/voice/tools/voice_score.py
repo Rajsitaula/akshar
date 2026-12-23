@@ -29,7 +29,10 @@ import voice_metrics as vm
 import voice_normalize as vn
 import voice_report
 
-SCORER_VERSION = "1.0.0"
+SCORER_VERSION = "1.1.0"
+REALWORLD_DATASET = "akshar-realworld"
+VARIANT_VIEW = "normalized+variants"
+SPOKEN_VIEW = "normalized+spoken"
 HYP_SCHEMA = "akshar.voice.hyp/1"
 REPORT_SCHEMA = "akshar.voice.report/1"
 STAGES = ("upstream", "raw", "boundary", "grammar", "punct", "live")
@@ -127,6 +130,7 @@ def load(paths: Sequence[str]) -> Tuple[List[Utterance], List[dict], Counter]:
             if not isinstance(ref_raw, str) or not vn.words(ref_raw):
                 excluded["reference_empty"] += 1
                 continue
+            _check_meta(data.get("meta") or {}, where)
             cluster = f"{data['dataset']}/{data['split']}/{data['id']}"
             utterances.append(Utterance(f"{cluster}#{len(utterances) + 1}", cluster, data,
                                         ref_raw, stages, data.get("meta") or {}))
@@ -135,14 +139,29 @@ def load(paths: Sequence[str]) -> Tuple[List[Utterance], List[dict], Counter]:
     return utterances, inputs, excluded
 
 
+def _check_meta(meta: Any, where: str) -> None:
+    if not isinstance(meta, dict):
+        raise InputError(f"{where}: meta must be an object")
+    groups = meta.get("variants")
+    if groups is not None and not (isinstance(groups, list) and all(
+            isinstance(g, list) and len(g) >= 2 and all(isinstance(f, str) and f for f in g)
+            for g in groups)):
+        raise InputError(f"{where}: meta.variants must be a list of lists of two or more forms")
+    if not isinstance(meta.get("ref_spoken", ""), (str, type(None))):
+        raise InputError(f"{where}: meta.ref_spoken must be a string")
+
+
 def reference_sha256(utterances: Sequence[Utterance]) -> str:
     """Identity of the scored set: ids, references and metadata, independent of order."""
-    rows = sorted(
-        json.dumps([u.data["dataset"], u.data["split"], str(u.data["id"]),
-                    unicodedata.normalize("NFC", u.ref_raw), u.data.get("ref_norm"),
-                    u.meta.get("proper_nouns") or [], u.meta.get("latin_tokens") or []],
-                   ensure_ascii=False)
-        for u in utterances)
+    def row(u: Utterance) -> str:
+        fields = [u.data["dataset"], u.data["split"], str(u.data["id"]),
+                  unicodedata.normalize("NFC", u.ref_raw), u.data.get("ref_norm"),
+                  u.meta.get("proper_nouns") or [], u.meta.get("latin_tokens") or []]
+        # Appended only when present, so sets without them keep their earlier hash.
+        extra = {k: u.meta[k] for k in ("variants", "ref_spoken") if u.meta.get(k)}
+        return json.dumps(fields + ([extra] if extra else []), ensure_ascii=False, sort_keys=True)
+
+    rows = sorted(row(u) for u in utterances)
     return hashlib.sha256("\n".join(rows).encode()).hexdigest()
 
 
@@ -175,6 +194,80 @@ def profile_block(items: Sequence[Scored]) -> dict:
     return {"utterances": len(items), "wer": error_block(items, "word"),
             "cer": error_block(items, "char"),
             "sentence_exact": {"count": exact, "rate": vm.rate(exact, len(items))}}
+
+
+def variant_view(items: Sequence[Scored]) -> Any:
+    """``normalized`` with each utterance's own accepted variants counted as correct."""
+    if not any(s.utt.meta.get("variants") for s in items):
+        return "NOT_APPLICABLE (no accepted variants in this set)"
+    rescored: List[Scored] = []
+    matches: Counter = Counter()
+    saved: Counter = Counter()
+    carrying = 0
+    for s in items:
+        table = vm.variant_table(s.utt.meta.get("variants") or [])
+        carrying += bool(table)
+        if not table or s.ref == s.hyp:
+            rescored.append(s)
+            continue
+        ops = vm.align(s.ref, s.hyp, variants=table)
+        best_form = list(s.ref)
+        for op in reversed(ops):
+            if op.kind != "var":
+                continue
+            ref_span, hyp_span = s.ref[op.i:op.i + op.n], s.hyp[op.j:op.j + op.m]
+            best_form[op.i:op.i + op.n] = hyp_span
+            pair = (" ".join(ref_span), " ".join(hyp_span))
+            matches[pair] += 1
+            saved[pair] += vm.count_ops(vm.align(ref_span, hyp_span), op.n).errors
+        words = vm.count_ops(ops, len(s.ref))
+        chars = _char_counts("".join(best_form), "".join(s.hyp))
+        if chars.errors > s.chars.errors:
+            chars = s.chars
+        # Denominators stay those of the reference as written.
+        rescored.append(Scored(s.utt, s.ref, s.hyp, ops, words,
+                               chars._replace(ref=s.chars.ref)))
+    exact = sum(s.words.errors == 0 for s in rescored)
+    return {
+        "utterances": len(rescored),
+        "utterances_with_variants": carrying,
+        "wer": error_block(rescored, "word"),
+        "cer": error_block(rescored, "char"),
+        "sentence_exact": {"count": exact, "rate": vm.rate(exact, len(rescored))},
+        "variant_matches": sum(matches.values()),
+        "word_errors_removed": sum(s.words.errors for s in items)
+        - sum(s.words.errors for s in rescored),
+        "by_variant": [{"reference": a, "hypothesis": b, "matches": count,
+                        "word_errors_removed": saved[(a, b)]}
+                       for (a, b), count in sorted(matches.items(),
+                                                   key=lambda x: (-x[1], x[0]))],
+    }
+
+
+def spoken_view(items: Sequence[Scored], stage: str) -> Any:
+    """Per utterance, the written or the read-aloud reference, whichever has fewer word errors."""
+    if not any(s.utt.meta.get("ref_spoken") for s in items):
+        return "NOT_APPLICABLE (no spoken references in this set)"
+    chosen: List[Scored] = []
+    winners: Counter = Counter()
+    for s in items:
+        spoken = s.utt.meta.get("ref_spoken")
+        if not spoken or not vn.words(spoken):
+            winners["no_spoken_reference"] += 1
+            chosen.append(s)
+            continue
+        other = score_text(s.utt, vn.normalize(spoken), vn.normalize(s.utt.stages[stage]))
+        if other.words.errors < s.words.errors:
+            winners["spoken"] += 1
+            chosen.append(other)
+        else:
+            winners["text" if s.words.errors < other.words.errors else "tie_text_used"] += 1
+            chosen.append(s)
+    block = profile_block(chosen)
+    block["reference_used"] = {
+        name: winners[name]
+        for name in ("text", "spoken", "tie_text_used", "no_spoken_reference")}
+    return block
 
 
 def boundary_block(items: Sequence[Scored]) -> dict:
@@ -637,6 +730,7 @@ def build_report(paths: Sequence[str], run_info_paths: Sequence[str] = (),
             "missing": len(utterances) - len(present),
             "empty_hypotheses": sum(not u.stages[stage].strip() for u in present),
             "profiles": {p: profile_block(v) for p, v in scored[stage].items()},
+            "views": {VARIANT_VIEW: variant_view(items), SPOKEN_VIEW: spoken_view(items, stage)},
             "dataset_reference_view": profile_block(dataset_ref) if dataset_ref else NOT_MEASURED,
             "excluding_number_references": {
                 "excluded": len(items) - len(plain),
@@ -664,8 +758,11 @@ def build_report(paths: Sequence[str], run_info_paths: Sequence[str] = (),
     if lexicon_path:
         lexicon_info = {"file": Path(lexicon_path).name, "entries": len(lexicon or ()),
                         "sha256": hashlib.sha256(Path(lexicon_path).read_bytes()).hexdigest()}
+    real_world = all(str(u.data["dataset"]).startswith(REALWORLD_DATASET) for u in utterances)
+    has_variants = any(u.meta.get("variants") for u in utterances)
     return _rounded({
         "schema": REPORT_SCHEMA,
+        "headline_view": VARIANT_VIEW if real_world and has_variants else "normalized",
         "scorer": {
             "version": SCORER_VERSION,
             "normalization_version": vn.NORMALIZATION_VERSION,
