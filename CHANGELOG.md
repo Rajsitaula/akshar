@@ -25,6 +25,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+### पूर्णविराम in Romanized Nepali
+
+- The Romanized Nepali full stop key now shows and types `।`; long press gives `.`. Literal periods are kept in technical
+  fields, after ASCII digits and in addresses, and a quick second tap swaps between `।` and `.`.
+- Double space types `। ` on Nepali subtypes even after a Latin word or a number. `।` and `॥` now behave like `.` for
+  auto-space and phantom space.
+
 ## [0.8.0-alpha.1] - 2026-12-22
 
 Permanently signed Android Alpha pre-release (`org.projectakshar.keyboard`, `versionCode 9`) published on [GitHub Releases](https://github.com/Rajsitaula/akshar/releases/tag/v0.8.0-alpha.1) with Strict Offline (`akshar-v0.8.0-alpha.1-offline-release.apk`), Full (`akshar-v0.8.0-alpha.1-full-release.apk`), reproducible CycloneDX 1.5 SBOMs, `SIGNING_CERT_SHA256.txt`, and `SHA256SUMS.txt`. Introduces the Nepali calendar month view in the keyboard date tool, an in-app Nepali calendar and a home screen Nepali date widget with Saturday and Sunday in red (issue #76), Romanized Nepali in search fields, offline swipe typing for English and Romanized Nepali (on by default), physical keyboard support for Nepali layouts, the Architecture A Romanized Nepali transliteration upgrade, animated and artistic Nepali stickers sent as real stickers in WhatsApp, more accurate Romanized Nepali swipe typing, a 193,423-word offline Nepali dictionary with everyday word forms, on-device personalization that keeps learned words in memory only, a larger emoji grid with one-tap selection actions, and a one-step-per-screen setup wizard with an app language switcher and a 25% taller default keyboard. Public holidays and an iOS app are not part of this release.

@@ -17,11 +17,11 @@
     {
       "id": "default",
       "label": "Default",
-      "symbolsPrecedingAutoSpace": ".,?‽!\"&%)]}»",
+      "symbolsPrecedingAutoSpace": ".,?‽!।॥\"&%)]}»",
       "symbolsFollowingAutoSpace": "",
-      "symbolsPrecedingPhantomSpace": ".,;:?‽!&%)]}»©®™",
+      "symbolsPrecedingPhantomSpace": ".,;:?‽!।॥&%)]}»©®™",
       "symbolsFollowingPhantomSpace": "¿⸘¡([{",
-      "symbolsTerminatingSentence": ".?‽!"
+      "symbolsTerminatingSentence": ".?‽!।॥"
     }
   ],
   "popupMappings": [

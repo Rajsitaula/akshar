@@ -143,9 +143,8 @@
       ]
     },
     "~right": {
-      "main": { "code": 2404, "label": "।" },
+      "main": { "code": 2405, "label": "॥" },
       "relevant": [
-        { "code": 2405, "label": "॥" },
         { "code": 44, "label": "," },
         { "code": 63, "label": "?" },
         { "code": 33, "label": "!" },

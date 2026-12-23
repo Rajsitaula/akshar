@@ -79,7 +79,7 @@ class AksharMultiLayoutHeightConsistencyTest {
         LayoutFixture(
             id = "nepali_romanized",
             subtype = AksharDefaultSubtypes.ROMANIZED_NEPALI,
-            modifierId = "default",
+            modifierId = "nepali_romanized",
             numericRowId = "western_arabic",
             expectedBaseRows = 4,
         ),
@@ -391,6 +391,19 @@ class AksharMultiLayoutHeightConsistencyTest {
                 "Expected Spacebar >= ${minExpectedSpace * 100}% width in ${fixture.id}, got ${spaceWidthFraction * 100}%",
             )
         }
+    }
+
+    @Test
+    fun `Romanized full stop key shows danda with a period popup and English keeps the period`() {
+        fun bottomRow(id: String) = buildMergedKeyboard(allSixLayouts.first { it.id == id }, numberRowEnabled = false)
+            .arrangement.last()
+
+        val danda = bottomRow("nepali_romanized").single { it.computedData.code == 2404 }
+        assertEquals(46, danda.computedPopups.main?.code)
+        assertTrue(bottomRow("nepali_romanized").none { it.computedData.code == 46 })
+
+        assertTrue(bottomRow("qwerty").any { it.computedData.code == 46 })
+        assertTrue(bottomRow("qwerty").none { it.computedData.code == 2404 })
     }
 
     @Test

@@ -346,7 +346,7 @@
         "label": "Nepali Romanized (रोमनाइज्ड)",
         "authors": [ "Akshar Contributors" ],
         "direction": "ltr",
-        "modifier": "org.florisboard.layouts:default"
+        "modifier": "org.florisboard.layouts:nepali_romanized"
       },
       {
         "id": "nepali_unicode_phonetic",
@@ -610,6 +610,12 @@
       {
         "id": "nepali_alphabet",
         "label": "Nepali Alphabet",
+        "authors": [ "Akshar Contributors" ],
+        "direction": "ltr"
+      },
+      {
+        "id": "nepali_romanized",
+        "label": "Nepali Romanized",
         "authors": [ "Akshar Contributors" ],
         "direction": "ltr"
       },

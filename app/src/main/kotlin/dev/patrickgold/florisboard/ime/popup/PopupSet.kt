@@ -18,6 +18,7 @@ package dev.patrickgold.florisboard.ime.popup
 
 import dev.patrickgold.florisboard.ime.keyboard.AbstractKeyData
 import dev.patrickgold.florisboard.ime.keyboard.ComputingEvaluator
+import dev.patrickgold.florisboard.ime.keyboard.KeyData
 import dev.patrickgold.florisboard.ime.text.key.KeyHintConfiguration
 import dev.patrickgold.florisboard.ime.text.key.KeyHintMode
 import kotlinx.serialization.Serializable
@@ -43,6 +44,8 @@ open class PopupSet<T : AbstractKeyData>(
         return popupKeys
     }
 }
+
+private const val PERIOD_CODE = 46
 
 @Suppress("UNCHECKED_CAST")
 class MutablePopupSet<T : AbstractKeyData>(
@@ -72,7 +75,11 @@ class MutablePopupSet<T : AbstractKeyData>(
     }
 
     private fun initPopupList(keyHintConfiguration: KeyHintConfiguration): PopupKeys<T> {
-        val localMain = main
+        // The Romanized Nepali full stop key offers `.` as its main popup, and `.` is also its
+        // hint from the symbols layout. Show it once.
+        val hintShowsPeriod = keyHintConfiguration.symbolHintMode != KeyHintMode.DISABLED &&
+            (symbolHint as? KeyData)?.code == PERIOD_CODE
+        val localMain = main?.takeUnless { hintShowsPeriod && (it as? KeyData)?.code == PERIOD_CODE }
         val localRelevant = relevant
         val localSymbolHint = symbolHint
         val localNumberHint = numberHint

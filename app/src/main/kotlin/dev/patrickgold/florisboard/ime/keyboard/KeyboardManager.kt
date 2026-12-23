@@ -46,6 +46,7 @@ import dev.patrickgold.florisboard.ime.input.InputKeyEventReceiver
 import dev.patrickgold.florisboard.ime.input.InputShiftState
 import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
 import dev.patrickgold.florisboard.ime.nlp.ClipboardSuggestionCandidate
+import dev.patrickgold.florisboard.ime.nlp.NepaliFullStopSession
 import dev.patrickgold.florisboard.ime.nlp.PunctuationRule
 import dev.patrickgold.florisboard.ime.nlp.SuggestionCandidate
 import dev.patrickgold.florisboard.ime.popup.PopupMappingComponent
@@ -83,6 +84,8 @@ import org.florisboard.lib.android.systemService
 import org.florisboard.lib.kotlin.collectIn
 import org.florisboard.lib.kotlin.collectLatestIn
 
+private const val FULL_STOP_CONTEXT_LENGTH = 64
+
 class KeyboardManager(context: Context) : InputKeyEventReceiver {
     private val prefs by FlorisPreferenceStore
     private val appContext by context.appContext()
@@ -101,6 +104,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
     var smartbarVisibleDynamicActionsCount by mutableIntStateOf(0)
     private var lastToastReference = WeakReference<Toast>(null)
     private val handledHardwareKeyCodes = HashSet<Int>()
+    private val fullStopSession = NepaliFullStopSession()
 
     private val activeEvaluatorGuard = Mutex(locked = false)
     private var activeEvaluatorVersion = AtomicInteger(0)
@@ -645,6 +649,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
                 val replacement = AksharInputPolicy.doubleSpacePeriodReplacement(
                     textBeforeCursor = text,
                     activeLocaleLanguage = subtypeManager.activeSubtype.primaryLocale.language,
+                    isProseField = isProseField(),
                 )
                 if (replacement != null) {
                     editorInstance.deleteBackwards(OperationUnit.CHARACTERS)
@@ -895,7 +900,10 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
                     }
                     else -> when (data.type) {
                         KeyType.CHARACTER, KeyType.NUMERIC -> {
-                            commitCharacterWithAutoCommit(data.asString(isForDisplay = false))
+                            commitTypedCharacter(
+                                text = data.asString(isForDisplay = false),
+                                isConsecutiveTap = inputEventDispatcher.isConsecutiveUp(data),
+                            )
                         }
                         else -> {
                             flogError(LogTopic.KEY_EVENTS) { "Received unknown key: $data" }
@@ -945,6 +953,47 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         activeState.batchEdit {
             activeState.debugShowDragAndDropHelpers = devtoolsEnabled && prefs.devtools.showDragAndDropHelpers.get()
         }
+    }
+
+    private fun isProseField(): Boolean {
+        val inputAttributes = editorInstance.activeInfo.inputAttributes
+        return AksharInputPolicy.isAutoCommitAllowedForField(
+            keyVariation = activeState.keyVariation,
+            inputVariation = inputAttributes.variation,
+            inputType = inputAttributes.type,
+        )
+    }
+
+    /**
+     * Commits one typed character. In Romanized Nepali the full stop key arrives as `।` and is
+     * turned into a literal period where the text is technical, see [NepaliFullStopSession].
+     */
+    private fun commitTypedCharacter(text: String, isConsecutiveTap: Boolean = false) {
+        val providerId = subtypeManager.activeSubtype.nlpProviders.suggestion
+        if (!AksharInputPolicy.isTransliterationInputMethod(providerId)) {
+            commitCharacterWithAutoCommit(text)
+            return
+        }
+        val textBefore = editorInstance.activeContent.getTextBeforeCursor(FULL_STOP_CONTEXT_LENGTH)
+            .ifEmpty { editorInstance.effectiveContentForNlp().composingText }
+        val cursor = editorInstance.activeContent.selection.end
+        if (text != NepaliFullStopSession.DANDA) {
+            if (fullStopSession.shouldRestorePeriod(textBefore, cursor, text)) {
+                editorInstance.deleteBackwards(OperationUnit.CHARACTERS)
+                editorInstance.commitText(NepaliFullStopSession.PERIOD)
+            }
+            commitCharacterWithAutoCommit(text)
+            return
+        }
+        val step = fullStopSession.onFullStopTap(textBefore, cursor, isProseField(), isConsecutiveTap)
+        repeat(step.deleteBefore) { editorInstance.deleteBackwards(OperationUnit.CHARACTERS) }
+        if (step.insert == NepaliFullStopSession.PERIOD) {
+            // A technical token stays exactly as typed: no auto-commit and no auto-space.
+            editorInstance.commitText(step.insert)
+        } else {
+            commitCharacterWithAutoCommit(step.insert)
+        }
+        fullStopSession.onStepApplied(step, editorInstance.activeContent.selection.end)
     }
 
     private fun commitCharacterWithAutoCommit(text: String) {
@@ -1047,7 +1096,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
                 true
             }
             is AksharHardwareKeyboardMapper.HardwareKeyAction.CommitText -> {
-                commitCharacterWithAutoCommit(action.text)
+                commitTypedCharacter(action.text)
                 resetSuggestions(editorInstance.activeContent)
                 handledHardwareKeyCodes.add(keyCode)
                 true
