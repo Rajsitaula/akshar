@@ -167,7 +167,7 @@
  "inputs": [
   {
    "file": "fleurs-test.jsonl",
-   "sha256": "4601c78d97dca052f3f4c2c56358a366c9b0444b49a34f0bcad318140af0319d",
+   "sha256": "588ddd72da12ed416c30a167d3cd634f9f0a9c09f85a9e535bcb963bff2ce47e",
    "utterances": 726
   }
  ],
@@ -2401,29 +2401,29 @@
     "strict": {
      "utterances": 726,
      "wer": {
-      "substitutions": 3998,
+      "substitutions": 3993,
       "insertions": 494,
       "deletions": 435,
-      "errors": 4927,
+      "errors": 4922,
       "reference_units": 13307,
-      "wer": 0.370256,
-      "mean_utterance_wer": 0.371526,
+      "wer": 0.369881,
+      "mean_utterance_wer": 0.371264,
       "ci95": {
-       "low": 0.353707,
-       "high": 0.386941
+       "low": 0.353457,
+       "high": 0.386491
       }
      },
      "cer": {
-      "substitutions": 4785,
+      "substitutions": 4780,
       "insertions": 1613,
       "deletions": 3859,
-      "errors": 10257,
+      "errors": 10252,
       "reference_units": 77190,
-      "cer": 0.13288,
-      "mean_utterance_cer": 0.134381,
+      "cer": 0.132815,
+      "mean_utterance_cer": 0.134331,
       "ci95": {
-       "low": 0.124739,
-       "high": 0.141612
+       "low": 0.124657,
+       "high": 0.141539
       }
      },
      "sentence_exact": {
@@ -2655,13 +2655,13 @@
     "doubled_per_100_utterances": 0.0,
     "marks": {
      "।": {
-      "tp": 659,
+      "tp": 664,
       "fp": 5,
-      "fn": 192,
+      "fn": 187,
       "reference": 851,
-      "precision": 0.99247,
-      "recall": 0.774383,
-      "f1": 0.869967
+      "precision": 0.992526,
+      "recall": 0.780259,
+      "f1": 0.873684
      },
      ",": {
       "tp": 0,
@@ -2674,10 +2674,10 @@
      },
      "?": {
       "tp": 0,
-      "fp": 5,
+      "fp": 0,
       "fn": 1,
       "reference": 1,
-      "precision": 0.0,
+      "precision": null,
       "recall": 0.0,
       "f1": 0.0
      },
@@ -2692,13 +2692,13 @@
      }
     },
     "all_marks": {
-     "tp": 659,
-     "fp": 10,
-     "fn": 638,
+     "tp": 664,
+     "fp": 5,
+     "fn": 633,
      "reference": 1297,
-     "precision": 0.985052,
-     "recall": 0.508096,
-     "f1": 0.670397
+     "precision": 0.992526,
+     "recall": 0.511951,
+     "f1": 0.675483
     }
    },
    "capture": {
@@ -2744,8 +2744,8 @@
       "strict": {
        "utterances": 419,
        "reference_words": 6543,
-       "wer": 0.362219,
-       "cer": 0.128975
+       "wer": 0.362066,
+       "cer": 0.128949
       },
       "normalized": {
        "utterances": 419,
@@ -2758,8 +2758,8 @@
       "strict": {
        "utterances": 235,
        "reference_words": 6137,
-       "wer": 0.373472,
-       "cer": 0.134774
+       "wer": 0.372821,
+       "cer": 0.134659
       },
       "normalized": {
        "utterances": 235,
@@ -2774,8 +2774,8 @@
       "strict": {
        "utterances": 726,
        "reference_words": 13307,
-       "wer": 0.370256,
-       "cer": 0.13288
+       "wer": 0.369881,
+       "cer": 0.132815
       },
       "normalized": {
        "utterances": 726,
@@ -2790,8 +2790,8 @@
       "strict": {
        "utterances": 726,
        "reference_words": 13307,
-       "wer": 0.370256,
-       "cer": 0.13288
+       "wer": 0.369881,
+       "cer": 0.132815
       },
       "normalized": {
        "utterances": 726,
@@ -3042,21 +3042,21 @@
     "strict": {
      "paired_utterances": 726,
      "utterances": {
-      "improved": 568,
+      "improved": 573,
       "worsened": 4,
-      "unchanged": 154
+      "unchanged": 149
      },
      "reference_words": {
-      "fixed": 568,
+      "fixed": 573,
       "broken": 4,
       "kept_correct": 8306,
-      "kept_wrong": 4429
+      "kept_wrong": 4424
      },
-     "net_error_change": -564,
-     "wer_change": -0.042384,
+     "net_error_change": -569,
+     "wer_change": -0.042759,
      "wer_change_ci95": {
-      "low": -0.045419,
-      "high": -0.039451
+      "low": -0.045701,
+      "high": -0.039861
      }
     },
     "normalized": {
@@ -3088,21 +3088,21 @@
     "strict": {
      "paired_utterances": 726,
      "utterances": {
-      "improved": 554,
+      "improved": 557,
       "worsened": 50,
-      "unchanged": 122
+      "unchanged": 119
      },
      "reference_words": {
-      "fixed": 1059,
+      "fixed": 1064,
       "broken": 106,
       "kept_correct": 7815,
-      "kept_wrong": 4327
+      "kept_wrong": 4322
      },
-     "net_error_change": -806,
-     "wer_change": -0.06057,
+     "net_error_change": -811,
+     "wer_change": -0.060945,
      "wer_change_ci95": {
-      "low": -0.065987,
-      "high": -0.0552
+      "low": -0.066252,
+      "high": -0.055621
      }
     },
     "normalized": {
@@ -3187,7 +3187,7 @@
    "post_ms_total": 2445.603114,
    "gain_db": 0.0,
    "command": "benchmarks/shrota/run.sh --dataset fleurs:<fleurs>:test --threads 2 --no-previews --upstream-hyp <hyp>/upstream-js/fleurs-test.jsonl --text-stage shrotabench.ShrotaBenchAksharTextStage --hyp-out <out>/fleurs-test.jsonl --run-info <out>/fleurs-test.run.json",
-   "note": "Desktop JVM run. Not an Android measurement.",
+   "note": "Desktop JVM run. Not an Android measurement. Recognition, segments, the grammar stage and every timing are from the run at commit 7160f707. Stage punct is the text stage replayed on the same segments at commit b2ad3ae9 (benchmarks/shrota/run.sh --replay-hyp); every other stage is byte-identical in that replay.",
    "scores": {
     "upstream JavaScript reference (its default: greedy + its boundary rules)": {
      "wer": 34.588657,
@@ -3269,7 +3269,8 @@
      "last_word_ok": 628,
      "clips": 726
     }
-   }
+   },
+   "text_stage_git_commit": "b2ad3ae9"
   }
  ],
  "omitted_lists": [

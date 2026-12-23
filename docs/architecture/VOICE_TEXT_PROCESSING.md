@@ -211,7 +211,7 @@ at the end of dictation. A pause alone never produces a mark.
 | Mark | Needs |
 | --- | --- |
 | `।` | The clause before the pause ends in a finite verb or copula (after final particles such as `नि`, `है`, `रे`, `पो`), the pause is at least 500 ms, and the next clause does not continue the sentence. Continuations: a first word such as `र`, `अनि`, `कि`, `भने`, `पनि`, `किनभने`, `जसले`, or any form of `भन्नु` (the clause before was quoted speech). |
-| `?` | A sentence end as above, plus a question signal: an interrogative word (`के`, `को`, `किन`, `कसरी`, `कहाँ`, `कहिले`, `कति`, `कुन`, `कता`, `कस्तो`, with case markers) that is not followed by `पनि` and is not in a sentence with `थाहा`, `भन्ने`, `भनेर`, `भनी`; or a final `है` after a verb that is neither first person nor imperative; or an alternative (`जान्छौ कि जाँदैनौ`, `हो कि होइन`); or, at the end of dictation only, a final `र` or `कि`. Spoken questions that end in a participle (`तिमी कता हिँडेको`, `हामी कहिले भेट्ने`) and `खान्छौ कि कफी` are covered too. |
+| `?` | A sentence end as above, plus a question signal: an interrogative word (`के`, `को`, `किन`, `कसरी`, `कहाँ`, `कहिले`, `कति`, `कुन`, `कता`, `कस्तो`, with case markers) that is not followed by `पनि`, is not in a sentence with `थाहा`, `भन्ने`, `भनेर`, `भनी`, and belongs to the final clause (see below); or a final `है` after a verb that is neither first person nor imperative; or an alternative (`जान्छौ कि जाँदैनौ`, `हो कि होइन`); or, at the end of dictation only, a final `र` or `कि`. Spoken questions that end in a participle (`तिमी कता हिँडेको`, `हामी कहिले भेट्ने`) and `खान्छौ कि कफी` are covered too. |
 | `!` | An interjection that stands alone (`ओहो`, `आहा`, `वाह`, `स्याबास`, `छि`, `धत्`), an interjection followed by a clause with `कति`, `कस्तो` or `क्या`, and the surprised `कति ... रहेछ`. |
 | `,` | Before `तर`, `त्यसैले`, `तैपनि`, `नत्र`, `त्यसकारण`, `बरु` after a finite clause; after a subordinate clause opened by `जब`, `जहाँ`, `जसले`, `जो`, `जुन`, `यदि`; after an answer or greeting word alone (`हो`, `होइन`, `हजुर`, `अँ`, `ल`, `नमस्ते`, `धन्यवाद`); after a term of address (`आमा`, `दाइ`, `साथी`, a noun in `ज्यू`) when the next clause speaks to a second person. No comma before `किनभने`. |
 
@@ -219,6 +219,15 @@ Forms that are finite in one reading only are treated with care: `गए` ends a
 subject is plural or honorific (`उनीहरू`, a noun in `हरू`, two subjects joined by `र`, `सबैले`)
 and the next clause does not begin with `भने` or `पनि`; a bare imperative stem (`हेर`, `सोध`)
 ends a sentence only with a particle (`हेर त`, `सोध न`).
+
+An interrogative word belongs to the final clause (`asksInFinalClause`) only when all of this
+holds: it is the first or second word of the sentence or one of its last seven words; no finite
+verb stands between it and the final verb (`कति ठूलो थियो र ...` is not a question); and it does
+not come directly after the complementizer `कि` (`प्रश्न गर्‍यो कि के ...`). In a long sentence an
+interrogative word far from the end is usually a relative, an indefinite or part of an embedded
+question, and the sentence is a statement. The price is known and not measured: a real question
+whose question word sits in the middle of a long sentence now gets `।`. The rule was written
+after the measurement in "On recogniser output" below found every `?` on FLEURS wrong.
 
 Quotation marks are not produced. The start of quoted speech cannot be found reliably, and the
 commit model below could not place an opening mark after the fact. What the stage does do is keep
@@ -329,8 +338,8 @@ regression test sit just below these values.
 
 | Mark | Precision | Recall | Correct | Wrong or extra | Missed |
 | --- | --- | --- | --- | --- | --- |
-| `।` | 0.934 | 0.906 | 508 | 36 | 53 |
-| `?` | 0.000 | 0.000 | 0 | 2 | 1 |
+| `।` | 0.934 | 0.909 | 510 | 36 | 51 |
+| `?` | n/a | 0.000 | 0 | 0 | 1 |
 | `!` | n/a | 0.000 | 0 | 0 | 2 |
 | `,` | 0.821 | 0.097 | 32 | 7 | 297 |
 
@@ -364,8 +373,10 @@ is plainly wrong is 7 of 162 places, and 16 of 162 when the debatable ones are c
 
 Where it does badly: commas. Recall is under ten percent, because almost all commas in this prose
 sit inside lists and between phrases where the grammar gives no reliable signal, and the stage
-does not guess. There are too few `?` and `!` in the set to say anything about them; the two `?`
-it placed were wrong.
+does not guess. There are too few `?` and `!` in the set to say anything about them. Before the
+final-clause condition the stage placed two `?` on this set and both were wrong (`।` was then
+508 correct, 53 missed). The condition was written with these sentences in view, so their
+absence now is not independent evidence.
 
 ### On recogniser output
 
@@ -373,8 +384,10 @@ The two evaluations above feed the stage correct text. What it does to the text 
 really emits was measured with the benchmark harness (`benchmarks/shrota/`, text stage hook
 `ShrotaBenchAksharTextStage`) on all FLEURS Nepali clips: every segment with its real pause
 goes through `VoiceDictationWriter`, `VoiceCommitComposer` and `NepaliSpeechPostProcessor`, as
-on the phone, with an empty text field and no personal dictionary. Raspberry Pi 5, desktop JVM,
-commit `7160f707`. Not an Android measurement. Full method and every table:
+on the phone, with an empty text field and no personal dictionary. Raspberry Pi 5, desktop JVM.
+Recognition, segments and the word-level rules are from commit `7160f707`; the marks are from
+the text stage replayed on the same segments at commit `b2ad3ae9`, which has the final-clause
+condition for `?`. Not an Android measurement. Full method and every table:
 `benchmarks/reports/voice-benchmark-comparative.md`.
 
 | | FLEURS test (726 clips, 13,349 words) | FLEURS dev (305 clips, 5,203 words) |
@@ -383,9 +396,10 @@ commit `7160f707`. Not an Android measurement. Full method and every table:
 | Change, with 95% interval | -0.27 points (-0.46 to -0.09) | -0.15 points (-0.46 to +0.15) |
 | Word errors, net | -36 | -8 |
 | Clips changed, edits | 92, 109 | 40, 45 |
-| Strict WER change from the marks | -4.24 points | -4.66 points |
-| `।`: precision, recall | 0.992, 0.774 | 0.989, 0.838 |
-| `?` placed, right | 5, 0 | 4, 0 |
+| Strict WER change from the marks | -4.28 points | -4.71 points |
+| `।`: precision, recall | 0.993, 0.780 | 0.989, 0.851 |
+| `?` placed, right (in the reference) | 0, 0 (1) | 0, 0 (0) |
+| `?` placed, right, before the final-clause condition | 5, 0 | 4, 0 |
 | `,` placed | 0 | 0 |
 
 All 109 edits on test were read one by one (one reader): 59 fixed an error, 5 broke a correct
@@ -399,10 +413,17 @@ What this shows:
 
 - The stage is a small help for words on held-out recogniser output and does no net harm. On
   dev its gain does not exclude zero.
-- Its closing `।` is reliable: 660 of the 720 test clips that end in `।` get it.
-- Every `?` it placed on this data was wrong (9 of 9, dev and test). Each is a long statement
-  that contains a question word. FLEURS has one real question, so the cost of a stricter rule in
-  recall cannot be measured there.
+- Its closing `।` is reliable: 665 of the 720 test clips that end in `।` get it.
+- Before the final-clause condition every `?` it placed on this data was wrong (9 of 9, dev and
+  test). Each was a long statement that contains a question word. With the condition it places
+  none, and the 9 clips end in `।` as their references do. No other stage and no other clip
+  changed.
+- That is not held-out evidence. The condition was designed after reading those 9 failures
+  from both FLEURS splits, so FLEURS has no unseen data for it. FLEURS has one real question in
+  1,031 clips (a tag question without a question word, missed before and after), so the recall
+  of the stricter rule on spoken questions is unknown until the question prompts of the
+  recording manifest are recorded. On the own corpus above question precision and recall did
+  not move (0.969, 0.795).
 - Commas and sentence ends inside a clip are not tested: the readers make almost no pauses
   (13 pauses in 1,031 clips, all inside a sentence, none given a mark).
 - Plainly harmful edits: `क्याल्सियम` to `क्याल्सीयम`, `बङ्गलादेशी` to `बङ्गलादेश`, `कस्ता देखि` to

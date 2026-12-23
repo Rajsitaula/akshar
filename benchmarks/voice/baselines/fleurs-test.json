@@ -1,7 +1,7 @@
 {
   "schema": "akshar.voice.baseline/1",
   "name": "FLEURS ne_np test",
-  "source": "commit 7160f707; benchmarks/shrota/run.sh --dataset fleurs:<fleurs>:test --threads 2 --no-previews --upstream-hyp <out>/upstream-test.jsonl --text-stage shrotabench.ShrotaBenchAksharTextStage; scorer 1.3.1 with the 193,530-line export of the keyboard lexicon; Raspberry Pi 5, desktop JVM 17 (not Android)",
+  "source": "commit b2ad3ae9 for stage punct: the text stage replayed with benchmarks/shrota/run.sh --text-stage shrotabench.ShrotaBenchAksharTextStage --replay-hyp on the segments of the run at commit 7160f707; every other stage is byte-identical in that replay and is taken, with all timings, from the 7160f707 run: benchmarks/shrota/run.sh --dataset fleurs:<fleurs>:test --threads 2 --no-previews --upstream-hyp <out>/upstream-test.jsonl --text-stage shrotabench.ShrotaBenchAksharTextStage; scorer 1.3.1 with the 193,530-line export of the keyboard lexicon; Raspberry Pi 5, desktop JVM 17 (not Android)",
   "identity": {
     "normalization_version": "1.0.0",
     "normalization_fingerprint": "d9cc8b224e3bebe3b07e1f850a1c9b9242b73bbadd249f4ff5034ce155a462e0",
@@ -266,12 +266,12 @@
       "direction": "lower"
     },
     "stages.punct.profiles.strict.wer.wer": {
-      "value": 0.370256,
-      "tolerance": 0.0042,
+      "value": 0.369881,
+      "tolerance": 0.0041,
       "direction": "lower"
     },
     "stages.punct.profiles.strict.cer.cer": {
-      "value": 0.13288,
+      "value": 0.132815,
       "tolerance": 0.0021,
       "direction": "lower"
     },
@@ -306,7 +306,7 @@
       "direction": "lower"
     },
     "stages.punct.punctuation.all_marks.f1": {
-      "value": 0.670397,
+      "value": 0.675483,
       "tolerance": 0.002,
       "direction": "higher"
     }
