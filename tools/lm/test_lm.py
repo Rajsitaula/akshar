@@ -151,6 +151,32 @@ class CorpusTest(unittest.TestCase):
         for name in ("dev.txt", "test.txt"):
             self.assertFalse(train & set((self.dir / "small" / name).read_text("utf-8").splitlines()))
 
+    def test_documents_file_numbers_every_training_sentence(self) -> None:
+        pages = [distinct_lines(40)[i * 8 : i * 8 + 8] for i in range(5)]
+        lines: List[str] = []
+        for page in pages:
+            lines += page + [corpus.DOC_BREAK]
+        stats = corpus.prepare_source("p", lines, self.dir / "p", set(), self.tokenizer, 10, line_documents=False)
+        train = (self.dir / "p" / "train.txt").read_text("utf-8").splitlines()
+        docs = (self.dir / "p" / "train.docs").read_text("utf-8").splitlines()
+        self.assertEqual(len(train), len(docs))
+        self.assertEqual(stats["train_documents"], len(set(docs)))
+        self.assertLessEqual(len(set(docs)), 5)
+        self.assertEqual(docs, sorted(docs, key=int))
+        page_of = {}
+        for number, page in enumerate(pages):
+            for line in page:
+                page_of[" ".join(self.tokenizer.tokenize(next(iter(lmtext.split_sentences(lmtext.nfc(line))))))] = number
+        by_document = collections.defaultdict(set)
+        for sentence, document in zip(train, docs):
+            by_document[document].add(page_of[sentence])
+        self.assertTrue(all(len(found) == 1 for found in by_document.values()))
+
+        stats = corpus.prepare_source("l", lines, self.dir / "l", set(), self.tokenizer, 10)
+        docs = (self.dir / "l" / "train.docs").read_text("utf-8").splitlines()
+        self.assertEqual(len(set(docs)), len(docs))
+        self.assertEqual(stats["train_documents"], len(docs))
+
     def test_short_and_foreign_sentences_are_dropped(self) -> None:
         lines = ["घर।", "this is an English sentence with घर।", "म घर जान्छु।"]
         stats = corpus.prepare_source("s", lines, self.dir / "s", set(), self.tokenizer)
@@ -309,6 +335,61 @@ class CountTest(unittest.TestCase):
         self.assertEqual(counts.select_vocabulary(types, 10).words[5:], ["खेत", "घर", "बाटो"])
 
 
+    def test_document_frequency_counts_each_document_once(self) -> None:
+        rnd = random.Random(11)
+        sentences = random_sentences(rnd, WORDS, 240)
+        numbers = [i // 4 for i in range(len(sentences))]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            train = write_corpus(tmp_dir, "train", sentences)
+            docs = tmp_dir / "train.docs"
+            docs.write_text("".join("%d\n" % n for n in numbers), encoding="utf-8")
+            types = counts.collect_types({"s": train})
+            paths = {k: tmp_dir / ("s.df%d" % k) for k in (1, 2, 3, 4)}
+            stats = counts.count_document_frequency(train, docs, types, paths, tmp_dir / "t", chunk_keys=64)
+            gids = counts.gid_table(types)
+            unknown = counts.GID_FIRST_WORD + len(types.keys)
+            self.assertEqual(stats["documents"], 60)
+            for k in (1, 2, 3, 4):
+                want: collections.Counter = collections.Counter()
+                for document in range(60):
+                    seen = set()
+                    for sentence in sentences[document * 4 : document * 4 + 4]:
+                        row = [counts.GID_BOS] + [gids.get(w, unknown) for w in sentence] + [counts.GID_EOS]
+                        seen.update(tuple(row[i : i + k]) for i in range(len(row) - k + 1))
+                    want.update(seen)
+                got = {
+                    tuple(int.from_bytes(key[i : i + 4], "big") for i in range(0, 4 * k, 4)): value
+                    for key, value in extsort.read_counts(paths[k], 4 * k)
+                }
+                self.assertEqual(got, dict(want))
+                self.assertEqual(stats["df%d_ngrams" % k], len(want))
+            frequency = counts.read_word_document_frequency([paths[1]], types)
+            word = max(frequency, key=lambda w: (frequency[w], w))
+            direct = sum(1 for d in range(60) if any(word in s for s in sentences[d * 4 : d * 4 + 4]))
+            self.assertEqual(frequency[word], direct)
+            rare = min(frequency.values())
+            everything = counts.select_vocabulary(types, 1000, min_count=1)
+            limited = counts.select_vocabulary(
+                types, 1000, min_count=1, document_frequency=frequency, min_documents=rare + 1
+            )
+            self.assertLess(len(limited), len(everything))
+            self.assertTrue(all(frequency[w] > rare for w in limited.words[len(lmtext.SPECIAL_TOKENS) :]))
+
+    def test_documents_file_must_match_the_text(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            train = write_corpus(Path(tmp), "train", [["घर"], ["बाटो"]])
+            docs = Path(tmp) / "train.docs"
+            docs.write_text("1\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                list(counts.read_documents(train, docs))
+            docs.write_text("1\n1\n2\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                list(counts.read_documents(train, docs))
+            docs.write_text("1\n2\n", encoding="utf-8")
+            self.assertEqual(list(counts.read_documents(train, docs)), [[["घर"]], [["बाटो"]]])
+
+
 class ReferenceKneserNey:
     """A direct, slow interpolated modified Kneser-Ney estimate without cut-offs, written from
     the definition, to check the streaming estimator against."""
@@ -444,6 +525,64 @@ class EstimateTest(unittest.TestCase):
         self.assertLess(cut.count(3), full.count(3))
         for ids, _ in cut.contexts(3):
             self.assertGreaterEqual(cut.find_node(ids[:2]), 0)
+
+    def direct_counts(self, k: int, group: int) -> Tuple[collections.Counter, collections.Counter]:
+        """Occurrences and document frequency of every k-gram; a document is ``group`` sentences."""
+        raw: collections.Counter = collections.Counter()
+        documents: collections.Counter = collections.Counter()
+        for start in range(0, len(self.sentences), group):
+            seen = set()
+            for sentence in self.sentences[start : start + group]:
+                row = [counts.ID_BOS] + list(sentence) + [counts.ID_EOS]
+                grams = [tuple(row[i : i + k]) for i in range(len(row) - k + 1)]
+                raw.update(grams)
+                seen.update(grams)
+            documents.update(seen)
+        return raw, documents
+
+    def write_document_counts(self, k: int, documents: collections.Counter) -> Path:
+        path = self.dir / ("df%d" % k)
+        rows = sorted((b"".join(counts.be(i + 1) for i in gram), value) for gram, value in documents.items())
+        extsort.write_counts(path, iter(rows), 4 * k)
+        return path
+
+    def test_count_and_document_limits_decide_which_ngrams_are_stored(self) -> None:
+        direct = {k: self.direct_counts(k, 20) for k in (2, 3)}
+        paths = {k: self.write_document_counts(k, direct[k][1]) for k in (2, 3)}
+        min_counts, min_documents = (1, 2, 2), (1, 3, 4)
+        model = estimate_from(
+            self.sentences, 3, self.VOCAB, self.dir / "lim", cutoffs=(1, 1, 1),
+            min_counts=min_counts, document_paths=paths, min_documents=min_documents,
+        )
+        plain = estimate_from(self.sentences, 3, self.VOCAB, self.dir / "plain", cutoffs=(1, 1, 1))
+        for k in (2, 3):
+            raw, documents = direct[k]
+            want = {g for g in raw if raw[g] >= min_counts[k - 1] and documents[g] >= min_documents[k - 1]}
+            got = {tuple(ids) for ids, _ in model.contexts(k)}
+            self.assertEqual(got, want)
+            self.assertLess(len(got), plain.count(k))
+            self.assertTrue(any(raw[g] >= min_counts[k - 1] and documents[g] < min_documents[k - 1] for g in raw))
+        self.assert_normalised(model, 3)
+        self.assertEqual(model.info["min_counts"], [1, 2, 2])
+        self.assertEqual(model.info["min_documents"], [1, 3, 4])
+
+    def test_banned_ngrams_are_not_stored_and_the_model_stays_normalised(self) -> None:
+        word = counts.be(5 + 1)
+
+        def banned(key: bytes) -> bool:
+            return any(key[i : i + 4] == word for i in range(0, len(key), 4))
+
+        model = estimate_from(self.sentences, 3, self.VOCAB, self.dir / "ban", cutoffs=(1, 1, 1), banned=banned)
+        for k in (2, 3):
+            self.assertFalse(any(5 in ids for ids, _ in model.contexts(k)))
+            self.assertGreater(model.count(k), 0)
+        self.assert_normalised(model, 3)
+        self.assertGreater(model.prob([6], 5), 0.0)
+
+    def test_limits_that_fall_with_the_order_are_refused(self) -> None:
+        for name in ("min_counts", "min_documents"):
+            with self.assertRaises(ValueError):
+                estimate_from(self.sentences, 3, self.VOCAB, self.dir / name, **{name: (1, 5, 3)})
 
     def test_entropy_pruning_shrinks_the_model_and_keeps_it_normalised(self) -> None:
         model = estimate_from(self.sentences, 3, self.VOCAB, self.dir / "p", cutoffs=(1, 1, 1))
@@ -816,6 +955,40 @@ class SourcesTest(unittest.TestCase):
             (folder / "m.aklm").write_bytes(b"changed")
             with self.assertRaises(SystemExit):
                 lmbuild.write_pack(Path(tmp), "base", "0.1.0", ["m"], Path(tmp) / "licence.txt")
+
+
+    def test_name_filter_rejects_name_pairs_and_words_after_an_honorific(self) -> None:
+        words = list(lmtext.SPECIAL_TOKENS) + sorted(["घर", "राम", "श्री", "शर्मा", "गयो"])
+        vocabulary = counts.Vocabulary(words, list(words))
+
+        def key(*names: str) -> bytes:
+            return b"".join(counts.be(vocabulary.index[n] + 1) for n in names)
+
+        names = ["राम", "शर्मा", "नभएको"]
+        self.assertIsNone(lmbuild.name_filter(vocabulary, names, "off"))
+        pair = lmbuild.name_filter(vocabulary, names, "pair")
+        self.assertTrue(pair(key("राम", "शर्मा")))
+        self.assertTrue(pair(key("घर", "राम", "शर्मा")))
+        self.assertTrue(pair(key("श्री", "घर")))
+        self.assertTrue(pair(key("श्री", "राम", "गयो")))
+        self.assertFalse(pair(key("राम", "गयो")))
+        self.assertFalse(pair(key("राम", "घर", "शर्मा")))
+        self.assertFalse(pair(key("घर", "श्री")))
+        self.assertFalse(pair(key("घर", "गयो")))
+        every = lmbuild.name_filter(vocabulary, names, "any")
+        self.assertTrue(every(key("राम", "गयो")))
+        self.assertTrue(every(key("घर", "शर्मा")))
+        self.assertFalse(every(key("घर", "गयो")))
+        with self.assertRaises(ValueError):
+            lmbuild.name_filter(vocabulary, names, "some")
+
+    def test_person_names_come_only_from_person_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "names.tsv.gz"
+            rows = ["# word\tevidence", "राम\twikidata:person,wikidata:label", "पोखरा\tgeonames", "थापा\tsurnames:label"]
+            with gzip.open(path, "wt", encoding="utf-8") as handle:
+                handle.write("\n".join(rows) + "\n")
+            self.assertEqual(lmbuild.load_person_names(path), ["राम"])
 
 
 class EvaluationTest(unittest.TestCase):

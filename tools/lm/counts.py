@@ -241,6 +241,93 @@ def count_source(
 
 
 # --------------------------------------------------------------------------------------------
+# Document frequency
+# --------------------------------------------------------------------------------------------
+
+
+def read_documents(train_file: Path, docs_file: Path) -> Iterator[List[List[str]]]:
+    """The training sentences (token lists) of one document after another. ``docs_file`` has one
+    document number for every line of ``train_file``; the sentences of a document are adjacent."""
+    current: Optional[str] = None
+    group: List[List[str]] = []
+    with train_file.open(encoding="utf-8") as text, docs_file.open(encoding="utf-8") as docs:
+        for line in text:
+            number = docs.readline().strip()
+            if not number:
+                raise ValueError("%s is shorter than %s" % (docs_file, train_file))
+            if number != current:
+                if group:
+                    yield group
+                group = []
+                current = number
+            group.append(line.split())
+        if docs.readline().strip():
+            raise ValueError("%s is longer than %s" % (docs_file, train_file))
+    if group:
+        yield group
+
+
+def count_document_frequency(
+    train_file: Path,
+    docs_file: Path,
+    types: TypeList,
+    out_paths: Dict[int, Path],
+    tmp_dir: Path,
+    chunk_keys: int = 1_500_000,
+) -> Dict[str, int]:
+    """For every order k in ``out_paths``: the number of documents each k-gram occurs in, as a
+    sorted count file with keys in count-stage ids.
+
+    A k-gram is k adjacent tokens of ``<s> w1 .. wn </s>``, which is exactly the set of k-grams
+    the estimator sees. A document counts once however often it repeats the k-gram. One pass over
+    the text for every order keeps the memory at one sorter.
+    """
+    gids = gid_table(types)
+    gid_unknown = GID_FIRST_WORD + len(types.keys)
+    packed = [be(i) for i in range(gid_unknown + 1)]
+    unknown = packed[gid_unknown]
+    surface_gid: Dict[str, bytes] = {}
+    join = b"".join
+    stats: Dict[str, int] = {}
+    for k in sorted(out_paths):
+        sorter = extsort.CountSorter(tmp_dir, out_paths[k].name, 4 * k, chunk_keys)
+        documents = 0
+        for sentences in read_documents(train_file, docs_file):
+            documents += 1
+            seen = set()
+            for tokens in sentences:
+                row = [packed[GID_BOS]]
+                for token in tokens:
+                    packed_id = surface_gid.get(token)
+                    if packed_id is None:
+                        gid = gids.get(lmtext.word_key(token))
+                        packed_id = unknown if gid is None else packed[gid]
+                        surface_gid[token] = packed_id
+                    row.append(packed_id)
+                row.append(packed[GID_EOS])
+                if k == 1:
+                    seen.update(row)
+                else:
+                    seen.update(map(join, zip(*[row[i:] for i in range(k)])))
+            sorter.add_all(seen)
+        stats["documents"] = documents
+        stats["df%d_ngrams" % k] = extsort.write_counts(out_paths[k], sorter.sorted_counts(), 4 * k)
+    return stats
+
+
+def read_word_document_frequency(paths: Sequence[Path], types: TypeList) -> Dict[str, int]:
+    """Word key to the number of documents it occurs in, summed over the order-1 files ``paths``."""
+    totals: Dict[str, int] = {}
+    keys = types.keys
+    for path in paths:
+        for key, value in extsort.read_counts(path, 4):
+            index = int.from_bytes(key, "big") - GID_FIRST_WORD
+            if 0 <= index < len(keys):
+                totals[keys[index]] = totals.get(keys[index], 0) + value
+    return totals
+
+
+# --------------------------------------------------------------------------------------------
 # Vocabulary and mapping to model ids
 # --------------------------------------------------------------------------------------------
 
@@ -261,16 +348,23 @@ class Vocabulary:
 
 
 def select_vocabulary(
-    types: TypeList, size: int, sources: Optional[Sequence[str]] = None, min_count: int = 2
+    types: TypeList,
+    size: int,
+    sources: Optional[Sequence[str]] = None,
+    min_count: int = 2,
+    document_frequency: Optional[Dict[str, int]] = None,
+    min_documents: int = 1,
 ) -> Vocabulary:
     """The ``size`` most frequent word types of ``sources`` (all when None), ties by code point
-    order, at least ``min_count`` occurrences each. ``size`` counts words only, not the five
-    special ids."""
+    order, at least ``min_count`` occurrences each and, when ``document_frequency`` is given, in
+    at least ``min_documents`` documents. ``size`` counts words only, not the five special ids."""
     indices = None if sources is None else [types.sources.index(s) for s in sources]
     ranked = []
     for i in range(len(types.keys)):
         total = types.total(i, indices)
         if total >= min_count:
+            if document_frequency is not None and document_frequency.get(types.keys[i], 0) < min_documents:
+                continue
             ranked.append((-total, types.keys[i], i))
     chosen = sorted(heapq.nsmallest(size, ranked), key=lambda item: item[1])
     words = list(lmtext.SPECIAL_TOKENS) + [item[1] for item in chosen]

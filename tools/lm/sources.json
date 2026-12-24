@@ -154,6 +154,7 @@
     },
     {
       "id": "wikimedia-newiki",
+      "documents": "page",
       "reader": "wikimedia",
       "path": "wikimedia-newiki/newiki-20261201-pages-articles.xml.bz2",
       "class": "pack",
@@ -168,6 +169,7 @@
     },
     {
       "id": "wikimedia-newikibooks",
+      "documents": "page",
       "reader": "wikimedia",
       "path": "wikimedia-newikibooks/newikibooks-20261201-pages-articles.xml.bz2",
       "class": "pack",

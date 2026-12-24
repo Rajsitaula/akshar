@@ -29,7 +29,7 @@ import struct
 from array import array
 from bisect import bisect_left
 from pathlib import Path
-from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 import extsort
 from counts import ID_BOS, ID_EOS, ID_UNK, KID_BOS, KID_PAD, be
@@ -171,11 +171,20 @@ def context_pass(
     forced: Optional[Iterator[bytes]],
     kept_path: Path,
     ctx_path: Path,
+    min_raw: int = 1,
+    documents: Optional[Iterator[Tuple[bytes, int]]] = None,
+    min_documents: int = 1,
+    banned: Optional[Callable[[bytes], bool]] = None,
 ) -> int:
     """Order k >= 2. Writes the kept n-grams (``key + discounted probability + raw count``) and
     one record per context that keeps at least one word (``context + gamma``).
 
     ``forced`` yields, in sorted order, the k-grams that are contexts of kept longer n-grams.
+
+    An n-gram is kept by its own right only if its count reaches ``cutoff``, it was seen
+    ``min_raw`` times, ``documents`` (sorted ``(key, number of documents)``) gives it at least
+    ``min_documents``, and ``banned`` does not reject it. A rejected n-gram still takes part in
+    the totals of its context, so its probability goes to the backoff, as with a count cut-off.
     """
     kept = extsort.RecordWriter(kept_path)
     contexts = extsort.RecordWriter(ctx_path)
@@ -183,6 +192,8 @@ def context_pass(
     pack_gamma = _GAMMA.pack
     d1, d2, d3 = discounts.d1, discounts.d2, discounts.d3
     forced_key = next(forced, None) if forced is not None else None
+    check_documents = documents is not None and min_documents > 1
+    document_item = next(documents, None) if check_documents else None  # type: ignore[arg-type]
     ctx_len = 4 * (k - 1)
     for context, group_iter in itertools.groupby(records, key=lambda item: item[0][:ctx_len]):
         group = list(group_iter)
@@ -204,7 +215,14 @@ def context_pass(
                 while forced_key is not None and forced_key < key:
                     forced_key = next(forced, None)  # type: ignore[arg-type]
                 is_forced = forced_key == key
-            if value >= cutoff or is_forced:
+            passes = value >= cutoff and raw >= min_raw
+            if passes and check_documents:
+                while document_item is not None and document_item[0] < key:
+                    document_item = next(documents, None)  # type: ignore[arg-type]
+                passes = document_item is not None and document_item[0] == key and document_item[1] >= min_documents
+            if passes and banned is not None and banned(key):
+                passes = False
+            if passes or is_forced:
                 discount = d1 if value == 1 else d2 if value == 2 else d3
                 kept.write(key + pack_kept((value - discount) / total, raw))
                 any_kept = True
@@ -409,11 +427,27 @@ def estimate(
     smoothing: str = "mkn",
     cutoffs: Sequence[int] = (1, 2, 2, 2),
     keep_work: bool = False,
+    min_counts: Sequence[int] = (),
+    document_paths: Optional[Dict[int, Path]] = None,
+    min_documents: Sequence[int] = (),
+    banned: Optional[Callable[[bytes], bool]] = None,
 ) -> NgramModel:
     """Builds a model of ``order`` from sorted window counts. ``cutoffs[k - 1]`` is the smallest
-    (adjusted) count an order-k n-gram needs to be stored; unigrams are always stored."""
+    (adjusted) count an order-k n-gram needs to be stored; unigrams are always stored.
+
+    The other limits protect the text the counts came from. ``min_counts[k - 1]`` is the smallest
+    number of occurrences, ``min_documents[k - 1]`` the smallest number of documents
+    (``document_paths[k]``: sorted document frequencies in estimator key ids) and ``banned`` a
+    test on the key that rejects an n-gram outright. Limits must not get smaller as the order
+    grows: a shorter n-gram that is kept only because a longer one needs it as its context then
+    satisfies its own limits as well.
+    """
     if smoothing not in SMOOTHINGS:
         raise ValueError("unknown smoothing: " + smoothing)
+    for name, limits in (("min_counts", min_counts), ("min_documents", min_documents)):
+        values = list(limits[1:order])
+        if values != sorted(values):
+            raise ValueError("%s must not decrease with the order: %s" % (name, list(limits)))
     work_dir.mkdir(parents=True, exist_ok=True)
     key_len = 4 * order
     sorters: List[Optional[extsort.RecordSorter]] = [None] * order
@@ -436,7 +470,16 @@ def estimate(
         forced = None
         if k < order:
             forced = (record[: 4 * k] for record in extsort.read_records(ctx_paths[k + 1], 4 * k + _GAMMA.size))
-        context_pass(records, k, discounts[k], cutoffs[k - 1], forced, kept_paths[k], ctx_paths[k])
+        documents = None
+        if document_paths and k in document_paths and len(min_documents) >= k and min_documents[k - 1] > 1:
+            documents = extsort.read_counts(document_paths[k], 4 * k)
+        context_pass(
+            records, k, discounts[k], cutoffs[k - 1], forced, kept_paths[k], ctx_paths[k],
+            min_raw=min_counts[k - 1] if len(min_counts) >= k else 1,
+            documents=documents,
+            min_documents=min_documents[k - 1] if len(min_documents) >= k else 1,
+            banned=banned,
+        )
 
     model = NgramModel(order, vocab_size)
     _unigrams(model, unigram_records, discounts[1])
@@ -454,6 +497,8 @@ def estimate(
     model.info = {
         "smoothing": smoothing,
         "cutoffs": list(cutoffs[:order]),
+        "min_counts": list(min_counts[:order]),
+        "min_documents": list(min_documents[:order]),
         "discounts": [discounts[k].as_list() for k in range(1, order + 1)],
         "count_of_counts": [count_of_counts[k][1:] for k in range(1, order + 1)],
         "ngrams_before_pruning": model.counts(),

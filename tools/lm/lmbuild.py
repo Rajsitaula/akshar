@@ -59,6 +59,14 @@ USABLE_STATUS = ("approved", "approved-with-conditions")
 # than four words: a model cannot be used to reconstruct a sentence of its sources.
 MIN_NGRAM_COUNT = 2
 DEFAULT_CUTOFFS = "1,2,2,2"
+# Person-name words for the name filter: the committed names pack, rows whose evidence says the word
+# is part of the label of a person (Wikidata, CC0). Rows from other evidence are not used here.
+NAMES_FILE = REPO_ROOT / "tools" / "dict-pipeline" / "sources" / "packs" / "names" / "names.tsv.gz"
+NAME_EVIDENCE = ("wikidata:person",)
+HONORIFICS = ("\u0936\u094d\u0930\u0940", "\u0936\u094d\u0930\u0940\u092e\u0924\u0940",
+              "\u0936\u094d\u0930\u0940\u092e\u093e\u0928\u094d", "\u0938\u0941\u0936\u094d\u0930\u0940",
+              "\u0921\u093e", "\u0921\u093e\u0915\u094d\u091f\u0930")
+NAME_FILTERS = ("off", "pair", "any")
 
 
 def log(message: str) -> None:
@@ -214,7 +222,8 @@ def prepare(data_dir: Path, source_ids: Sequence[str], fleurs_dir: Optional[Path
         out_dir = data_dir / "corpus" / source_id
         spec = dict(source, path=str(raw_path(data_dir, source)))
         stats = corpus.prepare_source(
-            source_id, corpus.open_source(spec), out_dir, leak_set, tokenizer, share(source_id), elsewhere
+            source_id, corpus.open_source(spec), out_dir, leak_set, tokenizer, share(source_id), elsewhere,
+            line_documents=source.get("documents", "line") != "page",
         )
         stats["held_out_applied_from"] = applied
         (out_dir / "stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -243,6 +252,79 @@ def count(data_dir: Path, tag: str, source_ids: Sequence[str], quiet: bool = Fal
         (out / (source + ".counts.json")).write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
         if not quiet:
             log("%s: %s" % (source, json.dumps(stats)))
+
+
+def document_frequency(data_dir: Path, tag: str, source_ids: Sequence[str], quiet: bool = False) -> None:
+    """Writes ``<source>.df1`` .. ``.df4`` next to the counts of ``tag``: in how many documents of
+    the source every n-gram occurs. Needs ``train.docs`` of the prepared source."""
+    out = counts_dir(data_dir, tag)
+    types = counts.TypeList.read(out / "types.tsv")
+    for source in sorted(source_ids):
+        folder = data_dir / "corpus" / source
+        if source not in types.sources:
+            raise SystemExit("%s was not counted under the tag %s" % (source, tag))
+        if not (folder / "train.docs").is_file():
+            raise SystemExit("%s has no train.docs: prepare it again" % source)
+        paths = {k: out / ("%s.df%d" % (source, k)) for k in range(1, counts.MAX_ORDER + 1)}
+        stats = counts.count_document_frequency(folder / "train.txt", folder / "train.docs", types, paths, out / "tmp")
+        (out / (source + ".df.json")).write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
+        if not quiet:
+            log("%s: %s" % (source, json.dumps(stats)))
+
+
+def load_person_names(path: Path = NAMES_FILE) -> List[str]:
+    """Model keys of the words that are parts of the names of persons, from the names pack."""
+    tokenizer = lmtext.Tokenizer()
+    names = set()
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        for line in handle:
+            parts = line.rstrip("\n").split("\t")
+            if line.startswith("#") or len(parts) < 2:
+                continue
+            if not any(kind in NAME_EVIDENCE for kind in parts[1].split(",")):
+                continue
+            tokens = tokenizer.tokenize(lmtext.nfc(parts[0]))
+            if len(tokens) == 1 and tokens[0][0] != "<":
+                names.add(lmtext.word_key(tokens[0]))
+    return sorted(names)
+
+
+def name_filter(vocabulary: counts.Vocabulary, names: Iterable[str], mode: str):
+    """A test on estimator keys that is true for an n-gram the name filter rejects.
+
+    ``pair``: two adjacent words that are both name words (a personal name, or part of one), or
+    any word straight after an honorific. ``any``: one name word is enough. Words outside the
+    vocabulary are ``<unk>`` in a key and never match. Returns None for ``off``.
+    """
+    if mode == "off":
+        return None
+    if mode not in NAME_FILTERS:
+        raise ValueError("unknown name filter: " + mode)
+    tokenizer = lmtext.Tokenizer()
+    index = vocabulary.index
+    name_ids = {counts.be(index[name] + 1) for name in names if name in index}
+    honorific_ids = set()
+    for word in HONORIFICS:
+        for token in tokenizer.tokenize(lmtext.nfc(word)):
+            key = lmtext.word_key(token)
+            if key in index:
+                honorific_ids.add(counts.be(index[key] + 1))
+    any_name = mode == "any"
+
+    def banned(key: bytes) -> bool:
+        previous_name = False
+        last = len(key) - 4
+        for offset in range(0, len(key), 4):
+            part = key[offset : offset + 4]
+            if offset < last and part in honorific_ids:
+                return True
+            is_name = part in name_ids
+            if is_name and (any_name or previous_name):
+                return True
+            previous_name = is_name
+        return False
+
+    return banned
 
 
 # --------------------------------------------------------------------------------------------
@@ -275,9 +357,17 @@ def build_base(
     min_count: int = 2,
     reuse: bool = True,
     quiet: bool = False,
+    min_counts: Sequence[int] = (),
+    min_documents: Sequence[int] = (),
+    min_word_documents: int = 1,
+    names: str = "off",
 ) -> BuiltModel:
     """Maps the counts of ``sources`` to a vocabulary and estimates the unpruned model. The result
-    is cached as ``model.pickle`` under the model's work folder."""
+    is cached as ``model.pickle`` under the model's work folder.
+
+    ``min_counts`` and ``min_documents`` are the smallest number of occurrences and of documents
+    of a stored n-gram of each order, ``min_word_documents`` the smallest number of documents of
+    a vocabulary word, ``names`` the person-name filter (``NAME_FILTERS``)."""
     work = model_dir(data_dir, name)
     cache = work / "model.pickle"
     options = {
@@ -287,6 +377,10 @@ def build_base(
         "smoothing": smoothing,
         "cutoffs": list(cutoffs[:order]),
         "min_word_count": min_count,
+        "min_counts": list(min_counts[:order]),
+        "min_documents": list(min_documents[:order]),
+        "min_word_documents": min_word_documents,
+        "name_filter": names,
     }
     if reuse and cache.is_file():
         with cache.open("rb") as handle:
@@ -297,8 +391,20 @@ def build_base(
     cdir = counts_dir(data_dir, tag)
     types = counts.TypeList.read(cdir / "types.tsv")
     chosen = list(sources) if sources else list(types.sources)
-    vocabulary = counts.select_vocabulary(types, vocab_size, chosen, min_count)
+    word_documents = None
+    if min_word_documents > 1:
+        word_documents = counts.read_word_document_frequency([cdir / ("%s.df1" % s) for s in chosen], types)
+    vocabulary = counts.select_vocabulary(types, vocab_size, chosen, min_count, word_documents, min_word_documents)
     table = counts.kid_table(types, vocabulary)
+    document_paths: Dict[int, Path] = {}
+    for k in range(2, order + 1):
+        if len(min_documents) >= k and min_documents[k - 1] > 1:
+            stream = extsort.merge_counts(
+                [extsort.read_counts(cdir / ("%s.df%d" % (s, k)), 4 * k) for s in chosen]
+            )
+            document_paths[k] = work / ("df%d" % k)
+            counts.map_counts(stream, k, table, document_paths[k], work / "tmp")
+    banned = name_filter(vocabulary, load_person_names(), names) if names != "off" else None
     started = time.time()
     paths = {}
     for direction in ("fwd", "rev"):
@@ -308,10 +414,13 @@ def build_base(
         paths[direction] = out
         if not quiet:
             log("%s: %d %s windows of order %d (%.0fs)" % (name, records, direction, order, time.time() - started))
-    model = estimate.estimate(paths["fwd"], paths["rev"], order, len(vocabulary), work / "est", smoothing, cutoffs)
+    model = estimate.estimate(
+        paths["fwd"], paths["rev"], order, len(vocabulary), work / "est", smoothing, cutoffs,
+        min_counts=min_counts, document_paths=document_paths, min_documents=min_documents, banned=banned,
+    )
     if not quiet:
         log("%s: estimated %s n-grams (%.0fs)" % (name, model.counts(), time.time() - started))
-    for path in paths.values():
+    for path in list(paths.values()) + list(document_paths.values()):
         os.unlink(path)
     options_out = dict(options)
     options_out["request"] = dict(options, sources=list(sources) if sources else None)
@@ -447,6 +556,34 @@ def licence_summary(records: Sequence[Dict[str, object]]) -> Dict[str, object]:
     }
 
 
+def limits_by_order(options: Dict[str, object], *names: str) -> List[int]:
+    """The larger of the named per-order limits of a build, for orders 1 to the model order."""
+    order = int(options["order"])  # type: ignore[arg-type]
+    out = [1] * order
+    for name in names:
+        for k, value in enumerate(list(options.get(name) or [])[:order]):  # type: ignore[call-overload]
+            out[k] = max(out[k], int(value))
+    return out
+
+
+def smallest_ngram_count(options: Dict[str, object]) -> int:
+    return min(limits_by_order(options, "cutoffs", "min_counts")[1:] or [0])
+
+
+def name_filter_record(mode: str) -> Dict[str, object]:
+    if mode == "off":
+        return {"mode": "off"}
+    return {
+        "mode": mode,
+        "rule": "an n-gram of two or more words is not stored if "
+        + ("it contains a name word" if mode == "any" else "two adjacent words are both name words")
+        + ", or if a word follows an honorific",
+        "name_words": "tools/dict-pipeline/sources/packs/names/names.tsv.gz, evidence " + ", ".join(NAME_EVIDENCE),
+        "name_words_sha256": sha256_of(NAMES_FILE),
+        "honorifics": list(HONORIFICS),
+    }
+
+
 def command_line(argv: Sequence[str]) -> str:
     """The command as it is recorded in a manifest: the data directory is written as DATA, because the path on the
     build machine is nobody's business and changes nothing in the output."""
@@ -473,6 +610,7 @@ def build_commands(built: BuiltModel, command: Optional[str]) -> List[str]:
     return [
         command_line(["prepare", "--pack", "all", "--fleurs-dir", "FLEURS"]),
         command_line(["count", "--tag", str(built.options["counts_tag"]), *sources.split()]),
+        command_line(["docfreq", "--tag", str(built.options["counts_tag"]), *sources.split()]),
         command or "NOT_RECORDED",
     ]
 
@@ -547,10 +685,18 @@ def write_model_file(
         "build_commands": build_commands(built, command),
         "reconstruction_guard": {
             "longest_ngram_words": model.order,
-            "smallest_count_of_a_stored_ngram_of_two_or_more_words": min(list(built.options["cutoffs"])[1:] or [0]),  # type: ignore[arg-type]
+            "smallest_count_of_a_stored_ngram_of_two_or_more_words": smallest_ngram_count(built.options),
+            "smallest_count_by_order": limits_by_order(built.options, "cutoffs", "min_counts"),
+            "smallest_number_of_documents_by_order": limits_by_order(built.options, "min_documents"),
             "smallest_count_of_a_vocabulary_word": built.options["min_word_count"],
-            "note": "counts are occurrences in the training slices; exact duplicate sentences are removed within "
-            "each source before counting; entropy pruning removes further n-grams",
+            "smallest_number_of_documents_of_a_vocabulary_word": built.options.get("min_word_documents", 1),
+            "person_name_filter": name_filter_record(str(built.options.get("name_filter", "off"))),
+            "numbers": "every number is the class token <num> and every word in Latin letters <foreign> before "
+            "counting, so no digit, address, identifier or URL is stored",
+            "note": "counts are occurrences in the training slices; a document is a wiki page or, for sources "
+            "without pages, a line of the source; exact duplicate sentences are removed within each source before "
+            "counting; a limit of order 1 other than the vocabulary limits is not applied; entropy pruning removes "
+            "further n-grams",
         },
         "normalisation": "tools/lm/lmtext.py (NFC, DevanagariTextNormalizer port, class tokens <num> and <foreign>)",
         "held_out": "dev and test sentences are chosen by a blake2b-64 hash of the sentence (2 % each, 10 % each for "
@@ -806,6 +952,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--smoothing", choices=estimate.SMOOTHINGS, default="mkn")
     p.add_argument("--cutoffs", default=DEFAULT_CUTOFFS, help="smallest count kept, for orders 1,2,3,4")
     p.add_argument("--experiment", action="store_true", help="allow a pooled model or lower cut-offs (never shipped)")
+    p.add_argument("--min-count", default="", help="smallest number of occurrences of a stored n-gram, orders 1,2,3,4")
+    p.add_argument("--min-df", default="", help="smallest number of documents of a stored n-gram, orders 1,2,3,4")
+    p.add_argument("--min-word-df", type=int, default=1, help="smallest number of documents of a vocabulary word")
+    p.add_argument("--names", choices=NAME_FILTERS, default="off", help="person-name filter for n-grams")
     p.add_argument("--mixture-weight", type=float, help="weight of this model in a run-time mixture")
     p.add_argument("--prune", type=float, default=0.0, help="entropy pruning threshold")
     p.add_argument("--layout", type=int, choices=(1, 2), default=1)
@@ -813,6 +963,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--bow-bits", type=int, choices=(8, 16), default=8)
     p.add_argument("--char-order", type=int, default=4)
     p.add_argument("--char-prune", type=float, default=0.0)
+    p = sub.add_parser("docfreq", help="count in how many documents every n-gram of prepared sources occurs")
+    p.add_argument("--tag", required=True)
+    add_selection(p)
     p = sub.add_parser("pack", help="write PACK.json and LICENSE for the models of one pack")
     p.add_argument("--pack", required=True)
     p.add_argument("--version", required=True)
@@ -838,6 +991,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         prepare(data_dir, chosen, Path(args.fleurs_dir))
     elif args.command == "count":
         count(data_dir, args.tag, chosen)
+    elif args.command == "docfreq":
+        document_frequency(data_dir, args.tag, chosen)
     elif args.command == "build":
         used = packs_of(registry, chosen)
         if len(used) > 1 and "internal" not in used and not args.experiment:
@@ -846,7 +1001,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         if min(cutoffs[1:] or [MIN_NGRAM_COUNT]) < MIN_NGRAM_COUNT and not args.experiment:
             parser.error("n-grams of order 2 and above need a count of %d or more (--cutoffs)" % MIN_NGRAM_COUNT)
         base = args.base or args.name
-        built = build_base(data_dir, args.tag, base, args.order, args.vocab, chosen, args.smoothing, cutoffs)
+        min_counts = [int(x) for x in args.min_count.split(",")] if args.min_count else []
+        min_documents = [int(x) for x in args.min_df.split(",")] if args.min_df else []
+        built = build_base(
+            data_dir, args.tag, base, args.order, args.vocab, chosen, args.smoothing, cutoffs,
+            min_counts=min_counts, min_documents=min_documents, min_word_documents=args.min_word_df,
+            names=args.names,
+        )
         model = built.model
         if args.prune > 0.0 and args.order > 1:
             model = estimate.entropy_prune(model, args.prune)
