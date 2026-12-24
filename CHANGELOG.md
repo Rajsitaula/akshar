@@ -77,6 +77,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Scorer 1.3.1 (`benchmarks/voice/tools/`):** Stages are in pipeline order (`upstream`, `raw`, `boundary`, `decoder`, `live`, `grammar`, `punct`). Confidence intervals now treat the two or three recordings of one FLEURS sentence as one unit (`meta.sentence_id`); no score changed, the intervals became wider. `--summary-json-out` writes a report without example lists that is small enough to commit. New diagnostics: `voice_stage_edits.py` (every edit of a stage, judged alone under four lenses, attributed to a rule family) and `voice_gap_analysis.py` (spread over clips, labelled discounts, WER by properties of the text).
 - **Regression baselines and history:** `benchmarks/voice/baselines/fleurs-dev.json` and `fleurs-test.json` pin the FLEURS results at the final code; `benchmarks/voice/history/` has one line per split and measurement; `benchmarks/voice/results/` holds the scorer's Markdown and summary JSON. The CI job that would produce hypotheses on a runner stays a placeholder because it has not been run there; the manual procedure is in `benchmarks/voice/README.md`.
 
+### Nepali Vocabulary Audit (Report Only)
+- **Reproducible audit of every Nepali language resource (`tools/dict-pipeline/audit_lexicon.py`):** Reads the shipped lexicon, its build inputs, the word lists in Kotlin code, the emoji keywords and the voice word-joining rules, and writes `audit.json` plus per-finding TSV files outside the repository. Standard library only, with tests in `test_audit_lexicon.py`. No dictionary, build step or app code changed.
+- **What it found (`docs/linguistics/VOCABULARY_AUDIT.md`):** The corpus counts predate the 56,483 words added from definition text, so common forms such as `उनले` sit at the lowest frequency; 142,011 of 193,423 shipped words are at that floor; 316 pairs differ only by an invisible joiner; 9,406 pairs are candidate spelling conflicts, of which a grammar rule decides 50. The noise estimates were judged by an AI model and are not verified by a linguist.
+
 ---
 
 ## [0.8.0-alpha.1] - 2026-12-22
