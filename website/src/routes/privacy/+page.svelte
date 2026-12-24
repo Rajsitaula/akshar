@@ -88,6 +88,7 @@
 			<li><strong>Preference Cookies Only:</strong> Switching EN/नेपाली or Light/Dark mode sets two strictly functional first-party cookies (<code>akshar_lang</code>, <code>akshar_theme</code>).</li>
 			<li><strong>Romanized Playground:</strong> Runs 100% locally inside your browser tab; nothing typed into the playground is sent to our servers.</li>
 			<li><strong>Voluntary Akshar Lab Submissions:</strong> Entries you intentionally submit under CC0-1.0 (transliteration pairs, dictionary words, sentences) become public linguistic data once verified. Automated server-side PII filters block emails, phone numbers, card numbers, and secrets.</li>
+			<li><strong>Word Review Answers:</strong> An answer about a word is stored with the salted HMAC fingerprint used to allow one answer per reviewer, and any comment you type. Answers are never deleted, so that a decision can be audited and reverted; only counts, never fingerprints, appear in exports.</li>
 			<li><strong>Anti-Spam Protection:</strong> When Cloudflare Turnstile is enabled in production, Turnstile verifies submission requests to prevent automated spam; IP addresses are used solely in memory for sliding-window rate limiting and salted HMAC voter de-duplication - never stored raw alongside public corpus exports.</li>
 		</ul>
 		<div style="padding-top: 0.4rem;">

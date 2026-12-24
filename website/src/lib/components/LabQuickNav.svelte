@@ -7,7 +7,7 @@
 	import { usePreferences } from '$lib/preferences.svelte';
 
 	interface Props {
-		active: 'transliteration' | 'dictionary' | 'sentences' | 'verify';
+		active: 'transliteration' | 'dictionary' | 'sentences' | 'verify' | 'words';
 	}
 
 	let { active }: Props = $props();
@@ -33,6 +33,11 @@
 			id: 'verify' as const,
 			href: '/lab/verify',
 			label: pickText(prefs.locale, 'Verify Queue', 'प्रमाणीकरण लाम')
+		},
+		{
+			id: 'words' as const,
+			href: '/lab/words',
+			label: pickText(prefs.locale, 'Check Words', 'शब्द जाँच')
 		}
 	]);
 </script>

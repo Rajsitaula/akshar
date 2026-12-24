@@ -574,8 +574,8 @@ class TestRepositoryCorpusIntegrity(unittest.TestCase):
         self.assertEqual(rc, 0, f"Corpus validation failed:\n{out}\n{err}")
         summary = json.loads(out)
         self.assertTrue(summary["passed"])
-        self.assertEqual(summary["corpus"]["checked_schemas"], 10)
-        self.assertEqual(summary["corpus"]["checked_manifests"], 7)
+        self.assertEqual(summary["corpus"]["checked_schemas"], 11)
+        self.assertEqual(summary["corpus"]["checked_manifests"], 8)
 
     def test_all_expected_schemas_exist_and_are_draft_2020_12(self) -> None:
         expected = {
@@ -589,6 +589,7 @@ class TestRepositoryCorpusIntegrity(unittest.TestCase):
             "normalization.schema.json",
             "dataset_manifest.schema.json",
             "dictionary_package.schema.json",
+            "community_vocabulary_decision.schema.json",
         }
         schemas_dir = REPO_ROOT / "corpus" / "schemas"
         actual = {p.name for p in schemas_dir.glob("*.schema.json")}

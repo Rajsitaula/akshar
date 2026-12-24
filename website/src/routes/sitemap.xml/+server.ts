@@ -11,6 +11,8 @@ const PUBLIC_ROUTES = [
 	'/lab/dictionary',
 	'/lab/sentences',
 	'/lab/verify',
+	'/lab/words',
+	'/lab/words/suggest',
 	'/corpus',
 	'/benchmark',
 	'/roadmap',

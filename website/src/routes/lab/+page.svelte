@@ -108,6 +108,31 @@
 
 		<div class="grid-2">
 			<article class="card action-card stack-sm">
+				<div class="row-wrap">
+					<span class="badge badge-forest">
+						{pickText(prefs.locale, 'Check Words', 'शब्द जाँच')}
+					</span>
+				</div>
+				<h3>
+					{pickText(prefs.locale, 'Is This a Real Nepali Word?', 'के यो साँच्चै नेपाली शब्द हो?')}
+				</h3>
+				<p style="margin: 0;">
+					{pickText(
+						prefs.locale,
+						'Judge spellings, regional words, sentences and word forms one tap at a time. "I do not know" is always an answer.',
+						'हिज्जे, क्षेत्रीय शब्द, वाक्य र शब्द रूप एक-एक गरी जाँच्नुहोस्। "थाहा छैन" पनि सधैँ एउटा उत्तर हो।'
+					)}
+				</p>
+				<div class="row-wrap" style="margin-top: auto; padding-top: 0.4rem;">
+					<a href="/lab/words" class="btn btn-primary">
+						{pickText(prefs.locale, 'Check Words ->', 'शब्द जाँच्नुहोस् ->')}
+					</a>
+					<a href="/lab/words/suggest" class="btn btn-secondary">
+						{pickText(prefs.locale, 'Report a spelling', 'हिज्जे रिपोर्ट')}
+					</a>
+				</div>
+			</article>
+			<article class="card action-card stack-sm">
 				<div class="row-wrap" style="justify-content: space-between;">
 					<span class="badge badge-crimson">
 						{pickText(prefs.locale, 'Romanized Spelling', 'रोमनाइज्ड हिज्जे')}
