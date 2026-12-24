@@ -22,6 +22,7 @@ import org.akshar.linguistics.LexiconFeature
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliMorphologyEngine
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.morph.NepaliMorphology
 
 /**
  * Backs the voice decoder's [ShrotaLexicon] with Akshar's own Nepali dictionary: a word counts as
@@ -40,11 +41,17 @@ import org.akshar.linguistics.UserLexiconOverlay
  * [lexicon] is read on every call so the adapter follows the keyboard's dictionary as it loads.
  * [allowOffensive] is the user's setting for offensive suggestions, and [overlay] the words the
  * user has taught the keyboard, which count as ordinary known words whatever their tier.
+ * An unlisted word is put to the morphology engine's strict question (`NepaliMorphology.isRecognised`:
+ * standard and accepted variant spellings of a form whose root is believed). With [strictMorphology]
+ * off it is the older lenient check, which also accepts joined and misspelt forms; the benchmark
+ * harness uses that to compare the two. The decoder remembers every answer for the length of a
+ * dictation, so each word is analysed once.
  * [lexicon] is the last parameter so that `ShrotaCoreLexicon { dictionary }` keeps working.
  */
 class ShrotaCoreLexicon(
     private val allowOffensive: () -> Boolean = { false },
     private val overlay: () -> UserLexiconOverlay? = { null },
+    private val strictMorphology: Boolean = true,
     private val lexicon: () -> NepaliCoreLexicon,
 ) : ShrotaLexicon {
     private companion object {
@@ -59,7 +66,7 @@ class ShrotaCoreLexicon(
      * word, between `0` and `1` for a penalized one, `0` for a word that gets no bonus. `0` never
      * forbids the word.
      */
-    fun bonusShare(word: String): Float {
+    override fun bonusShare(word: String): Float {
         if (word.isEmpty()) return 0f
         val current = lexicon()
         val personal = overlay()
@@ -72,8 +79,25 @@ class ShrotaCoreLexicon(
             }
         }
         if (personal?.isPersonalWord(word) == true) return 1f
-        val inflected = word.length >= MIN_INFLECTED_LENGTH &&
+        if (word.length < MIN_INFLECTED_LENGTH) return 0f
+        val inflected = if (strictMorphology) {
+            NepaliMorphology.isRecognised(word, current, personal)
+        } else {
             NepaliMorphologyEngine.isValidInflectedDevanagari(word, current)
+        }
         return if (inflected) 1f else 0f
+    }
+
+    /**
+     * The listed stem of a regular inflected form (`काठमाडौंबाट` gives `काठमाडौं`), or null when [word]
+     * has no such split or its stem is flagged as possibly offensive. A language model that has never
+     * seen the inflected form can then score it through its stem.
+     */
+    override fun stemOf(word: String): String? {
+        if (word.length < MIN_INFLECTED_LENGTH) return null
+        val current = lexicon()
+        val stem = NepaliMorphologyEngine.decomposeDevanagari(word, current)?.first ?: return null
+        if (stem.isEmpty() || stem == word) return null
+        return if (current.entry(stem)?.isPossiblyOffensive == true) null else stem
     }
 }

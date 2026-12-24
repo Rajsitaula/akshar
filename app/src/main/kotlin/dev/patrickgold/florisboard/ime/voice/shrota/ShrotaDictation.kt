@@ -17,6 +17,8 @@
 
 package dev.patrickgold.florisboard.ime.voice.shrota
 
+import org.akshar.linguistics.lm.NepaliLanguageModel
+
 /** A live 16 kHz mono 16-bit microphone stream. */
 interface ShrotaAudioSource : AutoCloseable {
     /** Blocks until [buffer] is filled. Returns the samples read, or a value <= 0 once stopped. */
@@ -67,13 +69,25 @@ interface ShrotaDictationListener {
     fun onEnd(reason: ShrotaEndReason)
 }
 
-/** Everything a dictation needs that is expensive to load. Shared by consecutive dictations. */
+/**
+ * Everything a dictation needs that is expensive to load. Shared by consecutive dictations.
+ *
+ * @property languageModel asked once at the start of every dictation, on the worker thread. It
+ *   returns the word language model when one is loaded and null otherwise, and must not block or
+ *   load anything itself: a dictation that starts before the model is ready simply runs without
+ *   it. The engine does not own the model and never closes it. A model that knows fewer than
+ *   [ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS] words is ignored.
+ * @property userWords the user's own words (names, places), or null. Like [lexicon] it is asked
+ *   on the worker thread and must answer from memory.
+ */
 class ShrotaEngine(
     val model: ShrotaAcousticModel,
     val cmvnJson: String,
     val tokenizer: ShrotaTokenizer,
     val rules: ShrotaBoundaryRules,
     val lexicon: ShrotaLexicon?,
+    val languageModel: () -> NepaliLanguageModel? = { null },
+    val userWords: ShrotaLexicon? = null,
 )
 
 /**

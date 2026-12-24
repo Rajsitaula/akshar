@@ -161,6 +161,74 @@ writes whether the keyboard's lexicon and morphology accept the word (`NepaliWor
 and whether it is ranked vocabulary. `benchmarks/voice/tools/voice_gap_analysis.py` uses the
 table to compare what a dataset asks the recognizer to write with what the keyboard knows.
 
+## Decoder lab
+
+`ShrotaDecoderLab` is for experiments on the decoder alone. The acoustic model is run once; what the
+live recognizer hands to the decoder is stored, and every later experiment replays decoding from that
+store in seconds. `benchmarks/reports/shrota-decoder-lm.md` is the report made with it.
+
+```bash
+# 1. store what the shipped recognizer gives the decoder (about 3 minutes for FLEURS dev on a Pi 5)
+benchmarks/shrota/run.sh lab capture --dataset fleurs:<root>:dev --store <stores>/fleurs-ne_np-dev
+
+# 2. prove the store is exact: replaying the decoder must give the stored live text. A store made
+#    before the shipped decoder or lexicon changed needs the settings and the lexicon of that day
+#    (--config lex=other,share=0,morph=lenient with --other-lexicon <file>); capture again when the
+#    engine itself has changed since
+benchmarks/shrota/run.sh lab verify --store <stores>/fleurs-ne_np-dev [--config <spec>]
+
+# 3. how much the N best hypotheses could give at most
+benchmarks/shrota/run.sh lab oracle --store <stores>/fleurs-ne_np-dev --dataset fleurs:<root>:dev
+
+# 4. compare decoder configurations; the first one is the baseline for harmful and helpful changes
+benchmarks/shrota/run.sh lab eval --store <stores>/fleurs-ne_np-dev --dataset fleurs:<root>:dev \
+  --lm <model> --config shipped:beam=8 --config fusion:alpha=0.2,beta=0.5 --examples 10
+
+# 5. a grid, scored on each half of the split and on all of it
+benchmarks/shrota/run.sh lab grid --store <stores>/fleurs-ne_np-dev --dataset fleurs:<root>:dev \
+  --lm <model> --base beam=8 --vary alpha=0.2:0.3:0.4 --vary beta=0:1:2
+```
+
+The store (`akshar.shrota.asr-store/1`) is a directory with three files:
+
+| File | Content |
+| --- | --- |
+| `meta.json` | dataset, split, counts, the recognizer and decoder settings, the SHA-256 of the model files, the boundary rules and the lexicon, the commit and the machine |
+| `index.jsonl` | one line per recording: id, sentence id, audio file name, length, and for every final decode request its frame offset and count, `continuation`, `silence_before_ms`, `ends_with_pause` and whether the shipped decoder wrote nothing for it |
+| `frames.f32` | the log-probability frames of all segments, little-endian 32-bit floats, 512 values per frame |
+
+`index.jsonl` also holds the live text the shipped decoder wrote, so that `verify` can compare. For a
+held-out split only the SHA-256 of that text is stored, `verify` compares hashes, and every other
+command refuses the store: a held-out split may be captured for the final measurement and nothing
+else. Frames are about 2 kB per frame: 166 MB for FLEURS dev.
+
+Other commands: `time` (decode time per second of audio and per segment), `live` (the whole live
+pipeline with the acoustic model and previews, for the real-time factor), `names` (the user word
+boost on words that neither the lexicon nor the language model knows) and `batch --script <file>`
+(one command per line in one process, so the store and the model are loaded once). Run
+`run.sh lab` with a command and no options for the full list.
+
+A decoder configuration is `name:key=value,...`. The keys are the fields of `ShrotaDecoderConfig`
+under short names (`beam`, `tokens`, `floor`, `bonus`, `penalty`, `merge`, `alpha`, `beta`,
+`partial`, `lmfloor`, `ralpha`, `rbeta`, `eos`, `infl`, `user`, `ctx`, `pbeam`, `plm`) and what the
+decoder is given: `lex=0` no lexicon, `lex=other` the lexicon of `--other-lexicon <akd or tsv>` (for
+example an older one, to see how much a result depends on the word list), `morph=lenient` the older
+test for unlisted words, `share=0` the full bonus for every favoured word whatever its tier, `lm=0`
+no language model, `order` (stand-in model only), `bound=1` prefix look-ahead bounds, `carry=0` no
+text of the previous segment, `greedy=1`. Everything not named keeps the shipped value.
+
+`--lm akshar:<file.aklm>` loads the keyboard's own language model when its reader class is on the
+class path (`SHROTA_BENCH_EXTRA_CP`); `akshar:<a.aklm>+<b.aklm>` mixes several files at run time, as
+the keyboard does with a base model and a pack. `--lm standin:<dir>` loads a stand-in trigram model that exists
+only in this harness, for experiments while the real one is not built. Its counts are made by
+`tools/standin_lm_counts.py` from a Wikipedia dump; sentences that share eight consecutive words with
+a benchmark reference are left out, and the tool prints how many.
+
+Tuning protocol: weights are chosen on the dev split only. `grid` reports half A, half B and the
+whole split, where the halves are made of sentences, not recordings (the two or three recordings of
+one FLEURS sentence stay together). Choose on one half, read the other, then the reverse, and prefer
+a setting whose neighbours score about the same.
+
 ## Reading the numbers
 
 Numbers from this tool describe the machine it ran on. They are desktop or single-board-computer

@@ -5,6 +5,8 @@
 # -Xmx1200m for kotlinc unless the caller has set it.
 #
 # usage: benchmarks/shrota/run.sh --dataset <spec> [ShrotaBench options]
+#        benchmarks/shrota/run.sh lab <command> [ShrotaDecoderLab options]   decoder experiments on stored
+#                                                                            model output, see README.md
 # The model pack, the boundary rules and the lexicon default to the files in this repository.
 set -euo pipefail
 
@@ -53,10 +55,20 @@ APP_SOURCES=(
 )
 BENCH_SOURCES=(
   "$BENCH/ShrotaBench.kt" "$BENCH/ShrotaBenchSupport.kt" "$BENCH/ShrotaBenchAksharTextStage.kt"
+  "$BENCH/ShrotaBenchAsrStore.kt" "$BENCH/ShrotaBenchStandInLm.kt" "$BENCH/ShrotaDecoderLab.kt"
   "$BENCH/baseline/BaselineRecognizer.kt"
 )
 if newer_than "$BENCH_JAR" "${APP_SOURCES[@]}" "${BENCH_SOURCES[@]}" || [ "$CORE_JAR" -nt "$BENCH_JAR" ]; then
   kotlinc -nowarn -include-runtime -cp "$CP:$CORE_JAR" "${APP_SOURCES[@]}" "${BENCH_SOURCES[@]}" -d "$BENCH_JAR"
+fi
+
+MAIN=shrotabench.ShrotaBenchKt
+LAB_COMMAND=()
+if [ "${1:-}" = "lab" ]; then
+  # The lab takes its command first and its options after it.
+  MAIN=shrotabench.ShrotaDecoderLabKt
+  shift
+  if [ $# -gt 0 ]; then LAB_COMMAND=("$1"); shift; fi
 fi
 
 PACK="$ROOT/app/src/shrota/assets/voice/shrota"
@@ -69,4 +81,5 @@ case " $* " in *" --lexicon "*) ;; *) DEFAULTS+=(--lexicon "$ROOT/app/src/main/a
 export SHROTA_BENCH_GIT_COMMIT="${SHROTA_BENCH_GIT_COMMIT:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}"
 export SHROTA_BENCH_COMMAND="${SHROTA_BENCH_COMMAND:-benchmarks/shrota/run.sh $*}"
 
-exec java ${SHROTA_BENCH_JAVA_OPTS:--Xmx1500m} -cp "$BENCH_JAR:$CORE_JAR:$CP" shrotabench.ShrotaBenchKt "${DEFAULTS[@]}" "$@"
+exec java ${SHROTA_BENCH_JAVA_OPTS:--Xmx1500m} -cp "$BENCH_JAR:$CORE_JAR:$CP${SHROTA_BENCH_EXTRA_CP:+:$SHROTA_BENCH_EXTRA_CP}" \
+  "$MAIN" "${LAB_COMMAND[@]}" "${DEFAULTS[@]}" "$@"

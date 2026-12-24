@@ -149,17 +149,46 @@ beam search (8 beams, at most 5 tokens per frame) over the model's own output wi
 that use only knowledge the keyboard already has:
 
 - Known-word bonus: when a hypothesis completes a word that the Akshar lexicon contains, or that
-  the morphology engine accepts as a regular inflection of a known word, its score is raised by
-  0.15 per character. The bonus is small on purpose: it decides between readings the model finds
-  almost equally likely and cannot override clear audio, so names and new words are still written
-  as heard. Offensive entries get no bonus.
+  the morphology engine recognises as a regular form of a believed root
+  (`NepaliMorphology.isRecognised`, asked once per word and remembered), its score is raised by
+  0.15 per character times the share the lexicon's tier policy gives the word for voice
+  recognition: all of it for an ordinary word, half for a rare, regional or unverified one, none
+  for a fragment, a confirmed misspelling or, unless the user allows such suggestions, a possibly
+  offensive word (`ShrotaCoreLexicon.bonusShare`, `docs/linguistics/LEXICON_TIERS.md`). The bonus
+  is small on purpose: it decides between readings the model finds almost equally likely and
+  cannot override clear audio, so names and new words are still written as heard. No share is a
+  ban.
 - Ill-formed penalty: a hypothesis loses 2.0 for every Devanagari sign that cannot stand where it
   is (a vowel sign after a vowel sign or a virama, a virama after anything but a consonant, and so
   on). The tokenizer's pieces can be concatenated into such sequences.
 
-There is no language model, no word list of corrections, and no rule keyed to particular words.
-The weights were chosen on FLEURS dev and reported on FLEURS test. Decoding costs well under 1%
-of real time on the benchmark machine.
+There is no word list of corrections and no rule keyed to particular words. The two weights were
+chosen on FLEURS dev and reported on FLEURS test. Decoding costs well under 1% of real time on the
+benchmark machine.
+
+#### Optional word language model
+
+The decoder can weigh its hypotheses with a word n-gram model (`NepaliLanguageModel`, the same
+object that prediction and correction use; the voice code holds no copy of it and never closes
+it). `ShrotaEngine.languageModel` is a supplier that the dictation core asks once per dictation on
+the worker thread. When it returns a model that knows at least
+`ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS` (50,000) words, that dictation is decoded with
+`ShrotaDecoderConfig.LANGUAGE_MODEL`; otherwise the decoder runs as described above.
+
+- Shallow fusion: every time a hypothesis finishes a word, `0.2 * ln P(word | two words before)`
+  plus 0.5 is added to its score, on top of the known-word bonus. A word the model has never seen
+  is charged the model's unknown-word probability, not forbidden, so the search can still write it.
+- User words: a word on `ShrotaEngine.userWords` gets 0.2 per character.
+- The text of the previous segment is the model's context when a long utterance was cut without a
+  pause.
+
+Measured on FLEURS dev on a Raspberry Pi 5 (not a phone) with the `open-sa` pack model (CC BY-SA
+4.0, 94,301 words): 32.96% to 31.31% word error rate, better on both halves of the split, with
+words outside the lexicon right more often than before. The small model of the default build (4,761
+words) makes such words worse and is therefore not used: today the gain needs the pack. Decode
+time rises from 0.19 to 0.34 ms per second of audio. What was tried and not adopted (N-best
+rescoring, look-ahead, stem backoff, confusion-aware respelling, wider beams) and every number are
+in `benchmarks/reports/shrota-decoder-lm.md`. `ShrotaVoiceController` does not pass a model yet.
 
 The model's vocabulary has no punctuation, no ASCII digits, and neither ZWJ nor ZWNJ. Forms that
 need a joiner (for example the eyelash ra in `गर्‍यो`) can therefore never come out of the decoder
@@ -385,10 +414,18 @@ only asks for the permission: it never opens the microphone.
 - `ShrotaForcedSplitTest`: across forced splits every word is transcribed exactly once and no
   audio is decoded into text twice.
 - `ShrotaDecoderTest`: greedy equivalence on clear audio, the known-word bonus only decides close
-  calls, the ill-formed penalty, frame ranges, CTC alignment, the lexicon adapter.
+  calls and is scaled by the lexicon's share, the ill-formed penalty, frame ranges, CTC alignment,
+  the lexicon adapter.
+- `ShrotaCoreLexiconTest`: the bonus share of every tier, offensive words and the user's setting,
+  the user's own words, strict and lenient morphology for unlisted forms.
+- `ShrotaLanguageModelDecoderTest`: a decoder with a model attached and every weight at zero is
+  the lexicon-only decoder, fusion decides close calls and never clear audio, unknown words stay
+  writable, rescoring, partial-word modes, same-text merging, context between segments, previews
+  without the model, the user word bonus.
 - `ShrotaDictationCoreTest`: words spoken while the model loads are kept, the level flow, listener
   callbacks on the main thread with exactly one end, cancel and stale sessions, automatic stop,
-  errors, one model load for repeated dictations, idle release, `trimMemory`.
+  errors, one model load for repeated dictations, idle release, `trimMemory`, a language model is
+  used from the dictation that finds it loaded, and a model with a small vocabulary is not used.
 - `ShrotaEngineCacheTest`: an engine in use is never closed, overlapping users, failed loads.
 - `ShrotaModelPackTest`: the bundled file manifest (digest format, sizes, asset paths).
 
@@ -419,7 +456,9 @@ asked, its buttons, and its strings in both languages.
 - The recogniser writes no punctuation. The text stage adds the full stop (।) and, in clear
   cases, a question mark; it places no commas and does not format numerals (see
   `VOICE_TEXT_PROCESSING.md`). No English or mixed-language recognition on device.
-- No language-model rescoring and no personalization biasing.
+- The decoder can use a word language model and a user word list, but `ShrotaVoiceController`
+  passes neither yet, and the model that qualifies ships only as a separate pack. Nothing about
+  it is measured on a phone.
 - The session controller and the Compose UI have no instrumented tests yet. The panel, the
   permission flow and the system recognizer path have not been run on a device.
 - Android's recognizer hears one utterance per tap; the on-device engine keeps listening across
