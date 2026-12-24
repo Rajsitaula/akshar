@@ -30,6 +30,7 @@ if str(PIPELINE_DIR) not in sys.path:
 import akd_compiler as akd  # noqa: E402
 import build_dictionaries as bd  # noqa: E402
 import corpus_counts as cc  # noqa: E402
+import engine_forms  # noqa: E402
 import morphology  # noqa: E402
 import nepali_lexicon as lexicon  # noqa: E402
 import orthography_repairs as repairs  # noqa: E402
@@ -826,6 +827,166 @@ class LexiconBuildTest(unittest.TestCase):
             (Path(tmp) / "Other.kt").write_text('val x = """\nपानी 1\n"""\n', encoding="utf-8")
             found = lexicon.read_kotlin_word_lists(Path(tmp))
             self.assertEqual(found, {"घर": ("LexiconSample",), "आज": ("LexiconSample",), "म": ("LexiconSample",)})
+
+
+class RankMechanismTest(unittest.TestCase):
+    """Rules over evidence that decide COMMON, RARE, INFLECTED and UNVERIFIED. No rule names a word."""
+
+    def facts(self, **kw) -> tiers.WordFacts:
+        kw.setdefault("word", "शब्द")
+        kw.setdefault("sources", frozenset({"mpp-root"}))
+        return tiers.WordFacts(**kw)
+
+    def test_common_is_a_rate_in_independent_groups_not_a_raw_count(self) -> None:
+        t = tiers.assign_tier
+        # Many occurrences that are a low rate (a very large corpus) are not common use.
+        self.assertEqual(t(self.facts(count=40, groups=3, per_million=0.4))[0], tiers.TIER_RARE)
+        # Few occurrences that are a high rate (a small register) are, when two groups agree.
+        self.assertEqual(t(self.facts(count=3, groups=2, per_million=30.0))[0], tiers.TIER_COMMON)
+        self.assertEqual(t(self.facts(count=3, groups=1, per_million=30.0))[0], tiers.TIER_RARE)
+        self.assertEqual(t(self.facts(count=6, groups=2, per_million=tiers.COMMON_MIN_PER_MILLION))[0], tiers.TIER_COMMON)
+        # A caller that has counts only keeps the older test.
+        self.assertEqual(t(self.facts(count=5, groups=2))[0], tiers.TIER_COMMON)
+        self.assertEqual(t(self.facts(count=4, groups=2))[0], tiers.TIER_RARE)
+
+    def test_register_balance_lifts_the_rate_of_a_word_of_a_small_register(self) -> None:
+        news = corpus("news", "news", {"समाचार": 900, "हजुर": 1, "दुर्लभ": 1}, tokens=1_000_000, vocabulary=5000.0)
+        talk = corpus("talk", "general", {"समाचार": 2, "हजुर": 4}, tokens=20_000, vocabulary=2000.0)
+        m = weighting.WeightModel(weighting.Evidence([news, talk]), shape=1.0)
+        pooled = m.pooled("हजुर", None)[0]
+        self.assertLess(pooled * 1e6, 10.0)
+        self.assertGreater(m.common_rate("हजुर"), 1.5 * pooled)
+        # One occurrence in the large corpus alone stays a low rate; an unseen word has none.
+        self.assertLess(m.common_rate("दुर्लभ") * 1e6, tiers.COMMON_MIN_PER_MILLION)
+        self.assertEqual(m.common_rate("कतै-छैन"), 0.0)
+        # The balanced view never lowers the rate the tier reads.
+        self.assertGreaterEqual(m.common_rate("समाचार"), m.pooled("समाचार", None)[0])
+        mix = weighting.MixtureModel({"a": m, "b": weighting.WeightModel(weighting.Evidence([talk]))}, {"a": 0.5, "b": 0.5})
+        self.assertAlmostEqual(
+            mix.common_rate("हजुर"), 0.5 * m.common_rate("हजुर") + 0.5 * mix.models["b"].common_rate("हजुर")
+        )
+
+    def test_starter_list_word_is_common_unless_a_specific_rule_applies(self) -> None:
+        t = tiers.assign_tier
+        self.assertEqual(t(self.facts(starter_word=True)), (tiers.TIER_COMMON, "engine-starter-list"))
+        self.assertEqual(
+            t(self.facts(starter_word=True, count=9, groups=2, per_million=40.0))[1], "attested-in-independent-groups"
+        )
+        self.assertEqual(t(self.facts(starter_word=True, is_misspelling=True))[0], tiers.TIER_MISSPELLING)
+        self.assertEqual(t(self.facts(starter_word=True, is_bound_marker=True))[0], tiers.TIER_BOUND_MARKER)
+        self.assertEqual(t(self.facts(starter_word=True, glued_auxiliary=("गर्दै", "छ")))[0], tiers.TIER_UNVERIFIED)
+
+    def test_a_frequent_spelling_neighbour_alone_changes_no_tier(self) -> None:
+        t = tiers.assign_tier
+        admitted = frozenset({"corpus-admitted"})
+        for facts in (
+            dict(sources=admitted, count=25, groups=2, per_million=1.0),
+            dict(sources=admitted, count=105, groups=2, per_million=60.0),
+            dict(count=1, groups=1, per_million=0.2),
+        ):
+            self.assertEqual(
+                t(self.facts(outweighed_by="राष्ट्रिय", **facts)), t(self.facts(**facts)),
+                "a count ratio and one edit are no evidence of a slip; the entry is only listed",
+            )
+
+    def test_spelling_neighbours(self) -> None:
+        near = repairs.is_spelling_neighbour
+        self.assertTrue(near("राष्टिय", "राष्ट्रिय"), "a conjunct member left out")
+        self.assertTrue(near("पुरूष", "पुरुष"), "a sign changed")
+        self.assertFalse(near("गरिरहेको", "परिरहेको"), "another letter makes another word")
+        self.assertFalse(near("राष्ट्रिय", "राष्ट्रिय"))
+        totals = {"राष्ट्रिय": 400, "राष्टिय": 3, "राष्ट्रीय": 30, "पुरुष": 90, "पुरूष": 1, "घर": 5000}
+        found = lexicon.frequent_neighbours(totals)
+        self.assertEqual(found, {"राष्टिय": "राष्ट्रिय"})   # 30 is not twenty times rarer; 90 is below the floor
+
+    def test_a_form_of_an_entry_in_common_use_takes_the_tier_of_a_form(self) -> None:
+        lift = tiers.form_of_common_entry
+        rare = (tiers.TIER_RARE, "lexeme-without-corpus-evidence")
+        thin = (tiers.TIER_UNVERIFIED, "corpus-word-thin-evidence")
+        form = self.facts(analysis_root="खानु")
+        engine_form = self.facts(sources=frozenset({"corpus-admitted"}), engine_root="हुनु")
+        self.assertEqual(lift(rare, form, True), (tiers.TIER_INFLECTED, tiers.FORM_OF_COMMON_RULE))
+        self.assertEqual(lift(thin, engine_form, True), (tiers.TIER_INFLECTED, tiers.FORM_OF_COMMON_RULE))
+        self.assertEqual(lift(rare, form, False), rare, "the root is not in common use")
+        self.assertEqual(lift(rare, self.facts(), True), rare, "no grammar reads it as a form")
+        for kept in ((tiers.TIER_FRAGMENT, "bare-verb-stem-unattested"), (tiers.TIER_UNVERIFIED, "glued-form-unattested"),
+                     (tiers.TIER_MISSPELLING, "confirmed-misspelling"), (tiers.TIER_COMMON, "engine-starter-list")):
+            self.assertEqual(lift(kept, form, True), kept)
+        root = self.facts(count=30, groups=2, per_million=12.0)
+        self.assertTrue(tiers.is_common_root((tiers.TIER_COMMON, ""), self.facts()))
+        self.assertTrue(tiers.is_common_root((tiers.TIER_INFLECTED, "form-of-entry"), root))
+        self.assertFalse(tiers.is_common_root((tiers.TIER_INFLECTED, "form-of-entry"), self.facts(count=1, groups=1, per_million=0.3)))
+        self.assertFalse(tiers.is_common_root((tiers.TIER_RARE, ""), root))
+
+    def test_engine_form_table(self) -> None:
+        analysis = [
+            "खानुभयो\tखानु\tVERB.HONORIFIC:खानु+भयो\tform-of-known-root\n",
+            "भेटौंला\tभेट्नु\tVERB.PROBABLE.FIRST_PLURAL:ौंला@VARIANT\tform-of-known-root\n",
+            "हजुर\tहजुर\tLISTED\troot-known\n",
+            "गल्ति\tगल्ती\tNOUN.CASE:@MISSPELT\tform-of-known-root\n",
+            "घरबार\tघर\tNOUN.COMPOUND:@JOINED\tform-of-known-root\n",
+            "अज्ञात\t-\t-\tunanalysed\n",
+        ]
+        rows = engine_forms.table_rows(analysis)
+        self.assertEqual([r[0] for r in rows], ["खानुभयो", "भेटौंला"])
+        self.assertTrue(engine_forms.is_variant(rows[1][2]))
+        self.assertEqual(engine_forms.rule_class(rows[0][2]), "VERB.HONORIFIC")
+        self.assertEqual(engine_forms.rule_class(rows[1][2]), "VERB.PROBABLE.FIRST_PLURAL")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / engine_forms.TABLE_FILE
+            engine_forms.write_table(path, rows)
+            first = path.read_bytes()
+            engine_forms.write_table(path, rows)
+            self.assertEqual(path.read_bytes(), first)
+            self.assertEqual(engine_forms.read_table(path)["खानुभयो"], ("खानु", "VERB.HONORIFIC:खानु+भयो"))
+            self.assertEqual(engine_forms.read_table(Path(tmp) / "absent.tsv.gz"), {})
+
+    def test_build_starter_words_engine_forms_and_reasons(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            plain = small_build(Path(tmp) / "a")
+            # किताब is in a starter word list and in no corpus: ordinary vocabulary, by the list.
+            self.assertEqual((plain.entries["किताब"].tier, plain.entries["किताब"].rule), (tiers.TIER_COMMON, "engine-starter-list"))
+            # A word that only a pair list of the engine holds is not a starter word.
+            pair_only = small_build(Path(tmp) / "b", kotlin_words={"किताब": ("LexiconBigrams",)})
+            self.assertEqual(pair_only.entries["किताब"].tier, tiers.TIER_RARE)
+            # सूर्य is a root without counts. The engine reads it as a form of काम here (a made-up
+            # table): काम is COMMON, so the entry takes the tier of a form; with a variant mark it
+            # also takes the secondary-variant bit. Without the table nothing changes.
+            self.assertEqual(plain.entries["सूर्य"].tier, tiers.TIER_RARE)
+            lifted = small_build(Path(tmp) / "c", engine_forms={"सूर्य": ("काम", "NOUN.TEST:x@VARIANT"), "कार्य": ("पढाइ", "NOUN.TEST:y")})
+            self.assertEqual((lifted.entries["सूर्य"].tier, lifted.entries["सूर्य"].rule), (tiers.TIER_INFLECTED, tiers.FORM_OF_COMMON_RULE))
+            self.assertTrue(lifted.entries["सूर्य"].flags & tiers.FLAG_SECONDARY_VARIANT)
+            self.assertEqual(lifted.entries["सूर्य"].root, "काम")
+            # कार्य is read as a form of a root that is not in common use: it keeps RARE.
+            self.assertEqual(lifted.entries["कार्य"].tier, tiers.TIER_RARE)
+            self.assertEqual(set(lifted.entries), set(plain.entries), "no entry is added or removed")
+            self.assertEqual(sum(lifted.stats["entries_per_rule"].values()), len(lifted.entries))
+
+    def test_an_older_table_speaks_about_listed_words_without_moving_the_scale(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            small_build(root)       # writes the two count tables of the test pack
+            legacy_path = root / "old.tsv"
+            legacy_path.write_text("काम\t500\nघर\t300\nकिताब\t40\nअपरिचित\t70\n", encoding="utf-8")
+            group = lexicon.EvidenceGroup(
+                "base", root / "packs" / "base", ("news-a", "talk-b"),
+                ({"id": "old", "part": "news", "unigram_table": str(legacy_path), "independence_group": "old-news",
+                  "class": "production", "licence_spdx": "CC0-1.0", "register": "news", "attribution": "test",
+                  "limits": "", "duty": "", "licence_url": "", "url": "", "title": "an older table"},),
+            )
+            base = lambda w: w in {"काम", "घर", "पानी"}          # noqa: E731
+            listed = lambda w: w in {"किताब", "चिया"}            # noqa: E731
+            without, _ = lexicon.load_group(group, base)
+            with_rows, used = lexicon.load_group(group, base, listed)
+            old_a, old_b = without[-1], with_rows[-1]
+            self.assertEqual(old_a.count("किताब"), 0)
+            self.assertEqual(old_b.count("किताब"), 40)
+            self.assertEqual(old_b.count("अपरिचित"), 0, "a row never brings in a word nobody listed")
+            self.assertTrue(old_b.can_observe("किताब"))
+            self.assertFalse(old_b.can_observe("चिया"), "a missing row of a listed word is unknown, not zero")
+            self.assertTrue(old_b.can_observe("पानी"), "a missing row of a base word is a count of zero")
+            self.assertEqual((old_a.word_tokens, old_a.vocabulary, old_a.lidstone), (old_b.word_tokens, old_b.vocabulary, old_b.lidstone))
+            self.assertEqual(used["old"]["rows_of_listed_words"], 1)
 
 
 class PackTest(unittest.TestCase):
