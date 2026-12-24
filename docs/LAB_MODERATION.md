@@ -54,13 +54,13 @@ Before any submission is persisted in PostgreSQL (`contributions`) or the develo
 ## 3. Anti-Spam, Turnstile & Rate Limiting
 
 - **Cloudflare Turnstile (`website/src/lib/server/turnstile.ts`):**
-  - When `TURNSTILE_SECRET_KEY` is configured in production, `POST /api/contributions` strictly validates `turnstileToken` against Cloudflare's `siteverify` endpoint and fails closed on missing, invalid, or expired tokens.
+  - When `TURNSTILE_SECRET_KEY` is configured in production, `POST /api/contributions`, `POST /api/vocabulary` and `POST /api/vocabulary/[id]/vote` strictly validates `turnstileToken` against Cloudflare's `siteverify` endpoint and fails closed on missing, invalid, or expired tokens.
   - When unset in local development or automated tests, Turnstile is cleanly bypassed (logging a warning if `NODE_ENV=production`).
 - **Sliding-Window Rate Limiter (`website/src/lib/server/rateLimit.ts`):**
   - Keyed per client IP + route bucket, returning HTTP `429` with `Retry-After`:
-    - `submit` (`POST /api/contributions`): 12 requests / 10 minutes
-    - `vote` (`POST /api/contributions/[id]/vote`): 45 requests / 10 minutes
-    - `report` (`POST /api/contributions/[id]/report`): 10 requests / 10 minutes
+    - `submit` (`POST /api/contributions`, `POST /api/vocabulary`): 12 requests / 10 minutes
+    - `vote` (`.../[id]/vote` of either kind): 45 requests / 10 minutes
+    - `report` (`.../[id]/report` of either kind): 10 requests / 10 minutes
     - `admin_login` (`POST /api/admin/login`): 8 attempts / 15 minutes
 - **Voter De-Duplication:** Community review votes derive a salted HMAC-SHA256 fingerprint (never storing raw IP addresses alongside public exports) enforced by a `UNIQUE (contribution_id, voter_fingerprint)` constraint.
 
@@ -69,7 +69,7 @@ Before any submission is persisted in PostgreSQL (`contributions`) or the develo
 ## 4. Reviewer Permissions & Consensus Rules
 
 ### Community Reviewers (Public `/lab/verify`)
-- Can cast one vote per contribution: `verify`, `reject`, or `correction` (with a required suggested correction).
+- Can cast one vote per contribution: `verify`, `reject`, `correction` (with a required suggested correction), or `unsure` ("I do not know"). An `unsure` answer is stored and changes no state.
 - Can file abuse reports (`spam`, `pii`, `abusive`, `wrong_language`, `copyright`, `other`).
 - Consensus transitions:
   - `>= 3` `verify` votes and `0` `reject` votes on a `pending` entry → `verified`.
@@ -96,3 +96,79 @@ WHERE status = 'verified' AND cc0_consent = TRUE
 - **Unverified (`pending`), `disputed`, and `rejected` records are NEVER exported.**
 - Exported JSONL strips all internal voter/reporter fingerprints, IP metadata, and moderation notes, emitting only clean linguistic fields, optional public contributor handle (or `"anonymous"`), `"license": "CC0-1.0"`, and `verified_at`.
 - Before merging an exported JSONL drop into `corpus/`, maintainers run a final license, NFC, and PII spot-check via pull request review.
+
+---
+
+## 6. Word-Level Review (Vocabulary Validation)
+
+`/lab/words`, `/api/vocabulary/**` and `/admin/vocabulary` let contributors judge single words and forms.
+Design and data flow: [docs/linguistics/COMMUNITY_VALIDATION.md](linguistics/COMMUNITY_VALIDATION.md).
+The rules below are implemented in `website/src/lib/server/vocabRules.ts` and `vocabulary.ts`.
+
+### 6.1 Answers
+
+- One answer per reviewer per item and round, and every question offers **"I do not know"**.
+- An answer needs the CC0-1.0 consent box, and a passed Turnstile check where Turnstile is configured.
+- A reviewer never sees other people's answers, counts, comments, an imported item's source or notes,
+  or any model label before answering. Offered spellings are shown in sorted order.
+
+### 6.2 When an item is validated
+
+"Decisive" means any answer other than "I do not know". Two answers agree when the choice matches and,
+where the choice carries one, the corrected form, region or spelling matches too.
+
+| Situation (current round) | Result |
+| --- | --- |
+| `>= 3` agreeing reviewers, no other decisive answer, nothing below applies | `verified` |
+| Same, for an example sentence judged unnatural | `rejected` |
+| Same, but the answer removes or demotes a word (not a word, misspelling, regional only, prefer one spelling, one spelling wrong, wrong mapping, not a real form) | `awaiting_signoff` |
+| Same, but the item is flagged offensive | `awaiting_signoff` |
+| Same, but all agreeing answers arrived within 10 minutes (vote-ring signal) | `awaiting_signoff`, flagged `burst_agreement` |
+| `>= 3` decisive answers that do not all agree | `disputed`, stays open for a maintainer |
+| `awaiting_signoff`, then 1 reviewer disagrees | `disputed` |
+| `verified`, then 2 reviewers disagree | `disputed` |
+
+A disputed item keeps accepting answers and never settles by itself.
+
+### 6.3 Maintainer actions
+
+`sign_off`, `decide` (record a decision), `reject`, `dispute`, `reopen` (new round, earlier answers no
+longer count), `revert`, `hide`, `unhide`, `clear_offensive`. Each takes an actor label and an audit
+reason (required for `revert`). The actor label is free text behind the one shared `ADMIN_API_TOKEN`,
+so it records who says they acted, not a verified identity.
+
+### 6.4 History
+
+`vocab_votes` and `vocab_events` are append-only: the application never updates or deletes them, and a
+database trigger refuses both. Every submission, import, answer, report, automatic transition and
+maintainer action writes an event with the actor's internal id, the time, the state before and after,
+and the reason. `revert` restores the state recorded before a chosen event and writes a new event; it
+never removes an answer. To stop counting a suspicious round of answers, use `reopen`.
+
+### 6.5 Abuse and offensive content
+
+- Text goes through the Lab's PII and spam filters; links are refused. Nepali words are checked with the
+  same Devanagari rules as the dictionary build. A reported misspelling or an imported item may itself
+  be badly formed, so it only has to be Devanagari and of word length.
+- An exact repeat is refused (HTTP `409`). A spelling-confusable repeat is accepted and flagged
+  `near_duplicate` for a maintainer.
+- A `pii` or `abusive` report hides the item at once; other reasons hide it at the second report.
+- A real word that is offensive is kept with the `offensive` flag, hidden from reviewers unless they ask
+  for offensive words, and needs a maintainer sign-off. An example sentence flagged offensive is hidden
+  from the public.
+- There is no contributor reputation score.
+
+### 6.6 Limits of these protections
+
+Reviewers are told apart by a salted HMAC of IP address and User-Agent. One person with several devices
+or networks can cast several answers. The 10-minute signal does not catch a patient vote ring. The
+sign-off requirement is what stops such a ring from removing or demoting a word; it does not stop it
+from confirming a wrong one. Read the history before relying on a decision that matters.
+
+### 6.7 Export gate
+
+`GET /api/admin/vocabulary/export` returns only decisions that pass `isExportable`: status `verified`,
+not hidden, three agreeing reviewers or a named maintainer, a sign-off wherever section 6.2 requires
+one, and CC0 consent for community submissions. It also lists verified missing-word dictionary
+contributions. The file is **input for human review**: the dictionary build does not read it.
+

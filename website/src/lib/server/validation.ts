@@ -15,6 +15,7 @@
  */
 
 import crypto from 'node:crypto';
+import { checkNepaliEntry, normalizeNepali } from './devanagari';
 import type {
 	AbuseReason,
 	ContributionCreateInput,
@@ -76,7 +77,7 @@ export type ValidationResult =
 const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const DEVANAGARI_RE = /[\u0900-\u097F]/;
 const LATIN_WORD_RE = /[A-Za-z]/;
-const HANDLE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,38}$/;
+export const HANDLE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,38}$/;
 
 // PII patterns
 const EMAIL_PII_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/i;
@@ -114,6 +115,8 @@ export function containsDevanagari(text: string): boolean {
 export function detectPii(text: string): PiiDetectionResult {
 	const reasons: string[] = [];
 	if (!text) return { hasPii: false, reasons };
+	// Phone and card numbers are as readable in Nepali digits as in ASCII ones.
+	text = text.replace(/[\u0966-\u096F]/g, (digit) => String(digit.charCodeAt(0) - 0x0966));
 
 	if (EMAIL_PII_RE.test(text)) {
 		reasons.push('email address');
@@ -210,7 +213,10 @@ export function validateContributionInput(raw: ContributionCreateInput): Validat
 		errors.push('Explicit CC0-1.0 public domain dedication consent is required.');
 	}
 
-	const devanagariText = normalizeDevanagariText(String(raw.devanagariText ?? ''));
+	const devanagariText =
+		raw.kind === 'dictionary'
+			? normalizeNepali(normalizeDevanagariText(String(raw.devanagariText ?? '')))
+			: normalizeDevanagariText(String(raw.devanagariText ?? ''));
 	const romanizedInput = normalizePlainText(raw.romanizedInput);
 	const meaningPos = normalizePlainText(raw.meaningPos);
 	const usageExample = normalizePlainText(raw.usageExample);
@@ -253,6 +259,10 @@ export function validateContributionInput(raw: ContributionCreateInput): Validat
 	} else if (raw.kind === 'dictionary') {
 		if (devanagariText.length > 80) {
 			errors.push('Dictionary word must be 80 characters or fewer.');
+		} else if (containsDevanagari(devanagariText) && checkNepaliEntry(devanagariText)) {
+			errors.push(
+				`Dictionary word is not well-formed Nepali (${checkNepaliEntry(devanagariText)?.replaceAll('_', ' ')}). Use Devanagari letters and signs only.`
+			);
 		}
 		if (alternativeSpellings.length > 10) {
 			errors.push('Please provide at most 10 alternative spellings.');

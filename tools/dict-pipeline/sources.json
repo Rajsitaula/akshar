@@ -32,6 +32,21 @@
           "url": "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt",
           "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
         }
+      },
+      "committed_inputs": {
+        "note": "Besides the pinned Hunspell files the Nepali build reads only files of this repository. Each pack folder has a PACK.json with every source, its URL, licence, sha256 and date, and the commands that made the tables.",
+        "corpus_registry": "tools/dict-pipeline/sources/packs/corpora.json",
+        "packs_read_by_the_default_build": [
+          "tools/dict-pipeline/sources/packs/base",
+          "tools/dict-pipeline/sources/packs/names"
+        ],
+        "packs_read_by_measurement_builds_only": [
+          "tools/dict-pipeline/sources/packs/open-sa"
+        ],
+        "mixture_shares": "tools/dict-pipeline/sources/packs/mixture.json",
+        "leipzig_tables": "tools/dict-pipeline/sources/nepali_extended",
+        "own_lists": "tools/dict-pipeline/sources/akshar",
+        "method": "docs/linguistics/VOCABULARY_PIPELINE.md"
       }
     },
     "en_US": {

@@ -33,6 +33,9 @@ import org.akshar.linguistics.EnglishWordEngine
 import org.akshar.linguistics.NepaliAutocorrectEngine
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliGrammarPostProcessor
+import org.akshar.linguistics.NepaliMorphologyEngine
+import org.akshar.linguistics.NepaliVerbForms
+import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.NepaliWordPredictor
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.TransliterationEnhancementConfig
@@ -45,6 +48,10 @@ import kotlin.math.roundToLong
  * Reproducible JVM benchmark CLI executing the shared `:core:nepali-linguistics` engine directly
  * against `benchmarks/datasets/` and emitting JSONL predictions + hardware/runtime metadata for
  * `benchmarks/tools/evaluate.py`.
+ *
+ * The `word-coverage` subcommand does not run a benchmark: it says, for every word of a list,
+ * whether the keyboard knows it and why (see [describeWord]). `tools/dict-pipeline/coverage_report.py`
+ * calls it.
  */
 object AksharBenchmarkCli {
 
@@ -54,6 +61,10 @@ object AksharBenchmarkCli {
 
     @JvmStatic
     fun main(args: Array<String>) {
+        if (args.firstOrNull() == WORD_COVERAGE_COMMAND) {
+            runWordCoverage(parseArgs(args.copyOfRange(1, args.size)))
+            return
+        }
         val opts = parseArgs(args)
         val datasetsDir = File(opts["suite-dir"] ?: opts["datasets-dir"] ?: "benchmarks/datasets")
         val predictionsOut = File(opts["predictions-out"] ?: "build/benchmark/predictions.jsonl")
@@ -560,6 +571,164 @@ object AksharBenchmarkCli {
         "दुध", "बिकार", "देशै", "नेपाला", "सन्स्कृति", "स्वतन्त्रत",
         "प्रसासन", "सम्बिधान",
     )
+
+    private const val WORD_COVERAGE_COMMAND = "word-coverage"
+
+    /** Same limit as `ShrotaCoreLexicon`: the voice decoder accepts no shorter inflected form. */
+    private const val MIN_INFLECTED_LENGTH = 3
+
+    private const val DEFAULT_NE_AKD = "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd"
+
+    /** Column names of the `word-coverage` output, in order. */
+    const val WORD_COVERAGE_HEADER: String =
+        "word\tknown\thow\tflags\tfrequency\ttier\troot\tsuffix\ttyping_known\tranked"
+
+    /**
+     * What the keyboard knows about one word.
+     *
+     * [known] is the voice decoder's test (`ShrotaCoreLexicon.contains` in the app, mirrored here
+     * because the core module cannot depend on app sources): a lexicon entry that is not flagged
+     * as possibly offensive, or else a form of at least three characters that
+     * [NepaliMorphologyEngine] accepts. [how] is `lexicon`, `morphology`, `offensive` (listed, but
+     * the decoder treats it as unknown) or `unknown`.
+     *
+     * [typingKnown] and [ranked] are the two tests the text stage and the conservative corrector
+     * use ([NepaliWordForms.isKnown] and [NepaliWordForms.isCoreWord]), the same calls as the
+     * voice harness option `--word-info`. They accept more inflections than [known] does.
+     */
+    class WordCoverage(
+        val word: String,
+        val known: Boolean,
+        val how: String,
+        val flags: List<String>,
+        val frequency: Int,
+        val tier: String,
+        val root: String,
+        val suffix: String,
+        val typingKnown: Boolean,
+        val ranked: Boolean,
+    ) {
+        fun toTsv(): String = listOf(
+            word,
+            if (known) "1" else "0",
+            how,
+            flags.joinToString(","),
+            frequency.toString(),
+            tier,
+            root,
+            suffix,
+            if (typingKnown) "1" else "0",
+            if (ranked) "1" else "0",
+        ).joinToString("\t")
+    }
+
+    /**
+     * Describes one token against [lexicon]; see [WordCoverage]. The token is judged in the
+     * canonical Devanagari form the composer writes; [WordCoverage.word] keeps it as given.
+     */
+    fun describeWord(word: String, lexicon: NepaliCoreLexicon): WordCoverage {
+        // The word is looked up as written, as ShrotaCoreLexicon does: no reordering of marks here.
+        val entry = lexicon.entry(word)
+        val inflected = entry == null && word.length >= MIN_INFLECTED_LENGTH &&
+            NepaliMorphologyEngine.isValidInflectedDevanagari(word, lexicon)
+        val info = NepaliWordForms.describe(word, lexicon, null)
+
+        var root = ""
+        var suffix = ""
+        if (inflected) {
+            val split = NepaliMorphologyEngine.decomposeDevanagari(word, lexicon)
+            if (split != null) {
+                root = split.first
+                suffix = split.second
+            } else {
+                root = NepaliVerbForms.analyze(word, lexicon)?.infinitive.orEmpty()
+                suffix = endingAfter(word, root)
+            }
+        } else if (entry == null && info.isKnown) {
+            root = info.lemma.orEmpty()
+            suffix = endingAfter(word, root)
+        }
+
+        val flags = ArrayList<String>(4)
+        if (entry != null) {
+            if (entry.isPossiblyOffensive) flags.add("offensive")
+            if (entry.isSecondaryVariant) flags.add("variant")
+            if (entry.isExtendedVocabulary) flags.add("extended")
+            if (entry.isCompound) flags.add("compound")
+        }
+        val tier = when {
+            entry == null -> ""
+            entry.isExtendedVocabulary -> "unranked"
+            entry.frequency >= 700 -> "high"
+            entry.frequency >= 500 -> "mid"
+            else -> "low"
+        }
+        val how = when {
+            entry != null && entry.isPossiblyOffensive -> "offensive"
+            entry != null -> "lexicon"
+            inflected -> "morphology"
+            else -> "unknown"
+        }
+        return WordCoverage(
+            word = word,
+            known = how == "lexicon" || how == "morphology",
+            how = how,
+            flags = flags,
+            frequency = entry?.frequency ?: 0,
+            tier = tier,
+            root = root,
+            suffix = suffix,
+            typingKnown = info.isKnown,
+            ranked = NepaliWordForms.isCoreWord(word, lexicon, null),
+        )
+    }
+
+    /** What [word] adds to [root] once their common beginning is removed (`गर्` + `्छु`). */
+    private fun endingAfter(word: String, root: String): String {
+        if (root.isEmpty()) return ""
+        val stem = if (root.endsWith("नु") && !word.startsWith(root)) root.removeSuffix("नु") else root
+        return word.substring(word.commonPrefixWith(stem).length)
+    }
+
+    /**
+     * `word-coverage [--ne-akd <akd>] [--words <file>|-] [--out <tsv>|-]`: one word per input line,
+     * one [WordCoverage] line per word. The lexicon is loaded as the app loads it: the compact
+     * binary dictionary, checksum verified, on top of the built-in starter lexicon.
+     */
+    private fun runWordCoverage(opts: Map<String, String>) {
+        val akd = File(opts["ne-akd"] ?: DEFAULT_NE_AKD)
+        require(akd.isFile) { "Dictionary not found: ${akd.absolutePath}" }
+        val lexicon = AksharDictionaryLoader.loadNepaliBinaryLexicon(
+            bytes = akd.readBytes(),
+            base = NepaliCoreLexicon.default(),
+            verifyChecksum = true,
+        )
+        val wordsPath = opts["words"] ?: "-"
+        val outPath = opts["out"] ?: "-"
+        val input = if (wordsPath == "-") {
+            System.`in`.bufferedReader(StandardCharsets.UTF_8)
+        } else {
+            File(wordsPath).bufferedReader(StandardCharsets.UTF_8)
+        }
+        val out = if (outPath == "-") {
+            System.out.bufferedWriter(StandardCharsets.UTF_8)
+        } else {
+            File(outPath).also { it.absoluteFile.parentFile?.mkdirs() }.bufferedWriter(StandardCharsets.UTF_8)
+        }
+        var words = 0
+        input.use { reader ->
+            out.use { writer ->
+                writer.write(WORD_COVERAGE_HEADER + "\n")
+                for (line in reader.lineSequence()) {
+                    val word = line.trim()
+                    if (word.isEmpty()) continue
+                    writer.write(describeWord(word, lexicon).toTsv() + "\n")
+                    words++
+                }
+            }
+        }
+        System.err.println("word-coverage: $words words, ${lexicon.size} dictionary words (${akd.name})")
+    }
 
     private fun parseArgs(args: Array<String>): Map<String, String> {
         val out = LinkedHashMap<String, String>()

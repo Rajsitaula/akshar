@@ -41,6 +41,9 @@ class AksharBinaryLexicon private constructor(
     private val mweSection: BlockSection?,
     private val devaSkeletonSection: BlockSection?,
     val provenance: String,
+    /** Decides the pool order of entries and which entries glide typing may use. */
+    private val eligibility: LexiconEligibilityConfig = LexiconEligibilityConfig.DEFAULT,
+    sharedWordMetaTable: Lazy<IntArray>? = null,
 ) {
 
     private class BlockSection(
@@ -49,13 +52,36 @@ class AksharBinaryLexicon private constructor(
         val blockOffsets: IntArray,
     )
 
+    /** [rank] is the pool rank class of the entry ([LexiconEligibilityConfig.rankClass]). */
     private class WordMeta(
         val wordId: Int,
         val frequency: Int,
-        val flags: Int,
-    ) {
-        val isExtendedVocabulary: Boolean
-            get() = (flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0
+        val rank: Int,
+    )
+
+    /** Pool order of whole entries: rank class, then descending weight, then the word. */
+    private val entryOrder: Comparator<NepaliCoreLexicon.Entry> = NepaliCoreLexicon.entryOrder(eligibility)
+
+    /**
+     * The same binary lexicon read with another eligibility configuration. The bytes and the
+     * decoded metadata table are shared, not copied.
+     */
+    internal fun withEligibility(config: LexiconEligibilityConfig): AksharBinaryLexicon {
+        if (config == eligibility) return this
+        return AksharBinaryLexicon(
+            bytes = bytes,
+            wordCount = wordCount,
+            blockSize = blockSize,
+            wordDataStart = wordDataStart,
+            wordBlockOffsets = wordBlockOffsets,
+            romanSection = romanSection,
+            skeletonSection = skeletonSection,
+            mweSection = mweSection,
+            devaSkeletonSection = devaSkeletonSection,
+            provenance = provenance,
+            eligibility = config,
+            sharedWordMetaTable = wordMetaTableLazy,
+        )
     }
 
     val romanKeyCount: Int get() = romanSection?.keyCount ?: 0
@@ -73,9 +99,10 @@ class AksharBinaryLexicon private constructor(
      * ~0.52 MB for 136k entries). Built lazily on first posting/prefix query in a single linear pass
      * so posting-list ranking avoids repeated front-coded block decoding.
      */
-    private val wordMetaTable: IntArray by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        buildWordMetaTable()
-    }
+    private val wordMetaTableLazy: Lazy<IntArray> =
+        sharedWordMetaTable ?: lazy(LazyThreadSafetyMode.PUBLICATION) { buildWordMetaTable() }
+
+    private val wordMetaTable: IntArray get() = wordMetaTableLazy.value
 
     private fun buildWordMetaTable(): IntArray {
         val table = IntArray(wordCount)
@@ -115,24 +142,33 @@ class AksharBinaryLexicon private constructor(
     }
 
     /**
-     * Returns up to [limit] highest-frequency non-offensive entries from the binary lexicon,
-     * prioritizing core/corpus-attested entries ahead of extended-only vocabulary.
+     * The glide typing vocabulary of the binary lexicon: up to [limit] entries that
+     * [LexiconFeature.GLIDE_TYPING] may produce, ordinary candidates first by weight, penalized
+     * candidates after them. Entries glide typing must never produce are left out (offensive
+     * words unless [allowOffensive]).
      * Uses O(wordCount) bucket counting over [wordMetaTable] so only selected words are decoded.
      */
-    fun topEntries(limit: Int): List<NepaliCoreLexicon.Entry> {
+    fun topEntries(limit: Int, allowOffensive: Boolean = false): List<NepaliCoreLexicon.Entry> {
         if (limit <= 0 || wordCount == 0) return emptyList()
         val meta = wordMetaTable
         val cap = minOf(limit, wordCount)
         val maxFreq = AksharDictionaryLoader.MAX_FREQUENCY
         val maxScore = maxFreq * 2
         val counts = IntArray(maxScore + 1)
+        // Score offset per flags byte: -1 never produced, 0 penalized, maxFreq ordinary.
+        val offsets = IntArray(256) { flags ->
+            when (eligibility.of(LexiconFeature.GLIDE_TYPING, flags, allowOffensive).use) {
+                CandidateUse.NORMAL -> maxFreq
+                CandidateUse.PENALIZED -> 0
+                else -> -1
+            }
+        }
         for (id in 0 until wordCount) {
             val packed = meta[id]
-            val flags = packed and 0xFF
-            if ((flags and DictionaryRow.FLAG_POSSIBLY_OFFENSIVE) != 0) continue
+            val offset = offsets[packed and 0xFF]
+            if (offset < 0) continue
             val freq = (packed ushr 8).coerceIn(1, maxFreq)
-            val isExtended = (flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0
-            val score = if (isExtended) freq else freq + maxFreq
+            val score = freq + offset
             counts[score]++
         }
         var remaining = cap
@@ -145,11 +181,10 @@ class AksharBinaryLexicon private constructor(
         var tiesAllowed = remaining
         for (id in 0 until wordCount) {
             val packed = meta[id]
-            val flags = packed and 0xFF
-            if ((flags and DictionaryRow.FLAG_POSSIBLY_OFFENSIVE) != 0) continue
+            val offset = offsets[packed and 0xFF]
+            if (offset < 0) continue
             val freq = (packed ushr 8).coerceIn(1, maxFreq)
-            val isExtended = (flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0
-            val score = if (isExtended) freq else freq + maxFreq
+            val score = freq + offset
             if (score > minScore) {
                 buckets.getOrPut(score) { ArrayList() }.add(id)
             } else if (score == minScore && tiesAllowed > 0) {
@@ -236,8 +271,8 @@ class AksharBinaryLexicon private constructor(
 
     /**
      * Returns up to [limit] entries whose word starts with [prefix], ranked by
-     * [NepaliCoreLexicon.ENTRY_ORDER] (core entries before extended vocabulary, then descending
-     * frequency, then ascending word).
+     * rank class (ordinary candidates before penalized and unverified entries), then descending
+     * weight, then ascending word.
      */
     fun wordsWithPrefix(prefix: String, limit: Int = 16): List<NepaliCoreLexicon.Entry> {
         if (prefix.isEmpty() || limit <= 0 || wordCount == 0) return emptyList()
@@ -288,33 +323,34 @@ class AksharBinaryLexicon private constructor(
 
                 // Entries are scanned in strictly ascending word order, so an equal-(tier, freq)
                 // candidate can never beat an already-collected entry on the lexicographic tiebreak.
-                val candExt = (flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0
+                val candRank = eligibility.rankClass(flags)
                 if (best.size >= limit) {
                     val worst = best[limit - 1]
-                    if (candExt && !worst.isExtendedVocabulary) continue
-                    if (candExt == worst.isExtendedVocabulary && freq <= worst.frequency) continue
+                    val worstRank = eligibility.rankClass(worst.flags)
+                    if (candRank > worstRank) continue
+                    if (candRank == worstRank && freq <= worst.frequency) continue
                 }
 
                 val entry = NepaliCoreLexicon.Entry(buf.decodeToString(0, curLen), freq, emptyList(), flags)
-                insertRankedEntry(best, entry, limit)
+                insertRankedEntry(best, entry, limit, entryOrder)
             }
         }
         return best
     }
 
-    /** Exact lookup in the Romanized loose-key posting index, top [limit] by [NepaliCoreLexicon.ENTRY_ORDER]. */
+    /** Exact lookup in the Romanized loose-key posting index, top [limit] by rank class, weight and word. */
     fun lookupRomanLooseKey(looseKey: String, limit: Int = 64): List<NepaliCoreLexicon.Entry> {
         val sec = romanSection ?: return emptyList()
         return lookupPostingSection(sec, looseKey, limit)
     }
 
-    /** Exact lookup in the Romanized consonant-skeleton posting index, top [limit] by [NepaliCoreLexicon.ENTRY_ORDER]. */
+    /** Exact lookup in the Romanized consonant-skeleton posting index, top [limit] by rank class, weight and word. */
     fun lookupRomanSkeleton(skeleton: String, limit: Int = 64): List<NepaliCoreLexicon.Entry> {
         val sec = skeletonSection ?: return emptyList()
         return lookupPostingSection(sec, skeleton, limit)
     }
 
-    /** Prefix lookup over Romanized loose keys, top [limit] entries by [NepaliCoreLexicon.ENTRY_ORDER]. */
+    /** Prefix lookup over Romanized loose keys, top [limit] entries by rank class, weight and word. */
     fun romanPrefixEntries(looseKeyPrefix: String, limit: Int = 16): List<NepaliCoreLexicon.Entry> =
         romanPrefixEntriesInternal(looseKeyPrefix, limit, strictlyLonger = false)
 
@@ -387,11 +423,11 @@ class AksharBinaryLexicon private constructor(
                         val packed = metaTable[wordId]
                         val freq = packed ushr 8
                         val flags = packed and 0xFF
-                        val candExt = (flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0
+                        val candRank = eligibility.rankClass(flags)
                         if (bestMeta.size >= limit) {
                             val worst = bestMeta[limit - 1]
-                            if (candExt && !worst.isExtendedVocabulary) continue
-                            if (candExt == worst.isExtendedVocabulary) {
+                            if (candRank > worst.rank) continue
+                            if (candRank == worst.rank) {
                                 if (freq < worst.frequency) continue
                                 if (freq == worst.frequency && wordId >= worst.wordId) continue
                             }
@@ -404,7 +440,7 @@ class AksharBinaryLexicon private constructor(
                             }
                         }
                         if (!duplicate) {
-                            insertRankedMeta(bestMeta, WordMeta(wordId, freq, flags), limit)
+                            insertRankedMeta(bestMeta, WordMeta(wordId, freq, candRank), limit)
                         }
                     }
                 }
@@ -414,7 +450,7 @@ class AksharBinaryLexicon private constructor(
         return bestMeta.map { entryAt(it.wordId) }
     }
 
-    /** Exact lookup in the Devanagari phonetic-skeleton posting index, top [limit] by [NepaliCoreLexicon.ENTRY_ORDER]. */
+    /** Exact lookup in the Devanagari phonetic-skeleton posting index, top [limit] by rank class, weight and word. */
     fun lookupDevanagariSkeleton(skeleton: String, limit: Int = 64): List<NepaliCoreLexicon.Entry> {
         val sec = devaSkeletonSection ?: return emptyList()
         return lookupPostingSection(sec, skeleton, limit)
@@ -605,16 +641,16 @@ class AksharBinaryLexicon private constructor(
                         val packed = metaTable[wordId]
                         val freq = packed ushr 8
                         val flags = packed and 0xFF
-                        val candExt = (flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0
+                        val candRank = eligibility.rankClass(flags)
                         if (bestMeta.size >= limit) {
                             val worst = bestMeta[limit - 1]
-                            if (candExt && !worst.isExtendedVocabulary) continue
-                            if (candExt == worst.isExtendedVocabulary) {
+                            if (candRank > worst.rank) continue
+                            if (candRank == worst.rank) {
                                 if (freq < worst.frequency) continue
                                 if (freq == worst.frequency && wordId >= worst.wordId) continue
                             }
                         }
-                        insertRankedMeta(bestMeta, WordMeta(wordId, freq, flags), limit)
+                        insertRankedMeta(bestMeta, WordMeta(wordId, freq, candRank), limit)
                     }
                 }
                 return bestMeta.map { entryAt(it.wordId) }
@@ -891,13 +927,13 @@ class AksharBinaryLexicon private constructor(
                 dedup[w] = if (old == null) {
                     DictionaryRow(w, freq, flags)
                 } else {
-                    val combinedFlags = old.flags or flags
-                    val resolvedFlags = if (!old.isExtendedVocabulary || (flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) == 0) {
-                        combinedFlags and DictionaryRow.FLAG_EXTENDED_VOCABULARY.inv()
-                    } else {
-                        combinedFlags
-                    }
-                    DictionaryRow(w, maxOf(old.frequency, freq), resolvedFlags)
+                    val bothExtended = old.isExtendedVocabulary &&
+                        (flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0
+                    DictionaryRow(
+                        w,
+                        maxOf(old.frequency, freq),
+                        LexiconTier.mergeFlags(old.flags, flags, extended = bothExtended),
+                    )
                 }
             }
 
@@ -1247,12 +1283,13 @@ class AksharBinaryLexicon private constructor(
             best: MutableList<NepaliCoreLexicon.Entry>,
             candidate: NepaliCoreLexicon.Entry,
             limit: Int,
+            order: Comparator<NepaliCoreLexicon.Entry>,
         ) {
-            if (best.size >= limit && NepaliCoreLexicon.ENTRY_ORDER.compare(candidate, best[limit - 1]) >= 0) {
+            if (best.size >= limit && order.compare(candidate, best[limit - 1]) >= 0) {
                 return
             }
             var pos = best.size
-            while (pos > 0 && NepaliCoreLexicon.ENTRY_ORDER.compare(candidate, best[pos - 1]) < 0) {
+            while (pos > 0 && order.compare(candidate, best[pos - 1]) < 0) {
                 pos--
             }
             best.add(pos, candidate)
@@ -1260,9 +1297,7 @@ class AksharBinaryLexicon private constructor(
         }
 
         private fun compareMeta(a: WordMeta, b: WordMeta): Int {
-            if (a.isExtendedVocabulary != b.isExtendedVocabulary) {
-                return if (a.isExtendedVocabulary) 1 else -1
-            }
+            if (a.rank != b.rank) return a.rank.compareTo(b.rank)
             val freqCmp = b.frequency.compareTo(a.frequency)
             if (freqCmp != 0) return freqCmp
             return a.wordId.compareTo(b.wordId)
