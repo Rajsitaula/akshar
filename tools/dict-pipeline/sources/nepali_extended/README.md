@@ -1,20 +1,41 @@
-# Extended Nepali Headword, Word-Form & Corpus Calibration Sources
+# Leipzig count tables (news, 2020)
 
-This directory holds clean, deterministic, compressed build inputs compiled alongside the verified 50,000-word Madan Puraskar Pustakalaya (`ne_NP`, `LGPL-2.1-only`) base lexicon into `app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd` (`193,423` merged Nepali words, `8,324` MWE/bigram heads).
+Two aggregate tables from the University of Leipzig Corpora Collection, corpus
+`nep_news_2020_100K` (`CC-BY-4.0`), are the only files in this directory.
 
-## Files & Provenance
+| File | Rows | Contents |
+| :--- | ---: | :--- |
+| `leipzig_nep_news_2020_100k_freq.tsv.gz` | 20,493 | `word<TAB>count`, one row per word |
+| `leipzig_nep_news_2020_100k_bigrams.tsv.gz` | 12,000 | `prev<TAB>next<TAB>weight`, adjacent word pairs |
 
-| File | Entries | Contents | Provenance & License Status |
-| :--- | ---: | :--- | :--- |
-| `extended_headwords.txt.gz` | 113,403 | NFC-normalized Devanagari single headwords (`word` field only) | Extracted from [`bikashpadhikari/nepali-brihat-sabdakosh-json`](https://github.com/bikashpadhikari/nepali-brihat-sabdakosh-json) (underlying: **Nepal Academy's *Nepali Brihat Sabdakosh***, extracted from a third-party Android app). The upstream repository's MIT license covers its code only; the dictionary's data licensing is unknown and no formal written redistribution permission has been obtained. Zero definitions, meanings, examples, grammar annotations, or etymologies are included. |
-| `extended_definition_words.txt.gz` | 61,010 | NFC-normalized Devanagari single word forms appearing in definition text (`word` field only; `4,527` already in the 50k MPP base, `56,483` new to `akshar_ne_v1.akd`) | Same provenance as `extended_headwords.txt.gz` (underlying: **Nepal Academy's *Nepali Brihat Sabdakosh***; data license unknown, no formal written redistribution permission obtained). Contains strictly single word forms (such as inflected forms `रामले`, `रामबाट`, `रामद्वारा`); zero definitions, sentences, examples, or editorial prose are included. Excluded from official F-Droid pure-FOSS builds (`--foss-only`). |
-| `extended_compounds.txt.gz` | 14 | NFC-normalized Devanagari hyphenated compound headwords (`word` field only) | Same provenance and strict word-only scope as above. |
-| `extended_mwe.txt.gz` | 9,966 | NFC-normalized Devanagari multi-word headword phrases (`word` field only) | Same provenance and strict word-only scope as above. |
-| `leipzig_nep_news_2020_100k_freq.tsv.gz` | 20,493 | Independent empirical word frequency counts (`word<TAB>count`) filtered to Akshar's lexicon | **University of Leipzig Corpora Collection** (`nep_news_2020_100K`, `CC-BY-4.0`). Aggregate counts only; zero raw sentences. |
-| `leipzig_nep_news_2020_100k_bigrams.tsv.gz` | 12,000 | Independent empirical adjacent word-pair bigram weights (`prev<TAB>next<TAB>weight`) | **University of Leipzig Corpora Collection** (`nep_news_2020_100K`, `CC-BY-4.0`). Aggregate word-pair weights only; zero raw sentences. |
+Both hold counts only, no sentences. Source archive:
+<https://downloads.wortschatz-leipzig.de/corpora/nep_news_2020_100K.tar.gz>.
 
-## Project Owner Integration Decisions
+## How the build uses them
 
-Separately from the verified licensing facts recorded above (and without claiming the data is openly licensed):
-- **2026-12-19:** The project owner explicitly authorized integrating the normalized, headword-only (`word` field only) vocabulary (`extended_headwords.txt.gz`, `extended_compounds.txt.gz`, `extended_mwe.txt.gz`) into Akshar's offline `AKD1` predictive lexicon to improve Nepali typing coverage, transliteration recall, and spelling recognition, while permanently excluding all dictionary definitions and editorial content and calibrating weights from independent `CC-BY-4.0` corpus data.
-- **2026-12-22:** The project owner explicitly authorized appending normalized, deduplicated single word forms that appear inside the dictionary's definition text (`extended_definition_words.txt.gz`, word forms only, zero definitions) to improve coverage of everyday inflected Nepali word forms. Both decisions are tracked openly as an owner-approved compliance exception and all four unknown-license `extended_*.txt.gz` archives are excluded from official F-Droid pure-FOSS builds (`--foss-only`).
+- The unigram table was cut down, when it was made, to the words of the lexicon of that time.
+  It is therefore not a full corpus table. `nepali_lexicon.py` treats it as a corpus that can
+  only observe the words of the Madan Puraskar Pustakalaya vocabulary and of the project's own
+  lists, and estimates its size against the Global Voices table
+  (`weighting.estimate_legacy_size`). Rows for other words are not read.
+- The pair table gives weights, not counts. It counts only as the presence of a pair in the
+  evidence group `leipzig-news-2020`; a pair still needs a second, independent group to be kept.
+- The Leipzig download servers could not be reached from the build machine in December 2026,
+  so the full corpus was not counted again. These two tables are what is available.
+
+## Files that were removed from this directory
+
+Until 2026-12-24 this directory also held four word lists (`extended_headwords.txt.gz`,
+`extended_definition_words.txt.gz`, `extended_compounds.txt.gz`, `extended_mwe.txt.gz`).
+They were taken from the third-party dump
+[`bikashpadhikari/nepali-brihat-sabdakosh-json`](https://github.com/bikashpadhikari/nepali-brihat-sabdakosh-json)
+of the Pragya Nepali Brihat Shabdakosh (Nepal Academy, 1st edition 2079 BS). The MIT licence of
+that repository covers its code; no licence was found for the dictionary data.
+
+The project owner had approved their use on 2026-12-19 (headwords, compounds, multi-word
+headwords) and 2026-12-22 (word forms from definition text). On 2026-12-24 the owner decided to
+quarantine them: the files are no longer in the repository, no build step reads them, and
+`--foss-only` is accepted and ignored because every build is now the build without them.
+Releases made before that date contain data from these lists; they were not changed.
+
+Method, formulas and parameters: `docs/linguistics/VOCABULARY_PIPELINE.md`.
