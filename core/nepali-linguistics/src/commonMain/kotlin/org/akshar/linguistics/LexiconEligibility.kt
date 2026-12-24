@@ -81,6 +81,33 @@ enum class LexiconTier(val code: Int) {
         /** [flags] with its tier code replaced by [tier]; the low nibble is kept. */
         fun withTier(flags: Int, tier: LexiconTier): Int =
             (flags and (MASK shl SHIFT).inv()) or (tier.code shl SHIFT)
+
+        /** [flags] without a tier code, as a file written before tiers would carry them. */
+        fun withoutTierCode(flags: Int): Int = flags and LOW_NIBBLE
+
+        /**
+         * The tier code of one word that two sources list. Tier codes are numbers, not bits, so they
+         * must never be OR-ed together. A source without a code (0) yields to the one that has one,
+         * because a written code is a reviewed classification. When both carry a code, [primary] wins.
+         * The result is already shifted into place.
+         */
+        fun mergedTierBits(primary: Int, secondary: Int): Int {
+            val own = primary and (MASK shl SHIFT)
+            return if (own != 0) own else secondary and (MASK shl SHIFT)
+        }
+
+        /**
+         * Flags of one word that two sources list: the low bits other than "extended" are OR-ed,
+         * the extended bit is set as the caller decided ([extended]), and the tier code follows
+         * [mergedTierBits].
+         */
+        fun mergeFlags(primary: Int, secondary: Int, extended: Boolean): Int {
+            val low = (primary or secondary) and LOW_NIBBLE and DictionaryRow.FLAG_EXTENDED_VOCABULARY.inv()
+            val extendedBit = if (extended) DictionaryRow.FLAG_EXTENDED_VOCABULARY else 0
+            return low or extendedBit or mergedTierBits(primary, secondary)
+        }
+
+        private const val LOW_NIBBLE: Int = 0x0F
     }
 }
 
@@ -100,6 +127,9 @@ enum class LexiconFeature {
 
     /** Suggesting a word the user has not started to type. */
     NEXT_WORD_PREDICTION,
+
+    /** Finishing a word of which the user has typed the beginning (Devanagari or Romanized). */
+    WORD_COMPLETION,
 
     /** The user explicitly asks whether a word exists. */
     DICTIONARY_LOOKUP,
@@ -139,6 +169,9 @@ data class LexiconEligibility(
 ) {
     /** True when the feature may ever produce the entry without it being spelled out. */
     val isCandidate: Boolean get() = use != CandidateUse.NEVER
+
+    /** True when the entry may be offered from partial or fuzzy evidence (penalized or ordinary). */
+    val isSuggestible: Boolean get() = use >= CandidateUse.PENALIZED
 }
 
 /**
@@ -157,6 +190,7 @@ data class LexiconEligibility(
  * 5. Offensive words stay typable, speakable and findable, but are never offered unsolicited
  *    unless the user has turned that on.
  * 6. Explicit lookup finds everything that is a real word.
+ * 7. A word the user has taught the keyboard outranks its tier ([ofPersonal]).
  *
  * Speech recognition is special: [CandidateUse.NEVER] only means "no lexicon bonus". The decoder
  * must stay able to output a word the lexicon does not favour or does not contain, because names
@@ -169,12 +203,8 @@ object LexiconEligibilityPolicy {
      *
      * @param allowOffensive the user's "suggest offensive words" setting.
      */
-    fun of(feature: LexiconFeature, flags: Int, allowOffensive: Boolean = false): LexiconEligibility {
-        val base = ofTier(feature, LexiconTier.ofFlags(flags))
-        val offensive = (flags and DictionaryRow.FLAG_POSSIBLY_OFFENSIVE) != 0
-        if (!offensive || allowOffensive || !base.isCandidate) return base
-        return base.copy(use = minOf(base.use, offensiveUse(feature)))
-    }
+    fun of(feature: LexiconFeature, flags: Int, allowOffensive: Boolean = false): LexiconEligibility =
+        capOffensive(feature, ofTier(feature, LexiconTier.ofFlags(flags)), flags, allowOffensive)
 
     /** Eligibility of a non-offensive entry of [tier] for [feature]. */
     fun ofTier(feature: LexiconFeature, tier: LexiconTier): LexiconEligibility = when (tier) {
@@ -186,7 +216,8 @@ object LexiconEligibilityPolicy {
         }
         LexiconTier.BOUND_MARKER -> when (feature) {
             LexiconFeature.AUTOCORRECTION, LexiconFeature.NEXT_WORD_PREDICTION -> RECOGNIZED_ONLY
-            LexiconFeature.GLIDE_TYPING -> RECOGNIZED_PENALIZED
+            // The user has begun to type the marker, so it may be finished, after ordinary words.
+            LexiconFeature.GLIDE_TYPING, LexiconFeature.WORD_COMPLETION -> RECOGNIZED_PENALIZED
             else -> TRUSTED
         }
         LexiconTier.UNVERIFIED -> when (feature) {
@@ -206,10 +237,63 @@ object LexiconEligibilityPolicy {
         LexiconFeature.VOICE_RECOGNITION,
         LexiconFeature.TRANSLITERATION,
         LexiconFeature.DICTIONARY_LOOKUP -> CandidateUse.EXACT_ONLY
-        // Guessed from a path, a typo or the context: that would be an unsolicited suggestion.
+        // Guessed from a path, a typo, a beginning or the context: that would be an unsolicited
+        // suggestion.
         LexiconFeature.GLIDE_TYPING,
         LexiconFeature.AUTOCORRECTION,
-        LexiconFeature.NEXT_WORD_PREDICTION -> CandidateUse.NEVER
+        LexiconFeature.NEXT_WORD_PREDICTION,
+        LexiconFeature.WORD_COMPLETION -> CandidateUse.NEVER
+    }
+
+    /**
+     * Eligibility of a word the user has taught the keyboard (a personal dictionary word or a word
+     * learned from the user's own typing). The user's own usage outranks the tier: the word is
+     * recognized and an ordinary candidate whatever tier the lexicon gives it. The offensive rule
+     * still applies, so such a word is not offered unsolicited unless the user allows that.
+     */
+    fun ofPersonal(feature: LexiconFeature, flags: Int, allowOffensive: Boolean = false): LexiconEligibility =
+        capOffensive(feature, TRUSTED, flags, allowOffensive)
+
+    /**
+     * What the engine did before tiers existed, kept for ablation runs
+     * ([LexiconEligibilityConfig.tierEligibility] off). Only three facts about an entry are read:
+     * its weight, the extended-vocabulary bit and the offensive bit. Every entry is recognized,
+     * extended vocabulary is penalized wherever a word is produced from fuzzy evidence, and
+     * next-word prediction does not look at the bit at all.
+     */
+    fun withoutTiers(feature: LexiconFeature, flags: Int, allowOffensive: Boolean = false): LexiconEligibility {
+        val extended = (flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0
+        val base = when {
+            !extended -> TRUSTED
+            feature == LexiconFeature.NEXT_WORD_PREDICTION || feature == LexiconFeature.DICTIONARY_LOOKUP -> TRUSTED
+            else -> RECOGNIZED_PENALIZED
+        }
+        return capOffensive(feature, base, flags, allowOffensive)
+    }
+
+    /**
+     * A coarse, feature-independent order used only to cut long candidate pools (posting lists,
+     * prefix ranges) before a feature applies its own eligibility: 0 for entries that are ordinary
+     * candidates, then entries that are penalized, entries that are produced on an exact match
+     * only, and last entries that are never produced. Within one class the weight decides.
+     */
+    fun rankClass(flags: Int): Int = when (LexiconTier.ofFlags(flags)) {
+        LexiconTier.UNCLASSIFIED, LexiconTier.COMMON, LexiconTier.INFLECTED, LexiconTier.PROPER_NOUN,
+        LexiconTier.BOUND_MARKER -> 0
+        LexiconTier.RARE, LexiconTier.REGIONAL -> 1
+        LexiconTier.UNVERIFIED -> 2
+        LexiconTier.FRAGMENT, LexiconTier.MISSPELLING -> 3
+    }
+
+    private fun capOffensive(
+        feature: LexiconFeature,
+        base: LexiconEligibility,
+        flags: Int,
+        allowOffensive: Boolean,
+    ): LexiconEligibility {
+        val offensive = (flags and DictionaryRow.FLAG_POSSIBLY_OFFENSIVE) != 0
+        if (!offensive || allowOffensive || !base.isCandidate) return base
+        return base.copy(use = minOf(base.use, offensiveUse(feature)))
     }
 
     private val TRUSTED = LexiconEligibility(recognized = true, use = CandidateUse.NORMAL)
@@ -218,4 +302,94 @@ object LexiconEligibilityPolicy {
     private val RECOGNIZED_ONLY = LexiconEligibility(recognized = true, use = CandidateUse.NEVER)
     private val CORRECTABLE = LexiconEligibility(recognized = false, use = CandidateUse.NEVER, correctable = true)
     private val REJECTED = LexiconEligibility(recognized = false, use = CandidateUse.NEVER)
+}
+
+/**
+ * The one place for the numbers of tier eligibility, and its single switch. A lexicon carries one
+ * instance ([NepaliCoreLexicon.eligibility], set with [NepaliCoreLexicon.withEligibility]) and every
+ * engine built on that lexicon reads it from there, so there is no global state.
+ *
+ * A margin is what a [CandidateUse.PENALIZED] candidate must make up before it ranks level with a
+ * [CandidateUse.NORMAL] candidate of the same fit: it is subtracted from the candidate's score.
+ * Each engine has its own score scale, so each has its own margin. For scale: a correction one
+ * phonetic slip away (`0.35` edit cost) scores `0.7` below an exact match, and the whole weight
+ * range from the rarest to the most frequent word is worth `1.0` in the correction and
+ * transliteration scores and `2.0` in the completion score.
+ *
+ * @property tierEligibility the switch. `true`: entries are judged by their tier
+ *   ([LexiconEligibilityPolicy.of]). `false`: tier codes are ignored and the engine behaves as it
+ *   did before tiers ([LexiconEligibilityPolicy.withoutTiers]), so "eligibility" can be measured
+ *   apart from "vocabulary cleaning" and "frequency weighting" on the same lexicon file.
+ * @property correctionMargin spelling corrections and the completions offered with them
+ *   ([NepaliAutocorrectEngine]).
+ * @property completionMargin completions of a Devanagari prefix ([NepaliWordPredictor]).
+ * @property transliterationMargin Romanized lookup matches ([RomanizedNepaliTransliterator]).
+ * @property transliterationLatticeMargin a spelling generated from the typed letters that turns
+ *   out to be a penalized entry.
+ * @property transliterationCompletionMargin completions of a Romanized prefix.
+ * @property transliterationShortFormMargin extra margin for a penalized entry of one or two
+ *   characters that only the large dictionary lists: such entries are mostly letters and fragments.
+ * @property neuralFusionMargin a first-stage candidate that is not an ordinary lexicon candidate,
+ *   when the optional neural transliterator re-ranks ([HybridNeuralTransliterator]).
+ * @property voicePenalizedBonus share of the known-word bonus the speech decoder should give a
+ *   penalized word (1 = the full bonus, 0 = none).
+ * @property weakTypedWordMaxFrequency a typed word that is recognized but not an ordinary
+ *   candidate, with at most this weight, may still be shown a much more common neighbour as a
+ *   suggestion. It is never replaced automatically.
+ * @property weakTypedWordMinNeighbourFrequency least weight of such a neighbour (and at least ten
+ *   times the weight of the typed word).
+ * @property weakTypedWordMaxEditCost greatest edit cost of such a neighbour.
+ */
+data class LexiconEligibilityConfig(
+    val tierEligibility: Boolean = true,
+    val correctionMargin: Double = 0.35,
+    val completionMargin: Double = 0.55,
+    val transliterationMargin: Double = 0.75,
+    val transliterationLatticeMargin: Double = 0.45,
+    val transliterationCompletionMargin: Double = 0.40,
+    val transliterationShortFormMargin: Double = 1.0,
+    val neuralFusionMargin: Double = 1.0,
+    val voicePenalizedBonus: Double = 0.5,
+    val weakTypedWordMaxFrequency: Int = 50,
+    val weakTypedWordMinNeighbourFrequency: Int = 350,
+    val weakTypedWordMaxEditCost: Double = 0.60,
+) {
+    private val rankClasses: IntArray = IntArray(FLAG_VALUES) { flags ->
+        if (tierEligibility) {
+            LexiconEligibilityPolicy.rankClass(flags)
+        } else if ((flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0) {
+            1
+        } else {
+            0
+        }
+    }
+
+    /** What [feature] may do with an entry that carries [flags]. */
+    fun of(feature: LexiconFeature, flags: Int, allowOffensive: Boolean = false): LexiconEligibility =
+        if (tierEligibility) {
+            LexiconEligibilityPolicy.of(feature, flags, allowOffensive)
+        } else {
+            LexiconEligibilityPolicy.withoutTiers(feature, flags, allowOffensive)
+        }
+
+    /** What [feature] may do with a word the user has taught the keyboard. */
+    fun ofPersonal(feature: LexiconFeature, flags: Int, allowOffensive: Boolean = false): LexiconEligibility =
+        LexiconEligibilityPolicy.ofPersonal(feature, flags, allowOffensive)
+
+    /** The pool order of an entry, see [LexiconEligibilityPolicy.rankClass]. Smaller ranks first. */
+    fun rankClass(flags: Int): Int = rankClasses[flags and (FLAG_VALUES - 1)]
+
+    /** The tier this configuration reads from [flags]. */
+    fun tierOf(flags: Int): LexiconTier =
+        LexiconTier.ofFlags(if (tierEligibility) flags else LexiconTier.withoutTierCode(flags))
+
+    companion object {
+        private const val FLAG_VALUES = 256
+
+        /** Tier eligibility on, with the margins the engine shipped with. */
+        val DEFAULT: LexiconEligibilityConfig = LexiconEligibilityConfig()
+
+        /** Tier eligibility off: the engine as it was before tiers. For ablation runs. */
+        val TIERS_OFF: LexiconEligibilityConfig = LexiconEligibilityConfig(tierEligibility = false)
+    }
 }

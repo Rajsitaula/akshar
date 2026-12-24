@@ -152,7 +152,8 @@ object AksharDictionaryLoader {
             rows[word] = if (old == null) {
                 DictionaryRow(word, freq, flags)
             } else {
-                DictionaryRow(word, maxOf(old.frequency, freq), old.flags or flags)
+                val extended = old.isExtendedVocabulary || (flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0
+                DictionaryRow(word, maxOf(old.frequency, freq), LexiconTier.mergeFlags(old.flags, flags, extended))
             }
         }
         val linearMax = scaleMax
@@ -197,10 +198,34 @@ object AksharDictionaryLoader {
             merged[word] = when {
                 old == null -> NepaliCoreLexicon.Entry(word, freq, emptyList(), r.flags)
                 overrideFrequencies -> NepaliCoreLexicon.Entry(word, freq, old.aliases, r.flags)
-                else -> NepaliCoreLexicon.Entry(word, maxOf(old.frequency, freq), old.aliases, old.flags or r.flags)
+                else -> NepaliCoreLexicon.Entry(
+                    word,
+                    maxOf(old.frequency, freq),
+                    old.aliases,
+                    // The row comes from the dictionary file, so its tier code is the reviewed one.
+                    LexiconTier.mergeFlags(r.flags, old.flags, old.isExtendedVocabulary || r.isExtendedVocabulary),
+                )
             }
         }
-        return NepaliCoreLexicon(merged.values.toList(), base.bigrams(), base.trigrams(), base.binaryIndex)
+        return NepaliCoreLexicon(
+            merged.values.toList(),
+            base.bigrams(),
+            base.trigrams(),
+            base.binaryIndex,
+            base.eligibility,
+            base.aliases,
+        )
+    }
+
+    /**
+     * Reads the correction alias table (`akshar_ne_aliases_v1.tsv`, see [LexiconAliasTable]) and
+     * attaches it to [lexicon]. A `null`, empty or malformed [content] leaves the lexicon without
+     * aliases, so a build that does not ship the file behaves as before.
+     */
+    fun attachAliases(lexicon: NepaliCoreLexicon, content: String?): NepaliCoreLexicon {
+        if (content.isNullOrEmpty()) return lexicon
+        val table = LexiconAliasTable.parse(content)
+        return if (table.isEmpty) lexicon else lexicon.withAliases(table)
     }
 
     /** Convenience: [parseTsv] + [mergeIntoNepaliLexicon] onto [base] (the starter lexicon by default). */
