@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import collections
 import heapq
+import itertools
 import os
 import struct
 from pathlib import Path
@@ -315,6 +316,74 @@ def count_document_frequency(
     return stats
 
 
+def count_group_frequency(
+    train_file: Path,
+    groups_file: Path,
+    types: TypeList,
+    out_paths: Dict[int, Path],
+    tmp_dir: Path,
+    chunk_keys: int = 1_500_000,
+) -> Dict[str, int]:
+    """For every order k in ``out_paths``: the number of groups each k-gram occurs in, in the
+    format of ``count_document_frequency``.
+
+    ``groups_file`` has one group label for every line of ``train_file``. A group is a set of
+    documents that belong together, for example all the documents of one author; unlike the
+    sentences of a document, the sentences of a group need not be adjacent. A k-gram that one
+    author repeats in a hundred documents is in a hundred documents and in one group.
+    """
+    gids = gid_table(types)
+    gid_unknown = GID_FIRST_WORD + len(types.keys)
+    packed = [be(i) for i in range(gid_unknown + 1)]
+    unknown = packed[gid_unknown]
+    surface_gid: Dict[str, bytes] = {}
+    join = b"".join
+    stats: Dict[str, int] = {}
+    labels: Dict[str, bytes] = {}
+    for k in sorted(out_paths):
+        width = 4 * k
+        sorter = extsort.CountSorter(tmp_dir, out_paths[k].name, width + 4, chunk_keys)
+        current: Optional[bytes] = None
+        seen: set = set()
+        with train_file.open(encoding="utf-8") as text, groups_file.open(encoding="utf-8") as groups:
+            for line in text:
+                label = groups.readline().strip()
+                if not label:
+                    raise ValueError("%s is shorter than %s" % (groups_file, train_file))
+                group = labels.get(label)
+                if group is None:
+                    group = labels[label] = be(len(labels))
+                if group != current:
+                    if seen:
+                        sorter.add_all(key + current for key in seen)  # type: ignore[operator]
+                    seen = set()
+                    current = group
+                row = [packed[GID_BOS]]
+                for token in line.split():
+                    packed_id = surface_gid.get(token)
+                    if packed_id is None:
+                        gid = gids.get(lmtext.word_key(token))
+                        packed_id = unknown if gid is None else packed[gid]
+                        surface_gid[token] = packed_id
+                    row.append(packed_id)
+                row.append(packed[GID_EOS])
+                if k == 1:
+                    seen.update(row)
+                else:
+                    seen.update(map(join, zip(*[row[i:] for i in range(k)])))
+            if groups.readline().strip():
+                raise ValueError("%s is longer than %s" % (groups_file, train_file))
+        if seen:
+            sorter.add_all(key + current for key in seen)  # type: ignore[operator]
+        in_groups = (
+            (key, sum(1 for _ in pairs))
+            for key, pairs in itertools.groupby(sorter.sorted_counts(), key=lambda item: item[0][:width])
+        )
+        stats["groups"] = len(labels)
+        stats["gf%d_ngrams" % k] = extsort.write_counts(out_paths[k], in_groups, width)
+    return stats
+
+
 def read_word_document_frequency(paths: Sequence[Path], types: TypeList) -> Dict[str, int]:
     """Word key to the number of documents it occurs in, summed over the order-1 files ``paths``."""
     totals: Dict[str, int] = {}
@@ -354,16 +423,21 @@ def select_vocabulary(
     min_count: int = 2,
     document_frequency: Optional[Dict[str, int]] = None,
     min_documents: int = 1,
+    group_frequency: Optional[Dict[str, int]] = None,
+    min_groups: int = 1,
 ) -> Vocabulary:
     """The ``size`` most frequent word types of ``sources`` (all when None), ties by code point
     order, at least ``min_count`` occurrences each and, when ``document_frequency`` is given, in
-    at least ``min_documents`` documents. ``size`` counts words only, not the five special ids."""
+    at least ``min_documents`` documents, and the same for ``group_frequency`` and ``min_groups``
+    (groups of documents). ``size`` counts words only, not the five special ids."""
     indices = None if sources is None else [types.sources.index(s) for s in sources]
     ranked = []
     for i in range(len(types.keys)):
         total = types.total(i, indices)
         if total >= min_count:
             if document_frequency is not None and document_frequency.get(types.keys[i], 0) < min_documents:
+                continue
+            if group_frequency is not None and group_frequency.get(types.keys[i], 0) < min_groups:
                 continue
             ranked.append((-total, types.keys[i], i))
     chosen = sorted(heapq.nsmallest(size, ranked), key=lambda item: item[1])

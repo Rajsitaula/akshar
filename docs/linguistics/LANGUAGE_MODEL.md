@@ -49,6 +49,11 @@ Rules the pipeline enforces (`tools/lm/lmbuild.py`, `tools/lm/sources.json`):
 - A model that counted an `internal` source is written to `lm/internal/` in the data directory.
   It is never committed, never referenced by a build, and appears in this repository only as
   reported numbers.
+- Text that exists on one machine only (an additional internal corpus) is not described in this
+  repository at all. It is listed in `sources.local.json` of the data directory, in the format of
+  the source list of `tools/lm/sources.json`. Every source of that file is of class `internal`,
+  whatever the file says: an entry that names another class or pack, or an id that
+  `sources.json` already uses, stops the pipeline. So nothing listed there can reach a pack.
 - Packs are combined at run time, not at build time: `AksharMixtureLanguageModel` loads the model
   files that are installed and adds their probabilities with weights. Nothing of one file is
   copied into another, so a pack can be removed without rebuilding anything. Section 8 reports
@@ -112,9 +117,12 @@ Python standard library only. Data lives outside the repository in a data direct
 
 ```
 raw/<source>/                  downloads with SOURCE.json (not made by this tool)
+sources.local.json             sources of this machine only, always class internal            (by hand)
 corpus/<source>/               train.txt train.docs dev.txt test.txt heldout.bin stats.json   prepare
+corpus/<source>/               train.groups, for a source that names groups of documents     prepare
 work/ling-lm/counts/<tag>/     types.tsv  <source>.fwd  <source>.rev                          count
 work/ling-lm/counts/<tag>/     <source>.df1 .. .df4, document frequencies                     docfreq
+work/ling-lm/counts/<tag>/     <source>.gf1 .. .gf4, group frequencies (with train.groups)    docfreq
 work/ling-lm/models/<name>/    estimator scratch, cached unpruned model, removals.txt         build
 lm/packs/<pack>/<name>.aklm    a model that may ship, with <name>.manifest.json               build
 lm/experiments/, lm/internal/  pooled comparisons and internal experiments                    build
@@ -136,12 +144,12 @@ python3 -B -m unittest tools/lm/test_lm.py
 
 | Step | Module | What it does |
 |---|---|---|
-| prepare | `corpus.py` | Reads a source (plain, gzip, bzip2, tab separated column, byte slices of a large file, MediaWiki dump), applies the text rules, drops sentences that are too short (under 2 tokens), too long (over 200), under 60 % Devanagari words, overlapping a benchmark, or exact duplicates, and writes the slices. `train.docs` holds the document number of every training sentence: the page for a MediaWiki dump, the line of the source otherwise. |
-| split | `corpus.py` | A sentence goes to dev, test or train by a 64-bit BLAKE2b hash of its words: 2 % dev and 2 % test for large sources, 10 % and 10 % for sources under one million tokens. A sentence held out in one source is dropped from the training slice of every other source. |
+| prepare | `corpus.py` | Reads a source (plain, gzip, bzip2, tab separated column, byte slices of a large file, MediaWiki dump), applies the text rules, drops sentences that are too short (under 2 tokens), too long (over 200), under 60 % Devanagari words, overlapping a benchmark, or exact duplicates, and writes the slices. `train.docs` holds the document number of every training sentence: the page for a MediaWiki dump, the line of the source otherwise. A text file can mark its own documents (`"documents": "marked"` in the source entry): a line that starts with the character U+0000 ends a document, and what follows the mark on that line is the label of the group of the next document, for example its author. `train.groups` then holds that label for every training sentence; a document without a label is a group of its own. |
+| split | `corpus.py` | A sentence goes to dev, test or train by a 64-bit BLAKE2b hash of its words: 2 % dev and 2 % test for large sources, 10 % and 10 % for sources under one million tokens. A sentence held out in one source is dropped from the training slice of every other source. A source that arrives already split by its owner (by document, say) is listed with `"held_out_percent": 0`: all of it is training text, nothing of it is held out here, and what the other sources hold out is still dropped from it. |
 | count | `counts.py`, `extsort.py` | One pass over a training slice writes every 4-word window twice, sorted oldest word first and newest word first, in chunks merged on disk. Cutting the keys gives every n-gram of order 1 to 4, so one count serves every order and every vocabulary size. Counts stay per source, so any source can be left out of a model. |
-| docfreq | `counts.py` | For every n-gram of order 1 to 4, the number of different documents it occurs in. |
+| docfreq | `counts.py` | For every n-gram of order 1 to 4, the number of different documents it occurs in and, for a source with `train.groups`, the number of different groups. The sentences of a group need not be adjacent. |
 | vocabulary | `counts.py` | The most frequent words of the chosen sources that occur in enough documents (`--min-word-df`). Ids are in code point order. |
-| estimate | `estimate.py` | Interpolated modified Kneser-Ney (`mkn`), Kneser-Ney with one discount (`kn`) or absolute discounting on raw counts (`abs`). An n-gram is kept only above the limits of its order on occurrences (`--min-count`) and documents (`--min-df`), and only if no filter of section 4 rejects it. Three streaming passes; the model is kept as sorted arrays, never as one object per n-gram. |
+| estimate | `estimate.py` | Interpolated modified Kneser-Ney (`mkn`), Kneser-Ney with one discount (`kn`) or absolute discounting on raw counts (`abs`). An n-gram is kept only above the limits of its order on occurrences (`--min-count`), documents (`--min-df`) and groups of documents (`--min-groups`), and only if no filter of section 4 rejects it. Three streaming passes; the model is kept as sorted arrays, never as one object per n-gram. |
 | prune | `estimate.py` | Entropy pruning (Stolcke): an n-gram is removed when removing it changes the model by less than a threshold; backoff weights are renormalised. |
 | write | `aklm.py` | Quantises, writes the file, and holds the reference reader used by the tests and by `lmeval.py reference`. |
 | unknown words | `lmbuild.py` | A character n-gram model of the word types of the same sources, stored in the same file. |
@@ -169,6 +177,15 @@ this is what the pipeline does and what was measured. None of this is a legal th
    documents (`--min-df`). A word enters the vocabulary only if it occurs in at least
    `--min-word-df` documents. Limits may not fall with the order. Exact duplicate sentences are
    removed inside each source before counting.
+
+   A document limit says little when many documents have one origin: a refrain, a signature line
+   or a standing introduction that one author repeats in a hundred documents is in a hundred
+   documents. For a source that names groups of documents (the documents of one author),
+   `--min-groups` and `--min-word-groups` are the same limits counted in groups. They need a
+   model of one source, because a group can have documents in several sources and the numbers
+   of two sources cannot be added. If the group is an account and not a person, several people
+   may stand behind one label: the limit is then stricter than it reads for them and exact for
+   everyone else.
 3. Person names (`--names off|pair|any`). The names come from the `wikidata:person` rows of the
    names pack. `pair` drops an n-gram that holds two adjacent name words, or any word directly
    after an honorific; `any` drops every n-gram of two or more words with a name word. Single
@@ -185,7 +202,9 @@ this is what the pipeline does and what was measured. None of this is a legal th
    how many of those occur in one document only. It fails when a span of 8 or more words that
    occurs in a single document comes out. Spans that many documents share (infobox and stub
    sentences of Wikipedia, for example) are counted but do not fail the test: they are not one
-   author's sentence.
+   author's sentence. With `--unit group` (`--guard-unit group` in `build`) a span fails when
+   all the documents it occurs in belong to one group, which is the stricter reading for a
+   source where one author has many documents.
 7. Targeted removal (`--guard-rounds N`). Limits alone did not pass the test at any level tried
    (section 8), so the build repeats: write the file, run the test, put on a removal list the
    longest stored n-gram that ends at the last word of every failing span, and estimate again

@@ -55,6 +55,9 @@ import reconstruct  # noqa: E402
 
 REPO_ROOT = TOOL_DIR.parent.parent
 SOURCES_FILE = TOOL_DIR / "sources.json"
+# Sources that exist on one machine only are listed in this file of the data directory, in the
+# format of the "sources" list of sources.json. They can only be of class internal.
+LOCAL_SOURCES_NAME = "sources.local.json"
 USABLE_STATUS = ("approved", "approved-with-conditions")
 # No stored n-gram of two or more words was seen fewer than this many times, and none is longer
 # than four words: a model cannot be used to reconstruct a sentence of its sources.
@@ -93,6 +96,7 @@ def load_sources(data_dir: Path) -> Dict[str, Dict[str, object]]:
     registry: Dict[str, Dict[str, object]] = {}
     for entry in json.loads(SOURCES_FILE.read_text(encoding="utf-8"))["sources"]:
         registry[entry["id"]] = dict(entry)
+    registry.update(local_sources(data_dir, registry))
     survey = data_dir / "reports" / "resources" / "resources.json"
     if survey.is_file():
         listed = json.loads(survey.read_text(encoding="utf-8"))
@@ -106,6 +110,27 @@ def load_sources(data_dir: Path) -> Dict[str, Dict[str, object]]:
                 raise SystemExit("source %s: the resource survey says '%s', it cannot be used" % (identifier, found))
             entry["survey_status"] = found or "not listed"
     return registry
+
+
+def local_sources(data_dir: Path, known: Dict[str, Dict[str, object]]) -> Dict[str, Dict[str, object]]:
+    """The sources of ``<data-dir>/sources.local.json``: text that exists on this machine only and
+    is described nowhere in the repository (an additional internal corpus). Every one of them is
+    of class internal whatever the file says otherwise, so a model that counted one is written
+    under ``lm/internal/`` and can never be part of a pack. An id of sources.json is refused."""
+    path = data_dir / LOCAL_SOURCES_NAME
+    if not path.is_file():
+        return {}
+    found: Dict[str, Dict[str, object]] = {}
+    for entry in json.loads(path.read_text(encoding="utf-8"))["sources"]:
+        identifier = str(entry["id"])
+        if identifier in known or identifier in found:
+            raise SystemExit("%s: the source id %s is already taken" % (LOCAL_SOURCES_NAME, identifier))
+        for key in ("class", "pack"):
+            if entry.get(key, "internal") != "internal":
+                raise SystemExit("%s: %s can only be of %s internal" % (LOCAL_SOURCES_NAME, identifier, key))
+        found[identifier] = dict(entry, pack="internal", local=True)
+        found[identifier]["class"] = "internal"
+    return found
 
 
 def packs() -> Dict[str, Dict[str, str]]:
@@ -224,7 +249,7 @@ def prepare(data_dir: Path, source_ids: Sequence[str], fleurs_dir: Optional[Path
         spec = dict(source, path=str(raw_path(data_dir, source)))
         stats = corpus.prepare_source(
             source_id, corpus.open_source(spec), out_dir, leak_set, tokenizer, share(source_id), elsewhere,
-            line_documents=source.get("documents", "line") != "page",
+            line_documents=source.get("documents", "line") not in ("page", "marked"),
         )
         stats["held_out_applied_from"] = applied
         (out_dir / "stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -271,6 +296,13 @@ def document_frequency(data_dir: Path, tag: str, source_ids: Sequence[str], quie
         (out / (source + ".df.json")).write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
         if not quiet:
             log("%s: %s" % (source, json.dumps(stats)))
+        if (folder / "train.groups").is_file():
+            # documents that belong together (the documents of one author): ``<source>.gf1`` ..
+            paths = {k: out / ("%s.gf%d" % (source, k)) for k in range(1, counts.MAX_ORDER + 1)}
+            stats = counts.count_group_frequency(folder / "train.txt", folder / "train.groups", types, paths, out / "tmp")
+            (out / (source + ".gf.json")).write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
+            if not quiet:
+                log("%s: %s" % (source, json.dumps(stats)))
 
 
 def load_person_names(path: Path = NAMES_FILE) -> List[str]:
@@ -404,13 +436,16 @@ def build_base(
     min_word_documents: int = 1,
     names: str = "off",
     removals: Optional[Path] = None,
+    min_groups: Sequence[int] = (),
+    min_word_groups: int = 1,
 ) -> BuiltModel:
     """Maps the counts of ``sources`` to a vocabulary and estimates the unpruned model. The result
     is cached as ``model.pickle`` under the model's work folder.
 
     ``min_counts`` and ``min_documents`` are the smallest number of occurrences and of documents
     of a stored n-gram of each order, ``min_word_documents`` the smallest number of documents of
-    a vocabulary word, ``names`` the person-name filter (``NAME_FILTERS``), ``removals`` a file
+    a vocabulary word, ``min_groups`` and ``min_word_groups`` the same limits counted in groups
+    of documents (the documents of one author are one group; ``<source>.gf1`` .. of ``docfreq``), ``names`` the person-name filter (``NAME_FILTERS``), ``removals`` a file
     of n-grams that are not stored, nor any n-gram that contains one (``read_removals``)."""
     work = model_dir(data_dir, name)
     cache = work / "model.pickle"
@@ -429,6 +464,11 @@ def build_base(
         if removals is not None and removals.is_file()
         else None,
     }
+    group_limits = any(limit > 1 for limit in min_groups[:order]) or min_word_groups > 1
+    if group_limits:
+        # recorded only when used, so that estimations cached before the limits existed stay valid
+        options["min_groups"] = list(min_groups[:order])
+        options["min_word_groups"] = min_word_groups
     if reuse and cache.is_file():
         with cache.open("rb") as handle:
             built = pickle.load(handle)
@@ -438,10 +478,18 @@ def build_base(
     cdir = counts_dir(data_dir, tag)
     types = counts.TypeList.read(cdir / "types.tsv")
     chosen = list(sources) if sources else list(types.sources)
+    if group_limits and len(chosen) != 1:
+        # a group (an author) can have documents in several sources: the numbers cannot be added
+        raise SystemExit("limits in groups need a model of one source: " + ", ".join(chosen))
+    word_groups = None
+    if min_word_groups > 1:
+        word_groups = counts.read_word_document_frequency([cdir / ("%s.gf1" % s) for s in chosen], types)
     word_documents = None
     if min_word_documents > 1:
         word_documents = counts.read_word_document_frequency([cdir / ("%s.df1" % s) for s in chosen], types)
-    vocabulary = counts.select_vocabulary(types, vocab_size, chosen, min_count, word_documents, min_word_documents)
+    vocabulary = counts.select_vocabulary(
+        types, vocab_size, chosen, min_count, word_documents, min_word_documents, word_groups, min_word_groups
+    )
     table = counts.kid_table(types, vocabulary)
     document_paths: Dict[int, Path] = {}
     for k in range(2, order + 1):
@@ -451,6 +499,12 @@ def build_base(
             )
             document_paths[k] = work / ("df%d" % k)
             counts.map_counts(stream, k, table, document_paths[k], work / "tmp")
+    group_paths: Dict[int, Path] = {}
+    for k in range(2, order + 1):
+        if len(min_groups) >= k and min_groups[k - 1] > 1:
+            group_paths[k] = work / ("gf%d" % k)
+            stream = extsort.read_counts(cdir / ("%s.gf%d" % (chosen[0], k)), 4 * k)
+            counts.map_counts(stream, k, table, group_paths[k], work / "tmp")
     removed = read_removals(removals, vocabulary)
     banned = any_filter(
         name_filter(vocabulary, load_person_names(), names) if names != "off" else None,
@@ -468,10 +522,11 @@ def build_base(
     model = estimate.estimate(
         paths["fwd"], paths["rev"], order, len(vocabulary), work / "est", smoothing, cutoffs,
         min_counts=min_counts, document_paths=document_paths, min_documents=min_documents, banned=banned,
+        group_paths=group_paths, min_groups=min_groups,
     )
     if not quiet:
         log("%s: estimated %s n-grams (%.0fs)" % (name, model.counts(), time.time() - started))
-    for path in list(paths.values()) + list(document_paths.values()):
+    for path in list(paths.values()) + list(document_paths.values()) + list(group_paths.values()):
         os.unlink(path)
     options_out = dict(options)
     options_out["request"] = dict(options, sources=list(sources) if sources else None)
@@ -573,7 +628,7 @@ def licence_summary(records: Sequence[Dict[str, object]]) -> Dict[str, object]:
         licence = "NONE"
         status = "internal experiment: never shipped, never committed"
         note += (
-            "It counted a source of class internal (web-crawl text approved for internal aggregate research only), "
+            "It counted a source of class internal (text approved for internal aggregate research only), "
             "so it is an experiment: distribution of statistics derived from that text is not established."
         )
     elif len(used) > 1:
@@ -745,12 +800,15 @@ def write_model_file(
             "smallest_number_of_documents_by_order": limits_by_order(built.options, "min_documents"),
             "smallest_count_of_a_vocabulary_word": built.options["min_word_count"],
             "smallest_number_of_documents_of_a_vocabulary_word": built.options.get("min_word_documents", 1),
+            "smallest_number_of_groups_by_order": limits_by_order(built.options, "min_groups"),
+            "smallest_number_of_groups_of_a_vocabulary_word": built.options.get("min_word_groups", 1),
             "ngrams_on_the_removal_list": built.options.get("removed_ngrams", 0),
             "person_name_filter": name_filter_record(str(built.options.get("name_filter", "off"))),
             "numbers": "every number is the class token <num> and every word in Latin letters <foreign> before "
             "counting, so no digit, address, identifier or URL is stored",
             "note": "counts are occurrences in the training slices; a document is a wiki page or, for sources "
-            "without pages, a line of the source; exact duplicate sentences are removed within each source before "
+            "without pages, a line of the source; a group is a set of documents that belong together (the "
+            "documents of one author), for sources that name one; exact duplicate sentences are removed within each source before "
             "counting; a limit of order 1 other than the vocabulary limits is not applied; entropy pruning removes "
             "further n-grams",
         },
@@ -1033,6 +1091,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--min-df", default="", help="smallest number of documents of a stored n-gram, orders 1,2,3,4")
     p.add_argument("--min-word-df", type=int, default=1, help="smallest number of documents of a vocabulary word")
     p.add_argument(
+        "--min-groups", default="",
+        help="smallest number of groups of documents (authors) of a stored n-gram, orders 1,2,3,4; one source only",
+    )
+    p.add_argument("--min-word-groups", type=int, default=1, help="smallest number of groups of a vocabulary word")
+    p.add_argument(
+        "--guard-unit", choices=reconstruct.UNITS, default="document",
+        help="what a span must not come out of alone in the reconstruction test: one document or one group",
+    )
+    p.add_argument(
         "--guard-rounds", type=int, default=0,
         help="run the reconstruction test on the finished file and rebuild without the n-grams that "
         "carry single-document spans, at most this many times",
@@ -1110,6 +1177,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         base = args.base or args.name
         min_counts = [int(x) for x in args.min_count.split(",")] if args.min_count else []
         min_documents = [int(x) for x in args.min_df.split(",")] if args.min_df else []
+        min_groups = [int(x) for x in args.min_groups.split(",")] if args.min_groups else []
         # A removal list belongs to the cached estimation: --guard-rounds makes it from nothing (so
         # a build is repeatable); a later build that shares the estimation with --base keeps it.
         removals = model_dir(data_dir, base) / "removals.txt"
@@ -1125,6 +1193,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 data_dir, args.tag, base, args.order, args.vocab, chosen, args.smoothing, cutoffs,
                 min_counts=min_counts, min_documents=min_documents, min_word_documents=args.min_word_df,
                 names=args.names, removals=removals if use_removals else None,
+                min_groups=min_groups, min_word_groups=args.min_word_groups,
             )
             model = built.model
             if args.prune > 0.0 and args.order > 1:
@@ -1136,7 +1205,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                 char_model = build_char_model(
                     words, args.char_order, model_dir(data_dir, base) / "char", prune=args.char_prune
                 )
-            dev = dev_perplexity(data_dir, built, model, built.options["sources"])  # type: ignore[arg-type]
+            dev: Dict[str, object] = dict(dev_perplexity(data_dir, built, model, built.options["sources"]))  # type: ignore[arg-type]
+            if not dev["events"]:  # sources that arrive already split have no development slice here
+                dev["perplexity"] = dev["perplexity_known_words"] = None
             manifest = write_model_file(
                 data_dir, built, model, args.name, char_model, args.layout, args.prob_bits, args.bow_bits,
                 {"dev": dict(dev, data="dev.txt of every source of the model, unquantised probabilities")},
@@ -1145,8 +1216,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 command=command_line(sys.argv[1:] if argv is None else argv),
                 levels=args.code_levels,
             )
-            log("%s: %d bytes, gzip %d, dev perplexity %.1f, OOV %.2f%%" % (
-                args.name, manifest["size_bytes"], manifest["size_gzip_bytes"], dev["perplexity"], 100 * dev["oov_rate"]))
+            log("%s: %d bytes, gzip %d, dev perplexity %s, OOV %.2f%%" % (
+                args.name, manifest["size_bytes"], manifest["size_gzip_bytes"],
+                "none (no dev slice)" if dev["perplexity"] is None else "%.1f" % dev["perplexity"],  # type: ignore[str-format]
+                100 * dev["oov_rate"]))  # type: ignore[operator]
             guarding = args.guard_rounds > 0
             wanted = args.reconstruction_test or (use_removals and not args.experiment)
             if not guarding and not wanted:
@@ -1154,8 +1227,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             found: List[Tuple[int, ...]] = []
             result = reconstruct.reconstruction_test(
                 aklm.AklmModel((out_dir / (args.name + ".aklm")).read_bytes()),
-                reconstruct.model_sources(data_dir, manifest),
+                reconstruct.model_sources(data_dir, manifest, args.guard_unit),
                 removals=found if guarding else None,
+                unit=args.guard_unit,
             )
             log("%s: reconstruction round %d: longest run %d words, %d spans, %d from one document" % (
                 args.name, rounds, result["longest_run_words"], result["spans_recovered"],

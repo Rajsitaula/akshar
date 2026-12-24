@@ -178,6 +178,52 @@ class CorpusTest(unittest.TestCase):
         self.assertEqual(len(set(docs)), len(docs))
         self.assertEqual(stats["train_documents"], len(docs))
 
+    def test_a_source_that_arrives_split_is_all_training_text(self) -> None:
+        lines = distinct_lines(200)
+        stats = corpus.prepare_source("s", lines, self.dir / "s", set(), self.tokenizer, 0)
+        self.assertEqual(stats["train_sentences"], 200)
+        self.assertEqual(stats["dev_sentences"] + stats["test_sentences"], 0)
+        self.assertEqual((self.dir / "s" / "dev.txt").read_text("utf-8"), "")
+        self.assertEqual(corpus.read_held_out(self.dir / "s" / "heldout.bin"), set())
+        self.assertIn("already split", stats["split"])
+        # what another source holds out is still left out of it
+        corpus.prepare_source("other", lines, self.dir / "other", set(), self.tokenizer, 10)
+        held = corpus.read_held_out(self.dir / "other" / "heldout.bin")
+        stats = corpus.prepare_source("s", lines, self.dir / "s", set(), self.tokenizer, 0, held)
+        self.assertEqual(stats["train_sentences"], 200 - len(held))
+        for share in (-1, 26):
+            with self.assertRaises(ValueError):
+                corpus.prepare_source("s", lines, self.dir / "s", set(), self.tokenizer, share)
+
+    def test_document_marks_can_name_the_group_of_a_document(self) -> None:
+        sentences = distinct_lines(60)
+        labels = ["first", "second", "first", "", "second writer", ""]
+        path = self.dir / "marked.txt"
+        with path.open("w", encoding="utf-8") as handle:
+            for number, label in enumerate(labels):
+                handle.write(corpus.DOC_BREAK + label + "\n")
+                handle.write("".join(line + "\n" for line in sentences[number * 10 : number * 10 + 10]))
+        lines = list(corpus.open_source({"reader": "text", "path": str(path)}))
+        stats = corpus.prepare_source("g", lines, self.dir / "g", set(), self.tokenizer, 0, line_documents=False)
+        docs = (self.dir / "g" / "train.docs").read_text("utf-8").splitlines()
+        groups = (self.dir / "g" / "train.groups").read_text("utf-8").splitlines()
+        self.assertEqual(len(docs), 60)
+        self.assertEqual(len(groups), 60)
+        self.assertEqual(stats["train_documents"], 6)
+        # a label is one word; a document without a label is a group of its own
+        self.assertEqual(
+            [groups[i] for i in range(0, 60, 10)],
+            ["first", "second", "first", "document-4", "secondwriter", "document-6"],
+        )
+        self.assertEqual(stats["train_groups"], 5)
+        for document, group in zip(docs, groups):
+            self.assertEqual(group, labels[int(document) - 1].replace(" ", "") or "document-" + document)
+        # without any label there is no groups file, also not one left from an earlier run
+        plain = [line for line in lines if not line.startswith(corpus.DOC_BREAK)]
+        stats = corpus.prepare_source("g", plain, self.dir / "g", set(), self.tokenizer, 0)
+        self.assertFalse((self.dir / "g" / "train.groups").exists())
+        self.assertEqual(stats["train_groups"], 0)
+
     def test_short_and_foreign_sentences_are_dropped(self) -> None:
         lines = ["घर।", "this is an English sentence with घर।", "म घर जान्छु।"]
         stats = corpus.prepare_source("s", lines, self.dir / "s", set(), self.tokenizer)
@@ -377,6 +423,48 @@ class CountTest(unittest.TestCase):
             self.assertLess(len(limited), len(everything))
             self.assertTrue(all(frequency[w] > rare for w in limited.words[len(lmtext.SPECIAL_TOKENS) :]))
 
+    def test_group_frequency_counts_a_group_once_wherever_its_sentences_are(self) -> None:
+        rnd = random.Random(12)
+        sentences = random_sentences(rnd, WORDS, 240)
+        # documents of four sentences; the groups are scattered over the file
+        labels = ["writer-%d" % ((i // 4) * 7 % 9) for i in range(len(sentences))]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            train = write_corpus(tmp_dir, "train", sentences)
+            groups = tmp_dir / "train.groups"
+            groups.write_text("".join(label + "\n" for label in labels), encoding="utf-8")
+            types = counts.collect_types({"s": train})
+            paths = {k: tmp_dir / ("s.gf%d" % k) for k in (1, 2, 3, 4)}
+            stats = counts.count_group_frequency(train, groups, types, paths, tmp_dir / "t", chunk_keys=64)
+            gids = counts.gid_table(types)
+            unknown = counts.GID_FIRST_WORD + len(types.keys)
+            self.assertEqual(stats["groups"], 9)
+            for k in (1, 2, 3, 4):
+                found: Dict[Tuple[int, ...], set] = collections.defaultdict(set)
+                for sentence, label in zip(sentences, labels):
+                    row = [counts.GID_BOS] + [gids.get(w, unknown) for w in sentence] + [counts.GID_EOS]
+                    for i in range(len(row) - k + 1):
+                        found[tuple(row[i : i + k])].add(label)
+                got = {
+                    tuple(int.from_bytes(key[i : i + 4], "big") for i in range(0, 4 * k, 4)): value
+                    for key, value in extsort.read_counts(paths[k], 4 * k)
+                }
+                self.assertEqual(got, {gram: len(names) for gram, names in found.items()})
+                self.assertEqual(stats["gf%d_ngrams" % k], len(found))
+                self.assertLessEqual(max(got.values()), 9)
+            frequency = counts.read_word_document_frequency([paths[1]], types)
+            rare = min(frequency.values())
+            everything = counts.select_vocabulary(types, 1000, min_count=1)
+            limited = counts.select_vocabulary(types, 1000, min_count=1, group_frequency=frequency, min_groups=rare + 1)
+            self.assertLess(len(limited), len(everything))
+            self.assertTrue(all(frequency[w] > rare for w in limited.words[len(lmtext.SPECIAL_TOKENS) :]))
+            groups.write_text("".join(label + "\n" for label in labels[:-1]), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                counts.count_group_frequency(train, groups, types, {1: paths[1]}, tmp_dir / "t")
+            groups.write_text("".join(label + "\n" for label in labels + ["extra"]), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                counts.count_group_frequency(train, groups, types, {1: paths[1]}, tmp_dir / "t")
+
     def test_documents_file_must_match_the_text(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             train = write_corpus(Path(tmp), "train", [["घर"], ["बाटो"]])
@@ -566,6 +654,36 @@ class EstimateTest(unittest.TestCase):
         self.assert_normalised(model, 3)
         self.assertEqual(model.info["min_counts"], [1, 2, 2])
         self.assertEqual(model.info["min_documents"], [1, 3, 4])
+
+    def test_group_limit_is_applied_together_with_the_document_limit(self) -> None:
+        # documents of 20 sentences, groups of 100: a group is five documents
+        by_document = {k: self.direct_counts(k, 20) for k in (2, 3)}
+        by_group = {k: self.direct_counts(k, 100) for k in (2, 3)}
+        (self.dir / "groups").mkdir()
+        group_paths = {}
+        for k in (2, 3):
+            path = self.write_document_counts(k, by_group[k][1])
+            group_paths[k] = path.rename(self.dir / "groups" / path.name)
+        document_paths = {k: self.write_document_counts(k, by_document[k][1]) for k in (2, 3)}
+        min_documents, min_groups = (1, 3, 3), (1, 3, 3)
+        model = estimate_from(
+            self.sentences, 3, self.VOCAB, self.dir / "both", cutoffs=(1, 1, 1),
+            document_paths=document_paths, min_documents=min_documents, group_paths=group_paths, min_groups=min_groups,
+        )
+        only_documents = estimate_from(
+            self.sentences, 3, self.VOCAB, self.dir / "docs", cutoffs=(1, 1, 1),
+            document_paths=document_paths, min_documents=min_documents,
+        )
+        for k in (2, 3):
+            documents, groups = by_document[k][1], by_group[k][1]
+            want = {g for g in documents if documents[g] >= min_documents[k - 1] and groups[g] >= min_groups[k - 1]}
+            self.assertEqual({tuple(ids) for ids, _ in model.contexts(k)}, want)
+            # some n-gram is in enough documents, all of them in too few groups
+            self.assertLess(model.count(k), only_documents.count(k))
+        self.assert_normalised(model, 3)
+        self.assertEqual(model.info["min_groups"], [1, 3, 3])
+        with self.assertRaises(ValueError):
+            estimate_from(self.sentences, 3, self.VOCAB, self.dir / "bad", min_groups=(1, 3, 2))
 
     def test_banned_ngrams_are_not_stored_and_the_model_stays_normalised(self) -> None:
         word = counts.be(5 + 1)
@@ -890,6 +1008,31 @@ class SourcesTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 lmbuild.load_sources(Path(tmp))
 
+    def test_local_sources_are_internal_whatever_the_file_says(self) -> None:
+        entry = {"id": "local-text", "reader": "text", "path": "/nowhere/text.txt", "register": "literary"}
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            path = data / lmbuild.LOCAL_SOURCES_NAME
+            path.write_text(json.dumps({"sources": [entry]}), encoding="utf-8")
+            registry = lmbuild.load_sources(data)
+            self.assertEqual(len(registry), len(self.registry) + 1)
+            self.assertEqual((registry["local-text"]["class"], registry["local-text"]["pack"]), ("internal", "internal"))
+            self.assertEqual(lmbuild.raw_path(data, registry["local-text"]), Path("/nowhere/text.txt"))
+            self.assertEqual(lmbuild.output_dir(data, registry, ["local-text"]), data / "lm" / "internal")
+            base = lmbuild.select_sources(registry, ["base"])
+            self.assertEqual(lmbuild.output_dir(data, registry, base + ["local-text"]), data / "lm" / "internal")
+            summary = lmbuild.licence_summary([registry[s] for s in base + ["local-text"]])
+            self.assertEqual(summary["model_licence"], "NONE")
+            self.assertIn("never shipped", summary["status"])
+            self.assertIn("local-text", lmbuild.select_sources(registry, ["internal"]))
+            for change in ({"pack": "base"}, {"class": "production"}, {"id": "tatoeba-npi"}):
+                path.write_text(json.dumps({"sources": [dict(entry, **change)]}), encoding="utf-8")
+                with self.assertRaises(SystemExit):
+                    lmbuild.load_sources(data)
+            path.write_text(json.dumps({"sources": [entry, entry]}), encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                lmbuild.load_sources(data)
+
     def test_output_folder_and_licence_follow_the_packs(self) -> None:
         data = Path("/data")
         cases = (
@@ -1081,6 +1224,31 @@ class ReconstructionTest(unittest.TestCase):
         self.assertLess(result["longest_run_words"], 8)
         self.assertEqual(result["spans_recovered"], 0)
         self.assertTrue(result["passed"])
+
+    def test_a_sentence_in_several_documents_of_one_group_is_found_by_group(self) -> None:
+        # the long sentence is in four documents, all by one writer
+        for i in range(4):
+            self.documents[-1 - i] = 900 + i
+        self.docs.write_text("".join("%d\n" % d for d in self.documents), encoding="utf-8")
+        groups = self.dir / "train.groups"
+        groups.write_text(
+            "".join("writer-%d\n" % (7 if d >= 900 else d % 5) for d in self.documents), encoding="utf-8"
+        )
+        model = self.model("grouped")
+        by_document = reconstruct.reconstruction_test(model, [(self.train, self.docs)])
+        self.assertTrue(by_document["passed"])
+        self.assertEqual(by_document["unit"], "document")
+        by_group = reconstruct.reconstruction_test(model, [(self.train, groups)], unit="group")
+        self.assertEqual(by_group["unit"], "group")
+        self.assertEqual(by_group["spans_recovered_from_one_document"], len(self.SECRET) - 8 + 1)
+        self.assertFalse(by_group["passed"])
+        manifest = {"sources": [{"id": "a"}]}
+        self.assertEqual(
+            reconstruct.model_sources(self.dir, manifest, "group"),
+            [(self.dir / "corpus" / "a" / "train.txt", self.dir / "corpus" / "a" / "train.groups")],
+        )
+        with self.assertRaises(SystemExit):
+            reconstruct.model_sources(self.dir, {"sources": [{"id": "a"}, {"id": "b"}]}, "group")
 
     def test_targeted_removal_reaches_a_passing_model_in_a_few_rounds(self) -> None:
         vocabulary = counts.Vocabulary(self.words, list(self.words))
@@ -1329,6 +1497,85 @@ class EvaluationTest(unittest.TestCase):
         spec, paths = lmeval.model_spec(Path("/d"), "packs/base/a.aklm,/x/b.aklm=0.2,0.8")
         self.assertEqual(spec, "/d/lm/packs/base/a.aklm,/x/b.aklm=0.2,0.8")
         self.assertEqual(paths, [Path("/d/lm/packs/base/a.aklm"), Path("/x/b.aklm")])
+
+
+class LocalSourceTest(unittest.TestCase):
+    """The whole path for a source that exists on one machine only: listed in the data directory,
+    already split, documents and their groups marked in the text."""
+
+    SECRET = "कागज नदी पहाड बादल सपना आकाश जून तारा बिहान साँझ रात"
+
+    def write_source(self, path: Path) -> None:
+        rnd = random.Random(31)
+        common = random_sentences(rnd, WORDS, 900)
+        with path.open("w", encoding="utf-8") as handle:
+            for document in range(90):
+                handle.write(corpus.DOC_BREAK + "writer-%d\n" % (document % 6))
+                for sentence in common[document * 10 : document * 10 + 10]:
+                    handle.write(" ".join(sentence) + "\n")
+                if document in (6, 12, 18):  # one writer, three documents, the same long passage
+                    handle.write("%s %s\n" % (WORDS[document % len(WORDS)], self.SECRET))
+
+    def build(self, data: Path, name: str, *options: str) -> Dict[str, object]:
+        with contextlib.redirect_stdout(io.StringIO()):
+            lmbuild.main([
+                "--data-dir", str(data), "build", "--tag", "t", "--name", name, "--source", "local-text",
+                "--order", "3", "--vocab", "1000", "--cutoffs", "1,2,2", "--reconstruction-test", *options,
+            ])
+        manifest = json.loads((data / "lm" / "internal" / (name + ".manifest.json")).read_text("utf-8"))
+        return manifest
+
+    def test_prepare_count_and_build_with_limits_in_groups(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "data"
+            raw = Path(tmp) / "elsewhere" / "text.txt"
+            raw.parent.mkdir()
+            data.mkdir()
+            self.write_source(raw)
+            entry = {
+                "id": "local-text", "reader": "text", "path": str(raw), "documents": "marked",
+                "held_out_percent": 0, "register": "literary", "licence": "none",
+            }
+            (data / lmbuild.LOCAL_SOURCES_NAME).write_text(json.dumps({"sources": [entry]}), encoding="utf-8")
+            fleurs = Path(tmp) / "fleurs"
+            fleurs.mkdir()
+            with contextlib.redirect_stdout(io.StringIO()):
+                lmbuild.main(["--data-dir", str(data), "prepare", "--source", "local-text", "--fleurs-dir", str(fleurs)])
+                lmbuild.main(["--data-dir", str(data), "count", "--tag", "t", "--source", "local-text"])
+                lmbuild.main(["--data-dir", str(data), "docfreq", "--tag", "t", "--source", "local-text"])
+            stats = json.loads((data / "corpus" / "local-text" / "stats.json").read_text("utf-8"))
+            self.assertEqual((stats["train_documents"], stats["train_groups"]), (90, 6))
+            self.assertEqual(stats["dev_sentences"], 0)
+            cdir = lmbuild.counts_dir(data, "t")
+            self.assertEqual(json.loads((cdir / "local-text.gf.json").read_text("utf-8"))["groups"], 6)
+
+            # three documents satisfy a limit of two documents: the passage comes out, and the
+            # test by document does not object, the test by group does
+            by_document = self.build(data, "by-document", "--min-df", "1,2,2")
+            self.assertEqual(by_document["licences"]["model_licence"], "NONE")
+            self.assertIsNone(by_document["dev"]["perplexity"])
+            test = by_document["reconstruction_guard"]["reconstruction_test"]["top_1"]
+            self.assertGreaterEqual(test["longest_run_words"], 11)
+            self.assertTrue(test["passed"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                failed = reconstruct.main([
+                    "--data-dir", str(data), "--model", "lm/internal/by-document.aklm", "--unit", "group",
+                ])
+            self.assertEqual(failed, 1)
+
+            by_group = self.build(data, "by-group", "--min-df", "1,2,2", "--min-groups", "1,2,2", "--guard-unit", "group")
+            guard = by_group["reconstruction_guard"]
+            self.assertEqual(guard["smallest_number_of_groups_by_order"], [1, 2, 2])
+            self.assertEqual(guard["reconstruction_test"]["top_1"]["unit"], "group")
+            self.assertLess(guard["reconstruction_test"]["top_1"]["longest_run_words"], 8)
+            self.assertTrue(guard["reconstruction_test"]["top_1"]["passed"])
+            self.assertLess(by_group["ngrams"][2], by_document["ngrams"][2])
+
+            # a word only one writer uses leaves the vocabulary
+            limited = self.build(data, "words", "--min-word-groups", "2")
+            self.assertLess(limited["vocab_size"], by_document["vocab_size"])
+            model = aklm.AklmModel((data / "lm" / "internal" / "words.aklm").read_bytes())
+            self.assertEqual(model.word_id(self.SECRET.split()[3]), aklm.AklmModel.UNKNOWN)
 
 
 if __name__ == "__main__":
