@@ -116,13 +116,25 @@ def stable_hash(text: str, salt: str = "") -> int:
 # ---------------------------------------------------------------------------------------------
 
 
+class _ChildReader(io.TextIOWrapper):
+    """Text of a child process's output; closing it also reaps the child."""
+
+    def __init__(self, proc: subprocess.Popen) -> None:
+        assert proc.stdout is not None
+        super().__init__(proc.stdout, encoding="utf-8", newline="\n")
+        self._proc = proc
+
+    def close(self) -> None:
+        if not self.closed:
+            super().close()
+            self._proc.wait()
+
+
 def open_read(path: os.PathLike) -> IO[str]:
     """Text reader for a plain or gzip file; gzip is decompressed by a ``gzip`` child process."""
     p = guard(path)
     if p.suffix == ".gz":
-        proc = subprocess.Popen(["gzip", "-dc", str(p)], stdout=subprocess.PIPE, bufsize=1 << 20)
-        assert proc.stdout is not None
-        return io.TextIOWrapper(proc.stdout, encoding="utf-8", newline="\n")
+        return _ChildReader(subprocess.Popen(["gzip", "-dc", str(p)], stdout=subprocess.PIPE, bufsize=1 << 20))
     return open(p, "r", encoding="utf-8", newline="\n")
 
 

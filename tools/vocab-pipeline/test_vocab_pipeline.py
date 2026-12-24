@@ -40,6 +40,7 @@ import vp_normalize as vn  # noqa: E402
 import vp_outputs  # noqa: E402
 import vp_properties as vp  # noqa: E402
 import vp_registry as vr  # noqa: E402
+import vp_report  # noqa: E402
 import vp_rules  # noqa: E402
 import vp_sample  # noqa: E402
 import vp_variants as vv  # noqa: E402
@@ -464,6 +465,7 @@ class SmallRun(unittest.TestCase):
         vp_sample.run_stage(run)
         vp_coverage.run_stage(run)
         vp_manifest.run_stage(run)
+        vp_report.run_stage(run)
         return run
 
     def table(self, path: Path) -> Dict[str, List[str]]:
@@ -515,6 +517,10 @@ class SmallRun(unittest.TestCase):
             self.assertIn("quarantined-list", manifest["inputs"]["sources"])
             self.assertEqual(manifest["inputs"]["sources"]["quarantined-list"]["status"], "skipped:class-quarantined")
             self.assertNotIn("time", json.dumps(manifest).lower().replace("run-time", "").replace("run_time", ""))
+            report = (Path(d1) / "vocab" / "reports" / "consolidation-t1.md").read_text(encoding="utf-8")
+            self.assertIn("NOT_MEASURED", report)
+            self.assertNotIn("\u2014", report)
+            self.assertIn("aksharantar-nep", report)
             evaluate = run.read_stats("evaluate")
             self.assertIn("held-out", " ".join(evaluate["by_part_and_judge"]))
             coverage = run.read_stats("coverage")
