@@ -270,8 +270,9 @@ The source files do not disagree on flags.
 ## Redundancy (rule-based)
 
 55,715 of 193,417 valid shipped words can be explained as another entry plus suffixes, or as a
-generated form of a listed infinitive (9,047 infinitives). The engine already recognises many such
-forms by rule (`NepaliVerbForms`, `NepaliWordForms`, `NepaliMorphologyEngine`).
+generated form of a listed infinitive (9,047 infinitives). The test is the audit's Python
+approximation, not the engine's rules (`NepaliVerbForms`, `NepaliWordForms`,
+`NepaliMorphologyEngine`), which were not run.
 
 | Kind | High | Medium | Low | Total |
 | :--- | ---: | ---: | ---: | ---: |
@@ -319,8 +320,10 @@ reader before anything changes. The obligation bigrams follow how newspapers wri
 | Weekdays, months (both calendars), seasons | 56 | 1 | 21 |
 | Postpositions | 37 | 0 | 8 |
 
-111 of the 122 absent words are accepted by the runtime's inflection rules, so they are not
-flagged as misspelt. They are still not offered as completions, because they are not listed.
+The absent words are not listed, so the lexicon cannot offer them as completions. Whether the
+Kotlin engine accepts them as correctly spelt through its inflection rules is **NOT_MEASURED**.
+The `recognisable_by_rule` column uses the audit's own Python rules (111 of 122), and for verbs
+those rules also wrote the expected list, so it says nothing about the engine.
 
 - Verbs: `गर्छस्` `गर्छे` `गर्छिन्` `गर्थिन्` `गर्नेछन्` `गर्नेछौँ` `गरेन` `गरेनन्`
   `गर्दैनौँ` `पढेँ` `लेखिन्` `भन्नुहुन्छ` `बस्नुपर्छ` `हेर्नुभयो` `खाँदैन` `लिएँ` `गर्‍यौँ`.
