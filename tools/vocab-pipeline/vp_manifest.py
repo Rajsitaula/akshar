@@ -4,7 +4,8 @@
 """``MANIFEST.json`` of a run: inputs with checksums, the code, the counts of every stage, the files.
 
 The manifest holds no time stamp, so a second run over the same inputs with the same code writes
-the same bytes.
+the same bytes. Wall time and peak memory of the stages are measurements of one machine at one
+moment; they stay in the run's work folder (``timing/``) and are printed in the report.
 """
 
 from __future__ import annotations
@@ -16,8 +17,9 @@ from typing import Dict, List
 import vp_common as vc
 import vp_registry as vr
 
-STAGE_ORDER = ("registry", "normalize", "attest", "morph", "variants", "neighbours", "rules", "context", "categories",
-               "frequency", "fit", "properties", "outputs", "evaluate", "sample", "coverage")
+STAGE_ORDER = ("registry", "normalize", "attest", "morph", "variants", "neighbours", "rules", "ocr", "context",
+               "categories", "frequency", "fit", "properties", "outputs", "evaluate", "sample", "negatives", "overlap",
+               "coverage")
 
 
 def _dirty() -> List[str]:

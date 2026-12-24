@@ -11,9 +11,16 @@
     rare-literary        validated with an acceptable spelling, and rare or mostly literary
     proper-nouns         every word whose category is a name, with the kind its source gives
     unverified           not enough evidence either way, and words marked as another language
-    production-cleared   validated, acceptable spelling, eligible for distribution
-    aliases              a misspelling or secondary variant and the validated spelling a rule points to
+    production-cleared   validated, acceptable spelling, eligible for distribution; the column
+                         ``distribution`` separates the cleared list (``eligible``) from the larger one
+                         that also counts words only sources with unresolved bulk terms attest
+    aliases              a misspelling, a secondary variant or a far weaker spelling of a cluster, and
+                         the validated spelling a rule or the cluster's widest member points to
     ambiguous-queue      the undecided cases, the most frequent first
+
+The production list carries the evidence the ranking work needs and decides nothing with it: the
+count and the document count of every register of ``vp_common.DETAIL_REGISTERS`` (all sources and
+cleared sources), and the everyday-ness column.
 
 A word a rule names as a mistake (band ``not-vocabulary``) is in ``research.tsv.gz`` and, when the
 right spelling is validated, in ``aliases.tsv``. Nothing is deleted.
@@ -68,7 +75,9 @@ UNVERIFIED_COLUMNS = (
 )
 PRODUCTION_COLUMNS = (
     "word", "kind", "stored", "stem", "rule", "w_cleared", "w_all", "tier", "flags", "tier_rule", "validity",
-    "validity_band", "spelling", "category", "distribution", "n_sources", "n_groups", "sole_source",
+    "validity_band", "validity_basis", "spelling", "category", "distribution", "n_sources", "n_groups", "sole_source",
+    "count_all", "count_cleared", "docs", "text_groups", "everyday", "freq_confidence",
+    "detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared",
 )
 QUEUE_COLUMNS = (
     "rank", "word", "reason", "question", "candidate", "count_all", "n_groups", "validity", "validity_band",
@@ -93,7 +102,7 @@ def alias_kind(source: str, target: str, level: str) -> str:
         return "eyelash" if repairs.with_eyelash(source) == target else "joiner"
     if repairs.has_wrong_conjunct_order(source) and repairs.with_conjunct_order_fixed(source) == target:
         return "conjunct-order"
-    return "variant" if level == vp.S_SECONDARY else "misspelling"
+    return "variant" if level in (vp.S_SECONDARY, vp.S_WEAKER) else "misspelling"
 
 
 class Queue:
@@ -128,6 +137,13 @@ def queue_row(row: Sequence[str]) -> Optional[Tuple[str, ...]]:
         else:
             cand = row[C["cluster_anchor"]]
         return (word, "suspected-spelling", "a word of its own, or a misspelling of the candidate?", cand, evidence)
+    if level == vp.S_WEAKER:
+        return (word, "weaker-variant", "an accepted variant of the candidate, a word of its own, or a misspelling?",
+                row[C["spelling_target"]], evidence)
+    if level == vp.S_SUSPECT and row[C["n_ocr_sources"]] != "0" and row[C["n_groups_without_ocr"]] == "0" \
+            and row[C["twin"]] != "-":
+        return (word, "scanned-text-confusion", "a reading error of the candidate, or a word of its own?",
+                row[C["twin"]], evidence)
     if level == vp.S_UNDECIDED and band in vp.VALIDATED_BANDS:
         return (word, "undecided-variant", "which spelling is preferred, or are both accepted, or are they two words?",
                 row[C["cluster_anchor"]], evidence)
@@ -216,7 +232,7 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
             kinds = row[C["name_kinds"]]
             names_by_kind[kinds] = names_by_kind.get(kinds, 0) + 1
         target = row[C["spelling_target"]]
-        if target != "-" and level in (vp.S_MISSPELLING, vp.S_SECONDARY, vp.S_SUSPECT):
+        if target != "-" and level in (vp.S_MISSPELLING, vp.S_SECONDARY, vp.S_SUSPECT, vp.S_WEAKER):
             alias_candidates[row[0]] = (target, level)
         q = queue_row(row)
         if q is not None:

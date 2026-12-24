@@ -113,38 +113,66 @@ def _members(run: vc.Run) -> Iterator[Tuple[str, int, bool, str]]:
             yield a[0], count, ok, m[1]
 
 
-def run_stage(run: vc.Run) -> Dict[str, object]:
-    sink = vc.SortSink(run.tmp, memory="800M", stable=False)
-    n_supported = n_candidates = 0
-    for word, count, ok, _stem in _members(run):
-        if ok:
-            n_supported += 1
-        else:
-            n_candidates += 1
-        tag = "S" if ok else "C"
+def twins(candidates: Iterator[Tuple[str, int]], supported_keys: Path, tmp: Path,
+          ratio: int = RATIO) -> Iterator[Tuple[str, str, int, int, str]]:
+    """(word, twin, twin count, count, via) for every candidate that is one slip away from a supported
+    word at least ``ratio`` times as frequent; the most frequent such twin. ``supported_keys`` is the
+    kept table of the stage (key, count, word; sorted by key). Sorted by word."""
+    sink = vc.SortSink(tmp, memory="600M", stable=False)
+    for word, count in candidates:
         for key in sorted(keys_of(word)):
-            sink.row((key, tag, count, word))
-    found = vc.SortSink(run.tmp, memory="200M")
-    for _key, bucket in vc.groups(sink.sorted_rows()):
-        if len(bucket) < 2:
+            sink.row((key, count, word))
+    found = vc.SortSink(tmp, memory="200M")
+    strong_rows = vc.groups(vc.rows(supported_keys))
+    cur = next(strong_rows, None)
+    for key, bucket in vc.groups(sink.sorted_rows()):
+        while cur is not None and cur[0] < key:
+            cur = next(strong_rows, None)
+        if cur is None or cur[0] != key:
             continue
-        strong = [(int(b[2]), b[3]) for b in bucket if b[1] == "S"]
-        if not strong:
-            continue
-        if len(bucket) > BIG_GROUP:
+        strong = [(int(b[1]), b[2]) for b in cur[1]]
+        if len(strong) > BIG_GROUP:
             strong = sorted(strong, reverse=True)[:TOP_SUPPORTED]
         for b in bucket:
-            if b[1] != "C":
-                continue
-            count, word = int(b[2]), b[3]
+            count, word = int(b[1]), b[2]
             for s_count, s_word in strong:
-                if s_count >= RATIO * max(count, 1) and neighbours(word, s_word, _key):
-                    found.row((word, s_word, s_count, count, "sound-alike" if _key.startswith("~") else "one-edit"))
+                if s_count >= ratio * max(count, 1) and neighbours(word, s_word, key):
+                    found.row((word, s_word, s_count, count, "sound-alike" if key.startswith("~") else "one-edit"))
+    for word, bucket in vc.groups(found.sorted_rows()):
+        best = max(bucket, key=lambda b: (int(b[2]), b[1]))
+        yield word, best[1], int(best[2]), int(best[3]), best[4]
+
+
+def write_supported_keys(run: vc.Run) -> int:
+    """The key table of the supported words (key, count, word), sorted by key and kept in the run."""
+    sink = vc.SortSink(run.tmp, memory="600M", stable=False)
+    n = 0
+    for word, count, ok, _stem in _members(run):
+        if ok:
+            n += 1
+            for key in sorted(keys_of(word)):
+                sink.row((key, count, word))
+    with vc.Writer(run.work / "neighbours.supported-keys.tsv") as out:
+        for r in sink.sorted_rows():
+            out.row(r)
+    return n
+
+
+def run_stage(run: vc.Run) -> Dict[str, object]:
+    n_supported = write_supported_keys(run)
+    n_candidates = 0
+
+    def candidates() -> Iterator[Tuple[str, int]]:
+        nonlocal n_candidates
+        for word, count, ok, _stem in _members(run):
+            if not ok:
+                n_candidates += 1
+                yield word, count
+
     held = 0
     with vc.Writer(run.work / "neighbours.direct.tsv") as out:
-        for word, bucket in vc.groups(found.sorted_rows()):
-            best = max(bucket, key=lambda b: (int(b[2]), b[1]))
-            out.row((word, best[1], best[2], best[3], best[4]))
+        for row in twins(candidates(), run.work / "neighbours.supported-keys.tsv", run.tmp):
+            out.row(row)
             held += 1
 
     # A form whose stem is suspected is suspected with it (the stem carries the spelling).
@@ -181,6 +209,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         "supported_words": n_supported, "candidate_words": n_candidates, "ratio": RATIO, "min_count": MIN_COUNT,
         "suspected_by_one_edit": held, "suspected_through_their_stem": inherited,
         "edit_definition": "tools/dict-pipeline/vocabulary_admission.py: within_one_edit, NEIGHBOUR_RATIO",
+        "big_key": f"a key shared by more than {BIG_GROUP} supported words is compared with its {TOP_SUPPORTED} most frequent only",
     }
     run.write_stats("neighbours", stats)
     return stats

@@ -44,6 +44,7 @@ model's, the files say so.
 | 5 | morph | the engine's stem, rule and status for every word; generated forms, attested or not |
 | 6 | variants, neighbours | clusters of known spelling variations and rule decisions; near twins of supported words |
 | 7 | rules | rules of the grammar skill as functions with the section cited: passes, violates, not applicable |
+| 7b | ocr | words only scanned sources show: a twin one slip away, and a confusion table derived from the data |
 | 8 | categories | proper noun, loanword shape, number, unit, bound marker, other language |
 | 9 | fit, properties | five separate properties per word |
 | 10 | frequency, context | weights on the 1..1000 scale, everyday-ness, neighbours in running text |
@@ -55,9 +56,21 @@ Sources made from the same underlying text count as one attestation. The groupin
 `tools/vocab-pipeline/sources_policy.json` with a written reason for each group, and each run
 copies it to `origin-groups.json`. The widest group is the web crawl: Aksharantar, IndicCorp,
 Sangraha, HPLT, the fastText vocabulary and the other crawl-derived lists are treated as one
-origin, because their overlap is known to be large and was not measured pair by pair. Wikipedia
-text, its titles and Wikidata labels are one group. A source that declares an origin group in
-its own `SOURCE.json` keeps it unless the policy file says otherwise.
+origin. Wikipedia text, its titles and Wikidata labels are one group. A source that declares an
+origin group in its own `SOURCE.json` keeps it unless the policy file says otherwise.
+
+The overlap is measured (stage `overlap`): for every pair of large text sources, a sample of
+the rare long words of one is looked up in the other. A common word is in every large source and
+shows nothing; a word that is rare on both sides points to the same documents. On the sources
+of the third run the crawls shared 27% to 80% of such words with each other, the scraped news
+collections 27% to 50% with the crawls and with each other, and unrelated edited sources 2% to
+21%. The scraped news collections were therefore put into the web-crawl group. The cut between
+"same text" and "independent" was chosen after looking at these numbers, not before.
+
+The crawls also hold copies of text published elsewhere (they find most rare words of
+Wikipedia and of one Bible translation). Next to another origin the web-crawl group is therefore
+not a second independent origin: a word in a curated source and in the crawls has one
+attestation for the route `curated-and-another`. A word seen in five crawls has one attestation.
 
 ### Normalization and joiners
 
@@ -87,7 +100,7 @@ A word is validated only on positive evidence, and the route that validated it i
 | `evidence:lexical-list` | a word list, terminology list or dictionary compiled by people | `high` with two curated origins, else `valid` |
 | `evidence:name-list` | a list of names compiled by people | the same |
 | `evidence:curated-origins` | two or more curated origin groups | `high` when the spelling is not in doubt, else `valid` |
-| `evidence:curated-and-another` | one curated origin group and any other independent group | `valid` |
+| `evidence:curated-and-another` | one curated origin group and another independent group that is not the web crawls | `valid` |
 | `evidence:curated-documents` | one curated origin group alone, in at least 3 documents | `valid` |
 | `evidence:broad-web-in-context` | no curated origin: at least 20 documents, at least 3 Nepali sentences in the context sample and at least 0.9 of its sentences Nepali | `valid` |
 | `evidence:form-of-validated-stem` | the engine splits it into a stem that is itself validated, and the spelling is not in doubt | `valid` |
@@ -106,8 +119,20 @@ most single-occurrence web tokens are there, and they stay in `unverified.tsv.gz
 
 A rule can take a word out of the vocabulary but never put one in: a form the engine names as a
 known mistake (`@MISSPELT`, `@JOINED`) has the band `not-vocabulary` whatever its evidence, a
-word with positive evidence of another language only has the band `other-language`, and a word
-seen only in sources that contain fragments has no band above `unverified`.
+word with positive evidence of another language only has the band `other-language`, a word
+seen only in sources that contain fragments has no band above `unverified`, and so has a word
+that only scanned text shows (`rule:ocr-text-only`), unless the engine knows it or reads it as
+a regular form.
+
+Scanned text. A source read from page images by a program (`ocr_sources` in the policy file, or
+`"ocr": true` in its `SOURCE.json`) gives no evidence for a spelling: a misread letter yields a
+string that looks like a word. Such a word is not called wrong and is not removed. It keeps the
+spelling level `ocr-only` and stays in `unverified.tsv.gz` until another kind of source shows
+it. When a supported word at least twenty times as frequent is one slip away, the word is
+`suspect` and the edit between the two is recorded. An edit (one letter for another, a letter
+lost, a letter added) enters the confusion table when it is at least three times as common
+among these pairs as among the suspected words of other sources; the table is written by the
+run, never by hand.
 
 The column `validity` is a score from a sign-constrained logistic fit on labelled words (stage
 `fit`). The first run used a threshold on that score as the gate; it did not separate valid from
@@ -129,10 +154,23 @@ stored or reported as verified).
 | `accepted-both` | the skill accepts both spellings | yes |
 | `secondary-variant` | accepted, but a rule prefers the other spelling (alias kind `variant`) | yes, flagged |
 | `unchallenged` | nothing speaks against it, nothing but counts speaks for it | yes |
-| `undecided` | in a variant cluster with no rule and no clear majority | recognized only |
+| `undecided` | in a variant cluster with no rule, and not far behind the most widely used spelling of the cluster | recognized only |
+| `weaker-variant` | in a variant cluster with no rule; another spelling is used in at least twenty times as many documents, over at least three independent text origins (alias kind `variant`) | no |
+| `ocr-only` | only scanned text shows it: nothing vouches for the spelling | no |
 | `suspect` | one slip away from a supported word at least twenty times more frequent | no |
 | `misspelling` | a rule decides against it | no (alias when the target is validated) |
 | `joined` | the engine reads it as two words written as one | no |
+
+A list entry is evidence that a word exists, not of how it is spelled: word lists compiled by
+people hold misspellings too. Inside a variant cluster that no rule decides, the spelling level
+of a list word therefore comes from the spread of the spellings over independent text origins
+and documents, like that of any other word. The most widely used spelling is not declared
+correct by this: it keeps the support it has and nothing is added. A spelling far behind it
+(the ratio above) becomes a `weaker-variant` with an alias to it and a row in the review queue;
+it is not deleted and its validity band is not changed. A spelling that is behind, but not far,
+is `undecided`. A rare spelling that two independent lists compiled by people hold stays
+`undecided` as well, because it may be a word of its own (दीन beside दिन). A regular form
+takes the level of its stem when the stem is a weaker variant, a misspelling or suspect.
 
 A frequent misspelling passes every attestation test. Once it is a dictionary entry the keyboard
 stops correcting it, so the spelling column, not the count, decides what counts as a correct
@@ -159,8 +197,10 @@ signs and nasal letters before a stop, the three sibilants, ब and व, न and
 that one member breaks and its twin passes, य written for ए in a verb form, or a pair the skill
 accepts both ways. Everything else is `undecided` and nothing is preferred.
 
-`aliases.tsv` (`# akshar-aliases-v1`, `input<TAB>preferred<TAB>kind`) holds only rule-decided
-pairs whose target is itself a validated word with an acceptable spelling.
+`aliases.tsv` (`# akshar-aliases-v1`, `input<TAB>preferred<TAB>kind`) holds rule-decided
+pairs, and the far weaker spelling of a cluster with the most widely used one as its target
+(kind `variant`: reported, never forced), in both cases only when the target is itself a
+validated word with an acceptable spelling.
 
 The rules of the skill that are encoded, with the section each cites, and the rules that are
 not encoded because they cannot be stated without exceptions, are listed in `vp_rules.py` and
@@ -192,6 +232,18 @@ accuracy of the three choices are not measured by this pipeline.
   a word whose evidence band is not `high` is never COMMON, INFLECTED or PROPER_NOUN (it is RARE), and a word whose spelling is
   `undecided` is UNVERIFIED. FRAGMENT, MISSPELLING and REGIONAL are not assigned here: known
   mistakes are not in the production list at all, and no source marks regional words.
+- **Registers**: `production-cleared.tsv.gz` and `research.tsv.gz` carry four columns of
+  comma-separated numbers in the order of `vp_common.DETAIL_REGISTERS` (news, web, encyclopedic,
+  literary, legal, government, academic, conversational, conversational-written-discussion,
+  conversational-scripted-instruction, technical, children, names, mixed): `detail_counts_all`
+  and `detail_docs_all` over all sources, `detail_counts_cleared` and `detail_docs_cleared` over
+  cleared sources. Only running text has a register. Talk pages and tutorial subtitles are
+  written discussion and scripted instruction, not speech, and have registers of their own. The
+  column `everyday` is beside them. These columns are evidence for the ranking work; the weights
+  and tiers of this pipeline are computed as before and do not read them.
+- **Two production lists in one file**: rows with `distribution` `eligible` are the cleared
+  list; rows with `eligible:unresolved-only` are attested only by sources whose bulk terms are
+  unresolved and belong to the larger list alone.
 - **Weight** (contract C2): `w_cleared` uses production and pack sources only and is the weight
   for a shipped dictionary. `w_all` also uses internal corpora and is an experimental figure
   until the owner rules on shipping statistics derived from them. Both come from
@@ -217,6 +269,14 @@ accuracy of the three choices are not measured by this pipeline.
   other-language marks come from spelling and endings.
 - The loanword mark is a shape heuristic. Person and organisation names cannot be told apart
   from other names: no source in the registry marks them.
-- Everyday-ness rests on conversational sources that are almost all `internal`.
+- Everyday-ness rests on conversational sources that are mostly written discussion and scripted
+  instruction, not speech.
+- The context sample is the prepared running text under `corpus/` only. Type lists carry no
+  sentences, so the web route cannot validate a word outside that sample.
+- A word whose spelling is `undecided` gets the tier UNVERIFIED and is never offered. Since the
+  third run this also holds for a list word that is not the most widely used spelling of its
+  cluster, which includes standard spellings that are less common than a variant.
+- Adding one source to a finished run keeps the base run's source numbering; apart from that
+  numbering its tables equal those of a full run over the same folders.
 - Development text is part of the text some type lists were counted from, so coverage of
   development text is measured on text the vocabulary has seen.

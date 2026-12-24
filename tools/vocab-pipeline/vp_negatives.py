@@ -11,6 +11,12 @@ stage measures the gates on larger sets that no cut-off was fitted on:
 * ``labelled-misspelling`` and ``labelled-invalid``: the labelled words, both parts, since no
   band depends on a fitted value.
 
+For the two labelled sets the route is written down as well: the basis of the validity, the
+spelling level and the tier of every labelled wrong word that reaches the production list, for
+all of them and for the part that was never looked at while the mechanisms were written. That
+part is defined by a file of words, kept with the data and not in the repository; no rule names a
+labelled word.
+
 ``labelled-valid`` is the positive set. Nothing here is a linguist's judgement: the engine's
 flags are rules and the labels are agreements of language models.
 """
@@ -76,11 +82,72 @@ def gates_of(row: List[str], production: Optional[List[str]], tier_col: int) -> 
     return passed
 
 
+SEEN_FILE = "labelled-negatives-seen.txt"
+PARTS = ("all", "not-looked-at")
+
+
+def seen_words(run: vc.Run) -> Optional[Set[str]]:
+    """The labelled wrong words somebody looked at while writing the mechanisms, or None without the file."""
+    path = run.base / "inputs" / SEEN_FILE
+    if not path.exists():
+        return None
+    return {r[0] for r in vc.rows(path) if r and r[0] and not r[0].startswith("#")}
+
+
+class Routes:
+    """How the labelled wrong words fall: by label and part, the routes of those in the production list."""
+
+    def __init__(self, seen: Optional[Set[str]]) -> None:
+        self.seen = seen
+        self.table: Dict[str, Dict[str, object]] = {}
+
+    def add(self, row: List[str], production: Optional[List[str]], col: Dict[str, int]) -> None:
+        label = row[C["label"]]
+        parts = ["all"]
+        if self.seen is not None and row[0] not in self.seen:
+            parts.append("not-looked-at")
+        for part in parts:
+            t = self.table.setdefault(label + " / " + part, {
+                "candidates": 0, "in_the_larger_production_list": 0, "in_the_cleared_production_list": 0,
+                "offered_as_a_suggestion": 0, "by_route": {}, "kept_out_by_spelling_level": {}})
+            t["candidates"] += 1                                             # type: ignore[operator]
+            level = row[C["spelling"]]
+            if production is None:
+                kept = t["kept_out_by_spelling_level"]
+                key = row[C["validity_band"]] + " / " + level
+                kept[key] = kept.get(key, 0) + 1                             # type: ignore[union-attr]
+                continue
+            t["in_the_larger_production_list"] += 1                          # type: ignore[operator]
+            if production[col["distribution"]] == vp.D_ELIGIBLE:
+                t["in_the_cleared_production_list"] += 1                     # type: ignore[operator]
+            if production[col["tier"]] in SUGGESTED:
+                t["offered_as_a_suggestion"] += 1                            # type: ignore[operator]
+            route = t["by_route"]
+            key = row[C["validity_basis"]] + " / " + level + " / " + production[col["tier"]]
+            route[key] = route.get(key, 0) + 1                               # type: ignore[union-attr]
+
+    def result(self) -> Dict[str, object]:
+        out: Dict[str, object] = {}
+        for name in sorted(self.table):
+            t = dict(self.table[name])
+            t["by_route"] = dict(sorted(t["by_route"].items()))              # type: ignore[union-attr]
+            t["kept_out_by_spelling_level"] = dict(sorted(t["kept_out_by_spelling_level"].items()))  # type: ignore
+            out[name] = t
+        out["parts"] = "all, and not-looked-at: the labelled words outside the file " + SEEN_FILE + (
+            "" if self.seen is not None else " (file not found: that part is NOT_MEASURED)")
+        return out
+
+
 def run_stage(run: vc.Run) -> Dict[str, object]:
+    global C
+    # by the header of the file, so that the table of an earlier run with other columns can be measured too
+    C = {name: i for i, name in enumerate(next(vc.rows(run.out / "research.tsv.gz")))}
     aliases = alias_inputs()
+    routes = Routes(seen_words(run))
     prod_path = run.out / "production-cleared.tsv.gz"
     header = next(vc.rows(prod_path))
     tier_col = header.index("tier")
+    prod_col = {name: i for i, name in enumerate(header)}
     production = vc.Side(prod_path, skip_header=True)
     counts: Dict[str, Dict[str, int]] = {}
     bands: Dict[str, Dict[str, int]] = {}
@@ -91,6 +158,8 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         names = sets_of(row, kind)
         if not names:
             continue
+        if row[C["label"]] in ("misspelling", "invalid"):
+            routes.add(row, prod, prod_col)
         if kind is not None:
             seen_alias[kind] = seen_alias.get(kind, 0) + 1
         passed = gates_of(row, prod, tier_col)
@@ -130,6 +199,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     props = run.read_stats("properties")
     stats = {
         "sets": sets,
+        "labelled_wrong_words_by_route": routes.result(),
         "negative_sets_pooled": list(negative_sets),
         "pooled": summary,
         "note_pooled": "a word in two sets is counted in each; precision depends on the mix of the sets and is not"

@@ -57,6 +57,7 @@ class Rec(NamedTuple):
     ru: Optional[List[str]]         # rules.tsv row
     cat: Optional[List[str]]        # categories.tsv row
     ctx: Optional[List[str]]        # context.tsv row
+    ocr: Optional[List[str]] = None  # ocr.tsv row
 
 
 def joined(run: vc.Run) -> Iterator[Rec]:
@@ -67,12 +68,13 @@ def joined(run: vc.Run) -> Iterator[Rec]:
     rules = vc.Side(run.work / "rules.tsv")
     cats = vc.Side(run.work / "categories.tsv")
     context = vc.Side(run.work / "context.tsv")
+    ocr = vc.Side(run.work / "ocr.tsv")
     for a in vc.rows(run.work / "attest.tsv"):
         m = next(morph)
         w = a[0]
         if m[0] != w:
             raise RuntimeError("attest.tsv and morph.tsv are not aligned; run 'morph' again")
-        yield Rec(a, m, variants.get(w), neighbours.get(w), rules.get(w), cats.get(w), context.get(w))
+        yield Rec(a, m, variants.get(w), neighbours.get(w), rules.get(w), cats.get(w), context.get(w), ocr.get(w))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -181,7 +183,15 @@ def curated_groups(run: vc.Run) -> frozenset:
     return frozenset(s.group_index for s in vr.read(run.work / "registry.tsv") if s.group not in uncurated)
 
 
-def evidence_band(rec: Rec, level: str, curated: frozenset) -> Tuple[str, str]:
+WEB_GROUP = "web-crawl"
+
+
+def web_group_index(run: vc.Run) -> int:
+    """Index of the origin group of the web crawls, -1 when no used source is in it."""
+    return next((s.group_index for s in vr.read(run.work / "registry.tsv") if s.used and s.group == WEB_GROUP), -1)
+
+
+def evidence_band(rec: Rec, level: str, curated: frozenset, web: int = -1) -> Tuple[str, str]:
     """(band, basis) from positive evidence alone; rules that exclude a word are applied by ``validity``.
 
     Routes, the first that applies:
@@ -193,7 +203,9 @@ def evidence_band(rec: Rec, level: str, curated: frozenset) -> Tuple[str, str]:
     name-list             a name list or gazetteer holds it                             valid, high with
                                                                                         two curated origins
     curated-origins       two or more independent curated origins                       high
-    curated-and-another   one curated origin and any other origin, spelling not suspected   valid
+    curated-and-another   one curated origin and another origin that is not the web crawls
+                          (the crawls hold copies of text published elsewhere, so next to
+                          another origin they are not a second one), spelling not suspected  valid
     curated-documents     one curated origin, several documents, spelling not suspected     valid
     broad-web-in-context  uncurated text only: many documents, Nepali sentence context,
                           spelling neither suspected nor undecided                      valid
@@ -201,10 +213,11 @@ def evidence_band(rec: Rec, level: str, curated: frozenset) -> Tuple[str, str]:
     Anything else is unverified. A count of occurrences is not evidence on any route.
     """
     a, m, ctx = rec.a, rec.m, rec.ctx
-    n_curated = sum(1 for g in a[4].split(",") if int(g) in curated)
-    n_groups = int(a[2])
+    group_ids = [int(g) for g in a[4].split(",")]
+    n_curated = sum(1 for g in group_ids if g in curated)
+    n_groups = len(group_ids) - (1 if web in group_ids and len(group_ids) > 1 else 0)
     docs = int(a[7])
-    clean = level not in (S_SUSPECT, S_MISSPELLING, S_JOINED)
+    clean = level not in UNCLEAN_LEVELS
     if m[4] == "1" or m[3] == "root-known":
         return BAND_HIGH, "evidence:known-root"
     if m[3] == "form-of-known-root":
@@ -227,7 +240,7 @@ def evidence_band(rec: Rec, level: str, curated: frozenset) -> Tuple[str, str]:
     return BAND_UNVERIFIED, "no-positive-evidence-yet"
 
 
-def validity(rec: Rec, model: Model, level: str, curated: frozenset) -> Tuple[float, str, str, str]:
+def validity(rec: Rec, model: Model, level: str, curated: frozenset, web: int = -1) -> Tuple[float, str, str, str]:
     """(diagnostic score, band, basis, band by evidence alone).
 
     A rule can only take a word out of the vocabulary, never put it in. The last value is what the
@@ -236,7 +249,7 @@ def validity(rec: Rec, model: Model, level: str, curated: frozenset) -> Tuple[fl
     """
     a, m = rec.a, rec.m
     p = model.score(features(rec))
-    band, basis = evidence_band(rec, level, curated)
+    band, basis = evidence_band(rec, level, curated, web)
     flag = vm.spelling_flag(m[2])
     if flag == "MISSPELT":
         return p, BAND_NOT_VOCABULARY, "rule:paradigm-spelling", band
@@ -246,7 +259,14 @@ def validity(rec: Rec, model: Model, level: str, curated: frozenset) -> Tuple[fl
         return p, BAND_OTHER_LANGUAGE, "rule:other-language:" + rec.cat[4], band
     if int(a[9]) + int(a[10]) + int(a[11]) + int(a[12]) + int(a[13]) == 0:
         return p, BAND_UNVERIFIED, "rule:fragment-source-only", band
+    if ocr_only(a) and basis not in ("evidence:known-root", "evidence:regular-form"):
+        # Only scanned text shows it: nothing vouches for the spelling. Kept, never called invalid.
+        return p, BAND_UNVERIFIED, "rule:ocr-text-only", band
     return p, band, basis, band
+
+
+def ocr_only(a: Sequence[str]) -> bool:
+    return int(a[25]) > 0 and int(a[26]) == 0
 
 
 # ---------------------------------------------------------------------------------------------
@@ -254,11 +274,13 @@ def validity(rec: Rec, model: Model, level: str, curated: frozenset) -> Tuple[fl
 # ---------------------------------------------------------------------------------------------
 
 S_PREFERRED = "rule-preferred"       # a rule names this spelling as the preferred one of its cluster
-S_SUPPORTED = "supported"            # open list, standard form of a listed root, or a list compiled by people
+S_SUPPORTED = "supported"            # a standard form of a known root, or a list holds it and no wider spelling competes
 S_BOTH = "accepted-both"             # the skill accepts both spellings
 S_SECONDARY = "secondary-variant"    # accepted, but a rule prefers the other spelling
 S_UNCHALLENGED = "unchallenged"      # nothing speaks against it and nothing but counts speaks for it
 S_UNDECIDED = "undecided"            # a variant cluster without a rule and without a clear majority
+S_WEAKER = "weaker-variant"          # no rule decides; another spelling of its cluster is far more widely used
+S_OCR = "ocr-only"                   # only scanned text shows it: no evidence for the spelling
 S_SUSPECT = "suspect"                # one edit or one variation away from a supported, far more frequent word
 S_MISSPELLING = "misspelling"        # a rule decides against it
 S_JOINED = "joined"                  # the engine reads it as two words written as one
@@ -267,8 +289,40 @@ S_JOINED = "joined"                  # the engine reads it as two words written 
 CORRECT_LEVELS = (S_PREFERRED, S_SUPPORTED, S_BOTH, S_SECONDARY, S_UNCHALLENGED, S_UNDECIDED)
 # What it may offer on its own (prediction, correction target).
 FIRM_LEVELS = (S_PREFERRED, S_SUPPORTED, S_BOTH, S_UNCHALLENGED)
+# Levels that block the evidence routes which need a spelling nobody doubts.
+UNCLEAN_LEVELS = (S_SUSPECT, S_MISSPELLING, S_JOINED, S_WEAKER, S_OCR)
+# A stem at one of these levels passes its level on to its regular forms.
+WEAK_STEM_LEVELS = (S_WEAKER, S_MISSPELLING, S_SUSPECT)
 
 SUSPECT_RATIO = 20      # the ratio of tools/dict-pipeline/vocabulary_admission.NEIGHBOUR_RATIO
+WEAKER_RATIO = SUSPECT_RATIO    # documents of the widest spelling against documents of this one
+WEAKER_MIN_TEXT_ORIGINS = 3     # independent text origins the widest spelling must have
+LISTS_THAT_KEEP_A_SPELLING = 2  # independent lists compiled by people: the spelling is a word of its own
+
+
+def distribution_verdict(a: Sequence[str], v: Sequence[str]) -> Optional[Tuple[str, str, str]]:
+    """What the spread of the spellings of a cluster says about a member no rule decided.
+
+    The widest spelling is never declared correct by this. A member that the widest spelling
+    outnumbers ``WEAKER_RATIO`` to one in documents, over at least ``WEAKER_MIN_TEXT_ORIGINS``
+    independent text origins, becomes a weaker variant with an alias to it, unless two independent
+    lists compiled by people hold the member: then it may be a word of its own (दीन beside दिन)
+    and stays undecided for a reader. Anything closer than the ratio is undecided. List membership
+    protects no spelling here: a list entry is evidence that the word exists, not of how it is spelled.
+    """
+    word = a[0]
+    own = int(a[7]) or int(a[5])
+    anchor, a_tg, a_docs, r_docs = v[6], int(v[11]), int(v[12]), int(v[14])
+    if anchor != word:
+        if a_tg >= WEAKER_MIN_TEXT_ORIGINS and a_docs >= WEAKER_RATIO * max(1, own):
+            text = f"{anchor}: {a_docs} documents in {a_tg} text origins against {own} ({v[3]})"
+            if int(a[11]) >= LISTS_THAT_KEEP_A_SPELLING:
+                return S_UNDECIDED, "far less used than " + text + "; " + a[11] + " lists hold this spelling", "-"
+            return S_WEAKER, "far less used than " + text, anchor
+        return S_UNDECIDED, f"cluster of {anchor} ({v[3]})", "-"
+    if own < WEAKER_RATIO * max(1, r_docs):
+        return S_UNDECIDED, f"widest of its cluster, the next spelling has {r_docs} documents against {own}", "-"
+    return None
 
 
 def spelling(rec: Rec) -> Tuple[str, str, str]:
@@ -293,21 +347,28 @@ def spelling(rec: Rec) -> Tuple[str, str, str]:
     broken = rule_violations(rec.ru)
     if broken:
         return S_MISSPELLING, "rule " + "+".join(broken), "-"
+    if repairs.has_plain_rya(word) and word.endswith("नु"):
+        # the dictionary build's rule verb-form-ra-halanta-ya: a verb is written with the eyelash र
+        return S_MISSPELLING, "rule eyelash: an infinitive written with र्य (orthography_repairs: verb-form-ra-halanta-ya)", \
+            repairs.with_eyelash(word)
     if repairs.has_wrong_conjunct_order(word) and not supported:
         return S_SUSPECT, "conjunct-order", repairs.with_conjunct_order_fixed(word)
+    if ocr_only(a) and m[3] not in ("root-known", "form-of-known-root") and m[4] != "1":
+        if rec.ocr is not None:
+            table = ", an edit of the confusion table" if rec.ocr[5] == "1" else ""
+            return S_SUSPECT, f"scanned text only; twin {rec.ocr[1]} ({rec.ocr[2]} against {rec.ocr[3]}; {rec.ocr[4]}{table})", "-"
+        return S_OCR, "scanned text only", "-"
+    leads = False
+    if v is not None:   # a member of a variant cluster that no rule decided
+        verdict = distribution_verdict(a, v)
+        if verdict is not None and (verdict[0] == S_WEAKER or v[6] != word or not supported):
+            # the widest spelling of a cluster keeps the support a list or the engine gives it
+            return verdict
+        leads = v[6] == word
     if supported:
-        return S_SUPPORTED, _support_text(m, a), "-"
+        return S_SUPPORTED, _support_text(m, a) + ("+widest-of-its-cluster" if leads else ""), "-"
     if nb is not None:
         return S_SUSPECT, f"twin {nb[1]} ({nb[2]} against {nb[3]}; {nb[4]})", "-"
-    if v is not None:   # undecided member of a variant cluster
-        count = int(a[5])
-        anchor, anchor_count, anchor_ok, runner_up = v[6], int(v[8]), v[9] == "1", int(v[10])
-        if anchor != word:
-            if anchor_ok and anchor_count >= SUSPECT_RATIO * max(1, count):
-                return S_SUSPECT, f"variant of {anchor} ({anchor_count} against {count}; {v[3]})", "-"
-            return S_UNDECIDED, f"cluster of {anchor} ({v[3]})", "-"
-        if anchor_count < SUSPECT_RATIO * max(1, runner_up):
-            return S_UNDECIDED, f"cluster of {anchor}, runner-up count {runner_up}", "-"
     return S_UNCHALLENGED, "-", "-"
 
 
@@ -408,6 +469,8 @@ COLUMNS = (
     "freq_confidence", "freq_rse", "w_all", "w_cleared", "everyday",
     "n_sources", "n_groups", "sources", "groups", "count_all", "count_cleared", "docs", "text_groups",
     "registers_all",
+    "detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared",
+    "n_ocr_sources", "n_groups_without_ocr",
     "distribution", "sole_source",
     "kind", "stem", "rule", "morph_status", "listed", "stem_groups", "n_forms", "generated_rule",
     "category", "marks", "name_kinds", "language",
@@ -419,6 +482,33 @@ COLUMNS = (
 COL = {name: i for i, name in enumerate(COLUMNS)}
 
 
+def wants_stem(m: Sequence[str], word: str, band: str, basis: str, level: str) -> bool:
+    """Whether the stem of this form has to be looked up: a form of a stem outside the list that has no
+    evidence of its own, or a regular form whose spelling stands or falls with its listed stem."""
+    if m[1] in ("-", word):
+        return False
+    if m[3] == "form-of-unknown-root":
+        return band in VALIDATED_BANDS or (band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet")
+    return m[3] == "form-of-known-root" and level in (S_SUPPORTED, S_UNCHALLENGED)
+
+
+def with_stem(m: Sequence[str], vrow: Sequence[str], sb: Optional[Sequence[str]]) -> Tuple[str, str, str, str]:
+    """(band, basis, level, spelling evidence) of a word once the band and level of its stem are known."""
+    band, basis, level, evidence = vrow[2], vrow[3], vrow[4], vrow[5]
+    if sb is None:
+        return band, basis, level, evidence
+    if m[3] == "form-of-known-root":
+        if level in (S_SUPPORTED, S_UNCHALLENGED) and sb[2] in WEAK_STEM_LEVELS:
+            # the stem carries the spelling of its regular forms
+            return band, basis, sb[2], f"its stem {m[1]} is {sb[2]}"
+        return band, basis, level, evidence
+    if sb[1] in VALIDATED_BANDS and band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet" \
+            and level not in UNCLEAN_LEVELS and level != S_UNDECIDED:
+        # a regular form of a validated stem: the rare form of a known word is legitimate
+        return BAND_VALID, "evidence:form-of-validated-stem", level, evidence
+    return band, basis, level, evidence
+
+
 def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     model_path = Path(model) if model else run.work / "validity-model.json"
     mdl = load_model(model_path)
@@ -426,23 +516,34 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     source_ids = {s.index: s.id for s in sources}
 
     curated = curated_groups(run)
+    web = web_group_index(run)
 
     # Pass 1: spelling and validity of every word; (stem, word) for forms of stems outside the list
     # that have no evidence of their own yet.
     stem_sink = vc.SortSink(run.tmp, memory="300M")
     mistakes: Dict[str, int] = {}
+    cluster_decided: Dict[str, int] = {}
+    web_route = {"outside_the_context_sample": 0, "in_the_sample_but_not_in_enough_nepali_sentences": 0}
     with vc.Writer(run.work / "validity.tsv") as out, vc.Writer(run.work / "bands.tsv") as bands:
         for rec in joined(run):
             level, evidence, target = spelling(rec)
-            p, band, basis, by_evidence = validity(rec, mdl, level, curated)
+            if rec.v is not None and level in (S_WEAKER, S_UNDECIDED) \
+                    and vv.is_supported(rec.m[3], rec.m[2], rec.m[4] == "1", int(rec.a[11])):
+                cluster_decided[level] = cluster_decided.get(level, 0) + 1
+            p, band, basis, by_evidence = validity(rec, mdl, level, curated, web)
             out.row((rec.a[0], f"{p:.3f}", band, basis, level, evidence, target))
+            if band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet" and level not in UNCLEAN_LEVELS \
+                    and level != S_UNDECIDED and int(rec.a[7]) >= WEB_MIN_DOCS \
+                    and not any(int(g) in curated for g in rec.a[4].split(",")):
+                # everything the broad-web route asks for but the sentence context
+                web_route["outside_the_context_sample" if rec.ctx is None
+                          else "in_the_sample_but_not_in_enough_nepali_sentences"] += 1
             if band == BAND_NOT_VOCABULARY:
                 key = basis + " / evidence alone would say " + by_evidence
                 mistakes[key] = mistakes.get(key, 0) + 1
-            if band in VALIDATED_BANDS:
-                bands.row((rec.a[0], band))
-            if rec.m[3] == "form-of-unknown-root" and rec.m[1] not in ("-", rec.a[0]) \
-                    and (band in VALIDATED_BANDS or (band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet")):
+            if band in VALIDATED_BANDS or level in WEAK_STEM_LEVELS:
+                bands.row((rec.a[0], band if band in VALIDATED_BANDS else "-", level))
+            if wants_stem(rec.m, rec.a[0], band, basis, level):
                 stem_sink.row((rec.m[1], rec.a[0]))
 
     # Pass 2: the band of each such stem.
@@ -452,7 +553,7 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
         hit = side.get(stem)
         if hit is not None:
             for _, word in bucket:
-                back.row((word, hit[1]))
+                back.row((word, hit[1], hit[2]))
     with vc.Writer(run.work / "stem-bands.tsv") as out:
         for r in back.sorted_rows():
             out.row(r)
@@ -480,12 +581,8 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             f = next(freq)
             if vrow[0] != word or f[0] != word:
                 raise RuntimeError("validity.tsv or freq.tsv is not aligned with attest.tsv; run the stages again")
-            band, basis, level = vrow[2], vrow[3], vrow[4]
             sb = stem_bands.get(word)
-            if sb is not None and band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet" \
-                    and level not in (S_SUSPECT, S_MISSPELLING, S_JOINED, S_UNDECIDED):
-                # a regular form of a validated stem: the rare form of a known word is legitimate
-                band, basis = BAND_VALID, "evidence:form-of-validated-stem"
+            band, basis, level, level_evidence = with_stem(m, vrow, sb)
             validated = band in VALIDATED_BANDS
             kind = kind_of(m, sb[1] if sb else "") if validated else "-"
             dist = distribution(a)
@@ -500,17 +597,18 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             out.row((
                 word,
                 vrow[1], band, basis,
-                level, vrow[5], vrow[6],
+                level, level_evidence, vrow[6],
                 f[4], f[5], f[1], f[2], f[3],
                 a[1], a[2], a[3], a[4], a[5], a[6], a[7], int(a[9]) + int(a[10]),
                 a[19],
+                a[21], a[22], a[23], a[24], a[25], a[26],
                 dist, source_ids[int(src[0])] if len(src) == 1 else "-",
                 kind, m[1], m[2], m[3], m[4], m[5], m[8], m[7],
                 cat[1] if cat else "-", cat[2] if cat else "-", cat[3] if cat else "-", cat[4] if cat else "-",
                 ctx[1] if ctx else 0, ctx[6] if ctx else 0, ctx[2] if ctx else 0, ctx[3] if ctx else 0,
                 ctx[4] if ctx else 0, ctx[5] if ctx else 0,
                 rec.ru[1] if rec.ru else "-", v[1] if v else "-", v[3] if v else "-", v[6] if v else "-",
-                nb[1] if nb else "-",
+                nb[1] if nb else (rec.ocr[1] if rec.ocr else "-"),
                 tier_text, flags, tier_rule,
                 lab[1] if lab else "-", lab[2] if lab else "-",
             ))
@@ -544,6 +642,11 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
         "words_by_tier": dict(sorted(by_tier.items())),
         "words_by_band_and_spelling": dict(sorted(cross.items())),
         "suspect_ratio": SUSPECT_RATIO,
+        "uncurated_words_with_enough_documents_stopped_at_the_context_check": web_route,
+        "list_words_whose_spelling_the_cluster_decided": dict(sorted(cluster_decided.items())),
+        "weaker_variant": {"ratio_in_documents": WEAKER_RATIO, "min_text_origins_of_the_widest": WEAKER_MIN_TEXT_ORIGINS,
+                           "lists_that_keep_a_spelling": LISTS_THAT_KEEP_A_SPELLING},
+        "detail_registers": list(vc.DETAIL_REGISTERS), "formula_registers": list(vc.REGISTERS),
         "correct_levels": list(CORRECT_LEVELS), "firm_levels": list(FIRM_LEVELS),
     }
     run.write_stats("properties", stats)

@@ -28,23 +28,33 @@ PER_STRATUM = 50
 FREQUENCY_CLASSES = ((9, "count 1 to 9"), (10 ** 12, "count 10 and more"))
 # Bands that are sampled. Words a rule excludes (known mistakes, other-language marks) are not:
 # a reviewer's time goes to the bands a dictionary would be built from and to the two doubtful ones.
-BANDS = ("high-confidence", "valid", "suspected-spelling", "unverified")
+# Three bands measure a mechanism instead of a list: the far weaker spelling of a cluster, and the two
+# kinds of word that only scanned text shows (with and without a far more frequent twin).
+BANDS = ("high-confidence", "valid", "suspected-spelling", "unverified", "weaker-variant", "scanned-only",
+         "scanned-confusion")
 SAMPLE_COLUMNS = ("stratum", "word", "count_all", "n_groups", "validity", "validity_band", "spelling", "candidate",
                   "morph_status", "stem", "category")
 
 
 def band_of(row: Sequence[str]) -> str:
     band, level = row[C["validity_band"]], row[C["spelling"]]
+    if band == vp.BAND_OTHER_LANGUAGE:
+        return "other-language"
+    if band == vp.BAND_NOT_VOCABULARY:
+        return "not-vocabulary"
+    if level == vp.S_WEAKER:
+        return "weaker-variant"
+    if row[C["n_ocr_sources"]] != "0" and row[C["n_groups_without_ocr"]] == "0":
+        if level == vp.S_OCR:
+            return "scanned-only"
+        if level == vp.S_SUSPECT:
+            return "scanned-confusion"
     if band in vp.VALIDATED_BANDS:
         if level in (vp.S_SUSPECT, vp.S_UNDECIDED):
             return "suspected-spelling"
         if level not in vp.CORRECT_LEVELS:
             return "not-vocabulary"
         return "high-confidence" if band == vp.BAND_HIGH else "valid"
-    if band == vp.BAND_OTHER_LANGUAGE:
-        return "other-language"
-    if band == vp.BAND_NOT_VOCABULARY:
-        return "not-vocabulary"
     return "unverified"
 
 

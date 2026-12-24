@@ -29,6 +29,7 @@ RESTRICTED_LICENCE = re.compile(r"non-?commercial|\bNC\b|research use|research o
 COLUMNS = (
     "index", "id", "status", "class", "kind", "register", "evidence", "language", "names_kind", "bulk_distribution",
     "bulk_reason", "origin_group", "group_index", "tokens", "types_declared", "types_sha256", "licence",
+    "register_detail", "ocr",
 )
 
 
@@ -50,6 +51,8 @@ class Source(NamedTuple):
     types_declared: int
     sha256: str
     licence: str
+    detail: str = "mixed"   # register of the evidence columns (vc.DETAIL_REGISTERS)
+    ocr: bool = False       # text read from page images by a program
 
     @property
     def used(self) -> bool:
@@ -69,8 +72,10 @@ def load_policy(path: Path = POLICY_FILE) -> Dict[str, object]:
 
 
 def default_evidence(kind: str) -> str:
-    if kind in TEXT_KINDS:
-        return "text"
+    if kind in TEXT_KINDS or any(k in kind for k in ("transcript", "subtitle", "book", "phrasebook")):
+        return "text"   # the collectors also write "speech transcripts", "books-ocr" and the like
+    if kind == "software-strings":
+        return "strings"
     if kind == "names":
         return "names"
     if kind == "terminology":
@@ -140,6 +145,9 @@ def build(sources_dir: Path, policy: Optional[Dict[str, object]] = None, with_ch
     evidence = policy.get("evidence", {})
     names_kind = policy.get("names_kind", {})
     assert isinstance(languages, dict) and isinstance(evidence, dict) and isinstance(names_kind, dict)
+    detail_of = policy.get("register_detail", {})
+    ocr_sources = policy.get("ocr_sources", [])
+    assert isinstance(detail_of, dict) and isinstance(ocr_sources, list)
     raw: List[Tuple[Dict[str, object], Path]] = []
     for folder in sorted(p for p in sources_dir.iterdir() if p.is_dir()):
         meta_path = folder / "SOURCE.json"
@@ -171,6 +179,10 @@ def build(sources_dir: Path, policy: Optional[Dict[str, object]] = None, with_ch
             "sha256": vc.sha256_file(types) if (status == "used" and with_checksums) else "",
             "licence": str(meta.get("licence", "")).replace("\t", " ").replace("\n", " "),
         })
+        declared = str(rows[-1]["register"])
+        detail = str(detail_of.get(sid, declared))
+        rows[-1]["detail"] = detail if detail in vc.DETAIL_REGISTERS else declared
+        rows[-1]["ocr"] = sid in ocr_sources or meta.get("ocr") is True
 
     used_ids = sorted(r["id"] for r in rows if r["status"] == "used")
     group_ids = sorted({str(r["group"]) for r in rows if r["status"] == "used"})
@@ -182,8 +194,31 @@ def build(sources_dir: Path, policy: Optional[Dict[str, object]] = None, with_ch
             str(r["register"]), str(r["evidence"]), str(r["language"]), str(r["names_kind"]), str(r["bulk"]),
             str(r["bulk_reason"]), str(r["group"]), group_ids.index(str(r["group"])) if used else -1,
             int(r["tokens"]), int(r["types_declared"]), str(r["sha256"]), str(r["licence"]),  # type: ignore[arg-type]
+            str(r["detail"]), bool(r["ocr"]),
         ))
     return out
+
+
+def extended(base: List[Source], now: List[Source], source_id: str) -> List[Source]:
+    """``base`` with one more used source appended. The indices of ``base`` stay as they are, so the
+    tables of the finished run remain readable; a from-scratch registry would renumber them.
+
+    ``now`` is the registry built from the source folders as they are. A used source of the base run
+    whose list changed or disappeared since makes the base tables wrong for it: that is an error, and
+    the answer is a full run."""
+    if any(s.id == source_id and s.used for s in base):
+        raise ValueError(f"{source_id} is already a used source of the base run")
+    fresh = next((s for s in now if s.id == source_id), None)
+    if fresh is None or not fresh.used:
+        raise ValueError(f"{source_id} is not a usable source folder: {fresh.status if fresh else 'missing'}")
+    current = {s.id: s for s in now}
+    for s in base:
+        if s.used and (s.id not in current or (s.sha256 and current[s.id].sha256 != s.sha256)):
+            raise ValueError(f"{s.id} changed or disappeared since the base run; make a full run instead")
+    groups = {s.group: s.group_index for s in base if s.used}
+    index = max((s.index for s in base), default=-1) + 1
+    group_index = groups.get(fresh.group, max(groups.values(), default=-1) + 1)
+    return [s for s in base if s.id != source_id] + [fresh._replace(index=index, group_index=group_index)]
 
 
 def group_reasons(sources: List[Source], sources_dir: Path, policy: Optional[Dict[str, object]] = None) -> Dict[str, Dict[str, object]]:
@@ -208,7 +243,8 @@ def write(run: vc.Run, sources: List[Source]) -> None:
             w.row(COLUMNS)
             for s in sources:
                 w.row((s.index, s.id, s.status, s.cls, s.kind, s.register, s.evidence, s.language, s.names_kind,
-                       s.bulk, s.bulk_reason, s.group, s.group_index, s.tokens, s.types_declared, s.sha256, s.licence))
+                       s.bulk, s.bulk_reason, s.group, s.group_index, s.tokens, s.types_declared, s.sha256, s.licence,
+                       s.detail, 1 if s.ocr else 0))
     vc.write_json(run.out / "origin-groups.json", group_reasons(sources, run.sources))
 
 
@@ -216,7 +252,8 @@ def read(path: Path) -> List[Source]:
     out: List[Source] = []
     for r in vc.rows(path, skip_header=True):
         out.append(Source(int(r[0]), r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], int(r[12]),
-                          int(r[13]), int(r[14]), r[15], r[16] if len(r) > 16 else ""))
+                          int(r[13]), int(r[14]), r[15], r[16] if len(r) > 16 else "",
+                          r[17] if len(r) > 17 else r[5], len(r) > 18 and r[18] == "1"))
     return out
 
 
@@ -227,6 +264,14 @@ def used(sources: List[Source]) -> List[Source]:
 
 def run_stage(run: vc.Run) -> Dict[str, object]:
     sources = build(run.sources)
+    base = vc.base_of(run)
+    left_out: List[str] = []
+    if base is not None:
+        # one source added to a finished run: the base registry, with its indices, and the new source
+        base_sources = read(vc.Run(run.root, base["base"]).work / "registry.tsv")
+        known = {s.id for s in base_sources}
+        left_out = sorted(s.id for s in sources if s.used and s.id not in known and s.id != base["add_source"])
+        sources = extended(base_sources, sources, base["add_source"])
     write(run, sources)
     by_status: Dict[str, int] = {}
     for s in sources:
@@ -241,6 +286,10 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         "inputs": {s.id: s.sha256 for s in used(sources)},
         "skipped": {s.id: s.status for s in sources if not s.used},
     }
+    if base is not None:
+        stats["added_to_run"] = base["base"]
+        stats["added_source"] = base["add_source"]
+        stats["usable_folders_left_out_because_this_run_adds_one_source_only"] = left_out
     run.write_stats("registry", stats)
     return stats
 
