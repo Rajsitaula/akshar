@@ -6,12 +6,17 @@ import hashlib
 import io
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
-import check_private_corpus as guard
+# CI runs this file from the repository root (`python3 -m unittest scripts/ci/test_...py`), where the
+# guard module is not on the import path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import check_private_corpus as guard  # noqa: E402
 
 NO_PRINTS = guard.Fingerprints(set(), set())
 NO_IDS = guard.Identifiers([], None)
