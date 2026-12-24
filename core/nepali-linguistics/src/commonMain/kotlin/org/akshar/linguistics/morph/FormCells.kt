@@ -124,12 +124,7 @@ internal object FormCells {
 
     fun ofIrregular(infinitive: String): List<FormCell>? = byIrregular[infinitive]
 
-    private fun category(f: VerbFeatures): String = buildString {
-        append(f.tense.name)
-        if (f.person != Person.UNKNOWN) append('.').append(f.person.name)
-        if (f.isNegative) append(".NEGATIVE")
-        if (f.isFeminine) append(".FEMININE")
-    }
+    private fun category(f: VerbFeatures): String = RuleLabels.category(f)
 
     /**
      * The joints of `पर्‍यो`: after `र` the past in `यो` takes the eyelash, after any other
@@ -277,8 +272,9 @@ internal object FormCells {
         if (vector == "दि" && text.length <= 2) return // गरि देऊ, not गरिदे
         // The continuous perfect is an everyday form (गरिरहेको छ); the rest of the paradigm is not.
         val everyday = vector == "रह" && e.features.tense == VerbTense.PERFECT_PARTICIPLE
-        val morphs = listOf(
-            Morph(participle, MorphTag.VERB_ENDING), Morph(vector, MorphTag.VECTOR_VERB),
+        val stem = if (participle.isEmpty()) emptyList() else listOf(Morph(participle, MorphTag.VERB_ENDING))
+        val morphs = stem + listOf(
+            Morph(vector, MorphTag.VECTOR_VERB),
             Morph(if (vector == "दि") text else text.substring(vector.length), MorphTag.VERB_ENDING),
         )
         val cat = "VERB.COMPOUND_" + VECTOR_NAMES.getValue(vector) + "." + category(e.features)
@@ -290,8 +286,7 @@ internal object FormCells {
         b.add(participle + text, morphs, cat, if (everyday) 1 else 2, vector = vector, unsure = unsure)
     }
 
-    private val VECTOR_NAMES =
-        mapOf("रह" to "CONTINUOUS", "सक" to "COMPLETIVE", "हाल" to "SUDDEN", "दि" to "BENEFACTIVE")
+    private val VECTOR_NAMES = RuleLabels.VECTORS
 
     /**
      * `गरिन्छ`, `गरियो`, `गरिएको`. Whether a verb is transitive is not known, so only the forms that

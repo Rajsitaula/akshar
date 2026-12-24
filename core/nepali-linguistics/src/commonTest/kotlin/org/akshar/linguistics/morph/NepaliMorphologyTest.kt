@@ -52,6 +52,13 @@ class NepaliMorphologyTest {
     // ---- Verbs: one test per stem class ----------------------------------------------------------
 
     @Test
+    fun aListedPluralIsNoRoot() {
+        val lexicon = NepaliCoreLexicon.fromText("अनुभव 600\nअनुभवहरू 500\nअनुभवहरूको 400")
+        assertEquals("अनुभव", NepaliMorphology.analyze("अनुभवहरूको", lexicon)?.root)
+        assertEquals("अनुभव", NepaliMorphology.analyze("अनुभवहरू", lexicon)?.root)
+    }
+
+    @Test
     fun consonantStems() {
         accepts(
             "गर्नु", "गर्छु", "गर्छौँ", "गर्छ", "गर्दछ", "गर्दैन", "गर्दिनँ", "गर्थ्यो",

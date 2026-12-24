@@ -60,6 +60,7 @@ object MorphologyEvalCli {
         if ("speed" in modes) speed(all, lexicon, recognisers)
         if ("generate" in modes) generate(all, lexicon, out)
         if ("redundant" in modes) redundant(lexicon, out)
+        if ("guess" in modes) guess(lexicon, out)
         if ("explain" in modes) explain(File(opts.getValue("words")), lexicon)
     }
 
@@ -174,6 +175,7 @@ object MorphologyEvalCli {
         val totals = LinkedHashMap<String, Int>()
         var totalWords = 0
         val dump = StringBuilder("edit\tbase\tnon_word\taccepted_by\n")
+        val list = StringBuilder()
         for (edit in Edit.entries) {
             val made = LinkedHashMap<String, String>()
             var tries = 0
@@ -187,6 +189,7 @@ object MorphologyEvalCli {
             val hits = recognisers.mapValues { (_, accepts) -> made.keys.filterTo(HashSet()) { accepts(it) } }
             for ((name, set) in hits) totals[name] = (totals[name] ?: 0) + set.size
             totalWords += made.size
+            for (w in made.keys) list.append(w).append('\n')
             println("$edit\t${made.size}\t" + hits.values.joinToString("\t") { pct(it.size, made.size) })
             for ((w, base) in made) {
                 val by = hits.filterValues { w in it }.keys
@@ -197,6 +200,7 @@ object MorphologyEvalCli {
         }
         println("ALL\t$totalWords\t" + totals.values.joinToString("\t") { pct(it, totalWords) })
         File(out, "false_accepts.tsv").writeText(dump.toString())
+        File(out, "non_words.txt").writeText(list.toString())
     }
 
     // ---- Speed -----------------------------------------------------------------------------------
@@ -308,6 +312,60 @@ object MorphologyEvalCli {
         println("rule\tranked\textended")
         for ((rule, n) in rules.entries.sortedByDescending { it.value.sum() }) println("$rule\t${n[0]}\t${n[1]}")
         File(out, "redundant_entries.tsv").writeText(list.toString())
+    }
+
+    // ---- Roots that are not listed ---------------------------------------------------------------
+
+    /**
+     * Takes half of the roots out of the lexicon with all their forms and asks
+     * [NepaliMorphology.guessRoot] about them. Right is the root they were listed under; for a word
+     * that is no form of another, any answer is wrong. The suffixes to trust were chosen on fold A.
+     */
+    private fun guess(lexicon: NepaliCoreLexicon, out: File) {
+        val rootOf = lexicon.topEntries(lexicon.size).associate { e ->
+            val a = NepaliMorphology.analyze(e.word, lexicon, upTo = Spelling.VARIANT)
+            e to if (a == null || a.isDerived) e.word else a.root
+        }
+        println("fold\ttelling_only\twords\tinflected\tguessed\tright\tprecision\trecall")
+        val file = StringBuilder("fold\tkind\tchain\tguessed\tright\texamples_of_wrong\n")
+        for (fold in listOf("A", "B")) {
+            val hidden = rootOf.filter { isDev(it.value) == (fold == "A") }
+            val rest = NepaliCoreLexicon.fromText(
+                rootOf.keys.filter { it !in hidden }.joinToString("\n") { "${it.word} ${it.frequency}" },
+            )
+            val words = hidden.entries.map { it.key.word to it.value }
+                .filter { NepaliMorphology.analyze(it.first, rest) == null }
+            val inflected = words.count { it.first != it.second }
+            for (all in listOf(true, false)) {
+                val chains = java.util.TreeMap<String, Pair<IntArray, ArrayList<String>>>()
+                var guessed = 0
+                var right = 0
+                for ((word, root) in words) {
+                    val a = NepaliMorphology.guessRoot(word, rest, all) ?: continue
+                    val kind = if (a.rootClass.name.startsWith("VERB")) "VERB" else "NOUN"
+                    val last = if (kind == "VERB") a.morphs.takeLast(1) else a.morphs
+                    val row = chains.getOrPut(kind + "\t" + last.joinToString("+") { it.surface }) {
+                        IntArray(2) to ArrayList()
+                    }
+                    guessed++
+                    row.first[0]++
+                    if (a.root == root) {
+                        right++
+                        row.first[1]++
+                    } else if (row.second.size < 6) {
+                        row.second += "$word>${a.root}"
+                    }
+                }
+                println(
+                    "$fold\t${!all}\t${words.size}\t$inflected\t$guessed\t$right\t${pct(right, guessed)}\t" +
+                        pct(right, inflected),
+                )
+                if (all) for ((k, v) in chains) {
+                    file.append("$fold\t$k\t${v.first[0]}\t${v.first[1]}\t${v.second.joinToString(" ")}\n")
+                }
+            }
+        }
+        File(out, "guess.tsv").writeText(file.toString())
     }
 
     /** Prints the reading of each word of a file, for tests by hand. */

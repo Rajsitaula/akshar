@@ -163,6 +163,10 @@ object NepaliFormGenerator {
         }
         irregularEnd(lemma)?.let { infinitive ->
             val before = lemma.substring(0, lemma.length - infinitive.length)
+            if (before.isNotEmpty() && infinitive != "जानु") {
+                emit(lemma.dropLast(2), sharedWithCompound(infinitive), options, sink)
+                return null
+            }
             // A compound verb (गरिदिनु) has no second auxiliary and no prefix before it.
             val own = vectorOf(infinitive)
             val cells = FormCells.ofIrregular(infinitive)!!
@@ -181,6 +185,18 @@ object NepaliFormGenerator {
         emit(stem, if (vector == null) cells else cells.filter { it.vector != vector }, options, sink)
         causative(stem, cls, options, sink)
         return null
+    }
+
+    /**
+     * `ओइलिनु` is a stem in `इ` (`ओइलिएला`), `गरिलिनु` a compound with `लिनु` (`गरिलेला`), and the infinitive
+     * does not show which. These are the forms both have.
+     */
+    private fun sharedWithCompound(infinitive: String): List<FormCell> {
+        val stem = infinitive.dropLast(2)
+        val compound = FormCells.ofIrregular(infinitive)!!.filter { it.vector == null }
+            .mapTo(HashSet()) { it.prefix to it.tail }
+        return FormCells.ofClass(StemClass.I_STEM)
+            .filter { it.vector == null && (it.prefix to stem + it.tail) in compound }
     }
 
     private fun vectorOf(lemma: String): String? = when (lemma) {

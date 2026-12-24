@@ -23,8 +23,8 @@ import org.akshar.linguistics.NepaliCoreLexicon
  * the unranked list (`घास`, `बाउ`, but also `डिटी`), which a damaged common word often lands on:
  * right for "leave this word alone", wrong for "this word deserves a bonus".
  */
-internal class RootLexicon(private val lexicon: NepaliCoreLexicon, val weakRoots: Boolean) {
-    operator fun contains(word: String): Boolean = word in lexicon
+internal open class RootLexicon(private val lexicon: NepaliCoreLexicon, val weakRoots: Boolean) {
+    open operator fun contains(word: String): Boolean = word in lexicon
 
-    fun entry(word: String): NepaliCoreLexicon.Entry? = lexicon.entry(word)
+    open fun entry(word: String): NepaliCoreLexicon.Entry? = lexicon.entry(word)
 }

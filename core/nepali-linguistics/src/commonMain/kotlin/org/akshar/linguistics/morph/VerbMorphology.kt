@@ -222,7 +222,8 @@ internal object VerbMorphology {
                     return Stem("लैजानु", RootClass.VERB_IRREGULAR, !entry.isExtendedVocabulary, emptyList())
                 }
                 val main = participle(base, lexicon, depth + 1) ?: return null
-                Stem(main.infinitive, main.rootClass, main.ranked, main.steps + vectorStep(verb.infinitive))
+                val steps = main.steps + participleStep(base, main, MorphTag.VERB_ENDING)
+                Stem(main.infinitive, main.rootClass, main.ranked, steps + vectorStep(verb.infinitive))
             }
             else -> null
         }
@@ -263,10 +264,18 @@ internal object VerbMorphology {
             // पर्नु and लाग्नु join only participles in इ (`आइपर्छ`, `आइलाग्छ`).
             if ((v == "पर" || v == "लाग") && !left.endsWith('इ')) continue
             val main = participle(left, lexicon, depth + 1) ?: continue
-            val steps = if (negated) main.steps + Morph("न", MorphTag.NEGATIVE) else main.steps
+            var steps = main.steps + participleStep(left, main, MorphTag.VERB_ENDING)
+            if (negated) steps = steps + Morph("न", MorphTag.NEGATIVE)
             return Stem(main.infinitive, main.rootClass, main.ranked, steps + Morph(v, MorphTag.VECTOR_VERB))
         }
         return null
+    }
+
+    /** What makes [participle] out of the stem: `ि` in `गरि`, all of `गइ`, nothing in `उम्लि` of `उम्लिनु`. */
+    private fun participleStep(participle: String, verb: Stem, tag: MorphTag): List<Morph> = when {
+        verb.infinitive.length == participle.length + 2 && verb.infinitive.startsWith(participle) -> emptyList()
+        VerbParadigm.IRREGULARS.any { it.participle == participle } -> listOf(Morph(participle, tag))
+        else -> listOf(Morph(participle.substring(participle.length - 1), tag))
     }
 
     /** The `इ` participle before a vector verb: `गरि`, `फर्कि`, `बनाइ`, `खाइ`, `गइ`, `उम्लि`. */
@@ -287,7 +296,7 @@ internal object VerbMorphology {
         val active = activeOf(base, lexicon, depth + 1) ?: return null
         return Stem(
             active.infinitive, active.rootClass, active.ranked,
-            active.steps + Morph(base.substring(base.length - 1), MorphTag.PASSIVE),
+            active.steps + participleStep(base, active, MorphTag.PASSIVE),
         )
     }
 

@@ -72,6 +72,46 @@ class NepaliFormGeneratorTest {
         }
     }
 
+    /** Observed and generated words can be matched by rule only when both sides name the rule alike. */
+    @Test
+    fun analyserAndGeneratorNameTheRuleAlike() {
+        val lemmas = listOf(
+            "गर्नु" to LemmaClass.VERB, "बनाउनु" to LemmaClass.VERB, "फर्कनु" to LemmaClass.VERB_KEEPS_VOWEL,
+            "उम्लिनु" to LemmaClass.VERB, "दिनु" to LemmaClass.VERB, "जानु" to LemmaClass.VERB,
+            "किताब" to LemmaClass.NOUN,
+            "केटो" to LemmaClass.NOUN, "राम्रो" to LemmaClass.ADJECTIVE, "यो" to LemmaClass.PRONOUN,
+            "तीन" to LemmaClass.NUMERAL,
+        )
+        for ((lemma, kind) in lemmas) {
+            val lexicon = lexiconOf(lemma, "राम्रा")
+            val labels = HashMap<String, MutableSet<String>>()
+            NepaliFormGenerator.forms(lemma, kind) { surface, cell ->
+                labels.getOrPut(surface) { HashSet() } += cell.label
+            }
+            val other = labels.entries.mapNotNull { (surface, own) ->
+                val label = NepaliMorphology.analyze(surface, lexicon)?.label ?: return@mapNotNull null
+                if (label in own) null else "$surface $label, not $own"
+            }
+            assertTrue(other.size * 50 <= labels.size, "$lemma: ${other.size} of ${labels.size}: ${other.take(8)}")
+        }
+    }
+
+    @Test
+    fun guessedRootsAreHypothesesOnly() {
+        val lexicon = lexiconOf("घर", "गर्नु")
+        for ((word, root) in listOf(
+            "टिकटकहरूमा" to "टिकटक", "टिकटकको" to "टिकटक", "टिकटकबाट" to "टिकटक", "गुगलेको" to "गुगल्नु",
+            "टिकटकिरहेको" to "टिकटक्नु",
+        )) {
+            assertEquals(root, NepaliMorphology.guessRoot(word, lexicon)?.root, word)
+            assertFalse(NepaliMorphology.isRecognised(word, lexicon), word)
+            assertNull(NepaliMorphology.analyze(word, lexicon), word)
+        }
+        for (word in listOf("टिकटक", "भूमिका", "महिमा", "निर्भर", "इन्टरनेट")) {
+            assertNull(NepaliMorphology.guessRoot(word, lexicon), word)
+        }
+    }
+
     @Test
     fun verbParadigmOfTheReference() {
         // Rows of references/kriya-vakya.md, section 1.
@@ -249,6 +289,17 @@ class NepaliFormGeneratorTest {
     }
 
     // ---- The rest of the generator ---------------------------------------------------------------
+
+    /** The infinitive does not tell ओइलिनु, a stem in इ, from a compound with लिनु. */
+    @Test
+    fun aStemThatLooksLikeACompoundGetsOnlySafeForms() {
+        val wilt = forms("ओइलिनु", LemmaClass.VERB)
+        for (w in listOf("ओइलिन्छ", "ओइलिएको", "ओइलियो", "ओइलिने", "ओइलिनेछ", "नओइलिएको")) assertTrue(w in wilt, w)
+        for (w in listOf("ओइलेला", "ओइले", "ओइलेऊ", "ओइलेओस्")) assertFalse(w in wilt, w)
+        val give = forms("गरिदिनु", LemmaClass.VERB)
+        for (w in listOf("गरिदिन्छ", "गरिदियो", "गरिदिएको", "गरिदिनेछ")) assertTrue(w in give, w)
+        for (w in listOf("गरिदिएला", "गरिदिइने")) assertFalse(w in give, w)
+    }
 
     @Test
     fun compoundVerbsAndPassive() {

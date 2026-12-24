@@ -59,6 +59,7 @@ internal object NominalMorphology {
         val morphs: List<Morph>,
         val confidence: Double,
         val spelling: Spelling = Spelling.STANDARD,
+        val participle: VerbFeatures? = null,
     )
 
     private val GENITIVE = setOf("को", "का", "की", "कै")
@@ -113,6 +114,7 @@ internal object NominalMorphology {
         "को", "का", "की", "कै", "मा", "मै", "ले", "लाई", "बाट", "सँग", "सँगै", "हरू", "हरु", "द्वारा", "भन्दा",
         "मेरो", "मेरा", "मेरी", "मेरै", "तेरो", "तेरा", "तेरी", "हाम्रो", "हाम्रा", "हाम्री", "तिम्रो", "तिम्रा",
         "तिम्री", "मलाई", "तँलाई", "छ", "हो", "छन्", "हुन्", "छैन", "होइन", "थियो", "थिए", "माफ",
+        "ज्यू", "जी",
     )
 
     /**
@@ -184,6 +186,7 @@ internal object NominalMorphology {
         confidence = base.confidence,
         spelling = maxOf(spelling, base.spelling),
         verb = null,
+        participle = base.participle,
     )
 
     /**
@@ -316,6 +319,8 @@ internal object NominalMorphology {
         letters: Int,
         lexicon: RootLexicon,
     ): Base? {
+        // A plural is never a root, also when the list has its case forms (अनुभवहरू, अनुभवहरूको).
+        if (letters > 2 && (word.endsWith("हरू") || word.endsWith("हरु"))) return null
         val ranked = !entry.isExtendedVocabulary
         // The extended list has thousands of rare two-letter headwords; a slip of the finger on a
         // common word lands on them too often.
@@ -327,7 +332,11 @@ internal object NominalMorphology {
         }
         val suspicious = looksInflected(word, lexicon) || verb != null && verb.ranked && isVerbOnly(verb)
         if (suspicious && !isHost(word, lexicon)) return null
-        val cls = if (word.endsWith('ो')) RootClass.NOMINAL_O else RootClass.NOMINAL
+        val cls = when {
+            word in NUMERALS -> RootClass.NUMERAL
+            word.endsWith('ो') -> RootClass.NOMINAL_O
+            else -> RootClass.NOMINAL
+        }
         return Base(word, cls, emptyList(), if (ranked) 0.9 else if (weak) 0.3 else 0.6)
     }
 
@@ -363,7 +372,7 @@ internal object NominalMorphology {
 
     private fun verbBase(v: VerbMorphology.Reading, next: Suffix): Base? {
         if (!hosts(v.host, next)) return null
-        return Base(v.verbInfinitive, v.rootClass, v.morphs, if (v.ranked) 0.9 else 0.6, v.spelling)
+        return Base(v.verbInfinitive, v.rootClass, v.morphs, if (v.ranked) 0.9 else 0.6, v.spelling, v.features)
     }
 
     private val WHEN_SUFFIXES = setOf("को", "का", "सम्म", "देखि", "भन्दा", "मा")

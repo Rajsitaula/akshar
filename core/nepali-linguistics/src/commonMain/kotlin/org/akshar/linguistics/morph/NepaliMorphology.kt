@@ -85,6 +85,15 @@ object NepaliMorphology {
         return analyze(word, lexicon, overlay, upTo) != null
     }
 
+    /**
+     * The root [word] would have if it is a regular form of a root that is not listed, or `null`:
+     * `टिकटक` for `टिकटकहरूमा`. A hypothesis for collecting vocabulary, not a statement that the word or
+     * the root is correct; typing, correction and voice must not call it. Only suffixes that rarely
+     * end a root by chance count, unless [anySuffix] is set.
+     */
+    fun guessRoot(word: String, lexicon: NepaliCoreLexicon, anySuffix: Boolean = false): MorphAnalysis? =
+        if (word.length !in 4..MAX_LENGTH) null else RootGuess.read(word, lexicon, anySuffix)
+
     private fun VerbMorphology.Reading.toAnalysis() = MorphAnalysis(
         root = verbInfinitive,
         rootClass = rootClass,

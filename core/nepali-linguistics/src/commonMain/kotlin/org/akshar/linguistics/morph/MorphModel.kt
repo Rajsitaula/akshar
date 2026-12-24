@@ -107,10 +107,20 @@ class MorphAnalysis(
     val spelling: Spelling,
     /** Set when the word itself is a verb form (not a noun form of a participle). */
     val verb: VerbFeatures?,
+    /** For a noun form of a participle (`गरेकाहरूले`): the facts of the participle under the suffixes. */
+    internal val participle: VerbFeatures? = null,
 ) {
     /** `true` when a compounding or derivational step is part of the word. */
     val isDerived: Boolean
         get() = morphs.any { it.tag == MorphTag.DERIVATION_PREFIX || it.tag == MorphTag.DERIVATION_SUFFIX }
+
+    /**
+     * The rule behind the form, in the notation of [FormCell.label]: `NOUN.PLURAL+CASE:हरू+को`. A form
+     * that several cells share gets one of them. The analyser cannot tell a name from a noun, so
+     * the forms of names have `NOUN` here.
+     */
+    val label: String
+        get() = RuleLabels.category(this) + ":" + morphs.joinToString("+") { it.surface }
 
     /** The chain as text, for logs of tests and evaluation: `गर्नु +VERB_ENDING:्छु`. */
     override fun toString(): String =
