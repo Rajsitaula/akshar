@@ -168,27 +168,53 @@ benchmark machine.
 
 #### Optional word language model
 
-The decoder can weigh its hypotheses with a word n-gram model (`NepaliLanguageModel`, the same
-object that prediction and correction use; the voice code holds no copy of it and never closes
-it). `ShrotaEngine.languageModel` is a supplier that the dictation core asks once per dictation on
-the worker thread. When it returns a model that knows at least
+The decoder can weigh its hypotheses with a word n-gram model (`NepaliLanguageModel`; the voice
+code never closes it). `ShrotaEngine.languageModel` is a supplier that the dictation core asks
+once per dictation on the worker thread. When it returns a model that knows at least
 `ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS` (50,000) words, that dictation is decoded with
 `ShrotaDecoderConfig.LANGUAGE_MODEL`; otherwise the decoder runs as described above.
 
 - Shallow fusion: every time a hypothesis finishes a word, `0.2 * ln P(word | two words before)`
   plus 0.5 is added to its score, on top of the known-word bonus. A word the model has never seen
   is charged the model's unknown-word probability, not forbidden, so the search can still write it.
+- Look-ahead: while a word is still being spelled it is scored with the best word it can still
+  become, so the first pieces of a long word are not pruned for not being a word yet. This needs
+  `ShrotaEngine.lookAhead`, a prefix index of the model's vocabulary (`ShrotaVocabularyBound`);
+  without one the unfinished word is scored as if it ended there.
 - User words: a word on `ShrotaEngine.userWords` gets 0.2 per character.
 - The text of the previous segment is the model's context when a long utterance was cut without a
   pause.
 
-Measured on FLEURS dev on a Raspberry Pi 5 (not a phone) with the `open-sa` pack model (CC BY-SA
-4.0, 94,301 words): 32.96% to 31.31% word error rate, better on both halves of the split, with
-words outside the lexicon right more often than before. The small model of the default build (4,761
-words) makes such words worse and is therefore not used: today the gain needs the pack. Decode
-time rises from 0.19 to 0.34 ms per second of audio. What was tried and not adopted (N-best
-rescoring, look-ahead, stem backoff, confusion-aware respelling, wider beams) and every number are
-in `benchmarks/reports/shrota-decoder-lm.md`. `ShrotaVoiceController` does not pass a model yet.
+Where the model comes from: `ShrotaVoiceController.loadEngine` looks for language model packs in
+the APK's own assets, `ime/lm/ne_NP/<pack>/` with a `PACK.json`, the licence text it names and one
+`.aklm` model file (`ShrotaLanguageModelPacks`; the rules are in
+`docs/linguistics/LANGUAGE_MODEL.md`, section 6.1). **No pack is in the repository or in any
+build today**, so dictation runs without a model exactly as before; whether a pack ships is the
+owner's decision.
+
+- The model file is mapped in place from the APK and not copied, which is why `aklm` is on the
+  `noCompress` list of `app/build.gradle.kts` next to `onnx`. Several packs are mixed with the
+  weights stored in their files.
+- The packs are looked for once per process, on the worker thread that loads the voice engine
+  (`ShrotaLanguageModelHolder`); "no pack" is remembered too. The look-ahead index is heap, so
+  it is built with each voice engine and freed with it (after `IDLE_RELEASE_MS`).
+  `trimMemory` lets go of both.
+- A pack without its licence text, a damaged or compressed model file, a manifest that does not
+  describe the file, or any error while reading means no model for that pack. It never stops a
+  dictation, and nothing is ever downloaded.
+- The supplier only hands out what is already loaded. A dictation keeps the model it started
+  with.
+
+Measured on FLEURS dev on a Raspberry Pi 5 with a desktop JVM (not a phone; nothing here was run
+on Android) with the `open-sa` pack model (CC BY-SA 4.0, 94,301 words, 4.2 MB; its 2.5 MB builds
+score the same): 32.98% to 31.17% word error rate, better on both halves of the split (31.79 to
+30.19, 34.23 to 32.21), with words outside the lexicon right more often than before (67 to 79 of
+452). The small model of the default build (4,761 words) made such words worse and is therefore
+not used: the gain needs the pack. Decode time rises from 0.23 to 0.44 ms per second of audio;
+the look-ahead index takes 4.4 MB of heap while the voice engine is loaded. What was tried and
+not adopted (N-best rescoring, a larger word bonus, a length term, scoring only at word ends,
+stem backoff, confusion-aware respelling, wider beams) and every number are in
+`benchmarks/reports/shrota-decoder-lm.md`.
 
 The model's vocabulary has no punctuation, no ASCII digits, and neither ZWJ nor ZWNJ. Forms that
 need a joiner (for example the eyelash ra in `गर्‍यो`) can therefore never come out of the decoder

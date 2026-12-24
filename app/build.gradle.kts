@@ -123,6 +123,8 @@ configure<ApplicationExtension> {
         // The bundled Shrota voice model (Offline Voice and Full Editions) is memory-mapped straight
         // from the APK.
         noCompress += "onnx"
+        // Language model packs (`ime/lm/<locale>/<pack>/*.aklm`) are mapped in place as well.
+        noCompress += "aklm"
     }
 
     bundle {
