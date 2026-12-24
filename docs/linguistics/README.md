@@ -9,6 +9,7 @@ the statistical language model, phonetic similarity, and how typing and voice fe
 | `VOCABULARY_COVERAGE.md` | Unknown-word rates on corpora and benchmarks, missing words by category. |
 | `RESOURCE_SURVEY.md` | External Nepali resources, their licences and whether Akshar may use them. |
 | `VOCABULARY_PIPELINE.md` | The reproducible import, validation, cleaning and classification pipeline. |
+| `VOCABULARY_CONSOLIDATION.md` | How all collected word lists become one research vocabulary with five separate properties per word, and how the validated, production and review lists are cut from it. |
 | `MORPHOLOGY.md` | Analysis and generation of inflected Nepali word forms. |
 | `LANGUAGE_MODEL.md` | The n-gram language model: training, file format, sizes, measurements. |
 | `PHONETIC_SIMILARITY.md` | Sound confusions and the similarity measure built on them. |
