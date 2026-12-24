@@ -12,6 +12,8 @@ the statistical language model, phonetic similarity, and how typing and voice fe
 | `MORPHOLOGY.md` | Analysis and generation of inflected Nepali word forms. |
 | `LANGUAGE_MODEL.md` | The n-gram language model: training, file format, sizes, measurements. |
 | `PHONETIC_SIMILARITY.md` | Sound confusions and the similarity measure built on them. |
+| `LEXICON_TIERS.md` | Entry tiers and what each keyboard feature may do with them. |
+| `COMMUNITY_VALIDATION.md` | Word review in the Language Lab and how reviewed decisions reach maintainers. |
 
 Rules that hold for all of it:
 

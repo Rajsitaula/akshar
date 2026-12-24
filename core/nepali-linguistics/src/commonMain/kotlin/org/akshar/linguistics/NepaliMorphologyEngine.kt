@@ -16,6 +16,9 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.morph.Spelling
+
 /**
  * Rule-driven Nepali morphological decomposition and inflection engine for both Devanagari and
  * Romanized input.
@@ -199,7 +202,8 @@ object NepaliMorphologyEngine {
 
     /**
      * Returns `true` when [word] is a valid morphologically inflected Devanagari form (noun/proper
-     * noun + vibhakti or known verb stem + inflectional suffix) backed by [lexicon] or [overlay].
+     * noun + vibhakti or known verb stem + inflectional suffix) backed by [lexicon] or [overlay], or
+     * a ranked headword.
      */
     fun isValidInflectedDevanagari(
         word: String,
@@ -209,10 +213,13 @@ object NepaliMorphologyEngine {
         val w = DevanagariUnicodeComposer.normalizeDevanagari(word.trim())
         if (w.isEmpty() || !DevanagariUnicodeComposer.containsDevanagari(w)) return false
         if (overlay != null && overlay.isBlocked(w)) return false
-        if (decomposeDevanagariInternal(w, lexicon, overlay) != null) return true
-        // The full verb paradigm (negatives, habitual past, optative, compound verbs, honorific
-        // and obligation forms) is recognised by NepaliVerbForms.
-        return NepaliVerbForms.analyze(w, lexicon) != null
+        // A ranked headword needs no root: भेटौंला is valid even in a lexicon without भेट्नु. Words of
+        // the extended list still have to be regular forms, which is what callers use this call for.
+        if (lexicon.entry(w)?.isExtendedVocabulary == false) return true
+        // Two words written as one (गर्दैछ) are accepted: this answer keeps callers from "correcting"
+        // what was typed into some other word. Known misspellings (हरु) are not. A caller that wants
+        // to reward good words rather than spare them should use NepaliMorphology.isRecognised.
+        return NepaliMorphology.analyze(w, lexicon, overlay, upTo = Spelling.JOINED, weakRoots = true) != null
     }
 
     /**

@@ -45,6 +45,15 @@ import kotlin.math.sqrt
  *   neighbours) unless `allowPossiblyOffensive` is `true`; when the user typed the exact reading
  *   it is still offered, but never auto-committed.
  *
+ * Which lexicon entries may be produced is asked of [NepaliCoreLexicon.eligibilityOf] for
+ * [LexiconFeature.TRANSLITERATION] (completions: [LexiconFeature.WORD_COMPLETION]): an entry that
+ * is produced on an exact match only (unverified) is offered when the typed letters are exactly
+ * its romanization and never through a phonetic or skeleton match; a penalized entry (rare,
+ * regional) must make up [LexiconEligibilityConfig.transliterationMargin] against an ordinary
+ * candidate of the same fit, so a rare word the user spells out is still reached; an entry that is
+ * never produced (fragment, misspelling) is skipped, and an exactly typed misspelling leads to its
+ * preferred form through the alias table. A word the user has taught the keyboard outranks its tier.
+ *
  * Opt-in Architecture A enhancements (model-free, see
  * `docs/adr/0005-nikit-transliteration-integration.md`) are enabled only by passing
  * [TransliterationEnhancementConfig.ARCHITECTURE_A]; the default
@@ -126,6 +135,13 @@ class RomanizedNepaliTransliterator(
         val typedExactly = HashSet<String>()
         val exactStaticWords = if (activeOverlay != null) HashSet<String>() else null
         val strictAspiration = enh.enabled && enh.enableAspirationFidelity
+        val policy = lexicon.eligibility
+
+        // The tier decides here; the offensive rule is applied to the finished list below, where
+        // it is known which words were typed exactly.
+        fun useOf(entry: NepaliCoreLexicon.Entry): CandidateUse = lexicon
+            .eligibilityOf(entry, LexiconFeature.TRANSLITERATION, allowOffensive = true, overlay = activeOverlay)
+            .use
 
         fun scoreLexiconMatches(query: String, penalty: Double) {
             val matches = lexicon.lookupRomanized(query)
@@ -133,14 +149,31 @@ class RomanizedNepaliTransliterator(
             val precompFine = if (query.length >= 3) NepaliPhonetics.precomputeFineKey(query, xAsKsh = false) else null
             val precompVBh = if (query.length >= 3) NepaliPhonetics.precomputeFineKeyVBh(query) else null
             for (m in matches) {
+                val use = useOf(m.entry)
+                val exactReading = penalty == 0.0 && (m.explicitAlias || m.autoExact)
+                if (use == CandidateUse.NEVER) {
+                    // Never written. Typed exactly, a confirmed misspelling leads to its preferred form.
+                    val preferred = if (exactReading) {
+                        lexicon.preferredFormOf(m.entry.word, activeOverlay)
+                    } else {
+                        null
+                    }
+                    if (preferred != null) {
+                        val weight = frequencyNorm(lexicon.frequencyOf(preferred))
+                        offer(preferred, 4.0 * m.quality * m.quality + 1.2 * weight)
+                    }
+                    continue
+                }
+                if (use == CandidateUse.EXACT_ONLY && !exactReading) continue
+                val penalized = use < CandidateUse.NORMAL
                 val isDanglingBoundStem = isDanglingBoundVerbStem(m.entry.word, m.inCoreLexicon)
-                val isUnattestedShortExtended = isUnattestedShortExtendedFragment(m.entry, m.inCoreLexicon)
+                val isUnattestedShortExtended = isShortFormOfLargeDictionary(m.entry, m.inCoreLexicon, penalized)
                 val suppressExactBonus = isDanglingBoundStem || isUnattestedShortExtended
                 var s = 4.0 * m.quality * m.quality + 1.2 * frequencyNorm(m.entry.frequency) - penalty
-                if (m.entry.isExtendedVocabulary) s -= EXTENDED_VOCAB_PENALTY
+                if (penalized) s -= policy.transliterationMargin
                 if (m.entry.isSecondaryVariant) s -= SECONDARY_VARIANT_PENALTY
                 if (isDanglingBoundStem) s -= BOUND_STEM_PENALTY
-                if (isUnattestedShortExtended) s -= UNATTESTED_SHORT_EXTENDED_PENALTY
+                if (isUnattestedShortExtended) s -= policy.transliterationShortFormMargin
                 if (m.explicitAlias && penalty == 0.0) {
                     s += 1.5
                     hasExplicitNepaliAlias = true
@@ -169,7 +202,8 @@ class RomanizedNepaliTransliterator(
                         if (flips > 0) s -= UNREQUESTED_ASPIRATION_PENALTY * flips
                     }
                 }
-                if (penalty == 0.0 && !suppressExactBonus && !m.entry.isExtendedVocabulary && m.quality >= 0.99 && m.entry.frequency >= 120) {
+                val strongLoose = !suppressExactBonus && !penalized && m.quality >= 0.99 && m.entry.frequency >= 120
+                if (penalty == 0.0 && strongLoose) {
                     hasStrongNepaliLooseMatch = true
                 }
                 if (penalty == 0.0 && (m.explicitAlias || (m.autoExact && !suppressExactBonus))) {
@@ -264,12 +298,20 @@ class RomanizedNepaliTransliterator(
             for (g in generated) {
                 val rel = sqrt(exp(g.logScore - best))
                 val e = lexicon.entry(g.text)
-                val score = if (e != null) {
+                val use = e?.let { useOf(it) }
+                // A spelling built from the typed letters is offered as typed. The lexicon only
+                // vouches for it when the entry may be produced.
+                val score = if (e != null && use != null && use != CandidateUse.NEVER) {
                     var verified = 2.8 * rel + 1.2 * frequencyNorm(e.frequency)
-                    if (e.isExtendedVocabulary) verified -= EXTENDED_VOCAB_LATTICE_PENALTY
+                    if (use < CandidateUse.NORMAL) verified -= policy.transliterationLatticeMargin
                     if (e.isSecondaryVariant) verified -= SECONDARY_VARIANT_PENALTY
                     verified
                 } else {
+                    if (e != null) {
+                        lexicon.preferredFormOf(g.text, activeOverlay)?.let { preferred ->
+                            offer(preferred, 2.8 * rel + 1.2 * frequencyNorm(lexicon.frequencyOf(preferred)))
+                        }
+                    }
                     2.4 * rel
                 }
                 offer(g.text, score)
@@ -302,7 +344,14 @@ class RomanizedNepaliTransliterator(
         for (key in NepaliPhonetics.looseKeys(lower)) {
             if (key.length >= 3) {
                 for (e in lexicon.romanPrefixCompletions(key, 6)) {
-                    val penalty = if (e.isExtendedVocabulary) EXTENDED_VOCAB_PREFIX_PENALTY else 0.0
+                    val use = lexicon.eligibilityOf(
+                        e,
+                        LexiconFeature.WORD_COMPLETION,
+                        allowPossiblyOffensive,
+                        activeOverlay,
+                    ).use
+                    if (use < CandidateUse.PENALIZED) continue
+                    val penalty = if (use == CandidateUse.PENALIZED) policy.transliterationCompletionMargin else 0.0
                     offer(e.word, (1.0 + 0.8 * frequencyNorm(e.frequency) - penalty).coerceAtLeast(0.1))
                 }
             }
@@ -555,12 +604,8 @@ class RomanizedNepaliTransliterator(
         private const val ROMAN_PREF_INJECT_BASE_SCORE = 4.6
         private const val REJECTION_PENALTY_PER_COUNT = 0.40
         private const val MAX_REJECTION_PENALTY = 2.0
-        private const val EXTENDED_VOCAB_PENALTY = 0.75
-        private const val EXTENDED_VOCAB_LATTICE_PENALTY = 0.45
-        private const val EXTENDED_VOCAB_PREFIX_PENALTY = 0.40
         private const val SECONDARY_VARIANT_PENALTY = 0.25
         private const val BOUND_STEM_PENALTY = 1.4
-        private const val UNATTESTED_SHORT_EXTENDED_PENALTY = 1.0
         private const val PHONETIC_FIDELITY_WEIGHT = 2.0
         private const val UNREQUESTED_ASPIRATION_PENALTY = 2.5
         private const val PHONETIC_FIDELITY_PIVOT = 0.85
@@ -589,14 +634,16 @@ class RomanizedNepaliTransliterator(
         }
 
         /**
-         * Identifies unranked 1-2 character reference-dictionary entries (e.g. bare Devanagari
-         * alphabet headwords `ठ`, `थ`, `ड`, `ढ` or unattested two-char fragments `था`, `टा`)
-         * that were not attested at corpus frequency threshold, so they remain selectable in the
-         * strip without hijacking Top-1 over everyday core Nepali words.
+         * Identifies 1-2 character entries that only the large dictionary lists and that the
+         * policy does not treat as ordinary candidates (e.g. bare Devanagari alphabet headwords
+         * `ठ`, `थ`, `ड`, `ढ` or unattested two-char fragments `था`, `टा`), so they remain selectable
+         * in the strip without hijacking Top-1 over everyday core Nepali words.
          */
-        private fun isUnattestedShortExtendedFragment(entry: NepaliCoreLexicon.Entry, inCoreLexicon: Boolean): Boolean {
-            return !inCoreLexicon && entry.isExtendedVocabulary && entry.word.length <= 2
-        }
+        private fun isShortFormOfLargeDictionary(
+            entry: NepaliCoreLexicon.Entry,
+            inCoreLexicon: Boolean,
+            penalized: Boolean,
+        ): Boolean = !inCoreLexicon && penalized && entry.word.length <= 2
 
         /** Words before `ma` that normally introduce a new clause where pronoun `म` ("I") belongs. */
         private val CLAUSE_INTRODUCERS_BEFORE_PRONOUN_MA: Set<String> = setOf(

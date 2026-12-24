@@ -24,6 +24,12 @@ package org.akshar.linguistics
  * prefix is offered first, personal words are boosted and completed, and blocked words are never
  * offered. Possibly offensive lexicon entries are filtered unless `allowPossiblyOffensive` is `true`.
  * With the default arguments the behaviour is identical to Phase 1.
+ *
+ * Which lexicon entries may be suggested is asked of [NepaliCoreLexicon.eligibilityOf]:
+ * [LexiconFeature.WORD_COMPLETION] for completions (a penalized entry must make up
+ * [LexiconEligibilityConfig.completionMargin]) and [LexiconFeature.NEXT_WORD_PREDICTION] for
+ * next words (only ordinary candidates are predicted). A word the user has taught the keyboard
+ * outranks its tier.
  */
 class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLexicon.default()) {
 
@@ -61,10 +67,21 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         // Only the most frequent matches, context successors and personal words can rank in the top
         // [maxCandidates], so the candidate pool stays small even for a 50,000+ word lexicon.
         val pool = LinkedHashMap<String, Int>()
-        val extendedWords = HashSet<String>()
+        val penalizedWords = HashSet<String>()
+        val judged = HashSet<String>()
+        val rejected = HashSet<String>()
         for (e in lexicon.wordsWithPrefix(prefix, maxCandidates + POOL_MARGIN)) {
+            judged.add(e.word)
+            val use = lexicon
+                .eligibilityOf(e, LexiconFeature.WORD_COMPLETION, allowPossiblyOffensive, activeOverlay)
+                .use
+            if (use < CandidateUse.PENALIZED) {
+                // Remembered, so that the context below cannot bring the word back.
+                rejected.add(e.word)
+                continue
+            }
             pool[e.word] = e.frequency
-            if (e.isExtendedVocabulary) extendedWords.add(e.word)
+            if (use == CandidateUse.PENALIZED) penalizedWords.add(e.word)
         }
         val mweWeights: Map<String, Int>
         if (previous != null) {
@@ -89,15 +106,24 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         activeOverlay?.personalWordsWithPrefix(prefix)?.forEach { p ->
             if (DevanagariUnicodeComposer.containsDevanagari(p.word)) {
                 pool[p.word] = maxOf(pool[p.word] ?: 0, p.frequency)
-                extendedWords.remove(p.word)
+                penalizedWords.remove(p.word)
             }
         }
 
+        val completionMargin = lexicon.eligibility.completionMargin
         val scored = pool.entries.filter { (w, _) ->
-            (allowPossiblyOffensive || !lexicon.isPossiblyOffensive(w)) && activeOverlay?.isBlocked(w) != true
+            // Words that came from the context or from the user, not from the prefix range, are
+            // judged here. A word the lexicon does not list is the user's own and is kept.
+            val allowed = w in judged || lexicon.eligibilityOf(
+                w,
+                LexiconFeature.WORD_COMPLETION,
+                allowPossiblyOffensive,
+                activeOverlay,
+            )?.isSuggestible != false
+            allowed && w !in rejected && activeOverlay?.isBlocked(w) != true
         }.map { (w, freq) ->
             var s = 2.0 * frequencyNorm(freq)
-            if (w in extendedWords) s -= EXTENDED_VOCAB_PENALTY
+            if (w in penalizedWords) s -= completionMargin
             if (w == prefix) s -= 0.5
             if (previous != null) {
                 val bw = lexicon.bigramWeight(previous, w)
@@ -176,20 +202,26 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
             }
         }
 
-        // Reuse each dictionary lookup for both filtering and tie-breaking.
+        // Reuse each dictionary lookup for both filtering and tie-breaking. A word the lexicon
+        // does not list comes from the user's own typing and is kept.
         val ranked = ArrayList<NextWord>(combined.size)
         for ((word, weight) in combined) {
             if (activeOverlay?.isBlocked(word) == true) continue
-            val frequency = if (allowPossiblyOffensive) null else {
-                val entry = lexicon.entry(word)
-                if (entry?.isPossiblyOffensive == true) continue
-                entry?.frequency ?: 0
+            val entry = lexicon.entry(word)
+            if (entry != null) {
+                val use = lexicon.eligibilityOf(
+                    entry,
+                    LexiconFeature.NEXT_WORD_PREDICTION,
+                    allowPossiblyOffensive,
+                    activeOverlay,
+                ).use
+                if (use < CandidateUse.PENALIZED) continue
             }
-            ranked.add(NextWord(word, weight, frequency))
+            ranked.add(NextWord(word, weight, entry?.frequency ?: 0))
         }
         ranked.sortWith(
             compareByDescending<NextWord> { it.weight }
-                .thenByDescending { it.frequencyIn(lexicon) }
+                .thenByDescending { it.frequency }
                 .thenBy { it.word },
         )
         val next = ranked.take(maxCandidates)
@@ -199,11 +231,7 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         }
     }
 
-    private class NextWord(val word: String, val weight: Int, private var frequency: Int?) {
-        // With offensive filtering off, only words tied on weight need a dictionary lookup.
-        fun frequencyIn(lexicon: NepaliCoreLexicon): Int =
-            frequency ?: lexicon.frequencyOf(word).also { frequency = it }
-    }
+    private class NextWord(val word: String, val weight: Int, val frequency: Int)
 
     private fun isParticipleExpectingAuxiliary(word: String): Boolean {
         val split = NepaliMorphologyEngine.decomposeDevanagari(word, lexicon) ?: return false
@@ -218,7 +246,6 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         const val LEARNED_PERSONAL_BOOST = 0.50
         const val MAX_USAGE_BOOST = 0.60
         const val MAX_TOTAL_PERSONAL_BOOST = 1.15
-        const val EXTENDED_VOCAB_PENALTY = 0.55
 
         val PARTICIPLE_SUFFIXES: Set<String> = setOf(
             "इरहेको", "इरहेका", "इरहेकी", "दै", "एको", "एका", "एकी",

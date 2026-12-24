@@ -1,21 +1,146 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
+  "lexicon_pipeline": 2,
   "locale": "ne-NP",
   "dictionary_version": "akshar_ne_v1",
-  "generated_date_utc": "2026-12-22",
+  "generated_date_utc": "2026-12-24",
   "generator": "tools/dict-pipeline/build_dictionaries.py",
+  "configuration": "base",
   "license": "LGPL-2.1",
   "license_spdx": "LGPL-2.1-only",
   "license_boundary": "Separable LGPL-2.1 linguistic data pack; kept strictly separate from Apache-2.0 application source code.",
   "attribution": "Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal - Contributors: Amar Gurung, Bal Krishna Bal, Basanta Karki, Basanta Shrestha, Ishwor Sharma, Laxmi Prasad Khatiwada, Paras Pradhan, Prajol Shrestha, Subir Pradhanang.",
   "provisional_frequencies": false,
-  "frequency_note": "Independent empirical Nepali word frequencies and adjacent bigrams calibrated from University of Leipzig Corpora Collection (nep_news_2020_100K, CC-BY-4.0), preserving Akshar's conversational top tier and conservative floor for unattested rare headwords.",
-  "living_essentials_note": "Includes a small audited set of Akshar-contributed living Nepal Academy standard forms (e.g. तपाईं, र, लाई, मलाई, गर्नुहोस्, खान्छ, पिउनु) and secondary living variants (flags bit 1 / value 2) dedicated compatibly into this LGPL-2.1 data pack.",
+  "frequency_note": "Every weight is one function of corpus counts: per corpus an additively smoothed relative frequency, pooled, then Rosengren's adjusted frequency over register parts, on a log scale from the value of a word without evidence (1) to the most frequent word (1000). The file holds the weight on the 1..255 scale of the format. No weight is set by hand. Method and every parameter: docs/linguistics/VOCABULARY_PIPELINE.md.",
+  "corpora_used_for_weights_tiers_and_pairs": {
+    "opus-globalvoices-ne": {
+      "group": "base",
+      "class": "production",
+      "licence_spdx": "CC-BY-3.0",
+      "register": "news",
+      "part": "news",
+      "independence_group": "globalvoices",
+      "word_tokens": 74726,
+      "unigram_table_sha256": "dfa8adbf2fd5aa3518f6e5cf8b9916aa7175058c08376265aee0426007d31c08",
+      "bigram_table_sha256": "c1ebad115437d4eca9e8de973ea5ab99aff865296caf5e40381a8af55bd5268c",
+      "attribution": "Global Voices (globalvoices.org); corpus prepared by OPUS (J. Tiedemann, 2012)."
+    },
+    "tatoeba-npi": {
+      "group": "base",
+      "class": "production",
+      "licence_spdx": "LicenseRef-CC-BY-2.0-FR",
+      "register": "conversational",
+      "part": "general",
+      "independence_group": "tatoeba",
+      "word_tokens": 21780,
+      "unigram_table_sha256": "e544c169afa482fdb4f7a79d5f9201dda25c3b995611472020330598b5e2d5d8",
+      "bigram_table_sha256": "81b7ad3e794b85389d342a754123adb0198b144f9ef9a18ba7750efcb84252b3",
+      "attribution": "Tatoeba contributors (tatoeba.org)."
+    },
+    "common-voice-sentences-ne": {
+      "group": "base",
+      "class": "production",
+      "licence_spdx": "CC0-1.0",
+      "register": "conversational",
+      "part": "general",
+      "independence_group": "common-voice",
+      "word_tokens": 6494,
+      "unigram_table_sha256": "4cf363c09010176bf18914c22559b9354d219f93a675090d7e5fb0c03bc74783",
+      "bigram_table_sha256": "f06f291502e14402a52bb24013fff4846c77e1e6056fbb18d60c38ed04533ee6",
+      "attribution": "Mozilla Common Voice contributors."
+    },
+    "leipzig-nep_news_2020_100K": {
+      "group": "base",
+      "class": "production",
+      "licence_spdx": "CC-BY-4.0",
+      "register": "news",
+      "part": "news",
+      "independence_group": "leipzig-news-2020",
+      "word_tokens_estimated": 1498482,
+      "word_tokens_in_rows": 888047,
+      "size_calibration_words": 100,
+      "size_reference_corpus": "opus-globalvoices-ne",
+      "rows_used": 15143,
+      "rows_in_table": 20493,
+      "unigram_table_sha256": "9dbcad28bdf98c27e1b6031bc91417c93f37412a4e403c39bda94f8433b520f8",
+      "attribution": "Leipzig Corpora Collection (Leipzig University), nep_news_2020_100K. D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012.",
+      "limits": "The corpus itself could not be downloaded on 2026-12-24. The unigram table holds only words of the lexicon of its day and no total token count; the pair table holds weights, not counts. A word outside that old lexicon has an unknown count here, not a zero."
+    }
+  },
+  "weight_model": {
+    "shares": {
+      "base": 1.0
+    },
+    "zero_evidence_probability": 6.365969978892654e-07,
+    "top_probability": 0.0183749401676009,
+    "top_word": "छ",
+    "groups": {
+      "base": {
+        "shape": 1.0145,
+        "zero_evidence_probability": 6.365969978892654e-07,
+        "top_probability": 0.0183749401676009,
+        "top_word": "छ",
+        "parts": {
+          "general": [
+            "tatoeba-npi",
+            "common-voice-sentences-ne"
+          ],
+          "news": [
+            "opus-globalvoices-ne",
+            "leipzig-nep_news_2020_100K"
+          ]
+        },
+        "corpus_word_tokens": {
+          "opus-globalvoices-ne": 74726.0,
+          "tatoeba-npi": 21780.0,
+          "common-voice-sentences-ne": 6494.0,
+          "leipzig-nep_news_2020_100K": 1498482.3015316713
+        },
+        "lidstone": {
+          "opus-globalvoices-ne": 0.466591,
+          "tatoeba-npi": 0.491663,
+          "common-voice-sentences-ne": 0.509467,
+          "leipzig-nep_news_2020_100K": 0.466591
+        }
+      }
+    },
+    "shares_origin": "given"
+  },
+  "extended_akd_sources": {
+    "foss_only": true,
+    "excluded_unknown_license_sources": [
+      "extended_headwords.txt.gz",
+      "extended_definition_words.txt.gz",
+      "extended_compounds.txt.gz",
+      "extended_mwe.txt.gz"
+    ],
+    "excluded_note": "Word lists taken from a third-party dump of the Pragya Nepali Brihat Shabdakosh (Nepal Academy). No licence was found for the data. Quarantined by the owner on 2026-12-24: the files are no longer in the repository and no build step reads them.",
+    "independent_corpus_calibration": {
+      "source": "University of Leipzig Corpora Collection (nep_news_2020_100K)",
+      "url": "https://downloads.wortschatz-leipzig.de/corpora/nep_news_2020_100K.tar.gz",
+      "license": "CC-BY-4.0",
+      "contents": "Aggregate word frequencies and adjacent word-pair weights only (zero raw sentences)",
+      "files": {
+        "leipzig_freq": {
+          "path": "tools/dict-pipeline/sources/nepali_extended/leipzig_nep_news_2020_100k_freq.tsv.gz",
+          "sha256": "9dbcad28bdf98c27e1b6031bc91417c93f37412a4e403c39bda94f8433b520f8",
+          "bytes": 106409
+        },
+        "leipzig_bigrams": {
+          "path": "tools/dict-pipeline/sources/nepali_extended/leipzig_nep_news_2020_100k_bigrams.tsv.gz",
+          "sha256": "410340606b9c76f8b303d45fb2f67c3cf467cc394b445acb0cb8a70244400000",
+          "bytes": 83934
+        }
+      }
+    }
+  },
+  "living_essentials_note": "Includes a small audited set of Akshar-contributed living Nepali forms (e.g. तपाईं, र, लाई, मलाई, गर्नुहोस्, खान्छ, पिउनु), the words of the engine's own Kotlin lists, and corpus words admitted by sources/packs/base/admitted_words.tsv.gz.",
   "flags_bitmask": {
     "1": "OFFENSIVE_OR_NOSUGGEST (suppress unsolicited suggestions; never censors explicit typing)",
-    "2": "LIVING_VARIANT (secondary living orthographic variant)",
-    "4": "EXTENDED_VOCABULARY (unranked extended headword in AKD1 binary lexicon)",
-    "8": "COMPOUND (hyphenated Devanagari compound in AKD1 binary lexicon)"
+    "2": "SECONDARY_VARIANT (accepted spelling beside a leading form)",
+    "4": "EXTENDED_VOCABULARY (set for tiers UNVERIFIED, FRAGMENT, MISSPELLING and for RARE entries without corpus evidence)",
+    "8": "COMPOUND (hyphenated Devanagari compound)",
+    "high_nibble": "tier = (flags >> 4) & 15: 0 UNCLASSIFIED, 1 COMMON, 2 RARE, 3 INFLECTED, 4 REGIONAL, 5 PROPER_NOUN, 6 BOUND_MARKER, 7 UNVERIFIED, 8 FRAGMENT, 9 MISSPELLING"
   },
   "sources": {
     "dic": {
@@ -46,16 +171,64 @@
     "unique_valid_roots": 34409,
     "affix_expanded_words": 15523,
     "living_essentials_added": 68,
+    "kotlin_list_words_added": 236,
     "extra_nepali_added": 0,
-    "extra_nepali_updated": 0,
-    "flagged_offensive_words": 0,
-    "total_words": 50000
+    "base_vocabulary": 50236,
+    "admitted_words_used": 115285,
+    "name_pack_words_added": 0,
+    "vocabulary_before_repairs": 165521,
+    "repairs_applied": 500,
+    "repairs_listed_only": 73,
+    "secondary_variant_by_rule": 18,
+    "flagged_offensive_words": 30,
+    "pairs": {
+      "rows_read": 2439,
+      "not_both_entries": 208,
+      "mapped_from_misspelling_or_encoding": 15,
+      "older_table_rows_matched": 539,
+      "distinct_pairs_of_entries": 2083,
+      "removed_by_filter": {
+        "misspelling_or_fragment": 0,
+        "detached_bound_marker": 54,
+        "name_piece": 270,
+        "single_corpus_group": 1265
+      },
+      "kept_pairs": 494,
+      "dropped_by_16_per_head": 5,
+      "heads": 257,
+      "pairs_stored": 489
+    },
+    "entries": 165498,
+    "entries_per_tier": {
+      "BOUND_MARKER": 15,
+      "COMMON": 4230,
+      "FRAGMENT": 1582,
+      "INFLECTED": 126430,
+      "PROPER_NOUN": 33,
+      "RARE": 31723,
+      "UNVERIFIED": 1485
+    },
+    "aliases": 513,
+    "zero_evidence_weight": 1,
+    "name_words": 9560,
+    "total_words": 165498
   },
   "outputs": {
     "akshar_ne_v1.tsv": {
-      "sha256": "e4b654fe08ffabeb0913d5430d8e0e51e19e3a698ed5a75fcbd80ddc39b7c385",
-      "bytes": 1331586,
-      "entries": 50000
+      "sha256": "0528095b6593b1fd368859bfcae84519c187664846487c9359996e7524f0007b",
+      "bytes": 4982837,
+      "entries": 165498
+    },
+    "akshar_ne_bigrams_v1.tsv": {
+      "sha256": "b03b4cd1244e65243ca40710814ec6788c86b29fce95c2cc92b958c4ecf7e1f7",
+      "bytes": 14550,
+      "entries": 489
+    },
+    "akshar_ne_aliases_v1.tsv": {
+      "sha256": "a0d54a5fe56c08e61740153189d68f7cd07b7ddfcb4b4a45197e6a378ceca127",
+      "bytes": 33439,
+      "entries": 513,
+      "format": "akshar-aliases-v1: input<TAB>preferred<TAB>kind; an input is never offered as output"
     },
     "README_ne_NP.txt": {
       "sha256": "3d4a5a1f21be6c552e11bee42b149ac7b2c93879c50206a54f09f6b27c4a7e7f",
@@ -66,69 +239,18 @@
       "bytes": 26419
     },
     "akshar_ne_v1.akd": {
-      "sha256": "071c162186492c29122d6612f7c8e8aaa7cbde7fd7d46b4a8376662ae5d0db9e",
-      "bytes": 6212847,
-      "gzip_bytes": 2898046,
-      "entries": 193423,
-      "mwe_and_bigram_heads": 8324,
-      "corpus_calibrated_core": 15143,
-      "corpus_calibrated_extended": 1412,
+      "sha256": "6218c2b15d071a309ae12efc1998b587084c3a4b952df781683f1c3a44a3481e",
+      "bytes": 4661408,
+      "gzip_bytes": 2036253,
+      "entries": 165498,
+      "mwe_and_bigram_heads": 257,
       "format": "AKD1-v1",
-      "payload_crc32": "0xf3c54acf",
-      "foss_only": false
-    }
-  },
-  "extended_akd_sources": {
-    "headword_only_vocabulary": {
-      "upstream_repository": "https://github.com/bikashpadhikari/nepali-brihat-sabdakosh-json",
-      "repository_license_scope": "MIT covers repository code only; underlying dictionary data license is unknown",
-      "underlying_work": "Nepali Brihat Sabdakosh (Nepal Academy), extracted from a third-party Android app",
-      "fields_extracted": [
-        "word"
-      ],
-      "definitions_or_editorial_content_included": false,
-      "redistribution_permission_obtained": false,
-      "owner_integration_decision": "Project owner overrides: (2026-12-19) integrated normalized, deduplicated headword-only vocabulary (word field only; zero definitions or editorial content) into offline AKD1; (2026-12-22) appended normalized, deduplicated word forms appearing inside the dictionary's definition text (word forms only; zero definitions or editorial content) to improve coverage of inflected Nepali forms, transliteration, and spelling recognition.",
-      "files": {
-        "headwords": {
-          "path": "tools/dict-pipeline/sources/nepali_extended/extended_headwords.txt.gz",
-          "sha256": "0cdec25c119e21e3008fe85c9d636fb027d91e10c6ab21447c8a61146ff01476",
-          "bytes": 434129
-        },
-        "definition_words": {
-          "path": "tools/dict-pipeline/sources/nepali_extended/extended_definition_words.txt.gz",
-          "sha256": "76425009e40db3b9663b868162e9c66d250ca1cc1f2924a0c3dc7e3c5eea145f",
-          "bytes": 253728
-        },
-        "compounds": {
-          "path": "tools/dict-pipeline/sources/nepali_extended/extended_compounds.txt.gz",
-          "sha256": "2d9fdd83a25ef6f458cf0505e1265873760d9f1ef0a8e7440af72563fc60b5b0",
-          "bytes": 298
-        },
-        "mwes": {
-          "path": "tools/dict-pipeline/sources/nepali_extended/extended_mwe.txt.gz",
-          "sha256": "0dd0183e2f9f666b7acc996741e26bf71b509f901bd370a0b4fc840016a84443",
-          "bytes": 68335
-        }
-      }
-    },
-    "independent_corpus_calibration": {
-      "source": "University of Leipzig Corpora Collection (nep_news_2020_100K)",
-      "url": "https://downloads.wortschatz-leipzig.de/corpora/nep_news_2020_100K.tar.gz",
-      "license": "CC-BY-4.0",
-      "contents": "Aggregate word frequencies and adjacent word-pair bigram weights only (zero raw sentences)",
-      "files": {
-        "leipzig_freq": {
-          "path": "tools/dict-pipeline/sources/nepali_extended/leipzig_nep_news_2020_100k_freq.tsv.gz",
-          "sha256": "9dbcad28bdf98c27e1b6031bc91417c93f37412a4e403c39bda94f8433b520f8",
-          "bytes": 106409
-        },
-        "leipzig_bigrams": {
-          "path": "tools/dict-pipeline/sources/nepali_extended/leipzig_nep_news_2020_100k_bigrams.tsv.gz",
-          "sha256": "410340606b9c76f8b303d45fb2f67c3cf467cc394b445acb0cb8a70244400000",
-          "bytes": 83934
-        }
-      }
+      "payload_crc32": "0x2a7e7b38",
+      "foss_only": true,
+      "compiled_from": [
+        "akshar_ne_v1.tsv",
+        "akshar_ne_bigrams_v1.tsv"
+      ]
     }
   }
 }

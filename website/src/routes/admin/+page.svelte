@@ -104,7 +104,10 @@
 			</p>
 		</div>
 		{#if authenticated}
-			<button type="button" class="btn btn-secondary" onclick={handleLogout}>Sign Out</button>
+			<div class="row-wrap">
+				<a href="/admin/vocabulary" class="btn btn-secondary">Word review</a>
+				<button type="button" class="btn btn-secondary" onclick={handleLogout}>Sign Out</button>
+			</div>
 		{/if}
 	</div>
 </section>

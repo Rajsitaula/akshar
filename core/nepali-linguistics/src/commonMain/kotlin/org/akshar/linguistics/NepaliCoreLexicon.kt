@@ -51,6 +51,13 @@ class NepaliCoreLexicon private constructor(
     private val trigramsByContext: Map<Pair<String, String>, Map<String, Int>>,
     internal val binaryIndex: AksharBinaryLexicon?,
     sharedRomanIndex: Lazy<RomanIndex>?,
+    /**
+     * The numbers and the switch of tier eligibility. Every engine built on this lexicon reads
+     * them from here. Change them with [withEligibility].
+     */
+    val eligibility: LexiconEligibilityConfig,
+    /** Correction aliases that ship next to the lexicon. Set with [withAliases]. */
+    val aliases: LexiconAliasTable,
 ) {
 
     internal constructor(
@@ -58,16 +65,22 @@ class NepaliCoreLexicon private constructor(
         rawBigrams: List<Bigram>,
         rawTrigrams: List<Trigram> = emptyList(),
         binaryIndex: AksharBinaryLexicon? = null,
+        eligibility: LexiconEligibilityConfig = LexiconEligibilityConfig.DEFAULT,
+        aliases: LexiconAliasTable = LexiconAliasTable.EMPTY,
     ) : this(
-        prepared = prepare(rawEntries, rawBigrams, rawTrigrams),
-        binaryIndex = binaryIndex,
+        prepared = prepare(rawEntries, rawBigrams, rawTrigrams, eligibility),
+        binaryIndex = binaryIndex?.withEligibility(eligibility),
         sharedRomanIndex = null,
+        eligibility = eligibility,
+        aliases = aliases,
     )
 
     private constructor(
         prepared: Prepared,
         binaryIndex: AksharBinaryLexicon?,
         sharedRomanIndex: Lazy<RomanIndex>?,
+        eligibility: LexiconEligibilityConfig,
+        aliases: LexiconAliasTable,
     ) : this(
         byWord = prepared.byWord,
         entries = prepared.entries,
@@ -76,6 +89,8 @@ class NepaliCoreLexicon private constructor(
         trigramsByContext = prepared.trigramsByContext,
         binaryIndex = binaryIndex,
         sharedRomanIndex = sharedRomanIndex,
+        eligibility = eligibility,
+        aliases = aliases,
     )
 
     private class Prepared(
@@ -102,6 +117,9 @@ class NepaliCoreLexicon private constructor(
 
         /** `true` when the entry is a compound or hyphenated word. */
         val isCompound: Boolean get() = (flags and DictionaryRow.FLAG_COMPOUND) != 0
+
+        /** The tier written in [flags]. What a feature may do with it: [NepaliCoreLexicon.eligibilityOf]. */
+        val tier: LexiconTier get() = LexiconTier.ofFlags(flags)
     }
 
     data class Bigram(val previous: String, val next: String, val weight: Int)
@@ -133,6 +151,9 @@ class NepaliCoreLexicon private constructor(
 
     private val romanIndex: RomanIndex get() = romanIndexLazy.value
 
+    /** Pool order of this lexicon: rank class, then weight, then the word. */
+    private val entryOrder: Comparator<Entry> = entryOrder(eligibility)
+
     internal fun withBinaryIndex(binary: AksharBinaryLexicon): NepaliCoreLexicon =
         NepaliCoreLexicon(
             byWord = byWord,
@@ -140,9 +161,54 @@ class NepaliCoreLexicon private constructor(
             sortedWords = sortedWords,
             bigramsByPrevious = bigramsByPrevious,
             trigramsByContext = trigramsByContext,
-            binaryIndex = binary,
+            binaryIndex = binary.withEligibility(eligibility),
             sharedRomanIndex = romanIndexLazy,
+            eligibility = eligibility,
+            aliases = aliases,
         )
+
+    /**
+     * The same lexicon read with another eligibility configuration, for example
+     * [LexiconEligibilityConfig.TIERS_OFF] in an ablation run. The word data is shared, not copied.
+     */
+    fun withEligibility(config: LexiconEligibilityConfig): NepaliCoreLexicon {
+        if (config == eligibility) return this
+        val reordered = entries.sortedWith(entryOrder(config))
+        var sameOrder = true
+        for (i in reordered.indices) {
+            if (reordered[i] !== entries[i]) {
+                sameOrder = false
+                break
+            }
+        }
+        return NepaliCoreLexicon(
+            byWord = byWord,
+            entries = if (sameOrder) entries else reordered,
+            sortedWords = sortedWords,
+            bigramsByPrevious = bigramsByPrevious,
+            trigramsByContext = trigramsByContext,
+            binaryIndex = binaryIndex?.withEligibility(config),
+            sharedRomanIndex = if (sameOrder) romanIndexLazy else null,
+            eligibility = config,
+            aliases = aliases,
+        )
+    }
+
+    /** The same lexicon with the correction alias [table]. The word data is shared, not copied. */
+    fun withAliases(table: LexiconAliasTable): NepaliCoreLexicon {
+        if (table === aliases) return this
+        return NepaliCoreLexicon(
+            byWord = byWord,
+            entries = entries,
+            sortedWords = sortedWords,
+            bigramsByPrevious = bigramsByPrevious,
+            trigramsByContext = trigramsByContext,
+            binaryIndex = binaryIndex,
+            sharedRomanIndex = romanIndexLazy,
+            eligibility = eligibility,
+            aliases = table,
+        )
+    }
 
     private fun buildRomanIndex(): RomanIndex {
         val roman = HashMap<String, String>(entries.size * 2)
@@ -196,6 +262,80 @@ class NepaliCoreLexicon private constructor(
 
     fun frequencyOf(word: String): Int = entry(word)?.frequency ?: 0
 
+    /**
+     * What [feature] may do with [entry]. This is the only place the engines ask: it applies the
+     * lexicon's [eligibility] configuration, and it lets a word the user has taught the keyboard
+     * ([overlay]) outrank its tier.
+     */
+    fun eligibilityOf(
+        entry: Entry,
+        feature: LexiconFeature,
+        allowOffensive: Boolean = false,
+        overlay: UserLexiconOverlay? = null,
+    ): LexiconEligibility =
+        if (overlay != null && overlay.isPersonalWord(entry.word)) {
+            eligibility.ofPersonal(feature, entry.flags, allowOffensive)
+        } else {
+            eligibility.of(feature, entry.flags, allowOffensive)
+        }
+
+    /** [eligibilityOf] for a word, or `null` when the lexicon does not list [word]. */
+    fun eligibilityOf(
+        word: String,
+        feature: LexiconFeature,
+        allowOffensive: Boolean = false,
+        overlay: UserLexiconOverlay? = null,
+    ): LexiconEligibility? = entry(word)?.let { eligibilityOf(it, feature, allowOffensive, overlay) }
+
+    /**
+     * `true` when [word] counts as a known word: a lexicon entry of a tier that is a word (so not
+     * a fragment or a confirmed misspelling), or a word the user has taught the keyboard.
+     */
+    fun isRecognized(word: String, overlay: UserLexiconOverlay? = null): Boolean {
+        if (overlay != null && overlay.isPersonalWord(word)) return true
+        val own = entry(word) ?: return false
+        return eligibility.of(LexiconFeature.DICTIONARY_LOOKUP, own.flags, allowOffensive = true).recognized
+    }
+
+    /**
+     * The form to write instead of [word] when [word] should be corrected: the alias table lists
+     * it with a kind that is a correction, and the preferred form is a word. `null` otherwise, in
+     * particular for an accepted variant spelling, which is valid as typed.
+     */
+    fun preferredFormOf(word: String, overlay: UserLexiconOverlay? = null): String? {
+        if (aliases.isEmpty) return null
+        val alias = aliases.aliasOf(word) ?: return null
+        if (!alias.kind.isCorrection || alias.preferred == word) return null
+        if (overlay != null && overlay.isBlocked(alias.preferred)) return null
+        return alias.preferred.takeIf { isRecognized(it, overlay) }
+    }
+
+    /**
+     * Explicit dictionary lookup: is [text] a word, and what is it. Every real entry is found
+     * whatever its tier, with its variant and offensive information and, for an alias input, the
+     * preferred form. Nothing is filtered here: the caller asked for this word.
+     */
+    fun lookup(text: String, overlay: UserLexiconOverlay? = null): LexiconLookupResult {
+        val word = canonicalWord(text.trim())
+        val own = if (word.isEmpty()) null else entry(word)
+        val personal = word.isNotEmpty() && overlay?.isPersonalWord(word) == true
+        val alias = if (word.isEmpty()) null else aliases.aliasOf(text.trim()) ?: aliases.aliasOf(word)
+        val recognized = own != null &&
+            eligibility.of(LexiconFeature.DICTIONARY_LOOKUP, own.flags, allowOffensive = true).recognized
+        return LexiconLookupResult(
+            word = word,
+            isWord = recognized || personal,
+            tier = own?.let { eligibility.tierOf(it.flags) },
+            frequency = own?.frequency ?: 0,
+            isSecondaryVariant = own?.isSecondaryVariant == true,
+            isPossiblyOffensive = own?.isPossiblyOffensive == true,
+            isCompound = own?.isCompound == true,
+            isPersonal = personal,
+            preferredForm = alias?.preferred,
+            aliasKind = alias?.kind,
+        )
+    }
+
     /** `true` when [word] is known and flagged as possibly offensive. */
     fun isPossiblyOffensive(word: String): Boolean = entry(word)?.isPossiblyOffensive == true
 
@@ -204,28 +344,35 @@ class NepaliCoreLexicon private constructor(
         romanIndex.romanization[word] ?: if (binaryIndex?.contains(word) == true) NepaliPhonetics.romanize(word) else null
 
     /**
-     * Returns up to [limit] highest-frequency non-offensive entries across both the core [entries]
+     * The vocabulary for glide (swipe) typing: up to [limit] entries across both the core [entries]
      * list and the compact [binaryIndex] (when loaded), deduplicated by word.
+     *
+     * Eligibility for [LexiconFeature.GLIDE_TYPING] is applied here, so the caller needs no rule of
+     * its own: entries that glide typing must never produce (offensive words unless
+     * [allowOffensive], unverified words, fragments, misspellings) are left out, ordinary
+     * candidates come first by weight, and penalized candidates (rare, regional, bound markers)
+     * follow them.
      */
-    fun topEntries(limit: Int): List<Entry> {
+    fun topEntries(limit: Int, allowOffensive: Boolean = false): List<Entry> {
         if (limit <= 0) return emptyList()
+        val bin = binaryIndex
+        fun use(entry: Entry): CandidateUse =
+            eligibility.of(LexiconFeature.GLIDE_TYPING, entry.flags, allowOffensive).use
         val merged = LinkedHashMap<String, Entry>(minOf(limit, size.coerceAtLeast(16)) * 2)
         for (entry in entries) {
-            if (!entry.isPossiblyOffensive) {
-                merged[entry.word] = entry
-            }
+            // The dictionary asset may classify a starter word, so the merged entry is judged.
+            val whole = if (bin == null) entry else mergeEntry(entry, bin.entry(entry.word)) ?: entry
+            if (use(whole) >= CandidateUse.PENALIZED) merged[entry.word] = whole
         }
-        val bin = binaryIndex
         if (bin != null) {
-            for (entry in bin.topEntries(limit)) {
-                if (entry.isPossiblyOffensive) continue
-                val existing = merged[entry.word]
-                merged[entry.word] = if (existing == null) entry else mergeEntry(existing, entry) ?: entry
+            for (entry in bin.topEntries(limit, allowOffensive)) {
+                if (entry.word in merged || byWord.containsKey(entry.word)) continue
+                merged[entry.word] = entry
             }
         }
         return merged.values
             .sortedWith(
-                compareByDescending<Entry> { !it.isExtendedVocabulary }
+                compareByDescending<Entry> { use(it) == CandidateUse.NORMAL }
                     .thenByDescending { it.frequency }
                     .thenBy { it.word },
             )
@@ -233,7 +380,7 @@ class NepaliCoreLexicon private constructor(
     }
 
     /**
-     * Entries starting with [prefix] (canonical Devanagari), ranked by [ENTRY_ORDER].
+     * Entries starting with [prefix] (canonical Devanagari), ranked by rank class, weight and word.
      *
      * Runs a binary search over the sorted core word array (and compact [binaryIndex] when present)
      * and selects the top [limit] matches, keeping core conversational words ahead of extended
@@ -248,13 +395,13 @@ class NepaliCoreLexicon private constructor(
 
         if (bin == null) {
             if (from == to) return emptyList()
-            return topEntries(to - from, limit) { byWord.getValue(sortedWords[from + it]) }
+            return topEntries(to - from, limit, entryOrder) { byWord.getValue(sortedWords[from + it]) }
         }
 
         val fetchLimit = if (limit > Int.MAX_VALUE - 16) Int.MAX_VALUE else limit + 16
         val merged = LinkedHashMap<String, Entry>()
         if (from < to) {
-            val coreTop = topEntries(to - from, fetchLimit) { byWord.getValue(sortedWords[from + it]) }
+            val coreTop = topEntries(to - from, fetchLimit, entryOrder) { byWord.getValue(sortedWords[from + it]) }
             for (e in coreTop) {
                 merged[e.word] = mergeEntry(e, bin.entry(e.word)) ?: e
             }
@@ -266,7 +413,7 @@ class NepaliCoreLexicon private constructor(
         }
         if (merged.isEmpty()) return emptyList()
         val list = merged.values.toList()
-        return topEntries(list.size, limit) { list[it] }
+        return topEntries(list.size, limit, entryOrder) { list[it] }
     }
 
     /** Multi-word expression (MWE) continuations following [previous] from the compact binary lexicon. */
@@ -304,7 +451,7 @@ class NepaliCoreLexicon private constructor(
         }
         if (merged.isEmpty()) return emptyList()
         val list = merged.values.toList()
-        return topEntries(list.size, limit) { list[it] }
+        return topEntries(list.size, limit, entryOrder) { list[it] }
     }
 
     fun bigramWeight(previous: String, next: String): Int = bigramsByPrevious[previous]?.get(next) ?: 0
@@ -528,7 +675,7 @@ class NepaliCoreLexicon private constructor(
         return result
     }
 
-    /** Entries one of whose phonetic keys strictly extends [looseKey], ranked by [ENTRY_ORDER]. */
+    /** Entries one of whose phonetic keys strictly extends [looseKey], ranked by rank class, weight and word. */
     internal fun romanPrefixCompletions(looseKey: String, limit: Int): List<Entry> {
         if (looseKey.isEmpty() || limit <= 0) return emptyList()
         val index = romanIndex
@@ -556,23 +703,19 @@ class NepaliCoreLexicon private constructor(
         }
         if (merged.isEmpty()) return emptyList()
         val list = merged.values.toList()
-        return topEntries(list.size, limit) { list[it] }
+        return topEntries(list.size, limit, entryOrder) { list[it] }
     }
 
     private fun mergeEntry(core: Entry?, bin: Entry?): Entry? {
         if (core == null) return bin
         if (bin == null) return core
-        val combinedFlags = core.flags or bin.flags
-        val mergedFlags = if (!core.isExtendedVocabulary) {
-            combinedFlags and DictionaryRow.FLAG_EXTENDED_VOCABULARY.inv()
-        } else {
-            combinedFlags
-        }
+        // The starter list decides the extended bit, as before tiers. A tier code written in the
+        // dictionary asset is a reviewed classification and is kept; codes are never OR-ed.
         return Entry(
             word = core.word,
             frequency = maxOf(core.frequency, bin.frequency),
             aliases = core.aliases,
-            flags = mergedFlags,
+            flags = LexiconTier.mergeFlags(bin.flags, core.flags, extended = core.isExtendedVocabulary),
         )
     }
 
@@ -608,8 +751,12 @@ class NepaliCoreLexicon private constructor(
 
         private val WHITESPACE = Regex("\\s+")
 
-        internal val ENTRY_ORDER: Comparator<Entry> =
-            compareBy<Entry> { it.isExtendedVocabulary }
+        /**
+         * Pool order under [config]: entries that are ordinary candidates first
+         * ([LexiconEligibilityConfig.rankClass]), then descending weight, then the word.
+         */
+        internal fun entryOrder(config: LexiconEligibilityConfig): Comparator<Entry> =
+            compareBy<Entry> { config.rankClass(it.flags) }
                 .thenByDescending { it.frequency }
                 .thenBy { it.word }
 
@@ -617,6 +764,7 @@ class NepaliCoreLexicon private constructor(
             rawEntries: List<Entry>,
             rawBigrams: List<Bigram>,
             rawTrigrams: List<Trigram>,
+            eligibility: LexiconEligibilityConfig,
         ): Prepared {
             val merged = LinkedHashMap<String, Entry>()
             for (e in rawEntries) {
@@ -624,21 +772,19 @@ class NepaliCoreLexicon private constructor(
                 merged[e.word] = if (old == null) {
                     e
                 } else {
-                    val combinedFlags = old.flags or e.flags
-                    val resolvedFlags = if (!old.isExtendedVocabulary || !e.isExtendedVocabulary) {
-                        combinedFlags and DictionaryRow.FLAG_EXTENDED_VOCABULARY.inv()
-                    } else {
-                        combinedFlags
-                    }
                     Entry(
                         e.word,
                         maxOf(old.frequency, e.frequency),
                         (old.aliases + e.aliases).distinct(),
-                        resolvedFlags,
+                        LexiconTier.mergeFlags(
+                            old.flags,
+                            e.flags,
+                            extended = old.isExtendedVocabulary && e.isExtendedVocabulary,
+                        ),
                     )
                 }
             }
-            val sortedEntries = merged.values.sortedWith(ENTRY_ORDER)
+            val sortedEntries = merged.values.sortedWith(entryOrder(eligibility))
             val sortedWordArray = merged.keys.toTypedArray().also { it.sort() }
 
             val bigrams = HashMap<String, MutableMap<String, Int>>()
@@ -711,22 +857,27 @@ class NepaliCoreLexicon private constructor(
             DevanagariUnicodeComposer.normalizeDevanagari(raw.replace('~', DevanagariScript.ZWJ))
 
         /**
-         * Selects the [limit] best of [count] entries (by [ENTRY_ORDER]) without sorting the whole
+         * Selects the [limit] best of [count] entries (by [order]) without sorting the whole
          * range when [limit] is small.
          */
-        private inline fun topEntries(count: Int, limit: Int, at: (Int) -> Entry): List<Entry> {
+        private inline fun topEntries(
+            count: Int,
+            limit: Int,
+            order: Comparator<Entry>,
+            at: (Int) -> Entry,
+        ): List<Entry> {
             if (limit >= count || limit > TOP_K_SELECTION_MAX) {
                 val all = ArrayList<Entry>(count)
                 for (i in 0 until count) all.add(at(i))
-                all.sortWith(ENTRY_ORDER)
+                all.sortWith(order)
                 return if (limit < all.size) all.subList(0, limit).toList() else all
             }
             val best = ArrayList<Entry>(limit + 1)
             for (i in 0 until count) {
                 val e = at(i)
-                if (best.size == limit && ENTRY_ORDER.compare(e, best[limit - 1]) >= 0) continue
+                if (best.size == limit && order.compare(e, best[limit - 1]) >= 0) continue
                 var pos = best.size
-                while (pos > 0 && ENTRY_ORDER.compare(e, best[pos - 1]) < 0) pos--
+                while (pos > 0 && order.compare(e, best[pos - 1]) < 0) pos--
                 best.add(pos, e)
                 if (best.size > limit) best.removeAt(best.size - 1)
             }

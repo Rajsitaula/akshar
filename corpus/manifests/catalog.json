@@ -74,6 +74,13 @@
       "draft": "2020-12",
       "dataset_type": null,
       "description": "Exported offline keyboard dictionary package and compiled bundle manifest with compatibility and rollback metadata."
+    },
+    {
+      "schema_id": "community_vocabulary_decision",
+      "path": "corpus/schemas/community_vocabulary_decision.schema.json",
+      "draft": "2020-12",
+      "dataset_type": "mixed",
+      "description": "Validated community word decisions exported from Akshar Language Lab for human review; not a dictionary build input."
     }
   ],
   "collection_targets": {

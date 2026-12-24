@@ -58,6 +58,12 @@ HASH_HEX_LENGTHS: Dict[str, int] = {
     "SHA-512": 128,
 }
 
+# Components of the word lists quarantined on 2026-12-24 (see docs/DATA_SOURCES.md).
+QUARANTINED_COMPONENT_PREFIXES: Tuple[str, ...] = (
+    "data:nepali-extended-headwords@",
+    "data:nepali-extended-definition-words@",
+)
+
 FORBIDDEN_LICENSE_IDS: Set[str] = {
     "GPL-2.0",
     "GPL-2.0-only",
@@ -282,8 +288,6 @@ def validate_android_sbom_pair(
             "data:nepali-hunspell-mpp-base@",
             "data:nepali-compiled-akd1-lexicon@",
             "data:leipzig-nep-news-2020-100k@",
-            "data:nepali-extended-headwords@",
-            "data:nepali-extended-definition-words@",
             "data:scowl-en-us-dictionary@",
             "data:unicode-cldr-emoji-data@",
             "data:unicode-cldr-nepali-emoji-annotations@",
@@ -298,26 +302,21 @@ def validate_android_sbom_pair(
             if ref.startswith("rust:windows") or ref.startswith("rust:winapi-util"):
                 errors.append(f"Android {expected_edition} SBOM should not include Windows-only Rust crate {ref}")
 
-        # Verify sabdakosh headword-only and definition-word-form components NEVER claim MIT or LGPL-2.1
+        # The quarantined dictionary lists (no licence found for the data; owner decision of
+        # 2026-12-24) must not come back as a component, under any licence label.
+        for ref in comps_by_ref:
+            if ref.startswith(QUARANTINED_COMPONENT_PREFIXES):
+                errors.append(f"Android {expected_edition} SBOM lists quarantined data component {ref}")
+
+        # Every dataset compiled into the Nepali lexicon must carry a licence and an open status.
         for ref, comp in comps_by_ref.items():
-            if ref.startswith(("data:nepali-extended-headwords@", "data:nepali-extended-definition-words@")):
-                cprops = props_to_dict(comp)
-                if cprops.get("akshar:provenance:status") != "unknown-owner-override":
-                    errors.append(f"{ref}: must declare akshar:provenance:status=unknown-owner-override")
-                if cprops.get("akshar:provenance:definitions_included") != "false":
-                    errors.append(f"{ref}: must declare definitions_included=false")
-                if cprops.get("akshar:provenance:redistribution_permission_obtained") != "false":
-                    errors.append(f"{ref}: must declare redistribution_permission_obtained=false")
-                if cprops.get("akshar:provenance:legal_clearance_obtained") != "false":
-                    errors.append(f"{ref}: must declare legal_clearance_obtained=false")
-                if cprops.get("akshar:provenance:is_open_source_license") != "false":
-                    errors.append(f"{ref}: must declare is_open_source_license=false")
-                for lic_obj in comp.get("licenses", []):
-                    lic = lic_obj.get("license", {})
-                    if lic.get("id") in ("MIT", "LGPL-2.1-only", "Apache-2.0"):
-                        errors.append(f"{ref}: MUST NOT falsely assign open-source SPDX id {lic.get('id')!r}")
-                    if not lic.get("name") or "unknown" not in lic["name"].lower():
-                        errors.append(f"{ref}: license name must explicitly state unknown data license")
+            cprops = props_to_dict(comp)
+            if cprops.get("akshar:asset_category") != "compiled-lexicon-input":
+                continue
+            if not comp.get("licenses"):
+                errors.append(f"{ref}: lexicon input without a licence")
+            if not str(cprops.get("akshar:provenance:status", "")).startswith("verified-open"):
+                errors.append(f"{ref}: lexicon input must have a verified open licence status")
 
     serials = [bom["serialNumber"] for _, bom in boms]
     if len(set(serials)) != len(serials):
@@ -407,7 +406,7 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
                 errors.append(f"NOTICE missing required attribution for {token!r}")
     if tpn_file.is_file():
         ttext = tpn_file.read_text(encoding="utf-8")
-        for token in ("FlorisBoard", "LGPL-2.1", "Leipzig", "CC-BY-4.0", "SCOWL", "Unicode-3.0", "Unknown Data License", "jni"):
+        for token in ("FlorisBoard", "LGPL-2.1", "Leipzig", "CC-BY-4.0", "SCOWL", "Unicode-3.0", "jni"):
             if token not in ttext:
                 errors.append(f"THIRD_PARTY_NOTICES.md missing required section/token {token!r}")
 
@@ -479,11 +478,6 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
         for lref in lic_refs:
             if lref not in custom_license_hashes and lref not in STANDARD_ABOUTLIBRARIES_LICENSES:
                 errors.append(f"AboutLibraries library {uid} references unknown license {lref!r}")
-        if uid == "nepali-extended-headwords":
-            if any(bad in lic_refs for bad in ("MIT", "LGPL-2.1", "lgpl-2.1", "Apache-2.0")):
-                errors.append("AboutLibraries nepali-extended-headwords must NOT claim MIT/LGPL/Apache license")
-            if "unknown-data-license" not in lic_refs:
-                errors.append("AboutLibraries nepali-extended-headwords must reference unknown-data-license")
 
     for req_id in prov.get("required_aboutlibraries_ids", []):
         if req_id not in found_lib_ids:
@@ -718,11 +712,6 @@ def validate_apk_packaging(
             for forb_id in prov.get("forbidden_aboutlibraries_ids", []):
                 if forb_id in libs_by_id:
                     errors.append(f"{edition} APK in-app AboutLibraries JSON still contains stale entry: {forb_id}")
-            hw_lib = libs_by_id.get("nepali-extended-headwords")
-            if hw_lib is not None:
-                hw_lics = hw_lib.get("licenses", [])
-                if any(bad in hw_lics for bad in ("MIT", "LGPL-2.1", "lgpl-2.1", "Apache-2.0")):
-                    errors.append(f"{edition} APK AboutLibraries mislabels nepali-extended-headwords with {hw_lics}")
 
     return errors
 
