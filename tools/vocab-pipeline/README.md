@@ -46,6 +46,9 @@ The same inputs and code give byte-identical outputs (no time stamps, `gzip -n`)
 | `manifest` | `vp_manifest.py` | the stage statistics | `MANIFEST.json` |
 
 After a run: `evaluate` (the gates against the labelled words, held-out part apart),
+`negatives` (the gates against larger sets of known or believed mistakes: forms the engine names
+as mistakes, the inputs of the shipped alias table, the labelled words; none of them is used as
+a filter),
 `sample` (a fresh stratified sample per band; run again after the review file is written to
 count it), `coverage` (development text only), `report` (the Markdown report under
 `vocab/reports/`).
