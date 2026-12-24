@@ -16,13 +16,13 @@
 
 package org.akshar.linguistics.benchmark
 
-import org.akshar.linguistics.AksharDictionaryLoader
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.morph.FormCell
 import org.akshar.linguistics.morph.NepaliFormGenerator
 import org.akshar.linguistics.morph.NepaliFormGenerator.LemmaClass
 import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.morph.NominalMorphology
 import org.akshar.linguistics.morph.RootClass
 import org.akshar.linguistics.morph.Spelling
 import org.akshar.linguistics.morph.UnsureRule
@@ -77,7 +77,7 @@ object MorphologyBulkCli {
     fun main(args: Array<String>) {
         val opts = args.toList().chunked(2).associate { it[0].removePrefix("--") to it.getOrElse(1) { "" } }
         val corpus = opts["corpus"]?.let { readCorpus(File(it)) }
-        val lexicon = opts["lexicon"]?.let { loadLexicon(File(it)) }
+        val lexicon = opts["lexicon"]?.let { MorphologyAnalyseCli.loadLexicon(File(it)) }
         val stems = File(opts.getValue("stems"))
         val verbs = verbsOf(stems, lexicon)
         val held = Held()
@@ -289,18 +289,10 @@ object MorphologyBulkCli {
         val own = NepaliMorphology.analyze(word, lexicon, upTo = Spelling.MISSPELT, weakRoots = true)
         if (own != null && own.root != word && !own.isDerived) return null
         if (NepaliWordForms.baseLetters(word) < 2) return LemmaClass.INDECLINABLE
+        if (NominalMorphology.isBoundPostposition(word)) return LemmaClass.INDECLINABLE
         if (cls == RootClass.NOMINAL_O && known(word.dropLast(1) + "ी")) return LemmaClass.ADJECTIVE
         val hosts = NOUN_PROBES.count { known(word + it) }
         return if (hosts >= 2) LemmaClass.NOUN else LemmaClass.INDECLINABLE
-    }
-
-    private fun loadLexicon(file: File): NepaliCoreLexicon {
-        val empty = NepaliCoreLexicon.fromText("")
-        return if (file.name.endsWith(".tsv")) {
-            AksharDictionaryLoader.loadNepaliLexicon(file.readText(), empty)
-        } else {
-            AksharDictionaryLoader.loadNepaliBinaryLexicon(file.readBytes(), empty)
-        }
     }
 
     private fun readCorpus(file: File): Map<String, Int> {

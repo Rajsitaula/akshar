@@ -131,6 +131,16 @@ internal object NominalMorphology {
     fun isNeverABase(word: String): Boolean =
         word in NOT_A_BASE && word !in NUMERALS || word in DIRECT_PRONOUNS || word in BOUND_MARKERS
 
+    /**
+     * Postpositions that need a noun before them (`सम्म`, `देखि`), unlike `बीच` or `माथि`, which are also
+     * words of place and time with cases of their own.
+     */
+    fun isBoundPostposition(word: String): Boolean = SUFFIXES.any {
+        it.text == word && it.slot == Slot.POSTPOSITION && (it.after != After.PLACE || word in BOUND_WITH_PLACE)
+    }
+
+    private val BOUND_WITH_PLACE = setOf("सम्म", "लगायत", "मध्ये", "भर", "भरि")
+
     /** `म` and `तँ` take these joined; `ले`, `को` and the plural have forms of their own. */
     private val PRONOUNS_OF_ONE_LETTER = setOf("म", "तँ")
 

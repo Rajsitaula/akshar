@@ -42,6 +42,7 @@ internal object RootGuess {
         }
     }
 
+    private val ROOT_FOLLOWERS = setOf(MorphTag.PLURAL, MorphTag.CASE, MorphTag.POSTPOSITION)
     private val COMPOUND_ENDS = listOf("रहनु", "रह्नु", "सक्नु", "हाल्नु", "दिनु")
 
     private fun assumed(word: String) = NepaliCoreLexicon.Entry(word, 500, emptyList())
@@ -59,7 +60,8 @@ internal object RootGuess {
             roots.noun = root
             val a = NominalMorphology.read(word, roots, null) ?: continue
             if (a.root != root || a.isDerived || a.spelling > Spelling.VARIANT) continue
-            if (a.morphs[0].tag == MorphTag.AGREEMENT || a.morphs[0].tag == MorphTag.EMPHATIC) continue
+            // फौजीलाई is फौजी + लाई, not फौ + जी + लाई.
+            if (a.morphs[0].tag !in ROOT_FOLLOWERS) continue
             if (all || a.morphs.any { it.surface in TELLING_SUFFIXES }) return a
         }
         return null

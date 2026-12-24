@@ -97,10 +97,15 @@ object MorphologyAnalyseCli {
     private fun rule(a: MorphAnalysis): String =
         if (a.spelling == Spelling.STANDARD) a.label else "${a.label}@${a.spelling}"
 
+    /**
+     * Some entries of a `.tsv` have an invisible joiner that no lookup uses (`रत्‍न` for `रत्न`); they are
+     * loaded without it. A `.akd` is read as it is.
+     */
     internal fun loadLexicon(file: File): NepaliCoreLexicon {
         val empty = NepaliCoreLexicon.fromText("")
         return if (file.name.endsWith(".tsv")) {
-            AksharDictionaryLoader.loadNepaliLexicon(file.readText(), empty)
+            val text = file.useLines { lines -> lines.joinToString("\n") { NepaliWordForms.lookupKey(it) } }
+            AksharDictionaryLoader.loadNepaliLexicon(text, empty)
         } else {
             AksharDictionaryLoader.loadNepaliBinaryLexicon(file.readBytes(), empty)
         }

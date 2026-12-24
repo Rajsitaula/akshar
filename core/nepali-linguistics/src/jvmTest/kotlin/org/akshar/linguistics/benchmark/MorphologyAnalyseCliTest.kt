@@ -18,9 +18,12 @@ package org.akshar.linguistics.benchmark
 
 import org.akshar.linguistics.NepaliCoreLexicon
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.PrintStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class MorphologyAnalyseCliTest {
 
@@ -54,5 +57,42 @@ class MorphologyAnalyseCliTest {
         val input = expected.joinToString("\n") { it.substringBefore('\t') } + "\n"
         assertEquals(expected, analyse(input).trimEnd('\n').split('\n'))
         assertEquals(analyse(input), analyse(input))
+    }
+
+    private fun temporary(name: String, text: String): File =
+        File.createTempFile(name, ".tsv").apply { deleteOnExit(); writeText(text) }
+
+    @Test
+    fun anInvisibleJoinerInTheListDoesNotHideTheWord() {
+        val list = temporary("list", "# akshar-dict-v1 locale=ne-NP\nरत्\u200Dन\t200\t0\n")
+        val lexicon = MorphologyAnalyseCli.loadLexicon(list)
+        for (word in listOf("रत्न", "रत्\u200Dन")) {
+            assertEquals("root-known", MorphologyAnalyseCli.analyse(word, lexicon).status.text, word)
+        }
+        assertEquals("रत्न", MorphologyAnalyseCli.analyse("रत्नको", lexicon).stem)
+    }
+
+    @Test
+    fun aGuessedRootKeepsItsLastSyllable() {
+        assertEquals("फौजी", MorphologyAnalyseCli.analyse("फौजीलाई", lexicon).stem)
+    }
+
+    @Test
+    fun theBulkCommandInflectsOnlyWhatCanBeInflected() {
+        val words = listOf("घर", "घरको", "घरमा", "सम्म", "सम्मको", "सम्ममा", "ओइलिनु")
+        val list = temporary("list", "# akshar-dict-v1 locale=ne-NP\n" + words.joinToString("") { "$it\t200\t0\n" })
+        val out = temporary("forms", "")
+        val saved = System.out
+        System.setOut(PrintStream(ByteArrayOutputStream()))
+        try {
+            MorphologyBulkCli.main(arrayOf("--stems", list.path, "--lexicon", list.path, "--out", out.path))
+        } finally {
+            System.setOut(saved)
+        }
+        val forms = out.readLines().map { it.split('\t') }
+        assertTrue(forms.any { it == listOf("घरहरूको", "घर", "NOUN.PLURAL+CASE:हरू+को") })
+        assertTrue(forms.any { it[0] == "ओइलिन्छ" })
+        assertFalse(forms.any { it[0] == "ओइलेला" })
+        assertEquals(listOf("सम्म"), forms.filter { it[1] == "सम्म" }.map { it[0] })
     }
 }
