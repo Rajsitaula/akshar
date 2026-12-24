@@ -19,11 +19,13 @@ package org.akshar.linguistics.benchmark
 import org.akshar.linguistics.AksharDictionaryLoader
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliWordForms
+import org.akshar.linguistics.morph.FormCell
 import org.akshar.linguistics.morph.NepaliFormGenerator
 import org.akshar.linguistics.morph.NepaliFormGenerator.LemmaClass
 import org.akshar.linguistics.morph.NepaliMorphology
 import org.akshar.linguistics.morph.RootClass
 import org.akshar.linguistics.morph.Spelling
+import org.akshar.linguistics.morph.UnsureRule
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileOutputStream
@@ -35,7 +37,8 @@ import java.util.zip.GZIPOutputStream
  *
  * ```
  * MorphologyBulkCli --stems stems.tsv --out forms.tsv.gz [--corpus words.tsv] [--lexicon list.tsv]
- *                   [--max-rarity 2] [--variants true] [--refused refused.tsv] [--check 200]
+ *                   [--max-rarity 2] [--variants true] [--refused refused.tsv] [--review review.tsv]
+ *                   [--check 200]
  * ```
  *
  * `--stems` has one `lemma<TAB>class` per line. The class is one of `verb`, `verb_keeps_vowel`,
@@ -47,7 +50,11 @@ import java.util.zip.GZIPOutputStream
  * `--corpus` is a word list `word<TAB>count` of real text. It allows causatives, compounds and
  * derived words, which are made only when they occur there, and adds the attestation to the summary.
  *
- * Output: `form<TAB>lemma<TAB>label<TAB>rarity`, where the label is the paradigm cell or suffix
+ * `--review` names the file for rules the grammar alone cannot decide ([UnsureRule]). Their forms are
+ * then written to `--out` only for lemmas that the corpus shows using the rule. The file has one line
+ * per lemma and rule held back: `rule<TAB>lemma<TAB>number of forms<TAB>first form`.
+ *
+ * Output: `form<TAB>lemma<TAB>label`, where the label is the paradigm cell or suffix
  * chain (`VERB.PRESENT.FIRST_SINGULAR:्छु`, `NOUN.PLURAL+CASE:हरू+को`). A form is written once per
  * lemma, under its most frequent cell. `--check N` reads the forms of about N lemmas per class back
  * through the analyser and checks their script.
@@ -73,49 +80,71 @@ object MorphologyBulkCli {
         val lexicon = opts["lexicon"]?.let { loadLexicon(File(it)) }
         val stems = File(opts.getValue("stems"))
         val verbs = verbsOf(stems, lexicon)
+        val held = Held()
         val options = NepaliFormGenerator.Options(
             maxRarity = opts["max-rarity"]?.toInt() ?: 2,
             variants = opts["variants"] == "true",
             attested = corpus?.let { c -> { w: String -> w in c } },
+            withheld = if ("review" in opts) held else null,
         )
-        val run = Run(options, corpus, opts["check"]?.toInt() ?: 0)
+        val run = Run(options, corpus, held, opts["check"]?.toInt() ?: 0)
         val start = System.nanoTime()
-        writer(opts["refused"]).use { refused ->
-            writer(opts.getValue("out")).use { out ->
-                forEachStem(stems) { word, name ->
-                    val kind = if (name == "auto") infer(word, lexicon, corpus) else classNamed(name)
-                    val reason = when {
-                        kind == null -> if (name == "auto") "LISTED_FORM" else "UNKNOWN_CLASS"
-                        isNegated(word, kind, verbs) -> "NEGATED"
-                        else -> run.write(Stem(word, kind), out)
-                    }
-                    if (reason != null) {
-                        run.refusals[reason] = (run.refusals[reason] ?: 0) + 1
-                        refused.append(word).append('\t').append(name).append('\t').append(reason).append('\n')
-                    }
-                }
+        val out = writer(opts.getValue("out"))
+        val refused = writer(opts["refused"])
+        val review = writer(opts["review"])
+        for (rule in UnsureRule.entries) review.append("# ${rule.name}: ${rule.question}\n")
+        forEachStem(stems) { word, name ->
+            val kind = if (name == "auto") infer(word, lexicon, corpus) else classNamed(name)
+            val reason = when {
+                kind == null -> if (name == "auto") "LISTED_FORM" else "UNKNOWN_CLASS"
+                isNegated(word, kind, verbs) -> "NEGATED"
+                else -> run.write(Stem(word, kind), out, review)
+            }
+            if (reason != null) {
+                run.refusals[reason] = (run.refusals[reason] ?: 0) + 1
+                refused.append(word).append('\t').append(name).append('\t').append(reason).append('\n')
             }
         }
+        for (file in listOf(out, refused, review)) file.close()
         val seconds = (System.nanoTime() - start) / 1e9
         run.check()
         run.report(seconds)
     }
 
+    /** The forms held back for the current lemma: how many per rule, and the first of each. */
+    private class Held : NepaliFormGenerator.Sink {
+        val count = IntArray(UnsureRule.entries.size)
+        val first = arrayOfNulls<String>(UnsureRule.entries.size)
+
+        override fun form(surface: String, cell: FormCell) {
+            val rule = cell.unsure!!.ordinal
+            if (count[rule]++ == 0) first[rule] = surface
+        }
+
+        fun clear() {
+            count.fill(0)
+        }
+    }
+
     private class Run(
         private val options: NepaliFormGenerator.Options,
         private val corpus: Map<String, Int>?,
+        private val held: Held,
         private val checkPerClass: Int,
     ) {
         val refusals = java.util.TreeMap<String, Int>()
         private val tallies = java.util.TreeMap<String, Tally>()
+        private val heldLemmas = IntArray(UnsureRule.entries.size)
+        private val heldForms = LongArray(UnsureRule.entries.size)
         private val lemmas = java.util.TreeMap<String, Int>()
-        private val best = LinkedHashMap<String, org.akshar.linguistics.morph.FormCell>()
+        private val best = LinkedHashMap<String, FormCell>()
         private val samples = HashMap<LemmaClass, ArrayList<Stem>>()
         private val random = kotlin.random.Random(SEED)
 
         /** Collects the forms of [stem] in [best], each under its most frequent cell. */
         private fun make(stem: Stem): String? {
             best.clear()
+            held.clear()
             val refusal = NepaliFormGenerator.forms(stem.word, stem.kind, options) { surface, cell ->
                 val old = best[surface]
                 if (old == null || cell.rarity < old.rarity) best[surface] = cell
@@ -123,15 +152,21 @@ object MorphologyBulkCli {
             return refusal?.name
         }
 
-        fun write(stem: Stem, out: BufferedWriter): String? {
+        fun write(stem: Stem, out: BufferedWriter, review: BufferedWriter): String? {
             make(stem)?.let { return it }
             val seen = (lemmas[stem.kind.name] ?: 0) + 1
             lemmas[stem.kind.name] = seen
             sample(stem, seen)
+            for (rule in UnsureRule.entries) {
+                val n = held.count[rule.ordinal]
+                if (n == 0) continue
+                heldLemmas[rule.ordinal]++
+                heldForms[rule.ordinal] += n.toLong()
+                review.append("${rule.name}\t${stem.word}\t$n\t${held.first[rule.ordinal]}\n")
+            }
             val common = corpus != null && isCommon(stem)
             for ((surface, cell) in best) {
-                out.append(surface).append('\t').append(stem.word).append('\t').append(cell.label).append('\t')
-                    .append('0' + cell.rarity).append('\n')
+                out.append(surface).append('\t').append(stem.word).append('\t').append(cell.label).append('\n')
                 val t = tallies.getOrPut(cell.category) { Tally() }
                 t.forms++
                 if (corpus == null) continue
@@ -189,6 +224,9 @@ object MorphologyBulkCli {
             println("lemmas\t" + lemmas.entries.joinToString(" ") { "${it.key}=${it.value}" })
             println("refused\t" + refusals.entries.joinToString(" ") { "${it.key}=${it.value}" })
             println("forms\t$total\tseconds\t${"%.1f".format(seconds)}\tper_second\t${(total / seconds).toLong()}")
+            for (rule in UnsureRule.entries) {
+                println("held\t${rule.name}\tlemmas=${heldLemmas[rule.ordinal]}\tforms=${heldForms[rule.ordinal]}")
+            }
             println("category\tforms\tattested\tcommon_lemma_forms\tcommon_attested\tchecked\tmalformed\tunread")
             for ((category, t) in tallies) {
                 println(

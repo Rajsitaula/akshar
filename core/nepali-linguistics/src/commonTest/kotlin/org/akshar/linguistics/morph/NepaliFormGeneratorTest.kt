@@ -18,6 +18,7 @@ package org.akshar.linguistics.morph
 
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliOrthography
+import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.morph.NepaliFormGenerator.LemmaClass
 import org.akshar.linguistics.morph.NepaliFormGenerator.Refusal
 import kotlin.test.Test
@@ -185,6 +186,66 @@ class NepaliFormGeneratorTest {
             for (other in listOf("ले", "मा", "हरू")) assertNull(NepaliMorphology.analyze(marker + other, lexicon))
         }
         assertEquals(emptyList(), NepaliMorphology.generate("मा", lexicon))
+    }
+
+    @Test
+    fun irregularVerbsHaveTheirWholeParadigm() {
+        val expected = mapOf(
+            "जानु" to "जान्छ जाँदै जाने जानेछ जाला जाऔँला जाऊ गयो गएको गएर गई गइन् नगएको जानुहुन्छ गएपछि गइरहेको",
+            "हुनु" to "हुन्छ हुँदै हुने हुनेछ होला होस् भयो भएको भएर भई नभएको हुनुहुन्छ भएपछि भइरहेको भइसकेको",
+            "आउनु" to "आउँछ आउँदै आउने आउनेछ आउला आऊ आयो आएको आएर आई नआएको आउनुहुन्छ आएपछि आइरहेको",
+            "दिनु" to "दिन्छ दिँदै दिने देला देऊ दियो दिएको दिएर नदिने दिनुहुन्छ दिइन्छ दिइरहेको",
+            "लिनु" to "लिन्छ लिँदै लिने लेला लेऊ लियो लिएको लिएर नलिने लिनुहुन्छ लिइन्छ लिइसकेको",
+            "खानु" to "खान्छ खाँदै खाने खाला खाऊ खायो खाएको खाएर नखाने खानुहुन्छ खाइन्छ खाइरहेको",
+            "रुनु" to "रुन्छ रुँदै रुने रोला रोऊ रोयो रोएको रोएर नरुने रुनुहुन्छ रोइरहेको",
+            "धुनु" to "धुन्छ धुँदै धुने धोला धोऊ धोयो धोएको धोएर नधुने धुनुहुन्छ धोइन्छ धोइरहेको",
+            "छुनु" to "छुन्छ छुँदै छुने छोला छोऊ छोयो छोएको छोएर नछुने छुनुहुन्छ छोइन्छ छोइरहेको",
+            "लानु" to "लान्छ लाँदै लाने लाला लाऊ नलाने लानुहुन्छ",
+            "लैजानु" to "लैजान्छ लैजाँदै लैजाने लैजाला लैजाऊ लैजानुहुन्छ",
+            "गरिदिनु" to "गरिदिन्छ गरिदिने गरिदियो गरिदिएको गरिदिनुहोस्",
+        )
+        for ((lemma, words) in expected) {
+            val made = forms(lemma, LemmaClass.VERB)
+            for (w in words.split(' ')) assertTrue(w in made, "$lemma -> $w")
+        }
+        val never = mapOf(
+            "जानु" to "जायो", "हुनु" to "हुयो", "रुनु" to "रुयो", "लानु" to "लायो", "लैजानु" to "लैगयो",
+        )
+        for ((lemma, wrong) in never) {
+            assertFalse(wrong in forms(lemma, LemmaClass.VERB), wrong)
+        }
+    }
+
+    @Test
+    fun aKnownMistakeIsNotAnUnknownWord() {
+        // Otherwise the corrector turns उनीका into ऊनीका, which is one letter away.
+        assertTrue(NepaliWordForms.isKnown("उनीका", lexiconOf("उनी", "ऊन")))
+    }
+
+    @Test
+    fun unsureRulesWaitForRealText() {
+        fun split(lemma: String, kind: LemmaClass, vararg text: String): Pair<Set<String>, Set<UnsureRule?>> {
+            val held = HashSet<UnsureRule?>()
+            val options = NepaliFormGenerator.Options(
+                attested = { it in text },
+                withheld = { _, cell -> held += cell.unsure },
+            )
+            return forms(lemma, kind, options).keys to held
+        }
+        val (water, waterHeld) = split("पानी", LemmaClass.NOUN)
+        assertTrue("पानीमा" in water && "पानीहरू" !in water)
+        assertEquals(setOf<UnsureRule?>(UnsureRule.PLURAL), waterHeld)
+        // One plural in real text is enough for all of them.
+        assertTrue("किताबहरूको" in split("किताब", LemmaClass.NOUN, "किताबहरूमा").first)
+        val (road, roadHeld) = split("बाटो", LemmaClass.NOUN, "बाटोमा")
+        assertTrue("बाटोको" in road && "बाटाको" !in road && UnsureRule.OBLIQUE_SINGULAR in roadHeld)
+        val (sit, sitHeld) = split("बस्नु", LemmaClass.VERB)
+        assertTrue("बसिरहेको" in sit && "नबसे" in sit && "बसिन्छ" !in sit && "नबस्यो" !in sit)
+        val rules = setOf<UnsureRule?>(
+            UnsureRule.PASSIVE, UnsureRule.AUXILIARY_GIVE, UnsureRule.AUXILIARY_HASTE, UnsureRule.NEGATED_PAST,
+        )
+        assertEquals(rules, sitHeld)
+        assertTrue("गरिएको" in split("गर्नु", LemmaClass.VERB, "गरिन्छ").first)
     }
 
     // ---- The rest of the generator ---------------------------------------------------------------

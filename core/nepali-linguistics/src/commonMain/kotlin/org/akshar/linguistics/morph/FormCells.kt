@@ -23,6 +23,21 @@ import org.akshar.linguistics.morph.VerbParadigm.Match
 import org.akshar.linguistics.morph.VerbParadigm.StemClass
 
 /**
+ * Rules whose forms are right for some lemmas and wrong for others, where the word class does not
+ * tell which. [NepaliFormGenerator] can hold these back until real text shows the lemma using them.
+ */
+enum class UnsureRule(val question: String) {
+    PASSIVE("Does this verb have a passive? Transitivity is not known; intransitives have only an impersonal one."),
+    AUXILIARY_GIVE("Does this verb take the auxiliary दिनु (गरिदियो)?"),
+    AUXILIARY_HASTE("Does this verb take the auxiliary हाल्नु (गरिहाल्यो)?"),
+    NEGATED_PAST("Is a finite past negated with न (नगर्‍यो) outside a clause with भने? The reference has गरेन."),
+    PLURAL("Does this noun have a plural? Mass nouns, abstract nouns and unique things often have none."),
+    OBLIQUE_SINGULAR("Do case markers join the oblique of this noun in ो (केटालाई)?"),
+    DIRECT_SINGULAR("Do case markers join the direct form of this noun in ो (बाटोमा)?"),
+    FEMININE_ADJECTIVE("Does this adjective in ो have a feminine in ी?"),
+}
+
+/**
  * One cell of a paradigm: everything about a form except its stem. The surface is
  * `prefix + stem + tail`, so a table of cells is built once and used for every lemma.
  */
@@ -38,6 +53,8 @@ class FormCell internal constructor(
     internal val condition: Condition,
     /** The auxiliary of a compound verb form, which does not join itself (`सकिसक्यो`). */
     internal val vector: String?,
+    /** Set when the grammar alone does not say whether the lemma has this form. */
+    val unsure: UnsureRule? = null,
 ) {
     internal enum class Condition { NONE, AFTER_RA, NOT_AFTER_RA, LONG_STEM }
 
@@ -70,8 +87,9 @@ internal object FormCells {
             spelling: Spelling = Spelling.STANDARD,
             condition: FormCell.Condition = FormCell.Condition.NONE,
             vector: String? = null,
+            unsure: UnsureRule? = null,
         ) {
-            cells += FormCell(prefix, tail, morphs, category, rarity, spelling, condition, vector)
+            cells += FormCell(prefix, tail, morphs, category, rarity, spelling, condition, vector, unsure)
         }
     }
 
@@ -141,7 +159,10 @@ internal object FormCells {
             if (e.takesNegativePrefix) {
                 val rarity = maxOf(1, e.rarity)
                 val name = "VERB." + category(e.features) + ".NEGATIVE_PREFIX"
-                b.add(m.tail, listOf(NEGATIVE) + own, name, rarity, "न", e.spelling, condition(m))
+                // नगरे is a conditional as well, and that is how it is used.
+                val past = e.features.tense == VerbTense.SIMPLE_PAST && e.host != Host.AFTER
+                val unsure = if (past) UnsureRule.NEGATED_PAST else null
+                b.add(m.tail, listOf(NEGATIVE) + own, name, rarity, "न", e.spelling, condition(m), unsure = unsure)
             }
             if (e.spelling == Spelling.STANDARD) participleAsNoun(b, m)
         }
@@ -261,7 +282,12 @@ internal object FormCells {
             Morph(if (vector == "दि") text else text.substring(vector.length), MorphTag.VERB_ENDING),
         )
         val cat = "VERB.COMPOUND_" + VECTOR_NAMES.getValue(vector) + "." + category(e.features)
-        b.add(participle + text, morphs, cat, if (everyday) 1 else 2, vector = vector)
+        val unsure = when (vector) {
+            "दि" -> UnsureRule.AUXILIARY_GIVE
+            "हाल" -> UnsureRule.AUXILIARY_HASTE
+            else -> null
+        }
+        b.add(participle + text, morphs, cat, if (everyday) 1 else 2, vector = vector, unsure = unsure)
     }
 
     private val VECTOR_NAMES =
@@ -281,7 +307,8 @@ internal object FormCells {
             val morphs = listOf(Morph(participle, MorphTag.PASSIVE), Morph(m.tail, MorphTag.VERB_ENDING))
             val long = if (participle.length == 1) FormCell.Condition.LONG_STEM else FormCell.Condition.NONE
             val rarity = if (e.rarity == 0) 1 else 2
-            b.add(participle + m.tail, morphs, "VERB.PASSIVE." + category(f), rarity, condition = long)
+            val name = "VERB.PASSIVE." + category(f)
+            b.add(participle + m.tail, morphs, name, rarity, condition = long, unsure = UnsureRule.PASSIVE)
         }
     }
 
@@ -308,13 +335,19 @@ internal object FormCells {
                 }
             }
 
-    private fun nominal(word: String, chains: List<Chain>, before: List<Morph> = emptyList(), atLeast: Int = 0) =
+    private fun nominal(
+        word: String,
+        chains: List<Chain>,
+        before: List<Morph> = emptyList(),
+        atLeast: Int = 0,
+        unsure: UnsureRule? = null,
+    ) =
         chains.map { c ->
             val lead = if (before.isEmpty()) "" else before.joinToString("") { it.surface }
             val name = "$word." + (before + c.morphs).joinToString("+") { it.tag.name }
             FormCell(
                 "", lead + c.text, before + c.morphs, name, maxOf(c.rarity, atLeast), Spelling.STANDARD,
-                FormCell.Condition.NONE, null,
+                FormCell.Condition.NONE, null, unsure,
             )
         }
 
@@ -323,18 +356,21 @@ internal object FormCells {
 
     private val OBLIQUE = listOf(Morph("ा", MorphTag.OBLIQUE))
 
-    val NOUN: List<FormCell> = nominal("NOUN", PLURALS) + nominal("NOUN", SINGULAR)
+    val NOUN: List<FormCell> = 
+        nominal("NOUN", PLURALS, unsure = UnsureRule.PLURAL) + nominal("NOUN", SINGULAR)
     val NAME: List<FormCell> = nominal("NAME", SINGULAR)
 
     /** The singular of a noun in `ो` on its direct form: `बाटोमा`, `धुलोलाई`. */
-    val NOUN_DIRECT: List<FormCell> = nominal("NOUN_DIRECT", SINGULAR, atLeast = 1)
+    val NOUN_DIRECT: List<FormCell> = 
+        nominal("NOUN_DIRECT", SINGULAR, atLeast = 1, unsure = UnsureRule.DIRECT_SINGULAR)
 
     /** Nouns in `ो`: `केटाहरू`, `केटालाई`; the tail starts at the last vowel sign. */
     val NOUN_OBLIQUE: List<FormCell> =
-        nominal("NOUN", PLURALS, OBLIQUE, 1) + nominal("NOUN", SINGULAR, OBLIQUE, 1) +
+        nominal("NOUN", PLURALS, OBLIQUE, 1, UnsureRule.PLURAL) +
+            nominal("NOUN", SINGULAR, OBLIQUE, 1, UnsureRule.OBLIQUE_SINGULAR) +
             FormCell(
                 "", "ा", listOf(Morph("ा", MorphTag.OBLIQUE)), "NOUN.OBLIQUE", 0, Spelling.STANDARD,
-                FormCell.Condition.NONE, null,
+                FormCell.Condition.NONE, null, UnsureRule.OBLIQUE_SINGULAR,
             )
 
     /** A noun that ends in a halanta (`परिषद्`) takes cases and the plural, but postpositions apart. */
@@ -371,7 +407,10 @@ internal object FormCells {
     /** `राम्रा`, `राम्री`, `राम्रै` after `राम्र`. */
     val ADJECTIVE_O: List<FormCell> = listOf(
         single("ा", MorphTag.AGREEMENT, "ADJECTIVE.PLURAL", 0),
-        single("ी", MorphTag.AGREEMENT, "ADJECTIVE.FEMININE", 1),
+        FormCell(
+            "", "ी", listOf(Morph("ी", MorphTag.AGREEMENT)), "ADJECTIVE.FEMININE", 1, Spelling.STANDARD,
+            FormCell.Condition.NONE, null, UnsureRule.FEMININE_ADJECTIVE,
+        ),
         single("ै", MorphTag.EMPHATIC, "ADJECTIVE.EMPHATIC", 1),
     )
 
@@ -394,7 +433,7 @@ internal object FormCells {
             FormCell(
                 it.prefix, "ा" + it.tail, it.morphs.take(lead) + sign + it.morphs.drop(lead),
                 "VERB.CAUSATIVE." + it.category.removePrefix("VERB."), maxOf(1, it.rarity), it.spelling,
-                it.condition, null,
+                it.condition, null, it.unsure,
             )
         }
 }

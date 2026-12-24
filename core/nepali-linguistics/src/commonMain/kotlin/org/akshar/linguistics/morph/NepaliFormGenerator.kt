@@ -81,6 +81,11 @@ object NepaliFormGenerator {
          * because no rule says which nouns form `राष्ट्रवाद` and which do not.
          */
         val attested: ((String) -> Boolean)? = null,
+        /**
+         * Receives the forms of an [UnsureRule] when [attested] knows none of them for this lemma;
+         * they are then not made. When `null`, unsure forms are made like all others.
+         */
+        val withheld: Sink? = null,
     )
 
     fun interface Sink {
@@ -117,12 +122,30 @@ object NepaliFormGenerator {
 
     private val LEMMA = FormCells.single("", MorphTag.CASE, "LEMMA", 0)
 
-    private fun emit(prefixless: String, cells: List<FormCell>, options: Options, sink: Sink) {
+    /** Sends every cell that applies to [stem]; all cells of one rule for a lemma must come in one call. */
+    private fun emit(stem: String, cells: List<FormCell>, options: Options, sink: Sink) {
+        val shown = if (options.withheld == null) null else rulesInUse(stem, cells, options)
         for (c in cells) {
-            if (c.rarity > options.maxRarity || !c.fits(prefixless)) continue
+            if (c.rarity > options.maxRarity || !c.fits(stem)) continue
             if (c.spelling != Spelling.STANDARD && !(options.variants && c.spelling == Spelling.VARIANT)) continue
-            sink.form(if (c.prefix.isEmpty()) prefixless + c.tail else c.prefix + prefixless + c.tail, c)
+            val surface = c.prefix + stem + c.tail
+            if (shown == null || c.unsure == null || c.unsure in shown) {
+                sink.form(surface, c)
+            } else {
+                options.withheld?.form(surface, c)
+            }
         }
+    }
+
+    /** The unsure rules of which real text has a form of this stem. */
+    private fun rulesInUse(stem: String, cells: List<FormCell>, options: Options): Set<UnsureRule> {
+        val attested = options.attested ?: return emptySet()
+        val found = HashSet<UnsureRule>()
+        for (c in cells) {
+            val rule = c.unsure ?: continue
+            if (rule !in found && c.fits(stem) && attested(c.prefix + stem + c.tail)) found += rule
+        }
+        return found
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -134,19 +157,17 @@ object NepaliFormGenerator {
         val lemma = withEyelash(raw)
         if (lemma == "लैजानु") {
             // लै + जानु in the present; the past belongs to लग्नु.
-            for (c in FormCells.ofIrregular("जानु")!!) if (c.prefix.isEmpty() && c.tail.startsWith("जा")) {
-                emit("लै", listOf(c), options, sink)
-            }
+            val present = FormCells.ofIrregular("जानु")!!.filter { it.prefix.isEmpty() && it.tail.startsWith("जा") }
+            emit("लै", present, options, sink)
             return null
         }
         irregularEnd(lemma)?.let { infinitive ->
             val before = lemma.substring(0, lemma.length - infinitive.length)
             // A compound verb (गरिदिनु) has no second auxiliary and no prefix before it.
             val own = vectorOf(infinitive)
-            for (c in FormCells.ofIrregular(infinitive)!!) {
-                if (c.vector != null && (before.isNotEmpty() || c.vector == own)) continue
-                emit(before, listOf(c), options, sink)
-            }
+            val cells = FormCells.ofIrregular(infinitive)!!
+                .filter { it.vector == null || before.isEmpty() && it.vector != own }
+            emit(before, cells, options, sink)
             return null
         }
         val cls = stemClass(lemma, keepsVowel) ?: return if (isAmbiguous(lemma)) {
@@ -243,9 +264,8 @@ object NepaliFormGenerator {
 
     private fun name(lemma: String, options: Options, sink: Sink) {
         val halanta = lemma[lemma.length - 1] == VIRAMA
-        for (c in FormCells.NAME) {
-            if (!halanta || c.morphs[0].tag != MorphTag.POSTPOSITION) emit(lemma, listOf(c), options, sink)
-        }
+        val cells = if (halanta) FormCells.NAME.filter { it.morphs[0].tag != MorphTag.POSTPOSITION } else FormCells.NAME
+        emit(lemma, cells, options, sink)
     }
 
     private fun adjective(lemma: String, options: Options, sink: Sink) {
