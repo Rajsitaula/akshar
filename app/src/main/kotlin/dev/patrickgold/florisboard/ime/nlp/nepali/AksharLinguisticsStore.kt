@@ -54,6 +54,7 @@ object AksharLinguisticsStore {
     private const val NEPALI_LOCAL_BINARY_DICT_ASSET = "ime/dict/ne_NP/akshar_ne_local.akd"
     private const val NEPALI_BINARY_DICT_ASSET = "ime/dict/ne_NP/akshar_ne_v1.akd"
     private const val NEPALI_DICT_ASSET = "ime/dict/ne_NP/akshar_ne_v1.tsv"
+    private const val NEPALI_ALIASES_ASSET = "ime/dict/ne_NP/akshar_ne_aliases_v1.tsv"
     private const val ENGLISH_DICT_ASSET = "ime/dict/en_US/akshar_en_v1.tsv"
     private const val MILLIS_PER_DAY = 86_400_000L
 
@@ -133,7 +134,16 @@ object AksharLinguisticsStore {
         }
     }
 
+    /**
+     * The Nepali lexicon with its correction alias table. The alias file is optional: a build
+     * without it gets a lexicon without aliases.
+     */
     private fun loadNepaliFromAssets(assets: android.content.res.AssetManager): NepaliCoreLexicon {
+        val aliases = runCatching { assets.readText(NEPALI_ALIASES_ASSET) }.getOrNull()
+        return AksharDictionaryLoader.attachAliases(loadNepaliWordsFromAssets(assets), aliases)
+    }
+
+    private fun loadNepaliWordsFromAssets(assets: android.content.res.AssetManager): NepaliCoreLexicon {
         val base = NepaliCoreLexicon.default()
         for (binaryAsset in listOf(NEPALI_LOCAL_BINARY_DICT_ASSET, NEPALI_BINARY_DICT_ASSET)) {
             val loaded = runCatching {
