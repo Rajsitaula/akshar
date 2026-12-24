@@ -26,7 +26,7 @@ export type SentenceTag =
 	| 'mixed-nepali-english'
 	| 'regional'
 	| 'literary';
-export type VoteType = 'verify' | 'reject' | 'correction';
+export type VoteType = 'verify' | 'reject' | 'correction' | 'unsure';
 export type AbuseReason = 'spam' | 'pii' | 'abusive' | 'wrong_language' | 'copyright' | 'other';
 export type AdminModerationAction = 'verify' | 'reject' | 'dispute' | 'restore_pending';
 
