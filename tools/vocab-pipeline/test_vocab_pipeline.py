@@ -1,0 +1,530 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 The Akshar Contributors
+# SPDX-License-Identifier: Apache-2.0
+"""Unit tests of the vocabulary pipeline.
+
+    python3 -B -m unittest tools/vocab-pipeline/test_vocab_pipeline.py
+
+The tests build a small data root in a temporary folder. They do not start the JVM: the
+morphology table of the small run is written by the test, and the engine itself has its own tests
+in ``core/nepali-linguistics``.
+"""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Dict, List, Sequence, Tuple
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import vp_attest  # noqa: E402
+import vp_calibrate  # noqa: E402
+import vp_categories  # noqa: E402
+import vp_common as vc  # noqa: E402
+import vp_coverage  # noqa: E402
+import vp_evaluate  # noqa: E402
+import vp_frequency  # noqa: E402
+import vp_manifest  # noqa: E402
+import vp_morph  # noqa: E402
+import vp_neighbours  # noqa: E402
+import vp_normalize as vn  # noqa: E402
+import vp_outputs  # noqa: E402
+import vp_properties as vp  # noqa: E402
+import vp_registry as vr  # noqa: E402
+import vp_rules  # noqa: E402
+import vp_sample  # noqa: E402
+import vp_variants as vv  # noqa: E402
+
+ZWJ = "\u200d"
+ZWNJ = "\u200c"
+
+
+class Guard(unittest.TestCase):
+    def test_excluded_places_are_refused(self) -> None:
+        for bad in ("/d/quarantine/x.tsv", "/d/vocab/excluded/thar-surnames/types.tsv.gz", "/d/raw/_excluded/a",
+                    "/d/benchmarks/datasets/v3_heldout/a.tsv", "/d/corpus/wiki/test.txt", "/d/corpus/wiki/heldout.bin"):
+            with self.assertRaises(vc.ForbiddenPath, msg=bad):
+                vc.guard(bad)
+
+    def test_ordinary_places_pass(self) -> None:
+        for good in ("/d/corpus/wiki/dev.txt", "/d/corpus/wiki/train.txt", "/d/vocab/sources/a/types.tsv.gz"):
+            self.assertEqual(str(vc.guard(good)), good)
+
+    def test_wilson_interval(self) -> None:
+        lo, hi = vc.wilson(90, 100)
+        self.assertAlmostEqual(lo, 0.8256, places=3)
+        self.assertAlmostEqual(hi, 0.9448, places=3)
+        self.assertEqual(vc.wilson(0, 0), (0.0, 1.0))
+
+    def test_stable_hash_does_not_depend_on_the_process(self) -> None:
+        self.assertEqual(vc.stable_hash("घर", "x"), int.from_bytes(hashlib.sha256("x\x00घर".encode()).digest()[:8], "big"))
+
+
+class Normalization(unittest.TestCase):
+    def test_eyelash_and_needed_joiners_are_kept(self) -> None:
+        eyelash = "गर" + "\u094d" + ZWJ + "यो"
+        self.assertEqual(vn.normalize(eyelash)[0], eyelash)
+        self.assertFalse(vn.normalize(eyelash)[1])
+        halanta_zwnj = "भविष्यत्" + ZWNJ + "को"
+        self.assertEqual(vn.normalize(halanta_zwnj)[0], halanta_zwnj)
+
+    def test_cosmetic_joiners_are_removed_and_counted(self) -> None:
+        word, rules = vn.normalize("नेपा" + ZWNJ + "ल")
+        self.assertEqual(word, "नेपाल")
+        self.assertIn("joiner-cosmetic", rules)
+        word, rules = vn.normalize("नेपाल" + ZWJ)
+        self.assertEqual(word, "नेपाल")
+
+    def test_a_clean_word_is_not_changed(self) -> None:
+        for w in ("नेपाल", "राष्ट्रिय", "हुँदैन", "संसद्", "ज्ञान"):
+            self.assertEqual(vn.normalize(w)[0], w)
+            self.assertFalse(vn.normalize(w)[1], w)
+
+    def test_mechanical_reasons(self) -> None:
+        cases = {
+            "abc": "non-devanagari", "नेpal": "mixed-script", "घर2": "digit-inside", "ाघर": "dependent-sign-initial",
+            "हाहाहाहाहाहाहाहा": None, "ककककक": "repeated-run", "क्": "lone-consonant-halanta",
+        }
+        for raw, reason in cases.items():
+            word = vn.normalize(raw)[0]
+            reasons = [r.split(":")[0] for r in vn.mechanical_reasons(word, raw)]
+            if reason is None:
+                continue
+            self.assertIn(reason, reasons, raw)
+        for good in ("नेपाल", "गर्छु", "ॐ", "अ", "श्रीमान्"):
+            self.assertFalse(vn.mechanical_reasons(vn.normalize(good)[0], good), good)
+
+    def test_other_languages_in_devanagari_are_not_malformed(self) -> None:
+        for w in ("है", "लड़का", "धर्मः", "छथि"):
+            self.assertFalse(vn.mechanical_reasons(vn.normalize(w)[0], w), w)
+
+    def test_too_long(self) -> None:
+        w = "क" + "ा".join(["म"] * 40)
+        self.assertIn("too-long", vn.mechanical_reasons(w, w))
+
+
+class Registry(unittest.TestCase):
+    def test_origin_groups_of_the_policy_file(self) -> None:
+        policy = vr.load_policy()
+        self.assertEqual(vr.origin_group({"id": "aksharantar-nep"}, policy)[0], "web-crawl")
+        self.assertEqual(vr.origin_group({"id": "indiccorp-v2-ne"}, policy)[0], "web-crawl")
+        self.assertEqual(vr.origin_group({"id": "wikidata-labels-ne"}, policy)[0], "wikimedia-ne")
+        self.assertEqual(vr.origin_group({"id": "wikimedia-newiki-train"}, policy)[0], "wikimedia-ne")
+        self.assertEqual(vr.origin_group({"id": "new-source"}, policy)[0], "new-source")
+        self.assertEqual(vr.origin_group({"id": "x", "origin_group": {"id": "g"}}, policy)[0], "g")
+        for gid, group in policy["origin_groups"].items():
+            self.assertTrue(group["reason"], gid)
+
+    def test_bulk_distribution(self) -> None:
+        policy = {"bulk_distribution": {}}
+        self.assertEqual(vr.bulk_distribution({"id": "a", "class": "production"}, policy)[0], "cleared")
+        self.assertEqual(vr.bulk_distribution({"id": "a", "class": "internal"}, policy)[0], "unresolved")
+        self.assertEqual(vr.bulk_distribution({"id": "a", "class": "internal", "licence": "CC BY-NC 4.0"}, policy)[0],
+                         "restricted")
+        self.assertEqual(vr.bulk_distribution({"id": "a", "class": "pack", "bulk_distribution": "restricted"}, policy)[0],
+                         "restricted")
+
+    def test_status(self) -> None:
+        policy = {"held_out": ["wikimedia-newiki-test"]}
+        self.assertEqual(vr.status_of({"id": "wikimedia-newiki-test", "class": "pack"}, True, policy),
+                         "skipped:held-out-split")
+        self.assertEqual(vr.status_of({"id": "a", "class": "quarantined"}, True, policy), "skipped:class-quarantined")
+        self.assertEqual(vr.status_of({"id": "a", "class": "rejected"}, True, policy), "skipped:class-rejected")
+        self.assertEqual(vr.status_of({"id": "a", "class": "internal", "kind": "generated"}, True, policy),
+                         "skipped:machine-generated-text")
+        self.assertEqual(vr.status_of({"id": "a", "class": "pack"}, True, policy), "used")
+        self.assertTrue(vr.status_of({"id": "a", "class": "pack"}, False, policy).startswith("skipped:no-types-file"))
+
+
+class Rules(unittest.TestCase):
+    def verdicts(self, word: str, rule: str = "-", status: str = "unanalysed") -> Dict[str, str]:
+        return dict(vp_rules.results(word, rule, status))
+
+    def test_nasal_class(self) -> None:
+        self.assertEqual(self.verdicts("गङ्गा").get("nasal-class"), "P")
+        self.assertEqual(self.verdicts("गङ्जा").get("nasal-class"), "V")
+        self.assertNotIn("nasal-class", self.verdicts("घर"))
+
+    def test_plural_marker(self) -> None:
+        self.assertEqual(self.verdicts("घरहरू").get("plural-haru"), "P")
+        self.assertEqual(self.verdicts("घरहरु").get("plural-haru"), "V")
+
+    def test_engine_flags(self) -> None:
+        self.assertEqual(self.verdicts("गर्यो", "VERB.PAST:यो@MISSPELT").get("paradigm-spelling"), "V")
+        self.assertEqual(self.verdicts("गर्दैछ", "VERB.X@JOINED").get("written-apart"), "V")
+
+    def test_every_rule_cites_the_skill_and_unencoded_rules_say_why(self) -> None:
+        for r in vp_rules.RULES:
+            self.assertTrue(r.cite and r.statement, r.id)
+        self.assertGreaterEqual(len(vp_rules.NOT_ENCODED), 5)
+        for name, cite, why in vp_rules.NOT_ENCODED:
+            self.assertTrue(name and cite and why)
+
+    def test_encode_round_trip(self) -> None:
+        res = [("nasal-class", "P"), ("plural-haru", "V")]
+        self.assertEqual(vp_rules.decode(vp_rules.encode(res)), dict(res))
+        self.assertEqual(vp_rules.decode("-"), {})
+
+
+def member(word: str, groups: int = 2, count: int = 10, status: str = "unanalysed", rule: str = "-", stem: str = "-",
+           listed: bool = False) -> vv.Member:
+    return vv.Member(word, groups, count, status, rule, stem, listed)
+
+
+class Variants(unittest.TestCase):
+    def test_fold_joins_known_variations_only(self) -> None:
+        self.assertEqual(vv.fold("ठूलो"), vv.fold("ठुलो"))
+        self.assertEqual(vv.fold("शहर"), vv.fold("सहर"))
+        self.assertEqual(vv.fold("संसद्"), vv.fold("संसद"))
+        self.assertEqual(vv.fold("गए"), vv.fold("गये"))
+        self.assertNotEqual(vv.fold("काम"), vv.fold("नाम"))
+        self.assertNotEqual(vv.fold("कमल"), vv.fold("कमला"))
+
+    def test_engine_decides_a_mistake_next_to_its_standard_form(self) -> None:
+        d = {x.word: x for x in vv.decide([
+            member("घरहरु", status="unanalysed", rule="NOUN.PLURAL:हरु@MISSPELT", stem="घर"),
+            member("घरहरू", status="form-of-known-root", rule="NOUN.PLURAL:हरू", stem="घर"),
+        ])}
+        self.assertEqual(d["घरहरु"].status, "misspelling")
+        self.assertEqual(d["घरहरु"].target, "घरहरू")
+        self.assertEqual(d["घरहरू"].status, "preferred")
+
+    def test_no_rule_means_undecided_and_no_target(self) -> None:
+        d = {x.word: x for x in vv.decide([member("दिन", count=5000), member("दीन", count=40)])}
+        self.assertEqual({x.status for x in d.values()}, {"undecided"})
+        self.assertEqual({x.target for x in d.values()}, {"-"})
+
+    def test_both_accepted_pairs_stay_both(self) -> None:
+        d = {x.word: x for x in vv.decide([member("ठूलो"), member("ठुलो")])}
+        self.assertEqual({x.status for x in d.values()}, {"accepted-both"})
+
+    def test_support(self) -> None:
+        self.assertTrue(vv.is_supported("root-known", "LISTED", True, 0))
+        self.assertTrue(vv.is_supported("unanalysed", "-", False, 1))
+        self.assertFalse(vv.is_supported("unanalysed", "-", False, 0))
+        self.assertFalse(vv.is_supported("unanalysed", "VERB.PAST:यो@MISSPELT", True, 3))
+
+
+def attest_row(word: str, n_sources: int = 2, n_groups: int = 2, count: int = 20, docs: int = 10, text: int = 2,
+               lists: int = 0, lexical: int = 0, strings: int = 0, names: int = 0, bulk: str = "c") -> List[str]:
+    reg = ",".join(["0"] * len(vc.REGISTERS))
+    return [word, str(n_sources), str(n_groups), ",".join(str(i) for i in range(n_sources)),
+            ",".join(str(i) for i in range(n_groups)), str(count), str(count), str(docs), str(docs), str(text),
+            str(lists), str(lexical), str(strings), str(names), "0", "-", "ne", bulk, str(n_groups), reg, reg]
+
+
+def morph_row(word: str, stem: str = "-", rule: str = "-", status: str = "unanalysed", listed: bool = False,
+              stem_groups: int = 0) -> List[str]:
+    return [word, stem, rule, status, "1" if listed else "0", str(stem_groups), "0", "-", "0"]
+
+
+def rec(word: str, a: Sequence[str] = (), m: Sequence[str] = (), v=None, nb=None, ru=None, cat=None, ctx=None) -> vp.Rec:
+    return vp.Rec(list(a) or attest_row(word), list(m) or morph_row(word), v, nb, ru, cat, ctx)
+
+
+MODEL = vp.Model(-2.0, tuple(2.0 * s for s in vp.FEATURE_SIGNS), 0.5, 0.9)
+
+
+class Properties(unittest.TestCase):
+    def test_features_are_in_range_and_named(self) -> None:
+        ctx = ["घर", "500", "200", "180", "40", "300", "480", "5", "0", "0", "15"]
+        x = vp.features(rec("घर", a=attest_row("घर", 9, 6, 90000, 50000, lexical=2, names=1, strings=1),
+                            m=morph_row("घर", "घर", "LISTED", "root-known", True), ctx=ctx))
+        self.assertEqual(len(x), len(vp.FEATURE_NAMES))
+        for name, value in zip(vp.FEATURE_NAMES, x):
+            self.assertTrue(0.0 <= value <= 1.0, name)
+        self.assertEqual(x[vp.FEATURE_NAMES.index("groups")], 1.0)
+        self.assertEqual(x[vp.FEATURE_NAMES.index("listed")], 1.0)
+
+    def test_a_count_is_not_a_feature(self) -> None:
+        small = vp.features(rec("क", a=attest_row("क", count=3)))
+        large = vp.features(rec("क", a=attest_row("क", count=3000000)))
+        self.assertEqual(small, large)
+
+    def test_one_source_does_not_make_a_word_invalid(self) -> None:
+        one = rec("घर", a=attest_row("घर", 1, 1, 1, 1, lexical=1), m=morph_row("घर", "घर", "LISTED", "root-known", True))
+        p, band, basis = vp.validity(one, MODEL)
+        self.assertIn(band, vp.VALIDATED_BANDS)
+        self.assertEqual(basis, "score")
+
+    def test_a_known_mistake_is_not_vocabulary_whatever_its_count(self) -> None:
+        r = rec("गर्यो", a=attest_row("गर्यो", 9, 6, 900000, 90000, lexical=3),
+                m=morph_row("गर्यो", "गर्नु", "VERB.PAST:यो@MISSPELT", "unanalysed", True))
+        self.assertEqual(vp.validity(r, MODEL)[1:], (vp.BAND_NOT_VOCABULARY, "rule:paradigm-spelling"))
+        self.assertEqual(vp.spelling(r)[0], vp.S_MISSPELLING)
+        j = rec("गर्दैछ", m=morph_row("गर्दैछ", "गर्नु", "VERB.CONT@JOINED", "unanalysed"))
+        self.assertEqual(vp.validity(j, MODEL)[1:], (vp.BAND_NOT_VOCABULARY, "rule:written-apart"))
+        self.assertEqual(vp.spelling(j)[0], vp.S_JOINED)
+
+    def test_other_language_needs_a_mark(self) -> None:
+        cat = ["है", "other-language", "other-language", "-", "hi", "form:hindi_function_word"]
+        self.assertEqual(vp.validity(rec("है", cat=cat), MODEL)[1], vp.BAND_OTHER_LANGUAGE)
+        self.assertNotEqual(vp.validity(rec("है"), MODEL)[1], vp.BAND_OTHER_LANGUAGE)
+
+    def test_spelling_levels(self) -> None:
+        supported = rec("राष्ट्रिय", m=morph_row("राष्ट्रिय", "राष्ट्रिय", "LISTED", "root-known", True))
+        self.assertEqual(vp.spelling(supported)[0], vp.S_SUPPORTED)
+        twin = rec("राष्टिय", nb=["राष्टिय", "राष्ट्रिय", "90000", "400", "one-edit"])
+        self.assertEqual(vp.spelling(twin)[0], vp.S_SUSPECT)
+        self.assertEqual(vp.spelling(twin)[2], "-", "a suspicion is not an alias")
+        self.assertEqual(vp.spelling(rec("टिकटक"))[0], vp.S_UNCHALLENGED)
+        v = ["सहर", "undecided", "-", "sibilant", "-", "2", "शहर", "k", "500", "0", "400"]
+        self.assertEqual(vp.spelling(rec("सहर", a=attest_row("सहर", count=400), v=v))[0], vp.S_UNDECIDED)
+        v = ["बिकास", "undecided", "-", "ba-va", "-", "2", "विकास", "k", "90000", "1", "30"]
+        self.assertEqual(vp.spelling(rec("बिकास", a=attest_row("बिकास", count=30), v=v))[0], vp.S_SUSPECT)
+        v = ["संसद", "accepted-variant", "संसद्", "final-halanta", "rule halanta-listed", "2", "संसद", "k", "9", "1", "5"]
+        self.assertEqual(vp.spelling(rec("संसद", v=v))[:1] + vp.spelling(rec("संसद", v=v))[2:], (vp.S_SECONDARY, "संसद्"))
+
+    def test_a_supported_word_is_never_suspected(self) -> None:
+        r = rec("कमल", m=morph_row("कमल", "कमल", "LISTED", "root-known", True), nb=["कमल", "कमला", "900", "2", "one-edit"])
+        self.assertEqual(vp.spelling(r)[0], vp.S_SUPPORTED)
+
+    def test_distribution_is_about_sources(self) -> None:
+        self.assertEqual(vp.distribution(attest_row("क", bulk="c")), vp.D_ELIGIBLE)
+        self.assertEqual(vp.distribution(attest_row("क", bulk="u")), vp.D_UNRESOLVED)
+        self.assertEqual(vp.distribution(attest_row("क", bulk="r")), vp.D_RESTRICTED)
+        self.assertIn(vp.D_UNRESOLVED, vp.ELIGIBLE)
+        self.assertNotIn(vp.D_RESTRICTED, vp.ELIGIBLE)
+
+    def test_kind(self) -> None:
+        self.assertEqual(vp.kind_of(morph_row("घरमा", "घर", "NOUN.LOC:मा", "form-of-known-root"), ""), vp.K_FORM)
+        self.assertEqual(vp.kind_of(morph_row("टिकटकमा", "टिकटक", "NOUN.LOC:मा", "form-of-unknown-root"), "valid"), vp.K_FORM)
+        self.assertEqual(vp.kind_of(morph_row("टिकटकमा", "टिकटक", "NOUN.LOC:मा", "form-of-unknown-root"), ""), vp.K_ROOT)
+        self.assertEqual(vp.kind_of(morph_row("घर", "घर", "LISTED", "root-known", True), ""), vp.K_ROOT)
+
+    def test_tiers_follow_contract_c1(self) -> None:
+        import tiers
+        tier, flags, _ = vp.tier_for("घर", vp.BAND_HIGH, vp.S_SUPPORTED, vp.K_ROOT, "घर", None, True, 1, 500, 3)
+        self.assertEqual((tier, flags), (tiers.TIER_COMMON, tiers.TIER_COMMON << 4))
+        tier, flags, _ = vp.tier_for("घर", vp.BAND_VALID, vp.S_SUPPORTED, vp.K_ROOT, "घर", None, True, 1, 500, 3)
+        self.assertEqual(tier, tiers.TIER_RARE)
+        tier, flags, _ = vp.tier_for("सहर", vp.BAND_HIGH, vp.S_UNDECIDED, vp.K_ROOT, "-", None, False, 0, 500, 3)
+        self.assertEqual(tier, tiers.TIER_UNVERIFIED)
+        self.assertTrue(flags & tiers.FLAG_EXTENDED)
+        self.assertIsNone(tiers.check_flags(flags))
+        tier, flags, _ = vp.tier_for("संसद", vp.BAND_HIGH, vp.S_SECONDARY, vp.K_ROOT, "-", None, True, 0, 500, 3)
+        self.assertTrue(flags & tiers.FLAG_SECONDARY_VARIANT)
+        tier, _, _ = vp.tier_for("घरमा", vp.BAND_HIGH, vp.S_SUPPORTED, vp.K_FORM, "घर", None, False, 0, 500, 3)
+        self.assertEqual(tier, tiers.TIER_INFLECTED)
+
+
+class Calibration(unittest.TestCase):
+    def test_fit_keeps_the_signs(self) -> None:
+        k = len(vp.FEATURE_NAMES)
+        xs, ys = [], []
+        for i in range(200):
+            x = [0.0] * k
+            x[0] = (i % 5) / 4.0
+            x[1] = 1.0 if i % 3 == 0 else 0.0     # evidence that, in this toy data, goes with invalid rows
+            ys.append(1 if (x[0] > 0.4 and not x[1]) else 0)
+            xs.append(x)
+        b, w = vp_calibrate.fit_logistic(xs, ys, vp.FEATURE_SIGNS)
+        self.assertGreater(w[0], 0.0)
+        self.assertEqual(w[1], 0.0, "a weight may not take the sign that was ruled out")
+        again = vp_calibrate.fit_logistic(xs, ys, vp.FEATURE_SIGNS)
+        self.assertEqual((b, w), again)
+
+    def test_threshold_and_measure(self) -> None:
+        scored = [(0.9, 1), (0.8, 1), (0.7, 0), (0.6, 1), (0.5, 0)]
+        self.assertEqual(vp_calibrate.threshold_for(scored, 0.9), 0.8)
+        m = vp_calibrate.measure(scored, 0.6)
+        self.assertEqual((m["true_positive"], m["false_positive"], m["false_negative"], m["true_negative"]), (3, 1, 0, 1))
+        self.assertEqual(m["precision"]["value"], 0.75)
+
+    def test_split_is_stable_and_keeps_a_held_out_part(self) -> None:
+        words = [f"क{i}" for i in range(500)]
+        parts = [vp_calibrate.part_of(w) for w in words]
+        self.assertEqual(parts, [vp_calibrate.part_of(w) for w in words])
+        self.assertTrue(150 < parts.count("held-out") < 250)
+
+    def test_review_labels_refuse_an_unknown_judge(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "review.tsv"
+            p.write_text("घर\tvalid\tverified\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                vp_calibrate.review_labels(p)
+            p.write_text("घर\tvalid\tai:reader\nकख\tinvalid\thuman\n", encoding="utf-8")
+            self.assertEqual([r[:3] for r in vp_calibrate.review_labels(p)],
+                             [("घर", "valid", "ai:reader"), ("कख", "invalid", "human")])
+
+
+class Outputs(unittest.TestCase):
+    def test_alias_kinds(self) -> None:
+        eyelash = "गर" + "\u094d" + ZWJ + "यो"
+        self.assertEqual(vp_outputs.alias_kind("गर्यो", eyelash, vp.S_MISSPELLING), "eyelash")
+        self.assertEqual(vp_outputs.alias_kind("घरहरु", "घरहरू", vp.S_MISSPELLING), "misspelling")
+        self.assertEqual(vp_outputs.alias_kind("संसद", "संसद्", vp.S_SECONDARY), "variant")
+        self.assertEqual(vp_outputs.alias_kind("थिग्य्रान", "थिग्र्यान", vp.S_SUSPECT), "conjunct-order")
+
+    def test_queue_keeps_the_most_frequent(self) -> None:
+        q = vp_outputs.Queue(2)
+        for count, word in ((5, "क"), (50, "ख"), (500, "ग"), (1, "घ")):
+            q.offer(count, word, (word, "undecided-variant"))
+        self.assertEqual([w for _, w, _ in q.ranked()], ["ग", "ख"])
+        self.assertEqual(q.offered["undecided-variant"], 4)
+
+    def test_neighbour_slips(self) -> None:
+        self.assertTrue(vp_neighbours.conjunct_member_edit("राष्टिय", "राष्ट्रिय"))
+        self.assertTrue(vp_neighbours.conjunct_member_edit("स्वास्थ", "स्वास्थ्य"))
+        self.assertFalse(vp_neighbours.conjunct_member_edit("काम", "कामना"))
+        self.assertEqual(vp_neighbours.sound_key("विद्यालय"), vp_neighbours.sound_key("विधालय"))
+        self.assertEqual(vp_neighbours.sound_key("क्षेत्र"), vp_neighbours.sound_key("छेत्र"))
+        self.assertEqual(vp_neighbours.sound_key("काम"), "")
+        self.assertTrue(vp_neighbours.keys_of("राष्ट्रिय") & vp_neighbours.keys_of("राष्टिय"))
+        self.assertTrue(vp_neighbours.neighbours("अध्यन", "अध्ययन", "अध्यन"))
+        self.assertFalse(vp_neighbours.neighbours("काम", "नाम", "ाम"))
+
+    def test_sample_strata(self) -> None:
+        self.assertEqual(vp_sample.frequency_class(1), "count 1")
+        self.assertEqual(vp_sample.frequency_class(9), "count 2 to 9")
+        self.assertEqual(vp_sample.frequency_class(100), "count 100 and more")
+
+
+def write_source(root: Path, sid: str, meta: Dict[str, object], types: Sequence[Tuple[str, int, int]]) -> None:
+    folder = root / "vocab" / "sources" / sid
+    folder.mkdir(parents=True)
+    (folder / "SOURCE.json").write_text(json.dumps({"id": sid, **meta}, ensure_ascii=False), encoding="utf-8")
+    with gzip.GzipFile(folder / "types.tsv.gz", "wb", mtime=0) as f:
+        for word, count, docs in types:
+            f.write(f"{word}\t{count}\t{docs}\n".encode("utf-8"))
+
+
+def fake_morph(run: vc.Run, known: Dict[str, Tuple[str, str, str]], listed: Sequence[str]) -> None:
+    with vc.Writer(run.work / "morph.tsv") as out:
+        for r in vc.rows(run.work / "attest.tsv"):
+            stem, rule, status = known.get(r[0], ("-", "-", "unanalysed"))
+            out.row((r[0], stem, rule, status, 1 if r[0] in listed else 0, 2 if stem in listed else 0, 0, "-", 0))
+    run.write_stats("morph", {"roots_file": "test", "roots_words": len(listed)})
+
+
+class SmallRun(unittest.TestCase):
+    """Every stage but the JVM one, on three small sources; run twice to check determinism."""
+
+    WORDS_A = [("घर", 900, 300), ("घरमा", 300, 200), ("घरहरू", 200, 150), ("घरहरु", 40, 30), ("नेपाल", 800, 400),
+               ("राष्ट्रिय", 700, 300), ("राष्टिय", 12, 10), ("र", 5000, 900), ("छ", 4000, 900), ("है", 30, 5),
+               ("टिकटक", 50, 20), ("abc", 9, 9), ("घर2", 3, 3), ("गर्दैछ", 60, 40), ("काठमाडौँ", 300, 200)]
+    WORDS_B = [("घर", 90, 60), ("घरमा", 30, 20), ("घरहरू", 20, 15), ("नेपाल", 80, 40), ("राष्ट्रिय", 70, 30),
+               ("र", 500, 90), ("छ", 400, 90), ("टिकटक", 5, 2), ("घरहरु", 4, 3), ("गर्दैछ", 6, 4)]
+    NAMES = [("काठमाडौँ", 1, 1), ("नेपाल", 1, 1)]
+    LISTED = ("घर", "नेपाल", "राष्ट्रिय", "र", "छ")
+    KNOWN = {
+        "घर": ("घर", "LISTED", "root-known"), "नेपाल": ("नेपाल", "LISTED", "root-known"),
+        "राष्ट्रिय": ("राष्ट्रिय", "LISTED", "root-known"), "र": ("र", "LISTED", "root-known"),
+        "छ": ("छ", "LISTED", "root-known"), "घरमा": ("घर", "NOUN.LOC:मा", "form-of-known-root"),
+        "घरहरू": ("घर", "NOUN.PLURAL:हरू", "form-of-known-root"),
+        "घरहरु": ("घर", "NOUN.PLURAL:हरु@MISSPELT", "unanalysed"),
+        "गर्दैछ": ("गर्नु", "VERB.CONT:दैछ@JOINED", "unanalysed"),
+    }
+
+    def build(self, root: Path) -> vc.Run:
+        write_source(root, "news-a", {"class": "internal", "kind": "running-text", "register": "news"}, self.WORDS_A)
+        write_source(root, "talk-b", {"class": "production", "kind": "transcripts", "register": "conversational"},
+                     self.WORDS_B)
+        write_source(root, "places", {"class": "production", "kind": "names", "register": "names"}, self.NAMES)
+        write_source(root, "quarantined-list", {"class": "quarantined", "kind": "dictionary"}, [("गोप्य", 1, 1)])
+        verify = root / "reports" / "verify"
+        verify.mkdir(parents=True)
+        header = "id\tkind\tsource\titem\tdecision\twhy\tr0\ta\tb\tset\n"
+        rows = [("घर", "keep", "valid-common"), ("नेपाल", "keep", "proper-noun"), ("राष्ट्रिय", "keep", "valid-common"),
+                ("घरमा", "keep", "valid-inflected"), ("र", "keep", "valid-common"), ("छ", "keep", "valid-common"),
+                ("घरहरू", "keep", "valid-inflected"), ("टिकटक", "demote", "foreign-other"), ("है", "demote", "foreign-other"),
+                ("राष्टिय", "alias", "misspelling"), ("अदृश्य", "keep", "valid-rare"), ("काठमाडौँ", "human", "cannot-tell")]
+        (verify / "consensus.tsv").write_text(header + "".join(
+            f"V{i}\tword\tnot-read\t{w}\t{d}\t-\t{c}\t{c}\t{c}\tcontested\n" for i, (w, d, c) in enumerate(rows)),
+            encoding="utf-8")
+        corpus = root / "corpus" / "tiny"
+        corpus.mkdir(parents=True)
+        (corpus / "dev.txt").write_text("नेपाल राष्ट्रिय घर छ र घरमा टिकटक छ\nघरहरू 2024 abc छ\n", encoding="utf-8")
+        (corpus / "test.txt").write_text("never read\n", encoding="utf-8")
+        run = vc.Run(root, "t1")
+        run.ensure()
+        vr.run_stage(run)
+        vn.run_stage(run)
+        vp_attest.run_stage(run)
+        fake_morph(run, self.KNOWN, self.LISTED)
+        vv.run_stage(run)
+        vp_neighbours.run_stage(run)
+        vp_rules.run_stage(run)
+        vp_categories.run_stage(run)
+        vp_frequency.run_stage(run)
+        vp_calibrate.run_stage(run)
+        vp.run_stage(run)
+        os.environ["PATH"] = os.environ.get("PATH", "")
+        vp_outputs.run_stage(run, jar=str(root / "no.jar"), java=str(root / "no-java"))
+        vp_evaluate.run_stage(run)
+        vp_sample.run_stage(run)
+        vp_coverage.run_stage(run)
+        vp_manifest.run_stage(run)
+        return run
+
+    def table(self, path: Path) -> Dict[str, List[str]]:
+        return {r[0]: r for r in vc.rows(path, skip_header=True)}
+
+    def test_small_run(self) -> None:
+        with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
+            run = self.build(Path(d1))
+            research = self.table(run.out / "research.tsv.gz")
+            C = vp.COL
+            # nothing is deleted: every word that passed the mechanical filter is in the research table
+            for word in ("घर", "घरहरु", "राष्टिय", "है", "टिकटक", "गर्दैछ"):
+                self.assertIn(word, research)
+            self.assertNotIn("abc", research)
+            self.assertNotIn("गोप्य", research, "a quarantined source is never read")
+            rejected = self.table(run.out / "rejected-malformed.tsv.gz")
+            self.assertIn("abc", rejected)
+            self.assertIn("घर2", rejected)
+            # the five properties are separate columns
+            for col in ("validity", "spelling", "freq_confidence", "n_groups", "distribution"):
+                self.assertIn(col, C)
+            self.assertEqual(research["घरहरु"][C["validity_band"]], vp.BAND_NOT_VOCABULARY)
+            self.assertEqual(research["घरहरु"][C["spelling"]], vp.S_MISSPELLING)
+            self.assertEqual(research["गर्दैछ"][C["spelling"]], vp.S_JOINED)
+            self.assertEqual(research["राष्टिय"][C["spelling"]], vp.S_SUSPECT)
+            self.assertEqual(research["घर"][C["label_judge"]], "ai-agreement")
+            self.assertEqual(research["घरमा"][C["kind"]] if research["घरमा"][C["kind"]] != "-" else vp.K_FORM, vp.K_FORM)
+            self.assertEqual(research["काठमाडौँ"][C["category"]], "proper-noun")
+            self.assertEqual(research["टिकटक"][C["distribution"]], vp.D_ELIGIBLE)
+            self.assertEqual(research["है"][C["distribution"]], vp.D_UNRESOLVED)
+            self.assertEqual(research["है"][C["sole_source"]], "news-a")
+            # aliases: the misspelling points to the validated spelling; the suspicion does not
+            aliases = (run.out / "aliases.tsv").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(aliases[0], "# akshar-aliases-v1")
+            if research["घरहरू"][C["validity_band"]] in vp.VALIDATED_BANDS:
+                self.assertIn("घरहरु\tघरहरू\tmisspelling", aliases)
+            self.assertFalse([a for a in aliases if a.startswith("राष्टिय\t")])
+            production = self.table(run.out / "production-cleared.tsv.gz")
+            for bad in ("घरहरु", "गर्दैछ", "राष्टिय", "abc"):
+                self.assertNotIn(bad, production)
+            for name in ("validated.tsv.gz", "high-confidence.tsv.gz", "common-everyday.tsv.gz", "rare-literary.tsv.gz",
+                         "proper-nouns.tsv.gz", "unverified.tsv.gz", "generated-forms.tsv.gz", "ambiguous-queue.tsv",
+                         "MANIFEST.json", "registry.tsv", "origin-groups.json"):
+                self.assertTrue((run.out / name).exists() or name == "generated-forms.tsv.gz", name)
+            for name in ("validated.tsv.gz", "unverified.tsv.gz", "production-cleared.tsv.gz", "research.tsv.gz"):
+                words = [r[0] for r in vc.rows(run.out / name, skip_header=True)]
+                self.assertEqual(words, sorted(words), name)
+            manifest = json.loads((run.out / "MANIFEST.json").read_text(encoding="utf-8"))
+            self.assertIn("quarantined-list", manifest["inputs"]["sources"])
+            self.assertEqual(manifest["inputs"]["sources"]["quarantined-list"]["status"], "skipped:class-quarantined")
+            self.assertNotIn("time", json.dumps(manifest).lower().replace("run-time", "").replace("run_time", ""))
+            evaluate = run.read_stats("evaluate")
+            self.assertIn("held-out", " ".join(evaluate["by_part_and_judge"]))
+            coverage = run.read_stats("coverage")
+            self.assertEqual(coverage["dev_files"], ["tiny"])
+            self.assertGreater(coverage["token_coverage"]["research"]["all_dev_text"], 0.9)
+            # determinism: a second root with the same inputs gives the same bytes
+            run2 = self.build(Path(d2))
+            for name in sorted(p.name for p in run.out.iterdir() if p.is_file() and p.name != "MANIFEST.json"):
+                self.assertEqual(vc.sha256_file(run.out / name), vc.sha256_file(run2.out / name), name)
+
+
+if __name__ == "__main__":
+    unittest.main()

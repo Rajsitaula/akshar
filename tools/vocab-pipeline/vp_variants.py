@@ -226,24 +226,32 @@ def decide(members: Sequence[Member]) -> List[Decision]:
 
 
 COLUMNS = ("word", "variant_status", "variant_target", "variant_kinds", "variant_rule", "cluster_size", "cluster_anchor",
-           "cluster_key")
+           "cluster_key", "anchor_count", "anchor_supported", "runner_up_count")
 
 
-def _members(run: vc.Run) -> Iterator[Tuple[str, Member]]:
+def is_supported(status: str, rule: str, listed: bool, n_lexical: int) -> bool:
+    """Support for a spelling that does not come from counting it: the open list, a standard form
+    of a listed root, or a list compiled by people. A known mistake of the engine is never supported."""
+    if vm.spelling_flag(rule) in ("MISSPELT", "JOINED"):
+        return False
+    return listed or status in ("root-known", "form-of-known-root") or n_lexical > 0
+
+
+def _members(run: vc.Run) -> Iterator[Tuple[str, Member, int]]:
     """(fold key, member) for every word: the attestation and morphology tables read in step."""
     morph = vc.rows(run.work / "morph.tsv")
     for a in vc.rows(run.work / "attest.tsv"):
         m = next(morph)
         if m[0] != a[0]:
             raise RuntimeError("attest.tsv and morph.tsv are not aligned; run 'morph' again")
-        yield fold(a[0]), Member(a[0], int(a[2]), int(a[5]), m[3], m[2], m[1], m[4] == "1")
+        yield fold(a[0]), Member(a[0], int(a[2]), int(a[5]), m[3], m[2], m[1], m[4] == "1"), int(a[11])
 
 
 def run_stage(run: vc.Run) -> Dict[str, object]:
     sink = vc.SortSink(run.tmp, memory="500M", stable=False)
     words = 0
-    for key, m in _members(run):
-        sink.row((key, m.word, m.groups, m.count, m.status, m.rule, m.stem, 1 if m.listed else 0))
+    for key, m, lexical in _members(run):
+        sink.row((key, m.word, m.groups, m.count, m.status, m.rule, m.stem, 1 if m.listed else 0, lexical))
         words += 1
     back = vc.SortSink(run.tmp, memory="300M")
     clusters = clustered_words = 0
@@ -260,6 +268,10 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
             continue
         members = [Member(r[1], int(r[2]), int(r[3]), r[4], r[5], r[6], r[7] == "1") for r in bucket]
         decisions = decide(members)
+        lexical = {r[1]: int(r[8]) for r in bucket}
+        anchor = next(m for m in members if m.word == decisions[0].anchor)
+        anchor_ok = 1 if is_supported(anchor.status, anchor.rule, anchor.listed, lexical[anchor.word]) else 0
+        runner_up = max(m.count for m in members if m.word != anchor.word)
         clusters += 1
         clustered_words += len(members)
         size = "2" if len(members) == 2 else "3-4" if len(members) <= 4 else "5-16" if len(members) <= 16 else "17+"
@@ -267,7 +279,8 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         ck = set()
         decided = False
         for d, m in zip(decisions, members):
-            back.row((d.word, d.status, d.target, d.kinds or "-", d.rule, d.size, d.anchor, key))
+            back.row((d.word, d.status, d.target, d.kinds or "-", d.rule, d.size, d.anchor, key, anchor.count,
+                      anchor_ok, runner_up))
             by_status[d.status] = by_status.get(d.status, 0) + 1
             ck.update(k for k in d.kinds.split(",") if k)
             decided = decided or d.status != "undecided"

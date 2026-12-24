@@ -135,7 +135,8 @@ def written_apart(word: str, rule: str = "", status: str = "") -> str:
 
 
 RULES: Tuple[Rule, ...] = (
-    Rule("plural-haru", "SKILL.md section 8 (वचन); varnavinyas.md section 1 kha",
+    Rule("plural-haru", "SKILL.md section 6 (table: विद्यार्थी + हरू + लाई) and section 8 (वचन): the skill writes the marker "
+         "as हरू in every example and does not state the rule in words; the engine's paradigm marks हरु as a mistake",
          "the plural marker is हरू, never हरु", plural_haru),
     Rule("nasal-class", "SKILL.md section 5 (वर्गीय नासिक्य table); varnavinyas.md section 2 item 1",
          "ङ्, ञ्, ण् only before a stop of their own class", nasal_class),

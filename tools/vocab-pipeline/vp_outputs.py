@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 The Akshar Contributors
+# SPDX-License-Identifier: Apache-2.0
+"""Stage 11: the delivered files, cut from ``research.tsv.gz`` by rules written here.
+
+    validated            validity band ``valid`` or ``high`` (property 1 only; the spelling column
+                         is beside it, so a suspected spelling is visible, not hidden)
+    high-confidence      band ``high`` and a spelling nothing speaks against
+    common-everyday      high-confidence, frequent, seen in several text groups, and not rarer in
+                         conversation and speech than in news and web by more than the stated factor
+    rare-literary        validated with an acceptable spelling, and rare or mostly literary
+    proper-nouns         every word whose category is a name, with the kind its source gives
+    unverified           not enough evidence either way, and words marked as another language
+    production-cleared   validated, acceptable spelling, eligible for distribution
+    aliases              a misspelling or secondary variant and the validated spelling a rule points to
+    ambiguous-queue      the undecided cases, the most frequent first
+
+A word a rule names as a mistake (band ``not-vocabulary``) is in ``research.tsv.gz`` and, when the
+right spelling is validated, in ``aliases.tsv``. Nothing is deleted.
+
+Roots and forms. The production list marks each word ``root`` or ``observed-form``. Whether a
+form must be stored is measured, not assumed: the engine is run once more with the production
+roots as its only known words, and a form is marked as recognised at run time only when that
+run reads it as a standard form of one of those roots.
+"""
+
+from __future__ import annotations
+
+import heapq
+import sys
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+import vp_common as vc
+import vp_morph as vm
+import vp_properties as vp
+import vp_registry as vr
+
+_DICT_PIPELINE = Path(__file__).resolve().parents[1] / "dict-pipeline"
+if str(_DICT_PIPELINE) not in sys.path:
+    sys.path.insert(0, str(_DICT_PIPELINE))
+
+import orthography_repairs as repairs  # noqa: E402
+
+C = vp.COL
+
+# Parameters of the cuts. Each is reported in the manifest; none is fitted on held-out data.
+COMMON_MIN_WEIGHT = 400        # w_all on the 1..1000 scale
+COMMON_MIN_TEXT_GROUPS = 3
+EVERYDAY_MIN = -2.0            # log2: at most four times rarer in conversation than in news and web
+RARE_MAX_WEIGHT = 150
+LITERARY_SHARE = 0.5
+KEEP_FORM_MIN_WEIGHT = 400     # a form at or above this w_cleared keeps its own entry and weight
+QUEUE_CAP = 20000
+STORAGE_LEVELS = (300, 400, 500, 600)
+
+BAND_COLUMNS = (
+    "word", "validity", "validity_band", "validity_basis", "spelling", "kind", "stem", "rule", "category", "w_all",
+    "w_cleared", "everyday", "freq_confidence", "n_sources", "n_groups", "count_all", "distribution", "tier", "flags",
+)
+PROPER_COLUMNS = (
+    "word", "name_kinds", "validity", "validity_band", "spelling", "n_sources", "n_groups", "count_all", "w_all",
+    "w_cleared", "distribution", "tier",
+)
+UNVERIFIED_COLUMNS = (
+    "word", "validity", "validity_band", "validity_basis", "spelling", "spelling_evidence", "category", "language",
+    "morph_status", "stem", "n_sources", "n_groups", "count_all", "docs", "w_all", "distribution",
+)
+PRODUCTION_COLUMNS = (
+    "word", "kind", "stored", "stem", "rule", "w_cleared", "w_all", "tier", "flags", "tier_rule", "validity",
+    "validity_band", "spelling", "category", "distribution", "n_sources", "n_groups", "sole_source",
+)
+QUEUE_COLUMNS = (
+    "rank", "word", "reason", "question", "candidate", "count_all", "n_groups", "validity", "validity_band",
+    "spelling", "w_all", "evidence",
+)
+
+LIT = vc.REGISTERS.index("literary")
+
+
+def pick(row: Sequence[str], columns: Sequence[str]) -> List[str]:
+    return [row[C[c]] for c in columns]
+
+
+def literary_share(row: Sequence[str]) -> float:
+    counts = [int(x) for x in row[C["registers_all"]].split(",")]
+    total = sum(counts)
+    return counts[LIT] / total if total else 0.0
+
+
+def alias_kind(source: str, target: str, level: str) -> str:
+    if repairs.strip_joiners(source) == repairs.strip_joiners(target):
+        return "eyelash" if repairs.with_eyelash(source) == target else "joiner"
+    if repairs.has_wrong_conjunct_order(source) and repairs.with_conjunct_order_fixed(source) == target:
+        return "conjunct-order"
+    return "variant" if level == vp.S_SECONDARY else "misspelling"
+
+
+class Queue:
+    """Keeps the ``cap`` most frequent rows offered to it."""
+
+    def __init__(self, cap: int) -> None:
+        self.cap = cap
+        self.heap: List[Tuple[int, str, Tuple[str, ...]]] = []
+        self.offered: Dict[str, int] = {}
+
+    def offer(self, count: int, word: str, row: Tuple[str, ...]) -> None:
+        self.offered[row[1]] = self.offered.get(row[1], 0) + 1
+        item = (count, word, row)
+        if len(self.heap) < self.cap:
+            heapq.heappush(self.heap, item)
+        elif item > self.heap[0]:
+            heapq.heapreplace(self.heap, item)
+
+    def ranked(self) -> List[Tuple[int, str, Tuple[str, ...]]]:
+        return sorted(self.heap, key=lambda x: (-x[0], x[1]))
+
+
+def queue_row(row: Sequence[str], model_t: float) -> Optional[Tuple[str, ...]]:
+    """(word, reason, question, candidate, evidence) when the word is worth a review, else None."""
+    word, band, level = row[0], row[C["validity_band"]], row[C["spelling"]]
+    evidence = row[C["spelling_evidence"]]
+    if level == vp.S_SUSPECT and band in vp.VALIDATED_BANDS:
+        if row[C["spelling_target"]] != "-":
+            cand = row[C["spelling_target"]]
+        elif row[C["twin"]] != "-":
+            cand = row[C["twin"]]
+        else:
+            cand = row[C["cluster_anchor"]]
+        return (word, "suspected-spelling", "a word of its own, or a misspelling of the candidate?", cand, evidence)
+    if level == vp.S_UNDECIDED and band in vp.VALIDATED_BANDS:
+        return (word, "undecided-variant", "which spelling is preferred, or are both accepted, or are they two words?",
+                row[C["cluster_anchor"]], evidence)
+    if level == vp.S_MISSPELLING and row[C["spelling_target"]] == "-" and band == vp.BAND_NOT_VOCABULARY:
+        return (word, "mistake-without-a-target", "what is the standard spelling?", "-", evidence)
+    if band == vp.BAND_OTHER_LANGUAGE and row[C["language"]] in ("hi", "mai", "sa") and row[C["listed"]] == "0":
+        return (word, "other-language", "is this also a Nepali word?", row[C["language"]], row[C["validity_basis"]])
+    if band == vp.BAND_UNVERIFIED and row[C["validity_basis"]] == "score" and level in vp.FIRM_LEVELS \
+            and float(row[C["validity"]]) >= model_t - 0.1:
+        return (word, "validity-near-threshold", "is this a Nepali word?", "-", "score " + row[C["validity"]])
+    return None
+
+
+def _write_roots(path: Path, words: Sequence[str]) -> None:
+    with vc.Writer(path) as out:
+        out.write("# akshar-dict-v1 locale=ne-NP\n")
+        for w in words:
+            out.row((w, 100, 0))
+
+
+def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None) -> Dict[str, object]:
+    research = run.out / "research.tsv.gz"
+    sources = vr.read(run.work / "registry.tsv")
+    props = run.read_stats("properties")
+    t_valid = float(props["thresholds"]["valid"])  # type: ignore[index]
+    counts: Dict[str, int] = {}
+    alias_candidates: Dict[str, Tuple[str, str]] = {}
+    queue = Queue(QUEUE_CAP)
+    names_by_kind: Dict[str, int] = {}
+    rare_why: Dict[str, int] = {}
+
+    def bump(name: str) -> None:
+        counts[name] = counts.get(name, 0) + 1
+
+    writers = {
+        "validated": (vc.Writer(run.out / "validated.tsv.gz"), BAND_COLUMNS),
+        "high-confidence": (vc.Writer(run.out / "high-confidence.tsv.gz"), BAND_COLUMNS),
+        "common-everyday": (vc.Writer(run.out / "common-everyday.tsv.gz"), BAND_COLUMNS),
+        "rare-literary": (vc.Writer(run.out / "rare-literary.tsv.gz"), BAND_COLUMNS + ("why",)),
+        "proper-nouns": (vc.Writer(run.out / "proper-nouns.tsv.gz"), PROPER_COLUMNS),
+        "unverified": (vc.Writer(run.out / "unverified.tsv.gz"), UNVERIFIED_COLUMNS),
+    }
+    for w, cols in writers.values():
+        w.row(cols)
+    candidates = vc.Writer(run.work / "production.candidates.tsv")
+    for row in vc.rows(research, skip_header=True):
+        band, level = row[C["validity_band"]], row[C["spelling"]]
+        validated = band in vp.VALIDATED_BANDS
+        correct = level in vp.CORRECT_LEVELS
+        firm = level in vp.FIRM_LEVELS
+        category = row[C["category"]]
+        if validated:
+            writers["validated"][0].row(pick(row, BAND_COLUMNS))
+            bump("validated")
+            if band == vp.BAND_HIGH and (firm or level == vp.S_SECONDARY):
+                writers["high-confidence"][0].row(pick(row, BAND_COLUMNS))
+                bump("high-confidence")
+                everyday = row[C["everyday"]]
+                if firm and category not in ("proper-noun", "other-language") \
+                        and int(row[C["w_all"]]) >= COMMON_MIN_WEIGHT \
+                        and int(row[C["text_groups"]]) >= COMMON_MIN_TEXT_GROUPS \
+                        and everyday != "-" and float(everyday) >= EVERYDAY_MIN:
+                    writers["common-everyday"][0].row(pick(row, BAND_COLUMNS))
+                    bump("common-everyday")
+            if correct:
+                why = []
+                if int(row[C["w_all"]]) < RARE_MAX_WEIGHT or row[C["freq_confidence"]] in ("none", "low"):
+                    why.append("rare")
+                if literary_share(row) >= LITERARY_SHARE:
+                    why.append("literary")
+                if why:
+                    writers["rare-literary"][0].row(pick(row, BAND_COLUMNS) + ["+".join(why)])
+                    bump("rare-literary")
+                    rare_why["+".join(why)] = rare_why.get("+".join(why), 0) + 1
+                if row[C["distribution"]] in vp.ELIGIBLE:
+                    candidates.row(row)
+                    bump("production-cleared")
+                else:
+                    bump("validated_correct_but_not_eligible")
+        elif band in (vp.BAND_UNVERIFIED, vp.BAND_OTHER_LANGUAGE):
+            writers["unverified"][0].row(pick(row, UNVERIFIED_COLUMNS))
+            bump("unverified")
+        else:
+            bump("not-vocabulary")
+        if category == "proper-noun":
+            writers["proper-nouns"][0].row(pick(row, PROPER_COLUMNS))
+            bump("proper-nouns")
+            kinds = row[C["name_kinds"]]
+            names_by_kind[kinds] = names_by_kind.get(kinds, 0) + 1
+        target = row[C["spelling_target"]]
+        if target != "-" and level in (vp.S_MISSPELLING, vp.S_SECONDARY, vp.S_SUSPECT):
+            alias_candidates[row[0]] = (target, level)
+        q = queue_row(row, t_valid)
+        if q is not None:
+            queue.offer(int(row[C["count_all"]]), row[0], (
+                q[0], q[1], q[2], q[3], row[C["count_all"]], row[C["n_groups"]], row[C["validity"]], band, level,
+                row[C["w_all"]], q[4]))
+    for w, _ in writers.values():
+        w.close()
+    candidates.close()
+
+    # Aliases: the target must itself be a validated word with an acceptable spelling.
+    targets = {t for t, _ in alias_candidates.values()}
+    good = set()
+    for row in vc.rows(run.out / "validated.tsv.gz", skip_header=True):
+        if row[0] in targets and row[4] in vp.CORRECT_LEVELS and row[0] not in alias_candidates:
+            good.add(row[0])
+    alias_rows: List[Tuple[str, str, str]] = []
+    alias_by_kind: Dict[str, int] = {}
+    dropped = 0
+    for source in sorted(alias_candidates):
+        target, level = alias_candidates[source]
+        seen = {source}
+        while target in alias_candidates and target not in seen:   # a secondary variant of a secondary variant
+            seen.add(target)
+            target = alias_candidates[target][0]
+        if target not in good:
+            dropped += 1
+            continue
+        kind = alias_kind(source, target, level)
+        alias_rows.append((source, target, kind))
+        alias_by_kind[kind] = alias_by_kind.get(kind, 0) + 1
+    part = run.out / "aliases.tsv.part"
+    repairs.write_alias_table(part, alias_rows)
+    part.replace(run.out / "aliases.tsv")
+    del targets, good, alias_candidates
+
+    # The review queue.
+    with vc.Writer(run.out / "ambiguous-queue.tsv") as out:
+        out.row(QUEUE_COLUMNS)
+        for rank, (_, _, r) in enumerate(queue.ranked(), 1):
+            out.row((rank,) + r)
+    queue_reasons: Dict[str, int] = {}
+    for _, _, r in queue.heap:
+        queue_reasons[r[1]] = queue_reasons.get(r[1], 0) + 1
+
+    storage = _production(run, sources, Path(jar) if jar else vm.DEFAULT_JAR, Path(java) if java else vm.DEFAULT_JAVA)
+
+    stats: Dict[str, object] = {
+        "rows": {k: counts.get(k, 0) for k in (
+            "validated", "high-confidence", "common-everyday", "rare-literary", "proper-nouns", "unverified",
+            "production-cleared", "not-vocabulary", "validated_correct_but_not_eligible")},
+        "proper_nouns_by_kind": dict(sorted(names_by_kind.items())),
+        "rare_literary_by_reason": dict(sorted(rare_why.items())),
+        "aliases": {"rows": len(alias_rows), "by_kind": dict(sorted(alias_by_kind.items())),
+                    "candidates_dropped_because_the_target_is_not_a_validated_spelling": dropped},
+        "queue": {"rows": len(queue.heap), "cap": QUEUE_CAP, "cases_found_by_reason": dict(sorted(queue.offered.items())),
+                  "rows_by_reason": dict(sorted(queue_reasons.items()))},
+        "production": storage,
+        "parameters": {
+            "common_min_weight": COMMON_MIN_WEIGHT, "common_min_text_groups": COMMON_MIN_TEXT_GROUPS,
+            "everyday_min_log2": EVERYDAY_MIN, "rare_max_weight": RARE_MAX_WEIGHT, "literary_share": LITERARY_SHARE,
+            "keep_form_min_weight": KEEP_FORM_MIN_WEIGHT, "queue_cap": QUEUE_CAP,
+        },
+        "not_assigned": "regional and archaic words: no source in the registry marks them",
+    }
+    run.write_stats("outputs", stats)
+    return stats
+
+
+def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path) -> Dict[str, object]:
+    """Writes ``production-cleared.tsv.gz`` and measures what storing roots instead of forms saves."""
+    work = run.work / "storage"
+    work.mkdir(parents=True, exist_ok=True)
+    cand = run.work / "production.candidates.tsv"
+    roots: List[str] = []
+    with vc.Writer(work / "forms.txt") as forms:
+        for row in vc.rows(cand):
+            if row[C["kind"]] == vp.K_ROOT:
+                roots.append(row[0])
+            else:
+                forms.row((row[0],))
+    _write_roots(work / "roots.tsv", roots)
+    n_roots = len(roots)
+    del roots
+    analysed = work / "forms.analysed.tsv"
+    engine_ran = True
+    try:
+        vm.analyse_file(work / "forms.txt", analysed, jar, java, work / "roots.tsv", heap="1100m")
+    except (RuntimeError, OSError) as e:
+        vc.log(f"outputs: the engine run over the production forms failed: {e}")
+        engine_ran = False
+
+    group_names = {s.group_index: s.group for s in sources}
+    bulk_of = {s.id: s.bulk for s in sources}
+    by_tier: Dict[str, int] = {}
+    by_stored: Dict[str, int] = {}
+    by_dist: Dict[str, int] = {}
+    sole_source: Dict[str, int] = {}
+    sole_group: Dict[str, int] = {}
+    extended = 0
+    total = 0
+    bytes_all = bytes_roots = 0
+    recognised_at = {t: 0 for t in STORAGE_LEVELS}
+    kept_at = {t: 0 for t in STORAGE_LEVELS}
+    bytes_kept_at = {t: 0 for t in STORAGE_LEVELS}
+    unrecognised = bytes_unrecognised = 0
+    engine = vc.rows(analysed) if engine_ran else iter(())
+    with vc.Writer(run.out / "production-cleared.tsv.gz") as out:
+        out.row(PRODUCTION_COLUMNS)
+        for row in vc.rows(cand):
+            word = row[0]
+            size = len(word.encode("utf-8")) + 1
+            total += 1
+            bytes_all += size
+            w_cleared = int(row[C["w_cleared"]])
+            if row[C["kind"]] == vp.K_ROOT:
+                stored = "root"
+                bytes_roots += size
+            else:
+                e = next(engine, None) if engine_ran else None
+                if e is not None and e[0] != word:
+                    raise RuntimeError("the engine's answers are not aligned with the production forms")
+                recognised = e is not None and e[3] == "form-of-known-root" and vm.spelling_flag(e[2]) == "STANDARD"
+                if not engine_ran:
+                    stored = "form:stored-engine-not-run"
+                elif not recognised:
+                    stored = "form:stored-not-recognised"
+                    unrecognised += 1
+                    bytes_unrecognised += size
+                else:
+                    stored = "form:stored-frequent" if w_cleared >= KEEP_FORM_MIN_WEIGHT else "form:recognised-at-run-time"
+                    for t in STORAGE_LEVELS:
+                        if w_cleared >= t:
+                            kept_at[t] += 1
+                            bytes_kept_at[t] += size
+                        else:
+                            recognised_at[t] += 1
+            vals = {"stored": stored}
+            out.row([vals.get(c) or row[C[c]] for c in PRODUCTION_COLUMNS])
+            tier = row[C["tier"]]
+            by_tier[tier] = by_tier.get(tier, 0) + 1
+            by_stored[stored] = by_stored.get(stored, 0) + 1
+            dist = row[C["distribution"]]
+            by_dist[dist] = by_dist.get(dist, 0) + 1
+            if int(row[C["flags"]]) & 4:
+                extended += 1
+            if row[C["sole_source"]] != "-":
+                sole_source[row[C["sole_source"]]] = sole_source.get(row[C["sole_source"]], 0) + 1
+            if row[C["n_groups"]] == "1":
+                g = group_names[int(row[C["groups"]])]
+                sole_group[g] = sole_group.get(g, 0) + 1
+
+    def share(n: int) -> float:
+        return round(n / total, 6) if total else 0.0
+
+    offered = sum(by_tier.get(t, 0) for t in ("COMMON", "INFLECTED", "PROPER_NOUN"))
+    penalized = by_tier.get("RARE", 0) + by_tier.get("REGIONAL", 0)
+    n_forms = total - n_roots
+    result: Dict[str, object] = {
+        "rows": total, "by_tier": dict(sorted(by_tier.items())), "rows_with_the_extended_bit": extended,
+        "by_distribution": dict(sorted(by_dist.items())),
+        "recognition_set": total,
+        "suggestion_set_trusted_everywhere": offered,
+        "suggestion_set_penalized_never_predicted": penalized,
+        "recognized_only_never_offered": by_tier.get("UNVERIFIED", 0) + by_tier.get("BOUND_MARKER", 0),
+        "roots": n_roots, "observed_forms": n_forms, "by_stored": dict(sorted(by_stored.items())),
+        "attested_by_one_source_only": {
+            k: {"words": v, "share_of_production_list": share(v), "bulk_distribution": bulk_of.get(k, "?")}
+            for k, v in sorted(sole_source.items(), key=lambda kv: (-kv[1], kv[0]))},
+        "attested_by_one_origin_group_only": {
+            k: {"words": v, "share_of_production_list": share(v)}
+            for k, v in sorted(sole_group.items(), key=lambda kv: (-kv[1], kv[0]))},
+        "storage": {
+            "engine_run": engine_ran,
+            "a_full_forms": {"entries": total, "bytes_of_words": bytes_all},
+            "b_roots_and_run_time_recognition": {
+                "entries": n_roots + unrecognised, "bytes_of_words": bytes_roots + bytes_unrecognised,
+                "forms_the_engine_recognises_from_a_stored_root": n_forms - unrecognised,
+                "forms_stored_because_the_engine_does_not_recognise_them": unrecognised,
+            } if engine_ran else "NOT_MEASURED",
+            "c_roots_and_frequent_forms": {
+                str(t): {"entries": n_roots + unrecognised + kept_at[t],
+                         "bytes_of_words": bytes_roots + bytes_unrecognised + bytes_kept_at[t],
+                         "frequent_forms_stored": kept_at[t], "forms_left_to_the_engine": recognised_at[t]}
+                for t in STORAGE_LEVELS} if engine_ran else "NOT_MEASURED",
+            "memory": "NOT_MEASURED", "lookup_cost": "NOT_MEASURED", "accuracy": "NOT_MEASURED",
+            "note": "bytes_of_words is the UTF-8 length of the words plus one separator each, not a dictionary file",
+        },
+    }
+    return result

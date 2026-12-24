@@ -6,8 +6,9 @@
     . /home/blackkspydo/data/raj-projects/akshar-data/env.sh
     python3 -B tools/vocab-pipeline/vocab_pipeline.py <stage> --run-id <id>
 
-Stages, in order: registry, normalize, attest, morph, variants, rules, context, categories,
-frequency, properties, outputs, manifest. Afterwards: calibrate, sample, coverage, report.
+Stages, in order: registry, normalize, attest, morph, variants, neighbours, rules, context,
+categories, frequency, fit, properties, outputs, manifest. Afterwards: evaluate, sample, coverage,
+report.
 ``all`` runs the stages from ``--from`` to ``--to``. See README.md in this folder.
 """
 
@@ -29,16 +30,18 @@ STAGES: Dict[str, str] = {
     "attest": "vp_attest",
     "morph": "vp_morph",
     "variants": "vp_variants",
+    "neighbours": "vp_neighbours",
     "rules": "vp_rules",
     "context": "vp_context",
     "categories": "vp_categories",
     "frequency": "vp_frequency",
+    "fit": "vp_calibrate",
     "properties": "vp_properties",
     "outputs": "vp_outputs",
     "manifest": "vp_manifest",
 }
 EXTRA: Dict[str, str] = {
-    "calibrate": "vp_calibrate",
+    "evaluate": "vp_evaluate",
     "sample": "vp_sample",
     "coverage": "vp_coverage",
     "report": "vp_report",
@@ -55,6 +58,9 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--to", dest="last", default="manifest", help="last stage of 'all'")
     p.add_argument("--jar", help="core jar with MorphologyAnalyseCli (stage morph)")
     p.add_argument("--java", help="java binary (stage morph)")
+    p.add_argument("--roots", help="list of known roots for the morphology engine (stage morph; default: the pinned "
+                                   "open list under work/vocab-pipeline/inputs, else the app's dictionary asset)")
+    p.add_argument("--labels", help="extra label files, comma separated (stages fit and evaluate)")
     p.add_argument("--model", help="validity model JSON to apply instead of the one fitted in this run (stage properties)")
     return p.parse_args(argv)
 
@@ -64,7 +70,7 @@ def run_one(stage: str, run: vc.Run, args: argparse.Namespace) -> Dict[str, obje
     fn: Callable[..., Dict[str, object]] = module.run_stage
     options = {}
     code = fn.__code__
-    for name in ("force", "jar", "java", "model"):
+    for name in ("force", "jar", "java", "model", "roots", "labels"):
         if name in code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]:
             options[name] = getattr(args, name)
     started = time.time()

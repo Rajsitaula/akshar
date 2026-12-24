@@ -1,0 +1,450 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 The Akshar Contributors
+# SPDX-License-Identifier: Apache-2.0
+"""Stage 9: five separate properties of a word, each in its own columns.
+
+1. Linguistic validity   ``validity`` (0..1), ``validity_band``, ``validity_basis``.
+2. Spelling confidence   ``spelling``, ``spelling_evidence``, ``spelling_target``.
+3. Frequency confidence  ``freq_confidence``, ``freq_rse`` (next to ``w_all``, ``w_cleared``).
+4. Source provenance     ``n_sources``, ``n_groups``, ``sources``, ``groups``: a record, not a gate.
+5. Distribution          ``distribution``: about source terms, not about the word.
+
+None is computed from another. The only places where two meet are stated here: a word that a
+rule names as a known mistake is not vocabulary (its band says which rule), and the files of
+stage 11 combine the columns by rules written in ``vp_outputs.py``.
+
+Validity is a logistic combination of evidence that the brief names: independent origin groups,
+lists compiled by people, the project's open list, the morphology engine, document spread and
+context in running Nepali text. The weights are fitted on labelled words (``vp_calibrate.py``)
+with their signs fixed in advance: evidence can only raise validity, a broken rule can only lower
+it. No source has a weight of its own and no count enters as a count of occurrences.
+
+The stage writes ``research.tsv.gz``, one row for every word that passed the mechanical filter.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Tuple
+
+import vp_common as vc
+import vp_morph as vm
+import vp_registry as vr
+import vp_rules as vrules
+import vp_variants as vv
+
+_DICT_PIPELINE = Path(__file__).resolve().parents[1] / "dict-pipeline"
+if str(_DICT_PIPELINE) not in sys.path:
+    sys.path.insert(0, str(_DICT_PIPELINE))
+
+import orthography_repairs as repairs  # noqa: E402
+import tiers  # noqa: E402
+
+# ---------------------------------------------------------------------------------------------
+# The joined view of the stage tables
+# ---------------------------------------------------------------------------------------------
+
+
+class Rec(NamedTuple):
+    a: List[str]                    # attest.tsv row
+    m: List[str]                    # morph.tsv row
+    v: Optional[List[str]]          # variants.tsv row
+    nb: Optional[List[str]]         # neighbours.tsv row
+    ru: Optional[List[str]]         # rules.tsv row
+    cat: Optional[List[str]]        # categories.tsv row
+    ctx: Optional[List[str]]        # context.tsv row
+
+
+def joined(run: vc.Run) -> Iterator[Rec]:
+    """Every word with the rows the earlier stages wrote for it (all tables are sorted by word)."""
+    morph = vc.rows(run.work / "morph.tsv")
+    variants = vc.Side(run.work / "variants.tsv")
+    neighbours = vc.Side(run.work / "neighbours.tsv")
+    rules = vc.Side(run.work / "rules.tsv")
+    cats = vc.Side(run.work / "categories.tsv")
+    context = vc.Side(run.work / "context.tsv")
+    for a in vc.rows(run.work / "attest.tsv"):
+        m = next(morph)
+        w = a[0]
+        if m[0] != w:
+            raise RuntimeError("attest.tsv and morph.tsv are not aligned; run 'morph' again")
+        yield Rec(a, m, variants.get(w), neighbours.get(w), rules.get(w), cats.get(w), context.get(w))
+
+
+# ---------------------------------------------------------------------------------------------
+# Property 1: validity
+# ---------------------------------------------------------------------------------------------
+
+# (name, sign, what it measures). The sign is fixed before fitting.
+FEATURES: Tuple[Tuple[str, int, str], ...] = (
+    ("groups", 1, "independent origin groups that show the word, 1 to 5 and more, scaled to 0..1"),
+    ("lexical", 1, "a list compiled by people holds it (a dictionary or a hand-made word list)"),
+    ("listed", 1, "it is a word of the project's open list (already verified vocabulary)"),
+    ("form_of_listed_root", 1, "the engine reads it as a standard form of a listed root"),
+    ("stem_attested", 1, "the engine reads it as a form of a stem that two or more groups show as a word"),
+    ("strings", 1, "it occurs in software translations or terminology written by translators"),
+    ("names", 1, "a name list or gazetteer holds it"),
+    ("documents", 1, "log10 of the documents it occurs in, scaled so that 10,000 documents give 1"),
+    ("context_nepali", 1, "log10 of the Nepali sentences it occurs in, scaled so that 1,000 give 1"),
+    ("context_purity", 1, "share of its sentences that are Nepali (0 when it is in no prepared corpus)"),
+    ("context_function", 1, "share of its occurrences next to a Nepali function word"),
+    ("context_neighbours", 1, "log10 of its distinct neighbours on the poorer side, scaled so that 1,000 give 1"),
+    ("rule_violation", -1, "it breaks an encoded rule of the grammar skill"),
+)
+FEATURE_NAMES = tuple(f[0] for f in FEATURES)
+FEATURE_SIGNS = tuple(f[1] for f in FEATURES)
+
+ENGINE_RULES = ("paradigm-spelling", "written-apart")
+
+BAND_HIGH = "high"
+BAND_VALID = "valid"
+BAND_UNVERIFIED = "unverified"
+BAND_NOT_VOCABULARY = "not-vocabulary"
+BAND_OTHER_LANGUAGE = "other-language"
+VALIDATED_BANDS = (BAND_HIGH, BAND_VALID)
+
+
+def _log_scaled(n: int, full: float) -> float:
+    return min(1.0, math.log10(1 + n) / full) if n > 0 else 0.0
+
+
+def rule_violations(ru: Optional[Sequence[str]]) -> List[str]:
+    """Ids of the skill rules the word breaks (the two rules that only repeat the engine are left out)."""
+    if ru is None:
+        return []
+    return [rid for rid, verdict in vrules.decode(ru[1]).items() if verdict == vrules.VIOLATES and rid not in ENGINE_RULES]
+
+
+def features(rec: Rec) -> List[float]:
+    a, m, ctx = rec.a, rec.m, rec.ctx
+    flag = vm.spelling_flag(m[2])
+    bad = flag in ("MISSPELT", "JOINED")
+    n_groups = int(a[2])
+    c_n = int(ctx[1]) if ctx else 0
+    c_nep = int(ctx[6]) if ctx else 0
+    return [
+        (min(n_groups, 5) - 1) / 4.0,
+        1.0 if int(a[11]) > 0 else 0.0,
+        1.0 if (m[4] == "1" or m[3] == "root-known") and not bad else 0.0,
+        1.0 if m[3] == "form-of-known-root" and not bad else 0.0,
+        1.0 if m[3] == "form-of-unknown-root" and int(m[5]) >= 2 else 0.0,
+        1.0 if int(a[12]) > 0 else 0.0,
+        1.0 if int(a[13]) > 0 else 0.0,
+        _log_scaled(int(a[7]), 4.0),
+        _log_scaled(c_nep, 3.0),
+        (c_nep / c_n) if c_n else 0.0,
+        (int(ctx[5]) / c_n) if c_n else 0.0,
+        _log_scaled(min(int(ctx[2]), int(ctx[3])), 3.0) if ctx else 0.0,
+        1.0 if rule_violations(rec.ru) else 0.0,
+    ]
+
+
+class Model(NamedTuple):
+    intercept: float
+    weights: Tuple[float, ...]
+    t_valid: float
+    t_high: float
+
+    def score(self, x: Sequence[float]) -> float:
+        z = self.intercept + sum(w * v for w, v in zip(self.weights, x))
+        if z < -30:
+            return 0.0
+        if z > 30:
+            return 1.0
+        return 1.0 / (1.0 + math.exp(-z))
+
+
+def load_model(path: Path) -> Model:
+    d = json.loads(path.read_text(encoding="utf-8"))
+    if tuple(d["features"]) != FEATURE_NAMES:
+        raise RuntimeError(f"{path}: the model was fitted for other features; run 'fit' again")
+    return Model(d["intercept"], tuple(d["weights"]), d["thresholds"]["valid"], d["thresholds"]["high"])
+
+
+def validity(rec: Rec, model: Model) -> Tuple[float, str, str]:
+    """(score, band, basis). A rule can only take a word out of the vocabulary, never put it in."""
+    a, m = rec.a, rec.m
+    p = model.score(features(rec))
+    flag = vm.spelling_flag(m[2])
+    if flag == "MISSPELT":
+        return p, BAND_NOT_VOCABULARY, "rule:paradigm-spelling"
+    if flag == "JOINED":
+        return p, BAND_NOT_VOCABULARY, "rule:written-apart"
+    if rec.cat is not None and rec.cat[4] != "-":
+        return p, BAND_OTHER_LANGUAGE, "rule:other-language:" + rec.cat[4]
+    if int(a[9]) + int(a[10]) + int(a[11]) + int(a[12]) + int(a[13]) == 0:
+        return p, BAND_UNVERIFIED, "rule:fragment-source-only"
+    if p >= model.t_high:
+        return p, BAND_HIGH, "score"
+    if p >= model.t_valid:
+        return p, BAND_VALID, "score"
+    return p, BAND_UNVERIFIED, "score"
+
+
+# ---------------------------------------------------------------------------------------------
+# Property 2: spelling confidence
+# ---------------------------------------------------------------------------------------------
+
+S_PREFERRED = "rule-preferred"       # a rule names this spelling as the preferred one of its cluster
+S_SUPPORTED = "supported"            # open list, standard form of a listed root, or a list compiled by people
+S_BOTH = "accepted-both"             # the skill accepts both spellings
+S_SECONDARY = "secondary-variant"    # accepted, but a rule prefers the other spelling
+S_UNCHALLENGED = "unchallenged"      # nothing speaks against it and nothing but counts speaks for it
+S_UNDECIDED = "undecided"            # a variant cluster without a rule and without a clear majority
+S_SUSPECT = "suspect"                # one edit or one variation away from a supported, far more frequent word
+S_MISSPELLING = "misspelling"        # a rule decides against it
+S_JOINED = "joined"                  # the engine reads it as two words written as one
+
+# What the keyboard may treat as a correctly spelled word.
+CORRECT_LEVELS = (S_PREFERRED, S_SUPPORTED, S_BOTH, S_SECONDARY, S_UNCHALLENGED, S_UNDECIDED)
+# What it may offer on its own (prediction, correction target).
+FIRM_LEVELS = (S_PREFERRED, S_SUPPORTED, S_BOTH, S_UNCHALLENGED)
+
+SUSPECT_RATIO = 20      # the ratio of tools/dict-pipeline/vocabulary_admission.NEIGHBOUR_RATIO
+
+
+def spelling(rec: Rec) -> Tuple[str, str, str]:
+    """(level, evidence, target). The target is the spelling an alias would point to, or '-'."""
+    a, m, v, nb = rec.a, rec.m, rec.v, rec.nb
+    word = a[0]
+    flag = vm.spelling_flag(m[2])
+    supported = vv.is_supported(m[3], m[2], m[4] == "1", int(a[11]))
+    if v is not None and v[1] == "misspelling":
+        return S_MISSPELLING, v[4], v[2]
+    if flag == "MISSPELT":
+        return S_MISSPELLING, "rule paradigm-spelling: " + m[2] + " (standard form not attested)", "-"
+    if flag == "JOINED":
+        return S_JOINED, "rule written-apart: " + m[2], "-"
+    if v is not None:
+        if v[1] == "preferred":
+            return S_PREFERRED, v[4], "-"
+        if v[1] == "accepted-variant":
+            return S_SECONDARY, v[4], v[2]
+        if v[1] == "accepted-both":
+            return S_BOTH, v[4], "-"
+    broken = rule_violations(rec.ru)
+    if broken:
+        return S_MISSPELLING, "rule " + "+".join(broken), "-"
+    if repairs.has_wrong_conjunct_order(word) and not supported:
+        return S_SUSPECT, "conjunct-order", repairs.with_conjunct_order_fixed(word)
+    if supported:
+        return S_SUPPORTED, _support_text(m, a), "-"
+    if nb is not None:
+        return S_SUSPECT, f"twin {nb[1]} ({nb[2]} against {nb[3]}; {nb[4]})", "-"
+    if v is not None:   # undecided member of a variant cluster
+        count = int(a[5])
+        anchor, anchor_count, anchor_ok, runner_up = v[6], int(v[8]), v[9] == "1", int(v[10])
+        if anchor != word:
+            if anchor_ok and anchor_count >= SUSPECT_RATIO * max(1, count):
+                return S_SUSPECT, f"variant of {anchor} ({anchor_count} against {count}; {v[3]})", "-"
+            return S_UNDECIDED, f"cluster of {anchor} ({v[3]})", "-"
+        if anchor_count < SUSPECT_RATIO * max(1, runner_up):
+            return S_UNDECIDED, f"cluster of {anchor}, runner-up count {runner_up}", "-"
+    return S_UNCHALLENGED, "-", "-"
+
+
+def _support_text(m: Sequence[str], a: Sequence[str]) -> str:
+    parts = []
+    if m[4] == "1":
+        parts.append("open-list")
+    if m[3] == "form-of-known-root":
+        parts.append("form-of-listed-root")
+    if int(a[11]) > 0:
+        parts.append("lexical-list")
+    return "+".join(parts) or "root-known"
+
+
+# ---------------------------------------------------------------------------------------------
+# Property 5: distribution eligibility
+# ---------------------------------------------------------------------------------------------
+
+D_ELIGIBLE = "eligible"
+D_UNRESOLVED = "eligible:unresolved-only"
+D_RESTRICTED = "not-eligible:restricted-only"
+ELIGIBLE = (D_ELIGIBLE, D_UNRESOLVED)
+
+
+def distribution(a: Sequence[str]) -> str:
+    """A validated word of our own selection is eligible. A word that only sources with terms
+    against redistribution show would make the list an image of those sources: not eligible.
+    A word that only sources with unresolved terms show is eligible and flagged."""
+    return {"c": D_ELIGIBLE, "u": D_UNRESOLVED, "r": D_RESTRICTED}[a[17]]
+
+
+# ---------------------------------------------------------------------------------------------
+# Roots and forms, tiers
+# ---------------------------------------------------------------------------------------------
+
+K_ROOT = "root"
+K_FORM = "observed-form"
+
+
+def kind_of(m: Sequence[str], stem_band: str) -> str:
+    """root or observed-form. A form of a stem that is not itself validated is kept as a root:
+    the split is then only a guess of the engine."""
+    if m[3] == "form-of-known-root":
+        return K_FORM
+    if m[3] == "form-of-unknown-root" and stem_band in VALIDATED_BANDS:
+        return K_FORM
+    return K_ROOT
+
+
+def tier_for(word: str, band: str, level: str, kind: str, stem: str, cat: Optional[Sequence[str]],
+             listed: bool, n_lexical: int, count: int, text_groups: int) -> Tuple[int, int, str]:
+    """(tier, flags byte, rule) by contract C1, for a validated word with an acceptable spelling.
+
+    The base decision is ``tiers.assign_tier`` of the dictionary build. Two statements are added
+    here because this pipeline knows more than that build did: a word below the stricter validity
+    threshold is never COMMON, and a spelling that is still undecided is UNVERIFIED.
+    """
+    marks = cat[2].split(",") if cat is not None else []
+    sources = set()
+    if listed or n_lexical > 0:
+        sources.add("open-word-list")
+    if count > 0:
+        sources.add("corpus")
+    facts = tiers.WordFacts(
+        word=word, sources=frozenset(sources), count=count, groups=text_groups,
+        is_bound_marker="bound-marker" in marks,
+        strong_name=cat is not None and cat[1] == "proper-noun",
+        analysis_root=stem if kind == K_FORM else "",
+    )
+    tier, rule = tiers.assign_tier(facts)
+    if level == S_UNDECIDED and tier != tiers.TIER_BOUND_MARKER:
+        tier, rule = tiers.TIER_UNVERIFIED, "spelling-undecided"
+    elif band != BAND_HIGH and tier == tiers.TIER_COMMON:
+        tier, rule = tiers.TIER_RARE, "below-the-stricter-validity-threshold"
+    bits = tiers.FLAG_SECONDARY_VARIANT if level == S_SECONDARY else 0
+    return tier, tiers.pack_flags(tier, bits, count), rule
+
+
+# ---------------------------------------------------------------------------------------------
+# The stage
+# ---------------------------------------------------------------------------------------------
+
+COLUMNS = (
+    "word",
+    "validity", "validity_band", "validity_basis",
+    "spelling", "spelling_evidence", "spelling_target",
+    "freq_confidence", "freq_rse", "w_all", "w_cleared", "everyday",
+    "n_sources", "n_groups", "sources", "groups", "count_all", "count_cleared", "docs", "text_groups",
+    "registers_all",
+    "distribution", "sole_source",
+    "kind", "stem", "rule", "morph_status", "listed", "stem_groups", "n_forms", "generated_rule",
+    "category", "marks", "name_kinds", "language",
+    "ctx_n", "ctx_nepali", "ctx_left", "ctx_right", "ctx_chunks", "ctx_function",
+    "rules", "variant_status", "variant_kinds", "cluster_anchor", "twin",
+    "tier", "flags", "tier_rule",
+    "label", "label_judge",
+)
+COL = {name: i for i, name in enumerate(COLUMNS)}
+
+
+def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
+    model_path = Path(model) if model else run.work / "validity-model.json"
+    mdl = load_model(model_path)
+    sources = vr.read(run.work / "registry.tsv")
+    source_ids = {s.index: s.id for s in sources}
+
+    # Pass 1: validity and spelling of every word; (stem, word) for the forms of stems outside the list.
+    stem_sink = vc.SortSink(run.tmp, memory="300M")
+    with vc.Writer(run.work / "validity.tsv") as out, vc.Writer(run.work / "bands.tsv") as bands:
+        for rec in joined(run):
+            p, band, basis = validity(rec, mdl)
+            level, evidence, target = spelling(rec)
+            out.row((rec.a[0], f"{p:.3f}", band, basis, level, evidence, target))
+            if band in VALIDATED_BANDS:
+                bands.row((rec.a[0], band))
+                if rec.m[3] == "form-of-unknown-root" and rec.m[1] not in ("-", rec.a[0]):
+                    stem_sink.row((rec.m[1], rec.a[0]))
+
+    # Pass 2: the band of each such stem.
+    back = vc.SortSink(run.tmp, memory="300M")
+    side = vc.Side(run.work / "bands.tsv")
+    for stem, bucket in vc.groups(stem_sink.sorted_rows()):
+        hit = side.get(stem)
+        if hit is not None:
+            for _, word in bucket:
+                back.row((word, hit[1]))
+    with vc.Writer(run.work / "stem-bands.tsv") as out:
+        for r in back.sorted_rows():
+            out.row(r)
+
+    # Pass 3: the research table.
+    val = vc.rows(run.work / "validity.tsv")
+    freq = vc.rows(run.work / "freq.tsv")
+    stem_bands = vc.Side(run.work / "stem-bands.tsv")
+    labels = vc.Side(run.work / "labels.tsv")
+    by_band: Dict[str, int] = {}
+    by_basis: Dict[str, int] = {}
+    by_level: Dict[str, int] = {}
+    by_dist: Dict[str, int] = {}
+    by_kind: Dict[str, int] = {}
+    by_tier: Dict[str, int] = {}
+    cross: Dict[str, int] = {}
+    words = 0
+    with vc.Writer(run.out / "research.tsv.gz") as out:
+        out.row(COLUMNS)
+        for rec in joined(run):
+            a, m, v, nb, cat, ctx = rec.a, rec.m, rec.v, rec.nb, rec.cat, rec.ctx
+            word = a[0]
+            vrow = next(val)
+            f = next(freq)
+            if vrow[0] != word or f[0] != word:
+                raise RuntimeError("validity.tsv or freq.tsv is not aligned with attest.tsv; run the stages again")
+            band, level = vrow[2], vrow[4]
+            sb = stem_bands.get(word)
+            validated = band in VALIDATED_BANDS
+            kind = kind_of(m, sb[1] if sb else "") if validated else "-"
+            dist = distribution(a)
+            tier_text, flags, tier_rule = "-", "-", "-"
+            if validated and level in CORRECT_LEVELS:
+                tier, fl, tier_rule = tier_for(word, band, level, kind, m[1], cat, m[4] == "1", int(a[11]), int(a[5]),
+                                               int(a[9]) + int(a[10]))
+                tier_text, flags = tiers.TIER_NAMES[tier], str(fl)
+                by_tier[tier_text] = by_tier.get(tier_text, 0) + 1
+            lab = labels.get(word)
+            src = a[3].split(",")
+            out.row((
+                word,
+                vrow[1], band, vrow[3],
+                level, vrow[5], vrow[6],
+                f[4], f[5], f[1], f[2], f[3],
+                a[1], a[2], a[3], a[4], a[5], a[6], a[7], int(a[9]) + int(a[10]),
+                a[19],
+                dist, source_ids[int(src[0])] if len(src) == 1 else "-",
+                kind, m[1], m[2], m[3], m[4], m[5], m[8], m[7],
+                cat[1] if cat else "-", cat[2] if cat else "-", cat[3] if cat else "-", cat[4] if cat else "-",
+                ctx[1] if ctx else 0, ctx[6] if ctx else 0, ctx[2] if ctx else 0, ctx[3] if ctx else 0,
+                ctx[4] if ctx else 0, ctx[5] if ctx else 0,
+                rec.ru[1] if rec.ru else "-", v[1] if v else "-", v[3] if v else "-", v[6] if v else "-",
+                nb[1] if nb else "-",
+                tier_text, flags, tier_rule,
+                lab[1] if lab else "-", lab[2] if lab else "-",
+            ))
+            words += 1
+            by_band[band] = by_band.get(band, 0) + 1
+            by_basis[vrow[3]] = by_basis.get(vrow[3], 0) + 1
+            by_level[level] = by_level.get(level, 0) + 1
+            by_dist[dist] = by_dist.get(dist, 0) + 1
+            if validated:
+                by_kind[kind] = by_kind.get(kind, 0) + 1
+            key = band + " / " + level
+            cross[key] = cross.get(key, 0) + 1
+    stats: Dict[str, object] = {
+        "words": words, "model": str(model_path), "thresholds": {"valid": mdl.t_valid, "high": mdl.t_high},
+        "words_by_validity_band": dict(sorted(by_band.items())),
+        "words_by_validity_basis": dict(sorted(by_basis.items())),
+        "words_by_spelling_level": dict(sorted(by_level.items())),
+        "words_by_distribution": dict(sorted(by_dist.items())),
+        "validated_words_by_kind": dict(sorted(by_kind.items())),
+        "words_by_tier": dict(sorted(by_tier.items())),
+        "words_by_band_and_spelling": dict(sorted(cross.items())),
+        "suspect_ratio": SUSPECT_RATIO,
+        "correct_levels": list(CORRECT_LEVELS), "firm_levels": list(FIRM_LEVELS),
+    }
+    run.write_stats("properties", stats)
+    return stats

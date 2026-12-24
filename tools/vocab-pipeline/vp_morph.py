@@ -35,7 +35,7 @@ CLI = "org.akshar.linguistics.benchmark.MorphologyAnalyseCli"
 CHUNK = 1500000
 
 STATUSES = ("root-known", "form-of-known-root", "form-of-unknown-root", "unanalysed")
-COLUMNS = ("word", "stem", "rule", "status", "listed", "stem_groups", "stem_count", "generated_rule")
+COLUMNS = ("word", "stem", "rule", "status", "listed", "stem_groups", "stem_count", "generated_rule", "n_forms")
 
 
 def open_list_words(path: Path = OPEN_LIST) -> set:
@@ -61,9 +61,9 @@ def rule_base(rule: str) -> str:
     return rule.split("@", 1)[0].split(":", 1)[0]
 
 
-def analyse_file(words_path: Path, out_path: Path, jar: Path, java: Path, roots: Path) -> None:
+def analyse_file(words_path: Path, out_path: Path, jar: Path, java: Path, roots: Path, heap: str = "700m") -> None:
     """Runs the CLI over one file of words under the machine's single heavy slot."""
-    cmd = [str(java), "-Xmx700m", "-cp", f"{jar}:{STDLIB}", CLI, "--roots", str(roots)]
+    cmd = [str(java), "-Xmx" + heap, "-cp", f"{jar}:{STDLIB}", CLI, "--roots", str(roots)]
     if shutil.which("akshar-heavy"):
         cmd = ["akshar-heavy"] + cmd
     part = out_path.with_name(out_path.name + ".part")
@@ -143,13 +143,31 @@ def generated_rows(run: vc.Run) -> Iterator[List[str]]:
         p.unlink()
 
 
-def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None) -> Dict[str, object]:
+PINNED_ROOTS = "open-list-50k.fe17ca60.tsv"
+
+
+def roots_file(run: vc.Run, explicit: Optional[str] = None) -> Path:
+    """The list of known roots: ``--roots``, else the pinned open list, else the app's dictionary asset.
+
+    The pinned file is the 50,000-row open list of commit fe17ca60
+    (``git show fe17ca60:app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv``). The asset in the
+    working tree changes with every dictionary build, so a run names the list it used in its statistics.
+    """
+    if explicit:
+        return Path(explicit)
+    pinned = run.base / "inputs" / PINNED_ROOTS
+    return pinned if pinned.exists() else OPEN_LIST
+
+
+def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None,
+              roots: Optional[str] = None) -> Dict[str, object]:
     jar_path = Path(jar) if jar else DEFAULT_JAR
     java_path = Path(java) if java else DEFAULT_JAVA
+    roots = roots_file(run, roots)
     attest = run.work / "attest.tsv"
     words = (r[0] for r in vc.rows(attest))
-    cache, new = update_cache(run, words, jar_path, java_path, OPEN_LIST)
-    listed = open_list_words()
+    cache, new = update_cache(run, words, jar_path, java_path, roots)
+    listed = open_list_words(roots)
 
     # Pass 1: the analysis of every word; (stem, word) pairs for the stem lookup.
     by_status = {s: 0 for s in STATUSES}
@@ -174,11 +192,15 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     # Pass 2: is the stem itself in the attestation table? Sorted by stem, joined, sorted back by word.
     back = vc.SortSink(run.tmp, memory="300M")
     table = vc.Side(attest)
+    stems_with_forms = 0
     for stem, bucket in vc.groups(stem_sink.sorted_rows()):
         row = table.get(stem)
         groups, count = (row[2], row[5]) if row is not None else ("0", "0")
         for _, word in bucket:
-            back.row((word, groups, count))
+            back.row((word, "S", groups, count))
+        if row is not None:
+            back.row((stem, "N", len(bucket), 0))
+            stems_with_forms += 1
 
     # Pass 3: which words the generator also makes (first rule only; the full list is its own output).
     gen = vc.Side(None)
@@ -210,12 +232,16 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
                     generated_rows_total += 1
                 gen_rule = gen_cur[1][0][2]
                 gen_cur = next(gen_groups, None)
-            groups, count = "0", "0"
+            groups, count, n_forms = "0", "0", "0"
             while stem_cur is not None and stem_cur[0] < word:
                 stem_cur = next(stem_side, None)
             if stem_cur is not None and stem_cur[0] == word:
-                groups, count = stem_cur[1][0][1], stem_cur[1][0][2]
-            out.row((word, r[1], r[2], r[3], r[4], groups, count, gen_rule))
+                for info in stem_cur[1]:
+                    if info[1] == "S":
+                        groups, count = info[2], info[3]
+                    else:
+                        n_forms = info[2]
+            out.row((word, r[1], r[2], r[3], r[4], groups, count, gen_rule, n_forms))
         while gen_cur is not None:
             generated_total += 1
             for g in gen_cur[1]:
@@ -225,12 +251,13 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     del gen
     (run.work / "morph.raw.tsv").unlink()
     stats: Dict[str, object] = {
-        "jar_sha256": vc.sha256_file(jar_path), "roots_file": str(OPEN_LIST.relative_to(vc.repo_root())),
-        "roots_sha256": vc.sha256_file(OPEN_LIST), "roots_words": len(listed), "words_sent_to_engine": new,
+        "jar_sha256": vc.sha256_file(jar_path), "roots_file": str(roots),
+        "roots_sha256": vc.sha256_file(roots), "roots_words": len(listed), "words_sent_to_engine": new,
         "by_status": by_status, "by_spelling_level": dict(sorted(by_spelling.items())),
         "generated_distinct_forms": generated_total, "generated_rows": generated_rows_total,
         "generated_forms_attested_by_a_source": generated_attested,
         "generated_forms_not_attested": generated_total - generated_attested,
+        "attested_words_that_are_the_stem_of_other_attested_words": stems_with_forms,
     }
     run.write_stats("morph", stats)
     return stats

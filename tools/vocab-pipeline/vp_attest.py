@@ -10,7 +10,9 @@ This is provenance and evidence, not a verdict: nothing here says a word is righ
 
 from __future__ import annotations
 
-import heapq
+import io
+import shlex
+import subprocess
 from pathlib import Path
 from typing import Dict, Iterator, List, NamedTuple, Sequence, Tuple
 
@@ -65,9 +67,29 @@ def read(path: Path) -> Iterator[Att]:
         yield parse(r)
 
 
-def _stream(index: int, path: Path) -> Iterator[Tuple[str, int, int, int]]:
-    for r in vc.rows(path):
-        yield (r[0], index, int(r[1]), int(r[2]))
+def merged_hits(dirs: Sequence[Tuple[int, str, Path]], tmp: Path) -> Iterator[Tuple[str, int, int, int]]:
+    """(word, source index, count, docs) of every per-source table, merged by word.
+
+    ``sort -m`` does the merge; each table is tagged with its source index on the way in. Rows of
+    one word come in the order of the source indexes (the merge is stable).
+    """
+    if not dirs:
+        return
+    tmp.mkdir(parents=True, exist_ok=True)
+    feeds = " ".join(
+        "<(awk -v i=%d 'BEGIN{FS=OFS=\"\\t\"}{print $1,i,$2,$3}' %s)" % (idx, shlex.quote(str(vc.guard(folder / "ok.tsv"))))
+        for idx, _, folder in dirs
+    )
+    cmd = "LC_ALL=C sort -m -s -t $'\\t' -k1,1 -T %s --batch-size=%d %s" % (
+        shlex.quote(str(tmp)), max(16, len(dirs) + 4), feeds)
+    proc = subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.PIPE, env=vc.sort_env(), bufsize=1 << 20)
+    assert proc.stdout is not None
+    with io.TextIOWrapper(proc.stdout, encoding="utf-8", newline="\n") as out:
+        for line in out:
+            w, i, c, d = line.rstrip("\n").split("\t")
+            yield (w, int(i), int(c), int(d))
+    if proc.wait() != 0:
+        raise RuntimeError("merging the per-source tables failed")
 
 
 def aggregate(word: str, hits: List[Tuple[str, int, int, int]], sources: Sequence[vr.Source]) -> List[object]:
@@ -116,7 +138,6 @@ def aggregate(word: str, hits: List[Tuple[str, int, int, int]], sources: Sequenc
 def run_stage(run: vc.Run) -> Dict[str, object]:
     sources = vr.used(vr.read(run.work / "registry.tsv"))
     dirs = vn.norm_dirs(run)
-    streams = [_stream(idx, folder / "ok.tsv") for idx, _, folder in dirs]
     words = 0
     by_groups: Dict[int, int] = {}
     by_sources: Dict[int, int] = {}
@@ -126,7 +147,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     reg_types_all = [0] * NREG
     reg_types_cleared = [0] * NREG
     with vc.Writer(run.work / "attest.tsv") as out:
-        for word, hits in _grouped(heapq.merge(*streams)):
+        for word, hits in _grouped(merged_hits(dirs, run.tmp)):
             row = aggregate(word, hits, sources)
             out.row(row)
             words += 1
