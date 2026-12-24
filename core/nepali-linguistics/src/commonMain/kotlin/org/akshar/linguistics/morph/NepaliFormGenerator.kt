@@ -58,6 +58,9 @@ object NepaliFormGenerator {
         /** Already a plural, so not a lemma. */
         INFLECTED,
 
+        /** A noun with a halanta too many (`उस्`, `विकास्`); only a few consonants end a noun (`परिषद्`). */
+        FINAL_HALANTA,
+
         /** Given as a verb, but not an infinitive in `नु` of a known shape. */
         NOT_AN_INFINITIVE,
 
@@ -109,6 +112,11 @@ object NepaliFormGenerator {
             LemmaClass.NOUN, LemmaClass.PROPER_NOUN, LemmaClass.NUMERAL -> {
                 if (NominalMorphology.isNeverABase(lemma) && lemmaClass != LemmaClass.NUMERAL) return Refusal.MARKER
                 if (lemma.endsWith("हरू") || lemma.endsWith("हरु")) return Refusal.INFLECTED
+                if (lemmaClass == LemmaClass.NOUN && lemma.last() == VIRAMA &&
+                    !NominalMorphology.canEndInHalanta(lemma)
+                ) {
+                    return Refusal.FINAL_HALANTA
+                }
                 sink.form(lemma, LEMMA)
                 when (lemmaClass) {
                     LemmaClass.NUMERAL -> numeral(lemma, options, sink)

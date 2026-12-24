@@ -338,7 +338,7 @@ internal object NominalMorphology {
         if (weak && !lexicon.weakRoots) return null
         if (word[word.length - 1] == VIRAMA) {
             // परिषद्, विद्वान् and जगत् take a case; बार् and विकास् are words with a halanta too many.
-            if (word.length < 3 || word[word.length - 2] !in FINAL_CONSONANTS || verb != null) return null
+            if (!canEndInHalanta(word) || verb != null) return null
         }
         val suspicious = looksInflected(word, lexicon) || verb != null && verb.ranked && isVerbOnly(verb)
         if (suspicious && !isHost(word, lexicon)) return null
@@ -352,6 +352,8 @@ internal object NominalMorphology {
 
     /** The consonants Sanskrit nouns end in without a vowel. */
     private const val FINAL_CONSONANTS = "तदनमक"
+
+    fun canEndInHalanta(noun: String): Boolean = noun.length >= 3 && noun[noun.length - 2] in FINAL_CONSONANTS
 
     /** Verb forms that are nouns only by exception, unlike `पाला` (`पाल्नु`) and `चाल` (`चाल्नु`). */
     private fun isVerbOnly(verb: VerbMorphology.Reading): Boolean =

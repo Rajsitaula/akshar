@@ -344,6 +344,8 @@ class NepaliFormGeneratorTest {
             assertTrue(refusal(w, LemmaClass.VERB) in setOf(Refusal.NOT_AN_INFINITIVE, Refusal.AMBIGUOUS_STEM), w)
         }
         assertEquals(Refusal.INFLECTED, refusal("मानिसहरू", LemmaClass.NOUN))
+        for (w in listOf("उस्", "विकास्")) assertEquals(Refusal.FINAL_HALANTA, refusal(w, LemmaClass.NOUN), w)
+        assertNull(refusal("परिषद्", LemmaClass.NOUN))
         assertEquals(Refusal.UNKNOWN_PRONOUN, refusal("यस", LemmaClass.PRONOUN))
         for (w in listOf("ाघर", "घर्ा", "घरा\u093F", "घर ", "ghar", "घट्\u200Dक", "गर्अ")) {
             assertEquals(Refusal.MALFORMED, refusal(w, LemmaClass.NOUN), w)
