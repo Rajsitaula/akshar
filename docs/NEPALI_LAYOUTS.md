@@ -26,6 +26,38 @@ Nepal's digital typing ecosystem suffers from chronic layout confusion across op
 
 ---
 
+### 1.1 पूर्णविराम (`।`) and Full Stop (`.`) on Every Nepali Layout
+
+The key is the one right of the space bar. All Nepali presets share the `nepali` symbols layouts, where `।` is on the first symbols page, `॥` on the second, and `.` is on the bottom row.
+
+| Layout | `।` | `.` |
+| :--- | :--- | :--- |
+| Romanized | Tap the key | Long press the key, or symbols bottom row |
+| Bakaman | Tap the key | Long press the key, or symbols bottom row |
+| Preeti / Bakaman | Tap the key | Long press the key, or symbols bottom row |
+| Unicode Phonetic | Tap the key (also long press `ॐ`) | Long press the key, or symbols bottom row |
+| Alphabet | Tap the key | Long press the key, or symbols bottom row |
+| English US | Symbols page | Tap the key (unchanged) |
+
+#### Romanized: when the key types a literal period
+
+The Romanized key shows `।` and inserts it. It inserts `.` instead:
+
+- in password, email, URI, number, phone and date fields (the key also shows `.` in password, email and URI fields; in a password field `।` is its long press);
+- directly after an ASCII digit (`3.30`, `192.168.1.1`);
+- after a token that is visibly technical (`name@site`, `https://…`, `www`, `google.com`, `my_file`).
+
+Two follow-ups apply only while the cursor is still where the key left it:
+
+- **Second tap:** a quick second tap (double tap timeout) swaps the mark just inserted, `।` to `.` or `.` to `।`, once. Further taps directly after a period type more periods, so three or more quick taps give an ellipsis (`...`).
+- **Repair:** an ordinary Latin word gets `।`, because a loanword can end a Nepali sentence. If a letter or digit is typed directly after it, with no space, the `।` becomes `.` (`example.com`). The same applies between Devanagari digits (`३.५`).
+
+Limits: a word that auto-commits to Devanagari before the `।` (for example `site`) is not turned back into Latin; use a URL field or the long press. The repair does nothing when the auto-space-after-punctuation setting has already added a space, or on editors that expose no text before the cursor. In number fields switched to the letter keyboard the key shows `।` and types `.`. Physical keyboards are unchanged: in Romanized Nepali `.` types `.`.
+
+Double space types `। ` on Nepali subtypes and `. ` on others and in technical fields.
+
+---
+
 ## 2. Traditional Nepali Bakaman (बकमान) - Primary-Source Verification
 
 Akshar's Traditional Bakaman specification was verified directly against **three open-source primary references**:

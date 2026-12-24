@@ -218,7 +218,7 @@ class AksharInputPolicyTest {
     }
 
     @Test
-    fun `doubleSpacePeriodReplacement emits Nepali Danda after Devanagari matras and ASCII period for Latin`() {
+    fun `doubleSpacePeriodReplacement emits Nepali Danda on Nepali subtypes and ASCII period elsewhere`() {
         // Devanagari word ending in vowel sign (matra) + space on Nepali subtype -> Danda + space
         assertEquals(
             "। ",
@@ -234,14 +234,19 @@ class AksharInputPolicyTest {
             AksharInputPolicy.doubleSpacePeriodReplacement("नेपाल ", activeLocaleLanguage = "ne"),
         )
 
-        // Latin word on English or Romanized Nepali subtype -> ASCII period + space
+        // A Latin loanword or a number still ends a Nepali sentence -> Danda
+        assertEquals("। ", AksharInputPolicy.doubleSpacePeriodReplacement("phone ", activeLocaleLanguage = "ne"))
+        assertEquals("। ", AksharInputPolicy.doubleSpacePeriodReplacement("25 ", activeLocaleLanguage = "ne"))
+        // Technical fields keep the ASCII period even on Nepali subtypes
+        assertEquals(
+            ". ",
+            AksharInputPolicy.doubleSpacePeriodReplacement("hello ", activeLocaleLanguage = "ne", isProseField = false),
+        )
+
+        // English subtype -> ASCII period + space
         assertEquals(
             ". ",
             AksharInputPolicy.doubleSpacePeriodReplacement("hello ", activeLocaleLanguage = "en"),
-        )
-        assertEquals(
-            ". ",
-            AksharInputPolicy.doubleSpacePeriodReplacement("hello ", activeLocaleLanguage = "ne"),
         )
 
         // Existing sentence-ending punctuation or multiple spaces must never duplicate punctuation

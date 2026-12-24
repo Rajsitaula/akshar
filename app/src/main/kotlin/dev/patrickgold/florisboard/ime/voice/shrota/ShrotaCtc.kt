@@ -48,19 +48,65 @@ class ShrotaTokenizer(private val pieces: List<String>) {
 
     val size: Int get() = pieces.size
 
+    private val wordStart = BooleanArray(pieces.size) { pieces[it].startsWith(WORD_START) }
+    private val bare = Array(pieces.size) { if (wordStart[it]) pieces[it].substring(1) else pieces[it] }
+
     init {
         require(pieces.size >= 2) { "Tokenizer has no pieces" }
     }
 
-    /** Collapses repeats and blanks along the best path and returns the emitted piece ids. */
-    fun greedyIds(logProbs: ShrotaLogProbs): IntArray {
+    /** True when piece [id] begins a new word (it carries the U+2581 marker). */
+    fun startsWord(id: Int): Boolean = wordStart[id]
+
+    /** Piece [id] without its word-start marker. Empty for the bare marker piece. */
+    fun bareText(id: Int): String = bare[id]
+
+    /**
+     * Greedy decoding that also reports where each piece was emitted. On return the first
+     * `count` entries of [idsOut] and [framesOut] hold the piece ids and the output frame index
+     * at which each one first won. Both arrays need room for `logProbs.frames` entries.
+     */
+    fun greedyAlignment(logProbs: ShrotaLogProbs, idsOut: IntArray, framesOut: IntArray): Int {
         require(logProbs.vocab == pieces.size) { "Model vocab ${logProbs.vocab} != tokenizer ${pieces.size}" }
-        val ids = IntArray(logProbs.frames)
+        require(idsOut.size >= logProbs.frames && framesOut.size >= logProbs.frames) { "Output too small" }
         var count = 0
         var previous = -1
         val data = logProbs.data
         val vocab = logProbs.vocab
         for (t in 0 until logProbs.frames) {
+            val base = t * vocab
+            var best = 0
+            var bestValue = data[base]
+            for (v in 1 until vocab) {
+                val value = data[base + v]
+                if (value > bestValue) {
+                    bestValue = value
+                    best = v
+                }
+            }
+            if (best != previous && best != BLANK) {
+                idsOut[count] = best
+                framesOut[count] = t
+                count++
+            }
+            previous = best
+        }
+        return count
+    }
+
+    /** Collapses repeats and blanks along the best path and returns the emitted piece ids. */
+    fun greedyIds(logProbs: ShrotaLogProbs): IntArray = greedyIds(logProbs, 0, logProbs.frames)
+
+    /** Greedy decoding of output frames `[fromFrame, toFrame)` only. */
+    fun greedyIds(logProbs: ShrotaLogProbs, fromFrame: Int, toFrame: Int): IntArray {
+        require(logProbs.vocab == pieces.size) { "Model vocab ${logProbs.vocab} != tokenizer ${pieces.size}" }
+        require(fromFrame >= 0 && toFrame <= logProbs.frames) { "Frame range outside the tensor" }
+        val ids = IntArray(maxOf(toFrame - fromFrame, 0))
+        var count = 0
+        var previous = -1
+        val data = logProbs.data
+        val vocab = logProbs.vocab
+        for (t in fromFrame until toFrame) {
             val base = t * vocab
             var best = 0
             var bestValue = data[base]
@@ -77,11 +123,17 @@ class ShrotaTokenizer(private val pieces: List<String>) {
         return ids.copyOf(count)
     }
 
-    fun textOf(ids: IntArray): String {
+    fun textOf(ids: IntArray): String = textOf(ids, 0, ids.size)
+
+    /** Text of `ids[from until to]`. */
+    fun textOf(ids: IntArray, from: Int, to: Int): String {
         val sb = StringBuilder()
-        for (id in ids) sb.append(pieces[id])
+        for (i in from until to) sb.append(pieces[ids[i]])
         return sb.toString().replace(WORD_START, ' ').trim().replace(WHITESPACE, " ")
     }
 
     fun greedyText(logProbs: ShrotaLogProbs): String = textOf(greedyIds(logProbs))
+
+    fun greedyText(logProbs: ShrotaLogProbs, fromFrame: Int, toFrame: Int): String =
+        textOf(greedyIds(logProbs, fromFrame, toFrame))
 }

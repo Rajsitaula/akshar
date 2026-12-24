@@ -1,0 +1,7 @@
+{
+ "note": "FIXTURE values written by hand. Not a measurement of anything.",
+ "machine": "fixture (no machine)",
+ "dataset_version": "smoke-1",
+ "cold_load_ms": 1000,
+ "peak_rss_mb": 100
+}

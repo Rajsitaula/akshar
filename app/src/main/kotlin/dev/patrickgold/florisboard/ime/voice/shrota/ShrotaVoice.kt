@@ -23,15 +23,6 @@ import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
 import dev.patrickgold.florisboard.ime.nlp.PersonalizationPrivacyGate
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
 
-/** A live 16 kHz mono 16-bit microphone stream. */
-interface ShrotaAudioSource : AutoCloseable {
-    /** Blocks until [buffer] is filled. Returns the samples read, or a value <= 0 once stopped. */
-    fun read(buffer: ShortArray): Int
-
-    /** Stops capture so a blocked [read] returns. Safe to call from any thread. */
-    fun stop()
-}
-
 /**
  * Edition-specific pieces of on-device voice typing. The Full Edition supplies ONNX Runtime and
  * the microphone; the Strict Offline Edition supplies a stub so neither exists in that build.

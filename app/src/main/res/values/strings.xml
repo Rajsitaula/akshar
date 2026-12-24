@@ -1305,7 +1305,11 @@
     <string name="akshar__typing__dictionary_summary">Manage personal Nepali &amp; English words and text shortcuts</string>
     <string name="akshar__privacy__group_title">Privacy &amp; Edition</string>
     <string name="akshar__privacy__edition_offline">Akshar Strict Offline Edition - Zero internet &amp; microphone permissions. All Nepali transliteration, predictions, emoji search &amp; dictionary data stay 100% on your device.</string>
-    <string name="akshar__privacy__edition_voice">Akshar Offline Voice Edition - Zero internet permission. The microphone is used only while you tap Speak, and speech is recognized on this device; audio never leaves your phone and is never saved.</string>
+    <string name="akshar__privacy__edition_voice">Akshar Offline Voice Edition - Zero internet permission. The microphone opens only after you tap the microphone key, and speech is recognized on this device; audio never leaves your phone and is never saved.</string>
+    <string name="akshar__setup__microphone__title">Voice typing</string>
+    <string name="akshar__setup__microphone__description">Akshar can type what you say in Nepali. Your speech is recognized on this phone and the audio never leaves it. The microphone opens only after you tap the microphone key, and closes when you stop. You can skip this now and allow it the first time you use voice typing.</string>
+    <string name="akshar__setup__microphone__grant_btn">Allow microphone</string>
+    <string name="akshar__setup__microphone__open_settings_btn">Open app settings</string>
     <string name="akshar__privacy__edition_full">Akshar Full Edition - Zero internet permission by default; microphone used only for explicit opt-in voice typing. Passwords, PINs, and Incognito sessions never learn or record text.</string>
     <string name="akshar__privacy__clipboard_link_summary">Configure clipboard history &amp; sensitive-field protection</string>
     <string name="akshar__clipboard__privacy_note">Privacy protection active: Passwords, PINs, Incognito sessions, and system-marked sensitive clips are never stored in clipboard history or shown as suggestions.</string>

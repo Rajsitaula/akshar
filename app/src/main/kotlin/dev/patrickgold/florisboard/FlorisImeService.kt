@@ -54,6 +54,10 @@ import dev.patrickgold.florisboard.ime.landscapeinput.LandscapeInputUiMode
 import dev.patrickgold.florisboard.ime.lifecycle.LifecycleInputMethodService
 import dev.patrickgold.florisboard.ime.nlp.NlpInlineAutofill
 import dev.patrickgold.florisboard.ime.theme.WallpaperChangeReceiver
+import dev.patrickgold.florisboard.ime.voice.VoicePanelModel
+import dev.patrickgold.florisboard.ime.voice.VoiceSessionRegistry
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaVoice
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaVoiceController
 import dev.patrickgold.florisboard.ime.window.ImeRootView
 import dev.patrickgold.florisboard.ime.window.ImeWindowController
 import dev.patrickgold.florisboard.lib.devtools.LogTopic
@@ -371,8 +375,20 @@ class FlorisImeService : LifecycleInputMethodService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        VoiceSessionRegistry.releaseActive()
         unregisterReceiver(wallpaperChangeReceiver)
         FlorisImeServiceReference = WeakReference(null)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // The cached speech model is the largest thing the keyboard can give back at once.
+        ShrotaVoiceController.trimMemory()
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        ShrotaVoiceController.trimMemory()
     }
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
@@ -388,8 +404,25 @@ class FlorisImeService : LifecycleInputMethodService() {
         super.onStartInputView(info, restarting)
         if (info == null) return
         val editorInfo = FlorisEditorInfo.wrap(info)
+        // Some apps restart input on the same field after every commit. A running dictation
+        // survives that, and only that: the field must look the same, must not be a sensitive
+        // one, and its text must still end with what the dictation wrote. A restart is also how
+        // a web page or a Compose screen moves the keyboard to another field, and how a chat app
+        // replaces the text after Send. Then the panel closes and the microphone is released.
+        // (onStartInput has already applied the new field to activeState.)
+        val voicePanelShown = activeState.imeUiMode == ImeUiMode.VOICE
+        val keepVoicePanel = voicePanelShown && restarting && VoiceSessionRegistry.continuesAfterRestart(
+            fieldIdentity = ShrotaVoice.fieldIdentity(editorInfo),
+            blockedField = ShrotaVoice.isBlockedField(editorInfo, activeState.keyVariation),
+            textBeforeCursor = {
+                currentInputConnection?.getTextBeforeCursor(VoicePanelModel.WRITTEN_TAIL_CHARS, 0)?.toString()
+            },
+        )
+        if (voicePanelShown && !keepVoicePanel) VoiceSessionRegistry.stopActive()
         activeState.batchEdit {
-            if (activeState.imeUiMode != ImeUiMode.CLIPBOARD || prefs.clipboard.historyHideOnNextTextField.get()) {
+            val keepClipboard = activeState.imeUiMode == ImeUiMode.CLIPBOARD &&
+                !prefs.clipboard.historyHideOnNextTextField.get()
+            if (!keepClipboard && !keepVoicePanel) {
                 activeState.imeUiMode = ImeUiMode.TEXT
             }
             activeState.isSelectionMode = editorInfo.initialSelection.isSelectionMode
@@ -427,6 +460,8 @@ class FlorisImeService : LifecycleInputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         flogInfo { "finishing=$finishingInput" }
         super.onFinishInputView(finishingInput)
+        // The field is gone or the keyboard is closing: end any dictation and free the microphone.
+        VoiceSessionRegistry.stopActive()
         editorInstance.handleFinishInputView()
     }
 
@@ -449,6 +484,7 @@ class FlorisImeService : LifecycleInputMethodService() {
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        VoiceSessionRegistry.stopActive()
         if (windowController.onWindowHidden()) {
             flogInfo(LogTopic.IMS_EVENTS)
             activeState.batchEdit {

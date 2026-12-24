@@ -20,57 +20,73 @@ package dev.patrickgold.florisboard.ime.voice.shrota
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import dev.patrickgold.florisboard.ime.nlp.nepali.AksharLinguisticsStore
 import dev.patrickgold.florisboard.ime.voice.VoiceState
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 
 /**
- * Runs on-device Nepali dictation sessions with the Shrota model.
+ * Runs on-device Nepali dictation sessions with the Shrota model. This is the Android side of
+ * [ShrotaDictationCore], which holds the session logic and its guarantees.
  *
- * Lifecycle guarantees:
- * - Nothing is loaded and the microphone is closed until [startListening] is called. The model
- *   is read from the APK's own assets; nothing is downloaded.
- * - Every session has an id. Text reaches the editor only on the main thread and only while its
- *   session is still the active one, so stale or cancelled results can never be committed.
- * - [cancel] discards buffered audio without decoding it. [destroy] also unloads the model.
- * - Audio lives only in memory for the segment being spoken. It is never written to disk, logged,
- *   or sent anywhere. Recognized text is never logged.
+ * - Nothing is loaded and the microphone is closed until [startDictation] (or [startListening])
+ *   is called. The microphone then opens at once and the model loads in parallel, so words spoken
+ *   right after the tap are kept. The model is read from the APK's own assets; nothing is
+ *   downloaded.
+ * - The loaded model is shared by all controllers of the process and kept for
+ *   [IDLE_RELEASE_MS] after the last dictation, so dictating again does not reload it. While it
+ *   is only cached there is no microphone, no inference and no thread. Call [trimMemory] from the
+ *   input method service when the system is short of memory.
+ * - Text reaches the listener only on the main thread and only while its session is the active
+ *   one. [cancel] discards buffered audio without decoding it.
+ * - Audio lives only in memory. It is never written to disk, logged, or sent anywhere.
+ *   Recognized text is never logged.
  */
 class ShrotaVoiceController(
     context: Context,
     private val runtime: ShrotaRuntime,
 ) {
     companion object {
-        const val MESSAGE_MODEL_MISSING =
-            "आवाज मोडल खोल्न सकिएन। " +
-                "The voice model could not be loaded. Free up some memory and try again."
-        const val MESSAGE_UNSUPPORTED =
-            "Offline voice typing is not available on this device."
-        const val MESSAGE_MIC_FAILED =
-            "माइक खोल्न सकिएन। " +
-                "The microphone could not be opened. Another app may be using it."
-        const val MESSAGE_FAILED =
-            "आवाज चिन्न सकिएन। " +
-                "Voice recognition failed. Please try again."
+        const val MESSAGE_MODEL_MISSING = ShrotaDictationCore.MESSAGE_MODEL_MISSING
+        const val MESSAGE_UNSUPPORTED = ShrotaDictationCore.MESSAGE_UNSUPPORTED
+        const val MESSAGE_MIC_FAILED = ShrotaDictationCore.MESSAGE_MIC_FAILED
+        const val MESSAGE_FAILED = ShrotaDictationCore.MESSAGE_FAILED
 
-        private const val CHUNK_SAMPLES = ShrotaFeatures.SAMPLE_RATE / 10
-        private const val QUEUE_CHUNKS = 50
+        /**
+         * How long the loaded model is kept after the last dictation. Long enough to cover the
+         * usual "dictate, read, send, dictate the next message" rhythm of a chat, short enough
+         * that an idle keyboard does not hold the model's memory for long. A reload costs time
+         * but no words, because the microphone does not wait for it.
+         */
+        const val IDLE_RELEASE_MS = 45_000L
+
         private const val MODEL_THREADS = 2
 
-        /** The microphone is released after this much continuous silence. */
-        private const val AUTO_STOP_SILENCE_SAMPLES = 8L * ShrotaFeatures.SAMPLE_RATE
+        private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
-        /** Hard cap on one dictation session. */
-        private const val MAX_SESSION_SAMPLES = 300L * ShrotaFeatures.SAMPLE_RATE
+        private val engines by lazy {
+            ShrotaEngineCache(
+                idleReleaseMs = IDLE_RELEASE_MS,
+                schedule = { delayMs, block ->
+                    val task = Runnable { block() }
+                    mainHandler.postDelayed(task, delayMs)
+                    val cancel: () -> Unit = { mainHandler.removeCallbacks(task) }
+                    cancel
+                },
+            )
+        }
+
+        /**
+         * Frees the cached voice model now, or as soon as the running dictation ends. Safe to call
+         * from any thread and when voice typing was never used.
+         */
+        fun trimMemory() = engines.trim()
     }
 
     /**
      * Serializes every use of the native model. A cancelled session may still be inside a decode
-     * when the next session starts or when the model is unloaded, so decode and close must never
-     * overlap. After [close], late decodes fail instead of touching freed native memory.
+     * when the model is released, so decode and close must never overlap. After [close], late
+     * decodes fail instead of touching freed native memory.
      */
     private class GuardedModel(private val delegate: ShrotaAcousticModel) : ShrotaAcousticModel {
         private var closed = false
@@ -89,90 +105,12 @@ class ShrotaVoiceController(
         }
     }
 
-    private class Engine(
-        val model: GuardedModel,
-        val cmvnJson: String,
-        val tokenizer: ShrotaTokenizer,
-        val rules: ShrotaBoundaryRules,
-    )
-
     private val appContext = context.applicationContext
-    private val mainHandler = Handler(Looper.getMainLooper())
 
-    private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle)
-    val state: StateFlow<VoiceState> = _state.asStateFlow()
+    private val host = object : ShrotaDictationHost {
+        override val isSupported: Boolean get() = runtime.isSupported
 
-    private val engineLock = Any()
-    private var engine: Engine? = null
-
-    // Main-thread state.
-    private var nextSessionId = 1
-    private var activeSession: Session? = null
-
-    /** Threads of sessions that may still be running, including cancelled ones. */
-    private val sessionThreads = ArrayList<Thread>()
-
-    /** Starts a new session. [onFinalResult] runs on the main thread once per finished segment. */
-    fun startListening(onFinalResult: (String) -> Unit) {
-        runOnMain {
-            activeSession?.cancel()
-            if (!runtime.isSupported) {
-                _state.value = VoiceState.Error(MESSAGE_UNSUPPORTED)
-                return@runOnMain
-            }
-            val session = Session(nextSessionId++, onFinalResult)
-            activeSession = session
-            _state.value = VoiceState.Preparing
-            sessionThreads.removeAll { !it.isAlive }
-            sessionThreads.add(session.thread)
-            session.thread.start()
-        }
-    }
-
-    /** Stops recording and commits what was said so far. */
-    fun stopListening() {
-        runOnMain { activeSession?.requestStop() }
-    }
-
-    /** Stops recording and throws away everything that was not committed yet. */
-    fun cancel() {
-        runOnMain {
-            activeSession?.cancel()
-            activeSession = null
-            _state.value = VoiceState.Idle
-        }
-    }
-
-    /** Cancels any session and unloads the model so no memory is held while the panel is closed. */
-    fun destroy() {
-        runOnMain {
-            activeSession?.cancel()
-            activeSession = null
-            _state.value = VoiceState.Idle
-            // Wait for every session thread, including ones cancelled earlier that may still be
-            // loading or decoding, so the model is closed exactly once and never leaked.
-            val pending = ArrayList(sessionThreads)
-            sessionThreads.clear()
-            Thread({
-                for (thread in pending) runCatching { thread.join() }
-                synchronized(engineLock) {
-                    runCatching { engine?.model?.close() }
-                    engine = null
-                }
-            }, "shrota-voice-release").start()
-        }
-    }
-
-    fun clearError() {
-        runOnMain {
-            if (_state.value is VoiceState.Error) _state.value = VoiceState.Idle
-        }
-    }
-
-    private fun obtainEngine(): Engine {
-        synchronized(engineLock) {
-            val cached = engine
-            if (cached != null) return cached
+        override fun loadEngine(): ShrotaEngine {
             // The model files ship inside the signed APK, so they need no separate verification.
             val tokenizer = ShrotaTokenizer.fromJson(readAsset(ShrotaModelPack.entry(ShrotaModelPack.Role.TOKENIZER)))
             val cmvnJson = readAsset(ShrotaModelPack.entry(ShrotaModelPack.Role.CMVN))
@@ -184,174 +122,58 @@ class ShrotaVoiceController(
                 }
             }.getOrDefault(ShrotaBoundaryRules.NONE)
             val model = GuardedModel(runtime.openModel(appContext, MODEL_THREADS))
-            val created = Engine(model, cmvnJson, tokenizer, rules)
-            engine = created
-            return created
+            // The keyboard normally has its dictionary loaded already; make sure of it so the
+            // decoder can tell Nepali words from non-words. A failure only costs that knowledge.
+            runCatching { runBlocking { AksharLinguisticsStore.ensureLoaded(appContext) } }
+            val lexicon = ShrotaCoreLexicon { AksharLinguisticsStore.nepaliLexicon }
+            return ShrotaEngine(model, cmvnJson, tokenizer, rules, lexicon)
+        }
+
+        override fun openMicrophone(): ShrotaAudioSource = runtime.openMicrophone(appContext)
+
+        override fun isMainThread(): Boolean = Looper.myLooper() == Looper.getMainLooper()
+
+        override fun postToMain(block: () -> Unit) {
+            mainHandler.post(block)
         }
     }
+
+    private val core = ShrotaDictationCore(host, engines)
+
+    val state: StateFlow<VoiceState> get() = core.state
+
+    /**
+     * Smoothed microphone level in 0..1, taken from the audio actually captured and updated
+     * about 20 times a second while a dictation is capturing. 0 at all other times.
+     */
+    val level: StateFlow<Float> get() = core.level
+
+    /**
+     * Starts a dictation, cancelling the current one. Each finished segment and the end of the
+     * dictation are reported to [listener] on the main thread.
+     */
+    fun startDictation(listener: ShrotaDictationListener) = core.startDictation(listener)
+
+    /** Starts a new session. [onFinalResult] runs on the main thread once per finished segment. */
+    fun startListening(onFinalResult: (String) -> Unit) = core.startListening(onFinalResult)
+
+    /** Stops recording and commits what was said so far. */
+    fun stopListening() = core.stopListening()
+
+    /** Stops recording and throws away everything that was not committed yet. */
+    fun cancel() = core.cancel()
+
+    /**
+     * Cancels any session and closes the microphone. The model stays cached for
+     * [IDLE_RELEASE_MS]; see [trimMemory].
+     */
+    fun destroy() = core.destroy()
+
+    fun clearError() = core.clearError()
+
+    /** Same as the companion [Companion.trimMemory], for callers that hold a controller. */
+    fun trimMemory() = core.trimMemory()
 
     private fun readAsset(entry: ShrotaModelPack.Entry): String =
         appContext.assets.open(entry.assetPath).use { it.readBytes().toString(Charsets.UTF_8) }
-
-    private fun runOnMain(block: () -> Unit) {
-        if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
-    }
-
-    private inner class Session(val id: Int, val onFinalResult: (String) -> Unit) {
-        @Volatile private var stopRequested = false
-
-        @Volatile private var cancelled = false
-
-        @Volatile private var microphone: ShrotaAudioSource? = null
-
-        @Volatile private var readerThread: Thread? = null
-
-        val thread = Thread({ run() }, "shrota-voice-$id")
-
-        fun requestStop() {
-            stopRequested = true
-            microphone?.stop()
-        }
-
-        fun cancel() {
-            cancelled = true
-            stopRequested = true
-            microphone?.stop()
-        }
-
-        /** Runs [block] on the main thread only while this session is still the active one. */
-        private fun postIfActive(block: () -> Unit) {
-            mainHandler.post {
-                if (activeSession === this && !cancelled) block()
-            }
-        }
-
-        private fun fail(message: String) {
-            postIfActive {
-                activeSession = null
-                _state.value = VoiceState.Error(message)
-            }
-        }
-
-        private fun deliver(result: ShrotaResult) {
-            when (result) {
-                ShrotaResult.None -> Unit
-                is ShrotaResult.Partial -> postIfActive {
-                    if (result.text.isNotEmpty()) _state.value = VoiceState.Partial(result.text)
-                }
-                is ShrotaResult.Final -> postIfActive {
-                    if (result.text.isNotEmpty()) onFinalResult(result.text)
-                    // The callback may cancel the session (for example after a focus change).
-                    if (activeSession === this && !cancelled) _state.value = VoiceState.Listening
-                }
-            }
-        }
-
-        private fun run() {
-            val loaded = try {
-                obtainEngine()
-            } catch (_: UnsupportedOperationException) {
-                return fail(MESSAGE_UNSUPPORTED)
-            } catch (_: Exception) {
-                return fail(MESSAGE_MODEL_MISSING)
-            }
-            if (cancelled) return
-            if (stopRequested) {
-                // Stop was pressed while the model was loading: never open the microphone.
-                postIfActive {
-                    activeSession = null
-                    _state.value = VoiceState.Idle
-                }
-                return
-            }
-            val mic = try {
-                runtime.openMicrophone(appContext)
-            } catch (_: Exception) {
-                return fail(MESSAGE_MIC_FAILED)
-            }
-            microphone = mic
-            // The feature extractor keeps scratch buffers, so every session gets its own.
-            val features = ShrotaModelPack.featuresFromCmvnJson(loaded.cmvnJson)
-            val recognizer = ShrotaRecognizer(loaded.model, features, loaded.tokenizer, loaded.rules)
-            try {
-                if (cancelled) return
-                if (stopRequested) {
-                    postIfActive {
-                        activeSession = null
-                        _state.value = VoiceState.Idle
-                    }
-                    return
-                }
-                postIfActive { _state.value = VoiceState.Listening }
-                capture(mic, recognizer)
-                mic.stop()
-                if (cancelled) return
-                postIfActive { _state.value = VoiceState.Finishing }
-                val last = recognizer.finish()
-                postIfActive {
-                    if (last.text.isNotEmpty()) onFinalResult(last.text)
-                    if (activeSession === this) activeSession = null
-                    _state.value = VoiceState.Idle
-                }
-            } catch (_: Exception) {
-                fail(MESSAGE_FAILED)
-            } finally {
-                recognizer.reset()
-                runCatching { mic.stop() }
-                releaseMicrophone(mic)
-            }
-        }
-
-        /** Releases the recorder only after the reader thread has left its blocking read. */
-        private fun releaseMicrophone(mic: ShrotaAudioSource) {
-            val reader = readerThread
-            if (reader == null || !reader.isAlive) {
-                runCatching { mic.close() }
-                return
-            }
-            Thread({
-                runCatching { reader.join() }
-                runCatching { mic.close() }
-            }, "shrota-voice-mic-release-$id").start()
-        }
-
-        private fun capture(mic: ShrotaAudioSource, recognizer: ShrotaRecognizer) {
-            val queue = ArrayBlockingQueue<ShortArray>(QUEUE_CHUNKS)
-            val reader = Thread({
-                try {
-                    while (!stopRequested) {
-                        val buffer = ShortArray(CHUNK_SAMPLES)
-                        val read = mic.read(buffer)
-                        if (read <= 0) break
-                        val chunk = if (read == buffer.size) buffer else buffer.copyOf(read)
-                        // If recognition falls far behind, drop the oldest audio instead of growing.
-                        while (!queue.offer(chunk)) queue.poll()
-                    }
-                } catch (_: Exception) {
-                    // Treated as end of audio below.
-                }
-            }, "shrota-voice-mic-$id")
-            readerThread = reader
-            reader.start()
-            var total = 0L
-            try {
-                while (!cancelled) {
-                    val chunk = queue.poll(50, TimeUnit.MILLISECONDS)
-                    if (chunk == null) {
-                        if (!reader.isAlive && queue.isEmpty()) break
-                        continue
-                    }
-                    recognizer.accept(chunk, chunk.size)
-                    total += chunk.size
-                    deliver(recognizer.step(allowPartial = queue.isEmpty()))
-                    if (recognizer.samplesSinceSpeech >= AUTO_STOP_SILENCE_SAMPLES || total >= MAX_SESSION_SAMPLES) {
-                        requestStop()
-                    }
-                }
-            } finally {
-                mic.stop()
-                reader.join(1000)
-            }
-        }
-    }
 }

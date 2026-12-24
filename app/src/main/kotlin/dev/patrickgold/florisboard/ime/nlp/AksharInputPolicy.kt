@@ -358,21 +358,20 @@ object AksharInputPolicy {
      * Computes the replacement punctuation for double-space period.
      *
      * Handles multi-code-unit Devanagari syllables ending in matras (such as `"नेपाली "` or
-     * `"हाम्रो "`), emits Nepali Danda (`"। "`) after Devanagari text on Nepali subtypes, emits
-     * ASCII `". "` for Latin/English text, and refuses to insert duplicate punctuation after
+     * `"हाम्रो "`), emits Nepali Danda (`"। "`) on Nepali subtypes (also after a Latin word or a
+     * number, which is a sentence end once a space follows), emits ASCII `". "` on other
+     * subtypes and in technical fields, and refuses to insert duplicate punctuation after
      * existing sentence terminators (`.`, `!`, `?`, `‽`, `।`, `॥`).
      */
     fun doubleSpacePeriodReplacement(
         textBeforeCursor: String,
         activeLocaleLanguage: String,
+        isProseField: Boolean = true,
     ): String? {
         if (textBeforeCursor.length < 2 || textBeforeCursor.last() != ' ') return null
         val preceding = textBeforeCursor[textBeforeCursor.length - 2]
         if (preceding.isWhitespace() || preceding in SENTENCE_END_CHARS) return null
-        val isDevanagariContext = activeLocaleLanguage.equals("ne", ignoreCase = true) &&
-            (DevanagariScript.isDevanagari(preceding) ||
-                preceding == DevanagariScript.ZWJ ||
-                preceding == DevanagariScript.ZWNJ)
-        return if (isDevanagariContext) "। " else ". "
+        val isNepali = activeLocaleLanguage.equals("ne", ignoreCase = true)
+        return if (isNepali && isProseField) "। " else ". "
     }
 }

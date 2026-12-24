@@ -199,7 +199,51 @@ object NepaliGrammarPostProcessor {
         return null
     }
 
-    private fun applyAgreement(segs: MutableList<TokenSpan>, lexicon: NepaliCoreLexicon) {
+    /**
+     * Subject-verb agreement for one clause of Devanagari [words] that were not typed in Roman
+     * letters (speech recognition, pasted text). It applies the agreement rules of [postProcess]
+     * and nothing else: the Roman-keyed disambiguations, the `पठाउ`/`पढाउ` rule and the `कि`/`की`
+     * rule are off, and a first-person `ए` past is completed to `एँ` only when the clause goes on
+     * after it with a word that cannot make it a conditional (`गए भने`, `गए पनि`, `गए हुन्छ`).
+     *
+     * Speech has no punctuation to end a clause, and one segment can hold several clauses. With
+     * [firstPersonOwnClause] a first-person singular subject therefore governs only up to the first
+     * finite verb after it: in `मैले साथी गुमाएँ र मानिसहरू बसिरहेका थिए` the second verb has its own
+     * subject and stays `थिए`. The price is a second verb that does share the subject
+     * (`म घर गएँ र सुते`), which is then left as it was heard. Measured on recogniser output in
+     * `benchmarks/reports/voice-benchmark-comparative.md`.
+     * Returns `true` when a word changed.
+     */
+    fun agreeSpokenClause(
+        words: MutableList<String>,
+        lexicon: NepaliCoreLexicon,
+        firstPersonOwnClause: Boolean = true,
+    ): Boolean {
+        if (words.size < 2) return false
+        val segs = ArrayList<TokenSpan>(words.size)
+        for (w in words) segs.add(TokenSpan(sourceRoman = "", output = w, isWord = true))
+        applyAgreement(segs, lexicon, spoken = true, ownClauseOnly = firstPersonOwnClause)
+        var changed = false
+        for (i in words.indices) {
+            if (segs[i].output != words[i]) {
+                words[i] = segs[i].output
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    private val SPOKEN_CONDITIONAL_NEXT: Set<String> = setOf(
+        "भने", "पनि", "हुन्छ", "हुन्थ्यो", "हुँदैन", "त", "मात्र", "नै", "देखि", "सम्म", "पछि", "जस्तो", "झैँ", "कि",
+        "अनुसार", "बमोजिम", "जति", "सरह", "बापत", "लगत्तै", "सँगै", "बराबर", "जस्तै", "भन्दा", "बाहेक",
+    )
+
+    private fun applyAgreement(
+        segs: MutableList<TokenSpan>,
+        lexicon: NepaliCoreLexicon,
+        spoken: Boolean = false,
+        ownClauseOnly: Boolean = false,
+    ) {
         var subj: String? = null
         var teach = false
         var lastSubj = -9
@@ -259,7 +303,7 @@ object NepaliGrammarPostProcessor {
             if (t.startsWith("शिक्षक") || t.startsWith("गुरु") || t.startsWith("मास्टर")) {
                 teach = true
             }
-            if (teach && t.startsWith("पठाउ")) {
+            if (teach && !spoken && t.startsWith("पठाउ")) {
                 t = "पढाउ" + t.removePrefix("पठाउ")
                 segs[i] = segs[i].copy(output = t)
             }
@@ -293,8 +337,13 @@ object NepaliGrammarPostProcessor {
 
             // 6. Subject-verb agreement (guard against concessive `<verb-e> पनि` like `बत्ती गए पनि`)
             val nextTok = nextOut(segs, i)
-            val beforeConcessivePani = nextTok == "पनि"
-            if (subj == "1p" && (t.endsWith("छौ") || t.endsWith("यौ") || t.endsWith("ेनौ"))) {
+            val beforeConcessivePani = nextTok == "पनि" ||
+                (spoken && (nextTok.isEmpty() || nextTok in SPOKEN_CONDITIONAL_NEXT))
+            if (spoken && subj == "1p" && (t.endsWith("उँला") || t.endsWith("ुँला"))) {
+                // First-person probable: `म जाउँला`, `हामी जाऔँला`; `म पढुँला`, `हामी पढौँला`.
+                val plural = if (t.endsWith("उँला")) t.dropLast(4) + "औँला" else t.dropLast(4) + "ौँला"
+                segs[i] = segs[i].copy(output = plural)
+            } else if (subj == "1p" && (t.endsWith("छौ") || t.endsWith("यौ") || t.endsWith("ेनौ"))) {
                 segs[i] = segs[i].copy(output = t + "ँ")
             } else if (subj == "2" && (
                 t.endsWith("छौं") || t.endsWith("यौं") || t.endsWith("ेनौं") ||
@@ -319,7 +368,7 @@ object NepaliGrammarPostProcessor {
                 if (okNe) {
                     segs[i] = segs[i].copy(output = t + "ँ")
                 }
-            } else if (subj == "1s" && t.length >= 3 && t.endsWith("थे")) {
+            } else if (subj == "1s" && t.length >= 3 && t.endsWith("थे") && !(spoken && beforeConcessivePani)) {
                 segs[i] = segs[i].copy(output = t + "ँ")
             } else if (subj == "1s" && !beforeConcessivePani && t.endsWith("ये")) {
                 val cand = t.removeSuffix("ये") + "एँ"
@@ -328,8 +377,12 @@ object NepaliGrammarPostProcessor {
                 }
             }
 
+            // The clause of a first-person singular subject ends at its finite verb (see
+            // agreeSpokenClause): `ए` forms after it are ordinary third-person pasts.
+            if (ownClauseOnly && subj == "1s" && NepaliVerbForms.isFinite(segs[i].output, lexicon)) subj = null
+
             // 7. `ki` conjunction (कि) vs feminine possessive (की)
-            if (t == "की" || t == "कि") {
+            if (!spoken && (t == "की" || t == "कि")) {
                 val prev = prevOf(segs, i)
                 val nx = nextOut(segs, i)
                 val isConj = KI_VERB.any { prev.endsWith(it) } ||
@@ -353,6 +406,31 @@ object NepaliGrammarPostProcessor {
     private const val MIN_PARTICIPLE_FREQ: Int = 20
 
     private fun isDevaLetter(c: Char): Boolean = (c in '\u0900'..'\u0963') || (c in '\u0971'..'\u097F')
+
+    /**
+     * The guards of Padayog joining, shared by typed text ([postProcess]) and by
+     * [NepaliPadayog]: `true` when the postposition [t] must stay a separate word after [prev]
+     * although it could be written joined. [nxt] is the word after [t], or an empty string.
+     */
+    internal fun isPostpositionJoinBlocked(prev: String, t: String, nxt: String): Boolean =
+        (t == "को" && prev in PRONOUNS && nxt in WHO_NEXT) ||
+            (t == "सँग" && (prev == "राम्रो" || prev == "नराम्रो")) ||
+            (t == "सँगै" && (SANGAI_NOT.any { prev.endsWith(it) } || prev in PARTICLES)) ||
+            (t == "तिर" && prev in POSSESSIVES) ||
+            (
+                t == "प्रति" && (
+                    prev in PRATI_NOT || prev.endsWith("एको") || prev.endsWith("एका") || prev.endsWith("एकी") ||
+                        prev in PARTICLES
+                    )
+                ) ||
+            (t == "भन्दा" && (prev in PARTICLES || prev in BHANDA_NOT || prev.endsWith("एर"))) ||
+            (t == "मा" && (prev in PARTICLES || MA_JOIN_NOT.any { prev.endsWith(it) }))
+
+    /** Words that never host a joined postposition (particles and conjunctions). */
+    internal fun isParticle(word: String): Boolean = word in PARTICLES
+
+    /** Words after which a separate `को` is the pronoun "who" (`को हो`, `को छ`). */
+    internal fun isWhoPredicate(word: String): Boolean = word in WHO_NEXT
 
     private fun joinPadayog(segs: List<TokenSpan>): String {
         val res = ArrayList<String>(segs.size)
@@ -382,13 +460,7 @@ object NepaliGrammarPostProcessor {
             ) {
                 val prev = res[n - 2]
                 val nxt = nextOut(segs, i)
-                val blocked = (t == "को" && prev in PRONOUNS && nxt in WHO_NEXT) ||
-                    (t == "सँग" && (prev == "राम्रो" || prev == "नराम्रो")) ||
-                    (t == "सँगै" && (SANGAI_NOT.any { prev.endsWith(it) } || prev in PARTICLES)) ||
-                    (t == "तिर" && prev in POSSESSIVES) ||
-                    (t == "प्रति" && (prev in PRATI_NOT || prev.endsWith("एको") || prev.endsWith("एका") || prev.endsWith("एकी") || prev in PARTICLES)) ||
-                    (t == "भन्दा" && (prev in PARTICLES || prev in BHANDA_NOT || prev.endsWith("एर"))) ||
-                    (t == "मा" && (prev in PARTICLES || MA_JOIN_NOT.any { prev.endsWith(it) }))
+                val blocked = isPostpositionJoinBlocked(prev, t, nxt)
                 if (blocked) {
                     res.add(t)
                 } else {

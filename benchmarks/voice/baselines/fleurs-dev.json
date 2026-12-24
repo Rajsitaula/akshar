@@ -1,0 +1,314 @@
+{
+  "schema": "akshar.voice.baseline/1",
+  "name": "FLEURS ne_np dev",
+  "source": "commit b2ad3ae9 for stage punct: the text stage replayed with benchmarks/shrota/run.sh --text-stage shrotabench.ShrotaBenchAksharTextStage --replay-hyp on the segments of the run at commit 7160f707; every other stage is byte-identical in that replay and is taken, with all timings, from the 7160f707 run: benchmarks/shrota/run.sh --dataset fleurs:<fleurs>:dev --threads 2 --no-previews --upstream-hyp <out>/upstream-dev.jsonl --text-stage shrotabench.ShrotaBenchAksharTextStage; scorer 1.3.1 with the 193,530-line export of the keyboard lexicon; Raspberry Pi 5, desktop JVM 17 (not Android)",
+  "identity": {
+    "normalization_version": "1.0.0",
+    "normalization_fingerprint": "d9cc8b224e3bebe3b07e1f850a1c9b9242b73bbadd249f4ff5034ce155a462e0",
+    "reference_sha256": "0acacba21f0d953f5ae5a401d0102833f75418b8df34f7df2e24fb62c36e83c0",
+    "utterances": 305,
+    "excluded_total": 0,
+    "stage_utterances": {
+      "upstream": 305,
+      "raw": 305,
+      "boundary": 305,
+      "decoder": 305,
+      "live": 305,
+      "grammar": 305,
+      "punct": 305
+    },
+    "lexicon_sha256": "81efa5a455dfa295bc613a74b8fcefb8ef9ca4606c66dc15e1bd5c324debea78"
+  },
+  "metrics": {
+    "stages.upstream.profiles.strict.wer.wer": {
+      "value": 0.440495,
+      "tolerance": 0.0074,
+      "direction": "lower"
+    },
+    "stages.upstream.profiles.strict.cer.cer": {
+      "value": 0.157565,
+      "tolerance": 0.0055,
+      "direction": "lower"
+    },
+    "stages.upstream.profiles.normalized.wer.wer": {
+      "value": 0.3325,
+      "tolerance": 0.0074,
+      "direction": "lower"
+    },
+    "stages.upstream.profiles.normalized.cer.cer": {
+      "value": 0.13206,
+      "tolerance": 0.0055,
+      "direction": "lower"
+    },
+    "stages.upstream.word_boundaries.word_boundary_accuracy": {
+      "value": 0.976684,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.upstream.capture.first_word.capture_rate": {
+      "value": 0.721311,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.upstream.capture.last_word.capture_rate": {
+      "value": 0.914754,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.upstream.repetition.per_1000_words": {
+      "value": 0.396825,
+      "tolerance": 1.0,
+      "direction": "lower"
+    },
+    "stages.raw.profiles.strict.wer.wer": {
+      "value": 0.439529,
+      "tolerance": 0.0074,
+      "direction": "lower"
+    },
+    "stages.raw.profiles.strict.cer.cer": {
+      "value": 0.156179,
+      "tolerance": 0.0055,
+      "direction": "lower"
+    },
+    "stages.raw.profiles.normalized.wer.wer": {
+      "value": 0.332116,
+      "tolerance": 0.007,
+      "direction": "lower"
+    },
+    "stages.raw.profiles.normalized.cer.cer": {
+      "value": 0.130269,
+      "tolerance": 0.0053,
+      "direction": "lower"
+    },
+    "stages.raw.word_boundaries.word_boundary_accuracy": {
+      "value": 0.972784,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.raw.capture.first_word.capture_rate": {
+      "value": 0.72459,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.raw.capture.last_word.capture_rate": {
+      "value": 0.911475,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.raw.repetition.per_1000_words": {
+      "value": 0.595356,
+      "tolerance": 1.0,
+      "direction": "lower"
+    },
+    "stages.boundary.profiles.strict.wer.wer": {
+      "value": 0.437403,
+      "tolerance": 0.0074,
+      "direction": "lower"
+    },
+    "stages.boundary.profiles.strict.cer.cer": {
+      "value": 0.156179,
+      "tolerance": 0.0055,
+      "direction": "lower"
+    },
+    "stages.boundary.profiles.normalized.wer.wer": {
+      "value": 0.330002,
+      "tolerance": 0.0071,
+      "direction": "lower"
+    },
+    "stages.boundary.profiles.normalized.cer.cer": {
+      "value": 0.130269,
+      "tolerance": 0.0053,
+      "direction": "lower"
+    },
+    "stages.boundary.word_boundaries.word_boundary_accuracy": {
+      "value": 0.974935,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.boundary.capture.first_word.capture_rate": {
+      "value": 0.72459,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.boundary.capture.last_word.capture_rate": {
+      "value": 0.911475,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.boundary.repetition.per_1000_words": {
+      "value": 0.596303,
+      "tolerance": 1.0,
+      "direction": "lower"
+    },
+    "stages.decoder.profiles.strict.wer.wer": {
+      "value": 0.424266,
+      "tolerance": 0.0075,
+      "direction": "lower"
+    },
+    "stages.decoder.profiles.strict.cer.cer": {
+      "value": 0.151526,
+      "tolerance": 0.0054,
+      "direction": "lower"
+    },
+    "stages.decoder.profiles.normalized.wer.wer": {
+      "value": 0.313473,
+      "tolerance": 0.0071,
+      "direction": "lower"
+    },
+    "stages.decoder.profiles.normalized.cer.cer": {
+      "value": 0.125672,
+      "tolerance": 0.0053,
+      "direction": "lower"
+    },
+    "stages.decoder.word_boundaries.word_boundary_accuracy": {
+      "value": 0.976963,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.decoder.capture.first_word.capture_rate": {
+      "value": 0.747541,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.decoder.capture.last_word.capture_rate": {
+      "value": 0.914754,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.decoder.repetition.per_1000_words": {
+      "value": 0.771456,
+      "tolerance": 1.0,
+      "direction": "lower"
+    },
+    "stages.live.profiles.strict.wer.wer": {
+      "value": 0.426971,
+      "tolerance": 0.0077,
+      "direction": "lower"
+    },
+    "stages.live.profiles.strict.cer.cer": {
+      "value": 0.152912,
+      "tolerance": 0.0055,
+      "direction": "lower"
+    },
+    "stages.live.profiles.normalized.wer.wer": {
+      "value": 0.316356,
+      "tolerance": 0.0073,
+      "direction": "lower"
+    },
+    "stages.live.profiles.normalized.cer.cer": {
+      "value": 0.127565,
+      "tolerance": 0.0054,
+      "direction": "lower"
+    },
+    "stages.live.word_boundaries.word_boundary_accuracy": {
+      "value": 0.976598,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.live.capture.first_word.capture_rate": {
+      "value": 0.747541,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.live.capture.last_word.capture_rate": {
+      "value": 0.911475,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.live.repetition.per_1000_words": {
+      "value": 0.770268,
+      "tolerance": 1.0,
+      "direction": "lower"
+    },
+    "stages.live.punctuation.all_marks.f1": {
+      "value": 0.0,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.grammar.profiles.strict.wer.wer": {
+      "value": 0.425039,
+      "tolerance": 0.0075,
+      "direction": "lower"
+    },
+    "stages.grammar.profiles.strict.cer.cer": {
+      "value": 0.152549,
+      "tolerance": 0.0055,
+      "direction": "lower"
+    },
+    "stages.grammar.profiles.normalized.wer.wer": {
+      "value": 0.314818,
+      "tolerance": 0.0074,
+      "direction": "lower"
+    },
+    "stages.grammar.profiles.normalized.cer.cer": {
+      "value": 0.127294,
+      "tolerance": 0.0055,
+      "direction": "lower"
+    },
+    "stages.grammar.word_boundaries.word_boundary_accuracy": {
+      "value": 0.976042,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.grammar.capture.first_word.capture_rate": {
+      "value": 0.744262,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.grammar.capture.last_word.capture_rate": {
+      "value": 0.914754,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.grammar.repetition.per_1000_words": {
+      "value": 0.771456,
+      "tolerance": 1.0,
+      "direction": "lower"
+    },
+    "stages.punct.profiles.strict.wer.wer": {
+      "value": 0.377898,
+      "tolerance": 0.0079,
+      "direction": "lower"
+    },
+    "stages.punct.profiles.strict.cer.cer": {
+      "value": 0.143673,
+      "tolerance": 0.0055,
+      "direction": "lower"
+    },
+    "stages.punct.profiles.normalized.wer.wer": {
+      "value": 0.314818,
+      "tolerance": 0.0074,
+      "direction": "lower"
+    },
+    "stages.punct.profiles.normalized.cer.cer": {
+      "value": 0.127294,
+      "tolerance": 0.0055,
+      "direction": "lower"
+    },
+    "stages.punct.word_boundaries.word_boundary_accuracy": {
+      "value": 0.976042,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.punct.capture.first_word.capture_rate": {
+      "value": 0.744262,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.punct.capture.last_word.capture_rate": {
+      "value": 0.914754,
+      "tolerance": 0.002,
+      "direction": "higher"
+    },
+    "stages.punct.repetition.per_1000_words": {
+      "value": 0.771456,
+      "tolerance": 1.0,
+      "direction": "lower"
+    },
+    "stages.punct.punctuation.all_marks.f1": {
+      "value": 0.681319,
+      "tolerance": 0.002,
+      "direction": "higher"
+    }
+  }
+}
