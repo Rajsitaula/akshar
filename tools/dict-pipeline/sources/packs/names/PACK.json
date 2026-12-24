@@ -1,0 +1,144 @@
+{
+  "schema": "akshar-pack-v1",
+  "id": "names",
+  "title": "Akshar Nepali names pack",
+  "version": "1",
+  "source_class": "production",
+  "licence_spdx": "CC0-1.0 AND CC-BY-4.0 AND MIT",
+  "licence_note": "Single name words from public-domain, attribution and MIT sources. No share-alike source.",
+  "licence_files": [
+    "LICENSES/CC0-1.0.txt",
+    "LICENSES/CC-BY-4.0.txt",
+    "LICENSES/MIT.txt"
+  ],
+  "licence_files_elsewhere": "",
+  "attribution_file": "ATTRIBUTION.md",
+  "attribution": [
+    "nepali-canonical: standardised local level names (https://github.com/ritushishir/nepali-canonical)",
+    "GeoNames Nepal gazetteer, alternate names in Nepali (https://download.geonames.org/export/dump/)",
+    "local-states-nepal: provinces, districts and local levels (https://github.com/sagautam5/local-states-nepal)",
+    "Thar: Nepali surnames (surname strings only) (https://github.com/amitness/thar)",
+    "Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) (https://query.wikidata.org/sparql)"
+  ],
+  "vocabulary_sources": [],
+  "sources": [
+    {
+      "id": "canonical-places",
+      "title": "nepali-canonical: standardised local level names",
+      "kind": "name list",
+      "url": "https://github.com/ritushishir/nepali-canonical",
+      "licence_spdx": "CC-BY-4.0",
+      "licence_url": "https://github.com/ritushishir/nepali-canonical/blob/HEAD/LICENSE",
+      "attribution": "nepali-canonical: standardised local level names (https://github.com/ritushishir/nepali-canonical)",
+      "duty": "Attribution.",
+      "retrieved": "2026-12-24",
+      "inputs_sha256": {
+        "repo.tar.gz": "2d99a73a244114fd80a3f6fe45d9d82f6cdc89a09cdf5f4d5c103072ea0a338d"
+      },
+      "words": 849
+    },
+    {
+      "id": "geonames",
+      "title": "GeoNames Nepal gazetteer, alternate names in Nepali",
+      "kind": "name list",
+      "url": "https://download.geonames.org/export/dump/",
+      "licence_spdx": "CC-BY-4.0",
+      "licence_url": "https://download.geonames.org/export/dump/readme.txt",
+      "attribution": "GeoNames Nepal gazetteer, alternate names in Nepali (https://download.geonames.org/export/dump/)",
+      "duty": "Attribution to GeoNames.",
+      "retrieved": "2026-12-24",
+      "inputs_sha256": {
+        "alternatenames-NP.zip": "4ff1d49e5b8d04b79e7258e44fcb938a720078595ce2f978f07e9ea620d38f2a"
+      },
+      "words": 95
+    },
+    {
+      "id": "local-states",
+      "title": "local-states-nepal: provinces, districts and local levels",
+      "kind": "name list",
+      "url": "https://github.com/sagautam5/local-states-nepal",
+      "licence_spdx": "MIT",
+      "licence_url": "https://github.com/sagautam5/local-states-nepal/blob/master/LICENSE",
+      "attribution": "local-states-nepal: provinces, districts and local levels (https://github.com/sagautam5/local-states-nepal)",
+      "duty": "Keep the MIT notice (Copyright (c) Sagar Gautam).",
+      "retrieved": "2026-12-24",
+      "inputs_sha256": {
+        "repo.tar.gz": "785b9b7dd1226bf5bdaced308c365a77382f64b33ad1c4f97e0985146a56b1f5"
+      },
+      "words": 886
+    },
+    {
+      "id": "surnames",
+      "title": "Thar: Nepali surnames (surname strings only)",
+      "kind": "name list",
+      "url": "https://github.com/amitness/thar",
+      "licence_spdx": "MIT",
+      "licence_url": "https://github.com/amitness/thar/blob/HEAD/LICENSE",
+      "attribution": "Thar: Nepali surnames (surname strings only) (https://github.com/amitness/thar)",
+      "duty": "Keep the MIT notice (Copyright (c) 2015 Amit Chaudhary).",
+      "retrieved": "2026-12-24",
+      "inputs_sha256": {
+        "repo.tar.gz": "d95621dac4711d501a4f0b15c1979a9a225fd372d2e65b9552daca96c84f38c2"
+      },
+      "words": 475
+    },
+    {
+      "id": "wikidata",
+      "title": "Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries)",
+      "kind": "name list",
+      "url": "https://query.wikidata.org/sparql",
+      "licence_spdx": "CC0-1.0",
+      "licence_url": "https://dumps.wikimedia.org/legal.html",
+      "attribution": "Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) (https://query.wikidata.org/sparql)",
+      "duty": "None (public domain dedication).",
+      "retrieved": "2026-12-24",
+      "inputs_sha256": {
+        "countries.tsv": "f51837be5b5611af334d19ce50bf416b93d9ce7aec1935db883e50df09e4693d",
+        "given_names_of_nepali_people.tsv": "001e7f36e25ac269914f37d073ea4bd6c0dc6333f2d3079c73c39b3aa00e0309",
+        "nepal_entities.tsv": "44bb44a8469e89289fe0afb75ac7722068da39e97520a407fabe56aefd6a5648",
+        "nepal_entities_aliases.tsv": "9ddb5716251deaee07d20c5a1937a20a1ced43ccb153fdd1b6e32d29ffb4d67b",
+        "nepal_people.tsv": "a22358a843bb1c0fee38654cc3f1f7b8fb95c65304a7ef96dc16fbcd311f7400",
+        "nepal_people_aliases.tsv": "66de25042cad2d506125c286e38f887e6a2a5b341f3ec7efdb83c80c79d3824e",
+        "surnames_of_nepali_people.tsv": "ea5adb5966ef3c326f84a728438ecdb52c95916280099878a02730c3708bded4"
+      },
+      "words": 9074
+    }
+  ],
+  "word_evidence_sources": [],
+  "optional_files": {},
+  "build": [
+    "python3 tools/dict-pipeline/prepare_name_lists.py --raw-dir <raw>",
+    "python3 tools/dict-pipeline/pack_manifests.py"
+  ],
+  "reader_contract": {
+    "unigrams/<corpus>.tsv.gz": "word<TAB>count<TAB>documents, one corpus per file, sorted by word; '#' lines are comments",
+    "bigrams/<corpus>.tsv.gz": "first<TAB>second<TAB>count, at most 32 continuations per first word",
+    "manifest.json": "per corpus: word_tokens, types, estimated_vocabulary, lidstone (smoothing constant), part (register group)",
+    "names.tsv.gz": "word<TAB>evidence kinds (names pack only)",
+    "admitted_words.tsv.gz / words.tsv.gz": "word<TAB>ground<TAB>source classes: vocabulary the pack adds",
+    "mixing": "per pack a probability U_g(w) from that pack's tables alone (weighting.WeightModel); the engine mixes U(w) = sum_g share_g * U_g(w) with the shares of ../mixture.json renormalised over the installed packs"
+  },
+  "files": {
+    "LICENSES/CC-BY-4.0.txt": {
+      "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+      "bytes": 18657
+    },
+    "LICENSES/CC0-1.0.txt": {
+      "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "bytes": 7048
+    },
+    "LICENSES/MIT.txt": {
+      "sha256": "781a4906f115d0c68d737092f4caac59af6458ac9c9fa2c0561d1636b0a1b7e0",
+      "bytes": 2354
+    },
+    "names.tsv.gz": {
+      "sha256": "e766e21b3511745759f9e2d0a453006d1f1ee37eed71d53d874d4d2d7ecacc9d",
+      "bytes": 54163
+    },
+    "sources.json": {
+      "sha256": "34a6cf79bd171d29428e801a40c9e20d82b25b354481b0fac29d35bc8ac515f9",
+      "bytes": 3273
+    }
+  },
+  "bytes": 85495
+}

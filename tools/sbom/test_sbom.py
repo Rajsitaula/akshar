@@ -233,7 +233,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             st = next(c for c in off_bom["components"] if c["name"] == "stately-common-jvm")
             self.assertEqual(st["licenses"], [{"license": {"id": "Apache-2.0"}}])
 
-    def test_validator_rejects_mislabeled_sabdakosh_and_forbidden_offline_permissions(self) -> None:
+    def test_validator_rejects_quarantined_data_and_forbidden_offline_permissions(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
             off_bom = gen.generate_android_sbom(REPO_ROOT, "offline", "debug", "0.4.0-alpha.1", "2026-12-19T12:00:00Z")
@@ -244,14 +244,29 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                 if prop["name"] == "akshar:manifest_permissions":
                     prop["value"] += ",android.permission.INTERNET"
 
-            # Tamper 2: falsely label sabdakosh headwords as MIT
+            # Tamper 2: bring a quarantined dictionary list back as a component under an open label
+            self.assertFalse(
+                any(c["bom-ref"].startswith(val.QUARANTINED_COMPONENT_PREFIXES) for c in off_bom["components"]),
+                "The clean build must not list the quarantined word lists",
+            )
+            off_bom["components"].append(
+                {
+                    "type": "data",
+                    "bom-ref": "data:nepali-extended-headwords@akshar_ne_v1",
+                    "name": "Extended headwords",
+                    "version": "akshar_ne_v1",
+                    "licenses": [{"license": {"id": "MIT"}}],
+                }
+            )
+            # Tamper 3: strip the licence of a corpus that stands behind the lexicon weights
             for comp in off_bom["components"]:
-                if comp["bom-ref"].startswith("data:nepali-extended-headwords@"):
-                    comp["licenses"] = [{"license": {"id": "MIT"}}]
+                if comp["bom-ref"].startswith("data:tatoeba-npi@"):
+                    comp["licenses"] = []
 
             errs = val.validate_android_sbom_pair(off_bom, full_bom)
             self.assertTrue(any("INTERNET" in e for e in errs), f"Expected INTERNET error, got {errs}")
-            self.assertTrue(any("MUST NOT falsely assign" in e for e in errs), f"Expected MIT fraud error, got {errs}")
+            self.assertTrue(any("quarantined data component" in e for e in errs), f"Expected quarantine error, got {errs}")
+            self.assertTrue(any("lexicon input without a licence" in e for e in errs), f"Expected licence error, got {errs}")
 
     def test_validator_rejects_gpl_only_and_dangling_dependency_ref(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -276,7 +291,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                     "libraries": [
                         {
                             "uniqueId": uid,
-                            "licenses": ["unknown-data-license"] if uid == "nepali-extended-headwords" else ["Apache-2.0"],
+                            "licenses": ["Apache-2.0"],
                         }
                         for uid in prov["required_aboutlibraries_ids"]
                     ],
@@ -297,7 +312,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                         "libraries": [
                             {
                                 "uniqueId": u,
-                                "licenses": ["unknown-data-license"] if u == "nepali-extended-headwords" else ["Apache-2.0"],
+                                "licenses": ["Apache-2.0"],
                             }
                             for u in ab_ids
                         ],
@@ -313,6 +328,8 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                         "ime/dict/ne_NP/PROVENANCE.json",
                         "ime/dict/ne_NP/akshar_ne_v1.akd",
                         "ime/dict/ne_NP/akshar_ne_v1.tsv",
+                        "ime/dict/ne_NP/akshar_ne_bigrams_v1.tsv",
+                        "ime/dict/ne_NP/akshar_ne_aliases_v1.tsv",
                         "ime/dict/en_US/README_en_US.txt",
                         "ime/dict/en_US/PROVENANCE.json",
                         "ime/dict/en_US/akshar_en_v1.tsv",
