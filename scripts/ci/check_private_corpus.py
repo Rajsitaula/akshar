@@ -25,6 +25,7 @@ Python standard library only. Exit status 0: clean, 1: findings, 2: usage or env
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import glob
 import gzip
 import hashlib
@@ -117,9 +118,9 @@ class Fingerprints(NamedTuple):
 
 
 class Identifiers(NamedTuple):
-    """Entries of the local private identifier list: (line number, folded text)."""
+    """Entries of the local private identifier list: (line number, folded text, tolerated path globs)."""
 
-    entries: List[Tuple[int, str]]
+    entries: List[Tuple[int, str, Tuple[str, ...]]]
     source: Optional[str]
 
 
@@ -152,18 +153,29 @@ def fold(text: str) -> str:
 
 
 def parse_identifiers(lines: Iterable[str], source: Optional[str] = None) -> Identifiers:
-    entries: List[Tuple[int, str]] = []
+    """One identifier a line. ``text<TAB>allow=glob,glob`` leaves the entry unreported in files whose
+    path matches a glob; it is still reported in every other file, message and name."""
+    entries: List[Tuple[int, str, Tuple[str, ...]]] = []
     seen: Set[str] = set()
     for number, line in enumerate(lines, 1):
         text = line.strip()
         if not text or text.startswith("#"):
             continue
+        allow: Tuple[str, ...] = ()
+        if "\t" in text:
+            text, _, option = text.partition("\t")
+            if option.strip().startswith("allow="):
+                allow = tuple(g.strip() for g in option.strip()[len("allow="):].split(",") if g.strip())
         folded = fold(text)
         if len(folded) < MIN_IDENTIFIER_LENGTH or folded in seen:
             continue
         seen.add(folded)
-        entries.append((number, folded))
+        entries.append((number, folded, allow))
     return Identifiers(entries, source)
+
+
+def _tolerated(path: Optional[str], allow: Sequence[str]) -> bool:
+    return bool(path) and any(fnmatch.fnmatch(path, pattern) for pattern in allow)
 
 
 def find_identifier_files(env: Optional[Dict[str, str]] = None) -> List[Path]:
@@ -222,6 +234,7 @@ def scan_bytes(
     fingerprints: Fingerprints,
     identifiers: Identifiers,
     allow_private_dir_names: bool = False,
+    path: Optional[str] = None,
 ) -> List[Finding]:
     """Content rules over one buffer. Matched identifier text is never put into a finding."""
     findings: List[Finding] = []
@@ -253,8 +266,8 @@ def scan_bytes(
                 break
     if identifiers.entries:
         text = fold(data.decode("utf-8", errors="ignore"))
-        for number, needle in identifiers.entries:
-            if needle in text:
+        for number, needle, allow in identifiers.entries:
+            if needle in text and not _tolerated(path, allow):
                 findings.append(
                     Finding("identifier", where, f"entry of line {number} of the private identifier list")
                 )
@@ -306,10 +319,12 @@ def check_file(
             findings.append(Finding("fingerprint", rel_path, "file is a registered raw archive"))
     # Ignore files have to name the private folder in order to exclude it.
     ignore_file = Path(rel_path).name in (".gitignore", ".dockerignore", ".fdroidignore")
-    findings.extend(scan_bytes(rel_path, data, fingerprints, identifiers, allow_private_dir_names=ignore_file))
+    findings.extend(
+        scan_bytes(rel_path, data, fingerprints, identifiers, allow_private_dir_names=ignore_file, path=rel_path)
+    )
     if identifiers.entries:
         folded_path = fold(rel_path)
-        for number, needle in identifiers.entries:
+        for number, needle, _allow in identifiers.entries:
             if needle in folded_path:
                 findings.append(
                     Finding("identifier", rel_path, f"path holds the entry of line {number} of the private list")
@@ -317,7 +332,7 @@ def check_file(
     for inner_name, inner in _inner_streams(rel_path, data):
         for inner_path in check_path(inner_name.split("!", 1)[1]) if "!" in inner_name else []:
             findings.append(Finding(inner_path.rule, inner_name, inner_path.detail))
-        findings.extend(scan_bytes(inner_name, inner, fingerprints, identifiers))
+        findings.extend(scan_bytes(inner_name, inner, fingerprints, identifiers, path=rel_path))
     return findings
 
 
@@ -384,7 +399,7 @@ def check_refs(repo: Path, identifiers: Identifiers) -> List[Finding]:
     raw = _git(["for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/tags"], repo)
     for ref in raw.decode("utf-8", errors="replace").splitlines():
         folded = fold(ref)
-        for number, needle in identifiers.entries:
+        for number, needle, _allow in identifiers.entries:
             if needle in folded:
                 findings.append(
                     Finding("identifier", "a branch or tag name", f"entry of line {number} of the private list")

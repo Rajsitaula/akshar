@@ -124,7 +124,16 @@ class IdentifierRuleTests(unittest.TestCase):
         self.ids = guard.parse_identifiers(lines, source="test")
 
     def test_short_entries_and_comments_are_dropped(self):
-        self.assertEqual([number for number, _ in self.ids.entries], [3, 4, 5])
+        self.assertEqual([entry[0] for entry in self.ids.entries], [3, 4, 5])
+
+    def test_entry_tolerated_in_named_files_only(self):
+        ids = guard.parse_identifiers(["Example Sahitya Weekly\tallow=core/*/OldTest.kt, docs/research/*.md"])
+        text = "a word list with example sahitya weekly in it".encode()
+        self.assertEqual(guard.check_file("core/x/OldTest.kt", text, NO_PRINTS, ids), [])
+        self.assertEqual(guard.check_file("docs/research/NOTE.md", text, NO_PRINTS, ids), [])
+        self.assertEqual(rules(guard.check_file("core/x/NewTest.kt", text, NO_PRINTS, ids)), ["identifier"])
+        self.assertEqual(rules(guard.check_message("about example sahitya weekly", NO_PRINTS, ids)), ["identifier"])
+        self.assertEqual(rules(guard.check_file("docs/example sahitya weekly.md", b"x", NO_PRINTS, ids)), ["identifier"])
 
     def test_match_is_case_and_space_insensitive_and_never_printed(self):
         text = "from EXAMPLE   sahitya\nWeekly, see https://ExampleSahitya.invented/a".encode()

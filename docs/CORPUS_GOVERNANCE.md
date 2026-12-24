@@ -193,7 +193,7 @@ The guard fails a commit or a CI run on:
 | `export` | markers of a site export (extended RSS items, author records) in a file, also one level inside gzip and zip files |
 | `private-path` | a private corpus folder path written in a file or a commit message |
 | `fingerprint` | a file that is a registered raw archive, or its checksum or byte size written in a file. `scripts/ci/private_corpus_fingerprints.json` stores only hashes of the checksum and of the size, never the values |
-| `identifier` | a string of the local private identifier list, in a file, a path, a commit message or (with `--refs`) a branch or tag name. The list lives with the private corpus, is never committed, and exists only on machines that hold the corpus, so this rule does not run in CI. Matched text is never printed, only the line number of the list |
+| `identifier` | a string of the local private identifier list, in a file, a path, a commit message or (with `--refs`) a branch or tag name. The list lives with the private corpus, is never committed, and exists only on machines that hold the corpus, so this rule does not run in CI. Matched text is never printed, only the line number of the list. An entry written as `text<TAB>allow=glob,glob` is not reported in files whose path matches a glob and is still reported everywhere else |
 
 It runs in CI over all tracked files (`python3 -B scripts/ci/check_private_corpus.py`) with its unit tests (`scripts/ci/test_check_private_corpus.py`, invented fixtures only). On a machine that holds a private corpus, install the hooks once per clone so that staged files, ref names and commit messages are checked before every commit:
 
