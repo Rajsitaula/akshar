@@ -201,16 +201,19 @@ once per dictation on the worker thread. When it returns a model that knows at l
 
 Where the model comes from: `ShrotaVoiceController.loadEngine` looks for language model packs in
 the APK's own assets, `ime/lm/ne_NP/<pack>/` with a `PACK.json`, the licence text it names and one
-`.aklm` model file (`ShrotaLanguageModelPacks`; the rules are in
-`docs/linguistics/LANGUAGE_MODEL.md`, section 6.1). **No pack is in the repository or in any
+`.aklm` model file (`LanguageModelPacks` in `core/nepali-linguistics`; the rules are in
+`docs/linguistics/LANGUAGE_MODEL.md`, section 6.1). The model belongs to the whole keyboard:
+`AksharLanguageModels` holds it for the process, and next-word prediction and Romanized
+candidates use the same object, so nothing is loaded twice. **No pack is in the repository or in any
 build today**, so dictation runs without a model exactly as before; whether a pack ships is the
 owner's decision.
 
 - The model file is mapped in place from the APK and not copied, which is why `aklm` is on the
   `noCompress` list of `app/build.gradle.kts` next to `onnx`. Several packs are mixed with the
   weights stored in their files.
-- The packs are looked for once per process, on the worker thread that loads the voice engine
-  (`ShrotaLanguageModelHolder`); "no pack" is remembered too. The look-ahead index is heap, so
+- The packs are looked for once per process, by whichever asks first: the worker thread that
+  loads the voice engine, or the background thread that typing starts
+  (`AksharLanguageModels`, a `LanguageModelHolder`); "no pack" is remembered too. The look-ahead index is heap, so
   it is built with each voice engine and freed with it (after `IDLE_RELEASE_MS`).
   `trimMemory` lets go of both.
 - A pack without its licence text, a damaged or compressed model file, a manifest that does not
