@@ -485,12 +485,152 @@ n-grams passed it at a cost of 2.5 % in perplexity. Single-document spans by rou
 removal: 238, 66, 11, 1, 0. The rows above the last were tested with the first codebook, which
 changes the ranking slightly (947 spans and 233 single for the first row then).
 
-### 8.3 Size against accuracy, orders, and the internal experiment
+### 8.3 Size against accuracy, orders, and what each safeguard costs
 
-`NOT_MEASURED` with the current codebook at the time of this commit: pruning levels, the
-bit-packed layout, 16-bit codes and smaller codebooks, orders 2 and 4, vocabulary sizes,
-smoothing schemes, one pooled model against the mixture, the experimental model with internal
-web text, and the news bias of the vocabulary. The builds are scripted and running.
+Raspberry Pi 5, Python reference reader on the quantised files. Every row is an open-sa model
+with the limits of 8.1 unless it says otherwise. The columns are `ppl open` on four of the
+development sets and the top 1 / top 5 rate on the encyclopedic set. "Test" is the
+reconstruction test: the number of 8-word spans from a single document (0 passes); a dash
+means the file was not tested.
+
+| Model | Bytes | conversational | spoken | encyclopedic | FLEURS dev | Top 1 / 5 | Test |
+|---|---:|---:|---:|---:|---:|---|---|
+| order 3, delivered (`ne-open-sa-3g`) | 4,217,181 | 2,987.5 | 2,236.4 | 2,617.9 | 5,814.5 | 12.9 / 24.1 % | 0 |
+| no targeted removal | 4,223,515 | 2,974.6 | 2,222.4 | 2,523.7 | 5,804.4 | 13.4 / 24.7 % | 238 |
+| no targeted removal, no name filter | 4,258,951 | 2,960.9 | 2,202.6 | 2,455.7 | 5,801.0 | 13.6 / 25.0 % | - |
+| pruned 1e-8, removal list of the parent | 4,194,011 | 2,985.0 | 2,237.5 | 2,618.1 | 5,816.9 | 12.9 / 24.1 % | 0 |
+| pruned 1e-7, removal list of the parent | 4,003,823 | 2,991.7 | 2,252.1 | 2,625.1 | 5,837.4 | 12.8 / 24.1 % | 7 |
+| pruned 3e-7, removal list of the parent | 3,560,814 | 3,007.3 | 2,289.0 | 2,661.8 | 5,866.2 | 12.8 / 24.0 % | 11 |
+| pruned 1e-6, removal list of the parent | 2,483,027 | 3,289.6 | 2,466.9 | 2,885.2 | 6,250.0 | 12.4 / 23.3 % | 15 |
+| pruned 1e-6 with its own guard rounds (`ne-open-sa-3g-p1e-6g`) | 2,483,130 | 3,289.9 | 2,470.2 | 2,879.6 | 6,286.7 | 12.5 / 23.3 % | 0 |
+| order 2, guarded (`ne-open-sa-2g`) | 2,455,982 | 3,040.3 | 2,252.4 | 2,834.1 | 5,989.5 | 11.2 / 22.5 % | 0 |
+| order 4, guarded (`ne-open-sa-4g`) | 4,835,465 | 2,998.4 | 2,278.6 | 2,840.6 | 5,824.4 | 12.3 / 23.3 % | 0 |
+| vocabulary 60,000, no targeted removal | 3,491,108 | 3,092.4 | 2,457.1 | 2,737.3 | 6,303.3 | 13.4 / 24.8 % | - |
+| vocabulary 30,000, no targeted removal | 3,187,534 | 3,450.7 | 2,953.2 | 3,308.4 | 7,413.9 | 13.1 / 24.6 % | - |
+| Kneser-Ney, one discount, no targeted removal | 4,223,510 | 2,970.8 | 2,229.8 | 2,519.2 | 5,847.8 | 13.4 / 24.7 % | - |
+| absolute discounting, no targeted removal | 4,302,879 | 3,263.2 | 2,065.0 | 2,701.5 | 6,767.5 | 13.1 / 24.6 % | - |
+| bit-packed rows (layout 2) | 3,547,270 | 2,987.5 | 2,236.4 | 2,617.9 | 5,814.5 | 12.9 / 24.1 % | - |
+| 16-bit linear codes | 5,140,380 | 2,974.3 | 2,237.3 | 2,613.2 | 5,811.7 | 12.8 / 24.2 % | - |
+| codebook of 128 levels | 4,217,164 | 2,959.9 | 2,226.2 | 2,612.1 | 5,803.2 | 12.7 / 24.1 % | - |
+| codebook of 64 levels | 4,217,163 | 3,017.2 | 2,235.5 | 2,608.4 | 5,779.9 | 12.7 / 24.1 % | - |
+| codebook of 32 levels | 4,217,163 | 3,005.3 | 2,214.2 | 2,618.0 | 5,862.2 | 12.7 / 24.0 % | - |
+| codebook of 16 levels | 4,217,163 | 2,978.3 | 2,291.3 | 2,605.8 | 5,718.6 | 12.5 / 23.5 % | - |
+
+What the table says:
+
+- Safeguards. The name filter costs 2.8 % on encyclopedic text and at most 1.5 % elsewhere. The
+  targeted removal costs a further 3.7 % on encyclopedic text and under 1 % on conversational,
+  spoken and FLEURS dev text: what it removes is wording that single Wikipedia pages repeat.
+- Pruning changes which word comes first, so a pruned file must be tested again: with the
+  removal list of the unpruned model, the files pruned at 1e-7, 3e-7 and 1e-6 fail (7, 11 and
+  15 single-document spans; longest run 36 and 39 words for the first two). A pruned model
+  needs its own guard rounds: pruned at 1e-6 it passes after 4 rounds and 96 removed n-grams
+  (1,045 s, peak 447 MB; longest run 16 words, 255 spans). Pruning to 3e-7 saves 16 % of the file for 0.7 to 2.4 % in perplexity; 1e-6 saves
+  41 % for 7 to 10 %, and is the smallest open-sa trigram file here that passes the test.
+- Orders. Order 2 is 58 % of the size of order 3 and 0.7 to 8.3 % worse; it passes the
+  reconstruction test without any removal (longest run 10 words, 3 spans). Order 4 without
+  targeted removal is 5,077,931 bytes (20 % more than order 3) and its development perplexity
+  is 1.2 % lower (682.7 against 691.0), but 696 single-document spans come out of it, with
+  runs of up to 41 words. It passes only after 7 rounds and 737 removed n-grams (2,563 s, peak
+  564 MB), and the file that passes is 15 % larger than the order 3 file and worse on every
+  development set (8.5 % on encyclopedic text). Order 4 is not worth shipping on this data.
+- Vocabulary. Cutting the vocabulary to 60,000 words saves 0.7 MB and raises the unknown words
+  from 7.3 to 14.0 % to 9.3 to 16.9 %; 30,000 words gives 13.1 to 22.2 %.
+- Smoothing. Modified Kneser-Ney and Kneser-Ney with one discount are within 1 % of each
+  other; the modified scheme is the better one on five of the seven sets. Absolute discounting
+  is 7 to 17 % worse on six sets and 7 % better on the spoken set.
+- Storage. The bit-packed layout is 16 % smaller on disk with identical probabilities, but
+  compresses worse (2,963,229 bytes after gzip against 2,108,707), so inside a compressed APK
+  the byte columns are the smaller choice, and outside one the bit-packed rows.
+  On the JVM, in one session on a machine that other jobs were loading, the bit-packed file
+  gave 0.90 million probabilities and 12,108 predictions a second against 1.18 million and
+  19,819 for the byte columns: a quarter to two fifths slower.
+- Quantisation. With the mass-keeping codebook, 8 bits cost nothing measurable against 16-bit
+  codes (2,617.9 against 2,613.2 on encyclopedic text) and save 0.92 MB. Even 16 levels stay
+  within 2.5 % in perplexity and lose 0.6 points of top 5. The files do not get smaller with
+  fewer levels, because both layouts store a code in 8 bits; 4-bit codes in the bit-packed
+  layout would save 4 bits for every stored probability and backoff weight, roughly 0.45 MB
+  here. That is a calculation, not a file that was built. Sums of the probabilities over the whole vocabulary for five histories:
+  1.0000 to 1.0265 with the delivered open-sa file, 0.9952 to 1.0007 with the base file. Of
+  the 512 most probable words, 14 distinct values remain in the open-sa file (395 with 16-bit
+  codes), so the order of predictions among frequent words after an unseen history is coarse.
+
+The first 8-bit codebook (every n-gram counted once, mean of the logarithms), same limits:
+
+| Codebook | conversational `ppl` | spoken `ppl` | encyclopedic `ppl` | Sum, empty history | Values among the 512 most probable words |
+|---|---:|---:|---:|---:|---:|
+| first codebook | 975.1 | 783.3 | 588.1 | 0.9706 | 5 |
+| 16-bit linear | 951.2 | 728.6 | 575.3 | 1.0000 | 395 |
+| delivered: square-root weights, mean probability | 955.5 | 728.3 | 576.3 | 1.0000 | 14 |
+
+A codebook weighted by the probability itself was tried and dropped: its perplexities were
+lower still (948.3, 698.3, 568.4), but the probabilities after the sentence start summed to
+1.52, so the gain was not real.
+
+### 8.4 One pooled model against the run-time mixture
+
+The same text, base and open-sa together: one model that counted both (an experiment, not
+allowed to ship, no targeted removal) against the two delivered files mixed at run time.
+
+| Development set | pooled OOV | pooled `ppl open` | mixture OOV | mixture `ppl open` |
+|---|---:|---:|---:|---:|
+| conversational | 5.2 % | 1,686.5 | 5.5 % | 1,207.8 |
+| spoken | 7.2 % | 2,206.3 | 7.2 % | 2,202.9 |
+| encyclopedic | 7.7 % | 2,516.1 | 7.7 % | 2,748.0 |
+| literary | 13.9 % | 23,558.1 | 14.0 % | 23,783.4 |
+| news | 9.9 % | 9,562.0 | 10.2 % | 8,388.1 |
+| news and web | 8.5 % | 6,736.9 | 8.6 % | 6,770.3 |
+| FLEURS dev references | 7.7 % | 5,629.4 | 7.9 % | 5,541.0 |
+
+Keeping the licence groups apart costs nothing overall. The mixture is better where the small
+base pack matters (conversational 28 %, news 12 %), because a fitted weight of 0.22 gives its
+86 thousand tokens more say than pooling them into 6.2 million does. The pooled model is 8 %
+better on encyclopedic text: 3.7 points of that are the targeted removal it does not have, the
+rest is the weight the mixture gives to the base file. The mixture needs two files (4,357,531 bytes against 4,279,119) and about 0.1 s to build.
+
+### 8.5 The experimental configuration with internal text
+
+Not a model that may ship and not committed: a trigram model of one of the four parts of
+IndicCorp v2 (15.0 million training tokens, limits of occurrences 1 / 3 / 3, no document
+limits, no name filter, no reconstruction test), 120,005 words, 9,386,843 bytes, built in
+196 s (peak 379 MB), mixed with the two delivered files. Weights fitted on the same
+development events: base 0.156, open-sa 0.574, internal 0.270.
+
+| Development set | base + open-sa OOV | `ppl open` | with internal OOV | `ppl open` |
+|---|---:|---:|---:|---:|
+| conversational | 5.5 % | 1,207.8 | 3.1 % | 889.7 |
+| spoken | 7.2 % | 2,202.9 | 5.9 % | 2,002.0 |
+| encyclopedic | 7.7 % | 2,748.0 | 6.6 % | 2,360.1 |
+| literary | 14.0 % | 23,783.4 | 12.8 % | 22,305.2 |
+| news | 10.2 % | 8,388.1 | 7.9 % | 5,969.1 |
+| news and web (IndicCorp's own slice) | 8.6 % | 6,770.3 | 4.1 % | 1,816.8 |
+| FLEURS dev references | 7.9 % | 5,541.0 | 6.4 % | 4,412.2 |
+
+Three files, 13,744,374 bytes; on the JVM, mapped: 318 ms to load (1.0 s for the first load in
+a fresh JVM), 4.1 MB of heap, resident memory 38.7 to 69.3 MB, 0.30 million probabilities and
+3,233 predictions a second on a loaded machine. Web text helps every register, FLEURS dev references by 20 %
+and conversational text by 26 %. Whether statistics of web-crawled text may ship is the
+owner's decision; until then this stays an experiment.
+
+News bias of that text, measured on counts (15.1 million news and web tokens against 5.8
+million tokens of the other registers): 18.5 % of the news tokens are words at least 4 times
+more frequent in news than elsewhere and 3.7 % are words at least 16 times more frequent; of
+the 20,000 most frequent news words, 6.8 % are 16 times more frequent in news and 2.4 % never
+occur in the other registers. Whether those words are dated events or political terms was not
+classified: the text carries no dates.
+
+### 8.6 The four configurations
+
+| Configuration | Files, bytes | May ship today | Unknown words, conversational / spoken / FLEURS dev | Top 1, conversational / spoken / FLEURS dev |
+|---|---|---|---|---|
+| 1. What ships today: `NepaliWordPredictor` with the shipped lexicon and its bigram table | in the app | ships | not a word model | 3.1 / 1.2 / 2.0 % |
+| 2. base pack only | 1 file, 140,350 | yes | 18.5 / 40.7 / 33.1 % | 10.0 / 2.5 / 4.9 % |
+| 3. base + open-sa, mixed at run time | 2 files, 4,357,531 | yes, open-sa as its own CC BY-SA pack | 5.5 / 7.2 / 7.9 % | 7.5 / 7.0 / 8.2 % |
+| 4. experimental, with internal web text | 3 files, 13,744,374 | no | 3.1 / 5.9 / 6.4 % | 8.2 / 7.0 / 8.8 % |
+
+Tests that were run for this state (Raspberry Pi 5): `python3 -B -m unittest tools/lm/test_lm.py`
+78 tests pass; the model package on the JVM (kotlinc 2.3.20, JDK 17, JUnit console) 53 tests
+pass; the whole core module 365 tests pass.
 
 ## 9. What is not done
 
@@ -502,7 +642,8 @@ web text, and the news bias of the vocabulary. The builds are scripted and runni
   development sets unknown. More production-class text is the only remedy.
 - Conversational Nepali is thin in every pack: 299 development sentences, and the training
   text of that register is Tatoeba and the Common Voice sentence collection.
-- `PACK.json` files for real packs (the command exists; no pack has been assembled).
+- Pack descriptions (`PACK.json` with attribution and licence text) were assembled for both
+  packs in the data directory with `lmbuild.py pack`; nothing installs a pack yet.
 - A morphology-aware variant (scoring an unknown inflected form through its stem).
 - Loading without the checksum pass, and a mapped file on Android, are written and tested on
   the JVM but not measured.
