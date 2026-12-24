@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Akshar Compact Binary Lexicon (AKD1 v1) compiler, reader, and verifier.
 
-Compiles Devanagari dictionaries (optionally merged with extended headword lists,
-hyphenated compounds, and multi-word expressions) into the AKD1 v1 compact binary
-format shared byte-for-byte with Kotlin's AksharBinaryLexicon.kt.
+Compiles a Devanagari dictionary TSV (optionally with word-pair and multi-word
+continuation tables) into the AKD1 v1 compact binary format shared byte-for-byte
+with Kotlin's AksharBinaryLexicon.kt. Weights and flags are taken from the TSV as
+they are; the flags byte carries the tier in its high nibble (see tiers.py).
 
 Uses only the Python 3 standard library (zero external dependencies).
 """
@@ -39,14 +40,13 @@ HEADER_FLAG_DEVA_SKELETON_INDEX = 1 << 3  # bit 3 (8): Section 5 Devanagari skel
 FLAG_NONE = 0
 FLAG_OFFENSIVE = 1 << 0            # bit 0 (1): possibly offensive / nosuggest
 FLAG_SECONDARY_VARIANT = 1 << 1    # bit 1 (2): secondary living orthographic variant
-FLAG_EXTENDED_VOCABULARY = 1 << 2  # bit 2 (4): unranked extended headword
+FLAG_EXTENDED_VOCABULARY = 1 << 2  # bit 2 (4): held back in ranking (set by the tier rules, see tiers.py)
 FLAG_COMPOUND = 1 << 3             # bit 3 (8): hyphenated compound word
 
 # Frequency and posting-list limits
 AKSHAR_DICT_V1_HEADER = "# akshar-dict-v1"
 AKSHAR_DICT_V1_SCALE_MAX = 255
 MAX_FREQUENCY = 1000
-EXTENDED_BASE_FREQUENCY = 35  # Conservative fixed low frequency for unranked headwords (no invented ranks)
 
 MAX_ROMAN_POSTINGS = 128
 MAX_SKELETON_POSTINGS = 96
@@ -562,12 +562,12 @@ def load_base_tsv(path: Path) -> Dict[str, Tuple[int, int]]:
                     raw_max = raw_freq
             else:
                 raw_freq = 100
-            flags = max(0, int(cols[2])) if (len(cols) >= 3 and cols[2]) else FLAG_NONE
-            # Base frequency-ranked words always clear FLAG_EXTENDED_VOCABULARY
-            flags &= ~FLAG_EXTENDED_VOCABULARY
+            # The flags byte is stored as written: its low bits and its tier nibble are set by the
+            # build that wrote the TSV (contract C1), not here.
+            flags = max(0, int(cols[2])) & 0xFF if (len(cols) >= 3 and cols[2]) else FLAG_NONE
             if word in entries:
                 old_freq, old_flags = entries[word]
-                entries[word] = (max(old_freq, raw_freq), (old_flags | flags) & ~FLAG_EXTENDED_VOCABULARY)
+                entries[word] = (max(old_freq, raw_freq), old_flags | flags)
             else:
                 entries[word] = (raw_freq, flags)
 
@@ -611,69 +611,6 @@ def load_word_list(paths: Sequence[Path]) -> List[str]:
                 if w and is_bmp_string(w):
                     words.append(w)
     return words
-
-
-def load_corpus_frequencies(paths: Sequence[Path]) -> Dict[str, int]:
-    """Loads aggregate independent corpus frequency tables (word\\tcount)."""
-    counts: Dict[str, int] = {}
-    for p in paths:
-        with _open_text_auto(p) as f:
-            for raw in f:
-                s = raw.replace("\ufeff", "").strip()
-                if not s or s.startswith("#"):
-                    continue
-                cols = s.split("\t")
-                if len(cols) < 2:
-                    continue
-                w = normalize_devanagari(cols[0].strip())
-                c_raw = cols[1].strip()
-                if not (w and is_bmp_string(w) and c_raw.isdigit()):
-                    continue
-                cnt = int(c_raw)
-                if cnt > 0:
-                    counts[w] = counts.get(w, 0) + cnt
-    return counts
-
-
-def apply_corpus_frequencies(
-    entries: Dict[str, Tuple[int, int]],
-    corpus_counts: Dict[str, int],
-    min_ext_count: int = 5,
-    min_short_ext_count: int = 20,
-) -> Tuple[int, int]:
-    """Calibrates lexicon weights using independent empirical corpus counts.
-
-    - Core (non-extended) entries keep high conversational tiers while lifting
-      corpus-attested everyday words up to 780.
-    - Extended headwords observed at or above attestation threshold (`min_ext_count`,
-      or `min_short_ext_count` for <=2 code-unit tokens) receive empirical weights
-      in 60..760 and clear FLAG_EXTENDED_VOCABULARY.
-    - Rare/unattested extended headwords keep EXTENDED_BASE_FREQUENCY (35) and
-      retain FLAG_EXTENDED_VOCABULARY so they improve recognition without outranking
-      everyday vocabulary.
-    """
-    if not corpus_counts:
-        return 0, 0
-    max_c = max(corpus_counts.values())
-    if max_c <= 0:
-        return 0, 0
-    log_max = math.log10(1.0 + max_c)
-    calibrated_core = 0
-    calibrated_ext = 0
-    for w, (freq, flags) in list(entries.items()):
-        c = corpus_counts.get(w, 0)
-        if c <= 0:
-            continue
-        emp = int(round(60.0 + 700.0 * (math.log10(1.0 + c) / log_max)))
-        if flags & FLAG_EXTENDED_VOCABULARY:
-            threshold = min_short_ext_count if len(w) <= 2 else min_ext_count
-            if c >= threshold:
-                entries[w] = (min(760, emp), flags & ~FLAG_EXTENDED_VOCABULARY)
-                calibrated_ext += 1
-        else:
-            entries[w] = (max(freq, min(780, emp)), flags)
-            calibrated_core += 1
-    return calibrated_core, calibrated_ext
 
 
 def load_mwes(paths: Sequence[Path]) -> Dict[str, Dict[str, int]]:
@@ -1088,49 +1025,23 @@ def compile_akd_bytes(
 def compile_akd_from_files(
     output_path: Path,
     base_tsv: Optional[Path] = None,
-    extended_words: Sequence[Path] = (),
-    extended_compounds: Sequence[Path] = (),
-    extended_mwes: Sequence[Path] = (),
+    mwes: Sequence[Path] = (),
     bigrams_tsvs: Sequence[Path] = (),
-    corpus_freq_tsvs: Sequence[Path] = (),
     provenance_tag: str = "",
     block_size: int = AKD_DEFAULT_BLOCK_SIZE,
 ) -> Dict[str, Any]:
-    """Merges base TSV + optional extended vocabularies + independent corpus frequencies and writes .akd."""
+    """Compiles a dictionary TSV, with optional continuation tables, into an .akd file.
+
+    Every weight and every flag comes from the TSV. This tool adds no word and sets no weight of
+    its own: the Nepali lexicon is weighted and classified in ``nepali_lexicon.py``.
+    """
     entries: Dict[str, Tuple[int, int]] = {}
-    base_count = 0
     if base_tsv is not None:
         entries = load_base_tsv(base_tsv)
-        base_count = len(entries)
-
-    extended_words_added = 0
-    for w in load_word_list(extended_words):
-        if w in entries:
-            # Base ranked word keeps its base frequency and clears FLAG_EXTENDED_VOCABULARY
-            continue
-        flags = FLAG_EXTENDED_VOCABULARY | (FLAG_COMPOUND if "-" in w else FLAG_NONE)
-        entries[w] = (EXTENDED_BASE_FREQUENCY, flags)
-        extended_words_added += 1
-
-    extended_compounds_added = 0
-    for w in load_word_list(extended_compounds):
-        if w in entries:
-            # Preserve existing base frequency; mark compound bit if applicable
-            bf, bfl = entries[w]
-            entries[w] = (bf, bfl | FLAG_COMPOUND)
-            continue
-        entries[w] = (EXTENDED_BASE_FREQUENCY, FLAG_EXTENDED_VOCABULARY | FLAG_COMPOUND)
-        extended_compounds_added += 1
-
-    calibrated_core = 0
-    calibrated_ext = 0
-    if corpus_freq_tsvs:
-        corpus_counts = load_corpus_frequencies(corpus_freq_tsvs)
-        calibrated_core, calibrated_ext = apply_corpus_frequencies(entries, corpus_counts)
 
     mwe_transitions: Dict[str, Dict[str, int]] = {}
-    if extended_mwes:
-        mwe_transitions = load_mwes(extended_mwes)
+    if mwes:
+        mwe_transitions = load_mwes(mwes)
     if bigrams_tsvs:
         load_bigrams_tsv(bigrams_tsvs, mwe_transitions)
 
@@ -1144,12 +1055,8 @@ def compile_akd_from_files(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(akd_bytes)
 
-    stats["base_word_count"] = base_count
-    stats["extended_words_added"] = extended_words_added
-    stats["extended_compounds_added"] = extended_compounds_added
-    stats["corpus_calibrated_core"] = calibrated_core
-    stats["corpus_calibrated_extended"] = calibrated_ext
-    stats["gzip_bytes"] = len(gzip.compress(akd_bytes, compresslevel=9))
+    stats["base_word_count"] = len(entries)
+    stats["gzip_bytes"] = len(gzip.compress(akd_bytes, compresslevel=9, mtime=0))
     return stats
 
 
@@ -1687,25 +1594,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="Path to frequency-ranked base Akshar TSV dictionary (e.g. akshar_ne_v1.tsv).",
     )
     parser.add_argument(
-        "--extended-words",
+        "--mwes",
         type=Path,
         action="append",
         default=[],
-        help="Repeatable path to unranked extended single-word list (.txt); gets fixed freq=35 and bit 2.",
-    )
-    parser.add_argument(
-        "--extended-compounds",
-        type=Path,
-        action="append",
-        default=[],
-        help="Repeatable path to unranked extended hyphenated compound list (.txt); gets fixed freq=35 and bits 2+3.",
-    )
-    parser.add_argument(
-        "--extended-mwes",
-        type=Path,
-        action="append",
-        default=[],
-        help="Repeatable path to multi-word expression list (.txt) for Section 4 MWE table.",
+        help="Repeatable path to a multi-word expression list (.txt) for the Section 4 continuation table.",
     )
     parser.add_argument(
         "--bigrams",
@@ -1757,25 +1650,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.output is None:
         print("[ERROR] Either --output or --verify must be specified.", file=sys.stderr)
         return 1
-    if args.base_tsv is None and not args.extended_words and not args.extended_compounds:
-        print("[ERROR] Provide at least one of --base-tsv, --extended-words, or --extended-compounds.", file=sys.stderr)
+    if args.base_tsv is None:
+        print("[ERROR] --base-tsv is required to compile.", file=sys.stderr)
         return 1
 
     stats = compile_akd_from_files(
         output_path=args.output,
         base_tsv=args.base_tsv,
-        extended_words=args.extended_words,
-        extended_compounds=args.extended_compounds,
-        extended_mwes=args.extended_mwes,
+        mwes=args.mwes,
         bigrams_tsvs=args.bigrams,
         provenance_tag=args.provenance_tag,
         block_size=args.block_size,
     )
     info = verify_akd(args.output)
     print(
-        f"[AKD COMPILE OK] {args.output}: {stats['word_count']:,} words "
-        f"(base={stats['base_word_count']:,}, +ext_words={stats['extended_words_added']:,}, "
-        f"+ext_compounds={stats['extended_compounds_added']:,}), "
+        f"[AKD COMPILE OK] {args.output}: {stats['word_count']:,} words, "
         f"roman={stats['roman_key_count']:,}, skel={stats['skeleton_key_count']:,}, "
         f"mwe={stats['mwe_key_count']:,}, deva_skel={stats['deva_skeleton_key_count']:,}, "
         f"raw={stats['total_bytes']:,} B ({stats['total_bytes']/1024:.1f} KB), "

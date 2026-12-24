@@ -6,6 +6,10 @@
 Generates verified Nepali (ne_NP, LGPL-2.1 data pack) and English (en_US,
 SCOWL Permissive) dictionary assets plus provenance manifests using only
 Python 3 standard library modules (zero pip dependencies).
+
+The Nepali lexicon is assembled by ``nepali_lexicon`` (vocabulary, repairs, tiers, weights, pairs)
+from the pinned MPP Hunspell files and the committed tables under ``sources/``. No weight is
+written by hand here: the constants below only choose which affix rules are expanded.
 """
 
 from __future__ import annotations
@@ -28,6 +32,11 @@ if str(_PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_DIR))
 
 import akd_compiler  # noqa: E402
+import corpus_counts  # noqa: E402
+import nepali_lexicon  # noqa: E402
+import orthography_repairs  # noqa: E402
+import tiers  # noqa: E402
+import weighting  # noqa: E402
 
 # Flag bitmask constants shared across Akshar TSV dictionaries
 FLAG_NONE = 0
@@ -84,61 +93,6 @@ NEPALI_NOUN_TIER4_SUFFIXES: Tuple[str, ...] = ("हरू", "को", "मा", 
 
 # Provisional frequency ranking: everyday high-frequency Nepali function, conversational,
 # and Akshar validation vocabulary (ranks natural Nepali at the top pending corpus calibration).
-NEPALI_TOP_FREQ_TIER1: Tuple[str, ...] = (
-    "छ", "र", "मा", "को", "ले", "लाई", "पनि", "हो", "म", "तपाईं", "तपाईँ",
-    "हामी", "तिमी", "ऊ", "उहाँ", "यो", "त्यो", "के", "किन", "कहाँ", "कहिले", "कसरी",
-    "नेपाल", "नेपाली", "नमस्ते", "नमस्कार", "धन्यवाद", "काठमाडौं", "काठमाडौँ",
-    "हुन्छ", "छैन", "होइन", "गर्न", "गर्नु", "गर्छ", "गर्छु", "गर्छन्", "गर्ने",
-    "गरेको", "गरेर", "गर्नुहोस्", "भएको", "भयो", "भने", "थियो", "थिए", "छन्", "छु",
-    "जान्छ", "जानु", "आउँछ", "आउनु", "राम्रो", "धेरै", "सबै", "आज", "भोलि", "हिजो",
-    "अहिले", "मेरो", "हाम्रो", "तिम्रो", "तपाईंको", "तपाईँको", "उसको", "यसको", "त्यसको",
-    "तर", "अनि", "वा", "तथा", "लागि", "बाट", "सँग", "माथि", "तल", "भित्र", "बाहिर",
-    "मात्र", "अरु", "अर्को", "केही", "कोही", "पर्छ", "सक्छ", "लाग्छ", "चाहिन्छ", "थाहा",
-    "मान्छे", "घर", "काम", "देश", "समय", "कुरा", "साथी", "परिवार", "पानी", "खाना",
-    "किताब", "भाषा", "अक्षर", "संस्कृति", "दृष्टिकोण", "स्वतन्त्रता", "साहित्य",
-    "विद्यार्थी", "स्वास्थ्य", "अन्तर्राष्ट्रिय", "राष्ट्र", "राष्ट्रियता", "जिम्मेवारी",
-    "प्रतिनिधित्व", "श्रद्धाञ्जली", "प्रज्ञा", "कर्तव्य", "उत्कृष्ट", "शृङ्खला", "सङ्ग्रह", "सङ्घर्ष",
-)
-
-NEPALI_TOP_FREQ_TIER2: Tuple[str, ...] = (
-    "मलाई", "तिमीलाई", "हामीलाई", "तपाईंलाई", "तपाईँलाई", "उसलाई", "यसलाई", "त्यसलाई",
-    "मैले", "तिमीले", "हामीले", "तपाईंले", "तपाईँले", "उसले", "यसले", "त्यसले",
-    "मेरा", "मेरी", "हाम्रा", "हाम्री", "तिम्रा", "तिम्री", "तपाईंहरू", "हामीहरू",
-    "यहाँ", "त्यहाँ", "जहाँ", "अगाडि", "पछाडि", "नजिक", "टाढा", "बीचमा", "बिचमा",
-    "सधैँ", "सधैं", "पटक", "मात्रै", "जस्तै", "बारेमा", "अनुसार", "साथ", "बिना", "विना",
-    "बिहान", "दिउँसो", "बेलुका", "राति", "दिन", "रात", "हप्ता", "महिना", "वर्ष", "पर्सि", "अस्ति",
-    "नराम्रो", "ठूलो", "सानो", "नयाँ", "पुरानो", "मीठो", "तातो", "चिसो", "सजिलो", "गाह्रो",
-    "खुसी", "दुःख", "माया", "प्रेम", "शान्ति", "सुरक्षा", "सफलता", "शुभकामना", "बधाई", "स्वागत",
-    "कृपया", "माफ", "सञ्चै", "सन्चै", "ठीक", "ठिक", "कस्तो", "कस्ता", "कस्ती", "यस्तो", "त्यस्तो",
-    "भन्नु", "भन्छ", "भन्छु", "भनेको", "भनेर", "भन्यो", "भन्नुहोस्",
-    "हेर्नु", "हेर्छ", "हेर्छु", "हेरेको", "हेरेर", "हेर्नुहोस्",
-    "बस्नु", "बस्छ", "बस्छु", "बसेको", "बसेर", "बस्नुहोस्",
-    "खानु", "खान्छ", "खान्छु", "खान्छन्", "खाएको", "खाएर", "खायो", "खानुहोस्",
-    "पिउनु", "पिउँछ", "पिउँछु", "पिएको", "पिएर", "पियो",
-    "दिनु", "दिन्छ", "दिन्छु", "दिएको", "दिएर", "दिनुहोस्",
-    "लिनु", "लिन्छ", "लिन्छु", "लिएको", "लिएर", "लिनुहोस्",
-    "आउनुहोस्", "जानुहोस्", "राख्नुहोस्", "पठाउनुहोस्",
-    "लेख्नु", "लेख्ने", "लेखेको", "पढ्नु", "पढ्ने", "पढेको",
-    "बोल्नु", "बोल्ने", "बोलेको", "सुन्नु", "सुन्ने", "सुनेको",
-    "खेल्नु", "खेल्ने", "चल्नु", "चल्ने", "बनाउनु", "बनाउने", "पठाउनु", "पठाउने",
-    "सोध्नु", "बताउनु", "बुझ्नु", "सिक्नु", "चिन्नु", "पुग्नु", "उठ्नु", "सुत्नु",
-    "हिँड्नु", "खोज्नु", "भेट्नु", "किन्नु", "बेच्नु", "मिल्नु", "छोड्नु", "सोच्नु",
-    "हुनु", "हुने", "हुन्छु", "हुन्छन्", "हुँदैन", "गर्दै", "जाँदै", "आउँदै", "छैनन्", "होइनन्",
-    "थिएन", "थिएनन्", "पर्दैन", "सक्दैन", "मिल्दैन", "लाग्दैन", "चाहिएन", "पुग्दैन",
-    "नेपालको", "नेपालमा", "नेपालीहरू", "पोखरा", "ललितपुर", "भक्तपुर", "विराटनगर", "वीरगन्ज",
-    "धरान", "बुटवल", "नेपालगन्ज", "धनगढी", "जनकपुर", "हेटौंडा", "भरतपुर", "इटहरी", "मुस्ताङ",
-    "आमा", "बुबा", "दाइ", "दिदी", "भाइ", "बहिनी", "छोरा", "छोरी", "बच्चा", "मानिस", "जनता",
-    "शिक्षक", "विद्यालय", "कलेज", "विश्वविद्यालय", "सरकार", "समाचार", "प्रहरी", "अस्पताल",
-    "बजार", "पैसा", "चिया", "दाल", "भात", "तरकारी", "फलफूल", "मोबाइल", "कम्प्युटर", "इन्टरनेट",
-    "शब्द", "सन्देश", "फोटो", "गीत", "खेल", "सहर", "गाउँ", "बाटो", "हिमाल", "पहाड", "तराई",
-    "नदी", "वन", "फूल", "रुख", "मौसम", "जिल्ला", "प्रदेश", "अधिकार", "विकास", "शिक्षा",
-    "व्यापार", "कृषि", "पर्यटन", "उद्योग", "अर्थतन्त्र", "संविधान", "कानुन", "अदालत", "निर्वाचन",
-    "अनुभव", "विचार", "सपना", "समस्या", "समाधान", "निर्णय", "योजना", "कार्यक्रम", "बैठक",
-    "अवसर", "प्रयास", "परिणाम", "जानकारी", "सुविधा", "सेवा", "संस्था", "कम्पनी", "कार्यालय",
-    "विभाग", "मन्त्रालय", "अध्यक्ष", "मन्त्री", "प्रधानमन्त्री", "राष्ट्रपति", "नागरिक", "समाज",
-    "एक", "दुई", "तीन", "चार", "पाँच", "छ", "सात", "आठ", "नौ", "दस", "सय", "हजार", "लाख", "करोड",
-)
-
 # Core everyday Nepali roots that receive full authorized priority suffix expansion from ne_NP.aff
 NEPALI_CORE_EXPANSION_ROOTS: Set[str] = {
     # Everyday verbs (as stems in ne_NP.dic)
@@ -164,9 +118,10 @@ NEPALI_CORE_EXPANSION_ROOTS: Set[str] = {
     "समाज", "समुदाय", "तपाईँ", "उहाँ", "आफू", "तिमी", "हामी", "सबै", "अर्को", "राष्ट्र", "जिम्मेवारी",
 }
 
-# Small, audited Akshar living-Nepali additions (CC0-1.0 / Apache-2.0 contributions merged into
-# the LGPL-2.1 data pack) covering Nepal Academy standard anusvara forms and everyday honorifics
-# absent from the 2006 MPP .dic/.aff snapshot. Tuple: (word, flags)
+# Small, audited Akshar additions (CC0-1.0 / Apache-2.0 contributions merged into the LGPL-2.1
+# data pack): everyday forms and honorifics absent from the 2006 MPP .dic/.aff snapshot.
+# Tuple: (word, flags). The list only says that the word exists and, for the last group, that it
+# is a secondary spelling; every weight comes from the corpus counts like any other entry.
 NEPALI_LIVING_ESSENTIALS: Tuple[Tuple[str, int], ...] = (
     ("र", FLAG_NONE),
     ("लाई", FLAG_NONE),
@@ -229,7 +184,7 @@ NEPALI_LIVING_ESSENTIALS: Tuple[Tuple[str, int], ...] = (
     ("पिएको", FLAG_NONE),
     ("पिएर", FLAG_NONE),
     ("पियो", FLAG_NONE),
-    # Widely typed living orthographic variants (secondary weight, FLAG_VARIANT)
+    # Widely typed orthographic variants (FLAG_VARIANT beside the leading form)
     ("तपाई", FLAG_VARIANT),
     ("संग्रह", FLAG_VARIANT),
     ("बिचार", FLAG_VARIANT),
@@ -508,240 +463,164 @@ def load_extra_nepali(paths: Sequence[Path]) -> List[Tuple[str, Optional[int], i
     return items
 
 
-def build_nepali_dictionary(
+NEPALI_TSV_HEADER = "# akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data"
+NEPALI_PAIRS_HEADER = "# akshar-bigrams-v1 locale=ne-NP license=LGPL-2.1-data"
+NEPALI_PAIRS_FILE = "akshar_ne_bigrams_v1.tsv"
+NEPALI_ALIASES_FILE = "akshar_ne_aliases_v1.tsv"
+NEPALI_CONFIGURATIONS = ("base", "base+open-sa", "experimental")
+PACKS_DIR = _PIPELINE_DIR / "sources" / "packs"
+OFFENSIVE_LIST = _PIPELINE_DIR / "sources" / "akshar" / "offensive_ne.txt"
+KOTLIN_LISTS_DIR = (
+    _PIPELINE_DIR.parent.parent / "core" / "nepali-linguistics" / "src" / "commonMain" / "kotlin" / "org" / "akshar" / "linguistics"
+)
+
+
+def nepali_evidence_groups(
+    configuration: str, packs_dir: Path, internal_dir: Optional[Path]
+) -> Tuple[nepali_lexicon.EvidenceGroup, ...]:
+    """The count tables a configuration reads: one group per pack, plus the internal work folder
+    for the experimental configuration. The base pack is always first."""
+    spec = json.loads((packs_dir / corpus_counts.CORPORA_FILE).read_text(encoding="utf-8"))
+    wanted = spec["configurations"][configuration]
+    groups: List[nepali_lexicon.EvidenceGroup] = []
+    for pack in wanted["packs"]:
+        ids = tuple(str(c["id"]) for c in spec["corpora"] if c["class"] != "internal" and c["pack"] == pack)
+        legacy = tuple(t for t in spec.get("legacy_tables", ()) if t["pack"] == pack)
+        groups.append(nepali_lexicon.EvidenceGroup(pack, packs_dir / pack, ids, legacy))
+    if wanted.get("internal"):
+        if internal_dir is None:
+            raise SystemExit("the experimental configuration needs --internal-dir (tables outside the repository)")
+        manifest = corpus_counts.load_manifest(internal_dir / corpus_counts.MANIFEST_FILE)["corpora"]
+        groups.append(nepali_lexicon.EvidenceGroup("internal", internal_dir, tuple(manifest), ()))  # type: ignore[arg-type]
+    return tuple(groups)
+
+
+def nepali_build_inputs(
     dic_path: Path,
     aff_path: Path,
     max_words: int,
     extra_paths: Sequence[Path],
     blocklist: Set[str],
-) -> Tuple[List[Tuple[str, int, int]], Dict[str, int]]:
+    configuration: str = "base",
+    packs_dir: Path = PACKS_DIR,
+    internal_dir: Optional[Path] = None,
+    shares: Optional[Dict[str, float]] = None,
+    extra_admitted: Sequence[Path] = (),
+    with_names_pack: bool = False,
+    kotlin_lists_dir: Path = KOTLIN_LISTS_DIR,
+) -> nepali_lexicon.BuildInputs:
+    """Collects every input of the Nepali lexicon build. Nothing outside the repository is read
+    except the two pinned Hunspell files and, for the experimental configuration, the folders
+    given on the command line."""
     _, sfx_rules = parse_hunspell_aff(aff_path)
+    dic_lines = dic_path.read_text(encoding="utf-8").splitlines()
+    groups = nepali_evidence_groups(configuration, packs_dir, internal_dir)
+    admitted: Dict[str, Tuple[str, str]] = {}
+    for group in groups:
+        for name in ("admitted_words.tsv.gz", "words.tsv.gz"):
+            admitted.update(nepali_lexicon.read_admitted_words(packs_dir / group.name / name))
+    for path in extra_admitted:
+        admitted.update(nepali_lexicon.read_admitted_words(path))
+    offensive = set(nepali_lexicon.load_offensive_list(OFFENSIVE_LIST))
+    offensive.update(w for w in (orthography_repairs.lexicon_form(b) for b in blocklist) if is_valid_devanagari_word(w))
+    expansion = nepali_lexicon.LegacyExpansion(
+        closed_class_flags=frozenset(NEPALI_CLOSED_CLASS_FLAGS),
+        priority_suffixes=frozenset(NEPALI_PRIORITY_SUFFIXES),
+        flag1_core_suffixes=frozenset(NEPALI_FLAG1_CORE_SUFFIXES),
+        verb89_base_suffixes=frozenset(NEPALI_VERB89_BASE_SUFFIXES),
+        verb89_extra_suffixes=frozenset(NEPALI_VERB89_EXTRA_SUFFIXES),
+        noun_tier4_suffixes=tuple(NEPALI_NOUN_TIER4_SUFFIXES),
+        core_roots=frozenset(NEPALI_CORE_EXPANSION_ROOTS),
+        max_words=max_words,
+    )
+    names_path = packs_dir / "names" / "names.tsv.gz"
+    return nepali_lexicon.BuildInputs(
+        dic_lines=dic_lines,
+        sfx_rules=sfx_rules,
+        essentials=NEPALI_LIVING_ESSENTIALS,
+        expansion=expansion,
+        kotlin_words=nepali_lexicon.read_kotlin_word_lists(kotlin_lists_dir) if kotlin_lists_dir.is_dir() else {},
+        groups=groups,
+        shares=shares,
+        admitted=admitted,
+        names_path=names_path if names_path.is_file() else None,
+        offensive=frozenset(offensive),
+        extra_words=tuple((w, fl) for w, _freq, fl in load_extra_nepali(extra_paths)),
+        name_words_as_entries=with_names_pack,
+    )
 
-    # 1. Parse all valid NFC roots from ne_NP.dic, merging flags across duplicate lines
-    roots: Dict[str, Set[str]] = {}
-    raw_dic_entries = 0
-    rejected_dic_entries = 0
-    with dic_path.open("r", encoding="utf-8") as f:
-        lines = f.read().splitlines()
-    for raw_line in lines[1:]:
-        s = raw_line.replace("\ufeff", "").strip()
-        if not s:
-            continue
-        raw_dic_entries += 1
-        token = s.split()[0]
-        if "/" in token:
-            raw_root, raw_flags = token.split("/", 1)
-            flags = [fl.strip() for fl in raw_flags.split(",") if fl.strip()]
-        else:
-            raw_root, flags = token, []
-        word = normalize_nepali_word(raw_root)
-        if not is_valid_devanagari_word(word):
-            rejected_dic_entries += 1
-            continue
-        roots.setdefault(word, set()).update(flags)
 
-    # Word state: word -> [freq, flags]
-    lexicon: Dict[str, List[int]] = {}
-
-    def set_word(w: str, freq: int, flags: int = FLAG_NONE) -> None:
-        freq = clamp_freq(freq)
-        if w in lexicon:
-            if freq > lexicon[w][0]:
-                lexicon[w][0] = freq
-            lexicon[w][1] |= flags
-        else:
-            lexicon[w] = [freq, flags]
-
-    # Seed all valid MPP roots with baseline provisional frequencies
-    for root, rflags in roots.items():
-        if root.endswith("\u094d") and "1" in rflags:
-            # Bare halanta verb stem (e.g. अँचेट्): keep for completeness, rank below conjugated forms
-            base_freq = 108
-        else:
-            # Shorter everyday words get modest natural preference over very long compounds
-            char_len = len(root)
-            if char_len <= 4:
-                base_freq = 152
-            elif char_len <= 7:
-                base_freq = 144
-            elif char_len <= 10:
-                base_freq = 136
-            else:
-                base_freq = 130
-        set_word(root, base_freq, FLAG_NONE)
-
-    root_count = len(lexicon)
-
-    # 2. Seed audited Akshar living-Nepali essentials (e.g. तपाईं, गर्नुहोस्, खान्छ, पिउनु)
-    living_added = 0
-    for word, lflags in NEPALI_LIVING_ESSENTIALS:
-        nw = normalize_nepali_word(word)
-        if is_valid_devanagari_word(nw):
-            was_new = nw not in lexicon
-            base = 172 if (lflags & FLAG_VARIANT) else 192
-            set_word(nw, base, lflags)
-            if was_new:
-                living_added += 1
-
-    # 3. Deterministic 4-tier Hunspell SFX expansion capped cleanly at max_words
-    affix_added = 0
-
-    def try_add_expanded(cand_raw: str, freq: int) -> bool:
-        nonlocal affix_added
-        if len(lexicon) >= max_words:
-            return False
-        cand = normalize_nepali_word(cand_raw)
-        if not is_valid_devanagari_word(cand):
-            return False
-        if cand in lexicon:
-            if freq > lexicon[cand][0]:
-                lexicon[cand][0] = freq
-            return False
-        lexicon[cand] = [clamp_freq(freq), FLAG_NONE]
-        affix_added += 1
-        return True
-
-    sorted_roots = sorted(roots.keys())
-
-    # Tier 1: All closed-class pronoun / demonstrative / irregular verb / adjective flags
-    for root in sorted_roots:
-        for fl in sorted(roots[root] & NEPALI_CLOSED_CLASS_FLAGS, key=int):
-            for strip_s, add_s, cond in sfx_rules.get(fl, ()):
-                cand = apply_sfx_rule(root, strip_s, add_s, cond)
-                if cand is not None:
-                    freq = 176 if fl in ("2", "6", "7", "10", "11", "13") else 164
-                    try_add_expanded(cand, freq)
-
-    # Tier 2: Curated everyday core Nepali roots -> full priority suffix set
-    for root in sorted(NEPALI_CORE_EXPANSION_ROOTS):
-        if root not in roots:
-            continue
-        for fl in sorted(roots[root], key=int):
-            for strip_s, add_s, cond in sfx_rules.get(fl, ()):
-                if add_s not in NEPALI_PRIORITY_SUFFIXES:
-                    continue
-                cand = apply_sfx_rule(root, strip_s, add_s, cond)
-                if cand is not None:
-                    try_add_expanded(cand, 184)
-
-    # Tier 3a: All Flag 1 verb stems -> core conjugation suffixes
-    for root in sorted_roots:
-        if "1" not in roots[root]:
-            continue
-        for strip_s, add_s, cond in sfx_rules.get("1", ()):
-            if add_s not in NEPALI_FLAG1_CORE_SUFFIXES:
-                continue
-            cand = apply_sfx_rule(root, strip_s, add_s, cond)
-            if cand is not None:
-                try_add_expanded(cand, 128)
-
-    # Tier 3b: All Flag 8 & 9 verb stems -> infinitive (-नु) & participle (-ने)
-    for root in sorted_roots:
-        if len(lexicon) >= max_words:
-            break
-        for fl in ("8", "9"):
-            if fl not in roots[root]:
-                continue
-            for strip_s, add_s, cond in sfx_rules.get(fl, ()):
-                if add_s not in NEPALI_VERB89_BASE_SUFFIXES:
-                    continue
-                cand = apply_sfx_rule(root, strip_s, add_s, cond)
-                if cand is not None:
-                    try_add_expanded(cand, 125)
-
-    # Tier 4: Compact everyday Flag 18 (plural -हरू) & Flag 15 (case -को/-मा/-ले/-लाई) nouns
-    # Sorted deterministically by (len(root), root) to favor high-utility everyday nouns first.
-    noun_candidates = [
-        r for r in sorted_roots
-        if ("18" in roots[r] or "15" in roots[r]) and not r.endswith("\u094d") and len(r) <= 10
-    ]
-    noun_candidates.sort(key=lambda w: (len(w), w))
-
-    for suffix_idx, target_suffix in enumerate(NEPALI_NOUN_TIER4_SUFFIXES):
-        if len(lexicon) >= max_words:
-            break
-        freq = max(116, 124 - suffix_idx)
-        for root in noun_candidates:
-            if len(lexicon) >= max_words:
-                break
-            fl = "18" if target_suffix == "हरू" else "15"
-            if fl not in roots[root]:
-                continue
-            for strip_s, add_s, cond in sfx_rules.get(fl, ()):
-                if add_s != target_suffix:
-                    continue
-                cand = apply_sfx_rule(root, strip_s, add_s, cond)
-                if cand is not None:
-                    try_add_expanded(cand, freq)
-
-    # If still under max_words, fill remaining slots with Tier 3c Flag 8/9 extra verb forms
-    if len(lexicon) < max_words:
-        for root in sorted_roots:
-            if len(lexicon) >= max_words:
-                break
-            for fl in ("8", "9"):
-                if fl not in roots[root]:
-                    continue
-                for strip_s, add_s, cond in sfx_rules.get(fl, ()):
-                    if add_s not in NEPALI_VERB89_EXTRA_SUFFIXES:
-                        continue
-                    cand = apply_sfx_rule(root, strip_s, add_s, cond)
-                    if cand is not None:
-                        try_add_expanded(cand, 118)
-
-    # 4. Apply provisional everyday frequency tiers (deterministic descending gradient)
-    for idx, word in enumerate(NEPALI_TOP_FREQ_TIER1):
-        nw = normalize_nepali_word(word)
-        if nw in lexicon:
-            # 255 down to 232 across Tier 1
-            score = max(232, 255 - (idx // 5))
-            lexicon[nw][0] = max(lexicon[nw][0], score)
-
-    for idx, word in enumerate(NEPALI_TOP_FREQ_TIER2):
-        nw = normalize_nepali_word(word)
-        if nw in lexicon:
-            # 230 down to 196 across Tier 2
-            score = max(196, 230 - (idx // 8))
-            lexicon[nw][0] = max(lexicon[nw][0], score)
-
-    # 5. Merge any user/community --extra-nepali files (override explicit TSV freq or boost TXT)
-    extra_added = 0
-    extra_updated = 0
-    for word, explicit_freq, extra_flags in load_extra_nepali(extra_paths):
-        if word in lexicon:
-            if explicit_freq is not None:
-                lexicon[word][0] = explicit_freq
-            else:
-                lexicon[word][0] = max(lexicon[word][0], 210)
-            lexicon[word][1] |= extra_flags
-            extra_updated += 1
-        else:
-            lexicon[word] = [explicit_freq if explicit_freq is not None else 210, extra_flags]
-            extra_added += 1
-
-    # 6. Apply optional --blocklist (sets FLAG_OFFENSIVE bit 1 without deleting)
-    flagged_offensive = 0
-    for word in lexicon:
-        if word in blocklist:
-            lexicon[word][1] |= FLAG_OFFENSIVE
-        if lexicon[word][1] & FLAG_OFFENSIVE:
-            flagged_offensive += 1
-
-    rows = [(w, meta[0], meta[1]) for w, meta in lexicon.items()]
+def nepali_tsv_rows(build: nepali_lexicon.LexiconBuild) -> List[Tuple[str, int, int]]:
+    """``(word, weight on the 1..255 file scale, flags)`` sorted as the TSV format requires."""
+    rows = [(e.word, weighting.quantize_to_tsv(e.weight), e.flags) for e in build.entries.values()]
     rows.sort(key=lambda item: (-item[1], item[0]))
+    return rows
 
-    stats = {
-        "raw_dic_entries": raw_dic_entries,
-        "rejected_dic_entries": rejected_dic_entries,
-        "unique_valid_roots": root_count,
-        "affix_expanded_words": affix_added,
-        "living_essentials_added": living_added,
-        "extra_nepali_added": extra_added,
-        "extra_nepali_updated": extra_updated,
-        "flagged_offensive_words": flagged_offensive,
-        "total_words": len(rows),
-    }
-    return rows, stats
+
+def nepali_pair_rows(build: nepali_lexicon.LexiconBuild, extra: Sequence[Tuple[str, str, int]] = ()) -> List[Tuple[str, str, int]]:
+    merged: Dict[Tuple[str, str], int] = {}
+    for head, targets in build.pairs.items():
+        for target, weight in targets.items():
+            merged[(head, target)] = weight
+    for w1, w2, weight in extra:
+        # A pair given on the command line is kept only between two entries of this build.
+        w1, w2 = orthography_repairs.lexicon_form(w1), orthography_repairs.lexicon_form(w2)
+        if w1 not in build.entries or w2 not in build.entries:
+            continue
+        weight = max(1, min(nepali_lexicon.PAIR_MAX_WEIGHT, weight))
+        if weight > merged.get((w1, w2), 0):
+            merged[(w1, w2)] = weight
+    rows = [(a, b, w) for (a, b), w in merged.items()]
+    rows.sort(key=lambda item: (-item[2], item[0], item[1]))
+    return rows
+
+
+def write_review_lists(build: nepali_lexicon.LexiconBuild, report_dir: Path) -> None:
+    """Build-side tables for people (never shipped): the per-entry provenance and the review lists."""
+    import gzip
+
+    report_dir.mkdir(parents=True, exist_ok=True)
+    per_corpus = build.evidence.per_corpus
+    with (report_dir / "entries.tsv.gz").open("wb") as raw:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=6, mtime=0) as gz:
+            gz.write("word\tweight\ttier\tflags\trule\tsources\tcount\tgroups\tform_of\tper_corpus\n".encode("utf-8"))
+            for word in sorted(build.entries):
+                e = build.entries[word]
+                counts = ";".join(f"{k}={v}" for k, v in sorted(per_corpus(word).items()))
+                gz.write(
+                    f"{e.word}\t{e.weight}\t{tiers.TIER_NAMES[e.tier]}\t{e.flags}\t{e.rule}\t{','.join(e.sources)}"
+                    f"\t{e.count}\t{e.groups}\t{e.root}\t{counts}\n".encode("utf-8")
+                )
+    for name, rows in sorted(build.review.items()):
+        with (report_dir / f"{name}.tsv").open("w", encoding="utf-8", newline="\n") as f:
+            for row in rows:
+                f.write("\t".join(row) + "\n")
+    write_json_pretty(report_dir / "build_stats.json", build.stats)
+
+
+def read_nepali_tsv(path: Path) -> Dict[str, Tuple[int, int]]:
+    """word -> (weight on the 1..1000 scale exactly as the Kotlin loader scales it, flags)."""
+    entries: Dict[str, Tuple[int, int]] = {}
+    with path.open("r", encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("#"):
+                continue
+            word, freq, flags = line.rstrip("\n").split("\t")
+            entries[word] = (akd_compiler.scale_tsv_frequency(int(freq), akd_compiler.AKSHAR_DICT_V1_SCALE_MAX), int(flags))
+    return entries
+
+
+def read_nepali_pairs(path: Path) -> Dict[str, Dict[str, int]]:
+    table: Dict[str, Dict[str, int]] = {}
+    if not path.is_file():
+        return table
+    with path.open("r", encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("#"):
+                continue
+            w1, w2, weight = line.rstrip("\n").split("\t")
+            table.setdefault(w1, {})[w2] = int(weight)
+    return table
 
 
 def build_english_dictionary(
@@ -1171,6 +1050,12 @@ def verify_outputs(output_dir: Path) -> int:
                         if w != unicodedata.normalize("NFC", w) or not is_valid_devanagari_word(w):
                             errors.append(f"{tsv_path}:{lineno}: invalid Devanagari/NFC word {w!r}")
                             break
+                        flag_fault = tiers.check_flags(flags)
+                        if flag_fault is None and tiers.tier_of(flags) == tiers.TIER_UNCLASSIFIED:
+                            flag_fault = "entry without a tier"
+                        if flag_fault is not None:
+                            errors.append(f"{tsv_path}:{lineno}: {w!r}: {flag_fault}")
+                            break
                     elif locale == "en_US":
                         if not ENGLISH_WORD_RE.match(w):
                             errors.append(f"{tsv_path}:{lineno}: invalid English word {w!r}")
@@ -1253,6 +1138,7 @@ def verify_outputs(output_dir: Path) -> int:
                         )
                 except Exception as exc:
                     errors.append(f"AKD verification failed for {akd_path}: {exc}")
+            errors.extend(verify_nepali_side_files(locale_dir))
 
     data_json_path = output_dir / "data.json"
     if not data_json_path.exists():
@@ -1269,6 +1155,89 @@ def verify_outputs(output_dir: Path) -> int:
 
     print(f"[VERIFY OK] All dictionary assets and PROVENANCE.json SHA-256 checksums verified in {output_dir}")
     return 0
+
+
+def verify_nepali_side_files(ne_dir: Path) -> List[str]:
+    """Checks that tie the Nepali files to one another.
+
+    The binary lexicon must hold exactly the rows of the text lexicon (weight scaled as the Kotlin
+    loader scales it, flags unchanged, contract C1); the continuation file must only name entries;
+    the alias table (contract C3) must have the fixed header, a known kind per row, a preferred
+    form that is an entry, and no input that is itself offered as an entry.
+    """
+    errors: List[str] = []
+    tsv_path = ne_dir / "akshar_ne_v1.tsv"
+    akd_path = ne_dir / "akshar_ne_v1.akd"
+    if not tsv_path.exists() or not akd_path.exists():
+        return errors
+    try:
+        entries = read_nepali_tsv(tsv_path)
+    except (ValueError, OSError) as exc:
+        return [f"{tsv_path}: unreadable ({exc})"]
+    try:
+        reader = akd_compiler.AkdReader(akd_path.read_bytes())
+        in_akd = {word: (freq, flags) for word, freq, flags in reader.iter_words()}
+    except Exception as exc:
+        return [f"{akd_path}: unreadable ({exc})"]
+    if in_akd != entries:
+        only_text = sorted(set(entries) - set(in_akd))[:5]
+        only_binary = sorted(set(in_akd) - set(entries))[:5]
+        differ = sorted(w for w in entries if w in in_akd and entries[w] != in_akd[w])[:5]
+        errors.append(
+            f"{akd_path} does not hold the rows of {tsv_path.name}: only in text {only_text}, "
+            f"only in binary {only_binary}, different weight or flags {differ}"
+        )
+    for word, (_freq, flags) in in_akd.items():
+        fault = tiers.check_flags(flags)
+        if fault is not None:
+            errors.append(f"{akd_path}: {word!r}: {fault}")
+            break
+
+    pairs_path = ne_dir / NEPALI_PAIRS_FILE
+    if not pairs_path.exists():
+        errors.append(f"Missing {pairs_path}")
+    else:
+        with pairs_path.open("r", encoding="utf-8") as f:
+            header = f.readline().rstrip("\n")
+            if header != NEPALI_PAIRS_HEADER:
+                errors.append(f"Header mismatch in {pairs_path}: {header!r}")
+            seen_pairs: Set[Tuple[str, str]] = set()
+            for lineno, line in enumerate(f, start=2):
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) != 3 or not parts[2].isdigit() or not 1 <= int(parts[2]) <= 255:
+                    errors.append(f"{pairs_path}:{lineno}: expected word, word, weight 1..255")
+                    break
+                if parts[0] not in entries or parts[1] not in entries:
+                    errors.append(f"{pairs_path}:{lineno}: pair names a word that is not an entry")
+                    break
+                if (parts[0], parts[1]) in seen_pairs:
+                    errors.append(f"{pairs_path}:{lineno}: duplicate pair")
+                    break
+                seen_pairs.add((parts[0], parts[1]))
+
+    aliases_path = ne_dir / NEPALI_ALIASES_FILE
+    if not aliases_path.exists():
+        errors.append(f"Missing {aliases_path}")
+    else:
+        try:
+            alias_rows = orthography_repairs.read_alias_table(aliases_path)
+        except ValueError as exc:
+            return errors + [f"{aliases_path}: {exc}"]
+        seen_inputs: Set[str] = set()
+        for source, preferred, kind in alias_rows:
+            if kind not in orthography_repairs.ALIAS_KINDS:
+                errors.append(f"{aliases_path}: unknown kind {kind!r} for {source!r}")
+            elif preferred not in entries:
+                errors.append(f"{aliases_path}: preferred form {preferred!r} of {source!r} is not an entry")
+            elif source in seen_inputs:
+                errors.append(f"{aliases_path}: input {source!r} is listed twice")
+            elif source in entries and tiers.tier_of(entries[source][1]) != tiers.TIER_MISSPELLING:
+                errors.append(f"{aliases_path}: input {source!r} is also offered as an entry")
+            else:
+                seen_inputs.add(source)
+                continue
+            break
+    return errors
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
@@ -1357,134 +1326,146 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--rebuild-akd-only",
         action="store_true",
-        help="Recompile akshar_ne_v1.akd from existing akshar_ne_v1.tsv and tools/dict-pipeline/sources/nepali_extended/ without downloading upstream Hunspell files.",
+        help=(
+            "Recompile akshar_ne_v1.akd from the akshar_ne_v1.tsv and akshar_ne_bigrams_v1.tsv already in "
+            "--output-dir. Needs no network and no upstream file; gives the same bytes as the full build."
+        ),
     )
     parser.add_argument(
         "--foss-only",
         action="store_true",
         help=(
-            "Build pure-FOSS akshar_ne_v1.akd strictly from verified open-licensed datasets "
-            "(MPP ne_NP LGPL-2.1-only + Leipzig CC-BY-4.0 frequencies/bigrams), excluding "
-            "unknown-license extended headwords for official F-Droid.org source builds."
+            "Accepted and ignored. Every build is the clean build since the lists of unknown licence were "
+            "quarantined (owner decision of 2026-12-24); the flag stays so that existing recipes keep working."
         ),
+    )
+    parser.add_argument(
+        "--configuration",
+        choices=NEPALI_CONFIGURATIONS,
+        default="base",
+        help=(
+            "Which packs feed the Nepali lexicon. 'base' (default) is the committed lexicon: production "
+            "sources only. The other two are measurement builds and must go to an --output-dir outside the app."
+        ),
+    )
+    parser.add_argument("--packs-dir", type=Path, default=PACKS_DIR, help="Folder with one folder per pack.")
+    parser.add_argument(
+        "--internal-dir", type=Path, default=None,
+        help="Folder outside the repository with tables of internal-class corpora (experimental configuration).",
+    )
+    parser.add_argument(
+        "--mixture-shares", default="",
+        help="Mixture shares of the groups, for example base=0.4,open-sa=0.6. Default: equal shares.",
+    )
+    parser.add_argument(
+        "--extra-admitted", type=Path, action="append", default=[],
+        help="Repeatable path to a further admitted-word list (experiments only).",
+    )
+    parser.add_argument(
+        "--with-names-pack", action="store_true",
+        help="Add the strong names of the names pack as entries (measurement builds).",
+    )
+    parser.add_argument(
+        "--report-dir", type=Path, default=None,
+        help="Folder for the per-entry provenance table and the review lists (never shipped).",
+    )
+    parser.add_argument(
+        "--nepali-only", action="store_true",
+        help="Build only ne_NP (measurement builds); the output then fails --verify-only for en_US.",
     )
     return parser.parse_args(argv)
 
 
-def _extended_source_paths() -> Dict[str, Path]:
+QUARANTINED_LISTS = (
+    "extended_headwords.txt.gz",
+    "extended_definition_words.txt.gz",
+    "extended_compounds.txt.gz",
+    "extended_mwe.txt.gz",
+)
+
+
+def _leipzig_tables() -> Dict[str, Path]:
     ext_dir = _PIPELINE_DIR / "sources" / "nepali_extended"
     return {
-        "headwords": ext_dir / "extended_headwords.txt.gz",
-        "definition_words": ext_dir / "extended_definition_words.txt.gz",
-        "compounds": ext_dir / "extended_compounds.txt.gz",
-        "mwes": ext_dir / "extended_mwe.txt.gz",
         "leipzig_freq": ext_dir / "leipzig_nep_news_2020_100k_freq.tsv.gz",
         "leipzig_bigrams": ext_dir / "leipzig_nep_news_2020_100k_bigrams.tsv.gz",
     }
 
 
-def compile_public_nepali_akd(
-    ne_dir: Path,
-    ne_tsv_path: Path,
-    extra_bigram_path: Optional[Path] = None,
-    foss_only: bool = False,
-) -> Tuple[Dict[str, object], Dict[str, object]]:
-    """Compiles ne_NP/akshar_ne_v1.akd from MPP LGPL-2.1 base + Leipzig CC-BY-4.0 (and optional extended words)."""
-    ext = _extended_source_paths()
-    if foss_only:
-        ext_words: List[Path] = []
-        ext_compounds: List[Path] = []
-        ext_mwes: List[Path] = []
-        prov_tag = "akshar_ne_v1-foss;base=mpp-ne-np-lgpl2.1;freq=leipzig-nep-news-2020-100k-cc-by-4.0"
-    else:
-        ext_words = [ext[k] for k in ("headwords", "definition_words") if ext[k].is_file()]
-        ext_compounds = [ext["compounds"]] if ext["compounds"].is_file() else []
-        ext_mwes = [ext["mwes"]] if ext["mwes"].is_file() else []
-        prov_tag = (
-            "akshar_ne_v1;base=mpp-ne-np-lgpl2.1;"
-            "extended=headwords+definition-words-only;freq=leipzig-nep-news-2020-100k-cc-by-4.0"
-        )
-    corpus_freqs = [ext["leipzig_freq"]] if ext["leipzig_freq"].is_file() else []
-    bigrams: List[Path] = []
-    if ext["leipzig_bigrams"].is_file():
-        bigrams.append(ext["leipzig_bigrams"])
-    if extra_bigram_path is not None:
-        bigrams.append(extra_bigram_path)
+def compile_public_nepali_akd(ne_dir: Path, provenance_tag: str = "") -> Tuple[Dict[str, object], Dict[str, object]]:
+    """Compiles ne_NP/akshar_ne_v1.akd from the two text files beside it and nothing else.
 
+    The entries, their weights (the file value scaled exactly as the Kotlin loader scales it) and
+    their flags come from akshar_ne_v1.tsv; the continuation table from akshar_ne_bigrams_v1.tsv.
+    The full build and ``--rebuild-akd-only`` both end here, so they give the same bytes.
+    """
+    entries = read_nepali_tsv(ne_dir / "akshar_ne_v1.tsv")
+    pairs = read_nepali_pairs(ne_dir / NEPALI_PAIRS_FILE)
+    tag = provenance_tag or "akshar_ne_v1;pipeline=2;base=mpp-ne-np-lgpl2.1;weights=production-corpora"
+    akd_bytes, akd_stats = akd_compiler.compile_akd_bytes(entries=entries, mwe_transitions=pairs, provenance_tag=tag)
+    if akd_stats["word_count"] != len(entries):
+        raise SystemExit("akshar_ne_v1.tsv holds entries that are not in normal form")
     ne_akd_path = ne_dir / "akshar_ne_v1.akd"
-    akd_stats = akd_compiler.compile_akd_from_files(
-        output_path=ne_akd_path,
-        base_tsv=ne_tsv_path,
-        extended_words=ext_words,
-        extended_compounds=ext_compounds,
-        extended_mwes=ext_mwes,
-        bigrams_tsvs=bigrams,
-        corpus_freq_tsvs=corpus_freqs,
-        provenance_tag=prov_tag,
-    )
+    ne_akd_path.write_bytes(akd_bytes)
     akd_verify = akd_compiler.verify_akd(ne_akd_path)
+    import gzip
+
     akd_meta: Dict[str, object] = {
         "sha256": sha256_file(ne_akd_path),
         "bytes": ne_akd_path.stat().st_size,
-        "gzip_bytes": akd_stats["gzip_bytes"],
+        "gzip_bytes": len(gzip.compress(akd_bytes, compresslevel=9, mtime=0)),
         "entries": akd_stats["word_count"],
         "mwe_and_bigram_heads": akd_stats["mwe_key_count"],
-        "corpus_calibrated_core": akd_stats["corpus_calibrated_core"],
-        "corpus_calibrated_extended": akd_stats["corpus_calibrated_extended"],
         "format": "AKD1-v1",
         "payload_crc32": akd_verify["payload_crc32"],
-        "foss_only": foss_only,
+        "foss_only": True,
+        "compiled_from": ["akshar_ne_v1.tsv", NEPALI_PAIRS_FILE],
     }
-    ext_meta: Dict[str, object] = {}
-    if not foss_only:
-        ext_meta["headword_only_vocabulary"] = {
-            "upstream_repository": "https://github.com/bikashpadhikari/nepali-brihat-sabdakosh-json",
-            "repository_license_scope": "MIT covers repository code only; underlying dictionary data license is unknown",
-            "underlying_work": "Nepali Brihat Sabdakosh (Nepal Academy), extracted from a third-party Android app",
-            "fields_extracted": ["word"],
-            "definitions_or_editorial_content_included": False,
-            "redistribution_permission_obtained": False,
-            "owner_integration_decision": (
-                "Project owner overrides: (2026-12-19) integrated normalized, deduplicated headword-only "
-                "vocabulary (word field only; zero definitions or editorial content) into offline AKD1; "
-                "(2026-12-22) appended normalized, deduplicated word forms appearing inside the dictionary's "
-                "definition text (word forms only; zero definitions or editorial content) to improve "
-                "coverage of inflected Nepali forms, transliteration, and spelling recognition."
-            ),
+    leipzig = _leipzig_tables()
+    ext_meta: Dict[str, object] = {
+        "foss_only": True,
+        "excluded_unknown_license_sources": list(QUARANTINED_LISTS),
+        "excluded_note": (
+            "Word lists taken from a third-party dump of the Pragya Nepali Brihat Shabdakosh (Nepal Academy). "
+            "No licence was found for the data. Quarantined by the owner on 2026-12-24: the files are no longer "
+            "in the repository and no build step reads them."
+        ),
+        "independent_corpus_calibration": {
+            "source": "University of Leipzig Corpora Collection (nep_news_2020_100K)",
+            "url": "https://downloads.wortschatz-leipzig.de/corpora/nep_news_2020_100K.tar.gz",
+            "license": "CC-BY-4.0",
+            "contents": "Aggregate word frequencies and adjacent word-pair weights only (zero raw sentences)",
             "files": {
                 k: {
-                    "path": str(ext[k].relative_to(_PIPELINE_DIR.parent.parent)),
-                    "sha256": sha256_file(ext[k]),
-                    "bytes": ext[k].stat().st_size,
+                    "path": str(leipzig[k].relative_to(_PIPELINE_DIR.parent.parent)),
+                    "sha256": sha256_file(leipzig[k]),
+                    "bytes": leipzig[k].stat().st_size,
                 }
-                for k in ("headwords", "definition_words", "compounds", "mwes")
-                if ext[k].is_file()
+                for k in ("leipzig_freq", "leipzig_bigrams")
+                if leipzig[k].is_file()
             },
-        }
-    else:
-        ext_meta["foss_only"] = True
-        ext_meta["excluded_unknown_license_sources"] = [
-            "extended_headwords.txt.gz",
-            "extended_definition_words.txt.gz",
-            "extended_compounds.txt.gz",
-            "extended_mwe.txt.gz",
-        ]
-    ext_meta["independent_corpus_calibration"] = {
-        "source": "University of Leipzig Corpora Collection (nep_news_2020_100K)",
-        "url": "https://downloads.wortschatz-leipzig.de/corpora/nep_news_2020_100K.tar.gz",
-        "license": "CC-BY-4.0",
-        "contents": "Aggregate word frequencies and adjacent word-pair bigram weights only (zero raw sentences)",
-        "files": {
-            k: {
-                "path": str(ext[k].relative_to(_PIPELINE_DIR.parent.parent)),
-                "sha256": sha256_file(ext[k]),
-                "bytes": ext[k].stat().st_size,
-            }
-            for k in ("leipzig_freq", "leipzig_bigrams")
-            if ext[k].is_file()
         },
     }
     return akd_meta, ext_meta
+
+
+def parse_mixture_shares(text: str) -> Optional[Dict[str, float]]:
+    if not text.strip():
+        return None
+    shares: Dict[str, float] = {}
+    for part in text.split(","):
+        name, _, value = part.partition("=")
+        shares[name.strip()] = float(value)
+    return shares
+
+
+NEPALI_FLAGS_LEGEND = {
+    "1": "OFFENSIVE_OR_NOSUGGEST (suppress unsolicited suggestions; never censors explicit typing)",
+    "2": "SECONDARY_VARIANT (accepted spelling beside a leading form)",
+    "4": "EXTENDED_VOCABULARY (set for tiers UNVERIFIED, FRAGMENT, MISSPELLING and for RARE entries without corpus evidence)",
+    "8": "COMPOUND (hyphenated Devanagari compound)",
+    "high_nibble": "tier = (flags >> 4) & 15: " + ", ".join(f"{code} {name}" for code, name in sorted(tiers.TIER_NAMES.items())),
+}
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -1494,30 +1475,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.verify_only:
         return verify_outputs(output_dir)
 
+    today_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+
     if args.rebuild_akd_only:
         ne_dir = output_dir / "ne_NP"
-        ne_tsv_path = ne_dir / "akshar_ne_v1.tsv"
         prov_path = ne_dir / "PROVENANCE.json"
         prov = json.loads(prov_path.read_text(encoding="utf-8"))
-        akd_meta, ext_meta = compile_public_nepali_akd(
-            ne_dir=ne_dir,
-            ne_tsv_path=ne_tsv_path,
-            foss_only=args.foss_only,
-        )
-        prov["generated_date_utc"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
-        prov["provisional_frequencies"] = False
-        prov["frequency_note"] = (
-            "Independent empirical Nepali word frequencies and adjacent bigrams calibrated from "
-            "University of Leipzig Corpora Collection (nep_news_2020_100K, CC-BY-4.0), preserving "
-            "Akshar's conversational top tier and conservative floor for unattested rare headwords."
-        )
+        akd_meta, ext_meta = compile_public_nepali_akd(ne_dir)
+        prov["generated_date_utc"] = today_utc
         prov["extended_akd_sources"] = ext_meta
         prov["outputs"]["akshar_ne_v1.akd"] = akd_meta
         write_json_pretty(prov_path, prov)
-        mode_tag = "pure-FOSS" if args.foss_only else "standard"
         print(
-            f"[OK] Rebuilt {mode_tag} akshar_ne_v1.akd: {akd_meta['entries']:,} words, "
-            f"{akd_meta['mwe_and_bigram_heads']:,} MWE/bigram heads, "
+            f"[OK] Rebuilt akshar_ne_v1.akd: {akd_meta['entries']:,} words, "
+            f"{akd_meta['mwe_and_bigram_heads']:,} pair heads, "
             f"raw={akd_meta['bytes']/1024:.1f} KB, gzip9={akd_meta['gzip_bytes']/1024:.1f} KB"
         )
         return verify_outputs(output_dir)
@@ -1532,6 +1503,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for locale, loc_meta in sources["locales"].items():
         input_paths[locale] = {}
         input_hashes[locale] = {}
+        if args.nepali_only and locale != "ne_NP":
+            continue
         for key, fmeta in loc_meta["files"].items():
             dest = cache_dir / fmeta["filename"]
             digest = ensure_downloaded(
@@ -1544,35 +1517,63 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             input_hashes[locale][key] = digest
 
     blocklist = load_blocklist(args.blocklist)
-    today_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
 
     # ---------------- Build Nepali (ne_NP) ----------------
     ne_dir = output_dir / "ne_NP"
     ne_dir.mkdir(parents=True, exist_ok=True)
-    ne_rows, ne_stats = build_nepali_dictionary(
+    inputs = nepali_build_inputs(
         dic_path=input_paths["ne_NP"]["dic"],
         aff_path=input_paths["ne_NP"]["aff"],
         max_words=args.max_nepali,
         extra_paths=args.extra_nepali,
         blocklist=blocklist,
+        configuration=args.configuration,
+        packs_dir=args.packs_dir,
+        internal_dir=args.internal_dir,
+        shares=parse_mixture_shares(args.mixture_shares),
+        extra_admitted=args.extra_admitted,
+        with_names_pack=args.with_names_pack,
     )
+    build = nepali_lexicon.build_lexicon(inputs, log=lambda m: print(f"[ne_NP] {m}", flush=True))
+    missing_kotlin = [row[0] for row in build.review["kotlin_intake"] if row[1] == "missing"]
+    if missing_kotlin:
+        raise SystemExit(f"{len(missing_kotlin)} words of the Kotlin lists are missing from the lexicon: {missing_kotlin[:10]}")
+    ne_rows = nepali_tsv_rows(build)
+    ne_stats: Dict[str, object] = dict(build.stats)
+    ne_stats["total_words"] = len(ne_rows)
     ne_tsv_path = ne_dir / "akshar_ne_v1.tsv"
-    write_tsv(
-        ne_tsv_path,
-        "# akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data",
-        ne_rows,
-    )
+    write_tsv(ne_tsv_path, NEPALI_TSV_HEADER, ne_rows)
 
     ne_readme_dst = ne_dir / "README_ne_NP.txt"
     ne_license_dst = ne_dir / "LICENSE_LGPL-2.1.txt"
     shutil.copyfile(input_paths["ne_NP"]["readme"], ne_readme_dst)
     shutil.copyfile(input_paths["ne_NP"]["license"], ne_license_dst)
 
+    extra_pairs = build_nepali_bigrams(args.extra_bigrams) if args.extra_bigrams else []
+    pair_rows = nepali_pair_rows(build, extra_pairs)
+    pairs_path = ne_dir / NEPALI_PAIRS_FILE
+    write_bigram_tsv(pairs_path, NEPALI_PAIRS_HEADER, pair_rows)
+    aliases_path = ne_dir / NEPALI_ALIASES_FILE
+    alias_count = orthography_repairs.write_alias_table(aliases_path, build.aliases)
+    if args.report_dir is not None:
+        write_review_lists(build, args.report_dir)
+
     ne_outputs_meta: Dict[str, Dict[str, object]] = {
         "akshar_ne_v1.tsv": {
             "sha256": sha256_file(ne_tsv_path),
             "bytes": ne_tsv_path.stat().st_size,
-            "entries": ne_stats["total_words"],
+            "entries": len(ne_rows),
+        },
+        NEPALI_PAIRS_FILE: {
+            "sha256": sha256_file(pairs_path),
+            "bytes": pairs_path.stat().st_size,
+            "entries": len(pair_rows),
+        },
+        NEPALI_ALIASES_FILE: {
+            "sha256": sha256_file(aliases_path),
+            "bytes": aliases_path.stat().st_size,
+            "entries": alias_count,
+            "format": "akshar-aliases-v1: input<TAB>preferred<TAB>kind; an input is never offered as output",
         },
         "README_ne_NP.txt": {
             "sha256": sha256_file(ne_readme_dst),
@@ -1584,28 +1585,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         },
     }
 
-    bigram_path: Optional[Path] = None
-    if args.extra_bigrams:
-        bigram_rows = build_nepali_bigrams(args.extra_bigrams)
-        bigram_path = ne_dir / "akshar_ne_bigrams_v1.tsv"
-        write_bigram_tsv(
-            bigram_path,
-            "# akshar-bigrams-v1 locale=ne-NP license=LGPL-2.1-data",
-            bigram_rows,
-        )
-        ne_outputs_meta["akshar_ne_bigrams_v1.tsv"] = {
-            "sha256": sha256_file(bigram_path),
-            "bytes": bigram_path.stat().st_size,
-            "entries": len(bigram_rows),
-        }
-
-    # Compile AKD1 v1 compact binary lexicon (pure-FOSS or standard with owner-authorized headwords)
-    akd_meta, ext_meta = compile_public_nepali_akd(
-        ne_dir=ne_dir,
-        ne_tsv_path=ne_tsv_path,
-        extra_bigram_path=bigram_path,
-        foss_only=args.foss_only,
-    )
+    akd_meta, ext_meta = compile_public_nepali_akd(ne_dir)
     ne_outputs_meta["akshar_ne_v1.akd"] = akd_meta
 
     if args.extra_trigrams:
@@ -1637,34 +1617,37 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         }
 
     ne_src = sources["locales"]["ne_NP"]
+    corpora_used = ne_stats.pop("corpora_used")
+    weight_model = ne_stats.pop("weight_model")
     ne_provenance = {
-        "schema_version": "1.0",
+        "schema_version": "2.0",
+        "lexicon_pipeline": nepali_lexicon.PIPELINE_VERSION,
         "locale": "ne-NP",
         "dictionary_version": "akshar_ne_v1",
         "generated_date_utc": today_utc,
         "generator": "tools/dict-pipeline/build_dictionaries.py",
+        "configuration": args.configuration,
         "license": ne_src["license"],
         "license_spdx": ne_src["license_spdx"],
         "license_boundary": ne_src["license_boundary"],
         "attribution": ne_src["attribution"],
         "provisional_frequencies": False,
         "frequency_note": (
-            "Independent empirical Nepali word frequencies and adjacent bigrams calibrated from "
-            "University of Leipzig Corpora Collection (nep_news_2020_100K, CC-BY-4.0), preserving "
-            "Akshar's conversational top tier and conservative floor for unattested rare headwords."
+            "Every weight is one function of corpus counts: per corpus an additively smoothed relative "
+            "frequency, pooled, then Rosengren's adjusted frequency over register parts, on a log scale "
+            "from the value of a word without evidence (1) to the most frequent word (1000). The file holds "
+            "the weight on the 1..255 scale of the format. No weight is set by hand. Method and every "
+            "parameter: docs/linguistics/VOCABULARY_PIPELINE.md."
         ),
+        "corpora_used_for_weights_tiers_and_pairs": corpora_used,
+        "weight_model": weight_model,
         "extended_akd_sources": ext_meta,
         "living_essentials_note": (
-            "Includes a small audited set of Akshar-contributed living Nepal Academy standard "
-            "forms (e.g. तपाईं, र, लाई, मलाई, गर्नुहोस्, खान्छ, पिउनु) and secondary living variants "
-            "(flags bit 1 / value 2) dedicated compatibly into this LGPL-2.1 data pack."
+            "Includes a small audited set of Akshar-contributed living Nepali forms (e.g. तपाईं, र, लाई, "
+            "मलाई, गर्नुहोस्, खान्छ, पिउनु), the words of the engine's own Kotlin lists, and corpus words "
+            "admitted by sources/packs/base/admitted_words.tsv.gz."
         ),
-        "flags_bitmask": {
-            "1": "OFFENSIVE_OR_NOSUGGEST (suppress unsolicited suggestions; never censors explicit typing)",
-            "2": "LIVING_VARIANT (secondary living orthographic variant)",
-            "4": "EXTENDED_VOCABULARY (unranked extended headword in AKD1 binary lexicon)",
-            "8": "COMPOUND (hyphenated Devanagari compound in AKD1 binary lexicon)",
-        },
+        "flags_bitmask": NEPALI_FLAGS_LEGEND,
         "sources": {
             key: {
                 "filename": fmeta["filename"],
@@ -1684,6 +1667,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.extra_romanized:
         ne_provenance["extra_romanized_inputs"] = [str(p) for p in args.extra_romanized]
     write_json_pretty(ne_dir / "PROVENANCE.json", ne_provenance)
+    print(
+        f"[OK] Built ne_NP ({len(ne_rows):,} entries, {len(pair_rows):,} pairs, {alias_count:,} aliases; "
+        f"tiers {ne_stats['entries_per_tier']})"
+    )
+    if args.nepali_only:
+        return 0
 
     # ---------------- Build English (en_US) ----------------
     en_dir = output_dir / "en_US"
@@ -1755,11 +1744,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     }
     write_json_pretty(en_dir / "PROVENANCE.json", en_provenance)
 
-    print(
-        f"[OK] Built ne_NP ({ne_stats['total_words']} words: "
-        f"{ne_stats['unique_valid_roots']} MPP roots + {ne_stats['affix_expanded_words']} SFX expanded + "
-        f"{ne_stats['living_essentials_added']} living essentials + {ne_stats['extra_nepali_added']} extra)"
-    )
     print(
         f"[OK] Built en_US ({en_stats['total_words']} TSV words, {en_stats['data_json_words']} data.json words: "
         f"{en_stats['unique_valid_roots']} SCOWL roots + {en_stats['affix_expanded_words']} affix expanded)"

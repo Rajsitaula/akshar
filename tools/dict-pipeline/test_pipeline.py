@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sys
 import tempfile
@@ -29,6 +30,21 @@ if str(PIPELINE_DIR) not in sys.path:
 import build_dictionaries as bd  # noqa: E402
 import akd_compiler as akd  # noqa: E402
 import process_vocabulary as pv  # noqa: E402
+import nepali_lexicon as lexicon  # noqa: E402
+import orthography_repairs as repairs  # noqa: E402
+import tiers  # noqa: E402
+
+# CI runs this file only, so the unit tests of the lexicon modules are loaded with it.
+from test_lexicon_build import (  # noqa: E402,F401
+    CorpusCountsTest,
+    LexiconBuildTest,
+    MorphologyTest,
+    OrthographyRepairTest,
+    PreparationTest,
+    TierRuleTest,
+    VerifierTest,
+    WeightingTest,
+)
 
 
 def sha256_of(path: Path) -> str:
@@ -39,95 +55,68 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
+def dict_cache_dir() -> Path:
+    """Folder with the pinned upstream files (ne_NP.dic and friends); AKSHAR_DICT_CACHE overrides."""
+    return Path(os.environ.get("AKSHAR_DICT_CACHE", "/tmp/akshar-dict-cache"))
+
+
 class DictionaryAssetsTest(unittest.TestCase):
     def test_nepali_dictionary_integrity_and_provenance(self) -> None:
         ne_dir = DICT_DIR / "ne_NP"
         tsv_path = ne_dir / "akshar_ne_v1.tsv"
         akd_path = ne_dir / "akshar_ne_v1.akd"
+        pairs_path = ne_dir / "akshar_ne_bigrams_v1.tsv"
+        aliases_path = ne_dir / "akshar_ne_aliases_v1.tsv"
         prov_path = ne_dir / "PROVENANCE.json"
         readme_path = ne_dir / "README_ne_NP.txt"
         license_path = ne_dir / "LICENSE_LGPL-2.1.txt"
 
-        for p in (tsv_path, akd_path, prov_path, readme_path, license_path):
+        for p in (tsv_path, akd_path, pairs_path, aliases_path, prov_path, readme_path, license_path):
             self.assertTrue(p.exists(), f"Expected required file to exist: {p}")
 
         prov = json.loads(prov_path.read_text(encoding="utf-8"))
         self.assertEqual(prov["license"], "LGPL-2.1")
         self.assertFalse(prov["provisional_frequencies"])
-        self.assertIn("extended_akd_sources", prov)
-        ext_src = prov["extended_akd_sources"]["headword_only_vocabulary"]
-        self.assertFalse(ext_src["definitions_or_editorial_content_included"])
-        self.assertFalse(ext_src["redistribution_permission_obtained"])
-        self.assertIn("2026-12-22", ext_src["owner_integration_decision"])
-        self.assertIn("definition_words", ext_src["files"])
-        def_words_path = REPO_ROOT / ext_src["files"]["definition_words"]["path"]
-        self.assertTrue(def_words_path.is_file(), f"Missing extended definition words file: {def_words_path}")
-        self.assertEqual(sha256_of(def_words_path), ext_src["files"]["definition_words"]["sha256"])
-        def_words = akd.load_word_list([def_words_path])
-        self.assertEqual(len(def_words), 61010)
-        self.assertEqual(len(def_words), len(set(def_words)))
-        headwords_path = REPO_ROOT / ext_src["files"]["headwords"]["path"]
-        headword_set = set(akd.load_word_list([headwords_path]))
-        self.assertTrue(set(def_words).isdisjoint(headword_set), "definition_words must not duplicate extended_headwords")
-        self.assertEqual(
-            sha256_of(tsv_path),
-            prov["outputs"]["akshar_ne_v1.tsv"]["sha256"],
-            "akshar_ne_v1.tsv SHA-256 must match PROVENANCE.json",
-        )
-        self.assertEqual(
-            sha256_of(akd_path),
-            prov["outputs"]["akshar_ne_v1.akd"]["sha256"],
-            "akshar_ne_v1.akd SHA-256 must match PROVENANCE.json",
-        )
-        self.assertEqual(
-            sha256_of(readme_path),
-            prov["outputs"]["README_ne_NP.txt"]["sha256"],
-        )
-        self.assertEqual(
-            sha256_of(license_path),
-            prov["outputs"]["LICENSE_LGPL-2.1.txt"]["sha256"],
-        )
+        self.assertEqual(prov["configuration"], "base")
+        for name in (
+            "akshar_ne_v1.tsv",
+            "akshar_ne_v1.akd",
+            "akshar_ne_bigrams_v1.tsv",
+            "akshar_ne_aliases_v1.tsv",
+            "README_ne_NP.txt",
+            "LICENSE_LGPL-2.1.txt",
+        ):
+            self.assertEqual(
+                sha256_of(ne_dir / name),
+                prov["outputs"][name]["sha256"],
+                f"{name} SHA-256 must match PROVENANCE.json",
+            )
 
-        # Verify AKD1 binary lexicon integrity, expanded headword + word-form coverage, and Leipzig calibration
+        # The quarantined dictionary lists are gone from the repository and from the record of inputs.
+        ext_src = prov["extended_akd_sources"]
+        self.assertTrue(ext_src["foss_only"])
+        self.assertNotIn("headword_only_vocabulary", ext_src)
+        for name in ext_src["excluded_unknown_license_sources"]:
+            self.assertFalse((PIPELINE_DIR / "sources" / "nepali_extended" / name).exists(), name)
+        for meta in ext_src["independent_corpus_calibration"]["files"].values():
+            self.assertEqual(sha256_of(REPO_ROOT / meta["path"]), meta["sha256"])
+        # Only production-class corpora may stand behind the committed weights.
+        corpora = json.loads((PIPELINE_DIR / "sources" / "packs" / "corpora.json").read_text(encoding="utf-8"))
+        classes = {c["id"]: c["class"] for c in corpora["corpora"]}
+        classes.update({t["id"]: t["class"] for t in corpora["legacy_tables"]})
+        used = prov["corpora_used_for_weights_tiers_and_pairs"]
+        self.assertTrue(used)
+        for corpus_id, corpus in used.items():
+            self.assertEqual(classes[corpus_id], "production", corpus_id)
+            self.assertEqual(corpus["class"], "production", corpus_id)
+
         akd_info = akd.verify_akd(akd_path)
         self.assertEqual(akd_info["word_count"], prov["outputs"]["akshar_ne_v1.akd"]["entries"])
-        self.assertEqual(akd_info["word_count"], 193423)
-        self.assertGreaterEqual(akd_info["mwe_key_count"], 7000)
         self.assertIn("mpp-ne-np-lgpl2.1", akd_info["provenance"])
-        self.assertIn("leipzig-nep-news-2020-100k-cc-by-4.0", akd_info["provenance"])
         reader = akd.AkdReader.from_path(akd_path)
-        nepal_hit = reader.lookup_word("नेपाल")
-        self.assertIsNotNone(nepal_hit)
-        assert nepal_hit is not None
-        self.assertGreater(nepal_hit[1], 900)
-        self.assertEqual(nepal_hit[2], 0)
-        # Verify inflected definition-derived word forms are present with FLAG_EXTENDED_VOCABULARY
-        ram_hit = reader.lookup_word("राम")
-        self.assertIsNotNone(ram_hit)
-        assert ram_hit is not None
-        self.assertEqual(ram_hit[2], 0)
-        for inflected in ("रामले", "रामबाट", "रामद्वारा"):
-            hit = reader.lookup_word(inflected)
-            self.assertIsNotNone(hit, f"Expected inflected word form missing from AKD1: {inflected}")
-            assert hit is not None
-            self.assertEqual(hit[2] & akd.FLAG_EXTENDED_VOCABULARY, akd.FLAG_EXTENDED_VOCABULARY)
-            self.assertLess(hit[1], ram_hit[1])
         self.assertTrue(any(w == "हुन्छ" for w, _, _ in reader.lookup_roman("hunxa")))
         self.assertTrue(any(w == "क्षेत्र" for w, _, _ in reader.lookup_roman("xetra")))
         self.assertTrue(any(w == "विचार" for w, _, _ in reader.lookup_deva_skeleton("बिचार")))
-
-        # Verify ZERO dictionary definitions, meanings, grammar annotations, or Latin prose enter AKD1
-        pure_deva_word = re.compile(r"^[\u0900-\u097F\u200C\u200D-]+$")
-        bad_entries = []
-        scanned_count = 0
-        for w, _, _ in reader.iter_words():
-            scanned_count += 1
-            if not pure_deva_word.match(w) or len(w) > 64:
-                bad_entries.append(w)
-                if len(bad_entries) >= 10:
-                    break
-        self.assertEqual(scanned_count, reader.word_count)
-        self.assertEqual(bad_entries, [], f"Non-headword or editorial content found in AKD1: {bad_entries}")
 
         lines = tsv_path.read_text(encoding="utf-8").splitlines()
         self.assertEqual(lines[0], "# akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data")
@@ -143,8 +132,10 @@ class DictionaryAssetsTest(unittest.TestCase):
             freq = int(freq_s)
             flags = int(flags_s)
             self.assertTrue(1 <= freq <= 255, f"Line {lineno}: freq out of 1..255: {freq}")
-            self.assertGreaterEqual(flags, 0)
+            self.assertIsNone(tiers.check_flags(flags), f"Line {lineno}: {w!r} flags {flags}")
+            self.assertNotEqual(tiers.tier_of(flags), tiers.TIER_UNCLASSIFIED, f"Line {lineno}: {w!r} has no tier")
             self.assertEqual(w, unicodedata.normalize("NFC", w), f"Line {lineno}: non-NFC word {w!r}")
+            self.assertEqual(w, akd.normalize_devanagari(w), f"Line {lineno}: {w!r} is not in the engine's normal form")
             self.assertIsNone(latin_or_html.search(w), f"Line {lineno}: Latin/HTML/corrupt chars in {w!r}")
             self.assertTrue(bd.is_valid_devanagari_word(w), f"Line {lineno}: invalid Devanagari {w!r}")
             self.assertNotIn(w, words, f"Line {lineno}: duplicate Nepali word {w!r}")
@@ -155,9 +146,15 @@ class DictionaryAssetsTest(unittest.TestCase):
             prev_key = sort_key
             words[w] = (freq, flags)
 
-        self.assertGreaterEqual(len(words), 35000)
-        self.assertTrue(45000 <= len(words) <= 55000, f"Expected 45k-55k Nepali words, got {len(words)}")
+        self.assertGreaterEqual(len(words), 45000)
         self.assertEqual(len(words), prov["counts"]["total_words"])
+
+        # The binary lexicon holds the same rows: weight scaled as the Kotlin loader scales it,
+        # flags byte (low bits and tier nibble) unchanged.
+        in_akd = {w: (freq, flags) for w, freq, flags in reader.iter_words()}
+        self.assertEqual(len(in_akd), len(words))
+        for w, (freq, flags) in words.items():
+            self.assertEqual(in_akd[w], (akd.scale_tsv_frequency(freq, 255), flags), w)
 
         # Key everyday & complex Devanagari validation words (all 19 Akshar complex words + everyday core)
         required_nepali = [
@@ -173,10 +170,89 @@ class DictionaryAssetsTest(unittest.TestCase):
         for w in required_nepali:
             self.assertIn(w, words, f"Required Nepali word missing: {w}")
 
-        # Verify everyday Nepali words outrank generic low-tier stems
-        self.assertGreater(words["नेपाल"][0], 220)
-        self.assertGreater(words["नमस्ते"][0], 220)
-        self.assertGreater(words["तपाईं"][0], 220)
+        # No weight is set by hand, so the order of everyday words is a fact about the corpora:
+        # an everyday word must outrank a word without any corpus evidence (weight 1).
+        self.assertGreater(words["नेपाल"][0], 150)
+        self.assertGreater(words["छ"][0], words["नेपाल"][0])
+        self.assertEqual(min(freq for freq, _ in words.values()), 1)
+
+    def test_weights_are_not_tied_at_a_hand_set_value(self) -> None:
+        """The audit found a flat weight on corpus-attested words; apart from the floor of words
+        without evidence, no single weight may hold a large share of the lexicon."""
+        ne_dir = DICT_DIR / "ne_NP"
+        counts: dict[int, int] = {}
+        tier_counts: dict[int, int] = {}
+        total = 0
+        for word, (freq, flags) in bd.read_nepali_tsv(ne_dir / "akshar_ne_v1.tsv").items():
+            counts[freq] = counts.get(freq, 0) + 1
+            tier_counts[tiers.tier_of(flags)] = tier_counts.get(tiers.tier_of(flags), 0) + 1
+            total += 1
+        floor = min(counts)
+        self.assertEqual(floor, akd.scale_tsv_frequency(1, 255))
+        above_floor = {freq: n for freq, n in counts.items() if freq > floor}
+        self.assertGreater(len(above_floor), 150)
+        self.assertLess(max(above_floor.values()), 0.1 * total)
+        self.assertGreater(tier_counts.get(tiers.TIER_COMMON, 0), 1000)
+        self.assertGreater(tier_counts.get(tiers.TIER_INFLECTED, 0), 1000)
+
+    def test_alias_table_follows_the_contract(self) -> None:
+        ne_dir = DICT_DIR / "ne_NP"
+        entries = bd.read_nepali_tsv(ne_dir / "akshar_ne_v1.tsv")
+        raw = (ne_dir / "akshar_ne_aliases_v1.tsv").read_text(encoding="utf-8")
+        self.assertTrue(raw.startswith("# akshar-aliases-v1\n"))
+        rows = repairs.read_alias_table(ne_dir / "akshar_ne_aliases_v1.tsv")
+        self.assertGreater(len(rows), 100)
+        kinds = set()
+        for source, preferred, kind in rows:
+            self.assertIn(kind, repairs.ALIAS_KINDS)
+            self.assertIn(preferred, entries, f"preferred form of {source!r} is not an entry")
+            self.assertNotEqual(source, preferred)
+            if source in entries:
+                self.assertEqual(tiers.tier_of(entries[source][1]), tiers.TIER_MISSPELLING, source)
+            kinds.add(kind)
+        self.assertIn("eyelash", kinds)
+        # Past forms written with a plain ra + halanta + ya are stored with the eyelash form and
+        # the plain spelling is an alias; a word such as कार्य is not touched.
+        alias = {source: (preferred, kind) for source, preferred, kind in rows}
+        self.assertEqual(alias["गर्यो"], ("गर्\u200dयो", "eyelash"))
+        self.assertIn("गर्\u200dयो", entries)
+        self.assertNotIn("गर्यो", entries)
+        self.assertIn("कार्य", entries)
+        self.assertNotIn("कार्य", alias)
+
+    def test_every_word_of_the_kotlin_lists_is_an_entry(self) -> None:
+        """Fails when a word of the engine's own lists (Lexicon*.kt) is missing from the lexicon:
+        the engine would know a word that the lexicon cannot weigh. A word may instead be the
+        input of an alias row (its repaired spelling is then the entry)."""
+        ne_dir = DICT_DIR / "ne_NP"
+        entries = bd.read_nepali_tsv(ne_dir / "akshar_ne_v1.tsv")
+        alias = {source: preferred for source, preferred, _kind in repairs.read_alias_table(ne_dir / "akshar_ne_aliases_v1.tsv")}
+        lists = lexicon.read_kotlin_word_lists(bd.KOTLIN_LISTS_DIR)
+        self.assertGreater(len(lists), 1000)
+        self.assertGreaterEqual(len({name for names in lists.values() for name in names}), 3)
+        missing = []
+        for word, names in sorted(lists.items()):
+            if word not in entries and alias.get(word) not in entries:
+                missing.append(f"{word} ({', '.join(names)})")
+        self.assertEqual(missing, [], f"{len(missing)} Kotlin list words are not in the lexicon")
+
+    def test_pairs_name_only_entries_and_no_bound_marker_heads_a_pair(self) -> None:
+        ne_dir = DICT_DIR / "ne_NP"
+        entries = bd.read_nepali_tsv(ne_dir / "akshar_ne_v1.tsv")
+        lines = (ne_dir / "akshar_ne_bigrams_v1.tsv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines[0], bd.NEPALI_PAIRS_HEADER)
+        self.assertGreater(len(lines), 100)
+        per_head: dict[str, int] = {}
+        for line in lines[1:]:
+            w1, w2, weight = line.split("\t")
+            self.assertIn(w1, entries)
+            self.assertIn(w2, entries)
+            self.assertTrue(1 <= int(weight) <= lexicon.PAIR_MAX_WEIGHT)
+            for w in (w1, w2):
+                self.assertNotIn(tiers.tier_of(entries[w][1]), (tiers.TIER_MISSPELLING, tiers.TIER_FRAGMENT), w)
+            self.assertNotEqual(tiers.tier_of(entries[w2][1]), tiers.TIER_BOUND_MARKER, f"detached marker after {w1}")
+            per_head[w1] = per_head.get(w1, 0) + 1
+        self.assertLessEqual(max(per_head.values()), lexicon.PAIR_MAX_TARGETS)
 
     def test_english_dictionary_and_replaced_data_json(self) -> None:
         en_dir = DICT_DIR / "en_US"
@@ -248,7 +324,7 @@ class DictionaryAssetsTest(unittest.TestCase):
         self.assertLess(
             total_bytes,
             11 * 1024 * 1024,
-            f"Uncompressed dict assets (including both TSV + expanded 193k AKD1) should stay < 11 MB, got {total_bytes} bytes",
+            f"Uncompressed dict assets (TSV, AKD1, pair and alias tables) should stay < 11 MB, got {total_bytes} bytes",
         )
         akd_info = akd.verify_akd(DICT_DIR / "ne_NP" / "akshar_ne_v1.akd")
         self.assertLess(
@@ -276,9 +352,9 @@ class DictionaryAssetsTest(unittest.TestCase):
         self.assertIn("Creative Commons Attribution 4.0", ccby["content"])
 
     def test_extra_nepali_blocklist_and_bigrams_merge(self) -> None:
-        cache_dir = Path("/tmp/akshar-dict-cache")
+        cache_dir = dict_cache_dir()
         if not (cache_dir / "ne_NP.dic").exists():
-            self.skipTest("Upstream cache not present at /tmp/akshar-dict-cache")
+            self.skipTest(f"Upstream cache not present at {cache_dir}")
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -309,7 +385,8 @@ class DictionaryAssetsTest(unittest.TestCase):
             )
             bigrams.write_text(
                 "नमस्ते\tनेपाल\t250\n"
-                "तपाईं\tकस्तो\t240\n",
+                "तपाईं\tकस्तो\t240\n"
+                "नमस्ते\tशब्दहोइन\t200\n",
                 encoding="utf-8",
             )
 
@@ -330,24 +407,26 @@ class DictionaryAssetsTest(unittest.TestCase):
                 for parts in (line.split("\t") for line in ne_lines)
             }
 
-            # Custom words imported & normalized deterministically
-            self.assertEqual(ne_map.get("अक्षरलिपि"), (248, 0))
-            self.assertEqual(ne_map.get("नेपालगन्ज"), (245, 0))
-            self.assertEqual(ne_map.get("आकाशगङ्गा"), (220, 0))  # fake vowel अा canonicalized to आ
+            # Custom words are taken in and normalized. A weight given in the file is not used:
+            # every weight comes from the corpus counts, and a word without evidence gets 1.
+            for word in ("अक्षरलिपि", "नेपालगन्ज", "आकाशगङ्गा"):  # fake vowel अा canonicalized to आ
+                self.assertIn(word, ne_map)
+                self.assertLess(ne_map[word][0], 200)
+                self.assertIn(tiers.tier_of(ne_map[word][1]), (tiers.TIER_RARE, tiers.TIER_COMMON))
             self.assertNotIn("not_devanagari", ne_map)
 
             # Blocklisted word retained (non-censorship) with bit 1 flag set
             self.assertIn("राराताल", ne_map)
-            self.assertEqual(ne_map["राराताल"][0], 210)
             self.assertEqual(ne_map["राराताल"][1] & bd.FLAG_OFFENSIVE, bd.FLAG_OFFENSIVE)
 
-            # Bigrams written & provenance verified
+            # Extra pairs are merged (weight capped at the pair scale) when both words are entries.
             bigram_path = out_dir / "ne_NP" / "akshar_ne_bigrams_v1.tsv"
             self.assertTrue(bigram_path.exists())
             bigram_lines = bigram_path.read_text(encoding="utf-8").splitlines()
             self.assertEqual(bigram_lines[0], "# akshar-bigrams-v1 locale=ne-NP license=LGPL-2.1-data")
-            self.assertEqual(bigram_lines[1], "नमस्ते\tनेपाल\t250")
-            self.assertEqual(bigram_lines[2], "तपाईं\tकस्तो\t240")
+            self.assertIn(f"नमस्ते\tनेपाल\t{lexicon.PAIR_MAX_WEIGHT}", bigram_lines)
+            self.assertIn(f"तपाईं\tकस्तो\t{lexicon.PAIR_MAX_WEIGHT}", bigram_lines)
+            self.assertFalse(any("शब्दहोइन" in line for line in bigram_lines))
 
             # Verify --verify-only also succeeds on the custom build
             self.assertEqual(bd.main(["--output-dir", str(out_dir), "--verify-only"]), 0)
@@ -411,9 +490,9 @@ class DictionaryAssetsTest(unittest.TestCase):
             )
 
     def test_extra_romanized_and_trigrams_cli_end_to_end(self) -> None:
-        cache_dir = Path("/tmp/akshar-dict-cache")
+        cache_dir = dict_cache_dir()
         if not (cache_dir / "ne_NP.dic").exists():
-            self.skipTest("Upstream cache not present at /tmp/akshar-dict-cache")
+            self.skipTest(f"Upstream cache not present at {cache_dir}")
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -637,14 +716,16 @@ class AkdCompilerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             base_tsv = tmp_path / "base.tsv"
-            ext_words = tmp_path / "single_words.txt"
-            ext_compounds = tmp_path / "compounds.txt"
-            ext_mwes = tmp_path / "mwes.txt"
+            mwes = tmp_path / "mwes.txt"
             out_akd = tmp_path / "test.akd"
 
             # Create > 20 words across multiple 16-entry blocks to exercise front-coding & block search
+            rare_without_evidence = tiers.pack_flags(tiers.TIER_RARE, 0, 0)
+            fragment = tiers.pack_flags(tiers.TIER_FRAGMENT, 0, 0)
+            common = tiers.pack_flags(tiers.TIER_COMMON, 0, 50)
+            compound = tiers.pack_flags(tiers.TIER_RARE, tiers.FLAG_COMPOUND, 0)
             base_rows = [
-                ("नेपाल", 255, 0),
+                ("नेपाल", 255, common),
                 ("नमस्ते", 250, 0),
                 ("हुन्छ", 245, 0),
                 ("क्षेत्र", 200, 0),
@@ -662,6 +743,10 @@ class AkdCompilerTest(unittest.TestCase):
                 ("संस्कृति", 145, 0),
                 ("हिमाल", 140, 0),
                 ("नदी", 135, 0),
+                ("अठपरिया", 1, rare_without_evidence),
+                ("झ्याल", 9, rare_without_evidence),
+                ("डाकि", 1, fragment),
+                ("इ-शासन", 1, compound),
             ]
             base_tsv.write_text(
                 "# akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data\n"
@@ -669,10 +754,7 @@ class AkdCompilerTest(unittest.TestCase):
                 + "\n",
                 encoding="utf-8",
             )
-            # Overlapping base word + brand-new unranked words
-            ext_words.write_text("नेपाल\nअठपरिया\nझ्याल\n", encoding="utf-8")
-            ext_compounds.write_text("इ-शासन\nएक्स-रे\n", encoding="utf-8")
-            ext_mwes.write_text(
+            mwes.write_text(
                 "अँगालो मार्नु\n"
                 "अँगालो हाल्नु\n"
                 "नेपाल प्रज्ञा प्रतिष्ठान\n",
@@ -682,15 +764,11 @@ class AkdCompilerTest(unittest.TestCase):
             stats = akd.compile_akd_from_files(
                 output_path=out_akd,
                 base_tsv=base_tsv,
-                extended_words=[ext_words],
-                extended_compounds=[ext_compounds],
-                extended_mwes=[ext_mwes],
+                mwes=[mwes],
                 provenance_tag="unit-test-akd1",
             )
             self.assertEqual(stats["word_count"], 22)
-            self.assertEqual(stats["base_word_count"], 18)
-            self.assertEqual(stats["extended_words_added"], 2)
-            self.assertEqual(stats["extended_compounds_added"], 2)
+            self.assertEqual(stats["base_word_count"], 22)
 
             info = akd.verify_akd(out_akd)
             self.assertTrue(info["valid"])
@@ -704,30 +782,20 @@ class AkdCompilerTest(unittest.TestCase):
             )
 
             reader = akd.AkdReader.from_path(out_akd)
-            # Base ranked word keeps base scaled freq (255 -> 1000) and clears FLAG_EXTENDED_VOCABULARY
-            nepal = reader.lookup_word("नेपाल")
-            self.assertIsNotNone(nepal)
-            assert nepal is not None
-            self.assertEqual(nepal[1], 1000)
-            self.assertEqual(nepal[2], 0)
-
-            # Unranked extended single words get exact fixed freq=35 and FLAG_EXTENDED_VOCABULARY (4)
-            w1 = reader.lookup_word("अठपरिया")
-            w2 = reader.lookup_word("झ्याल")
-            self.assertIsNotNone(w1)
-            self.assertIsNotNone(w2)
-            assert w1 is not None and w2 is not None
-            self.assertEqual(w1[1], akd.EXTENDED_BASE_FREQUENCY)
-            self.assertEqual(w2[1], akd.EXTENDED_BASE_FREQUENCY)
-            self.assertEqual(w1[2], akd.FLAG_EXTENDED_VOCABULARY)
-            self.assertEqual(w2[2], akd.FLAG_EXTENDED_VOCABULARY)
-
-            # Extended compounds get fixed freq=35 and FLAG_EXTENDED_VOCABULARY | FLAG_COMPOUND (12)
-            comp = reader.lookup_word("इ-शासन")
-            self.assertIsNotNone(comp)
-            assert comp is not None
-            self.assertEqual(comp[1], akd.EXTENDED_BASE_FREQUENCY)
-            self.assertEqual(comp[2], akd.FLAG_EXTENDED_VOCABULARY | akd.FLAG_COMPOUND)
+            # The weight is the file value scaled (255 -> 1000); the flags byte is stored unchanged,
+            # tier nibble and EXTENDED bit included. The compiler invents neither.
+            for word, raw, flags in base_rows:
+                hit = reader.lookup_word(word)
+                self.assertIsNotNone(hit, word)
+                assert hit is not None
+                self.assertEqual(hit[1], akd.scale_tsv_frequency(raw, 255), word)
+                self.assertEqual(hit[2], flags, word)
+            self.assertEqual(reader.lookup_word("नेपाल")[1], 1000)
+            self.assertEqual(tiers.tier_of(reader.lookup_word("डाकि")[2]), tiers.TIER_FRAGMENT)
+            self.assertTrue(reader.lookup_word("डाकि")[2] & akd.FLAG_EXTENDED_VOCABULARY)
+            self.assertEqual(
+                reader.lookup_word("इ-शासन")[2] & 0x0F, akd.FLAG_EXTENDED_VOCABULARY | akd.FLAG_COMPOUND
+            )
 
             # Prefix search, Roman lookup, Skeleton lookup, Deva skeleton lookup, MWE lookup
             self.assertEqual(reader.prefix_search("नेपा", limit=5)[0][0], "नेपाल")
