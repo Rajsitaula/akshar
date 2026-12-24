@@ -40,6 +40,17 @@ import kotlin.math.exp
  *
  * Possibly offensive entries are never offered unless `allowPossiblyOffensive` is `true`; blocked
  * words are never offered; personal words are boosted and shortcut expansions are offered first.
+ *
+ * **Which entries may be offered** is not decided here. Every candidate is put to
+ * [NepaliCoreLexicon.eligibilityOf] for [LexiconFeature.AUTOCORRECTION] (completions:
+ * [LexiconFeature.WORD_COMPLETION]):
+ * - a typed word that is recognized is never replaced, whatever its tier;
+ * - an entry that may never be produced (unverified, bound marker, fragment, misspelling,
+ *   offensive by default) is not a correction target;
+ * - a penalized entry (rare, regional) must beat an ordinary candidate by
+ *   [LexiconEligibilityConfig.correctionMargin];
+ * - a typed word that the alias table lists as a correction goes to its preferred form;
+ * - a word the user has taught the keyboard is an ordinary candidate whatever its tier.
  */
 class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCoreLexicon.default()) {
 
@@ -80,12 +91,17 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         return best
     }
 
-    /** `true` when [word] is in the lexicon, a personal word of [overlay], or a valid inflected form. */
+    /**
+     * `true` when [word] is a recognized lexicon word, a personal word of [overlay], or a valid
+     * inflected form. An entry that is listed only so that it can be corrected (a confirmed
+     * misspelling, a fragment) is not valid.
+     */
     fun isValidWord(word: String, overlay: UserLexiconOverlay? = null): Boolean {
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
         val w = DevanagariUnicodeComposer.normalizeDevanagari(word.trim())
-        return w in lexicon || activeOverlay?.isPersonalWord(w) == true ||
-            NepaliMorphologyEngine.isValidInflectedDevanagari(w, lexicon, activeOverlay)
+        if (activeOverlay?.isPersonalWord(w) == true) return true
+        if (w in lexicon) return lexicon.isRecognized(w)
+        return NepaliMorphologyEngine.isValidInflectedDevanagari(w, lexicon, activeOverlay)
     }
 
     /**
@@ -103,18 +119,49 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         if (maxCandidates <= 0 || word.isEmpty() || !DevanagariUnicodeComposer.containsDevanagari(word)) return emptyList()
         val maxCost = if (word.length >= 6) 1.5 else 1.0
 
-        class Hit(val word: String, val cost: Double, val freq: Int, val personal: Boolean, val extended: Boolean)
+        class Hit(
+            val word: String,
+            val cost: Double,
+            val freq: Int,
+            val personal: Boolean,
+            val penalized: Boolean,
+            val alias: Boolean = false,
+        )
         val hits = HashMap<String, Hit>()
-        fun recordHit(candidate: String, cost: Double, freq: Int, personal: Boolean, extended: Boolean) {
+        fun recordHit(candidate: String, cost: Double, freq: Int, personal: Boolean, penalized: Boolean) {
             val old = hits[candidate]
+            if (old != null && old.alias) return
             if (old == null || cost < old.cost || (cost == old.cost && personal && !old.personal)) {
                 hits[candidate] = Hit(
                     candidate,
                     cost,
                     maxOf(freq, old?.freq ?: 0),
                     personal || old?.personal == true,
-                    extended && (old?.extended ?: true),
+                    penalized && (old?.penalized ?: true),
                 )
+            }
+        }
+
+        // How the policy lets a lexicon entry be used as a correction: null when it may not be
+        // offered, else whether it must overcome the margin of a penalized candidate.
+        fun penalizedOrNull(entry: NepaliCoreLexicon.Entry): Boolean? {
+            val use = lexicon.eligibilityOf(
+                entry,
+                LexiconFeature.AUTOCORRECTION,
+                allowPossiblyOffensive,
+                activeOverlay,
+            ).use
+            return if (use < CandidateUse.PENALIZED) null else use == CandidateUse.PENALIZED
+        }
+
+        // A typed form that the alias table lists as a correction leads to its preferred form.
+        val aliasTarget = lexicon.preferredFormOf(word, activeOverlay)?.takeIf { it != word }
+        if (aliasTarget != null) {
+            val targetEntry = lexicon.entry(aliasTarget)
+            val personal = activeOverlay?.isPersonalWord(aliasTarget) == true
+            if (targetEntry == null || personal || penalizedOrNull(targetEntry) != null) {
+                val freq = targetEntry?.frequency ?: activeOverlay?.personalWord(aliasTarget)?.frequency ?: 1
+                hits[aliasTarget] = Hit(aliasTarget, 0.0, freq, personal, penalized = false, alias = true)
             }
         }
 
@@ -123,12 +170,12 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         if (hasBinary) {
             for (e in lexicon.devaSkeletonCandidates(word, BINARY_SKELETON_POOL)) {
                 if (e.word == word) continue
-                if (!allowPossiblyOffensive && e.isPossiblyOffensive) continue
+                val penalized = penalizedOrNull(e) ?: continue
                 if (activeOverlay != null && activeOverlay.isBlocked(e.word)) continue
                 val d = rawCost(word, e.word, maxCost)
                 if (d == WeightedEditDistance.EXCEEDED) continue
                 val personal = activeOverlay?.isPersonalWord(e.word) == true
-                recordHit(e.word, d, e.frequency, personal, e.isExtendedVocabulary)
+                recordHit(e.word, d, e.frequency, personal, penalized)
             }
         }
 
@@ -137,12 +184,12 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         for (len in (word.length - maxLengthDelta)..(word.length + maxLengthDelta)) {
             for (e in wordsByLength[len].orEmpty()) {
                 if (e.word == word) continue
-                if (!allowPossiblyOffensive && e.isPossiblyOffensive) continue
                 if (activeOverlay != null && activeOverlay.isBlocked(e.word)) continue
                 val d = rawCost(word, e.word, maxCost)
                 if (d == WeightedEditDistance.EXCEEDED) continue
+                val penalized = penalizedOrNull(classified(e)) ?: continue
                 val personal = activeOverlay?.isPersonalWord(e.word) == true
-                recordHit(e.word, d, e.frequency, personal, e.isExtendedVocabulary)
+                recordHit(e.word, d, e.frequency, personal, penalized)
             }
         }
 
@@ -151,13 +198,14 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         for (nasalVariant in homorganicNasalVariants(word)) {
             if (activeOverlay?.isBlocked(nasalVariant) == true) continue
             val exactEntry = lexicon.entry(nasalVariant)
-            if (exactEntry != null && (allowPossiblyOffensive || !exactEntry.isPossiblyOffensive)) {
+            val exactPenalized = exactEntry?.let { penalizedOrNull(it) }
+            if (exactEntry != null && exactPenalized != null) {
                 recordHit(
                     nasalVariant,
                     CONJUNCT_CONFUSION_COST,
                     exactEntry.frequency,
                     activeOverlay?.isPersonalWord(nasalVariant) == true,
-                    exactEntry.isExtendedVocabulary,
+                    exactPenalized,
                 )
             }
             val exactPersonal = activeOverlay?.personalWord(nasalVariant)
@@ -171,13 +219,14 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         for (variant in conjunctVariants(word)) {
             if (variant != word && activeOverlay?.isBlocked(variant) != true) {
                 val exactEntry = lexicon.entry(variant)
-                if (exactEntry != null && (allowPossiblyOffensive || !exactEntry.isPossiblyOffensive)) {
+                val exactPenalized = exactEntry?.let { penalizedOrNull(it) }
+                if (exactEntry != null && exactPenalized != null) {
                     recordHit(
                         variant,
                         CONJUNCT_CONFUSION_COST,
                         exactEntry.frequency,
                         activeOverlay?.isPersonalWord(variant) == true,
-                        exactEntry.isExtendedVocabulary,
+                        exactPenalized,
                     )
                 }
                 val exactPersonal = activeOverlay?.personalWord(variant)
@@ -189,24 +238,24 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
                 if (hasBinary) {
                     for (e in lexicon.devaSkeletonCandidates(variant, BINARY_VARIANT_SKELETON_POOL)) {
                         if (e.word == word || e.word == variant) continue
-                        if (!allowPossiblyOffensive && e.isPossiblyOffensive) continue
+                        val penalized = penalizedOrNull(e) ?: continue
                         if (activeOverlay != null && activeOverlay.isBlocked(e.word)) continue
                         val d = rawCost(variant, e.word, variantBudget)
                         if (d == WeightedEditDistance.EXCEEDED) continue
                         val personal = activeOverlay?.isPersonalWord(e.word) == true
-                        recordHit(e.word, CONJUNCT_CONFUSION_COST + d, e.frequency, personal, e.isExtendedVocabulary)
+                        recordHit(e.word, CONJUNCT_CONFUSION_COST + d, e.frequency, personal, penalized)
                     }
                 }
                 val vDelta = (variantBudget / VIRAMA_EDIT_COST).toInt().coerceAtMost(1)
                 for (len in (variant.length - vDelta)..(variant.length + vDelta)) {
                     for (e in wordsByLength[len].orEmpty()) {
                         if (e.word == word || e.word == variant) continue
-                        if (!allowPossiblyOffensive && e.isPossiblyOffensive) continue
                         if (activeOverlay != null && activeOverlay.isBlocked(e.word)) continue
                         val d = rawCost(variant, e.word, variantBudget)
                         if (d == WeightedEditDistance.EXCEEDED) continue
+                        val penalized = penalizedOrNull(classified(e)) ?: continue
                         val personal = activeOverlay?.isPersonalWord(e.word) == true
-                        recordHit(e.word, CONJUNCT_CONFUSION_COST + d, e.frequency, personal, e.isExtendedVocabulary)
+                        recordHit(e.word, CONJUNCT_CONFUSION_COST + d, e.frequency, personal, penalized)
                     }
                 }
             }
@@ -220,17 +269,21 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         }
         if (hits.isEmpty()) return emptyList()
 
+        val penalizedMargin = lexicon.eligibility.correctionMargin
         fun score(h: Hit): Double {
             var s = -2.0 * h.cost + frequencyNorm(h.freq)
             if (h.personal) s += PERSONAL_BOOST
-            if (h.extended) s -= EXTENDED_VOCAB_PENALTY
+            if (h.penalized) s -= penalizedMargin
             if (activeOverlay != null) s += activeOverlay.wordUsageBoost(h.word) * USAGE_TIEBREAK_WEIGHT
             return s
         }
-        val ranked = hits.values.sortedWith(compareByDescending<Hit> { score(it) }.thenBy { it.word })
+        val ranked = hits.values.sortedWith(
+            compareByDescending<Hit> { it.alias }.thenByDescending { score(it) }.thenBy { it.word },
+        )
         val bestScore = score(ranked[0])
         val secondScore = ranked.getOrNull(1)?.let { score(it) }
         return ranked.take(maxCandidates).mapIndexed { i, h ->
+            if (h.alias) return@mapIndexed Correction(h.word, h.cost, ALIAS_CONFIDENCE, h.freq, h.personal)
             var conf = exp(-0.3 * h.cost) * (0.85 + 0.15 * frequencyNorm(h.freq))
             if (h.personal) conf = minOf(1.0, conf + 0.05)
             // Ambiguity: a close runner-up lowers the confidence of the leader (and vice versa).
@@ -271,27 +324,36 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             return head.take(maxCandidates)
         }
 
+        val policy = lexicon.eligibility
         val exactEntry = lexicon.entry(word)
-        val isUnrankedExtendedOnly = exactEntry != null &&
-            exactEntry.isExtendedVocabulary &&
-            exactEntry.frequency <= UNRANKED_EXTENDED_SUGGEST_MAX_FREQ &&
-            activeOverlay?.isPersonalWord(word) != true
+        // The typed word is judged as typed: the offensive rule limits suggestions, not input.
+        val typedEligibility = exactEntry?.let {
+            lexicon.eligibilityOf(it, LexiconFeature.AUTOCORRECTION, allowOffensive = true, overlay = activeOverlay)
+        }
+        // A recognized word that is not an ordinary candidate itself (rare, regional, unverified,
+        // a bound marker) and has almost no weight: it is kept, and never replaced automatically,
+        // but a much more common neighbour may be shown next to it.
+        val isWeakTypedWord = exactEntry != null && typedEligibility != null &&
+            typedEligibility.recognized &&
+            typedEligibility.use < CandidateUse.NORMAL &&
+            exactEntry.frequency <= policy.weakTypedWordMaxFrequency
         val valid = isValidWord(word, activeOverlay)
-        val rawCorrections = if (valid && !isUnrankedExtendedOnly) {
+        val rawCorrections = if (valid && !isWeakTypedWord) {
             emptyList()
         } else {
             corrections(word, CORRECTION_POOL, allowPossiblyOffensive, activeOverlay)
         }
-        val corrections = if (isUnrankedExtendedOnly) {
-            // Unranked rare/archaic headword: never auto-commit (0% FAR), but still surface
-            // a strongly higher-frequency standard core neighbor (e.g. निर्नय -> निर्णय) as a suggestion.
-            val minCoreFreq = maxOf(UNRANKED_EXTENDED_MIN_CORE_FREQ, exactEntry.frequency * 10)
+        val corrections = if (isWeakTypedWord) {
+            // Never auto-commit (0% FAR), but still surface a strongly higher-frequency ordinary
+            // neighbour (e.g. निर्नय -> निर्णय) as a suggestion.
+            val minNeighbourFreq = maxOf(policy.weakTypedWordMinNeighbourFrequency, exactEntry.frequency * 10)
             rawCorrections.filter { c ->
                 val ce = lexicon.entry(c.word)
-                c.cost <= UNRANKED_EXTENDED_MAX_EDIT_COST &&
+                c.cost <= policy.weakTypedWordMaxEditCost &&
                     ce != null &&
-                    !ce.isExtendedVocabulary &&
-                    ce.frequency >= minCoreFreq
+                    lexicon.eligibilityOf(ce, LexiconFeature.AUTOCORRECTION, allowPossiblyOffensive).use ==
+                    CandidateUse.NORMAL &&
+                    ce.frequency >= minNeighbourFreq
             }
         } else {
             rawCorrections
@@ -329,14 +391,20 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             offer(c.word, s)
         }
         for (e in lexicon.wordsWithPrefix(word, PREFIX_POOL + 8)) {
-            if (!allowPossiblyOffensive && e.isPossiblyOffensive) continue
+            val use = lexicon.eligibilityOf(
+                e,
+                LexiconFeature.WORD_COMPLETION,
+                allowPossiblyOffensive,
+                activeOverlay,
+            ).use
+            if (use < CandidateUse.PENALIZED) continue
             if (activeOverlay != null && activeOverlay.isBlocked(e.word)) continue
             val personal = activeOverlay?.isPersonalWord(e.word) == true
             val usageBoost = activeOverlay?.wordUsageBoost(e.word)?.times(USAGE_TIEBREAK_WEIGHT) ?: 0.0
-            val extPenalty = if (e.isExtendedVocabulary) EXTENDED_VOCAB_PENALTY else 0.0
+            val margin = if (use == CandidateUse.PENALIZED) policy.correctionMargin else 0.0
             offer(
                 e.word,
-                1.0 + 1.5 * frequencyNorm(e.frequency) + contextBoost(e.word) + usageBoost - extPenalty +
+                1.0 + 1.5 * frequencyNorm(e.frequency) + contextBoost(e.word) + usageBoost - margin +
                     if (personal) PERSONAL_BOOST else 0.0,
             )
         }
@@ -386,6 +454,13 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         return head.take(maxCandidates)
     }
 
+    /**
+     * A starter-list entry as the whole lexicon knows it: the dictionary asset may classify a word
+     * that the starter list also holds, and that classification decides its eligibility.
+     */
+    private fun classified(entry: NepaliCoreLexicon.Entry): NepaliCoreLexicon.Entry =
+        if (lexicon.binaryIndex == null) entry else lexicon.entry(entry.word) ?: entry
+
     private fun rawCost(a: String, b: String, maxCost: Double): Double = WeightedEditDistance.distance(
         a, b, maxCost,
         substitution = { x, y -> substitutionCost(x, y) },
@@ -410,16 +485,15 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         const val MIN_AUTOCORRECT_CODE_UNITS: Int = 4
 
         private const val PERSONAL_BOOST = 0.6
-        private const val EXTENDED_VOCAB_PENALTY = 0.35
+
+        /** Confidence of a correction that the alias table confirms. */
+        private const val ALIAS_CONFIDENCE = 0.97
         private const val USAGE_TIEBREAK_WEIGHT = 0.35
         private const val AMBIGUITY_MARGIN = 0.25
         private const val CORRECTION_POOL = 8
         private const val PREFIX_POOL = 6
         private const val BINARY_SKELETON_POOL = 96
         private const val BINARY_VARIANT_SKELETON_POOL = 48
-        private const val UNRANKED_EXTENDED_SUGGEST_MAX_FREQ = 50
-        private const val UNRANKED_EXTENDED_MIN_CORE_FREQ = 350
-        private const val UNRANKED_EXTENDED_MAX_EDIT_COST = 0.60
 
         private val CONFUSION_GROUPS: List<String> = listOf(
             "\u092C\u0935", // ब व

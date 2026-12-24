@@ -341,7 +341,9 @@ class HybridTransliterationCoordinator(
         val matches = lexicon.lookupRomanized(normalizedQuery)
         var bestExactCoreFreq = 0
         for (m in matches) {
-            if (!m.inCoreLexicon || m.entry.isExtendedVocabulary) continue
+            if (!m.inCoreLexicon) continue
+            val use = lexicon.eligibilityOf(m.entry, LexiconFeature.TRANSLITERATION, allowOffensive = true).use
+            if (use != CandidateUse.NORMAL) continue
             if (m.explicitAlias || m.autoExact) {
                 if (m.entry.frequency > bestExactCoreFreq) {
                     bestExactCoreFreq = m.entry.frequency
@@ -377,13 +379,11 @@ class HybridTransliterationCoordinator(
         // Preserve Stage 1 Devanagari candidates with modest baseline scores.
         for ((idx, c) in stage1Candidates.withIndex()) {
             if (c.isVerbatim) continue
-            val inLex = lexicon.entry(c.text)
-            val base = if (inLex != null && !inLex.isExtendedVocabulary) {
-                2.2 + c.confidence - 0.12 * idx
-            } else {
-                1.2 + c.confidence - 0.12 * idx
-            }
-            offer(c.text, base)
+            // A first-stage candidate that is not an ordinary lexicon candidate starts one margin lower.
+            val ordinary = lexicon.eligibilityOf(c.text, LexiconFeature.TRANSLITERATION, allowOffensive = true, overlay)
+                ?.use == CandidateUse.NORMAL
+            val start = STAGE1_BASE + if (ordinary) lexicon.eligibility.neuralFusionMargin else 0.0
+            offer(c.text, start + c.confidence - 0.12 * idx)
         }
 
         // Merge neural candidates (normalized & filtered through Akshar's lexicon + privacy policies).
@@ -398,12 +398,18 @@ class HybridTransliterationCoordinator(
                 normalized
             }
             if (overlay != null && overlay.isBlocked(word)) continue
-            if (!allowPossiblyOffensive && lexicon.isPossiblyOffensive(word)) continue
 
+            // A neural guess is never an exact reading of the typed letters, so an entry that may
+            // only be produced on an exact match (offensive by default, unverified) or never
+            // (fragment, misspelling) is dropped. A word the lexicon does not list stays.
             val entry = lexicon.entry(word)
+            val use = entry?.let {
+                lexicon.eligibilityOf(it, LexiconFeature.TRANSLITERATION, allowPossiblyOffensive, overlay).use
+            }
+            if (use != null && use < CandidateUse.PENALIZED) continue
             val lexBonus = when {
                 entry == null -> 0.0
-                entry.isExtendedVocabulary -> 0.35 + 0.30 * frequencyNorm(entry.frequency)
+                use == CandidateUse.PENALIZED -> 0.35 + 0.30 * frequencyNorm(entry.frequency)
                 else -> 0.80 + 0.60 * frequencyNorm(entry.frequency)
             }
             val probBonus = exp(logProb.coerceIn(-6.0, 0.0)) * 2.4
@@ -483,6 +489,11 @@ class HybridTransliterationCoordinator(
         val value = cache.remove(key) ?: return null
         cache[key] = value
         return value
+    }
+
+    private companion object {
+        /** Start score of a first-stage candidate before the neural fusion margin is added. */
+        const val STAGE1_BASE = 1.2
     }
 
     private fun cachePut(key: String, value: List<TransliterationCandidate>) {

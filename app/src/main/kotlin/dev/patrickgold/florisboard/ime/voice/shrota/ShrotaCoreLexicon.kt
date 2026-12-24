@@ -17,30 +17,63 @@
 
 package dev.patrickgold.florisboard.ime.voice.shrota
 
+import org.akshar.linguistics.CandidateUse
+import org.akshar.linguistics.LexiconFeature
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliMorphologyEngine
+import org.akshar.linguistics.UserLexiconOverlay
 
 /**
  * Backs the voice decoder's [ShrotaLexicon] with Akshar's own Nepali dictionary: a word counts as
  * known when the dictionary lists it or when the morphology engine recognizes it as a listed stem
  * plus a regular ending (postpositions, plural, verb endings).
  *
- * Words the dictionary flags as possibly offensive are reported as unknown. Dictation still
- * writes them when they are clearly spoken; the decoder just never prefers one over a similar
- * sounding word.
+ * What the decoder may favour is not decided here. Every listed word is put to the lexicon's
+ * eligibility policy for [LexiconFeature.VOICE_RECOGNITION] and [bonusShare] reports the answer:
+ * the full known-word bonus for an ordinary word, a reduced one for a penalized word (rare,
+ * regional, unverified), none for a word the decoder must not prefer (a fragment, a confirmed
+ * misspelling, and by default a possibly offensive word).
+ *
+ * No answer is a ban. Dictation still writes any word that is clearly spoken, listed or not; the
+ * decoder just never prefers an unfavoured word over a similar sounding one.
  *
  * [lexicon] is read on every call so the adapter follows the keyboard's dictionary as it loads.
+ * [allowOffensive] is the user's setting for offensive suggestions, and [overlay] the words the
+ * user has taught the keyboard, which count as ordinary known words whatever their tier.
+ * [lexicon] is the last parameter so that `ShrotaCoreLexicon { dictionary }` keeps working.
  */
-class ShrotaCoreLexicon(private val lexicon: () -> NepaliCoreLexicon) : ShrotaLexicon {
+class ShrotaCoreLexicon(
+    private val allowOffensive: () -> Boolean = { false },
+    private val overlay: () -> UserLexiconOverlay? = { null },
+    private val lexicon: () -> NepaliCoreLexicon,
+) : ShrotaLexicon {
     private companion object {
         const val MIN_INFLECTED_LENGTH = 3
     }
 
-    override fun contains(word: String): Boolean {
+    /** True when the decoder may give [word] any known-word bonus. */
+    override fun contains(word: String): Boolean = bonusShare(word) > 0f
+
+    /**
+     * Share of the known-word bonus the decoder should give [word]: `1` for an ordinary known
+     * word, between `0` and `1` for a penalized one, `0` for a word that gets no bonus. `0` never
+     * forbids the word.
+     */
+    fun bonusShare(word: String): Float {
+        if (word.isEmpty()) return 0f
         val current = lexicon()
-        val entry = current.entry(word)
-        if (entry != null) return !entry.isPossiblyOffensive
-        return word.length >= MIN_INFLECTED_LENGTH &&
+        val personal = overlay()
+        val eligibility = current.eligibilityOf(word, LexiconFeature.VOICE_RECOGNITION, allowOffensive(), personal)
+        if (eligibility != null) {
+            return when (eligibility.use) {
+                CandidateUse.NORMAL -> 1f
+                CandidateUse.PENALIZED -> current.eligibility.voicePenalizedBonus.toFloat()
+                CandidateUse.EXACT_ONLY, CandidateUse.NEVER -> 0f
+            }
+        }
+        if (personal?.isPersonalWord(word) == true) return 1f
+        val inflected = word.length >= MIN_INFLECTED_LENGTH &&
             NepaliMorphologyEngine.isValidInflectedDevanagari(word, current)
+        return if (inflected) 1f else 0f
     }
 }

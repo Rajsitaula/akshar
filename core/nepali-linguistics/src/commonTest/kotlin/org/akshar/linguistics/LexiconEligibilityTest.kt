@@ -151,4 +151,149 @@ class LexiconEligibilityTest {
             assertFalse(e.recognized && e.correctable, "$tier in $feature")
         }
     }
+
+    @Test
+    fun completingAStartedWordKeepsRareWordsReachableButNeverInventsUnverifiedOnes() {
+        fun use(tier: LexiconTier) = LexiconEligibilityPolicy.ofTier(LexiconFeature.WORD_COMPLETION, tier).use
+        assertEquals(CandidateUse.PENALIZED, use(LexiconTier.RARE))
+        assertEquals(CandidateUse.PENALIZED, use(LexiconTier.REGIONAL))
+        assertEquals(CandidateUse.PENALIZED, use(LexiconTier.BOUND_MARKER))
+        assertEquals(CandidateUse.NEVER, use(LexiconTier.UNVERIFIED))
+        assertEquals(CandidateUse.NEVER, use(LexiconTier.FRAGMENT))
+        assertEquals(CandidateUse.NEVER, use(LexiconTier.MISSPELLING))
+        val offensive = flagsOf(LexiconTier.COMMON, DictionaryRow.FLAG_POSSIBLY_OFFENSIVE)
+        assertEquals(
+            CandidateUse.NEVER,
+            LexiconEligibilityPolicy.of(LexiconFeature.WORD_COMPLETION, offensive).use,
+        )
+        // A bound marker may be glided, after ordinary words, but is never a prediction.
+        assertEquals(
+            CandidateUse.PENALIZED,
+            LexiconEligibilityPolicy.ofTier(LexiconFeature.GLIDE_TYPING, LexiconTier.BOUND_MARKER).use,
+        )
+    }
+
+    @Test
+    fun aPersonalWordOutranksItsTierButNotTheOffensiveRule() {
+        for (tier in LexiconTier.entries) for (feature in LexiconFeature.entries) {
+            val e = LexiconEligibilityPolicy.ofPersonal(feature, flagsOf(tier))
+            assertTrue(e.recognized, "$tier in $feature")
+            assertEquals(CandidateUse.NORMAL, e.use, "$tier in $feature")
+            assertFalse(e.correctable, "$tier in $feature")
+        }
+        val offensive = flagsOf(LexiconTier.RARE, DictionaryRow.FLAG_POSSIBLY_OFFENSIVE)
+        assertEquals(
+            CandidateUse.NEVER,
+            LexiconEligibilityPolicy.ofPersonal(LexiconFeature.NEXT_WORD_PREDICTION, offensive).use,
+        )
+        assertEquals(
+            CandidateUse.NORMAL,
+            LexiconEligibilityPolicy.ofPersonal(
+                LexiconFeature.NEXT_WORD_PREDICTION,
+                offensive,
+                allowOffensive = true,
+            ).use,
+        )
+    }
+
+    @Test
+    fun withTiersOffOnlyTheExtendedAndOffensiveBitsAreRead() {
+        val extended = DictionaryRow.FLAG_EXTENDED_VOCABULARY
+        for (tier in LexiconTier.entries) for (feature in LexiconFeature.entries) {
+            val plain = LexiconEligibilityPolicy.withoutTiers(feature, flagsOf(tier))
+            assertTrue(plain.recognized, "$tier in $feature")
+            assertEquals(CandidateUse.NORMAL, plain.use, "$tier in $feature")
+            val ext = LexiconEligibilityPolicy.withoutTiers(feature, flagsOf(tier, extended))
+            assertTrue(ext.recognized, "$tier in $feature")
+            val untouched = feature == LexiconFeature.NEXT_WORD_PREDICTION ||
+                feature == LexiconFeature.DICTIONARY_LOOKUP
+            val expected = if (untouched) CandidateUse.NORMAL else CandidateUse.PENALIZED
+            assertEquals(expected, ext.use, "$tier in $feature")
+        }
+        val offensive = flagsOf(LexiconTier.COMMON, DictionaryRow.FLAG_POSSIBLY_OFFENSIVE)
+        assertEquals(
+            CandidateUse.NEVER,
+            LexiconEligibilityPolicy.withoutTiers(LexiconFeature.AUTOCORRECTION, offensive).use,
+        )
+    }
+
+    @Test
+    fun theConfigurationSwitchChoosesBetweenTheTwoReadings() {
+        val on = LexiconEligibilityConfig.DEFAULT
+        val off = LexiconEligibilityConfig.TIERS_OFF
+        assertTrue(on.tierEligibility)
+        assertFalse(off.tierEligibility)
+        // Everything but the switch is the same, so an ablation changes one thing.
+        assertEquals(on, off.copy(tierEligibility = true))
+        for (flags in 0..0xFF) for (feature in LexiconFeature.entries) {
+            val label = "$flags in $feature"
+            assertEquals(LexiconEligibilityPolicy.of(feature, flags), on.of(feature, flags), label)
+            assertEquals(LexiconEligibilityPolicy.withoutTiers(feature, flags), off.of(feature, flags), label)
+            assertEquals(LexiconEligibilityPolicy.rankClass(flags), on.rankClass(flags), "$flags")
+        }
+        val unverified = flagsOf(LexiconTier.UNVERIFIED)
+        assertEquals(LexiconTier.UNVERIFIED, on.tierOf(unverified))
+        assertEquals(LexiconTier.COMMON, off.tierOf(unverified))
+        assertEquals(0, off.rankClass(unverified))
+        assertEquals(1, off.rankClass(flagsOf(LexiconTier.COMMON, DictionaryRow.FLAG_EXTENDED_VOCABULARY)))
+    }
+
+    @Test
+    fun aFileWithoutTierCodesReadsTheSameWithTheSwitchOnOrOffExceptForPrediction() {
+        // Today's shipped lexicon has no tier codes. Wherever a word is produced, the two readings
+        // must agree on it, so turning tiers on changes nothing until the data carries tiers.
+        val on = LexiconEligibilityConfig.DEFAULT
+        val off = LexiconEligibilityConfig.TIERS_OFF
+        for (low in 0..0x0F) {
+            for (feature in LexiconFeature.entries) {
+                if (feature == LexiconFeature.NEXT_WORD_PREDICTION) continue
+                assertEquals(off.of(feature, low), on.of(feature, low), "flags $low in $feature")
+                assertEquals(off.of(feature, low, true), on.of(feature, low, true), "flags $low in $feature")
+            }
+            assertEquals(off.rankClass(low), on.rankClass(low), "flags $low")
+        }
+    }
+
+    @Test
+    fun poolOrderPutsOrdinaryCandidatesFirstAndUnproducibleEntriesLast() {
+        fun rank(tier: LexiconTier) = LexiconEligibilityPolicy.rankClass(flagsOf(tier))
+        val first = listOf(
+            LexiconTier.COMMON,
+            LexiconTier.INFLECTED,
+            LexiconTier.PROPER_NOUN,
+            LexiconTier.BOUND_MARKER,
+        )
+        for (tier in first) assertEquals(0, rank(tier), "$tier")
+        assertEquals(1, rank(LexiconTier.RARE))
+        assertEquals(1, rank(LexiconTier.REGIONAL))
+        assertTrue(rank(LexiconTier.UNVERIFIED) > rank(LexiconTier.RARE))
+        assertTrue(rank(LexiconTier.MISSPELLING) > rank(LexiconTier.UNVERIFIED))
+        assertEquals(rank(LexiconTier.FRAGMENT), rank(LexiconTier.MISSPELLING))
+    }
+
+    @Test
+    fun tierCodesOfTwoSourcesAreMergedAsNumbersNeverAsBits() {
+        val rare = flagsOf(LexiconTier.RARE)
+        val regional = flagsOf(LexiconTier.REGIONAL)
+        // OR-ing the two codes (2 and 4) would give 6, a bound marker.
+        fun merged(primary: Int, secondary: Int): LexiconTier =
+            LexiconTier.ofFlags(LexiconTier.mergeFlags(primary, secondary, extended = false))
+        assertEquals(LexiconTier.RARE, merged(rare, regional))
+        assertEquals(LexiconTier.REGIONAL, merged(regional, rare))
+        // A source without a code yields to the one that has one, whichever comes first.
+        assertEquals(LexiconTier.RARE, merged(0, rare))
+        assertEquals(LexiconTier.RARE, merged(rare, 0))
+        assertEquals(0, LexiconTier.mergedTierBits(0, 0))
+        // The low bits are OR-ed, except the extended bit, which the caller decides.
+        val mixed = LexiconTier.mergeFlags(
+            rare or DictionaryRow.FLAG_POSSIBLY_OFFENSIVE or DictionaryRow.FLAG_EXTENDED_VOCABULARY,
+            DictionaryRow.FLAG_COMPOUND,
+            extended = false,
+        )
+        assertEquals(rare or DictionaryRow.FLAG_POSSIBLY_OFFENSIVE or DictionaryRow.FLAG_COMPOUND, mixed)
+        val kept = LexiconTier.mergeFlags(0, 0, extended = true)
+        assertEquals(DictionaryRow.FLAG_EXTENDED_VOCABULARY, kept)
+        val compoundRare = flagsOf(LexiconTier.RARE, DictionaryRow.FLAG_COMPOUND)
+        assertEquals(DictionaryRow.FLAG_COMPOUND, LexiconTier.withoutTierCode(compoundRare))
+    }
 }
