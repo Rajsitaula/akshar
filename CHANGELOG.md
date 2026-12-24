@@ -145,6 +145,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The decoder can weigh hypotheses with a word n-gram model by shallow fusion (`ShrotaDecoderConfig.LANGUAGE_MODEL`) and boost a user word list. With the separately licensed `open-sa` pack model, dev goes from 32.96% to 31.31% (Raspberry Pi 5, desktop JVM) and words outside the lexicon are right more often. The small model of the default build is not used (it harms such words), so the default build decodes as before. Not wired into the Android session yet; nothing measured on a phone.
 - New decoder lab in the voice benchmark (`benchmarks/shrota/run.sh lab`): stores the acoustic output once and replays decoder experiments in seconds. Report with the oracle table, every variant tried and its cost: `benchmarks/reports/shrota-decoder-lm.md`.
 
+### Nepali Number Engine (Shared, Offline)
+- **One engine for numbers (`NepaliNumberEngine`, `core/nepali-linguistics/.../numbers/`):** reads and writes Nepali numbers in words and in digits: cardinals of any size with the scales सय, हजार, लाख, करोड, अर्ब and खर्ब, decimals, fractions (आधा, डेढ, अढाई, साढे, सवा, पौने, तिहाइ, चौथाइ), ordinals, percentages, currency, Bikram Sambat and Gregorian dates, clock times, phone numbers and measurements including तोला, रोपनी, आना, बिघा, कट्ठा, धुर, पाथी and माना. Devanagari or international digits, Nepali digit grouping, never mixed inside one number.
+- **Conservative by rule:** number words become digits only where a named rule is sure (a compound number, an amount, a percentage, a measurement, an hour, a date, a decimal, a phone number). A single number word in running text, indefinite `एक`, idioms (`एक आपसमा`, `सात समुद्र पारि`), approximate pairs (`दुई चार`), `सयौँ`, ordinals in prose, place names and the verb `छ` stay as they were. Every decision reports its rule; text without a number is returned untouched and normalising twice changes nothing.
+- **Spelling variants read as one number:** `पच्चीस` and `पच्चिस`, `असी` and `अस्सी`, `पाँच` and `पांच`; the canonical spelling is written.
+- **Private and offline:** no file, no network, no state; nothing that passes through the engine is logged, stored or learned.
+- **Tests:** 61 common tests (`NepaliNumberWordsTest`, `NepaliDigitsTest`, `NumberCategoriesTest`, `NumberNormalizerTest`, `NumberEngineApiTest`): a hand-written table of 0 to 99, a round trip of every value from 0 to 20,000 and of 37,500 values up to `Long.MAX_VALUE`, each category, each rule with a counter-example, idempotence. Compiled and run with kotlinc 2.3.20 on a desktop JVM; not yet compiled for Android or run on a device. Reference: `docs/linguistics/NUMBERS.md`.
+
 ---
 
 ## [0.8.0-alpha.1] - 2026-12-22

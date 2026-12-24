@@ -11,6 +11,7 @@ the statistical language model, phonetic similarity, and how typing and voice fe
 | `VOCABULARY_PIPELINE.md` | The reproducible import, validation, cleaning and classification pipeline. |
 | `VOCABULARY_CONSOLIDATION.md` | How all collected word lists become one research vocabulary with five separate properties per word, and how the validated, production and review lists are cut from it. |
 | `MORPHOLOGY.md` | Analysis and generation of inflected Nepali word forms. |
+| `NUMBERS.md` | The shared number engine: words and digits, typed categories, when dictated or typed number words become digits. |
 | `LANGUAGE_MODEL.md` | The n-gram language model: training, file format, sizes, measurements. |
 | `PHONETIC_SIMILARITY.md` | Sound confusions and the similarity measure built on them. |
 | `LEXICON_TIERS.md` | Entry tiers and what each keyboard feature may do with them. |
