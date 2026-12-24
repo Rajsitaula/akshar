@@ -27,6 +27,9 @@ import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaSegment
 import dev.patrickgold.florisboard.ime.voice.text.NepaliSpeechPostProcessor
 import dev.patrickgold.florisboard.ime.voice.text.VoiceCommitComposer
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.numbers.DigitSystem
+import org.akshar.linguistics.numbers.NumberOptions
+import org.akshar.linguistics.numbers.NumberStyle
 
 /**
  * Runs the segments of one clip through the classes the keyboard uses, in the way the keyboard
@@ -40,6 +43,9 @@ import org.akshar.linguistics.NepaliCoreLexicon
  *
  * `--text-options off=<rule>+<rule>` turns rule families off for measurements. The names are the
  * fields of [NepaliSpeechPostProcessor.Rules]. Without it the shipped rules run.
+ * `--text-options numbers=smart` or `numbers=digits` runs the number engine as the keyboard does for
+ * the settings "Digits where clearly a number" and "Always digits" (Devanagari digits); without it
+ * numbers stay as spoken, which is the keyboard's default.
  */
 class ShrotaBenchAksharTextStage : ShrotaBenchTextStage {
     private var processor: NepaliSpeechPostProcessor? = null
@@ -50,7 +56,7 @@ class ShrotaBenchAksharTextStage : ShrotaBenchTextStage {
         val off = (options["off"] ?: "").split("+").filter { it.isNotEmpty() }.toSet()
         val known = setOf(
             "sequenceRepair", "eyelashRa", "pluralSuffix", "joining", "correction", "boundaryMove", "agreement",
-            "firstPersonOwnClause",
+            "firstPersonOwnClause", "protectNumbers",
         )
         require(known.containsAll(off)) { "unknown rule family in off=: ${off - known}; known: $known" }
         val rules = NepaliSpeechPostProcessor.Rules(
@@ -62,10 +68,18 @@ class ShrotaBenchAksharTextStage : ShrotaBenchTextStage {
             boundaryMove = "boundaryMove" !in off,
             agreement = "agreement" !in off,
             firstPersonOwnClause = "firstPersonOwnClause" !in off,
+            protectNumbers = "protectNumbers" !in off,
         )
-        processor = NepaliSpeechPostProcessor(lexicon, overlay = null, rules = rules)
+        val numbers = when (val style = options["numbers"] ?: "words") {
+            "words" -> null
+            "smart" -> NumberOptions(style = NumberStyle.DIGITS_WHERE_NUMERIC, digits = DigitSystem.DEVANAGARI)
+            "digits" -> NumberOptions(style = NumberStyle.ALWAYS_DIGITS, digits = DigitSystem.DEVANAGARI)
+            else -> error("unknown numbers=$style; known: words, smart, digits")
+        }
+        processor = NepaliSpeechPostProcessor(lexicon, overlay = null, rules = rules, numbers = numbers)
         description = "VoiceDictationWriter + VoiceCommitComposer + NepaliSpeechPostProcessor, " +
-            if (off.isEmpty()) "shipped rules" else "rule families off: ${off.sorted().joinToString("+")}"
+            (if (off.isEmpty()) "shipped rules" else "rule families off: ${off.sorted().joinToString("+")}") +
+            ", numbers: " + (options["numbers"] ?: "words")
     }
 
     override fun describe(): String = description

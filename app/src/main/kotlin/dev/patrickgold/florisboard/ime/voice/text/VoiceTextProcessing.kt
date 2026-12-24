@@ -18,6 +18,7 @@ package dev.patrickgold.florisboard.ime.voice.text
 
 import dev.patrickgold.florisboard.ime.nlp.nepali.AksharLinguisticsStore
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.numbers.NumberOptions
 
 /**
  * Connects the voice text stage to the lexicon the keyboard already holds.
@@ -37,19 +38,27 @@ object VoiceTextProcessing {
     private var cachedLexicon: NepaliCoreLexicon? = null
 
     @Volatile
+    private var cachedNumbers: NumberOptions? = null
+
+    @Volatile
     private var cachedProcessor: NepaliSpeechPostProcessor? = null
 
-    /** The processor bound to the keyboard's current Nepali lexicon and user overlay. */
-    fun processor(): NepaliSpeechPostProcessor {
+    /**
+     * The processor bound to the keyboard's current Nepali lexicon and user overlay. [numbers] is how
+     * dictated numbers are written ([VoiceNumberStyle.options]); `null` leaves them as spoken.
+     */
+    fun processor(numbers: NumberOptions? = null): NepaliSpeechPostProcessor {
         val lexicon = AksharLinguisticsStore.nepaliLexicon
         val current = cachedProcessor
-        if (current != null && cachedLexicon === lexicon) return current
-        val created = NepaliSpeechPostProcessor(lexicon, AksharLinguisticsStore.userOverlay)
+        if (current != null && cachedLexicon === lexicon && cachedNumbers == numbers) return current
+        val created = NepaliSpeechPostProcessor(lexicon, AksharLinguisticsStore.userOverlay, numbers = numbers)
         cachedLexicon = lexicon
+        cachedNumbers = numbers
         cachedProcessor = created
         return created
     }
 
     /** A composer for one dictation session that starts with [textBeforeCursor] in front of the cursor. */
-    fun newComposer(textBeforeCursor: String): VoiceCommitComposer = VoiceCommitComposer(processor(), textBeforeCursor)
+    fun newComposer(textBeforeCursor: String, numbers: NumberOptions? = null): VoiceCommitComposer =
+        VoiceCommitComposer(processor(numbers), textBeforeCursor)
 }

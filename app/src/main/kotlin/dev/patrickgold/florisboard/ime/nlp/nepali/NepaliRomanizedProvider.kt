@@ -17,6 +17,7 @@
 package dev.patrickgold.florisboard.ime.nlp.nepali
 
 import android.content.Context
+import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.core.Subtype
 import dev.patrickgold.florisboard.ime.editor.EditorContent
@@ -36,6 +37,7 @@ import dev.patrickgold.florisboard.nlpManager
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.numbers.NepaliNumberEngine
 
 /**
  * Offline Romanized Nepali transliteration and suggestion provider powered by the
@@ -144,6 +146,7 @@ class NepaliRomanizedProvider(
     private val editorInstance by context.editorInstance()
     private val keyboardManager by context.keyboardManager()
     private val nlpManager by context.nlpManager()
+    private val prefs by FlorisPreferenceStore
     @Volatile
     private var lastContextWordForLearn: String? = null
     private val glideVocabLock = Any()
@@ -267,7 +270,7 @@ class NepaliRomanizedProvider(
             englishEngine = AksharLinguisticsStore.englishEngine,
             previousPreviousNepaliWord = prevPrevWord,
         )
-        return candidates.map { candidate ->
+        val row = candidates.map { candidate ->
             WordSuggestionCandidate(
                 text = candidate.text,
                 secondaryText = AksharCandidatePresentation.romanizedSecondaryText(
@@ -282,6 +285,22 @@ class NepaliRomanizedProvider(
                 rawTypedText = raw.takeIf { it.isNotBlank() && !candidate.isVerbatim },
             )
         }
+        // By setting: a number typed with the Latin number row is also offered in Devanagari digits. The
+        // typed digits stay first and are what Space commits; the offer is never auto-committed or learned.
+        val devanagari = if (prefs.suggestion.devanagariDigitCandidate.get()) {
+            NepaliNumberEngine.devanagariDigits(raw)
+        } else {
+            null
+        }
+        if (devanagari == null || row.isEmpty() || row.size >= limit) return row
+        return row + WordSuggestionCandidate(
+            text = devanagari,
+            secondaryText = null,
+            confidence = 0.0,
+            isEligibleForAutoCommit = false,
+            isEligibleForUserRemoval = false,
+            sourceProvider = this,
+        )
     }
 
     /**

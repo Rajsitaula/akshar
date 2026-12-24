@@ -56,7 +56,7 @@ import kotlin.math.min
 
 private const val USAGE = """usage: ShrotaBench --pack <dir> --rules <boundary-rules.json> --dataset <spec> [options]
 
-  --dataset upstream:<asr>/samples | fleurs:<root>:<dev|test>
+  --dataset upstream:<asr>/samples | fleurs:<root>:<dev|test> | numbers:<root>:<dev|test>
   --lexicon <akshar_ne_v1.akd>   enables the lexicon decoder (the app always has it)
   --threads N                    ONNX Runtime intra-op threads (app: 2)
   --limit N, --stride K          use every K-th clip, at most N clips

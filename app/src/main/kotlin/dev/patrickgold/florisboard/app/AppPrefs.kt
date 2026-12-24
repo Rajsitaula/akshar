@@ -57,6 +57,7 @@ import dev.patrickgold.florisboard.ime.theme.ThemeMode
 import dev.patrickgold.florisboard.ime.theme.extCoreTheme
 import dev.patrickgold.florisboard.ime.theme.migrateLegacyThemeId
 import dev.patrickgold.florisboard.ime.voice.VoiceProvider
+import dev.patrickgold.florisboard.ime.voice.text.VoiceNumberStyle
 import dev.patrickgold.florisboard.ime.window.ImeWindowConfig
 import dev.patrickgold.florisboard.lib.ext.ExtensionComponentName
 import dev.patrickgold.florisboard.lib.util.VersionName
@@ -714,6 +715,15 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             key = "suggestion__enabled",
             default = true,
         )
+
+        /**
+         * Romanized Nepali: a number typed with the Latin number row (`2081`) is also offered in
+         * Devanagari digits (`२०८१`). What was typed stays the first candidate and is what Space commits.
+         */
+        val devanagariDigitCandidate = boolean(
+            key = "suggestion__devanagari_digit_candidate",
+            default = false,
+        )
         val displayMode = enum(
             key = "suggestion__display_mode",
             default = CandidatesDisplayMode.DYNAMIC_SCROLLABLE,
@@ -756,6 +766,24 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         val setupMicrophoneState = enum(
             key = "voice__setup_microphone_state",
             default = MicrophonePermissionState.NOT_SET,
+        )
+
+        /**
+         * How dictated numbers are written. The default keeps numbers as they were spoken. Measured
+         * on a Raspberry Pi 5 with a desktop JVM (Android not measured): on bare spoken numbers the
+         * three styles gave the same share of right numbers on 507 dev recordings (47.93%), and on
+         * 305 read sentences the digit styles changed 3 and 36 clips without gaining accuracy, one
+         * of them to a wrong value (`benchmarks/reports/shrota-numbers.md`, section 6).
+         */
+        val numberStyle = enum(
+            key = "voice__number_style",
+            default = VoiceNumberStyle.WORDS,
+        )
+
+        /** Dictated digits are written `0` to `9` instead of `०` to `९`. */
+        val numberInternationalDigits = boolean(
+            key = "voice__number_international_digits",
+            default = false,
         )
     }
 

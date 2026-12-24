@@ -17,6 +17,7 @@
 package org.akshar.linguistics
 
 import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.numbers.NepaliNumberEngine
 
 /**
  * Conservative Devanagari word completion and next-word prediction for the traditional (Bakaman)
@@ -195,6 +196,15 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
             combined[w] = (combined[w] ?: 0) + ubw
         }
 
+        // After a number: the classifiers and units Nepali puts there (`जना`, `वटा`, `रुपैयाँ`), from the
+        // number engine's small table. They only fill the row: a word that is already a shipped or a
+        // learned continuation keeps its own weight, and the table's weight is low, so a learned
+        // continuation of ordinary strength stays in front.
+        val followers = NepaliNumberEngine.followers(previous, maxCandidates)
+        for (i in followers.indices) {
+            if (followers[i] !in combined) combined[followers[i]] = (NUMBER_FOLLOWER_WEIGHT - i).coerceAtLeast(1)
+        }
+
         // Grammatical auxiliary backoff for verified Nepali verb participles (`-िरहेको`, `-एको`, `-दै`)
         // when no lexical bigram/trigram/MWE continuations exist yet.
         if (combined.isEmpty()) {
@@ -236,6 +246,12 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
 
     private companion object {
         const val POOL_MARGIN = 32
+
+        /**
+         * The weight of the first number follower; each later one gets one less. Shipped bigram weights
+         * run from 1 to 100 with a median of 16, so an ordinary learned continuation outranks every follower.
+         */
+        const val NUMBER_FOLLOWER_WEIGHT = 12
         // Bounded personalization boosts for Devanagari completion (total cap +1.15).
         // Explicit (manually added) words keep the +1.0 they had before learning existed.
         const val EXPLICIT_PERSONAL_BOOST = 1.0

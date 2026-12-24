@@ -202,6 +202,10 @@ held-out split only the SHA-256 of that text is stored, `verify` compares hashes
 command refuses the store: a held-out split may be captured for the final measurement and nothing
 else. Frames are about 2 kB per frame: 166 MB for FLEURS dev.
 
+A store captured before the number weights were added holds the text of a decoder without them:
+verify it with `--config num=0,mix=0` (`num=` is `numberWordBonus`, `mix=` is `mixedDigitPenalty`;
+see `benchmarks/reports/shrota-numbers.md`).
+
 Other commands: `time` (decode time per second of audio and per segment), `live` (the whole live
 pipeline with the acoustic model and previews, for the real-time factor), `names` (the user word
 boost on words that neither the lexicon nor the language model knows), `models` (one row per named

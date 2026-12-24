@@ -18,6 +18,7 @@
 package dev.patrickgold.florisboard.ime.voice.shrota
 
 import org.akshar.linguistics.lm.NepaliLanguageModel
+import org.akshar.linguistics.numbers.NepaliNumberEngine
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
@@ -223,6 +224,19 @@ data class ShrotaDecoderConfig(
     /** Score added per character of a word from the user's own word list. */
     val userWordBonus: Float = 0f,
     /**
+     * Score added per character of a Nepali number word (`NepaliNumberEngine.isNumberWord`), on top of
+     * [knownWordBonus]. 0 is off. Chosen with [mixedDigitPenalty] on the `dev` takes of the spoken-number
+     * set: the largest gain there that does not raise the FLEURS `dev` word error rate, on the whole split
+     * or on either half (`benchmarks/reports/shrota-numbers.md`).
+     */
+    val numberWordBonus: Float = 0.4f,
+    /**
+     * Score removed for every place where a word joins a digit and a letter in a way Nepali writing does
+     * not use (`NepaliNumberEngine.digitLetterBreaks`): `ए१` and `पचा०` cost, `५औँ` and `२०८१मा` do not.
+     * 0 is off.
+     */
+    val mixedDigitPenalty: Float = 4f,
+    /**
      * The words of the previous segment are the language model's context when the pause between
      * the two was at most this long. A segment cut out of continuous speech always has context.
      * A negative value never carries context across a pause.
@@ -249,6 +263,8 @@ data class ShrotaDecoderConfig(
             wordInsertion = 0.5f,
             partialWord = ShrotaPartialWord.LOOK_AHEAD,
             userWordBonus = 0.2f,
+            // The two number settings were chosen without a language model and are not measured with one.
+            numberWordBonus = 0f, mixedDigitPenalty = 0f,
         )
 
         /**
@@ -376,7 +392,8 @@ class ShrotaLexiconDecoder(
     private val rescoring = model != null && config.rescoreLmWeight != null
     private val merging = config.mergeSameText
     private val scoring = lexicon != null || config.illFormedPenalty != 0f || fusion ||
-        (userWords != null && config.userWordBonus != 0f)
+        (userWords != null && config.userWordBonus != 0f) ||
+        config.numberWordBonus != 0f || config.mixedDigitPenalty != 0f
     private val beamCap = max(config.beamWidth, config.previewBeamWidth).coerceAtLeast(1)
     private val tokenCap = config.maxTokensPerFrame.coerceIn(1, vocab - 1)
 
@@ -835,6 +852,12 @@ class ShrotaLexiconDecoder(
         if (known) lexical += config.knownWordBonus * word.length * share
         if (config.userWordBonus != 0f && userWords != null && userWords.contains(word)) {
             lexical += config.userWordBonus * word.length
+        }
+        if (config.numberWordBonus != 0f && bad == 0 && NepaliNumberEngine.isNumberWord(word)) {
+            lexical += config.numberWordBonus * word.length
+        }
+        if (config.mixedDigitPenalty != 0f) {
+            lexical -= config.mixedDigitPenalty * NepaliNumberEngine.digitLetterBreaks(word)
         }
         var lmId = NepaliLanguageModel.UNKNOWN
         var stemId = NepaliLanguageModel.UNKNOWN

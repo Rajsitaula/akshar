@@ -94,15 +94,27 @@ class Dataset(val name: String, val split: String, val version: String, val clip
 object Datasets {
     /**
      * `upstream:<samples dir>` for the nine clips of the upstream repository, or
-     * `fleurs:<root>:<dev|test>` for a FLEURS `ne_np` split laid out as DATASETS.md describes.
+     * `fleurs:<root>:<dev|test>` for a FLEURS `ne_np` split laid out as DATASETS.md describes, or
+     * `numbers:<root>:<dev|test>` for a split of the spoken-number set in the same layout
+     * (benchmarks/numbers/README.md).
      */
     fun load(spec: String): Dataset {
         val parts = spec.split(":")
         return when (parts[0]) {
             "upstream" -> upstream(File(parts[1]))
             "fleurs" -> fleurs(File(parts[1]), parts[2])
+            "numbers" -> numbers(File(parts[1]), parts[2])
             else -> error("unknown dataset '$spec'")
         }
+    }
+
+    /** The same table layout as FLEURS, under its own name so that no output file calls it FLEURS. */
+    private fun numbers(root: File, split: String): Dataset {
+        val tabled = fleurs(root, split)
+        return Dataset(
+            "nepali-number-speech-${root.name}", split,
+            "Bibek1129/nepali-number-speech-to-text@c4f54cae (Hugging Face)", tabled.clips,
+        )
     }
 
     private fun upstream(samplesDir: File): Dataset {
