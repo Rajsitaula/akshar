@@ -209,8 +209,28 @@ been confirmed by a native reviewer:
 9. The Nepali text of the three number settings in `values-ne/strings.xml`.
 10. What may be written right after digits without a space (`५औँ`, `२०८१मा`, `१०वटा`, `१२बजे`): the decoder
     treats every other letter glued to a digit as a mistake.
-11. Spellings the speech recognizer writes and the engine does not read as numbers: `उन्नासी` (79),
-    `एक्कासी` (81), `छ्यासी` (86), `छ्यानब्बे` (96), `छत्तर` and `छ्यात्तर` (76), `सैँतालीस` and `सैँतालिस` (47),
-    `सरसठी` (67), `पैसाठी` (65), `सोरा` (16), `सुन्न` (0). Each needs a decision: accepted variant, or a
-    misspelling to leave alone. Until then such a word is neither protected nor turned into digits
-    (`उन्नाइस सय उन्नासी` is written `१९०० उन्नासी` in the digit styles).
+11. Spellings the speech recognizer writes for numbers, checked against the keyboard's lexicon and the
+    consolidated vocabulary evidence (occurrences and independent source groups per spelling). None is a
+    canonical spelling and none is written by the engine. A spelling is **read** as its number only when it
+    is attested in at least three source groups and can be nothing but that number; everything else waits
+    for a decision here.
+
+| Spelling | Value | Read now | In the lexicon | Occurrences / source groups | Canonical spelling, same measure | For and against |
+| --- | --- | --- | --- | --- | --- | --- |
+| `छ्यानब्बे` | 96 | yes (enabled) | no | 73 / 3 | `छयानब्बे` 545 / 10 | three groups, no other meaning |
+| `उनान्असी` | 79 | yes (enabled) | no | 88 / 3 | `उनासी` 776 / 12 | three groups, no other meaning |
+| `उन्नासी` | 79 | no | no | 44 / 1 | `उनासी` 776 / 12 | one source group only |
+| `छ्यासी` | 86 | no | no | 59 / 1 | `छयासी` 805 / 13 | one source group only; same `छ्य` for `छय` as in `छ्यानब्बे` |
+| `छ्यहत्तर`, `छ्यात्तर` | 76 | no | no | 30 / 1, 23 / 1 | `छयहत्तर` 456 / 9 | one source group only |
+| `छत्तर` | 76 | no | no | 85 / 1 | `छयहत्तर` 456 / 9 | one source group, marked suspect in the evidence |
+| `छिहत्तर` | 76 | no | no | 5 / 2 | `छयहत्तर` 456 / 9 | too rare |
+| `सैँतालीस`, `सैंतालीस`, `सैंतालिस` | 47 | no | no | 0, 12 / 2, 27 / 1 | `सतचालीस` 265 / 7 | rare; the Hindi form |
+| `सरसठी`, `सड्सठी` | 67 | no | no | 3 / 1, 8 / 2 | `सतसट्ठी` 192 / 8 | too rare (`सतसठ्ठी`, 251 / 5, is read by folding) |
+| `पैसाठी` | 65 | no | no | 33 / 1 | `पैँसट्ठी` 379 / 7 | one source group (`पैसठी`, 221 / 2, is read by folding) |
+| `सोरा` | 16 | no | no | 693 / 7 | `सोह्र` 32,782 / 26 | attested, but marked suspect and not clearly only a number |
+| `एक्कासी`, `एककासी` | 81 | no, never | no | 107,932 / 21, 128 / 1 | `एकासी` 2,392 / 17 | `एक्कासी` is the common word for "suddenly" |
+| `सुन्न` | 0 | no, never | yes | 259,380 / 35 | `शून्य` 416,541 / 30 | the verb "to hear" |
+
+Until a spelling is read, such a word is neither protected nor turned into digits (`उन्नाइस सय उन्नासी` is
+written `१९०० उन्नासी` in the digit styles). Counts: `research.tsv.gz` of the consolidated vocabulary,
+round 2; lexicon: `akshar_ne_v1.akd`; a test pins `एक्कासी` and `सुन्न` as not numbers.

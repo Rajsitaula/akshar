@@ -19,6 +19,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import org.akshar.linguistics.AksharDictionaryLoader
+import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.numbers.DigitSystem
 import org.akshar.linguistics.numbers.NepaliDigits
 import org.akshar.linguistics.numbers.NepaliNumberEngine
@@ -217,6 +219,25 @@ fun main(args: Array<String>) {
         }
         return
     }
+    if (args.size in 2..3 && args[0] == "--read") {
+        // How the engine reads each spelling of a list (one per line), and with a lexicon file as third
+        // argument whether the keyboard lists it and how often: `word<TAB>value<TAB>number word<TAB>listed`.
+        val lexicon = args.getOrNull(2)?.let {
+            AksharDictionaryLoader.loadNepaliBinaryLexicon(
+                bytes = File(it).readBytes(), base = NepaliCoreLexicon.default(), verifyChecksum = true,
+            )
+        }
+        for (word in File(args[1]).readLines().map { it.trim() }.filter { it.isNotEmpty() }) {
+            val listed = when {
+                lexicon == null -> ""
+                word in lexicon -> "listed, frequency ${lexicon.frequencyOf(word)}"
+                else -> "not listed"
+            }
+            val value = NepaliNumberEngine.valueOf(word)?.toString() ?: "-"
+            println("$word\t$value\t${NepaliNumberEngine.isNumberWord(word)}\t$listed")
+        }
+        return
+    }
     val options = HashMap<String, String>()
     var i = 0
     while (i < args.size) {
@@ -238,6 +259,10 @@ fun main(args: Array<String>) {
     }
     val heldOut = clips.values.any { it.split != "dev" }
     require(examples == 0 || !heldOut) { "--examples prints recognised text: allowed on a dev split only" }
+    // One line per clip and stage: what was expected, what was written and how it was read.
+    val perClip = options["--clips-out"]?.let { File(it) }
+    require(perClip == null || !heldOut) { "--clips-out writes recognised text: allowed on a dev split only" }
+    val clipLines = ArrayList<String>()
 
     val overall = stages.associateWith { Tally() }
     val groups = stages.associateWith { sortedMapOf<String, Tally>() }
@@ -256,6 +281,16 @@ fun main(args: Array<String>) {
         for (stage in stages) {
             val text = texts[stage]?.jsonPrimitive?.content ?: continue
             overall.getValue(stage).add(clip, text)
+            if (perClip != null) {
+                val read = NumberReading.tokens(text)
+                    .joinToString(" ") { NepaliNumberEngine.valueOf(it)?.toString() ?: "?" }
+                clipLines.add(
+                    listOf(
+                        clip.stem, stage, clip.values.joinToString(" "), NumberReading.outcome(text, clip.values).name,
+                        read, text.trim(),
+                    ).joinToString("\t"),
+                )
+            }
             val keys = ArrayList<String>()
             keys.add("magnitude " + magnitude(clip))
             when (by) {
@@ -298,6 +333,10 @@ fun main(args: Array<String>) {
         println("clips with no segment although the whole-clip raw decode has text: $rawOnly")
     }
     for (line in shown) println(line)
+    perClip?.let { file ->
+        file.absoluteFile.parentFile.mkdirs()
+        file.writeText("clip\tstage\tvalues\toutcome\tread\ttext\n" + clipLines.joinToString("") { it + "\n" })
+    }
 
     options["--json"]?.let { out ->
         val json = buildJsonObject {

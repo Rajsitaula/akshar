@@ -237,6 +237,17 @@ data class ShrotaDecoderConfig(
      */
     val mixedDigitPenalty: Float = 4f,
     /**
+     * Above 0, a number is written only when the audio decides which number it is. Where the best
+     * alternative is a number and another alternative of the same search reads as a different number
+     * within this much of its total score, the segment is decoded once more without the two number
+     * settings and that answer is kept. 0 is off: one search, as before. Off by default: on the `dev`
+     * takes of the spoken-number set it removes most of the wrong numbers the two settings add and part
+     * of their gain, and it does not bring wrong numbers down to the count without the settings
+     * (`benchmarks/reports/shrota-numbers.md`, section 10). [ShrotaLexiconDecoder.decodeNBest] is not
+     * affected.
+     */
+    val numberRivalMargin: Float = 0f,
+    /**
      * The words of the previous segment are the language model's context when the pause between
      * the two was at most this long. A segment cut out of continuous speech always has context.
      * A negative value never carries context across a pause.
@@ -263,7 +274,9 @@ data class ShrotaDecoderConfig(
             wordInsertion = 0.5f,
             partialWord = ShrotaPartialWord.LOOK_AHEAD,
             userWordBonus = 0.2f,
-            // The two number settings were chosen without a language model and are not measured with one.
+            // Measured with the final model files on the `dev` splits: every number bonus above 0 costs
+            // words on FLEURS `dev` half B, so both stay 0 here (`benchmarks/reports/shrota-numbers.md`,
+            // section 10).
             numberWordBonus = 0f, mixedDigitPenalty = 0f,
         )
 
@@ -394,6 +407,11 @@ class ShrotaLexiconDecoder(
     private val scoring = lexicon != null || config.illFormedPenalty != 0f || fusion ||
         (userWords != null && config.userWordBonus != 0f) ||
         config.numberWordBonus != 0f || config.mixedDigitPenalty != 0f
+    private val guardNumbers = config.numberRivalMargin > 0f &&
+        (config.numberWordBonus != 0f || config.mixedDigitPenalty != 0f)
+
+    /** This decoder without the number settings; made when [ShrotaDecoderConfig.numberRivalMargin] first needs it. */
+    private var plainDecoder: ShrotaLexiconDecoder? = null
     private val beamCap = max(config.beamWidth, config.previewBeamWidth).coerceAtLeast(1)
     private val tokenCap = config.maxTokensPerFrame.coerceIn(1, vocab - 1)
 
@@ -525,8 +543,39 @@ class ShrotaLexiconDecoder(
             }
             textOfNode(best)
         }
+        val contested = guardNumbers && numberIsContested(endsWithPause, useModel)
         if (wordMemo.size > MEMO_LIMIT) clearMemos()
-        return text
+        return if (contested) plain().best(logProbs, fromFrame, toFrame, context, isFinal, endsWithPause) else text
+    }
+
+    private fun plain(): ShrotaLexiconDecoder = plainDecoder ?: ShrotaLexiconDecoder(
+        tokenizer, lexicon, config.copy(numberWordBonus = 0f, mixedDigitPenalty = 0f, numberRivalMargin = 0f),
+        languageModel, userWords, prefixBound,
+    ).also { plainDecoder = it }
+
+    /**
+     * Whether the best alternative of the search that just ran is a number while another alternative
+     * within [ShrotaDecoderConfig.numberRivalMargin] of its score reads as a different number.
+     */
+    private fun numberIsContested(endsWithPause: Boolean, useModel: Boolean): Boolean {
+        val list = ranked(endsWithPause, useModel)
+        val top = list.firstOrNull() ?: return false
+        val reading = numberReading(top.text) ?: return false
+        for (i in 1 until list.size) {
+            val other = list[i]
+            if (top.score - other.score >= config.numberRivalMargin) break
+            val otherReading = numberReading(other.text) ?: continue
+            if (otherReading != reading) return true
+        }
+        return false
+    }
+
+    /** The value of every word of [text] when each of them is a number in words or digits, else null. */
+    private fun numberReading(text: String): List<Long>? {
+        if (text.isEmpty()) return null
+        val values = ArrayList<Long>()
+        for (word in text.split(' ')) values.add(NepaliNumberEngine.valueOf(word) ?: return null)
+        return values
     }
 
     private fun clearMemos() {

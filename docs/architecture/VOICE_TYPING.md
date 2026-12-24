@@ -177,8 +177,20 @@ were chosen on FLEURS dev and reported on FLEURS test. The two number weights we
 takes of a spoken-number set as the largest gain there that does not raise the FLEURS dev word error
 rate on the whole split or on either half, and reported on its `test` takes
 (`benchmarks/reports/shrota-numbers.md`). Both are scores, not bans: clear audio still wins. They are
-off in `ShrotaDecoderConfig.LANGUAGE_MODEL`, because nothing was measured with a language model.
+off in `ShrotaDecoderConfig.LANGUAGE_MODEL`: measured with the final model files on the `dev` splits,
+every bonus above 0 costs words on one half of FLEURS dev, and the penalty alone gains one recording
+for two more wrong numbers. With a model pack installed the right number is written for 58.78% of the
+`dev` recordings, against 62.72% without a pack and with the two weights (section 10.1 of the report).
 Decoding costs well under 1% of real time on the benchmark machine.
+
+- Rival test for numbers (`ShrotaDecoderConfig.numberRivalMargin`, 0 = off, the default): where the
+  best alternative is a number and another alternative of the same search, within the margin of its
+  total score, reads as a different number, the segment is decoded once more without the two number
+  weights and that answer is kept. A wrong number is worse for a writer than no number, and the two
+  weights add wrong numbers (52 to 71 on the 507 `dev` recordings). At margin 1 the rule keeps 59 of
+  the 73 extra right numbers and adds 5 wrong numbers instead of 19; no margin brings wrong numbers
+  back to 52, which was the condition for turning it on, so it is off. FLEURS dev and the decode
+  time do not move at any margin (section 10.3 of the report).
 
 #### Optional word language model
 

@@ -24,6 +24,10 @@ Every number here was measured on a **Raspberry Pi 5 (4 cores, 8 GB), desktop JV
   after) because the model writes digits and other spellings; it is reported separately and is not
   the measure to read.
 - **Fine-tuning the acoustic model on this set was investigated and not done** (section 8).
+- **Follow-up (section 10):** with a language model pack the number weights stay off, because every
+  bonus costs words on one half of FLEURS dev; the model alone writes the right number for 58.78% of
+  the `dev` recordings. A rule that keeps a number only when no other number comes close removes
+  most of the added wrong numbers (71 to 57) for 2.76 points; it is available and off.
 
 ## 2. The dataset
 
@@ -278,9 +282,195 @@ No training was started, the shipped weights were not touched, no compute was bo
   the engine counts as "not a number": `छ्यासी` (86), `छत्तर` and `छ्यात्तर` (76), `सैँतालिस` (47),
   `सरसठी` (67), `पैसाठी` (65), `सुन्न` (0). The same holds for `उन्नासी` (79), `एक्कासी` (81) and
   `छ्यानब्बे` (96). Which of these the engine should accept is a question for a native reviewer; the
-  list was not changed here, so that every table uses one engine.
+  list was not changed for sections 5 to 8, so that every table there uses one engine. Two of them
+  are read since the follow-up (section 10.4).
 - Voices were separated by a signal estimate. If two takes on different sides are the same person,
   `test` is easier than a new voice would be.
-- The two decoder weights were chosen without a language model and are off in the language-model
-  configuration, which the app does not use yet.
+- The two decoder weights were chosen without a language model. With one they were measured in the
+  follow-up and stay off (section 10.1).
 - Desktop JVM numbers. `NOT_MEASURED` on Android.
+
+## 10. Follow-up: a language model, the wrong numbers, spellings
+
+Same machine and runtime as above (Raspberry Pi 5, desktop JVM 17.0.21.1; Android `NOT_MEASURED`).
+Everything in 10.1 to 10.4 is `dev` only. The engine reads two more spellings since 10.4, so the
+`dev` recordings read 48.32% before and 62.72% after here (47.93% and 62.52% in section 7); no
+recognizer output changed.
+
+### 10.1 The number settings with a language model
+
+With a model pack installed the decoder runs `ShrotaDecoderConfig.LANGUAGE_MODEL`, where both number
+settings are 0. Measured on stored acoustic output with the final model files; the text scored is
+the decoder's output before the text stage (for the two rows without a model the committed text of
+section 7 scores the same on the recordings and one sequence better: 22.44% and 36.54%).
+Model `ne-open-sa-3g-p1e-6g` (2,483,130 B, 94,301 words):
+
+| Decoder | Recordings `dev` (507): right % | right | wrong number | not a number | Sequences `dev` (156): right % | wrong number | FLEURS dev WER % half A | half B | all |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| no model, settings 0 | 48.32 | 245 | 52 | 207 | 21.79 | 9 | 31.79 | 34.23 | 32.98 |
+| no model, bonus 0.4, penalty 4 (shipped) | 62.72 | 318 | 71 | 115 | 35.90 | 16 | 31.79 | 34.11 | 32.92 |
+| **model, settings 0 (kept)** | **58.78** | 298 | 83 | 123 | **24.36** | 15 | **30.12** | **32.21** | **31.13** |
+| model, penalty 4 only | 58.97 | 299 | 85 | 120 | 25.00 | 16 | 30.12 | 32.21 | 31.13 |
+| model, bonus 0.2, penalty 4 | 61.93 | 314 | 86 | 105 | 30.13 | 20 | 30.00 | 32.53 | 31.23 |
+| model, bonus 0.4, penalty 0 | 63.51 | 322 | 83 | 99 | 34.62 | 22 | 30.04 | 32.37 | 31.17 |
+| model, bonus 0.4, penalty 4 | 63.51 | 322 | 85 | 97 | 34.62 | 22 | 30.04 | 32.37 | 31.17 |
+| model, bonus 0.6, penalty 4 | 64.50 | 327 | 88 | 89 | 35.26 | 25 | 30.08 | 32.37 | 31.19 |
+| model, bonus 0.8, penalty 4 | 64.50 | 327 | 91 | 86 | 36.54 | 24 | 30.15 | 32.37 | 31.23 |
+
+One recording is empty in every row. Penalty 2 and 8 with bonus 0.4 give the same counts as penalty 4.
+FLEURS dev substitutions / deletions / insertions: 1239 / 256 / 129 with the model alone, 1240 / 255 /
+129 with the penalty only, 1236 / 255 / 135 at bonus 0.4, 140 insertions at bonus 0.8. Model
+`ne-open-sa-3g` (the unpruned one) gives the same picture: alone 58.78% (83 wrong), bonus 0.4 and
+penalty 4 63.71% (85 wrong), bonus 0.8 64.89% to 65.09%; FLEURS dev 30.19 / 32.21 / 31.17 alone and
+30.15 / 32.37 with bonus 0.4.
+
+- **Choice.** The rule was: best on the number `dev` split with no loss on either FLEURS dev half.
+  Every bonus above 0 raises half B (32.21% to 32.37% and more), so no bonus qualifies and
+  `LANGUAGE_MODEL` keeps both settings at 0. The penalty alone qualifies on FLEURS but gains one
+  recording for two more wrong numbers, so it stays 0 as well.
+- **What the loss on half B is.** At bonus 0.4 it is about 4 words: two digit strings
+  rewritten in words (`१९५००` to `१९ हजार ५००`), `दुईजना` to `दुई जना` where the reference writes one
+  word, and one merge. Half A gains (`ती` to `तीन` where `तीन` was said, `३` to `तीन`).
+- **What keeping 0 costs.** With a pack installed the keyboard writes the right number for 58.78% of
+  the `dev` recordings and 24.36% of the sequences, against 62.72% and 35.90% for the shipped
+  no-model decoder. A bonus of 0.4 with the model would give 63.51% and 34.62% with the same count of
+  wrong numbers on recordings (83) and 7 more on sequences (15 to 22).
+- **Does the model itself write numbers better or worse than no model?** Better than no model
+  without the number settings (48.32% to 58.78% recordings, 21.79% to 24.36% sequences; digit strings
+  that are exactly right 108 to 160), and worse than no model with them (62.72%, 35.90%). It also
+  writes more wrong numbers than either (83 against 52 and 71) and drops words in sequences (word
+  deletions 15 without a model, 43 with it, 21 with it and bonus 0.4).
+
+### 10.2 Which numbers are wrong
+
+`dev` recordings, shipped decoder without a model: 71 wrong numbers, 62 of them contain digits.
+
+| Kind | no model, settings 0 (52) | shipped (71) |
+| --- | --- | --- |
+| a compound written as two numbers (`एक ४०` for 41) | 16 | 27 |
+| three digits for a two-digit number (`५५५` for 55) | 14 | 15 |
+| same ten, other unit (47 for 49) | 6 | 8 |
+| only the unit (7 for 47) | 7 | 7 |
+| same unit, other ten (57 for 47) | 5 | 6 |
+| heard as `सय` plus a number | 1 | 4 |
+| only the ten or the next ten | 2 | 3 |
+| other | 1 | 1 |
+
+With the model alone (83 wrong) the largest kinds are three digits (23), a compound as two numbers
+(19) and only the unit (15). From settings 0 to shipped, 72 recordings go from not a number to right,
+19 from not a number to wrong, 1 from right to wrong and 1 from wrong to right. The penalty alone
+gives 286 right and 67 wrong, the bonus alone 279 right and 58 wrong: most of the new wrong numbers
+come from the penalty taking a glued letter off a digit (`५सी` to `५`), and the same step makes
+right numbers (`८सी` to `८०`), so the form of the output does not tell them apart.
+
+### 10.3 A rule over evidence
+
+Two rules were tried on `dev`.
+
+**A limit on acoustic cost** (accept the number only if it costs at most m more acoustic score than
+the answer without the settings). Simulated on 8-best lists, not run in the decoder: m 0.5 gives 263
+right and 62 wrong, m 1 282 and 67, m 2 306 and 70, no limit 318 and 71. It does not separate: the
+wrong numbers are among the cheapest changes.
+
+**A rival test** (`ShrotaDecoderConfig.numberRivalMargin`, measured with the real decoder): where
+the best alternative is a number and another alternative of the same search, within the margin of
+its total score, reads as a different number, the segment keeps the answer of a decode without the
+number settings.
+
+| Rival margin (no model, bonus 0.4, penalty 4) | Recordings `dev` right % | right | wrong number | not a number | Sequences `dev` right % | wrong number |
+| --- | --- | --- | --- | --- | --- | --- |
+| settings 0 (baseline) | 48.32 | 245 | 52 | 207 | 21.79 | 9 |
+| 0 (shipped, rule off) | 62.72 | 318 | 71 | 115 | 35.90 | 16 |
+| 0.25 | 62.33 | 316 | 68 | 120 | 35.26 | 16 |
+| 0.5 | 61.74 | 313 | 64 | 127 | 35.26 | 16 |
+| 1 | 59.96 | 304 | 57 | 143 | 35.26 | 15 |
+| 1.5 | 58.97 | 299 | 57 | 149 | 35.26 | 14 |
+| 2 | 58.58 | 297 | 56 | 152 | 35.26 | 14 |
+| 3 | 56.80 | 288 | 56 | 161 | 33.97 | 12 |
+| any rival (99) | 56.02 | 284 | 56 | 165 | 32.05 | 12 |
+
+FLEURS dev is the same at every margin (31.79 / 34.11 / 32.92, 1336 / 205 / 176) and so is the decode
+time (0.2435 ms per second of audio without the rule, 0.2405 with margin 1). Bonus 0.4 without the
+penalty and margin 1: 278 right, 55 wrong. Bonus 0.8, penalty 4, margin 1: 311 right, 62 wrong.
+
+- **Decision.** The condition for a new default was that wrong numbers do not rise against the
+  baseline without the settings (52). No margin reaches it (56 at best), so the default is
+  unchanged: `numberRivalMargin` is 0, the rule is off.
+- **What the rule would buy.** Margin 1 keeps 59 of the 73 extra right numbers and adds 5 wrong
+  numbers instead of 19 (2.76 points of exact numerical accuracy for 14 fewer wrong numbers).
+  Bringing wrong numbers back to 52 would mean giving up the settings, which costs 14.40 points.
+- **With a model the rule does almost nothing:** model, bonus 0.4, penalty 4 and margin 0.5 / 1 / 2 /
+  any: 322 right and 84 wrong, 321 and 86, 320 and 85, 315 and 86; FLEURS dev unchanged
+  (30.04 / 32.37 / 31.17); decode time 0.4342 ms per second of audio for the model alone.
+
+### 10.4 Spellings
+
+Each spelling the recognizer writes and the engine did not read was checked against the lexicon and
+the consolidated vocabulary evidence (14,179,689 rows). Enabled, because each is attested in three
+independent source groups and has no other meaning: `छ्यानब्बे` (96; 73 occurrences) and `उनान्असी`
+(79; 88). Not enabled: variants seen in one or two source groups (`उन्नासी`, `छ्यासी`, `छ्यहत्तर`,
+`छ्यात्तर`, `छत्तर`, `छिहत्तर`, `सैंतालीस`, `सैंतालिस`, `सरसठी`, `सड्सठी`, `पैसाठी`, `एककासी`), `सोरा`
+(693 occurrences in 7 groups, but not clearly the number), and two that are other words:
+`एक्कासी` (suddenly) and `सुन्न` (to hear), which tests now pin as not numbers. The table with the
+evidence for and against each is in [`docs/linguistics/NUMBERS.md`](../../docs/linguistics/NUMBERS.md),
+section 8, for the native reviewer.
+
+### 10.5 `test` with the model
+
+Decoded once with the kept setting (`LANGUAGE_MODEL` unchanged, model `ne-open-sa-3g-p1e-6g`), after
+everything above was fixed. This is the **third** decode of the `test` split in total: the first two
+were the pipeline before any change and the shipped weights without a model (section 7). The
+earlier two were scored again with the engine as it is now, without decoding again; only the
+sequences row with the shipped weights moves (30.79% to 31.13%). Committed text:
+
+| Set (`test`) | Clips | Decoder | Exact numerical accuracy % | right | wrong number | not a number |
+| --- | --- | --- | --- | --- | --- | --- |
+| Recordings | 608 | no model, settings 0 | 50.82 | 309 | 49 | 247 |
+| Recordings | 608 | no model, shipped weights | 62.17 | 378 | 66 | 162 |
+| Recordings | 608 | **model, settings 0** | **59.87** | 364 | 67 | 176 |
+| Augmented copies (4 per recording) | 2432 | no model, settings 0 | 52.59 | 1279 | 158 | 971 |
+| Augmented copies (4 per recording) | 2432 | no model, shipped weights | 63.65 | 1548 | 230 | 631 |
+| Augmented copies (4 per recording) | 2432 | **model, settings 0** | **59.91** | 1457 | 243 | 715 |
+| Sequences | 302 | no model, settings 0 | 22.19 | 67 | 13 | 220 |
+| Sequences | 302 | no model, shipped weights | 31.13 | 94 | 29 | 176 |
+| Sequences | 302 | **model, settings 0** | **24.17** | 73 | 24 | 197 |
+
+No output is empty. `test` agrees with `dev`: installing a pack costs 2.30 points on the recordings,
+3.74 on the augmented copies and 6.96 on the sequences against the shipped decoder without a pack,
+and the model writes about as many wrong numbers as the shipped weights do (67 against 66 on the
+recordings) with fewer right ones. Before the `test` decode the same benchmark command was run on
+the `dev` recordings and gave the lab's figures exactly (58.78%, 298 right, 83 wrong, 123 not a
+number).
+
+### 10.6 `benchmarks/shrota/run.sh`
+
+Every documented command was executed once through the script (6 FLEURS `dev` clips, the three
+Maven jars already in the work folder, so no network request): the benchmark with and without
+`--lm`, `--tune`, and the lab commands `capture`, `verify`, `oracle`, `eval`, `grid`, `time`,
+`models`, `deletions`, `names`, `nbest`, `batch` and `live`. Three things broke and are fixed:
+
+- `run.sh lab` with no command threw an exception instead of printing the usage.
+- After the pack loader moved from the app to `core/nepali-linguistics`, the script still named the
+  removed app file, and it compiled the core jar without the serialization jars the loader now
+  needs, so nothing compiled. Executed again on the merged tree: benchmark with and without `--lm`,
+  `lab verify` (6 of 6 recordings replay exactly), `lab eval` with a model and the usage all end
+  with status 0, and the benchmark with `--lm` writes the same text as before the merge.
+
+### 10.7 After the lexicon rebuild
+
+Everything above used the lexicon file as it was before the tier rebuild that arrived on the
+integration branch during this work (commit `71508e0d`). The decoder consults that file, so the `dev`
+stores were replayed once with the rebuilt file; `test` was not decoded again.
+
+| Decoder, rebuilt lexicon | Recordings `dev` right % | right | wrong number | Sequences `dev` right % | wrong number | FLEURS dev WER % half A | half B | all |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| no model, settings 0 | 48.32 | 245 | 52 | 21.79 | 9 | 31.79 | 34.11 | 32.92 |
+| no model, shipped weights | 62.72 | 318 | 71 | 35.90 | 16 | 31.79 | 33.99 | 32.86 |
+| no model, shipped weights, rival margin 1 | 59.96 | 304 | 57 | 35.26 | 15 | 31.79 | 33.99 | 32.86 |
+| model, settings 0 | 58.97 | 299 | 83 | 25.00 | 15 | 30.00 | 32.10 | 31.02 |
+| model, bonus 0.4, penalty 4 | 63.51 | 322 | 85 | 33.97 | 21 | 29.89 | 32.21 | 31.02 |
+
+The number figures without a model are the same to the recording, and ordinary speech is slightly
+better in every row. The choices stand: with the model a bonus still raises half B (32.10% to 32.21%
+at 0.4 and 0.8, 32.41% at 0.2) while the whole split stays at 31.02%, and the rival test still ends
+at 57 wrong numbers against 52.
