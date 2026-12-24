@@ -24,6 +24,11 @@ package org.akshar.linguistics.numbers
  * it. Reading is more tolerant still: [fold] removes the differences that never separate two number words
  * (short and long i and u, candrabindu, `ब` and `व`, `श` and `स`, `ठ्ठ` and `ट्ठ`), so `बिस`, `वीस` and
  * `बीस` are one word. The fold is used for number words only and is never applied to other text.
+ *
+ * A further spelling is added to a row only when it is attested in at least three independent source groups
+ * of the vocabulary evidence and can be nothing but that number. `एक्कासी` (suddenly) and `सुन्न` (to hear) are
+ * common words and are never read as 81 and 0. The table of candidates and their evidence is section 8 of
+ * `docs/linguistics/NUMBERS.md`.
  */
 object NepaliNumberWords {
 
@@ -43,11 +48,11 @@ object NepaliNumberWords {
         "पैँसट्ठी|पैँसठी", "छैसट्ठी|छयसट्ठी|छैसठी", "सतसट्ठी|सतसठी|सड्सट्ठी", "अठसट्ठी|अठसठी|अड्सट्ठी",
         "उनन्सत्तरी|उनान्सत्तरी",
         "सत्तरी", "एकहत्तर|एकत्तर", "बहत्तर", "त्रिहत्तर|तिरहत्तर", "चौहत्तर", "पचहत्तर", "छयहत्तर|छैहत्तर",
-        "सतहत्तर", "अठहत्तर", "उनासी",
+        "सतहत्तर", "अठहत्तर", "उनासी|उनान्असी",
         "असी|अस्सी", "एकासी", "बयासी", "त्रियासी", "चौरासी", "पचासी", "छयासी", "सतासी", "अठासी",
         "उनानब्बे|उनान्नब्बे",
         "नब्बे", "एकानब्बे|एकान्नब्बे", "बयानब्बे|बयान्नब्बे", "त्रियानब्बे|त्रियान्नब्बे", "चौरानब्बे|चौरान्नब्बे",
-        "पन्चानब्बे|पञ्चानब्बे|पन्चान्नब्बे", "छयानब्बे|छयान्नब्बे", "सन्तानब्बे|सन्तान्नब्बे",
+        "पन्चानब्बे|पञ्चानब्बे|पन्चान्नब्बे", "छयानब्बे|छयान्नब्बे|छ्यानब्बे", "सन्तानब्बे|सन्तान्नब्बे",
         "अन्ठानब्बे|अन्ठान्नब्बे", "उनान्सय|उनान्सै|उनन्सय",
     )
 
