@@ -51,7 +51,7 @@ BENCH_JAR="$WORK/shrota-bench.jar"
 APP_SOURCES=(
   "$SRC/ShrotaFeatures.kt" "$SRC/ShrotaCtc.kt" "$SRC/ShrotaBoundary.kt" "$SRC/ShrotaDecoder.kt"
   "$SRC/ShrotaRecognizer.kt" "$SRC/ShrotaModelPack.kt" "$SRC/ShrotaCoreLexicon.kt"
-  "$SRC/ShrotaDictation.kt" "$SRC/ShrotaLanguageModelPacks.kt" "$FULL/ShrotaOrtModel.kt"
+  "$SRC/ShrotaDictation.kt" "$FULL/ShrotaOrtModel.kt"
   # The text stage and the class that commits its output (used with --text-stage).
   "$VOICE/text/NepaliSpeechPostProcessor.kt" "$VOICE/text/VoiceCommitComposer.kt" "$VOICE/VoiceDictationWriter.kt"
 )

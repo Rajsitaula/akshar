@@ -426,11 +426,14 @@ def select_vocabulary(
     min_documents: int = 1,
     group_frequency: Optional[Dict[str, int]] = None,
     min_groups: int = 1,
+    excluded: Iterable[str] = (),
 ) -> Vocabulary:
     """The ``size`` most frequent word types of ``sources`` (all when None), ties by code point
     order, at least ``min_count`` occurrences each and, when ``document_frequency`` is given, in
     at least ``min_documents`` documents, and the same for ``group_frequency`` and ``min_groups``
-    (groups of documents). ``size`` counts words only, not the five special ids."""
+    (groups of documents). A word in ``excluded`` is never chosen. ``size`` counts words only, not
+    the five special ids."""
+    left_out = set(excluded)
     indices = None if sources is None else [types.sources.index(s) for s in sources]
     ranked = []
     for i in range(len(types.keys)):
@@ -439,6 +442,8 @@ def select_vocabulary(
             if document_frequency is not None and document_frequency.get(types.keys[i], 0) < min_documents:
                 continue
             if group_frequency is not None and group_frequency.get(types.keys[i], 0) < min_groups:
+                continue
+            if types.keys[i] in left_out:
                 continue
             ranked.append((-total, types.keys[i], i))
     chosen = sorted(heapq.nsmallest(size, ranked), key=lambda item: item[1])

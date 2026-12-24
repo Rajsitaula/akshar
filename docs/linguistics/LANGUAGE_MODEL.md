@@ -211,6 +211,15 @@ this is what the pipeline does and what was measured. None of this is a legal th
    without any n-gram that contains a listed one, until the test passes. The list stays in the
    build directory; the manifest records its size and hash, never its words.
 
+8. Lists handed in by the builder. The name filter knows only names that Wikidata has. For a
+   source whose own identifiers are known to the builder (the names of its authors, the name of
+   the place it came from), `--exclude-words FILE` keeps the listed words out of the vocabulary,
+   so they are the unknown word wherever they occur and no n-gram can hold them, and
+   `--remove-ngrams FILE` adds n-grams that are never stored, nor any n-gram that contains one,
+   beside the list of step 7 and untouched by it. The manifest records how many words and
+   n-grams the lists held and their hash; the recorded build command names them as `LIST`, not
+   by path.
+
 The manifest of every model that may ship carries the limits by order, the name filter, the
 size of the removal list and the test result (`reconstruction_guard`). The test and the manifest
 hold lengths and counts only, never text.

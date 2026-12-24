@@ -1081,6 +1081,10 @@ class SourcesTest(unittest.TestCase):
     def test_recorded_command_hides_the_data_directory(self) -> None:
         line = lmbuild.command_line(["--data-dir", "/home/someone/data", "build", "--name", "a b", "--data-dir=/x"])
         self.assertEqual(line, "python3 -B tools/lm/lmbuild.py --data-dir DATA build --name 'a b'")
+        line = lmbuild.command_line(["build", "--exclude-words", "/private/words.txt", "--remove-ngrams=/private/n.txt"])
+        self.assertEqual(
+            line, "python3 -B tools/lm/lmbuild.py --data-dir DATA build --exclude-words LIST --remove-ngrams=LIST"
+        )
 
     def _pack_folder(self, root: Path, pack: str, used: Sequence[str]) -> Path:
         folder = root / "lm" / "packs" / pack
@@ -1581,6 +1585,35 @@ class LocalSourceTest(unittest.TestCase):
             self.assertLess(limited["vocab_size"], by_document["vocab_size"])
             model = aklm.AklmModel((data / "lm" / "internal" / "words.aklm").read_bytes())
             self.assertEqual(model.word_id(self.SECRET.split()[3]), aklm.AklmModel.UNKNOWN)
+
+            # lists handed in by the builder: a word that never enters the vocabulary, and n-grams
+            # that are never stored, beside the list the guard rounds make
+            secret = self.SECRET.split()
+            words = Path(tmp) / "elsewhere" / "words.txt"
+            words.write_text(secret[0] + "\n" + "two words\n", encoding="utf-8")
+            ngrams = Path(tmp) / "elsewhere" / "ngrams.txt"
+            ngrams.write_text("%s %s\n" % (secret[4], secret[5]), encoding="utf-8")
+            plain = aklm.AklmModel((data / "lm" / "internal" / "by-document.aklm").read_bytes())
+            pair = [plain.word_id(secret[4]), plain.word_id(secret[5])]
+            self.assertGreaterEqual(plain.table.find_node(pair), 0)
+            listed = self.build(
+                data, "listed", "--min-df", "1,2,2", "--exclude-words", str(words), "--remove-ngrams", str(ngrams),
+                "--guard-rounds", "2",
+            )
+            model = aklm.AklmModel((data / "lm" / "internal" / "listed.aklm").read_bytes())
+            self.assertEqual(model.word_id(secret[0]), aklm.AklmModel.UNKNOWN)
+            self.assertEqual(listed["vocab_size"], by_document["vocab_size"] - 1)
+            pair = [model.word_id(secret[4]), model.word_id(secret[5])]
+            self.assertNotIn(aklm.AklmModel.UNKNOWN, pair)
+            self.assertLess(model.table.find_node(pair), 0)
+            triple = pair + [model.word_id(secret[6])]
+            self.assertLess(model.table.find_node(triple), 0)
+            guard = listed["reconstruction_guard"]
+            self.assertEqual(guard["of_those_listed_by_the_builder"], 1)
+            self.assertEqual(guard["words_kept_out_of_the_vocabulary_by_a_list"], 1)
+            self.assertNotIn(str(words), json.dumps(listed))
+            self.assertNotIn(str(ngrams), json.dumps(listed))
+            self.assertIn("--exclude-words LIST", listed["build_commands"][-1])
 
 
 if __name__ == "__main__":

@@ -39,7 +39,7 @@ import shlex
 import sys
 import time
 from pathlib import Path
-from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple
 
 TOOL_DIR = Path(__file__).resolve().parent
 if str(TOOL_DIR) not in sys.path:
@@ -375,6 +375,22 @@ def read_removals(path: Optional[Path], vocabulary: counts.Vocabulary) -> Dict[i
     return out
 
 
+def read_excluded_words(path: Optional[Path]) -> Set[str]:
+    """The model keys of a file of words, one a line, that must not enter a vocabulary: for example
+    words that identify where an internal corpus came from. Such a word is ``<unk>`` wherever it
+    occurs, so no n-gram can hold it. A line is read with the text rules; a line that is not one
+    word of the model is skipped."""
+    out: Set[str] = set()
+    if path is None:
+        return out
+    tokenizer = lmtext.Tokenizer()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        tokens = tokenizer.tokenize(lmtext.nfc(line))
+        if len(tokens) == 1 and tokens[0][0] != "<":
+            out.add(lmtext.word_key(tokens[0]))
+    return out
+
+
 def removal_filter(removals: Dict[int, set]):
     """True for an n-gram that contains an n-gram of the removal list. None when the list is empty."""
     if not removals:
@@ -438,6 +454,8 @@ def build_base(
     removals: Optional[Path] = None,
     min_groups: Sequence[int] = (),
     min_word_groups: int = 1,
+    excluded_words: Optional[Path] = None,
+    listed_ngrams: Optional[Path] = None,
 ) -> BuiltModel:
     """Maps the counts of ``sources`` to a vocabulary and estimates the unpruned model. The result
     is cached as ``model.pickle`` under the model's work folder.
@@ -445,7 +463,9 @@ def build_base(
     ``min_counts`` and ``min_documents`` are the smallest number of occurrences and of documents
     of a stored n-gram of each order, ``min_word_documents`` the smallest number of documents of
     a vocabulary word, ``min_groups`` and ``min_word_groups`` the same limits counted in groups
-    of documents (the documents of one author are one group; ``<source>.gf1`` .. of ``docfreq``), ``names`` the person-name filter (``NAME_FILTERS``), ``removals`` a file
+    of documents (the documents of one author are one group; ``<source>.gf1`` .. of ``docfreq``),
+    ``excluded_words`` a file of words that never enter the vocabulary (``read_excluded_words``),
+    ``listed_ngrams`` a second removal list, given by the caller and never changed by a build, ``names`` the person-name filter (``NAME_FILTERS``), ``removals`` a file
     of n-grams that are not stored, nor any n-gram that contains one (``read_removals``)."""
     work = model_dir(data_dir, name)
     cache = work / "model.pickle"
@@ -464,6 +484,9 @@ def build_base(
         if removals is not None and removals.is_file()
         else None,
     }
+    for key, path in (("excluded_words_sha256", excluded_words), ("listed_ngrams_sha256", listed_ngrams)):
+        if path is not None:
+            options[key] = hashlib.sha256(path.read_bytes()).hexdigest()
     group_limits = any(limit > 1 for limit in min_groups[:order]) or min_word_groups > 1
     if group_limits:
         # recorded only when used, so that estimations cached before the limits existed stay valid
@@ -487,8 +510,10 @@ def build_base(
     word_documents = None
     if min_word_documents > 1:
         word_documents = counts.read_word_document_frequency([cdir / ("%s.df1" % s) for s in chosen], types)
+    excluded = read_excluded_words(excluded_words)
     vocabulary = counts.select_vocabulary(
-        types, vocab_size, chosen, min_count, word_documents, min_word_documents, word_groups, min_word_groups
+        types, vocab_size, chosen, min_count, word_documents, min_word_documents, word_groups, min_word_groups,
+        excluded,
     )
     table = counts.kid_table(types, vocabulary)
     document_paths: Dict[int, Path] = {}
@@ -506,6 +531,9 @@ def build_base(
             stream = extsort.read_counts(cdir / ("%s.gf%d" % (chosen[0], k)), 4 * k)
             counts.map_counts(stream, k, table, group_paths[k], work / "tmp")
     removed = read_removals(removals, vocabulary)
+    listed = read_removals(listed_ngrams, vocabulary)
+    for words_in, keys in listed.items():
+        removed.setdefault(words_in, set()).update(keys)
     banned = any_filter(
         name_filter(vocabulary, load_person_names(), names) if names != "off" else None,
         removal_filter(removed),
@@ -533,6 +561,8 @@ def build_base(
     options_out["sources"] = chosen
     options_out["vocab_size"] = len(vocabulary)
     options_out["removed_ngrams"] = sum(len(keys) for keys in removed.values())
+    options_out["listed_ngrams"] = sum(len(keys) for keys in listed.values())
+    options_out["excluded_words"] = len(excluded)
     built = BuiltModel(model, vocabulary, options_out)
     with cache.open("wb") as handle:
         pickle.dump(built, handle, protocol=pickle.HIGHEST_PROTOCOL)
@@ -693,14 +723,21 @@ def name_filter_record(mode: str) -> Dict[str, object]:
 
 def command_line(argv: Sequence[str]) -> str:
     """The command as it is recorded in a manifest: the data directory is written as DATA, because the path on the
-    build machine is nobody's business and changes nothing in the output."""
+    build machine is nobody's business and changes nothing in the output. The same holds for the lists of words
+    and n-grams a builder hands in (LIST): the manifest records their size and hash, not where they lie."""
     out: List[str] = ["python3", "-B", "tools/lm/lmbuild.py", "--data-dir", "DATA"]
+    lists = ("--exclude-words", "--remove-ngrams")
     skip = False
     for arg in argv:
         if skip:
             skip = False
         elif arg == "--data-dir":
             skip = True
+        elif arg in lists:
+            out += [arg, "LIST"]
+            skip = True
+        elif arg.startswith(tuple(name + "=" for name in lists)):
+            out.append(arg.split("=", 1)[0] + "=LIST")
         elif not arg.startswith("--data-dir="):
             out.append(shlex.quote(arg))
     return " ".join(out)
@@ -803,6 +840,8 @@ def write_model_file(
             "smallest_number_of_groups_by_order": limits_by_order(built.options, "min_groups"),
             "smallest_number_of_groups_of_a_vocabulary_word": built.options.get("min_word_groups", 1),
             "ngrams_on_the_removal_list": built.options.get("removed_ngrams", 0),
+            "of_those_listed_by_the_builder": built.options.get("listed_ngrams", 0),
+            "words_kept_out_of_the_vocabulary_by_a_list": built.options.get("excluded_words", 0),
             "person_name_filter": name_filter_record(str(built.options.get("name_filter", "off"))),
             "numbers": "every number is the class token <num> and every word in Latin letters <foreign> before "
             "counting, so no digit, address, identifier or URL is stored",
@@ -1096,6 +1135,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     p.add_argument("--min-word-groups", type=int, default=1, help="smallest number of groups of a vocabulary word")
     p.add_argument(
+        "--exclude-words", type=Path,
+        help="a file of words, one a line, that never enter the vocabulary (the manifest records how many, not which)",
+    )
+    p.add_argument(
+        "--remove-ngrams", type=Path,
+        help="a file of n-grams, model words separated by spaces, one a line: none of them is stored, nor any\n"
+        "n-gram that contains one. It is used beside the list --guard-rounds makes and is never changed.",
+    )
+    p.add_argument(
         "--guard-unit", choices=reconstruct.UNITS, default="document",
         help="what a span must not come out of alone in the reconstruction test: one document or one group",
     )
@@ -1194,6 +1242,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 min_counts=min_counts, min_documents=min_documents, min_word_documents=args.min_word_df,
                 names=args.names, removals=removals if use_removals else None,
                 min_groups=min_groups, min_word_groups=args.min_word_groups,
+                excluded_words=args.exclude_words, listed_ngrams=args.remove_ngrams,
             )
             model = built.model
             if args.prune > 0.0 and args.order > 1:
