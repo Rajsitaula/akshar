@@ -30,7 +30,7 @@ class AksharLmFormatException(message: String) : IllegalArgumentException(messag
  * A history is a [Long] holding up to three symbol ids, 21 bits each, newest in the lowest bits,
  * each stored as `id + 1` so that 0 means "no symbol".
  */
-internal class NgramTable(private val data: ByteArray, private val base: Int, length: Int) {
+internal class NgramTable(private val data: AklmBytes, private val base: Int, length: Int) {
     val order: Int
     val layout: Int
     val symbols: Int
@@ -289,6 +289,12 @@ internal object Crc32 {
     }
 
     fun of(data: ByteArray, from: Int, to: Int): Int {
+        var crc = -1
+        for (i in from until to) crc = table[(crc xor data[i].toInt()) and 0xFF] xor (crc ushr 8)
+        return crc.inv()
+    }
+
+    fun of(data: AklmBytes, from: Int, to: Int): Int {
         var crc = -1
         for (i in from until to) crc = table[(crc xor data[i].toInt()) and 0xFF] xor (crc ushr 8)
         return crc.inv()

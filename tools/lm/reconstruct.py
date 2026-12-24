@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from bisect import insort
 import struct
 import sys
 from pathlib import Path
@@ -79,7 +80,8 @@ class GreedyReader:
         return rows
 
     def choices(self, state: int) -> Tuple[int, ...]:
-        """The ``top`` most probable next symbols of ``state`` (never the sentence start)."""
+        """The ``top`` most probable next symbols of ``state`` (never the sentence start), ties
+        by lower id: what a scan of the whole vocabulary would give."""
         found = self._choices.get(state)
         if found is not None:
             return found
@@ -88,7 +90,21 @@ class GreedyReader:
         ids = self.model.unpack_state(state)
         higher: List[Tuple[int, int]] = []  # (order of the children, context entry) of longer contexts
         scored: List[Tuple[float, int]] = []
+        best: List[float] = []  # the ``top`` lowest costs so far, sorted
         backoff = 0.0
+
+        def add(cost: float, word: int) -> None:
+            scored.append((cost, word))
+            if len(best) < top or cost < best[-1]:
+                insort(best, cost)
+                del best[top:]
+
+        def seen(word: int) -> bool:
+            for order, parent in higher:
+                if table.find_child(order, parent, word) >= 0:
+                    return True
+            return False
+
         for start in range(len(ids)):
             context = ids[start:]
             k = len(context)
@@ -96,41 +112,35 @@ class GreedyReader:
             if node < 0 or k >= table.order:
                 continue
             rows = self._children(k, node) if not higher else self._ranked_children(k, node)
-            taken = 0
             for cost, word in rows:
-                if any(table.find_child(order, parent, word) >= 0 for order, parent in higher):
-                    continue
-                scored.append((cost - backoff, word))
-                taken += 1
-                if taken == top:
-                    break
+                cost -= backoff
+                if len(best) == top and cost > best[-1]:
+                    break  # sorted: nothing further can enter
+                if not seen(word):
+                    add(cost, word)
             higher.append((k + 1, node))
             backoff += table.log_bow_at(k, node)
-        # The list is in the order of the probabilities before quantisation, so equal stored
-        # scores are not in id order: take every word that ties with the last one taken.
-        taken = 0
-        last = 0.0
+        # The list is in the order of the probabilities before quantisation, so stored scores
+        # only never rise along it: stop at the first one that cannot enter any more.
         exhausted = True
         for word in self.top_unigrams:
             cost = -table.log_prob_at(1, word) - backoff
-            if taken >= top and cost != last:
+            if len(best) == top and cost > best[-1]:
                 exhausted = False
                 break
-            if any(table.find_child(order, parent, word) >= 0 for order, parent in higher):
-                continue
-            scored.append((cost, word))
-            taken += 1
-            last = cost
+            if not seen(word):
+                add(cost, word)
         if exhausted and len(self.top_unigrams) < table.count[1] - aklm.SPECIAL_COUNT:
-            # rare: the list ran out (or its end ties with words outside it); look at every word
+            # rare: the list ran out, or its end ties with words outside it; look at every word
             listed = set(self.top_unigrams)
             for word in range(aklm.SPECIAL_COUNT, table.count[1]):
-                if word in listed or any(table.find_child(order, parent, word) >= 0 for order, parent in higher):
-                    continue
-                scored.append((-table.log_prob_at(1, word) - backoff, word))
+                if word not in listed:
+                    cost = -table.log_prob_at(1, word) - backoff
+                    if not (len(best) == top and cost > best[-1]) and not seen(word):
+                        add(cost, word)
         for word in END_AND_CLASSES:
-            if not any(table.find_child(order, parent, word) >= 0 for order, parent in higher):
-                scored.append((-table.log_prob_at(1, word) - backoff, word))
+            if not seen(word):
+                add(-table.log_prob_at(1, word) - backoff, word)
         scored.sort()
         result = tuple(word for _, word in scored[:top])
         self._choices[state] = result

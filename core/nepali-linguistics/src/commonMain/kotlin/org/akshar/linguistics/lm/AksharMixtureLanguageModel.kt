@@ -40,7 +40,8 @@ import kotlin.math.ln
  *
  * Instances may be shared between threads. The only thing that changes after construction is a
  * cache of spelling scores; a value is computed from immutable data, so two threads that fill
- * the same slot write the same number.
+ * the same slot write the same number, and a thread that does not see another thread's table
+ * yet only computes a value again.
  */
 class AksharMixtureLanguageModel private constructor(
     private val models: Array<AksharNgramLanguageModel>,
@@ -56,7 +57,13 @@ class AksharMixtureLanguageModel private constructor(
     override val startState: Long =
         if (models.any { it.startState != 0L }) (AksharNgramLanguageModel.BEGIN + 1).toLong() else 0L
 
-    private val spelling: Array<FloatArray> = Array(models.size) { FloatArray(vocabularySize) { Float.NaN } }
+    /**
+     * Spelling scores of the words a model does not have, made when first needed: a model that
+     * has nearly every word of the union never pays for the table. 0 means not computed yet: a
+     * spelling score is the logarithm of a probability below one, and a file without a character
+     * model answers 0 at once, so computing that again costs nothing.
+     */
+    private val spelling: Array<FloatArray?> = arrayOfNulls(models.size)
     private val historyMask: Long = if (order > 1) (1L shl (SLOT_BITS * (order - 1))) - 1 else 0L
 
     /** Number of models in the mixture. */
@@ -101,9 +108,13 @@ class AksharMixtureLanguageModel private constructor(
     }
 
     private fun spellingOf(m: Int, id: Int): Float {
-        val cache = spelling[m]
+        var cache = spelling[m]
+        if (cache == null) {
+            cache = FloatArray(vocabularySize)
+            spelling[m] = cache
+        }
         var value = cache[id]
-        if (value.isNaN()) {
+        if (value == 0f) {
             value = models[m].spellingLogProb(wordOf(id) ?: "")
             cache[id] = value
         }

@@ -20,11 +20,12 @@ import org.akshar.linguistics.DevanagariScript
 
 /**
  * The Akshar statistical word n-gram model: a backoff model of order 1 to 4 with quantised
- * scores, read in place from one [ByteArray] in the AKLM format written by `tools/lm`.
+ * scores, read in place from the bytes of a file in the AKLM format written by `tools/lm`.
  *
- * The array is kept as it is (an Android caller can hand over the bytes of an asset read once);
- * loading validates the header and the CRC-32 and builds only a few small decode tables. Lookups
- * allocate nothing. Instances are immutable and may be shared between threads.
+ * The bytes are kept as they are: an array read once, or [AklmBytes] over a memory-mapped file
+ * so that the model stays out of the managed heap. Loading validates the header and the CRC-32
+ * and builds only a few small decode tables. Lookups allocate nothing. Instances are immutable
+ * and may be shared between threads: typing and the voice decoder use one loaded instance.
  *
  * Ids: [NepaliLanguageModel.UNKNOWN] 0, [BEGIN] 1, [END] 2, [NUMBER] 3, [FOREIGN] 4, then the
  * words in code point order. A state holds up to `order - 1` word ids, 21 bits each. [nextState]
@@ -35,7 +36,7 @@ import org.akshar.linguistics.DevanagariScript
  * number to [NUMBER] and a word in Latin letters to [FOREIGN].
  */
 class AksharNgramLanguageModel private constructor(
-    private val data: ByteArray,
+    private val data: AklmBytes,
     private val table: NgramTable,
     private val chars: NgramTable?,
     private val vocabBase: Int,
@@ -67,7 +68,7 @@ class AksharNgramLanguageModel private constructor(
     val characterOrder: Int get() = chars?.order ?: 0
 
     /** The build description stored in the file (JSON text). */
-    fun metadataJson(): String = data.decodeToString(metaOffset, metaOffset + metaLength)
+    fun metadataJson(): String = ByteArray(metaLength) { data[metaOffset + it] }.decodeToString()
 
     private val wordCount = int(vocabBase)
     private val blockSize = int(vocabBase + 4)
@@ -424,7 +425,17 @@ class AksharNgramLanguageModel private constructor(
          * @throws AksharLmFormatException when the bytes are not an undamaged AKLM file of a
          *   version this reader understands. Nothing is returned for a damaged file.
          */
-        fun load(bytes: ByteArray): AksharNgramLanguageModel {
+        fun load(bytes: ByteArray): AksharNgramLanguageModel = load(AklmByteArray(bytes))
+
+        /**
+         * Reads a model in place from [bytes], for example a memory-mapped file. The checksum
+         * pass reads every byte once; [verifyChecksum] false skips it for a file that was
+         * verified when it was installed, so that only the pages a lookup touches are read. The
+         * header and every section are validated either way.
+         *
+         * @throws AksharLmFormatException as [load] for an array.
+         */
+        fun load(bytes: AklmBytes, verifyChecksum: Boolean = true): AksharNgramLanguageModel {
             if (bytes.size < HEADER_LENGTH) throw AksharLmFormatException("file too short")
             if (bytes[0] != 'A'.code.toByte() || bytes[1] != 'K'.code.toByte() ||
                 bytes[2] != 'L'.code.toByte() || bytes[3] != 'M'.code.toByte()
@@ -434,7 +445,9 @@ class AksharNgramLanguageModel private constructor(
             val version = u16(bytes, 4)
             if (version != FORMAT_VERSION) throw AksharLmFormatException("unsupported AKLM version $version")
             if (i32(bytes, 8) != bytes.size) throw AksharLmFormatException("length field does not match the file")
-            if (Crc32.of(bytes, 16, bytes.size) != i32(bytes, 12)) throw AksharLmFormatException("checksum mismatch")
+            if (verifyChecksum && Crc32.of(bytes, 16, bytes.size) != i32(bytes, 12)) {
+                throw AksharLmFormatException("checksum mismatch")
+            }
             val layout = bytes[6].toInt() and 0xFF
             val order = bytes[7].toInt() and 0xFF
             val vocabularySize = i32(bytes, 16)
@@ -460,7 +473,7 @@ class AksharNgramLanguageModel private constructor(
                 if (offset < 0 || length < 0 || offset.toLong() + length > bytes.size) {
                     throw AksharLmFormatException("section runs past the file")
                 }
-                when (bytes.decodeToString(entry, entry + 4)) {
+                when (CharArray(4) { (bytes[entry + it].toInt() and 0xFF).toChar() }.concatToString()) {
                     "VOCB" -> { vocab = offset; vocabLength = length }
                     "NGRM" -> { ngram = offset; ngramLength = length }
                     "CHRM" -> { charOffset = offset; charLength = length }
@@ -499,15 +512,18 @@ class AksharNgramLanguageModel private constructor(
         }
 
         /** Like [load], but returns null instead of throwing. */
-        fun loadOrNull(bytes: ByteArray): AksharNgramLanguageModel? = try {
-            load(bytes)
+        fun loadOrNull(bytes: ByteArray): AksharNgramLanguageModel? = loadOrNull(AklmByteArray(bytes))
+
+        /** Like [load], but returns null instead of throwing. */
+        fun loadOrNull(bytes: AklmBytes, verifyChecksum: Boolean = true): AksharNgramLanguageModel? = try {
+            load(bytes, verifyChecksum)
         } catch (_: AksharLmFormatException) {
             null
         }
 
-        private fun u16(b: ByteArray, o: Int): Int = (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8)
+        private fun u16(b: AklmBytes, o: Int): Int = (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8)
 
-        private fun i32(b: ByteArray, o: Int): Int =
+        private fun i32(b: AklmBytes, o: Int): Int =
             (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8) or
                 ((b[o + 2].toInt() and 0xFF) shl 16) or ((b[o + 3].toInt() and 0xFF) shl 24)
     }

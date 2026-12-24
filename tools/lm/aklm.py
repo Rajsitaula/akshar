@@ -98,9 +98,11 @@ class FormatError(ValueError):
 # --------------------------------------------------------------------------------------------
 
 
-def _lloyd_codebook(values: Sequence[float], levels: int, fixed_zero: bool) -> List[float]:
+def _lloyd_codebook(values: Sequence[float], levels: int, fixed_zero: bool, power: float = 0.0) -> List[float]:
     """A codebook of at most ``levels`` values minimising the squared error (Lloyd's algorithm on
-    a fine histogram). With ``fixed_zero`` the first code is exactly 0.0."""
+    a fine histogram). With ``fixed_zero`` the first code is exactly 0.0. A value ``v`` weighs
+    ``exp(power * v)``: 0 counts every value once, 0.5 weighs a log probability by the square
+    root of the probability, which puts more levels where the probable entries are."""
     free = levels - 1 if fixed_zero else levels
     distinct = sorted(set(values))
     if fixed_zero:
@@ -112,14 +114,20 @@ def _lloyd_codebook(values: Sequence[float], levels: int, fixed_zero: bool) -> L
         high = distinct[-1]
         bins = 1 << 14
         scale = (bins - 1) / (high - low)
-        weight = [0] * bins
+        weight: List[float] = [0] * bins
         total = [0.0] * bins
+        exp = math.exp
         for value in values:
             if fixed_zero and value == 0.0:
                 continue
             index = int((value - low) * scale)
-            weight[index] += 1
-            total[index] += value
+            if power:
+                w = exp(power * value)
+                weight[index] += w
+                total[index] += value * w
+            else:
+                weight[index] += 1
+                total[index] += value
         used = [i for i in range(bins) if weight[i]]
         if len(used) <= free:
             book = [total[i] / weight[i] for i in used]
@@ -145,7 +153,7 @@ def _lloyd_codebook(values: Sequence[float], levels: int, fixed_zero: bool) -> L
             weights = [weight[i] for i in used]
             for _ in range(40):
                 sums = [0.0] * len(book)
-                counts = [0] * len(book)
+                counts: List[float] = [0] * len(book)
                 cell = 0
                 last = len(book) - 1
                 for center, w in zip(centers, weights):
@@ -163,8 +171,19 @@ def _lloyd_codebook(values: Sequence[float], levels: int, fixed_zero: bool) -> L
     return book
 
 
+#: Weight of a log probability when the 8-bit codebook is made: ``exp(PROB_WEIGHT_POWER * v)``.
+#: Counting every stored n-gram once puts nearly all levels among the rare ones and leaves a
+#: handful for the most frequent words; the square root was measured to give the perplexity of
+#: 16-bit codes (docs/linguistics/LANGUAGE_MODEL.md, section 7).
+PROB_WEIGHT_POWER = 0.5
+
+
 class Quantizer:
-    """Maps natural-log values to 8-bit codebook indices or 16-bit linear codes."""
+    """Maps natural-log values to 8-bit codebook indices or 16-bit linear codes.
+
+    A probability level (``fixed_zero`` false) decodes to the logarithm of the mean probability
+    of the values that fall in its cell, so the probability mass of a cell is kept. A backoff
+    level (``fixed_zero`` true) decodes to the mean of the logarithms."""
 
     def __init__(self, values: Sequence[float], bits: int, fixed_zero: bool, levels: int = 256) -> None:
         """``levels`` is the number of codebook entries an 8-bit code may use. Fewer than 256
@@ -174,12 +193,20 @@ class Quantizer:
         if not 2 <= levels <= 256:
             raise ValueError("levels must be 2..256")
         if bits == 8:
-            book = _lloyd_codebook(values, levels, fixed_zero)
-            self.book = [struct.unpack("<f", struct.pack("<f", v))[0] for v in book]
+            book = _lloyd_codebook(values, levels, fixed_zero, 0.0 if fixed_zero else PROB_WEIGHT_POWER)
             start = 1 if fixed_zero else 0
-            self._sorted = self.book[start:]
+            self._sorted = book[start:]
             self._offset = start
             self._mid = [(a + b) / 2.0 for a, b in zip(self._sorted, self._sorted[1:])]
+            if not fixed_zero and self._sorted:
+                sums = [0.0] * len(book)
+                members = [0] * len(book)
+                for value in values:
+                    cell = bisect_left(self._mid, value)
+                    sums[cell] += math.exp(value)
+                    members[cell] += 1
+                book = [math.log(sums[i] / members[i]) if members[i] else book[i] for i in range(len(book))]
+            self.book = [struct.unpack("<f", struct.pack("<f", v))[0] for v in book]
         elif bits == 16:
             low = min(values) if len(values) else 0.0
             high = max(values) if len(values) else 0.0
