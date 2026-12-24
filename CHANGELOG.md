@@ -88,6 +88,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Reviewed-candidates export (`corpus/schemas/community_vocabulary_decision.schema.json`):** Validated decisions only, with reviewer counts, sign-off, dates and licence grant per row. The dictionary build does not read it. Database migration `003_vocabulary_validation.sql` is required before deploying.
 - **Intake fixes:** Phone numbers written in Devanagari digits are now caught by the PII filter, and Lab dictionary headwords are checked with the dictionary build's Devanagari rules.
 
+### Nepali Morphology: One Rule Engine for Recognition, Generation and Word-List Analysis
+- **One engine (`NepaliMorphology`, `core/nepali-linguistics/.../morph/`):** Inflected words are recognised and built by rule from a root: verb paradigms with passive, causative and compound verbs, honorific and obligation forms, noun, pronoun and numeral suffix chains, agreement and a closed set of derivations. `NepaliVerbForms`, `NepaliWordForms` and `NepaliMorphologyEngine.isValidInflectedDevanagari` keep their signatures and now ask it, so typing, correction and voice text processing agree.
+- **Measured on a Raspberry Pi 5, not on Android:** With the open 50,000-word list, `isValidInflectedDevanagari` recognises 50.46% of the held-out Wikipedia tokens that are not in the list, up from 46.03%, in 3.18 µs per call instead of 7.39. It also accepts more one-edit non-words (2.42%, up from 1.56%), though 131 of 150 such words read in a sample are correct forms of some word. `NepaliWordForms.isKnown` accepts fewer (2.46%, down from 3.05%). The FLEURS dev replay of the voice text stage changes one place (word error rate 31.48% to 31.46%).
+- **Fixed readings:** Pronouns take markers on the oblique stem only (`जसबाट`, never `जोबाट`), the low-grade past is `छोएछस्`, plain `गर्यो` is understood as `गर्‍यो`, bound markers such as `हरू` are not roots, and `उनीका` is a known mistake that is no longer "corrected" into a word that does not exist.
+- **Bulk generation (`MorphologyBulkCli`):** Writes every regular form of a word list with its lemma and rule. Rules that are right for some words only are held back for review unless real text shows the word using them. From the open list it makes 1,539,936 distinct forms, of which 89,655 occur in the Wikipedia training text. They are build data for the vocabulary work and are not in the app.
+- **Bulk analysis (`MorphologyAnalyseCli`):** One word per line in; stem, rule and one of four states out. Rule names are the same as in generation.
+- **Roots instead of forms (`MorphologyStorageCli`):** 14,963 of the 50,000 open entries are regular forms of other entries, and the rules recover all of them when 761 are kept as evidence. No dictionary file has changed: what removing them does to suggestions and ranking is not measured.
+- **Documentation:** `docs/linguistics/MORPHOLOGY.md` has the rules, the API, all measurements and the questions for a linguist. Judgements of samples in it are by an AI model, not by a linguist.
+
 ---
 
 ## [0.8.0-alpha.1] - 2026-12-22
