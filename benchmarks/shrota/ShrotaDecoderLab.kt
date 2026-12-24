@@ -173,6 +173,8 @@ private class LabConfig(val name: String, val spec: String) {
             endOfSentenceWeight = float("eos") ?: base.endOfSentenceWeight,
             inflectionLogProb = float("infl"),
             userWordBonus = float("user") ?: base.userWordBonus,
+            numberWordBonus = float("num") ?: base.numberWordBonus,
+            mixedDigitPenalty = float("mix") ?: base.mixedDigitPenalty,
             contextMaxSilenceMs = map["ctx"]?.toInt() ?: base.contextMaxSilenceMs,
             previewBeamWidth = map["pbeam"]?.toInt() ?: base.previewBeamWidth,
             previewLanguageModel = flag("plm", base.previewLanguageModel),
@@ -184,7 +186,7 @@ private class LabConfig(val name: String, val spec: String) {
         val known = setOf(
             "beam", "tokens", "floor", "bonus", "penalty", "merge", "alpha", "beta", "partial", "lmfloor",
             "ralpha", "rbeta", "eos", "infl", "user", "ctx", "pbeam", "plm", "lex", "lm", "order", "bound", "greedy",
-            "carry", "share", "morph",
+            "carry", "share", "morph", "num", "mix",
         )
         for (key in map.keys) require(key in known) { "unknown decoder setting '$key'" }
     }

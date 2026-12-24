@@ -145,7 +145,7 @@ dropped immediately, so the recognizer holds at most 20 s of audio (its buffers 
 ### Decoding
 
 `ShrotaLexiconDecoder` replaces plain greedy CTC for previews and final text. It is a CTC prefix
-beam search (8 beams, at most 5 tokens per frame) over the model's own output with two additions
+beam search (8 beams, at most 5 tokens per frame) over the model's own output with four additions
 that use only knowledge the keyboard already has:
 
 - Known-word bonus: when a hypothesis completes a word that the Akshar lexicon contains, or that
@@ -162,9 +162,23 @@ that use only knowledge the keyboard already has:
   is (a vowel sign after a vowel sign or a virama, a virama after anything but a consonant, and so
   on). The tokenizer's pieces can be concatenated into such sequences.
 
-There is no word list of corrections and no rule keyed to particular words. The two weights were
-chosen on FLEURS dev and reported on FLEURS test. Decoding costs well under 1% of real time on the
-benchmark machine.
+- Number-word bonus: a word that the shared number engine reads as a number word
+  (`NepaliNumberEngine.isNumberWord`: `पचास`, `सत्ताइस`, `सय`, in any accepted spelling) gets 0.4 per
+  character on top of the known-word bonus.
+- Digit-letter penalty: a word loses 4.0 for every place where it glues a digit to Devanagari letters
+  in a way Nepali writing does not use (`NepaliNumberEngine.digitLetterBreaks`). The model's
+  vocabulary has the ten Devanagari digits and it often writes half of a spoken number with them
+  (`ए१` for `एघार`, `पचा०` for `पचास`, `४या६` for `छयालीस`). Endings that are written after digits
+  (`५औँ`, `२०८१मा`, `१०वटा`, `१२बजे`) cost nothing.
+
+There is no word list of corrections and no rule keyed to particular words; the number words come
+from the engine's grammar of numbers, not from a list made for the recognizer. The first two weights
+were chosen on FLEURS dev and reported on FLEURS test. The two number weights were chosen on the `dev`
+takes of a spoken-number set as the largest gain there that does not raise the FLEURS dev word error
+rate on the whole split or on either half, and reported on its `test` takes
+(`benchmarks/reports/shrota-numbers.md`). Both are scores, not bans: clear audio still wins. They are
+off in `ShrotaDecoderConfig.LANGUAGE_MODEL`, because nothing was measured with a language model.
+Decoding costs well under 1% of real time on the benchmark machine.
 
 #### Optional word language model
 
@@ -454,8 +468,9 @@ asked, its buttons, and its strings in both languages.
 - Not yet verified on a physical Android device; see
   `benchmarks/reports/shrota-android-evaluation.md`.
 - The recogniser writes no punctuation. The text stage adds the full stop (।) and, in clear
-  cases, a question mark; it places no commas and does not format numerals (see
-  `VOICE_TEXT_PROCESSING.md`). No English or mixed-language recognition on device.
+  cases, a question mark; it places no commas. Numbers are written as the recognizer wrote them
+  unless the user chooses digits in "Numbers in dictation" (see `VOICE_TEXT_PROCESSING.md`). No
+  English or mixed-language recognition on device.
 - The decoder can use a word language model and a user word list, but `ShrotaVoiceController`
   passes neither yet, and the model that qualifies ships only as a separate pack. Nothing about
   it is measured on a phone.
