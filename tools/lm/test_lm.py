@@ -38,6 +38,7 @@ import extsort  # noqa: E402
 import lmbuild  # noqa: E402
 import lmeval  # noqa: E402
 import lmtext  # noqa: E402
+import reconstruct  # noqa: E402
 
 ZWJ = "\u200d"
 ZWNJ = "\u200c"
@@ -989,6 +990,92 @@ class SourcesTest(unittest.TestCase):
             with gzip.open(path, "wt", encoding="utf-8") as handle:
                 handle.write("\n".join(rows) + "\n")
             self.assertEqual(lmbuild.load_person_names(path), ["राम"])
+
+
+class ReconstructionTest(unittest.TestCase):
+    """The reconstruction test finds memorised text and passes once the limits remove it."""
+
+    VOCAB = 40
+    SECRET = [30, 31, 32, 33, 34, 35, 36, 37, 30, 33, 31]  # eleven words of one document only
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        rnd = random.Random(21)
+        common = [w for w in range(5, 30)]
+        self.sentences = [rnd.choices(common, k=rnd.randrange(2, 7)) for _ in range(400)]
+        self.documents = [i // 2 for i in range(400)]
+        for _ in range(4):  # the same long sentence four times, all in document 900
+            self.sentences.append(list(self.SECRET))
+            self.documents.append(900)
+        self.words = list(lmtext.SPECIAL_TOKENS) + [chr(0x0915 + i) + "ा" for i in range(self.VOCAB - 5)]
+        self.train = self.dir / "train.txt"
+        self.train.write_text(
+            "".join(" ".join(self.words[i] for i in s) + "\n" for s in self.sentences), encoding="utf-8"
+        )
+        self.docs = self.dir / "train.docs"
+        self.docs.write_text("".join("%d\n" % d for d in self.documents), encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def model(self, name: str, **options) -> aklm.AklmModel:
+        built = estimate_from(self.sentences, 3, self.VOCAB, self.dir / name, cutoffs=(1, 1, 1), **options)
+        return aklm.AklmModel(aklm.write_model(built, self.words, self.words))
+
+    def document_counts(self, k: int) -> Path:
+        seen: Dict[Tuple[int, ...], set] = collections.defaultdict(set)
+        for sentence, document in zip(self.sentences, self.documents):
+            row = [counts.ID_BOS] + list(sentence) + [counts.ID_EOS]
+            for i in range(len(row) - k + 1):
+                seen[tuple(row[i : i + k])].add(document)
+        path = self.dir / ("df%d" % k)
+        rows = sorted((b"".join(counts.be(i + 1) for i in gram), len(found)) for gram, found in seen.items())
+        extsort.write_counts(path, iter(rows), 4 * k)
+        return path
+
+    def test_a_memorised_sentence_of_one_document_is_found(self) -> None:
+        result = reconstruct.reconstruction_test(self.model("open"), [(self.train, self.docs)])
+        self.assertEqual(result["longest_run_words"], len(self.SECRET))
+        self.assertEqual(result["spans_recovered"], len(self.SECRET) - 8 + 1)
+        self.assertEqual(result["spans_recovered_from_one_document"], len(self.SECRET) - 8 + 1)
+        self.assertFalse(result["passed"])
+
+    def test_a_sentence_in_several_documents_is_not_a_single_document_span(self) -> None:
+        self.documents[-1] = 901
+        self.docs.write_text("".join("%d\n" % d for d in self.documents), encoding="utf-8")
+        result = reconstruct.reconstruction_test(self.model("two"), [(self.train, self.docs)])
+        self.assertEqual(result["longest_run_words"], len(self.SECRET))
+        self.assertEqual(result["spans_recovered_from_one_document"], 0)
+        self.assertTrue(result["passed"])
+
+    def test_document_limit_removes_the_memorised_sentence(self) -> None:
+        paths = {k: self.document_counts(k) for k in (2, 3)}
+        model = self.model("limited", document_paths=paths, min_documents=(1, 2, 2))
+        result = reconstruct.reconstruction_test(model, [(self.train, self.docs)])
+        self.assertLess(result["longest_run_words"], 8)
+        self.assertEqual(result["spans_recovered"], 0)
+        self.assertTrue(result["passed"])
+
+    def test_choices_are_the_most_probable_next_words(self) -> None:
+        model = self.model("choices")
+        reader = reconstruct.GreedyReader(model, top=3)
+        rnd = random.Random(22)
+        states = [model.start_state, 0]
+        for sentence in self.sentences[:40] + [self.SECRET]:
+            state = model.start_state
+            for word in sentence:
+                state = model.next_state(state, word)
+                states.append(state)
+        states += [model.next_state(0, rnd.randrange(5, self.VOCAB)) for _ in range(20)]
+        for state in set(states):
+            scored = sorted(
+                (-model.log_prob(state, w), w) for w in range(self.VOCAB) if w != aklm.AklmModel.BOS
+            )
+            got = reader.choices(state)
+            self.assertEqual(len(got), 3)
+            for position, word in enumerate(got):
+                self.assertAlmostEqual(-model.log_prob(state, word), scored[position][0], places=9)
 
 
 class EvaluationTest(unittest.TestCase):
