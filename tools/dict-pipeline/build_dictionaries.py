@@ -25,7 +25,7 @@ import sys
 import unicodedata
 import urllib.request
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 _PIPELINE_DIR = Path(__file__).resolve().parent
 if str(_PIPELINE_DIR) not in sys.path:
@@ -334,9 +334,10 @@ def normalize_nepali_word(word: str) -> str:
     # Replace ASCII colon used as Devanagari visarga inside Nepali words
     if ":" in w:
         w = w.replace(":", "ः")
-    # Strip stray leading/trailing ZWJ/ZWNJ while preserving valid medial ZWJ/ZWNJ (e.g. eyelash-ra र्‍)
+    # Strip stray leading/trailing ZWJ/ZWNJ, then every joiner the engine removes before a lookup.
+    # Only the ZWJ of the eyelash (र्‍) is part of a key; a key with any other joiner is unreachable.
     w = w.strip("\u200c\u200d")
-    return w
+    return orthography_repairs.lookup_form(w)
 
 
 def is_valid_devanagari_word(word: str) -> bool:
@@ -1197,6 +1198,44 @@ def verify_outputs(output_dir: Path) -> int:
     return 0
 
 
+def unreachable_key_report(
+    ne_dir: Path,
+    entries: Dict[str, Tuple[int, int]],
+    pairs: Dict[str, Dict[str, int]],
+) -> List[str]:
+    """One line per file that holds a key the engine cannot reach (empty when all can be found).
+
+    A key is reachable when it equals what the engine searches for after normalizing that same
+    key (``orthography_repairs.is_reachable_key``). Checked: every entry of the lexicon, both words
+    of every pair, and both columns of the alias table. An alias input is matched against the text
+    as typed, before joiners are removed, so it only has to be in Devanagari normal form.
+    """
+    report: List[str] = []
+
+    def check(what: str, keys: Iterable[str], rule: Callable[[str], bool]) -> None:
+        bad = [k for k in keys if not rule(k)]
+        if bad:
+            shown = [k.replace("\u200d", "<ZWJ>").replace("\u200c", "<ZWNJ>") for k in bad[:8]]
+            report.append(f"{what}: {len(bad)} unreachable, for example {shown}")
+
+    check("akshar_ne_v1.tsv entries", entries, orthography_repairs.is_reachable_key)
+    check(NEPALI_PAIRS_FILE + " first words", pairs, orthography_repairs.is_reachable_key)
+    seconds = {w for table in pairs.values() for w in table}
+    check(NEPALI_PAIRS_FILE + " second words", seconds, orthography_repairs.is_reachable_key)
+    aliases_path = ne_dir / NEPALI_ALIASES_FILE
+    if aliases_path.is_file():
+        try:
+            rows = orthography_repairs.read_alias_table(aliases_path)
+        except ValueError:
+            rows = []
+        check(NEPALI_ALIASES_FILE + " preferred forms", {r[1] for r in rows}, orthography_repairs.is_reachable_key)
+        check(
+            NEPALI_ALIASES_FILE + " inputs", {r[0] for r in rows},
+            lambda k: akd_compiler.normalize_devanagari(k) == k,
+        )
+    return report
+
+
 def verify_nepali_side_files(ne_dir: Path) -> List[str]:
     """Checks that tie the Nepali files to one another.
 
@@ -1227,6 +1266,9 @@ def verify_nepali_side_files(ne_dir: Path) -> List[str]:
             f"{akd_path} does not hold the rows of {tsv_path.name}: only in text {only_text}, "
             f"only in binary {only_binary}, different weight or flags {differ}"
         )
+    errors.extend(
+        f"{ne_dir}: {line}" for line in unreachable_key_report(ne_dir, entries, read_nepali_pairs(ne_dir / NEPALI_PAIRS_FILE))
+    )
     for word, (_freq, flags) in in_akd.items():
         fault = tiers.check_flags(flags)
         if fault is not None:
@@ -1451,6 +1493,10 @@ def compile_public_nepali_akd(ne_dir: Path, provenance_tag: str = "") -> Tuple[D
     """
     entries = read_nepali_tsv(ne_dir / "akshar_ne_v1.tsv")
     pairs = read_nepali_pairs(ne_dir / NEPALI_PAIRS_FILE)
+    # Build-time reachability check: no key may be written that a lookup cannot find.
+    faults = unreachable_key_report(ne_dir, entries, pairs)
+    if faults:
+        raise SystemExit("unreachable keys, the dictionary is not built:\n  " + "\n  ".join(faults))
     tag = provenance_tag or "akshar_ne_v1;pipeline=2;base=mpp-ne-np-lgpl2.1;weights=production-corpora"
     akd_bytes, akd_stats = akd_compiler.compile_akd_bytes(entries=entries, mwe_transitions=pairs, provenance_tag=tag)
     if akd_stats["word_count"] != len(entries):

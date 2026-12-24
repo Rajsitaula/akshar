@@ -847,5 +847,49 @@ class AkdCompilerTest(unittest.TestCase):
             self.assertEqual(stats["word_count"], len(entries) - 1)
 
 
+class ReachableKeyTest(unittest.TestCase):
+    """Every stored key must equal what the engine searches for (C6 item 6)."""
+
+    ZWJ, ZWNJ = "\u200d", "\u200c"
+
+    def test_lookup_form_removes_shaping_joiners_and_keeps_the_eyelash(self):
+        self.assertEqual(repairs.lookup_form("श्रीमान्" + self.ZWNJ + "को"), "श्रीमान्को")
+        self.assertEqual(repairs.lookup_form("क्" + self.ZWJ + "ष"), "क्ष")
+        eyelash = "गर्" + self.ZWJ + "यो"
+        self.assertEqual(repairs.lookup_form(eyelash), eyelash)
+        self.assertEqual(repairs.lookup_form("घर" + self.ZWJ), "घर")
+        self.assertEqual(repairs.lookup_form("घर"), "घर")
+
+    def test_a_key_with_a_shaping_joiner_is_unreachable(self):
+        self.assertTrue(repairs.is_reachable_key("घरमा"))
+        self.assertTrue(repairs.is_reachable_key("गर्" + self.ZWJ + "यो"))
+        self.assertFalse(repairs.is_reachable_key("अट्" + self.ZWNJ + "टा"))
+        self.assertFalse(repairs.is_reachable_key("अक्" + self.ZWJ + "सर"))
+        count, examples = repairs.unreachable_keys(["घर", "अट्" + self.ZWNJ + "टा"])
+        self.assertEqual(count, 1)
+        self.assertEqual(examples, ["अट्<ZWNJ>टा"])
+
+    def test_the_pipeline_forms_are_reachable(self):
+        for raw in ("अट्" + self.ZWNJ + "टा", "क्" + self.ZWJ + "ष", "गर्" + self.ZWJ + "यो"):
+            self.assertTrue(repairs.is_reachable_key(bd.normalize_nepali_word(raw)), raw)
+            self.assertTrue(repairs.is_reachable_key(repairs.lexicon_form(raw)), raw)
+
+    def test_the_build_check_names_the_file_and_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            entries = {"घर": (10, 16), "अट्" + self.ZWNJ + "टा": (5, 16)}
+            pairs = {"घर": {"मा" + self.ZWJ: 3}}
+            report = bd.unreachable_key_report(Path(tmp), entries, pairs)
+            self.assertEqual(len(report), 2, report)
+            self.assertIn("akshar_ne_v1.tsv entries: 1 unreachable", report[0])
+            self.assertIn("second words: 1 unreachable", report[1])
+            self.assertEqual(bd.unreachable_key_report(Path(tmp), {"घर": (10, 16)}, {"घर": {"मा": 3}}), [])
+
+    def test_the_committed_dictionary_has_no_unreachable_key(self):
+        ne_dir = Path(__file__).resolve().parents[2] / "app/src/main/assets/ime/dict/ne_NP"
+        entries = bd.read_nepali_tsv(ne_dir / "akshar_ne_v1.tsv")
+        pairs = bd.read_nepali_pairs(ne_dir / bd.NEPALI_PAIRS_FILE)
+        self.assertEqual(bd.unreachable_key_report(ne_dir, entries, pairs), [])
+
+
 if __name__ == "__main__":
     unittest.main()

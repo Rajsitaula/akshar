@@ -71,9 +71,51 @@ _CONFUSION_TABLE = str.maketrans({
 _NASAL_BEFORE_CONSONANT_RE = re.compile("[\u0919\u091e\u0923\u0928\u092e]" + HALANTA + "(?=" + _CONS + ")")
 
 
+def lookup_form(word: str) -> str:
+    """The key the keyboard looks a word up under: every ZWNJ and every ZWJ is removed, except the
+    ZWJ of the eyelash (after र + halanta), which changes the spelling. The same rule as
+    ``NepaliWordForms.lookupKey`` in the engine; the two must stay equal."""
+    if ZWJ not in word and ZWNJ not in word:
+        return word
+    out: List[str] = []
+    for i, ch in enumerate(word):
+        if ch == ZWNJ:
+            continue
+        if ch == ZWJ and not (i >= 2 and word[i - 1] == HALANTA and word[i - 2] == RA):
+            continue
+        out.append(ch)
+    return "".join(out)
+
+
+def runtime_key(word: str) -> str:
+    """What the engine turns ``word`` into before it searches the lexicon: its Devanagari normal
+    form (``DevanagariUnicodeComposer.normalizeDevanagari``), then ``lookup_form``."""
+    return lookup_form(akd_compiler.normalize_devanagari(word))
+
+
+def is_reachable_key(word: str) -> bool:
+    """True when a stored key equals what a lookup of that same key searches for. A key for which
+    this is false is in the file and can never be found."""
+    return runtime_key(word) == word
+
+
+def unreachable_keys(keys: Iterable[str], limit: int = 8) -> Tuple[int, List[str]]:
+    """How many of ``keys`` can never be found, and the first few of them with the joiners shown."""
+    count, examples = 0, []
+    for key in keys:
+        if is_reachable_key(key):
+            continue
+        count += 1
+        if len(examples) < limit:
+            examples.append(key.replace(ZWJ, "<ZWJ>").replace(ZWNJ, "<ZWNJ>"))
+    return count, examples
+
+
 def lexicon_form(word: str) -> str:
-    """The normal form of a lexicon key; the same steps as ``build_dictionaries.normalize_nepali_word``
-    followed by ``akd_compiler.normalize_devanagari``."""
+    """The normal form of a lexicon key: the same steps as ``build_dictionaries.normalize_nepali_word``,
+    then ``akd_compiler.normalize_devanagari`` and ``lookup_form``. The result is a key the engine
+    can reach (``is_reachable_key``): a joiner that only changes the shape of a conjunct is not part
+    of a key, because every lookup of the engine removes it."""
     w = unicodedata.normalize("NFC", word.replace("\ufeff", "").strip())
     for bad, good in _FAKE_VOWELS:
         if bad in w:
@@ -81,7 +123,7 @@ def lexicon_form(word: str) -> str:
     if ":" in w:
         w = w.replace(":", "ः")
     w = w.strip(ZWNJ + ZWJ)
-    return akd_compiler.normalize_devanagari(w)
+    return lookup_form(akd_compiler.normalize_devanagari(w))
 
 
 def is_valid_devanagari_word(word: str) -> bool:
