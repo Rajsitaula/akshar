@@ -38,6 +38,7 @@ import vp_properties as vp
 HELD_OUT_FIFTHS = 2            # two fifths of the labelled words are held out
 PRECISION_VALID = 0.90         # the "valid word" threshold: fit-part precision at or above this
 PRECISION_HIGH = 0.97          # the stricter threshold
+MIN_OWN_ROWS = 200             # sampled fit rows needed before thresholds are chosen on them alone
 L2 = 1.0                       # ridge penalty on the weights (not on the intercept)
 ITERATIONS = 3000
 STEP_SAFETY = 0.9
@@ -189,6 +190,14 @@ def measure(scored: Sequence[Tuple[float, int]], t: float) -> Dict[str, object]:
     return out
 
 
+def _own_measure(scored: Sequence[Tuple[float, int]], rows: Sequence[Tuple[List[float], int, str]],
+                 wanted: Dict[str, Tuple[str, str, str]], t_valid: float, t_high: float) -> object:
+    own = [(p, y) for (p, y), (_, _, word) in zip(scored, rows) if wanted[word][1] != "ai-agreement"]
+    if not own:
+        return "NOT_MEASURED"
+    return {"valid": measure(own, t_valid), "high": measure(own, t_high)}
+
+
 def run_stage(run: vc.Run, labels: Optional[str] = None) -> Dict[str, object]:
     wanted, info = load_labels(run, labels)
     found: Dict[str, List[float]] = {}
@@ -225,14 +234,21 @@ def run_stage(run: vc.Run, labels: Optional[str] = None) -> Dict[str, object]:
     b, w = fit_logistic(xs, ys, vp.FEATURE_SIGNS)
     model = vp.Model(b, tuple(w), 0.5, 0.5)
     scored = {part: [(round(model.score(x), 6), y) for x, y, _ in rows[part]] for part in rows}
-    t_valid = threshold_for(scored["fit"], PRECISION_VALID)
-    t_high = max(t_valid, threshold_for(scored["fit"], PRECISION_HIGH))
+    # Thresholds are chosen on the fit rows that were sampled from this pipeline's own vocabulary
+    # when there are enough of them: the earlier lexicon's words are nearly all valid and would
+    # make any threshold look precise.
+    own = [(p, y) for (p, y), (_, _, word) in zip(scored["fit"], rows["fit"]) if wanted[word][1] != "ai-agreement"]
+    basis = own if len(own) >= MIN_OWN_ROWS and 0 < sum(y for _, y in own) < len(own) else scored["fit"]
+    t_valid = threshold_for(basis, PRECISION_VALID)
+    t_high = max(t_valid, threshold_for(basis, PRECISION_HIGH))
 
     document = {
         "features": list(vp.FEATURE_NAMES), "signs": list(vp.FEATURE_SIGNS),
         "what_each_feature_measures": {f[0]: f[2] for f in vp.FEATURES},
         "intercept": round(b, 6), "weights": [round(x, 6) for x in w],
         "thresholds": {"valid": t_valid, "high": t_high},
+        "thresholds_chosen_on": ("fit rows sampled from this pipeline's vocabulary" if basis is own else "all fit rows")
+                                + f" ({len(basis)} rows, each row counting once)",
         "parameters": {"ridge": L2, "iterations": ITERATIONS, "step_safety": STEP_SAFETY, "held_out_fifths": HELD_OUT_FIFTHS,
                        "precision_wanted_valid": PRECISION_VALID, "precision_wanted_high": PRECISION_HIGH},
     }
@@ -254,6 +270,8 @@ def run_stage(run: vc.Run, labels: Optional[str] = None) -> Dict[str, object]:
         "labelled_words_not_attested_by_any_source": absent,
         "model": document,
         "fit_part": {"valid": measure(scored["fit"], t_valid), "high": measure(scored["fit"], t_high)},
+        "fit_part_sampled_rows": {"valid": measure(own, t_valid), "high": measure(own, t_high)} if own else "NOT_MEASURED",
+        "held_out_part_sampled_rows": _own_measure(scored["held-out"], rows["held-out"], wanted, t_valid, t_high),
         "held_out_part": {"valid": measure(scored["held-out"], t_valid), "high": measure(scored["held-out"], t_high)},
         "note": "labels are judgements of language models, not of a linguist; the labelled words were drawn from "
                 "an earlier lexicon and from this pipeline's samples, not at random from the vocabulary",

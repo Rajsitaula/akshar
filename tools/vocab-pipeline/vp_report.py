@@ -257,13 +257,13 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     add(f"Model: logistic, intercept {n(model.get('intercept'))}, signs fixed before the fit. Thresholds: valid "
         f"{n(get(model, 'thresholds', 'valid'))}, high {n(get(model, 'thresholds', 'high'))} (the lowest scores at which "
         f"the fit part reaches precision {n(get(model, 'parameters', 'precision_wanted_valid'))} and "
-        f"{n(get(model, 'parameters', 'precision_wanted_high'))}).")
+        f"{n(get(model, 'parameters', 'precision_wanted_high'))}; chosen on {n(model.get('thresholds_chosen_on'))}).")
     add("")
     L.extend(table(["evidence", "weight", "what it measures"], [(f, w, what.get(f, "")) for f, w in zip(feats, weights)], right=(1,)))
     add("The score alone, on the two parts (precision and recall with 95% Wilson intervals):")
     add("")
     srows = []
-    for part in ("fit_part", "held_out_part"):
+    for part in ("fit_part", "held_out_part", "fit_part_sampled_rows", "held_out_part_sampled_rows"):
         for t in ("valid", "high"):
             m = get(fit, part, t) or {}
             srows.append((part.replace("_", " "), t, m.get("threshold"), rate(m.get("precision")), rate(m.get("recall")),

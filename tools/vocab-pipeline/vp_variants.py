@@ -19,6 +19,7 @@ forms can be different words (दियो and दीयो, फेरि and �
 
 from __future__ import annotations
 
+import functools
 import re
 from typing import Callable, Dict, Iterator, List, NamedTuple, Optional, Sequence, Tuple
 
@@ -73,11 +74,36 @@ def fold(word: str, skip: str = "") -> str:
     return word
 
 
+@functools.lru_cache(maxsize=8192)
+def _folds_without(word: str) -> Tuple[str, ...]:
+    """The fold of ``word`` with each feature left out in turn (cached: clusters ask many times).
+
+    A feature that changes nothing on the way cannot matter, so only the others are folded again.
+    """
+    before: List[str] = []
+    active: List[int] = []
+    cur = word
+    for i, (_, fn) in enumerate(FEATURES):
+        before.append(cur)
+        nxt = fn(cur)
+        if nxt != cur:
+            active.append(i)
+        cur = nxt
+    out = [cur] * len(FEATURES)
+    for i in active:
+        w = before[i]
+        for _, fn in FEATURES[i + 1:]:
+            w = fn(w)
+        out[i] = w
+    return tuple(out)
+
+
 def kinds(a: str, b: str) -> Tuple[str, ...]:
     """The features by which two words of one cluster differ."""
     if a == b:
         return ()
-    return tuple(name for name in FEATURE_NAMES if fold(a, skip=name) != fold(b, skip=name))
+    fa, fb = _folds_without(a), _folds_without(b)
+    return tuple(name for i, name in enumerate(FEATURE_NAMES) if fa[i] != fb[i])
 
 
 # ---------------------------------------------------------------------------------------------
