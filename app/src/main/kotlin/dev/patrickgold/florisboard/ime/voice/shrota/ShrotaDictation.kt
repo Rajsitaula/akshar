@@ -79,6 +79,9 @@ interface ShrotaDictationListener {
  *   [ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS] words is ignored.
  * @property userWords the user's own words (names, places), or null. Like [lexicon] it is asked
  *   on the worker thread and must answer from memory.
+ * @property lookAhead the prefix index of the language model's vocabulary
+ *   ([ShrotaVocabularyBound.forDictation]), or null. It is used only by a dictation that uses the
+ *   language model, and lives as long as the engine.
  */
 class ShrotaEngine(
     val model: ShrotaAcousticModel,
@@ -88,6 +91,7 @@ class ShrotaEngine(
     val lexicon: ShrotaLexicon?,
     val languageModel: () -> NepaliLanguageModel? = { null },
     val userWords: ShrotaLexicon? = null,
+    val lookAhead: ShrotaPrefixBound? = null,
 )
 
 /**
