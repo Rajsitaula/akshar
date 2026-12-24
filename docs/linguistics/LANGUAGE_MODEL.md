@@ -11,11 +11,12 @@ dependency. A model is one file that is read in place, from a `ByteArray` or fro
 
 Status on 2026-12-24: the pipeline, the file format, the reader, the run-time mixture, the
 safeguards against reconstruction and their tests exist, and two model files that follow the
-shipping rules have been built and measured. No model file is part of the app yet: nothing under
-`app/` reads one, and no model file is committed. Section 8 says what has been measured
-(Raspberry Pi 5, Python 3 and JDK 17; nothing here is an Android measurement, and a lower
-perplexity or a higher word coverage is not a measurement of voice recognition) and section 9
-what has not.
+shipping rules have been built and measured. No model file is committed and no build bundles
+one; the app reads an installed pack for dictation and, since 2026-12-25, for next-word
+prediction and Romanized candidates (section 10), and without a pack every result is what it
+was. Section 8 says what has been measured (Raspberry Pi 5, Python 3 and JDK 17; nothing here is
+an Android measurement, and a lower perplexity or a higher word coverage is not a measurement of
+voice recognition) and section 9 what has not.
 
 ## Contents
 
@@ -28,6 +29,7 @@ what has not.
 7. [Contract for callers](#7-contract-for-callers)
 8. [Measurements](#8-measurements)
 9. [What is not done](#9-what-is-not-done)
+10. [Typing: next words and Romanized candidates](#10-typing-next-words-and-romanized-candidates)
 
 ## 1. Data policy: packs
 
@@ -246,6 +248,9 @@ Ids: 0 `<unk>`, 1 sentence start, 2 sentence end, 3 `<num>`, 4 `<foreign>`, then
 | `AklmBytes` | The bytes of a file: a size and a byte at an index. `load(ByteArray)` wraps an array; any other storage implements the two members. |
 | `AklmFiles`, `AklmBuffer` (JVM and Android) | `AklmFiles.map(file)` maps a file read-only and loads it; `map(channel, offset, length)` maps a region, which is how an uncompressed asset inside an APK is reached. `verifyChecksum = false` skips the one pass over the file that the CRC needs, so no page is read before it is used. |
 | `AksharMixtureLanguageModel` | Several model files as one model (packs). |
+| `LanguageModelPacks`, `LanguageModelPackFiles` | Finds the installed packs and builds the one model of the keyboard (section 6.1). Plain Kotlin, no platform call. |
+| `LanguageModelHolder` (JVM and Android) | Keeps that model for the process: loaded once, shared by typing and voice. |
+| `NepaliTypingLanguageModel`, `TypingLanguageModelConfig` | What next-word prediction and Romanized candidate ranking ask of the model (section 10). |
 | `NepaliLmText` | The text rules of section 2 for running text. |
 | `NgramTable` | Internal: the table reader for both layouts. |
 
@@ -254,9 +259,12 @@ Unknown words never get probability zero. `unknownWordLogProb(state, word)` is
 like a Nepali word costs less than a random one.
 
 One instance serves typing and voice. An instance is immutable after loading and holds no
-per-caller state: the state of a history is a `Long` the caller keeps. The keyboard service
-should load the installed packs once, build one mixture and hand the same object to the
-predictor and to the voice decoder.
+per-caller state: the state of a history is a `Long` the caller keeps. The app has one
+`LanguageModelHolder` (`AksharLanguageModels`); the typing providers and the voice controller ask
+it, so the installed packs are opened once and the same mapped object goes to the predictor, to
+the transliterator and to the voice decoder. `LanguageModelSharingTest` has eight threads ask one
+holder at once and checks that the model file is opened once and every caller holds the same
+object.
 
 The vocabulary is not held a second time. Words are read from the `VOCB` section in place:
 `wordId` is a binary search over the front-coded blocks and `wordOf` decodes one block. The
@@ -311,8 +319,11 @@ app/src/<source set>/assets/ime/lm/ne_NP/<pack>/
     <name>.aklm    one model file
 ```
 
-`ShrotaLanguageModelPacks.load` (pure Kotlin, `app/src/main/kotlin/.../voice/shrota/`) reads every
-folder under `ime/lm/ne_NP/` in name order and builds one model:
+`LanguageModelPacks.load` (`core/nepali-linguistics`, common code; until 2026-12-25 it lived in
+the voice package of the app as `ShrotaLanguageModelPacks`) reads every folder under
+`ime/lm/ne_NP/` in name order and builds one model. It has no platform call: the licence digest
+is a plain Kotlin SHA-256 (`Sha256`, checked against the published vectors and against the
+platform digest at every padding length).
 
 - A pack is used only when its `PACK.json` parses, says `component: "language-model"`, has an
   `id` and a `licence_spdx`, and names a licence file that is present, is not empty, and has the
@@ -331,16 +342,27 @@ folder under `ime/lm/ne_NP/` in name order and builds one model:
 On Android the model file is mapped in place from the APK
 (`AssetManager.openFd` and `AklmFiles.map(channel, offset, length)`), which needs the asset to be
 stored uncompressed: `androidResources { noCompress += "aklm" }` in `app/build.gradle.kts`. A
-compressed asset cannot be mapped and is treated as no pack. `ShrotaVoiceController` looks for the
-packs once per process, when the first voice engine loads (`ShrotaLanguageModelHolder`), keeps the
-result, including "none", and drops it with the voice model when the system asks for memory.
+compressed asset cannot be mapped and is treated as no pack (`AssetLanguageModelPackFiles`).
 
-The first caller is the voice decoder, which uses a model only when it knows at least 50,000
-words (`ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS`); see
-`docs/architecture/VOICE_TYPING.md`. The loader and the holder do not depend on voice classes
-apart from their names and package, so the predictor can be handed the same object later.
+`AksharLanguageModels` (`app/src/main/kotlin/.../ime/nlp/`) is the holder of the process. Whoever
+asks first maps the files, and the result, including "none", is kept:
 
-`ShrotaLanguageModelPacksTest` runs the loader on a directory with the tiny models of
+- The voice controller calls `ensureLoaded` on the worker thread that loads the voice engine,
+  as before.
+- The typing providers call `ensureLoadedInBackground` before they ask for candidates. It starts
+  one daemon thread and returns at once; until the load has finished, candidates are what they
+  are without a model, so no key waits for a file.
+- `typingModelFor(field)` is null in password and PIN fields, in email address fields and in
+  fields that are not text, the fields in which the keyboard offers no suggestions. The model is
+  read-only: nothing the user types reaches it and nothing is learned from any field.
+- `release` (called with the voice model when the system asks for memory) forgets the model; a
+  feature that is using it keeps its own reference, and the next request maps the packs again.
+
+The voice decoder uses a model only when it knows at least 50,000 words
+(`ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS`); see `docs/architecture/VOICE_TYPING.md`. Typing
+has no such limit, because it only adds behind the shipped tables (section 10).
+
+`ShrotaLanguageModelPacksTest` (app) runs the loader on a directory with the tiny models of
 `tools/lm/fixture/`: no folder, a complete pack, a missing, empty or different licence text, a
 damaged, truncated or empty model, a manifest that is not JSON, describes another size, another
 component or a path outside the pack, a reader that throws an error, two packs mixed, and the
@@ -401,11 +423,10 @@ For the owners of other modules (nothing of theirs was changed here):
   utterance ends, and weight the sum against the acoustic score with a scale fitted on FLEURS dev.
   Tokenise the hypothesis text with `NepaliLmText` first, because the recogniser writes digits
   and Latin words.
-- Next-word prediction: `predict(stateAfter(contextTokens(textBeforeCursor)), n)`, then merge
-  with the user's overlay and filter with the lexicon as today. The model does not replace the
-  offensive-word filter.
-- Autocorrect and candidate ranking: add `weight * logProb(state, wordId(candidate))` to the
-  existing score of each candidate; an unknown candidate uses `unknownWordLogProb`.
+- Next-word prediction and Romanized candidate ranking: done, through
+  `NepaliTypingLanguageModel` (section 10). The model does not replace the offensive-word
+  filter; a word it proposes passes the lexicon's eligibility policy or is not shown.
+- Autocorrect: not connected. The same wrapper's `contextEvidence` is the quantity to add.
 - Android: store each pack's model uncompressed, map it with `AklmFiles.map` (a file) or with
   the channel, offset and length of the asset, on a background thread; call the mixture once and
   keep it for the life of the keyboard service. Reading the asset into a `ByteArray` and calling
@@ -699,8 +720,245 @@ pass; the whole core module 365 tests pass.
 - Pack descriptions (`PACK.json` with attribution and licence text) were assembled for both
   packs in the data directory with `lmbuild.py pack`. The app can read such a pack from its
   assets (section 6.1); no build step copies one there, and none is committed.
-- Only the voice decoder asks for the model. The predictor does not use it yet.
+- Autocorrect, Devanagari word completion and glide typing do not ask the model (section 10.5).
 - A morphology-aware variant (scoring an unknown inflected form through its stem).
 - Loading without the checksum pass, and a mapped file on Android, are written and tested on
   the JVM but not measured.
 - Word ids shared with the lexicon (section 6).
+
+## 10. Typing: next words and Romanized candidates
+
+Since 2026-12-25 the two typing providers ask the same model object as the voice decoder, through
+`NepaliTypingLanguageModel` (`core/nepali-linguistics`, common code). The model is an addition
+behind the shipped tables and never a replacement: `NepaliWordPredictor` has no answer at 67 to
+83 % of the positions of running text, but where it answers it is far better than the model
+(section 8), so its answers are never moved.
+
+Everything in this section was measured on a Raspberry Pi 5 with a desktop JVM 17, on the
+development material only: the `seed` and `v2_realworld` typing sets and the development slices
+of the model (`spoken.txt`, `conversational.txt`, `fleurs-dev.txt`). The held-out typing set was
+not read. Nothing was measured on Android. The three model configurations are the base file
+alone (140,350 bytes), base with the open-sa 3-gram file (4,357,531 bytes together) and base
+with the pruned open-sa file (2,623,480 bytes together). No model file is committed, and whether
+the open-sa pack ships is the owner's decision.
+
+### 10.1 No pack, no change
+
+Every engine method takes the model as an optional last argument with the default `null`
+(`NepaliWordPredictor.predictNextWords` and `predictCompletions`,
+`RomanizedNepaliTransliterator.transliterate`). With `null` the code path is the one that
+existed before. Checked: the benchmark CLI built from the integration commit without this work
+and the one built with it, both without a pack, write the same candidates and auto-commits for
+all 215 `seed` records and all 490 `v2_realworld` records.
+
+The app passes `null` when no pack is installed, while a pack is still loading, and in every
+field where no suggestion may be shown (section 6.1). The model is read-only: typing teaches it
+nothing, in any field.
+
+### 10.2 Next words
+
+`NepaliWordPredictor.predictNextWords` first builds its own list as before: learned
+continuations of the user, the shipped pair and triple tables, the followers of a number. Only
+when that list is shorter than the number of slots asked for does
+`NepaliTypingLanguageModel.fillNextWords` add words, after the shipped ones:
+
+1. The state is the one or two words before the cursor (`stateAfter`).
+2. The model's most probable next words are read in order (`predict`, the first 48).
+3. A word is taken only when it is a Devanagari word and not a class token, is not already in
+   the list, is not on the user's block list, and passes the eligibility policy for
+   `LexiconFeature.NEXT_WORD_PREDICTION` exactly as a shipped continuation does
+   (`NepaliMorphology.recognise(...).eligibility(...)`): no offensive word unless the user
+   allowed them, tier rules, the user's own words respected.
+4. The confidence of a filled word is never above that of the word before it.
+
+Two choices were measured both ways (3 slots; "first" and "within 3" count the positions where
+the word that was really written next is first or among the three; base with the open-sa 3-gram
+file unless another model is named):
+
+| Text (positions) | Shipped tables only | Lexicon words, seen context | Lexicon words, any context | Any model word, seen context |
+|---|---:|---:|---:|---:|
+| `seed` sentences (94), first / within 3 | 9 / 14 | 11 / 20 | 11 / 20 | 11 / 20 |
+| `v2_realworld` sentences (190) | 16 / 23 | 25 / 42 | 25 / 42 | 25 / 42 |
+| `spoken.txt` (3,858) | 68 / 92 | 314 / 534 | 314 / 534 | 318 / 538 |
+| `conversational.txt` (1,334) | 51 / 84 | 99 / 190 | 99 / 190 | 96 / 190 |
+| words offered that the lexicon does not know, `spoken.txt` / `conversational.txt` | 0 / 0 | 0 / 0 | 0 / 0 | 105 / 87 |
+
+- **Words the model knows and the lexicon does not** (the model's vocabulary is only 45 %
+  lexicon keys): not offered (`ModelNextWordRule.LEXICON_WORDS`). Offering them
+  (`ANY_MODEL_WORD`) gains 4 first places in 3,858 on one text and loses 3 in 1,334 on the
+  other, and puts 105 and 87 words on the strip that have no tier and no offensive flag, so
+  nothing but the user's block list could keep one away. The rule stays in the code for
+  measurement only.
+- **A previous word the model has no continuation for:** nothing is filled
+  (`nextWordNeedsSeenContext`). Without a seen context the model can only name the most frequent
+  words of the language, whatever was written. With the open-sa file this case is rare and the
+  two columns are equal; with the base file alone "any context" finds a little more (`seed` 11 /
+  19 against 10 / 18, `spoken.txt` 130 / 230 against 121 / 207) by showing the same few words
+  after every unknown word, which was judged not worth a strip that always shows something.
+
+The same counts for the other two configurations with the rule that ships (lexicon words, seen
+context): base alone `seed` 10 / 18, `v2_realworld` 21 / 33, `spoken.txt` 121 / 207,
+`conversational.txt` 89 / 163; base with the pruned file 12 / 21, 25 / 43, 298 / 514, 96 / 181.
+
+### 10.3 Romanized candidates in context
+
+One rule for every word, in `NepaliTypingLanguageModel.addContextEvidence`, applied to the
+scores of `RomanizedNepaliTransliterator.transliterate` after the lexicon, pair-table, personal
+and offensive terms and before the list is cut:
+
+```
+evidence(word) = max(0, ln P(word | previous words) - ln P(word | no history))
+score(word)   += weight * min(evidence(word), cap)
+```
+
+- The frequency of the word cancels out of the difference, which matters because the
+  candidate's own score already holds it. What is left is only what the previous words say.
+- Only what the model has seen counts. A word the model does not know, and a word it has not
+  seen after these words, get nothing, and no score is lowered: a model of a few megabytes has
+  not seen most correct pairs, so absence is no evidence against a reading.
+- The influence is bounded: a candidate that leads another by more than `weight * cap` cannot be
+  overtaken. For comparison, an exact lexicon match is worth about 4 and an explicit personal
+  word 1.0 to 1.15 on the same scale.
+- Without a previous word, with a previous word the model has no continuation for, and with a
+  weight of zero nothing is asked and nothing changes. Isolated-word ranking is untouched.
+
+**The weight that ships is 0: the rule is implemented, tested and switched off**
+(`TypingLanguageModelConfig.DEFAULT_ROMAN_CONTEXT_WEIGHT`), with a cap of 4.
+
+How it was chosen. The typing sets hold too few ambiguous keys to fit a weight, so a round trip
+was added to the tool: every word of a development text is written in Roman letters by the
+engine's own romanizer with the vowel lengths folded, and typed back with the two words before
+it as context. Those spellings are machine-made. They are a tuning aid, not human typing, and
+no accuracy is claimed from them. The weight was tuned on the `seed` sentences and the first
+5,878 words of `spoken.txt` with base and the open-sa 3-gram file, by a rule fixed before the
+run: among the points with `weight * cap` below 1.0 that lose no tuning sentence, take the one
+with the most words gained minus lost, and only if it gains at least twice what it loses;
+otherwise 0.
+
+| Weight | Cap 2: gained / lost | Cap 4: gained / lost |
+|---:|---:|---:|
+| 0.05 | 6 / 7 | 9 / 7 |
+| 0.1 | 10 / 7 | 15 / 8 |
+| 0.15 | 10 / 11 | 20 / 12 |
+| 0.2 | 15 / 13 | 25 / 14 |
+| 0.3 | 20 / 15 | 26 / 17 |
+| 0.4 | 24 / 17 | 27 / 22 |
+
+(Words of 5,878 whose first candidate becomes right or stops being right; 4,992 are right
+without the model. The `seed` sentences stay at 29 of 30 at every point.) No point gains twice
+what it loses, so the rule gave 0.
+
+On records that were not used for tuning, at the best candidate point (weight 0.1, cap 4):
+
+| Not tuned on | Base alone | Base + open-sa 3-gram | Base + pruned |
+|---|---:|---:|---:|
+| `seed` sentences (30) | 29, no change | 29, no change | 29, no change |
+| `v2_realworld` sentences (65) | 64, no change | 64, no change | 64, no change |
+| `conversational.txt` round trip (1,639 words), gained / lost | 1 / 1 | 3 / 0 | 2 / 0 |
+| `fleurs-dev.txt` round trip (2,497 words), gained / lost | 2 / 7 | 10 / 3 | 7 / 3 |
+
+So a small weight helps a little with the larger files and hurts with the base file alone. The
+gain is below one word in two hundred, measured on machine-made spellings, and that is not
+enough to change what a user sees by default.
+
+The known probe is not fixed by this rule. For the key `jana` after `पोखरा` the order stays
+जना, then जान: the base model has no continuation for `पोखरा` at all, and the mixture has seen
+`पोखरा` but never the pair `पोखरा जान`, so no reading has evidence. The model's word frequency
+alone would favour जान (ln P -8.38 against -9.25), but that is frequency, which the candidate
+score already owns, not context. An earlier form of the rule (a signed difference, with unknown
+words scored by the share of unknown words after the history) was measured and dropped: at
+weight 0.05 and cap 4 it gained 15 and lost 27 of the same 5,878 words, lost a `seed` sentence
+from weight 0.2, and lifted spellings that are not words above listed words.
+
+### 10.4 The typing benchmark per configuration
+
+`AksharBenchmarkCli`, shipped settings (fill on, context weight 0), per cent:
+
+| Set | Measure | No pack | Base | Base + open-sa 3-gram | Base + pruned |
+|---|---|---:|---:|---:|---:|
+| `seed` | Romanized words, top 1 / top 3 | 99.17 / 100.00 | same | same | same |
+| `seed` | Romanized sentences, top 1 | 96.67 | same | same | same |
+| `seed` | spelling, corrected / false corrections | 95.00 / 0 | same | same | same |
+| `seed` | next word in sentences, top 1 / top 3 | 9.57 / 14.89 | 10.64 / 19.15 | 11.70 / 21.28 | 12.77 / 22.34 |
+| `v2_realworld` | Romanized words, top 1 / top 3 | 99.63 / 99.63 | same | same | same |
+| `v2_realworld` | Romanized sentences, top 1 | 98.46 | same | same | same |
+| `v2_realworld` | spelling, corrected / false corrections | 100.00 / 0 | same | same | same |
+| `v2_realworld` | next word in sentences, top 1 / top 3 | 8.42 / 12.11 | 11.05 / 17.37 | 13.16 / 22.11 | 13.16 / 22.63 |
+| `v2_realworld` | contextual set (45), top 1 / top 3 / top 5 | 88.89 / 88.89 / 88.89 | 88.89 / 88.89 / 88.89 | 88.89 / 91.11 / 91.11 | 88.89 / 91.11 / 91.11 |
+
+Records that change against no pack:
+
+- Romanized word, Romanized sentence and spelling records: none, in any configuration.
+- Next word in sentences (94 and 190 positions): no position is lost and no shipped answer
+  moves. Lists that get longer: base 41 and 98, open-sa 3-gram 49 and 125, pruned 49 and 124.
+  Positions that become right at first place: base 1 and 5, open-sa 3-gram 2 and 9, pruned 3 and
+  9; within three: base 4 and 10, open-sa 3-gram 6 and 19, pruned 7 and 20.
+- Contextual set: base lengthens 31 lists; in 28 the shipped words stay in front and the rank of
+  the expected word is the same, and 3 records that had no answer (`cp2-012`, `cp2-036`,
+  `cp2-041`) now show words, none of them the expected one. The open-sa files lengthen 35 lists;
+  `cp2-041` goes from no answer to the expected word in third place, and `cp2-012`, `cp2-025`
+  and `cp2-036` go from no answer to words that are not the expected one. An empty strip that
+  becomes a strip of plausible but unexpected words is the visible price of the fill.
+
+### 10.5 What does not ask the model
+
+- **Autocorrect.** Not connected. Its decision rests on the eligibility policy and on tiers
+  that are being revised elsewhere; a context term there needs its own measurement.
+- **Devanagari word completion.** `predictCompletions` hands the model on only when the prefix
+  is empty, which is next-word prediction. The completions of a typed prefix do not ask it; a
+  context term there was not built or measured.
+- **Glide typing.** The gesture capture and its candidate list are unchanged, and the glide path
+  does not pass the model. Reranking the glide list with the model was not run: the glide
+  development records give no previous word, and the rule of 10.3 changes nothing without one,
+  so those results cannot move by construction; the app's glide tests need the Android build.
+  It stays off.
+
+### 10.6 Cost
+
+Desktop JVM 17 on a Raspberry Pi 5, files mapped, 6,855 keys of the two typing sets typed key by
+key and 1,320 next-word requests per side, measured in alternating passes after three warm-up
+passes each. Milliseconds, median / 95th percentile. These are not phone numbers.
+
+| | Base | Base + open-sa 3-gram | Base + pruned |
+|---|---:|---:|---:|
+| Key, without model | 0.214 / 0.762 | 0.189 / 0.825 | 0.231 / 0.949 |
+| Key, with model (weight 0) | 0.204 / 0.719 | 0.188 / 0.729 | 0.231 / 0.827 |
+| Next-word request, without model | 0.070 / 0.150 | 0.047 / 0.165 | 0.070 / 0.210 |
+| Next-word request, with model | 0.128 / 0.287 | 0.837 / 1.423 | 0.944 / 1.532 |
+| Load (map and check) | 48.1 | 474.4 | 420.6 |
+| First key after the load | 1.36 | 2.14 | 2.72 |
+| First next-word request after the load | 0.19 | 16.39 | 15.37 |
+| Heap added after the load, MB | about 0 | 0.26 | 0.21 |
+| Heap added after use, MB | about 0 | 1.55 | 1.55 |
+
+- A key costs the same with and without the model while the context weight is 0, as expected:
+  the rule is not entered. The differences in the table are run-to-run noise.
+- A next-word request costs about 0.8 to 0.9 ms more with the larger files, because the model's
+  48 best continuations are read and each is judged by the eligibility policy.
+- The first request after the load is slower (pages of the mapped file are read for the first
+  time). The load itself runs on a background thread in the app, and keys typed meanwhile are
+  answered without the model, so no key waits for it. The load times were taken after asking the
+  system to drop the file from its page cache; whether it did was not verified.
+- The mapped file is not heap. Its pages are page cache, which the system can drop and reload.
+
+With the context rule switched on (weight 0.1, cap 4, base with the open-sa 3-gram file, a
+separate run of the same measurement): a key takes 0.225 / 0.781 ms with the model against
+0.203 / 1.022 ms without, so about 0.02 ms more at the median and no visible difference at the
+95th percentile, where the noise between passes is larger than the rule.
+
+### 10.7 Tool and tests
+
+`AksharBenchmarkCli` takes `--lm a.aklm[,b.aklm]` and the options `--lm-next-rule off|any`,
+`--lm-next-context any`, `--lm-roman-weight`, `--lm-roman-cap`; `--next-word-out` writes every
+next-word position with its predictions. The subcommand `lm-typing` (`LanguageModelTypingCli`)
+has the modes `grid` (sentences and round trip over weights and caps), `next` (the rule
+comparison of 10.2), `timing` (10.6) and `probe` (one key after given words, with the evidence
+of every candidate). It refuses a path that contains the held-out set.
+
+Tests: `NepaliTypingLanguageModelTest` (common; a small hand-written model: no model means the
+same list, shipped words first, policy and block list, offensive words only when allowed, the
+two rules, an unseen context, a full list returned as it is, evidence inside its bound, the
+cap, no context and unseen context leave scores alone and do not ask the model, the shipped
+configuration), `Sha256Test` (common), `LanguageModelSharingTest` (JVM: the digest against the
+platform, pack loading, eight threads on one holder open the file once, a failed load is
+remembered until `release`), `AksharLanguageModelsTest` (app: which fields may use the model).
