@@ -76,7 +76,7 @@ class NepaliNumberWordsTest {
             "अट्ठाईस" to 28, "एक्काईस" to 21, "पञ्चानब्बे" to 95, "पंचानब्बे" to 95, "अस्सी" to 80, "उनान्नब्बे" to 89,
             "छयसट्ठी" to 66, "बयसट्ठी" to 62, "पैंसठ्ठी" to 65, "साठि" to 60, "नव्बे" to 90, "शुन्य" to 0,
             "सुन्ना" to 0,
-            "एकाउन्\u200Dन" to 51, "उनान्सै" to 99,
+            "एकाउन्\u200Dन" to 51, "उनान्सै" to 99, "छ्यानब्बे" to 96, "उनान्असी" to 79,
         )
         for ((word, value) in variants) assertEquals(value.toLong(), NepaliNumberWords.valueOfWord(word), word)
     }
@@ -87,6 +87,8 @@ class NepaliNumberWordsTest {
             "छन्", "छु", "छौँ", "तिनी", "साथी", "बार", "तेर", "दशैँ", "एकता", "एकदम", "नौलो", "सातु", "आठै", "चारै",
             "दुवै", "एउटा", "दुइटा", "तीनवटा", "सयकडा", "लाखे", "हजुर", "नील", "पद्मा", "अरबी", "करोडपति", "एक्लो",
             "बाटो", "वटा", "बाट", "मार्ग", "ऋण", "पानी", "किताब", "नेपाल", "आधार", "साढु", "पौवा",
+            // Common words that sound like a number: suddenly, to hear.
+            "एक्कासी", "एक्कासि", "सुन्न",
         )
         for (word in words) {
             assertNull(NepaliNumberWords.valueOfWord(word), word)
