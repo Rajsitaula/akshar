@@ -209,7 +209,9 @@ else. Frames are about 2 kB per frame: 166 MB for FLEURS dev.
 
 A store captured before the number weights were added holds the text of a decoder without them:
 verify it with `--config num=0,mix=0` (`num=` is `numberWordBonus`, `mix=` is `mixedDigitPenalty`;
-see `benchmarks/reports/shrota-numbers.md`).
+see `benchmarks/reports/shrota-numbers.md`). `rival=` is `numberRivalMargin` (0, the default, is off;
+section 10.3 of that report). A configuration starts from the shipped defaults, so a decoder
+without the number weights has to say `num=0,mix=0` also when a language model is given.
 
 Other commands: `time` (decode time per second of audio and per segment), `live` (the whole live
 pipeline with the acoustic model and previews, for the real-time factor), `names` (the user word
