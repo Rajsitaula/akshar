@@ -36,6 +36,13 @@ and the dictionary file, or two rows of one file) the codes are never OR-ed: a s
 code yields to the one that has one, so a tier written in the dictionary file wins over an
 unclassified starter entry (`LexiconTier.mergeFlags`).
 
+Because the file wins, the dictionary build may not call a starter word RARE for want of corpus
+counts: RARE is penalized in every feature and is never predicted as a next word. The build
+therefore stores a word of the starter lists as COMMON unless a stronger rule decides
+(misspelling, fragment, bound marker, unverified), and stores a little-attested regular form of
+a common entry as INFLECTED, which is what `WordRecognition` derives for the same form when it
+has no record (`docs/linguistics/VOCABULARY_PIPELINE.md`, section 4).
+
 ## What each feature may do
 
 `recognized` means the entry counts as a known word: text that equals it is left alone. The

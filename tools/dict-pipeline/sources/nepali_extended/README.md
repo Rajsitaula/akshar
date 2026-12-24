@@ -16,7 +16,8 @@ Both hold counts only, no sentences. Source archive:
 - The unigram table was cut down, when it was made, to the words of the lexicon of that time.
   It is therefore not a full corpus table. `nepali_lexicon.py` treats it as a corpus that can
   only observe the words of the Madan Puraskar Pustakalaya vocabulary and of the project's own
-  lists, and estimates its size against the Global Voices table
+  lists (the engine's starter word lists and the reviewed additions), and estimates its size
+  against the Global Voices table from the rows of the Madan Puraskar Pustakalaya words alone
   (`weighting.estimate_legacy_size`). Rows for other words are not read.
 - The pair table gives weights, not counts. It counts only as the presence of a pair in the
   evidence group `leipzig-news-2020`; a pair still needs a second, independent group to be kept.
