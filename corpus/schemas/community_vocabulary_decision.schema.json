@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://akshar.org.np/schemas/corpus/v1/community_vocabulary_decision.schema.json",
+  "title": "Akshar Community Vocabulary Decision",
+  "description": "One validated community decision about a word, exported by a maintainer from Akshar Language Lab. A candidate for human review: the dictionary build does not read it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_type",
+    "item_id",
+    "task",
+    "unit",
+    "item",
+    "decision",
+    "basis",
+    "reviewers",
+    "maintainer_signoff",
+    "offensive",
+    "flags",
+    "origin",
+    "import_id",
+    "item_source",
+    "contributor",
+    "license_grant",
+    "created_at",
+    "decided_at"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "record_type": { "type": "string", "const": "community_vocabulary_decision" },
+    "item_id": { "type": "string", "minLength": 1 },
+    "task": {
+      "type": "string",
+      "enum": [
+        "validity",
+        "spelling_report",
+        "regional",
+        "preferred_spelling",
+        "example_sentence",
+        "romanization",
+        "morph_form",
+        "missing_word"
+      ]
+    },
+    "unit": { "type": "string", "enum": ["word", "phrase", "pair"] },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["word", "candidates", "roman", "stem", "sentence", "region_proposed", "variety", "note"],
+      "properties": {
+        "word": { "type": "string", "minLength": 1 },
+        "candidates": { "type": "array", "items": { "type": "string" } },
+        "roman": { "type": ["string", "null"] },
+        "stem": { "type": ["string", "null"] },
+        "sentence": { "type": ["string", "null"] },
+        "region_proposed": { "type": ["string", "null"] },
+        "variety": { "type": ["string", "null"] },
+        "note": { "type": ["string", "null"] }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["choice", "value"],
+      "properties": {
+        "choice": {
+          "type": "string",
+          "enum": [
+            "valid",
+            "not_a_word",
+            "misspelling",
+            "regional",
+            "not_regional",
+            "prefer",
+            "no_preference",
+            "not_all_valid",
+            "natural",
+            "right",
+            "wrong",
+            "real_form",
+            "not_real_form"
+          ]
+        },
+        "value": { "type": ["string", "null"] }
+      }
+    },
+    "basis": {
+      "type": "string",
+      "enum": ["community_consensus", "maintainer_signed_off", "maintainer_decision"],
+      "description": "community_consensus: reviewers only. maintainer_signed_off: a maintainer confirmed an answer at least three reviewers gave. maintainer_decision: a maintainer decided with less agreement."
+    },
+    "reviewers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decisive", "agreeing", "dissenting", "dont_know", "agreement"],
+      "properties": {
+        "decisive": { "type": "integer", "minimum": 0 },
+        "agreeing": { "type": "integer", "minimum": 0 },
+        "dissenting": { "type": "integer", "minimum": 0 },
+        "dont_know": { "type": "integer", "minimum": 0 },
+        "agreement": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+      }
+    },
+    "maintainer_signoff": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["by", "at"],
+      "properties": {
+        "by": { "type": "string" },
+        "at": { "type": "string" }
+      }
+    },
+    "offensive": { "type": "boolean" },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["burst_agreement", "near_duplicate", "malformed", "word_not_in_sentence"]
+      }
+    },
+    "origin": { "type": "string", "enum": ["community", "maintainer_import"] },
+    "import_id": { "type": ["string", "null"] },
+    "item_source": { "type": ["string", "null"] },
+    "contributor": { "type": ["string", "null"] },
+    "license_grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item_text", "judgements"],
+      "properties": {
+        "item_text": {
+          "type": "string",
+          "enum": ["CC0-1.0", "not_granted"],
+          "description": "not_granted: the item came from a maintainer import, whose licence this export does not grant."
+        },
+        "judgements": { "type": "string", "enum": ["CC0-1.0", "none_recorded"] }
+      }
+    },
+    "created_at": { "type": "string" },
+    "decided_at": { "type": "string" }
+  }
+}

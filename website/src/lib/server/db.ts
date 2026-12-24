@@ -76,7 +76,7 @@ export interface ContributionStore {
 	listReports(options?: { onlyOpen?: boolean; limit?: number }): Promise<AbuseReportRecord[]>;
 	resolveReportsForContribution(contributionId: string): Promise<void>;
 	insertModerationEvent(params: InsertModerationEventParams): Promise<ModerationEventRecord>;
-	listModerationEvents(limit?: number): Promise<ModerationEventRecord[]>;
+	listModerationEvents(limit?: number, contributionId?: string): Promise<ModerationEventRecord[]>;
 	updateContributionState(
 		id: string,
 		patch: Partial<
@@ -343,10 +343,10 @@ class PostgresContributionStore implements ContributionStore {
 		};
 	}
 
-	async listModerationEvents(limit = 50): Promise<ModerationEventRecord[]> {
+	async listModerationEvents(limit = 50, contributionId?: string): Promise<ModerationEventRecord[]> {
 		const res = await this.pool.query(
-			'SELECT * FROM moderation_events ORDER BY created_at DESC LIMIT $1',
-			[Math.min(200, Math.max(1, limit))]
+			'SELECT * FROM moderation_events WHERE ($2::text IS NULL OR contribution_id = $2) ORDER BY created_at DESC LIMIT $1',
+			[Math.min(200, Math.max(1, limit)), contributionId ?? null]
 		);
 		return res.rows.map((row) => ({
 			id: String(row.id),
@@ -782,8 +782,9 @@ export class InMemoryContributionStore implements ContributionStore {
 		return { ...record };
 	}
 
-	async listModerationEvents(limit = 50): Promise<ModerationEventRecord[]> {
-		return [...this.events]
+	async listModerationEvents(limit = 50, contributionId?: string): Promise<ModerationEventRecord[]> {
+		return this.events
+			.filter((e) => !contributionId || e.contributionId === contributionId)
 			.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 			.slice(0, Math.min(200, Math.max(1, limit)));
 	}
