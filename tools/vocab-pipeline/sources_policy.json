@@ -1,0 +1,83 @@
+{
+ "_comment": "How the pipeline reads the collected sources. Keys starting with _ are notes. A source that is not named here gets the defaults of vp_registry.py, so a new folder is picked up without an edit; add it here when it shares text with another source.",
+ "origin_groups": {
+  "web-crawl": {
+   "members": ["aksharantar-nep", "indiccorp-v1-ne", "indiccorp-v2-ne", "sangraha-verified-nep", "sangraha-synthetic-npi",
+               "hplt4-npi-clean", "fasttext-cc-ne", "cc100-ne", "oscar-2301-ne", "culturax-ne"],
+   "reason": "General crawls of the Nepali web. Aksharantar was mined from IndicCorp; IndicCorp v2 contains OSCAR (Common Crawl) text; Sangraha is AI4Bharat's later scrape of the same kind of sites; HPLT and the fastText vectors are built on Common Crawl and Internet Archive. How much text they share was not measured, so they are counted as one origin to stay on the safe side."
+  },
+  "wikimedia-ne": {
+   "members": ["wikimedia-newiki-train", "wikimedia-newiki-dev", "wikimedia-newiki-test", "wikimedia-newiki-residual",
+               "wikipedia-ne-titles", "wikidata-labels-ne"],
+   "reason": "One Wikipedia dump cut into slices, its article titles, and Wikidata labels, most of which are those titles."
+  },
+  "wikibooks-ne": {
+   "members": ["wikimedia-newikibooks", "wikibooks-ne-titles"],
+   "reason": "Text and titles of the same wiki."
+  },
+  "wiktionary-en": {
+   "members": ["kaikki-enwiktionary-ne", "wikipron-nep", "conceptnet-5.7-ne"],
+   "reason": "All three are extracts of English Wiktionary (entries, pronunciations, translation tables)."
+  },
+  "apertium-ne": {
+   "members": ["apertium-ne", "apertium-ne-hitparade"],
+   "reason": "Dictionary and the corpus word list of one project; the list was the project's own working material."
+  },
+  "google-nepali-speech": {
+   "members": ["openslr43-transcripts", "openslr54-transcripts", "google-lexicon-ne"],
+   "reason": "Prompts and pronunciation lexicon of one publisher's speech project; the lexicon covers the prompts."
+  },
+  "stopword-lists": {
+   "members": ["stopwords-mit", "stopwords-unlicensed"],
+   "reason": "Stop-word lists on the web copy one another."
+  },
+  "nepal-local-levels": {
+   "members": ["local-states-nepal", "nepali-canonical-places"],
+   "reason": "Both list the official names of provinces, districts and local levels."
+  },
+  "translatewiki": {
+   "members": ["l10n-mediawiki", "l10n-wikipedia-android"],
+   "reason": "Both are translated on translatewiki.net by the same community."
+  },
+  "panlex": {
+   "members": ["panlex-npi", "panlex-dty"],
+   "reason": "One compilation."
+  }
+ },
+ "_languages": "Sources written in another language or variety than standard Nepali. A token attested only in them is marked with that language; it is not rejected.",
+ "languages": {
+  "wikipedia-dty": "dty",
+  "l10n-mediawiki-dty": "dty",
+  "panlex-dty": "dty"
+ },
+ "_evidence": "What kind of evidence a source gives. text: words observed in running text or transcripts. text-derived-list: a word list cut from text by a program (it proves that the string occurred, nothing more). lexical: a list a person compiled as vocabulary (dictionary headwords, terminology, hand lists). names: names. strings: tokens of translated interface strings (text written by translators, without counts). The default follows the kind field of SOURCE.json.",
+ "evidence": {
+  "aksharantar-nep": "text-derived-list",
+  "apertium-ne-hitparade": "text-derived-list",
+  "fasttext-cc-ne": "text-derived-list",
+  "tesseract-langdata-nep": "text-derived-list",
+  "nepali-spell-corpus-vocab": "text-derived-list",
+  "gh-sushil-translit": "text-derived-list",
+  "snowball-nepali": "text-derived-list",
+  "ud-nepali-bk": "text-derived-list",
+  "apertium-ne": "fragments",
+  "gh-lemmatizer-roots": "fragments",
+  "espeak-ng-ne": "lexical",
+  "cldr-ne": "strings"
+ },
+ "_fragments": "apertium-ne and gh-lemmatizer-roots hold bare stems and suffix pieces next to words (their SOURCE.json says so). They count as an attestation of the string and never as a lexical listing.",
+ "names_kind": {
+  "geonames-np": "place",
+  "local-states-nepal": "place",
+  "nepali-canonical-places": "place",
+  "osm-nepal-names": "place",
+  "l10n-iso-codes": "place",
+  "wikipedia-ne-titles": "other",
+  "wikidata-labels-ne": "other",
+  "wikibooks-ne-titles": "other"
+ },
+ "_bulk_distribution": "cleared: the source's own list may be redistributed under its licence (classes production and pack). unresolved: terms not verified for redistribution of the source's bulk list (class internal). restricted: terms forbid it (non-commercial, research only) or SOURCE.json says so. Overrides go here.",
+ "bulk_distribution": {},
+ "_held_out": "Sources made from a test split. They are never read.",
+ "held_out": ["wikimedia-newiki-test"]
+}
