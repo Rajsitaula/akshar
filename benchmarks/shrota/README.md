@@ -204,9 +204,39 @@ else. Frames are about 2 kB per frame: 166 MB for FLEURS dev.
 
 Other commands: `time` (decode time per second of audio and per segment), `live` (the whole live
 pipeline with the acoustic model and previews, for the real-time factor), `names` (the user word
-boost on words that neither the lexicon nor the language model knows) and `batch --script <file>`
-(one command per line in one process, so the store and the model are loaded once). Run
-`run.sh lab` with a command and no options for the full list.
+boost on words that neither the lexicon nor the language model knows), `models` (one row per named
+model set, below), `deletions` (which reference words one configuration drops that another wrote)
+and `batch --script <file>` (one command per line in one process, so the store and the model are
+loaded once). Run `run.sh lab` with a command and no options for the full list.
+
+`models --sets <file>` measures a list of language model sets in one run, so the same table can be
+made again when model files change. Each line of the file is `name | licence class | model`, where
+model is `none` or what `--lm` takes; file names are relative to `--model-root` (default: the
+folder of the list), and `#` starts a comment:
+
+```
+no model | none | none
+ne-open-sa-3g | pack open-sa (CC BY-SA) | akshar:ne-open-sa-3g.aklm
+base + open-sa | base + pack open-sa | akshar:ne-base-3g.aklm+ne-open-sa-3g.aklm
+three files, given weights | internal, not shippable | akshar:a.aklm+b.aklm+c.aklm@0.156,0.574,0.270
+```
+
+For every set it prints, at the settings the keyboard uses with a model
+(`ShrotaDecoderConfig.LANGUAGE_MODEL`; `--with <spec>` changes them, for example
+`--with partial=word,bound=0` for no look-ahead): file bytes, words, word error rate on half A,
+half B and the whole split, character error rate, substitutions, deletions and insertions,
+reference words unknown to the lexicon that are right, words outside the model that are right
+without any model and with this one, words that got worse and better against no model, decode
+time per second of audio, load time, heap added by loading, and build time and heap of the
+look-ahead index. A second table gives the fusion weight and word bonus that are best on half A
+with their result on half B, the reverse, and the best on the whole split (`--alphas`, `--betas`).
+A set whose files cannot be loaded is printed as `NOT_MEASURED` with the reason. The licence class
+is copied into the table as written: label a set that may not ship as such.
+
+`deletions --config <before> --config <after>` sorts the reference words the alignment marks as
+deleted: glued to a written neighbour or really missing, by length, by place in the sentence, by
+whether the model knows them, by their neighbours, how many words each result wrote in all, and
+whether a newly dropped word was right before or was already written as another word.
 
 A decoder configuration is `name:key=value,...`. The keys are the fields of `ShrotaDecoderConfig`
 under short names (`beam`, `tokens`, `floor`, `bonus`, `penalty`, `merge`, `alpha`, `beta`,
@@ -217,9 +247,12 @@ test for unlisted words, `share=0` the full bonus for every favoured word whatev
 no language model, `order` (stand-in model only), `bound=1` prefix look-ahead bounds, `carry=0` no
 text of the previous segment, `greedy=1`. Everything not named keeps the shipped value.
 
-`--lm akshar:<file.aklm>` loads the keyboard's own language model when its reader class is on the
-class path (`SHROTA_BENCH_EXTRA_CP`); `akshar:<a.aklm>+<b.aklm>` mixes several files at run time, as
-the keyboard does with a base model and a pack. `--lm standin:<dir>` loads a stand-in trigram model that exists
+`--lm akshar:<file.aklm>` maps the keyboard's own language model file with the reader of
+`core/nepali-linguistics` (`AklmFiles.map`), as the app maps it from its assets;
+`akshar:<a.aklm>+<b.aklm>` mixes several files at run time (`AksharMixtureLanguageModel`) with the
+weights stored in the files, or with the weights given after `@` (`...@0.2,0.8`), as the keyboard
+does with several packs. `bound=1` gives the decoder the look-ahead index the app builds
+(`ShrotaVocabularyBound`). `--lm standin:<dir>` loads a stand-in trigram model that exists
 only in this harness, for experiments while the real one is not built. Its counts are made by
 `tools/standin_lm_counts.py` from a Wikipedia dump; sentences that share eight consecutive words with
 a benchmark reference are left out, and the tool prints how many.
