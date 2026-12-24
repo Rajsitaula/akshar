@@ -1155,6 +1155,68 @@ class ReconstructionTest(unittest.TestCase):
 
 class EvaluationTest(unittest.TestCase):
 
+
+    def test_reference_fit_finds_the_better_model_and_mixture_rows_follow_the_definition(self) -> None:
+        fixture = Path(lmbuild.__file__).resolve().parent / "fixture"
+        good = aklm.AklmModel((fixture / "tiny-columns.aklm").read_bytes())
+        tokenizer = lmtext.Tokenizer()
+        lines = []
+        for raw in (fixture / "sentences.txt").read_text("utf-8").splitlines()[:60]:
+            for sentence in lmtext.split_sentences(lmtext.nfc(raw)):
+                tokens = tokenizer.tokenize(sentence)
+                if tokens:
+                    lines.append(tokens)
+        # a second model that knows only half of the text, built with the same pipeline pieces
+        words = sorted({lmtext.word_key(t) for tokens in lines[::2] for t in tokens if t[0] != "<"})
+        vocabulary = list(lmtext.SPECIAL_TOKENS) + words
+        index = {w: i for i, w in enumerate(vocabulary)}
+        with tempfile.TemporaryDirectory() as tmp:
+            sentences = [[index.get(lmtext.word_key(t), index.get(t, 0)) for t in tokens] for tokens in lines[::2]]
+            built = estimate_from(sentences, 2, len(vocabulary), Path(tmp) / "m", cutoffs=(1, 1))
+            poor = aklm.AklmModel(aklm.write_model(built, vocabulary, vocabulary))
+            path = Path(tmp) / "text.txt"
+            path.write_text("".join(" ".join(t) + "\n" for t in lines), encoding="utf-8")
+            rows, count, unknown = lmeval.mixture_rows([good, poor], path)
+            fitted = lmeval.reference_fit([good, poor], path)
+        self.assertEqual(count, sum(len(t) for t in lines))
+        self.assertEqual(len(rows), count + len(lines))
+        direct = sum(1 for tokens in lines for t in tokens if good.word_id(t) == 0 and poor.word_id(t) == 0)
+        self.assertEqual(unknown, direct)
+        self.assertLess(unknown, count // 5)
+        state = good.start_state
+        first = lines[0][0]
+        own = good.word_id(first)
+        expected = good.log_prob(state, own) if own or first[0] == "<" else good.unknown_word_log_prob(state, first)
+        self.assertAlmostEqual(rows[0][0], expected, places=9)
+        missing = next(t for tokens in lines for t in tokens if t[0] != "<" and poor.word_id(t) == 0)
+        self.assertLessEqual(poor.unknown_word_log_prob(poor.start_state, missing), poor.log_prob(poor.start_state, 0))
+        weights = fitted["weights"]
+        self.assertAlmostEqual(sum(weights), 1.0, places=6)
+        self.assertGreater(weights[0], weights[1])
+        even = lmeval.mixture_log_likelihood(rows, [0.5, 0.5])
+        self.assertGreaterEqual(lmeval.mixture_log_likelihood(rows, weights), even - 1e-9)
+        self.assertEqual(lmeval.spec_weights([good, poor], "a,b=1,3"), [0.25, 0.75])
+
+    def test_weight_command_stores_the_weight_and_updates_the_manifest(self) -> None:
+        fixture = Path(lmbuild.__file__).resolve().parent / "fixture"
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "lm" / "packs" / "base"
+            folder.mkdir(parents=True)
+            data = (fixture / "tiny-columns.aklm").read_bytes()
+            (folder / "m.aklm").write_bytes(data)
+            (folder / "m.manifest.json").write_text(json.dumps({"sha256": "x", "build_commands": ["a"]}), "utf-8")
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(lmbuild.main(["--data-dir", tmp, "weight", "--model", "packs/base/m.aklm", "--weight", "0.25"]), 0)
+            written = (folder / "m.aklm").read_bytes()
+            manifest = json.loads((folder / "m.manifest.json").read_text("utf-8"))
+        model = aklm.AklmModel(written)
+        self.assertAlmostEqual(model.mixture_weight, 0.25)
+        self.assertEqual(manifest["sha256"], hashlib.sha256(written).hexdigest())
+        self.assertEqual(manifest["size_bytes"], len(written))
+        self.assertEqual(len(manifest["build_commands"]), 2)
+        plain = aklm.AklmModel(data)
+        self.assertEqual(model.log_prob(model.start_state, 7), plain.log_prob(plain.start_state, 7))
+
     def test_reference_text_measures_what_a_direct_computation_gives(self) -> None:
         fixture = Path(lmbuild.__file__).resolve().parent / "fixture"
         model = aklm.AklmModel((fixture / "tiny-columns.aklm").read_bytes())

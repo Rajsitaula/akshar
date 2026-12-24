@@ -425,16 +425,108 @@ def reference_text(model: aklm.AklmModel, path: Path) -> Dict[str, object]:
     }
 
 
+def mixture_rows(models: Sequence[aklm.AklmModel], path: Path) -> Tuple[List[List[float]], int, int]:
+    """For every event of the text (each token, and the end of each sentence): ln P of every
+    model, as ``AksharMixtureLanguageModel`` defines it. A word a model does not have is that
+    model's unknown word with its spelling scored. Also returns the number of words and of words
+    no model has."""
+    rows: List[List[float]] = []
+    readers = [reconstruct.GreedyReader(model) for model in models]
+    ids: List[Dict[str, int]] = [{} for _ in models]
+    words = unknown = 0
+    for line in path.read_text(encoding="utf-8").split("\n"):
+        tokens = line.split()
+        if not tokens:
+            continue
+        states = [model.start_state for model in models]
+        for token in tokens:
+            row = []
+            known = False
+            for m, model in enumerate(models):
+                word = ids[m].get(token)
+                if word is None:
+                    word = ids[m][token] = model.word_id(token)
+                if word != aklm.AklmModel.UNKNOWN or token[0] == "<":
+                    row.append(model.log_prob(states[m], word))
+                    known = known or word != aklm.AklmModel.UNKNOWN
+                else:
+                    row.append(model.unknown_word_log_prob(states[m], token))
+                states[m] = readers[m].next_state(states[m], word)
+            rows.append(row)
+            words += 1
+            unknown += not known
+        rows.append([model.log_prob_end(states[m]) for m, model in enumerate(models)])
+    return rows, words, unknown
+
+
+def mixture_log_likelihood(rows: Sequence[Sequence[float]], weights: Sequence[float]) -> float:
+    total = 0.0
+    for row in rows:
+        best = max(row)
+        total += best + math.log(sum(w * math.exp(value - best) for w, value in zip(weights, row)))
+    return total
+
+
+def reference_fit(models: Sequence[aklm.AklmModel], path: Path, rounds: int = 60) -> Dict[str, object]:
+    """Mixture weights by expectation maximisation on prepared text, as ``LmEval fit`` does."""
+    rows, _, _ = mixture_rows(models, path)
+    count = len(models)
+    weights = [1.0 / count] * count
+    for _ in range(rounds):
+        sums = [0.0] * count
+        for row in rows:
+            best = max(row)
+            parts = [w * math.exp(value - best) for w, value in zip(weights, row)]
+            total = sum(parts)
+            for m in range(count):
+                sums[m] += parts[m] / total
+        weights = [max(value / len(rows), 1e-6) for value in sums]
+    return {
+        "weights": weights,
+        "events": len(rows),
+        "ppl_open": math.exp(-mixture_log_likelihood(rows, weights) / len(rows)),
+        "reader": "Python reference reader of tools/lm/aklm.py",
+    }
+
+
+def spec_weights(models: Sequence[aklm.AklmModel], spec: str) -> List[float]:
+    """Weights of ``a,b=w,w`` or, without them, the weights stored in the files; normalised."""
+    _, _, given = spec.partition("=")
+    weights = [float(w) for w in given.split(",")] if given else [model.mixture_weight for model in models]
+    if len(weights) != len(models):
+        raise ValueError("one weight a model is needed")
+    return [w / sum(weights) for w in weights]
+
+
 def run_reference(data_dir: Path, spec: str) -> Dict[str, object]:
-    """Text measurements of one model file with the Python reference reader (no JVM)."""
+    """Text measurements with the Python reference reader (no JVM): everything ``LmEval text``
+    measures for one model file, perplexity and unknown words for a mixture of several."""
     sets = eval_dir(data_dir)
     _, paths = model_spec(data_dir, spec)
-    if len(paths) != 1:
-        raise ValueError("the reference reader measures one model file")
-    data = paths[0].read_bytes()
-    model = aklm.AklmModel(data)
+    files = [path.read_bytes() for path in paths]
+    models = [aklm.AklmModel(data) for data in files]
     summary = json.loads((sets / "sets.json").read_text(encoding="utf-8"))
     results: Dict[str, object] = {"model": spec}
+    if len(models) > 1:
+        weights = spec_weights(models, spec)
+        results["weights"] = weights
+        for name in summary:
+            if name not in TEXT_SKIP:
+                rows, words, unknown = mixture_rows(models, sets / (name + ".txt"))
+                results[name] = {
+                    "words": words,
+                    "oov_rate": round(unknown / words, 6) if words else 0.0,
+                    "ppl_open": math.exp(-mixture_log_likelihood(rows, weights) / len(rows)),
+                }
+        results["file"] = {
+            "bytes": sum(len(d) for d in files),
+            "gzip_bytes": sum(len(gzip.compress(d, 9)) for d in files),
+            "files": len(files),
+        }
+        results["reader"] = "Python reference reader of tools/lm/aklm.py"
+        results["machine"] = "Raspberry Pi 5, Python 3 (not an Android measurement)"
+        return results
+    data, model = files[0], models[0]
     for name in summary:
         if name not in TEXT_SKIP:
             results[name] = reference_text(model, sets / (name + ".txt"))
@@ -549,8 +641,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         p.add_argument("--phrases", type=Path, help="a file of phrases, one a line (never committed)")
         p.add_argument("--tag", default="all")
     p = sub.add_parser("reference", help="text measurements with the Python reference reader (no JVM)")
-    p.add_argument("--model", required=True, help="FILE, relative to <data-dir>/lm")
+    p.add_argument("--model", required=True, help="FILE[,FILE...][=w,w...], relative to <data-dir>/lm")
     p.add_argument("--label", required=True, help="name of the result file")
+    p = sub.add_parser("reference-fit", help="mixture weights with the Python reference reader (no JVM)")
+    p.add_argument("--model", required=True, help="FILE,FILE[,FILE...], relative to <data-dir>/lm")
+    p.add_argument("--text", type=Path, help="prepared text to fit on (default: the fit set)")
     p = sub.add_parser("bias", help="words one register uses far more than others (from the type counts)")
     p.add_argument("--tag", default="all")
     p.add_argument("--focus", action="append", required=True, help="a register, for example news-web")
@@ -572,6 +667,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.fleurs_dir is None:
             parser.error("--fleurs-dir (or AKSHAR_FLEURS_DIR) is required")
         print(json.dumps(write_sets(data_dir, Path(args.fleurs_dir), args.tag), ensure_ascii=False, indent=2))
+        return 0
+    if args.command == "reference-fit":
+        _, paths = model_spec(data_dir, args.model)
+        text = args.text or (eval_dir(data_dir) / "fit.txt")
+        print(json.dumps(reference_fit([aklm.AklmModel(path.read_bytes()) for path in paths], text)))
         return 0
     if args.command == "reference":
         results = run_reference(data_dir, args.model)

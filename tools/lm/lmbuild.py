@@ -1014,6 +1014,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--tag", required=True)
     add_selection(p)
     sub.add_parser("fixture", help="rewrite tools/lm/fixture (the tiny test models and their expected values)")
+    p = sub.add_parser("weight", help="store the weight of a finished model in a run-time mixture")
+    p.add_argument("--model", required=True, help="model file, relative to <data-dir>/lm")
+    p.add_argument("--weight", required=True, type=float, help="fitted on development text against the other packs")
     p = sub.add_parser("build", help="estimate, prune and write one model")
     p.add_argument("--tag", required=True)
     p.add_argument("--name", required=True)
@@ -1033,6 +1036,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--guard-rounds", type=int, default=0,
         help="run the reconstruction test on the finished file and rebuild without the n-grams that "
         "carry single-document spans, at most this many times",
+    )
+    p.add_argument(
+        "--reconstruction-test", action="store_true",
+        help="run the reconstruction test on the finished file and record it in the manifest (always "
+        "done for a file made from an estimation that has a removal list)",
     )
     p.add_argument("--names", choices=NAME_FILTERS, default="off", help="person-name filter for n-grams")
     p.add_argument("--mixture-weight", type=float, help="weight of this model in a run-time mixture")
@@ -1065,6 +1073,22 @@ def main(argv: Optional[List[str]] = None) -> int:
         document = write_pack(data_dir, args.pack, args.version, args.model, args.licence_text)
         log("pack %s %s: %d files, %d sources, %s" % (
             args.pack, args.version, len(document["files"]), len(document["sources"]), document["licence_spdx"]))  # type: ignore[arg-type]
+        return 0
+    if args.command == "weight":
+        path = data_dir / "lm" / args.model
+        manifest_path = path.with_name(path.name[: -len(".aklm")] + ".manifest.json")
+        data = aklm.with_mixture_weight(path.read_bytes(), args.weight)
+        path.write_bytes(data)
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["mixture_weight"] = args.weight
+        manifest["sha256"] = hashlib.sha256(data).hexdigest()
+        manifest["size_bytes"] = len(data)
+        manifest["size_gzip_bytes"] = len(gzip.compress(data, 9))
+        commands = manifest.get("build_commands") or []
+        line = "python3 -B tools/lm/lmbuild.py --data-dir DATA weight --model %s --weight %r" % (args.model, args.weight)
+        manifest["build_commands"] = [c for c in commands if " weight --model " not in c] + [line]
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        log("%s: mixture weight %s, %d bytes, sha256 %s" % (args.model, args.weight, len(data), manifest["sha256"]))
         return 0
     registry = load_sources(data_dir)
     chosen = select_sources(registry, args.pack, args.source, args.without)
@@ -1123,18 +1147,28 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             log("%s: %d bytes, gzip %d, dev perplexity %.1f, OOV %.2f%%" % (
                 args.name, manifest["size_bytes"], manifest["size_gzip_bytes"], dev["perplexity"], 100 * dev["oov_rate"]))
-            if args.guard_rounds <= 0:
+            guarding = args.guard_rounds > 0
+            if not guarding and not use_removals and not args.reconstruction_test:
                 break
             found: List[Tuple[int, ...]] = []
             result = reconstruct.reconstruction_test(
                 aklm.AklmModel((out_dir / (args.name + ".aklm")).read_bytes()),
                 reconstruct.model_sources(data_dir, manifest),
-                removals=found,
+                removals=found if guarding else None,
             )
             log("%s: reconstruction round %d: longest run %d words, %d spans, %d from one document" % (
                 args.name, rounds, result["longest_run_words"], result["spans_recovered"],
                 result["spans_recovered_from_one_document"]))
+            rounds_file = removals.with_name("removals.rounds")
+            if not guarding:
+                # a file made from a guarded estimation (pruned, repacked) is tested again, once
+                done = int(rounds_file.read_text()) if rounds_file.is_file() else 0
+                record_reconstruction(out_dir / (args.name + ".manifest.json"), result, removals, done)
+                if not result["passed"]:
+                    log("%s: THE RECONSTRUCTION TEST FAILS" % args.name)
+                break
             if result["passed"] or rounds >= args.guard_rounds or not found:
+                rounds_file.write_text("%d\n" % rounds)
                 record_reconstruction(out_dir / (args.name + ".manifest.json"), result, removals, rounds)
                 if not result["passed"]:
                     log("%s: THE RECONSTRUCTION TEST FAILS after %d rounds" % (args.name, rounds))
