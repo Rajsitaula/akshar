@@ -455,3 +455,22 @@ Maven jars already in the work folder, so no network request): the benchmark wit
   needs, so nothing compiled. Executed again on the merged tree: benchmark with and without `--lm`,
   `lab verify` (6 of 6 recordings replay exactly), `lab eval` with a model and the usage all end
   with status 0, and the benchmark with `--lm` writes the same text as before the merge.
+
+### 10.7 After the lexicon rebuild
+
+Everything above used the lexicon file as it was before the tier rebuild that arrived on the
+integration branch during this work (commit `71508e0d`). The decoder consults that file, so the `dev`
+stores were replayed once with the rebuilt file; `test` was not decoded again.
+
+| Decoder, rebuilt lexicon | Recordings `dev` right % | right | wrong number | Sequences `dev` right % | wrong number | FLEURS dev WER % half A | half B | all |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| no model, settings 0 | 48.32 | 245 | 52 | 21.79 | 9 | 31.79 | 34.11 | 32.92 |
+| no model, shipped weights | 62.72 | 318 | 71 | 35.90 | 16 | 31.79 | 33.99 | 32.86 |
+| no model, shipped weights, rival margin 1 | 59.96 | 304 | 57 | 35.26 | 15 | 31.79 | 33.99 | 32.86 |
+| model, settings 0 | 58.97 | 299 | 83 | 25.00 | 15 | 30.00 | 32.10 | 31.02 |
+| model, bonus 0.4, penalty 4 | 63.51 | 322 | 85 | 33.97 | 21 | 29.89 | 32.21 | 31.02 |
+
+The number figures without a model are the same to the recording, and ordinary speech is slightly
+better in every row. The choices stand: with the model a bonus still raises half B (32.10% to 32.21%
+at 0.4 and 0.8, 32.41% at 0.2) while the whole split stays at 31.02%, and the rival test still ends
+at 57 wrong numbers against 52.
