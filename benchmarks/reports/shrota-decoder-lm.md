@@ -1,6 +1,9 @@
 # Shrota decoder: lexicon, morphology and a word language model
 
-Date: 2026-12-24. Branch `wip/ling-decoder`. Harness: `benchmarks/shrota/ShrotaDecoderLab.kt`
+Date: 2026-12-24, with a follow-up of 2026-12-25 in section 11 (the delivered model files, the
+rise in deletions, look-ahead, and the path that loads a model in the app). Sections 1 to 10 are
+the report of 2026-12-24 and keep its numbers; where section 11 replaces a statement, it says so.
+Branch `wip/ling-decoder`. Harness: `benchmarks/shrota/ShrotaDecoderLab.kt`
 (`benchmarks/shrota/README.md`, section "Decoder lab").
 
 Every number here was produced on one machine: **Raspberry Pi 5 Model B, Linux aarch64, 4 cores,
@@ -45,6 +48,11 @@ hashes only, no text stored) and is untouched since.
 - **Cost on this machine:** decoding goes from 0.19 to 0.34 ms per second of audio; the live
   pipeline's real-time factor from 0.206 to 0.208. The pack model loads in 37 to 62 ms.
 - Coverage of the vocabulary is not voice accuracy: every claim here is a measured word error rate.
+- **Follow-up (section 11).** With the delivered model files on the merged tree: 32.98% without a
+  model, 31.17% with the `open-sa` file and look-ahead for the unfinished word (half A 31.79 to
+  30.19, half B 34.23 to 32.21). The rise in deletions is mostly wrong fragment words that are no
+  longer written, not right words lost. The app now loads a model pack when one is installed; no
+  pack is committed.
 
 ## 2. What the decoder is given
 
@@ -129,7 +137,7 @@ harness model. The reference setting with a model is fusion, weight 0.2, word bo
 | Lexicon bonus 0.2 with the model | 31.12 | kept at 0.15: within 4 words |
 | Model order 1 / 2 / 3, stand-in | 31.27 / 31.44 / 31.38 | context adds nothing here |
 | Unfinished word not scored | 32.82 | not adopted |
-| Unfinished word scored by look-ahead | 31.00 pack, 31.17 stand-in | not adopted: 10 words, needs a prefix index of the vocabulary whose memory is `NOT_MEASURED` |
+| Unfinished word scored by look-ahead | 31.00 pack, 31.17 stand-in | not adopted on 2026-12-24: 10 words, needs a prefix index of the vocabulary whose memory was `NOT_MEASURED`. Adopted in section 11 after the index was written and measured |
 | Floor on the cost of one word, -6 / -10 | 32.53 / 32.80 | no floor (-20) |
 | Same-text merging | 31.08 | not adopted: within 6 words, more time |
 | Beam 4 / 16 with the model | 31.52 / 31.08 | beam 8: 16 costs 70% more time for 6 words |
@@ -296,7 +304,12 @@ says nothing about a phone.
   same-text merging, context across pauses, preview settings.
 - Removed after measurement: the frequency-weighted bonus and the confusion-aware alternatives.
 
-Integration hook (Android code, not written here; `ShrotaVoiceController.loadEngine`):
+Section 11 changes two things here: `LANGUAGE_MODEL` now scores the unfinished word by
+look-ahead, and the language model part of the hook below is written (section 11.5). The
+lexicon's `allowOffensive` and `overlay` and the engine's `userWords` are still not passed by
+`ShrotaVoiceController`.
+
+Integration hook as proposed on 2026-12-24 (`ShrotaVoiceController.loadEngine`):
 
 ```kotlin
 val lexicon = ShrotaCoreLexicon(
@@ -320,7 +333,8 @@ code. A dictation that starts before the model is loaded runs without it.
   result. No conversational or noisy speech, no owner recordings, and FLEURS has few personal
   names: the cost to unseen words (section 6) needs a set with names to be settled.
 - The final settings were not run on FLEURS test. That is one run for whoever accepts the change.
-- Android: nothing measured. The pack model's reader was compiled from the `wip/ling-lm2` worktree.
+- Android: nothing measured. For sections 1 to 10 the pack model's reader was compiled from the
+  `wip/ling-lm2` worktree; section 11 uses the reader that is in the tree.
 - The 50,000-word guard rests on two models (4,761 and 94,301 words).
 - The language model cannot restore characters the acoustic model cannot write (107 reference
   words), and it does not fix the vowel-length and aspiration confusions (section 4).
@@ -335,4 +349,231 @@ benchmarks/shrota/run.sh lab grid --store <stores>/fleurs-ne_np-dev --dataset fl
 benchmarks/shrota/run.sh lab eval --store <stores>/fleurs-ne_np-dev --dataset fleurs:<root>:dev \
   --lm akshar:<ne-open-sa-3g.aklm> --examples 12 \
   --config before:beam=8,share=0,morph=lenient --config shipped:beam=8 --config model:alpha=0.2,beta=0.5
+```
+
+## 11. Follow-up of 2026-12-25
+
+Tree: `wip/ling-decoder` after merging `feat/nepali-linguistic-engine` at `22bfd71a` (the lexicon
+pipeline, the morphology engine and the language model reader are now in the tree). The lab is
+built against that reader (`AklmFiles.map`, `AksharMixtureLanguageModel.of`); the separate reader
+jar is gone. Same machine, same store, same protocol as above: **Raspberry Pi 5, desktop JVM 17,
+FLEURS dev, 305 recordings, 5,216 reference words; nothing is an Android number**; FLEURS test and
+`v3_heldout` were not decoded, scored or read. Unit tests on the desktop JVM: 113 of 113 pass.
+
+The model files are the delivered ones, whose quantisation differs from the files of section 2, so
+these numbers replace those of sections 5 to 7 for today's files:
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `ne-base-3g.aklm` | 140,350 | `23e3a486ac9e1cc7d07d91e80c676ec7c58c74cbf8bf03d6af69c570970feb47` |
+| `ne-open-sa-3g.aklm` | 4,217,181 | `c764c7d28e14509118acb5e90891a7ee2a42c3717f0008e6a69844603250a266` |
+| `ne-open-sa-3g-p1e-6g.aklm` | 2,483,130 | `13f33196f8f3d0732fa5ff51f880744ae30772b5306860c7715b8d08938c6d15` |
+| `ne-open-sa-2g.aklm` | 2,455,982 | `9dafab36770f536f6c96d39cbc4d1bf77503ef35e71ea5a08e85a6465da0a0b2` |
+| `ne-internal-p0-3g.aklm` (internal text, **not shippable**, never committed) | 9,386,843 | `06cc16964a4013ab29f4d21f7f66ee3b0b7e2ed781233caed5ef053a90f88ece` |
+
+### 11.1 Model sets
+
+One command makes these tables from a list of named model sets (`lab models --sets <file>`,
+`benchmarks/shrota/README.md`), so they can be made again for other model files.
+
+Fusion as in section 6 (weight 0.2, word bonus 0.5, the unfinished word scored as a word):
+
+| Model set | Licence class | Bytes | Words | WER % A / B / all | CER % | sub / del / ins | unknown to lexicon, right of 452 | outside the model, right: no model to this model, of total | against no model: worse / better |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| no model | | | | 31.79 / 34.23 / 32.98 | 13.41 | 1341 / 208 / 171 | 67 | | |
+| `ne-open-sa-3g` | pack open-sa (CC BY-SA) | 4,217,181 | 94,301 | 30.41 / 32.41 / 31.38 | 13.28 | 1234 / 279 / 124 | 74 | 116 to 111 of 371 | 55 / 91 |
+| `ne-open-sa-3g-p1e-6g` (guarded, pruned) | pack open-sa (CC BY-SA) | 2,483,130 | 94,301 | 30.26 / 32.45 / 31.33 | 13.27 | 1238 / 273 / 123 | 73 | 116 to 111 of 371 | 56 / 94 |
+| `ne-open-sa-2g` | pack open-sa (CC BY-SA) | 2,455,982 | 94,301 | 30.26 / 32.45 / 31.33 | 13.27 | 1239 / 273 / 122 | 73 | 116 to 111 of 371 | 57 / 94 |
+| base + open-sa, stored weights 0.221 / 0.779 | base + pack open-sa | 4,357,531 | 94,659 | 30.34 / 32.53 / 31.40 | 13.30 | 1242 / 270 / 126 | 73 | 116 to 111 of 371 | 55 / 92 |
+| base + open-sa + internal, weights 0.156 / 0.574 / 0.270 (configuration 4) | **internal, not shippable** | 13,744,374 | 155,759 | 30.04 / 32.18 / 31.08 | 13.30 | 1229 / 269 / 123 | 72 | 85 to 80 of 304 | 45 / 96 |
+
+**What the keyboard now uses with a model** (`ShrotaDecoderConfig.LANGUAGE_MODEL`: the same
+weights, the unfinished word scored by look-ahead, section 11.3):
+
+| Model set | Licence class | WER % A / B / all | CER % | sub / del / ins | unknown to lexicon, right of 452 | outside the model, right: no model to this model, of total | against no model: worse / better |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| no model | | 31.79 / 34.23 / **32.98** | 13.41 | 1341 / 208 / 171 | 67 | | |
+| `ne-open-sa-3g` | pack open-sa (CC BY-SA) | 30.19 / 32.21 / **31.17** | 13.22 | 1236 / 258 / 132 | 79 | 116 to 110 of 371 | 48 / 103 |
+| `ne-open-sa-3g-p1e-6g` (guarded, pruned) | pack open-sa (CC BY-SA) | 30.12 / 32.21 / **31.13** | 13.24 | 1239 / 256 / 129 | 78 | 116 to 111 of 371 | 49 / 103 |
+| `ne-open-sa-2g` | pack open-sa (CC BY-SA) | 30.00 / 32.25 / **31.10** | 13.21 | 1235 / 257 / 130 | 76 | 116 to 110 of 371 | 47 / 104 |
+| base + open-sa, stored weights | base + pack open-sa | 30.04 / 32.41 / **31.19** | 13.24 | 1240 / 253 / 134 | 76 | 116 to 111 of 371 | 48 / 104 |
+| base + open-sa + internal (configuration 4) | **internal, not shippable** | 29.89 / 32.25 / **31.04** | 13.28 | 1236 / 255 / 128 | 73 | 85 to 80 of 304 | 40 / 98 |
+
+Reading:
+
+- The four shippable sets are within 5 words of each other (31.10 to 31.19 of 5,216 words). The
+  2.5 MB files do what the 4.2 MB file does; the base model adds nothing to the pack on this set;
+  the bigram file is as good as the trigram files, as in section 4 (context adds nothing here).
+- The internal configuration is 3 to 8 words better than the shippable sets (31.04 against 31.10
+  to 31.19), with 9.4 MB more model. That is not a result on this set (section 9), and it exists
+  only with internal data: **not shippable today**.
+- Words outside the lexicon are right more often with every set (67 to 73 through 79 of 452).
+  Words outside the model's own vocabulary lose 5 or 6 of 371 (5 of 304 for the internal set), as
+  in section 6.
+
+Fusion weight and word bonus chosen on one half and read on the other (weights 0.1 to 0.3, bonuses
+0.25 to 1, 20 settings), with look-ahead:
+
+| Model set | best on A (weight, bonus) | WER % A | read on B | best on B | WER % B | read on A | shipped 0.2, 0.5: A / B | all 20 settings, WER % all |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `ne-open-sa-3g` | 0.25, 0.75 | 29.52 | 32.29 | 0.3, 0.5 | 31.94 | 30.12 | 30.19 / 32.21 | 30.87 to 32.48 |
+| `ne-open-sa-3g-p1e-6g` | 0.25, 1 | 29.37 | 32.57 | 0.3, 0.5 | 31.54 | 30.34 | 30.12 / 32.21 | 30.73 to 32.55 |
+| `ne-open-sa-2g` | 0.25, 1 | 29.52 | 32.65 | 0.3, 0.5 | 31.86 | 30.08 | 30.00 / 32.25 | 30.94 to 32.40 |
+| base + open-sa | 0.25, 0.75 | 29.56 | 32.45 | 0.3, 0.5 | 32.02 | 29.93 | 30.04 / 32.41 | 30.94 to 32.57 |
+| configuration 4 (not shippable) | 0.25, 0.75 | 29.48 | 32.53 | 0.3, 0.75 | 31.70 | 29.52 | 29.89 / 32.25 | 30.58 to 32.50 |
+
+Chosen on half A, the best setting is worse than 0.2 and 0.5 on half B for every shippable set
+(32.29 to 32.65 against 32.21 to 32.41). Chosen on half B (weight 0.3, bonus 0.5), it reads 29.93
+to 30.34 on half A against 30.00 to 30.19: 2 and 3 words better for two sets, 2 and 6 words worse
+for the other two. No setting wins on the half it was not chosen on, so the weights stay at 0.2
+and 0.5. Without look-ahead the picture is the same (`ne-open-sa-3g`: best on A is 0.2, 1 and
+reads 32.93 on B against 32.41; best on B is 0.25, 0.5 and reads 30.34 on A against 30.41).
+
+### 11.2 Why deletions rise with fusion
+
+`lab deletions` compares two results word by word (`ne-open-sa-3g`, weight 0.2, bonus 0.5, no
+look-ahead, against no model): deletions 208 to 279, substitutions 1341 to 1234, insertions 171
+to 124.
+
+| | no model | fusion |
+| --- | --- | --- |
+| Words written | 5,179 | 5,061 |
+| of them right | 3,667 | 3,703 |
+| wrong or extra | 1,512 | 1,358 |
+
+- **Fusion writes 118 fewer words, and what it stops writing is wrong words**: 154 fewer wrong or
+  extra words, 36 more right ones.
+- 96 reference words are dropped that were written before; 25 that were dropped are written now.
+  Of the 96, **19 were right before and 77 were already written as another word**. For those 77
+  the error changed its name from substitution to deletion. Against the 19 right words lost,
+  14 of the 25 words that came back are right.
+- Not glued words: 10 of the 96 are glued to a written neighbour, and 10 of the 25 that came back
+  were (45 before, 44 now).
+- Not short function words: of the 86 that are really missing, 10 have 1 or 2 letters, 19 have 3
+  or 4, **57 have 5 or more**. 18 are frequent words (unigram probability 0.001 or more), 53
+  other words the model knows, 15 words outside the model.
+- Not word-final: 82 are inside the sentence, 4 are the first word, none is the last.
+- **They come in stretches**: 63 stand next to another missing word and 52 next to a word that is
+  written wrongly; 14 follow and 13 precede a reference word the model does not know (among all
+  missing words such cases go from 4 and 10 to 18 and 23). 8 recordings have three or more new
+  deletions.
+- The words: foreign names in Latin letters and digits the acoustic model cannot write (`marie`,
+  `antoinette`, `george`, `nhk`, `000`, `100`, `11`), and long or rare forms (`बसहरूद्वारा`,
+  `मोजाम्बिकको`, `चौधौं`, `आर्द्रताले`).
+
+The mechanism: where the recogniser cannot follow the audio (a foreign name, a number, a long
+rare word), the decoder without a model writes several wrong fragments. With fusion every extra
+fragment is an unknown or unlikely word that costs more than the word bonus returns, so fewer
+fragments survive, and the reference words of that stretch are counted as deleted instead of
+substituted. Most of the rise in deletions is therefore the gain in substitutions and insertions
+seen from the other side; the real cost is 19 right words. A wider beam did not lower the
+deletions on 2026-12-24 (271 at beam 16 against 261 at beam 8 in that run): it is scoring, not
+search.
+
+### 11.3 Remedies
+
+All with `ne-open-sa-3g`; fusion weight 0.2 unless stated.
+
+| Setting | WER % A / B / all | sub / del / ins | unknown to lexicon, right of 452 | Decision |
+| --- | --- | --- | --- | --- |
+| no model | 31.79 / 34.23 / 32.98 | 1341 / 208 / 171 | 67 | |
+| fusion, word bonus 0.5 (section 6) | 30.41 / 32.41 / 31.38 | 1234 / 279 / 124 | 74 | reference |
+| word bonus 0.25 | 30.23 / 32.41 / 31.29 | 1208 / 312 / 112 | | more deletions |
+| word bonus 0.75 | 30.19 / 32.61 / 31.37 | 1254 / 238 / 144 | 76 | dropped: half B worse |
+| word bonus 1 | 30.15 / 32.93 / 31.50 | 1264 / 216 / 163 | 78 | dropped: half B worse |
+| word bonus 1.25 | 30.38 / 33.44 / 31.86 | 1271 / 204 / 187 | 77 | dropped |
+| word bonus 1.5 | 30.60 / 33.95 / 32.23 | 1286 / 178 / 217 | 77 | dropped |
+| weight 0.25, word bonus 1 | 30.15 / 32.96 / 31.52 | 1250 / 244 / 150 | 74 | dropped: half B worse |
+| weight 0.3, word bonus 1.25 | 30.19 / 32.96 / 31.54 | 1238 / 253 / 154 | 71 | dropped: half B worse |
+| length term: 0.05 per character, word bonus 0.5 | 30.45 / 32.37 / 31.38 | 1240 / 271 / 126 | 72 | dropped: no change |
+| length term: 0.1 per character, no word bonus | 30.82 / 32.18 / 31.48 | 1208 / 329 / 105 | 69 | dropped |
+| length term: 0.15 per character, no word bonus | 30.79 / 32.29 / 31.52 | 1209 / 327 / 108 | 69 | dropped |
+| length term: 0.1 per character, word bonus 0.25 | 30.30 / 32.14 / 31.19 | 1213 / 300 / 114 | 71 | dropped: see below |
+| scored only at word ends, no look-ahead, word bonus 0.5 | 31.83 / 34.03 / 32.90 | 1190 / 421 / 105 | 67 | dropped |
+| the same, word bonus 1 | 30.67 / 34.07 / 32.32 | 1224 / 333 / 129 | 68 | dropped |
+| the same, word bonus 1.5 | 30.56 / 34.03 / 32.25 | 1260 / 246 / 176 | 76 | dropped |
+| the same, word bonus 2 | 31.05 / 34.39 / 32.67 | 1280 / 207 / 217 | 76 | dropped |
+| **look-ahead for the unfinished word, word bonus 0.5** | 30.19 / 32.21 / **31.17** | 1236 / 258 / 132 | 79 | **kept** |
+| look-ahead, word bonus 1 | 29.89 / 33.12 / 31.46 | 1267 / 205 / 169 | 77 | dropped: half B worse |
+
+- **A larger word bonus** brings deletions back to the level without a model (216 at bonus 1),
+  but mostly with wrong words: between bonus 0.5 and 1, 66 deletions go away and 3 appear, while
+  substitutions rise by 30 and insertions by 39, and half B gets worse at every step.
+- **A length term** (a score per character of a finished word, which does not favour splitting)
+  changes nothing at 0.05 and raises deletions when it replaces the word bonus. One setting (0.1
+  per character with word bonus 0.25) is 10 words better than the reference on both halves, but
+  the whole region of word bonus 0.25 to 0.375 scores 31.17 to 31.29 with or without the length
+  term (word bonus 0.25 alone 31.29, 0.375 alone 31.27), so the term itself is worth 5 words at
+  most; those settings have more deletions (280 to 312), not fewer, and where it was counted fewer
+  unknown words right (71 against 74). The switch was removed from the decoder again.
+- **Scoring only at word ends with look-ahead off** is the worst variant: a hypothesis that keeps
+  a word open pays nothing, so words are glued and dropped (421 deletions); a word bonus large
+  enough to undo that (1.5 to 2) leaves half B no better than without a model.
+- **Look-ahead** scores the unfinished word with the best word it can still become (the highest
+  start-of-sentence probability of any vocabulary word with that prefix), or as a word if that is
+  more. It is better on both halves, for every shippable model set (section 11.1: A 30.41 to 30.19,
+  30.26 to 30.12, 30.26 to 30.00, 30.34 to 30.04; B 32.41 to 32.21, 32.45 to 32.21, 32.45 to 32.25,
+  32.53 to 32.41), deletions fall by 16 to 21, words outside the lexicon gain 3 to 5, right words
+  rise from 3,703 to 3,722 and 9 new deletions stand against 30 that go away. With the internal
+  set half B is 2 words worse (32.18 to 32.25) and half A better (30.04 to 29.89). The gain is
+  about 10 words of 5,216, the same size as on 2026-12-24 with the older files (31.19 to 31.00),
+  small against the limits of section 9, and consistent in direction.
+
+Kept: look-ahead. Dropped: every other remedy. Deletions with the shipped settings: 258 against
+208 without a model, with 5,090 words written against 5,179, 3,722 right against 3,667.
+
+### 11.4 Cost
+
+Raspberry Pi 5, desktop JVM, decoder on one thread, 3 timed passes, `ne-open-sa-3g`. Android:
+`NOT_MEASURED`.
+
+| Measure | No model | Fusion | Fusion with look-ahead (shipped) |
+| --- | --- | --- | --- |
+| Decode time per second of audio | 0.225 ms | 0.414 ms | 0.445 ms |
+| Decode time per segment, mean / p50 / p95 / max | 2.31 / 2.05 / 4.59 / 10.36 ms | 4.25 / 3.66 / 8.77 / 19.36 ms | 4.56 / 3.92 / 9.35 / 18.76 ms |
+
+Per model set, shipped settings (decode time from the model-set run, which times each set once
+and is noisier than the table above; load time is `AklmFiles.map` with the checksum pass, files
+in the page cache):
+
+| Model set | Decode ms per second of audio | Load ms | Heap added by loading, MB | Look-ahead index: build ms | Look-ahead index: heap MB |
+| --- | --- | --- | --- | --- | --- |
+| `ne-open-sa-3g` | 0.41 to 0.42 | 15 to 77 | 0.0 | 132 to 199 | 4.4 |
+| `ne-open-sa-3g-p1e-6g` | 0.41 to 0.42 | 9 to 11 | 0.0 | 92 to 140 | 4.4 |
+| `ne-open-sa-2g` | 0.40 to 0.41 | 9 to 10 | 0.0 | 69 to 72 | 4.4 |
+| base + open-sa | 0.57 to 0.58 | 66 to 168 | 1.1 | 237 to 266 | 5.1 |
+| configuration 4 (not shippable) | 0.75 to 0.76 | 176 to 197 | 3.9 | 618 to 633 | 10.0 |
+
+Ranges are the two or three runs of this follow-up. A mapped model adds no managed heap; a
+mixture adds its id translation tables. The look-ahead index (`ShrotaVocabularyBound`: the sorted
+words in one character array and a range-maximum tree of their scores) is the one heap cost of
+the shipped settings: 4.4 MB for 94,301 words on the desktop JVM. In the app it is built when the
+voice engine loads and freed with it. The live pipeline's real-time factor and latency were not
+measured again; section 7 has them for fusion without look-ahead.
+
+### 11.5 The path that loads a model in the app
+
+`ShrotaVoiceController.loadEngine` now looks for language model packs in the APK's assets
+(`ime/lm/ne_NP/<pack>/` with `PACK.json`, the licence file it names and one `.aklm` file), maps
+the model file in place, mixes several packs with the weights stored in their files, and hands
+the model and its look-ahead index to the engine. `docs/linguistics/LANGUAGE_MODEL.md`,
+section 6.1, has the rules. No pack is committed, so the build behaves as before; any failure
+means no model. Nothing is downloaded.
+
+- Compiled with kotlinc and unit-tested on the desktop JVM: the pack loader and its holder
+  (`ShrotaLanguageModelPacks.kt`, tests on a directory with the tiny models of
+  `tools/lm/fixture/`), the look-ahead index, the decoder and the dictation core.
+- Not compiled here, only by the Android build: `ShrotaVoiceController.kt` (the asset reader
+  `AssetPackFiles`, `AssetManager.list` and `openFd`, the holder in the companion) and the
+  `noCompress += "aklm"` rule in `app/build.gradle.kts`.
+- Not run anywhere: a model read from an APK on a device, its load time, the index build time
+  and memory on a phone, and dictation with a model on a phone.
+
+To reproduce this section:
+
+```bash
+benchmarks/shrota/run.sh lab models --store <stores>/fleurs-ne_np-dev --dataset fleurs:<root>:dev \
+  --sets <sets.txt> --model-root <folder of the .aklm files> [--with partial=word,bound=0]
+benchmarks/shrota/run.sh lab deletions --store <stores>/fleurs-ne_np-dev --dataset fleurs:<root>:dev \
+  --lm akshar:<ne-open-sa-3g.aklm> --config plain:beam=8 --config fusion:alpha=0.2,beta=0.5,partial=word
 ```

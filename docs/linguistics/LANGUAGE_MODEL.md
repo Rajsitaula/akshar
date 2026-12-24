@@ -297,6 +297,56 @@ Tests (all run on the JVM with kotlinc; see section 8 for what was run):
   same answers as the array, with and without the checksum pass; a damaged mapped file is
   refused.
 
+### 6.1 Packs in the app
+
+The app looks for installed packs in its own assets and nowhere else. No pack is committed: the
+default build has none, and behaves exactly as it did before this path existed. Whether a pack
+ships is the owner's decision.
+
+```
+app/src/<source set>/assets/ime/lm/ne_NP/<pack>/
+    PACK.json      written by `lmbuild.py pack`: id, component "language-model", licence_spdx,
+                   licence_file, licence_file_sha256, attribution, files[]
+    LICENSE        the licence text PACK.json names
+    <name>.aklm    one model file
+```
+
+`ShrotaLanguageModelPacks.load` (pure Kotlin, `app/src/main/kotlin/.../voice/shrota/`) reads every
+folder under `ime/lm/ne_NP/` in name order and builds one model:
+
+- A pack is used only when its `PACK.json` parses, says `component: "language-model"`, has an
+  `id` and a `licence_spdx`, and names a licence file that is present, is not empty, and has the
+  recorded SHA-256 when one is recorded. A pack without its licence text is not used.
+- The model is the first entry of `files[]` whose `.aklm` file is present and loads. The reader's
+  own checks (magic, version, length, CRC-32, section bounds) apply, and `size_bytes` and
+  `vocab_size` of the entry must match the file when they are given. A pack folder should hold
+  one model file: the size points of section 8.3 are alternatives, not parts.
+- One usable pack gives its model as is. Several give an `AksharMixtureLanguageModel` with the
+  weights stored in the files; if they cannot be mixed, the model with the largest vocabulary is
+  used alone.
+- Anything else, including any exception or error while reading, means that pack is left out;
+  with no pack left the answer is null. Nothing is downloaded, nothing is written, and no call
+  throws.
+
+On Android the model file is mapped in place from the APK
+(`AssetManager.openFd` and `AklmFiles.map(channel, offset, length)`), which needs the asset to be
+stored uncompressed: `androidResources { noCompress += "aklm" }` in `app/build.gradle.kts`. A
+compressed asset cannot be mapped and is treated as no pack. `ShrotaVoiceController` looks for the
+packs once per process, when the first voice engine loads (`ShrotaLanguageModelHolder`), keeps the
+result, including "none", and drops it with the voice model when the system asks for memory.
+
+The first caller is the voice decoder, which uses a model only when it knows at least 50,000
+words (`ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS`); see
+`docs/architecture/VOICE_TYPING.md`. The loader and the holder do not depend on voice classes
+apart from their names and package, so the predictor can be handed the same object later.
+
+`ShrotaLanguageModelPacksTest` runs the loader on a directory with the tiny models of
+`tools/lm/fixture/`: no folder, a complete pack, a missing, empty or different licence text, a
+damaged, truncated or empty model, a manifest that is not JSON, describes another size, another
+component or a path outside the pack, a reader that throws an error, two packs mixed, and the
+holder. The Android part (assets, `openFd`, the Gradle rule) is compiled and run only by the
+Android build.
+
 ## 7. Contract for callers
 
 Loading:
@@ -634,16 +684,22 @@ pass; the whole core module 365 tests pass.
 
 ## 9. What is not done
 
-- Nothing has run on Android: no load time, memory or speed on a phone, and no model file is
-  read by the app. Raspberry Pi numbers do not show production readiness.
-- No measurement of voice recognition with the model. That is the decoder's experiment, on
-  FLEURS dev; perplexity and word coverage do not stand in for it.
+- Nothing has run on Android: no load time, memory or speed on a phone. The app has the path
+  that reads an installed pack (section 6.1), but no pack is installed in any build, and that
+  path's Android part has only been compiled by the Android build, never run on a device.
+  Raspberry Pi numbers do not show production readiness.
+- Voice recognition with these files is measured in `benchmarks/reports/shrota-decoder-lm.md`,
+  section 11 (FLEURS dev, Raspberry Pi 5): word error rate 32.98 % without a model, 31.10 to
+  31.19 % with the open-sa files or the base and open-sa mixture. Perplexity and word coverage do
+  not stand in for it.
 - The base pack is 86 thousand tokens. A base-only model leaves 18 to 51 % of the words of the
   development sets unknown. More production-class text is the only remedy.
 - Conversational Nepali is thin in every pack: 299 development sentences, and the training
   text of that register is Tatoeba and the Common Voice sentence collection.
 - Pack descriptions (`PACK.json` with attribution and licence text) were assembled for both
-  packs in the data directory with `lmbuild.py pack`; nothing installs a pack yet.
+  packs in the data directory with `lmbuild.py pack`. The app can read such a pack from its
+  assets (section 6.1); no build step copies one there, and none is committed.
+- Only the voice decoder asks for the model. The predictor does not use it yet.
 - A morphology-aware variant (scoring an unknown inflected form through its stem).
 - Loading without the checksum pass, and a mapped file on Android, are written and tested on
   the JVM but not measured.
