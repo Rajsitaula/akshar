@@ -891,5 +891,52 @@ class ReachableKeyTest(unittest.TestCase):
         self.assertEqual(bd.unreachable_key_report(ne_dir, entries, pairs), [])
 
 
+class RulePriorFitTest(unittest.TestCase):
+    """The per-rule steps of derived weights (`fit_rule_priors.py`) and their copy in the engine."""
+
+    def test_a_rule_is_fitted_in_whole_steps_and_falls_back_to_its_category(self):
+        import fit_rule_priors as priors
+
+        rows = [(f"w{i}को", 400, f"w{i}", 500, "NOUN.CASE:को") for i in range(50)]
+        rows += [(f"u{i}ले", 300, f"u{i}", 500, "NOUN.CASE:ले") for i in range(100)]
+        rows += [(f"v{i}मा", 300, f"v{i}", 500, "NOUN.CASE:मा") for i in range(10)]
+        table = priors.fit(rows)
+        by_rule, by_category, default = table
+        # The category follows most of its forms; a rule is kept only where it differs.
+        self.assertEqual(by_category["NOUN.CASE"], 10)
+        self.assertEqual(by_rule, {"NOUN.CASE:को": 5})
+        self.assertEqual(priors.steps_of("NOUN.CASE:को", table), 5)
+        self.assertEqual(priors.steps_of("NOUN.CASE:ले", table), 10)
+        self.assertEqual(priors.steps_of("NOUN.CASE:मा", table), 10)
+        self.assertEqual(priors.steps_of("VERB.UNSEEN:x", table), default)
+        self.assertEqual(priors.derive(500, 5), 400)
+        self.assertEqual(priors.derive(10, 5), priors.FLOOR)
+        self.assertEqual(priors.derive(1000, priors.MIN_STEPS), priors.MAX_DERIVED)
+        text = priors.kotlin(table, "a test")
+        self.assertIn("internal object RulePriorTable", text)
+        self.assertIn('"NOUN.CASE:को"', text)
+        self.assertNotIn("\u2014", text)
+
+    def test_the_engine_uses_the_same_scale_as_the_fit(self):
+        import fit_rule_priors as priors
+
+        morph = Path(__file__).resolve().parents[2] / (
+            "core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/morph"
+        )
+        weights = (morph / "MorphWeights.kt").read_text(encoding="utf-8")
+        for name, value in (
+            ("STEP: Int", priors.STEP),
+            ("MAX_DERIVED: Int", priors.MAX_DERIVED),
+            ("FLOOR: Int", priors.FLOOR),
+            ("UNLISTED_ROOT_WEIGHT", priors.UNLISTED_ROOT),
+        ):
+            self.assertRegex(weights, rf"const val {re.escape(name)} = {value}\b", name)
+        table = (morph / "RulePriorTable.kt").read_text(encoding="utf-8")
+        default = int(re.search(r"const val DEFAULT_STEPS: Int = (-?\d+)", table).group(1))
+        self.assertTrue(priors.MIN_STEPS <= default <= priors.MAX_STEPS)
+        steps = [int(n) for n in re.findall(r"put\((-?\d+),", table)]
+        self.assertTrue(steps and all(priors.MIN_STEPS <= n <= priors.MAX_STEPS for n in steps))
+
+
 if __name__ == "__main__":
     unittest.main()
