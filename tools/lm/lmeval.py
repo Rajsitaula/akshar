@@ -41,9 +41,11 @@ TOOL_DIR = Path(__file__).resolve().parent
 if str(TOOL_DIR) not in sys.path:
     sys.path.insert(0, str(TOOL_DIR))
 
+import aklm  # noqa: E402
 import counts  # noqa: E402
 import lmbuild  # noqa: E402
 import lmtext  # noqa: E402
+import reconstruct  # noqa: E402
 
 MAX_SENTENCES = 6000
 FIT_SENTENCES = 400
@@ -250,9 +252,10 @@ def phrase_rows(phrases: Sequence[str], data_dir: Path, tag: str) -> List[str]:
     return rows
 
 
-def java_command(class_path: str, main_class: str = "LmEval") -> List[str]:
+def java_command(class_path: str, main_class: str = "LmEval", mapped: bool = False) -> List[str]:
     java = os.environ.get("AKSHAR_JAVA", "java")
-    return [java, "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", class_path, main_class]
+    options = ["-Daklm.map=true"] if mapped else []
+    return [java, "-Xmx1g", "-Dfile.encoding=UTF-8"] + options + ["-cp", class_path, main_class]
 
 
 TEXT_SKIP = ("pairs", "spelling", "fit")
@@ -298,6 +301,7 @@ def run_model(
     with_speed: bool = True,
     phrases_file: Optional[Path] = None,
     tag: str = "all",
+    mapped: bool = False,
 ) -> Dict[str, object]:
     sets = eval_dir(data_dir)
     resolved, paths = model_spec(data_dir, spec)
@@ -316,7 +320,7 @@ def run_model(
     if with_speed:
         speed_set = "encyclopedic" if "encyclopedic" in text_sets else text_sets[0]
         commands.append(("speed", "speed", str(sets / (speed_set + ".txt"))))
-    arguments = java_command(class_path) + [resolved]
+    arguments = java_command(class_path, mapped=mapped) + [resolved]
     for command, _, path in commands:
         arguments += [command, path]
     started = time.time()
@@ -343,7 +347,7 @@ def run_model(
         }
     if with_speed:
         memory = subprocess.run(
-            java_command(class_path, "LmRss") + [resolved], check=True, capture_output=True, text=True
+            java_command(class_path, "LmRss", mapped) + [resolved], check=True, capture_output=True, text=True
         ).stdout.strip()
         results["memory"] = json.loads(memory)
     sizes = [path.read_bytes() for path in paths]
@@ -354,6 +358,90 @@ def run_model(
     }
     results["machine"] = "Raspberry Pi 5, JVM 17 (not an Android measurement)"
     results["seconds"] = round(time.time() - started, 1)
+    return results
+
+
+def reference_text(model: aklm.AklmModel, path: Path) -> Dict[str, object]:
+    """What ``LmEval text`` measures, computed with the Python reference reader: perplexity with
+    unknown words as ``<unk>``, with their spelling scored, and over known words only, and how
+    often the word that follows is among the first 1, 3 and 5 predictions."""
+    ranked = reconstruct.GreedyReader(model, top=5 + len(reconstruct.END_AND_CLASSES))
+    best: Dict[int, List[int]] = {}
+    ids: Dict[str, int] = {}
+    events = words = unknown = known_events = targets = sentences = 0
+    closed = opened = known = 0.0
+    hits = [0, 0, 0]
+    for line in path.read_text(encoding="utf-8").split("\n"):
+        tokens = line.split()
+        if not tokens:
+            continue
+        sentences += 1
+        state = model.start_state
+        for token in tokens:
+            word = ids.get(token)
+            if word is None:
+                word = ids[token] = model.word_id(token)
+            score = model.log_prob(state, word)
+            closed += score
+            is_class = token[0] == "<"
+            if word == aklm.AklmModel.UNKNOWN:
+                unknown += 1
+                opened += score if is_class else model.unknown_word_log_prob(state, token)
+            else:
+                opened += score
+                known += score
+                known_events += 1
+            if not is_class:
+                targets += 1
+                if word != aklm.AklmModel.UNKNOWN:
+                    top = best.get(state)
+                    if top is None:
+                        top = best[state] = [w for w in ranked.choices(state) if w >= aklm.SPECIAL_COUNT][:5]
+                    if word in top:
+                        rank = top.index(word)
+                        hits[0] += rank < 1
+                        hits[1] += rank < 3
+                        hits[2] += 1
+            words += 1
+            events += 1
+            state = ranked.next_state(state, word)
+        end = model.log_prob_end(state)
+        closed += end
+        opened += end
+        known += end
+        known_events += 1
+        events += 1
+    return {
+        "sentences": sentences,
+        "words": words,
+        "oov_rate": round(unknown / words, 6) if words else 0.0,
+        "ppl": math.exp(-closed / events),
+        "ppl_open": math.exp(-opened / events),
+        "ppl_known": math.exp(-known / known_events),
+        "targets": targets,
+        "top1": round(hits[0] / targets, 6) if targets else 0.0,
+        "top3": round(hits[1] / targets, 6) if targets else 0.0,
+        "top5": round(hits[2] / targets, 6) if targets else 0.0,
+    }
+
+
+def run_reference(data_dir: Path, spec: str) -> Dict[str, object]:
+    """Text measurements of one model file with the Python reference reader (no JVM)."""
+    sets = eval_dir(data_dir)
+    _, paths = model_spec(data_dir, spec)
+    if len(paths) != 1:
+        raise ValueError("the reference reader measures one model file")
+    data = paths[0].read_bytes()
+    model = aklm.AklmModel(data)
+    summary = json.loads((sets / "sets.json").read_text(encoding="utf-8"))
+    results: Dict[str, object] = {"model": spec}
+    for name in summary:
+        if name not in TEXT_SKIP:
+            results[name] = reference_text(model, sets / (name + ".txt"))
+    results["file"] = {"bytes": len(data), "gzip_bytes": len(gzip.compress(data, 9)), "files": 1}
+    results["ngrams"] = [model.table.count[k] for k in range(1, model.order + 1)]
+    results["reader"] = "Python reference reader of tools/lm/aklm.py"
+    results["machine"] = "Raspberry Pi 5, Python 3 (not an Android measurement)"
     return results
 
 
@@ -457,8 +545,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             continue
         p.add_argument("--label", required=True, help="name of the result file")
         p.add_argument("--no-speed", action="store_true")
+        p.add_argument("--map", action="store_true", help="read the models through a memory mapping")
         p.add_argument("--phrases", type=Path, help="a file of phrases, one a line (never committed)")
         p.add_argument("--tag", default="all")
+    p = sub.add_parser("reference", help="text measurements with the Python reference reader (no JVM)")
+    p.add_argument("--model", required=True, help="FILE, relative to <data-dir>/lm")
+    p.add_argument("--label", required=True, help="name of the result file")
     p = sub.add_parser("bias", help="words one register uses far more than others (from the type counts)")
     p.add_argument("--tag", default="all")
     p.add_argument("--focus", action="append", required=True, help="a register, for example news-web")
@@ -481,6 +573,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             parser.error("--fleurs-dir (or AKSHAR_FLEURS_DIR) is required")
         print(json.dumps(write_sets(data_dir, Path(args.fleurs_dir), args.tag), ensure_ascii=False, indent=2))
         return 0
+    if args.command == "reference":
+        results = run_reference(data_dir, args.model)
+        out = data_dir / "lm" / "eval"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / (args.label + ".json")).write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", "utf-8")
+        print(json.dumps(results, ensure_ascii=False))
+        return 0
     if not args.class_path:
         parser.error("--class-path (or AKSHAR_LMEVAL_CP) is required")
     if args.command == "fit":
@@ -489,7 +588,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command == "shipped":
         results = run_shipped(data_dir, args.akd, args.class_path)
     else:
-        results = run_model(data_dir, args.model, args.class_path, not args.no_speed, args.phrases, args.tag)
+        results = run_model(data_dir, args.model, args.class_path, not args.no_speed, args.phrases, args.tag, args.map)
     out = data_dir / "lm" / "eval"
     out.mkdir(parents=True, exist_ok=True)
     (out / (args.label + ".json")).write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", "utf-8")

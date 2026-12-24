@@ -1132,6 +1132,59 @@ class ReconstructionTest(unittest.TestCase):
 
 
 class EvaluationTest(unittest.TestCase):
+
+    def test_reference_text_measures_what_a_direct_computation_gives(self) -> None:
+        fixture = Path(lmbuild.__file__).resolve().parent / "fixture"
+        model = aklm.AklmModel((fixture / "tiny-columns.aklm").read_bytes())
+        tokenizer = lmtext.Tokenizer()
+        lines = []
+        for raw in (fixture / "sentences.txt").read_text("utf-8").splitlines()[:40]:
+            for sentence in lmtext.split_sentences(lmtext.nfc(raw)):
+                tokens = tokenizer.tokenize(sentence)
+                if tokens:
+                    lines.append(tokens + ["नभएकोशब्द"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "text.txt"
+            path.write_text("".join(" ".join(t) + "\n" for t in lines), encoding="utf-8")
+            got = lmeval.reference_text(model, path)
+        total = opened = 0.0
+        events = words = unknown = targets = 0
+        hits = [0, 0, 0]
+        for tokens in lines:
+            state = model.start_state
+            for token in tokens:
+                word = model.word_id(token)
+                score = model.log_prob(state, word)
+                total += score
+                if word == 0 and token[0] != "<":
+                    opened += model.unknown_word_log_prob(state, token)
+                else:
+                    opened += score
+                unknown += word == 0
+                if token[0] != "<":
+                    targets += 1
+                    top = [w for w, _ in model.predict(state, 5)]
+                    if word != 0 and word in top:
+                        rank = top.index(word)
+                        hits[0] += rank < 1
+                        hits[1] += rank < 3
+                        hits[2] += 1
+                words += 1
+                events += 1
+                state = model.next_state(state, word)
+            end = model.log_prob_end(state)
+            total += end
+            opened += end
+            events += 1
+        self.assertEqual(got["words"], words)
+        self.assertEqual(got["sentences"], len(lines))
+        self.assertAlmostEqual(got["oov_rate"], unknown / words, places=5)
+        self.assertGreater(unknown, 0)
+        self.assertAlmostEqual(got["ppl"], math.exp(-total / events), places=6)
+        self.assertAlmostEqual(got["ppl_open"], math.exp(-opened / events), places=6)
+        self.assertEqual([got["top1"], got["top3"], got["top5"]], [round(h / targets, 6) for h in hits])
+        self.assertGreater(hits[2], 0)
+
     def test_auc(self) -> None:
         self.assertEqual(lmeval.auc([3.0, 4.0], [1.0, 2.0]), 1.0)
         self.assertEqual(lmeval.auc([1.0, 2.0], [3.0, 4.0]), 0.0)
