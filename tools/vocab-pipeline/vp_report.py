@@ -694,8 +694,8 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
     for name in ("cleared/recognition", "cleared/suggestion", "larger/recognition", "larger/suggestion"):
         t = get(sweep, name) or {}
         L.extend(table([f"size ({name})", "rows", "share of development tokens", "development words found"],
-                       [(k, v.get("rows"), pct(v.get("token_coverage")), v.get("dev_types"))
-                        for k, v in t.items() if isinstance(v, dict)], right=(1, 2, 3)))
+                       [(str(k), t[str(k)].get("rows"), pct(t[str(k)].get("token_coverage")), t[str(k)].get("dev_types"))
+                        for k in (get(sweep, "sizes") or []) if isinstance(t.get(str(k)), dict)], right=(1, 2, 3)))
 
     add("## 19. Wall time and peak memory per stage (Raspberry Pi 5, shared with other jobs)")
     add("")
