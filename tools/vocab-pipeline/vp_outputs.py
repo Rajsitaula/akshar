@@ -144,6 +144,9 @@ def queue_row(row: Sequence[str]) -> Optional[Tuple[str, ...]]:
             and row[C["twin"]] != "-":
         return (word, "scanned-text-confusion", "a reading error of the candidate, or a word of its own?",
                 row[C["twin"]], evidence)
+    if level == vp.S_CONTESTED and band in vp.VALIDATED_BANDS:
+        return (word, "contested-spelling", "a misspelling that lists repeat, a word of its own, or the standard "
+                "spelling beside a more common one?", row[C["cluster_anchor"]], evidence)
     if level == vp.S_UNDECIDED and band in vp.VALIDATED_BANDS:
         return (word, "undecided-variant", "which spelling is preferred, or are both accepted, or are they two words?",
                 row[C["cluster_anchor"]], evidence)

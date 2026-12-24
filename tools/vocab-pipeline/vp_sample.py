@@ -30,8 +30,8 @@ FREQUENCY_CLASSES = ((9, "count 1 to 9"), (10 ** 12, "count 10 and more"))
 # a reviewer's time goes to the bands a dictionary would be built from and to the two doubtful ones.
 # Three bands measure a mechanism instead of a list: the far weaker spelling of a cluster, and the two
 # kinds of word that only scanned text shows (with and without a far more frequent twin).
-BANDS = ("high-confidence", "valid", "suspected-spelling", "unverified", "weaker-variant", "scanned-only",
-         "scanned-confusion")
+BANDS = ("high-confidence", "valid", "suspected-spelling", "unverified", "weaker-variant", "contested-spelling",
+         "scanned-only", "scanned-confusion")
 SAMPLE_COLUMNS = ("stratum", "word", "count_all", "n_groups", "validity", "validity_band", "spelling", "candidate",
                   "morph_status", "stem", "category")
 
@@ -44,6 +44,8 @@ def band_of(row: Sequence[str]) -> str:
         return "not-vocabulary"
     if level == vp.S_WEAKER:
         return "weaker-variant"
+    if level == vp.S_CONTESTED and band in vp.VALIDATED_BANDS:
+        return "contested-spelling"
     if row[C["n_ocr_sources"]] != "0" and row[C["n_groups_without_ocr"]] == "0":
         if level == vp.S_OCR:
             return "scanned-only"

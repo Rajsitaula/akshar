@@ -622,7 +622,8 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
             "word has y; `x>`: a letter too many; `>y`: a letter missing):")
         add("")
         L.extend(table(["edit", "pairs in scanned text", "share there", "pairs elsewhere", "share elsewhere"],
-                       [(e, t["ocr_pairs"], t["share_ocr"], t["other_pairs"], t["share_other"]) for e, t in top.items()],
+                       [(e, t["ocr_pairs"], pct(t["share_ocr"]), t["other_pairs"], pct(t["share_other"]))
+                        for e, t in sorted(top.items(), key=lambda kv: (-kv[1]["ocr_pairs"], kv[0]))],
                        right=(1, 2, 3, 4), compare=False))
 
     add("## 16. Overlap of text sources")

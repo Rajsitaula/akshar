@@ -328,8 +328,13 @@ class Properties(unittest.TestCase):
         v = variant_row("सहर", "undecided", "-", "sibilant", "शहर", anchor_docs=500, anchor_text_groups=5)
         self.assertEqual(vp.spelling(rec("सहर", a=attest_row("सहर", docs=400), v=v))[0], vp.S_UNDECIDED)
         listed = morph_row("सहर", "सहर", "LISTED", "root-known", True)
-        self.assertEqual(vp.spelling(rec("सहर", a=attest_row("सहर", docs=400), m=listed, v=v))[0], vp.S_UNDECIDED,
+        self.assertEqual(vp.spelling(rec("सहर", a=attest_row("सहर", docs=400), m=listed, v=v))[0], vp.S_CONTESTED,
                          "a list entry is evidence that the word exists, not of its spelling")
+        import tiers
+        tier, _, _ = vp.tier_for("सहर", vp.BAND_HIGH, vp.S_CONTESTED, vp.K_ROOT, "-", None, True, 1, 500, 3)
+        self.assertEqual(tier, tiers.TIER_COMMON, "flagged and queued, but nothing is taken from it")
+        self.assertIn(vp.S_CONTESTED, vp.CORRECT_LEVELS)
+        self.assertNotIn(vp.S_CONTESTED, vp.FIRM_LEVELS)
         # far less used than the widest spelling: a weaker variant with an alias to it, listed or not
         v = variant_row("बिकास", "undecided", "-", "ba-va", "विकास", anchor_docs=90000, anchor_text_groups=6)
         for m in (morph_row("बिकास"), morph_row("बिकास", "बिकास", "LISTED", "root-known", True)):
@@ -341,7 +346,7 @@ class Properties(unittest.TestCase):
         # ... or two independent lists compiled by people hold the rare spelling: it may be a word of its own
         v = variant_row("दीन", "undecided", "-", "i-ii", "दिन", anchor_docs=90000, anchor_text_groups=6)
         level, _, target = vp.spelling(rec("दीन", a=attest_row("दीन", docs=30, lexical=2), v=v))
-        self.assertEqual((level, target), (vp.S_UNDECIDED, "-"), "a rare word is not thereby a wrong spelling")
+        self.assertEqual((level, target), (vp.S_CONTESTED, "-"), "a rare word is not thereby a wrong spelling")
         # the widest spelling is not declared correct by its spread; it keeps the support it has
         v = variant_row("विकास", "undecided", "-", "ba-va", "विकास", 90000, 6, runner_up_docs=30)
         self.assertEqual(vp.spelling(rec("विकास", a=attest_row("विकास", docs=90000), v=v))[0], vp.S_UNCHALLENGED)

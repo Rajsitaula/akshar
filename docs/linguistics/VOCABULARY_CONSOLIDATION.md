@@ -155,6 +155,7 @@ stored or reported as verified).
 | `secondary-variant` | accepted, but a rule prefers the other spelling (alias kind `variant`) | yes, flagged |
 | `unchallenged` | nothing speaks against it, nothing but counts speaks for it | yes |
 | `undecided` | in a variant cluster with no rule, and not far behind the most widely used spelling of the cluster | recognized only |
+| `contested` | a list or the engine supports it, but another spelling of its cluster is more widely used (not far ahead) and no rule decides | yes, flagged and queued for review |
 | `weaker-variant` | in a variant cluster with no rule; another spelling is used in at least twenty times as many documents, over at least three independent text origins (alias kind `variant`) | no |
 | `ocr-only` | only scanned text shows it: nothing vouches for the spelling | no |
 | `suspect` | one slip away from a supported word at least twenty times more frequent | no |
@@ -167,10 +168,20 @@ of a list word therefore comes from the spread of the spellings over independent
 and documents, like that of any other word. The most widely used spelling is not declared
 correct by this: it keeps the support it has and nothing is added. A spelling far behind it
 (the ratio above) becomes a `weaker-variant` with an alias to it and a row in the review queue;
-it is not deleted and its validity band is not changed. A spelling that is behind, but not far,
-is `undecided`. A rare spelling that two independent lists compiled by people hold stays
-`undecided` as well, because it may be a word of its own (दीन beside दिन). A regular form
-takes the level of its stem when the stem is a weaker variant, a misspelling or suspect.
+it is not deleted and its validity band is not changed. A regular form takes the level of its
+stem when the stem is a weaker variant, a misspelling or suspect.
+
+A spelling that is behind, but not far, cannot be judged by its spread. Such a pair is a
+misspelling that lists repeat (रुपमा beside रूपमा), or two different words (हुन् beside हुन,
+की beside कि), or a standard spelling beside a more common variant (विपरीत beside विपरित),
+and the counts look the same in all three cases. A word without list or engine support in this
+position is `undecided` and recognized only. A word that a list or the engine supports is
+`contested`: it keeps its tier, it is not in `high-confidence.tsv.gz`, and it is in the review
+queue with the more widely used spelling beside it. The same holds for a rare spelling that two
+independent lists compiled by people hold (दीन beside दिन). Demoting contested words instead
+was measured in the third run: it takes frequent correct words out of the suggestion set, and
+the share of development-text tokens the suggestion set covers falls by more than two points.
+Only a rule or a reader can decide these pairs.
 
 A frequent misspelling passes every attestation test. Once it is a dictionary entry the keyboard
 stops correcting it, so the spelling column, not the count, decides what counts as a correct
@@ -273,9 +284,8 @@ accuracy of the three choices are not measured by this pipeline.
   instruction, not speech.
 - The context sample is the prepared running text under `corpus/` only. Type lists carry no
   sentences, so the web route cannot validate a word outside that sample.
-- A word whose spelling is `undecided` gets the tier UNVERIFIED and is never offered. Since the
-  third run this also holds for a list word that is not the most widely used spelling of its
-  cluster, which includes standard spellings that are less common than a variant.
+- A `contested` word keeps its tier, so a misspelling that several lists repeat and that is
+  widely written is still offered until a rule or a reader decides its cluster.
 - Adding one source to a finished run keeps the base run's source numbering; apart from that
   numbering its tables equal those of a full run over the same folders.
 - Development text is part of the text some type lists were counted from, so coverage of

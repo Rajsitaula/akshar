@@ -279,6 +279,9 @@ S_BOTH = "accepted-both"             # the skill accepts both spellings
 S_SECONDARY = "secondary-variant"    # accepted, but a rule prefers the other spelling
 S_UNCHALLENGED = "unchallenged"      # nothing speaks against it and nothing but counts speaks for it
 S_UNDECIDED = "undecided"            # a variant cluster without a rule and without a clear majority
+S_CONTESTED = "contested"            # a list or the engine supports it, but it is not the most widely used spelling
+#                                      of its cluster and no rule decides: a misspelling that lists repeat, a word
+#                                      of its own, or the standard spelling of a word mostly written otherwise
 S_WEAKER = "weaker-variant"          # no rule decides; another spelling of its cluster is far more widely used
 S_OCR = "ocr-only"                   # only scanned text shows it: no evidence for the spelling
 S_SUSPECT = "suspect"                # one edit or one variation away from a supported, far more frequent word
@@ -286,7 +289,7 @@ S_MISSPELLING = "misspelling"        # a rule decides against it
 S_JOINED = "joined"                  # the engine reads it as two words written as one
 
 # What the keyboard may treat as a correctly spelled word.
-CORRECT_LEVELS = (S_PREFERRED, S_SUPPORTED, S_BOTH, S_SECONDARY, S_UNCHALLENGED, S_UNDECIDED)
+CORRECT_LEVELS = (S_PREFERRED, S_SUPPORTED, S_BOTH, S_SECONDARY, S_UNCHALLENGED, S_UNDECIDED, S_CONTESTED)
 # What it may offer on its own (prediction, correction target).
 FIRM_LEVELS = (S_PREFERRED, S_SUPPORTED, S_BOTH, S_UNCHALLENGED)
 # Levels that block the evidence routes which need a spelling nobody doubts.
@@ -309,6 +312,11 @@ def distribution_verdict(a: Sequence[str], v: Sequence[str]) -> Optional[Tuple[s
     lists compiled by people hold the member: then it may be a word of its own (दीन beside दिन)
     and stays undecided for a reader. Anything closer than the ratio is undecided. List membership
     protects no spelling here: a list entry is evidence that the word exists, not of how it is spelled.
+
+    ``spelling`` turns an undecided verdict about a word that a list or the engine supports into the
+    level ``contested``. The spread cannot tell a misspelling that lists repeat (रुपमा beside रूपमा)
+    from a word of its own (हुन् beside हुन) or from a standard spelling that is the less common one
+    (विपरीत beside विपरित), so such a word is flagged and queued, and nothing is taken from it.
     """
     word = a[0]
     own = int(a[7]) or int(a[5])
@@ -363,6 +371,8 @@ def spelling(rec: Rec) -> Tuple[str, str, str]:
         verdict = distribution_verdict(a, v)
         if verdict is not None and (verdict[0] == S_WEAKER or v[6] != word or not supported):
             # the widest spelling of a cluster keeps the support a list or the engine gives it
+            if verdict[0] == S_UNDECIDED and supported:
+                return S_CONTESTED, _support_text(m, a) + "; " + verdict[1], "-"
             return verdict
         leads = v[6] == word
     if supported:
@@ -527,7 +537,7 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     with vc.Writer(run.work / "validity.tsv") as out, vc.Writer(run.work / "bands.tsv") as bands:
         for rec in joined(run):
             level, evidence, target = spelling(rec)
-            if rec.v is not None and level in (S_WEAKER, S_UNDECIDED) \
+            if rec.v is not None and level in (S_WEAKER, S_CONTESTED) \
                     and vv.is_supported(rec.m[3], rec.m[2], rec.m[4] == "1", int(rec.a[11])):
                 cluster_decided[level] = cluster_decided.get(level, 0) + 1
             p, band, basis, by_evidence = validity(rec, mdl, level, curated, web)

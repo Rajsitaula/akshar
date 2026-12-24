@@ -36,8 +36,8 @@ C = vp.COL
 TOKEN = re.compile("[\u0900-\u0963\u0971-\u097f\u200c\u200d]+")
 DEV_SOURCE = "wikimedia-newiki-dev"
 SETS = ("open_list_50k", "validated", "validated_correct", "high_confidence", "production_cleared",
-        "production_suggestion", "production_without_dev_source", "production_b_entries_alone",
-        "production_c_entries_alone", "research")
+        "production_suggestion", "production_suggestion_without_contested", "production_without_dev_source",
+        "production_b_entries_alone", "production_c_entries_alone", "research")
 SIZES = (50_000, 100_000, 165_000, 250_000, 500_000, 1_000_000)
 OFFERED_TIERS = ("COMMON", "INFLECTED", "PROPER_NOUN")
 LISTS = ("cleared", "larger")
@@ -217,12 +217,15 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         if level not in vp.CORRECT_LEVELS:
             continue
         add("validated_correct", c)
-        if band == vp.BAND_HIGH and level != vp.S_UNDECIDED:
+        if band == vp.BAND_HIGH and (level in vp.FIRM_LEVELS or level == vp.S_SECONDARY):
             add("high_confidence", c)
         if row[C["distribution"]] in vp.ELIGIBLE:
             add("production_cleared", c)
             if row[C["tier"]] in OFFERED_TIERS:
                 add("production_suggestion", c)
+                if level != vp.S_CONTESTED:
+                    # what the suggestion set would cover if contested spellings were recognized only
+                    add("production_suggestion_without_contested", c)
             if row[C["sole_source"]] != DEV_SOURCE:
                 add("production_without_dev_source", c)
             # what the stored entries cover without the engine: (b) roots and unrecognised forms, (c) also frequent forms
