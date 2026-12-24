@@ -166,11 +166,15 @@ def _lloyd_codebook(values: Sequence[float], levels: int, fixed_zero: bool) -> L
 class Quantizer:
     """Maps natural-log values to 8-bit codebook indices or 16-bit linear codes."""
 
-    def __init__(self, values: Sequence[float], bits: int, fixed_zero: bool) -> None:
+    def __init__(self, values: Sequence[float], bits: int, fixed_zero: bool, levels: int = 256) -> None:
+        """``levels`` is the number of codebook entries an 8-bit code may use. Fewer than 256
+        measures what a narrower code would cost; the file layout does not change."""
         self.bits = bits
         self.fixed_zero = fixed_zero
+        if not 2 <= levels <= 256:
+            raise ValueError("levels must be 2..256")
         if bits == 8:
-            book = _lloyd_codebook(values, 256, fixed_zero)
+            book = _lloyd_codebook(values, levels, fixed_zero)
             self.book = [struct.unpack("<f", struct.pack("<f", v))[0] for v in book]
             start = 1 if fixed_zero else 0
             self._sorted = self.book[start:]
@@ -248,7 +252,7 @@ def _column(values: Sequence[int], width: int) -> bytes:
     return bytes(out)
 
 
-def encode_table(model, layout: int, prob_bits: int, bow_bits: int) -> bytes:
+def encode_table(model, layout: int, prob_bits: int, bow_bits: int, levels: int = 256) -> bytes:
     """Serialises an ``estimate.NgramModel`` (or anything with the same arrays)."""
     order = model.order
     log = math.log
@@ -270,7 +274,7 @@ def encode_table(model, layout: int, prob_bits: int, bow_bits: int) -> bytes:
         positive = [p for p in probs if p > floor]
         low = min(positive) if positive else floor
         log_probs = [log(p) if p > floor else log(low) for p in probs]
-        prob_q = Quantizer(log_probs, prob_bits, fixed_zero=False)
+        prob_q = Quantizer(log_probs, prob_bits, fixed_zero=False, levels=levels)
         prob_codes = [prob_q.encode(v) for v in log_probs]
         has_children = k < order
         bow_codes: List[int] = []
@@ -278,7 +282,7 @@ def encode_table(model, layout: int, prob_bits: int, bow_bits: int) -> bytes:
         bow_q: Optional[Quantizer] = None
         if has_children:
             log_bows = [log(b) if b != 1.0 else 0.0 for b in model.bows[k]]
-            bow_q = Quantizer(log_bows, bow_bits, fixed_zero=True)
+            bow_q = Quantizer(log_bows, bow_bits, fixed_zero=True, levels=levels)
             bow_codes = [bow_q.encode(v) for v in log_bows]
             begins = list(model.begins[k])
         words = list(model.words[k]) if k >= 2 else []
@@ -447,6 +451,7 @@ def write_model(
     bow_bits: int = 8,
     meta: Optional[Dict[str, object]] = None,
     mixture_weight: Optional[float] = None,
+    levels: int = 256,
 ) -> bytes:
     """The complete file as bytes."""
     if len(words) != model.vocab_size:
@@ -455,7 +460,7 @@ def write_model(
         raise ValueError("the mixture weight must be a positive number")
     sections: List[Tuple[bytes, bytes]] = [
         (b"VOCB", encode_vocabulary(words, surfaces)),
-        (b"NGRM", encode_table(model, layout, prob_bits, bow_bits)),
+        (b"NGRM", encode_table(model, layout, prob_bits, bow_bits, levels)),
         (b"TOPU", encode_top_unigrams(model)),
     ]
     if char_table is not None:

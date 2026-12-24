@@ -680,6 +680,7 @@ def write_model_file(
     out_dir: Optional[Path] = None,
     mixture_weight: Optional[float] = None,
     command: Optional[str] = None,
+    levels: int = 256,
 ) -> Dict[str, object]:
     registry = load_sources(data_dir)
     out_dir = out_dir or output_dir(data_dir, registry, built.options["sources"])  # type: ignore[arg-type]
@@ -711,6 +712,7 @@ def write_model_file(
         bow_bits,
         meta,
         mixture_weight,
+        levels=levels,
     )
     path = out_dir / (name + ".aklm")
     path.write_bytes(data)
@@ -724,6 +726,7 @@ def write_model_file(
         "size_gzip_bytes": len(gzip.compress(data, 9)),
         "layout": "byte columns" if layout == aklm.LAYOUT_COLUMNS else "bit-packed rows",
         "probability_bits": prob_bits,
+        "codebook_levels": levels if prob_bits == 8 else None,
         "backoff_bits": bow_bits,
         "order": model.order,
         "vocab_size": model.vocab_size,
@@ -742,6 +745,7 @@ def write_model_file(
             "smallest_number_of_documents_by_order": limits_by_order(built.options, "min_documents"),
             "smallest_count_of_a_vocabulary_word": built.options["min_word_count"],
             "smallest_number_of_documents_of_a_vocabulary_word": built.options.get("min_word_documents", 1),
+            "ngrams_on_the_removal_list": built.options.get("removed_ngrams", 0),
             "person_name_filter": name_filter_record(str(built.options.get("name_filter", "off"))),
             "numbers": "every number is the class token <num> and every word in Latin letters <foreign> before "
             "counting, so no digit, address, identifier or URL is stored",
@@ -1036,6 +1040,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--layout", type=int, choices=(1, 2), default=1)
     p.add_argument("--prob-bits", type=int, choices=(8, 16), default=8)
     p.add_argument("--bow-bits", type=int, choices=(8, 16), default=8)
+    p.add_argument(
+        "--code-levels", type=int, default=256,
+        help="codebook entries the 8-bit codes may use (16, 32, 64 or 128 measure 4 to 7-bit codes)",
+    )
     p.add_argument("--char-order", type=int, default=4)
     p.add_argument("--char-prune", type=float, default=0.0)
     p = sub.add_parser("docfreq", help="count in how many documents every n-gram of prepared sources occurs")
@@ -1078,15 +1086,21 @@ def main(argv: Optional[List[str]] = None) -> int:
         base = args.base or args.name
         min_counts = [int(x) for x in args.min_count.split(",")] if args.min_count else []
         min_documents = [int(x) for x in args.min_df.split(",")] if args.min_df else []
+        # A removal list belongs to the cached estimation: --guard-rounds makes it from nothing (so
+        # a build is repeatable); a later build that shares the estimation with --base keeps it.
         removals = model_dir(data_dir, base) / "removals.txt"
         if args.guard_rounds > 0 and removals.is_file():
-            removals.unlink()  # the list is rebuilt from nothing, so a build is repeatable
+            removals.unlink()
+        use_removals = args.guard_rounds > 0 or removals.is_file()
+        out_dir = output_dir(data_dir, registry, chosen)
+        if args.experiment and "internal" not in used:
+            out_dir = data_dir / "lm" / "experiments"
         rounds = 0
         while True:
             built = build_base(
                 data_dir, args.tag, base, args.order, args.vocab, chosen, args.smoothing, cutoffs,
                 min_counts=min_counts, min_documents=min_documents, min_word_documents=args.min_word_df,
-                names=args.names, removals=removals if args.guard_rounds > 0 else None,
+                names=args.names, removals=removals if use_removals else None,
             )
             model = built.model
             if args.prune > 0.0 and args.order > 1:
@@ -1102,14 +1116,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             manifest = write_model_file(
                 data_dir, built, model, args.name, char_model, args.layout, args.prob_bits, args.bow_bits,
                 {"dev": dict(dev, data="dev.txt of every source of the model, unquantised probabilities")},
+                out_dir=out_dir,
                 mixture_weight=args.mixture_weight,
                 command=command_line(sys.argv[1:] if argv is None else argv),
+                levels=args.code_levels,
             )
             log("%s: %d bytes, gzip %d, dev perplexity %.1f, OOV %.2f%%" % (
                 args.name, manifest["size_bytes"], manifest["size_gzip_bytes"], dev["perplexity"], 100 * dev["oov_rate"]))
             if args.guard_rounds <= 0:
                 break
-            out_dir = output_dir(data_dir, registry, built.options["sources"])  # type: ignore[arg-type]
             found: List[Tuple[int, ...]] = []
             result = reconstruct.reconstruction_test(
                 aklm.AklmModel((out_dir / (args.name + ".aklm")).read_bytes()),

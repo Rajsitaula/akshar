@@ -653,6 +653,28 @@ class FormatTest(unittest.TestCase):
             self.model, self.words, self.surfaces, char_table, 3, layout, prob_bits, bow_bits, {"name": "t"}
         )
 
+
+    def test_fewer_codebook_levels_cost_accuracy_and_keep_the_layout(self) -> None:
+        full = aklm.write_model(self.model, self.words, self.words)
+        errors = []
+        for levels in (256, 32, 8):
+            data = aklm.write_model(self.model, self.words, self.words, levels=levels)
+            self.assertEqual(len(data), len(full))
+            reader = aklm.AklmModel(data)
+            for k in range(1, self.model.order + 1):
+                codes = {reader.table._field(k, i, 1) for i in range(reader.table.count[k])}
+                self.assertLessEqual(len(codes), levels)
+            error = 0.0
+            for k in range(1, self.model.order + 1):
+                for i, p in enumerate(self.model.probs[k]):
+                    if p > aklm.MIN_PROB:
+                        error += abs(reader.table.log_prob_at(k, i) - math.log(p))
+            errors.append(error)
+        self.assertLess(errors[0], errors[1])
+        self.assertLess(errors[1], errors[2])
+        with self.assertRaises(ValueError):
+            aklm.Quantizer([0.0, -1.0], 8, False, levels=1)
+
     def test_both_layouts_give_the_probabilities_of_the_model(self) -> None:
         for layout, prob_bits, bow_bits, tolerance in ((1, 8, 8, 0.25), (2, 8, 8, 0.25), (1, 16, 16, 2e-3), (2, 16, 8, 0.1)):
             with self.subTest(layout=layout, prob_bits=prob_bits, bow_bits=bow_bits):
