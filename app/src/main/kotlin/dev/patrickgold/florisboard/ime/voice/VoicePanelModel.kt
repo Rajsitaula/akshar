@@ -147,6 +147,9 @@ object VoicePanelModel {
     /** Below this body height the stacked layout would clip, so the side-by-side layout is used. */
     const val REGULAR_MIN_BODY_HEIGHT_DP = 200f
 
+    /** How much of what a dictation wrote is compared with the field after an input restart. */
+    const val WRITTEN_TAIL_CHARS = 12
+
     const val PREVIEW_CHARS_REGULAR = 90
     const val PREVIEW_CHARS_COMPACT = 56
 
@@ -211,6 +214,26 @@ object VoicePanelModel {
      */
     fun canCommit(startFieldIdentity: String?, currentFieldIdentity: String, blockedField: Boolean): Boolean =
         startFieldIdentity != null && !blockedField && startFieldIdentity == currentFieldIdentity
+
+    /**
+     * Whether the voice panel survives an input restart. Some apps restart input on the same
+     * field after every commit, and a dictation has to live through that. But a restart is also
+     * what an app sends when focus moves between fields that share one view (web pages, Compose,
+     * Flutter) or when it replaces the text, and then nothing may be dictated into what is there
+     * now. So the panel stays only when a dictation is running ([startFieldIdentity] is not null),
+     * the field looks the same and is not a sensitive one, the dictation has written something
+     * ([writtenTail]), and the text in front of the cursor still ends with it. Anything that
+     * cannot be verified ([textBeforeCursor] is null) closes the panel, as every restart did
+     * before dictation could survive one.
+     */
+    fun keepsPanelOnRestart(
+        startFieldIdentity: String?,
+        newFieldIdentity: String,
+        blockedField: Boolean,
+        writtenTail: String,
+        textBeforeCursor: String?,
+    ): Boolean = canCommit(startFieldIdentity, newFieldIdentity, blockedField) &&
+        writtenTail.isNotEmpty() && textBeforeCursor != null && textBeforeCursor.endsWith(writtenTail)
 
     /**
      * A panel that appears because the keyboard view was rebuilt (for example by a rotation) while

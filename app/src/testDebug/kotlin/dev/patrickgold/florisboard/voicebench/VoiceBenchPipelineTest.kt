@@ -155,10 +155,12 @@ class VoiceBenchPipelineTest {
         tap.current = probe
         val tracker = VoiceBenchAttemptTracker(System::nanoTime, probe)
         val ends = CopyOnWriteArrayList<ShrotaEndReason>()
+        val field = StringBuilder()
         val writer = VoiceDictationWriter(
-            textBeforeCursor = { "" },
+            textBeforeCursor = { field.toString() },
             newComposer = { before -> VoiceCommitComposer(processor, before) },
             commit = { text ->
+                field.append(text)
                 tracker.onCommitted(text)
                 true
             },

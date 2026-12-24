@@ -193,12 +193,25 @@ works in search fields and does not depend on suggestions or the Smartbar.
   stops the microphone at once. The input method service also ends any dictation from
   `onFinishInputView` and `onWindowHidden`. The loaded model stays cached for 45 s for the next
   dictation and is freed earlier from `onTrimMemory` and `onLowMemory`.
-- An app that restarts input on the same field (some do after every commit) no longer closes the
-  voice panel; a new or blocked field still ends the dictation.
+- An app that restarts input on the same field (some do after every commit) does not end a
+  running dictation, but only when the service can verify it is the same text: the field looks
+  the same, is not a sensitive one, and the text in front of the cursor still ends with what the
+  dictation wrote last (`VoicePanelModel.keepsPanelOnRestart`). A restart is also what a web
+  page, a Compose or a Flutter screen sends when focus moves between fields that share one view,
+  and what a chat app sends when it replaces the text after Send. In every such case, and when
+  nothing was written yet or the app does not report its text, the panel closes and the
+  microphone is released, as on every restart before.
 - On-device Nepali results are committed through `VoiceDictationWriter` and
   `VoiceCommitComposer` (see `VOICE_TEXT_PROCESSING.md`): each commit only appends text, the mark
   that closes a segment is written when the next segment arrives or the dictation ends, and a
   cancelled dictation leaves what was written untouched.
+- Before every later write the writer reads the text in front of the cursor again. If it no
+  longer ends with what the dictation wrote last (the field was cleared, a word was deleted, the
+  cursor moved), the sentence in progress is forgotten: the next segment starts a new composer on
+  the text that is there now, and the end of dictation appends no closing mark and no space. A
+  field that does not expose its text cannot be checked and is written to as before.
+- An exception inside the text stage never loses speech or stops the keyboard: from then on the
+  recogniser's words are written as they are, separated by spaces.
 
 ## Privacy
 
@@ -209,9 +222,11 @@ works in search fields and does not depend on suggestions or the Smartbar.
   detection as the personalization privacy gate (`ShrotaVoice.isBlockedField`).
 - The microphone opens only after the user taps the microphone key (or Speak, Try again, or an
   engine entry inside the panel) and closes on stop, cancel, 8 s of continuous silence, 5 minutes
-  of dictation, or when the panel goes away. A permission grant leads to listening only as the
-  answer to a request made from the panel after such a tap. There is no background capture, no
-  wake lock, and no foreground service.
+  of dictation, or when the panel goes away. A permission grant never opens the microphone, not
+  even one given from the panel: the panel comes back ready and waits for a tap on Speak. Nor does
+  a change of recognizer: when Android's on-device recognizer cannot serve the language, the panel
+  shows what the next tap would use and waits. There is no background capture, no wake lock, and
+  no foreground service.
 - Incognito mode needs no special handling because nothing is learned or stored.
 
 ## Idle cost
@@ -313,11 +328,11 @@ refusal (ask again) from a permanent one (offer the app settings page) from
 `shouldShowRequestPermissionRationale` before and after the request and from how fast the answer
 came back.
 
-Listening after a grant is tied to the tap that asked for it: the panel arms a resume request
-for the field the microphone key was tapped in, and after a grant `VoiceSessionRegistry` reopens
-the panel (or restarts the one still showing) only when the keyboard is visible again on that
-same, non-sensitive field within 10 s (`VoicePermissionPolicy.shouldReopenPanel`). A grant from the
-setup wizard or from the system settings arms nothing, so it can never open the microphone.
+A grant never starts listening. The panel arms a resume request for the field the microphone key
+was tapped in, and after a grant `VoiceSessionRegistry` reopens the panel, idle, only when the
+keyboard is visible again on that same, non-sensitive field within 10 s
+(`VoicePermissionPolicy.shouldReopenPanel`). The user then taps Speak. A grant from the setup
+wizard or from the system settings arms nothing, so it does not even reopen the panel.
 
 ### Lifecycle
 
@@ -334,6 +349,8 @@ one before it creates the next, so rapid taps or recomposition cannot produce tw
 | Field becomes sensitive | `session.cancel()`. |
 | Screen turns off | `session.cancel()` and the keyboard returns to the text layout. |
 | Keyboard view rebuilt while the panel is showing (rotation) | The new panel is idle. It was not opened by a tap, so it does not listen. |
+| App restarts input (`onStartInputView` with `restarting`) | A dictation that already wrote into this same text goes on. Anything else: `stopActive()` and back to the text layout. |
+| Panel reopened after a permission grant | The new panel is idle and waits for a tap on Speak. |
 
 `cancel()` discards what was not committed and clears every pending wish to start, so nothing
 restarts without a new tap. Android's `SpeechRecognizer` exists only during a dictation: it is
@@ -384,7 +401,11 @@ only asks for the permission: it never opens the microphone.
 - `VoiceLevelTest`: level normalisation and smoothing, the waveform history, the reduced-motion
   choice, bar and segment maths.
 - `VoicePanelModelTest`: which screen shows, when listening may start, when text may be
-  committed, the compact layout threshold, labels, and preview trimming for Devanagari.
+  committed, when an input restart keeps the panel, the compact layout threshold, labels, and
+  preview trimming for Devanagari.
+- `VoiceDictationWriterTest`: append-only commits, the closing mark at a normal end, silence after
+  a refused commit or a cancel, a field that was cleared or edited between segments, a field that
+  hides its text, and a failing text stage.
 
 `app/src/test/.../app/setup/MicrophoneSetupStepTest`: where the microphone step sits, when it is
 asked, its buttons, and its strings in both languages.
@@ -395,7 +416,9 @@ asked, its buttons, and its strings in both languages.
 
 - Not yet verified on a physical Android device; see
   `benchmarks/reports/shrota-android-evaluation.md`.
-- No punctuation, no numerals formatting, no English or mixed-language recognition.
+- The recogniser writes no punctuation. The text stage adds the full stop (।) and, in clear
+  cases, a question mark; it places no commas and does not format numerals (see
+  `VOICE_TEXT_PROCESSING.md`). No English or mixed-language recognition on device.
 - No language-model rescoring and no personalization biasing.
 - The session controller and the Compose UI have no instrumented tests yet. The panel, the
   permission flow and the system recognizer path have not been run on a device.
@@ -404,3 +427,10 @@ asked, its buttons, and its strings in both languages.
 - The consent for Android speech can be withdrawn only by clearing the app's data; there is no
   switch for it in the settings yet.
 - x86 and x86_64 devices report "not available on this device".
+- An input restart keeps a dictation only after it has written text that can be verified in the
+  field. An app that restarts input before the first words are committed, or that does not report
+  its text, closes the panel; the user taps the microphone key again.
+- In steady background noise the 8 s silence stop may not fire, so the microphone stays open
+  until Stop is pressed, the panel goes away, or the 5 minute limit ends the dictation.
+- While the last words are still being recognised after Stop, the status line can still read
+  "Listening" for a moment although the microphone is already closed.

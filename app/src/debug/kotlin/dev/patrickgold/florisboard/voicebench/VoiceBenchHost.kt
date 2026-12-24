@@ -350,10 +350,12 @@ internal class VoiceBenchHost(context: Context) {
         message = null
         phase = attempt.phase
         // The keyboard's own writer, writing into an empty field instead of an editor.
+        val field = StringBuilder()
         val writer = VoiceDictationWriter(
-            textBeforeCursor = { "" },
+            textBeforeCursor = { field.toString() },
             newComposer = VoiceTextProcessing::newComposer,
             commit = { text ->
+                field.append(text)
                 attempt.onCommitted(text)
                 true
             },

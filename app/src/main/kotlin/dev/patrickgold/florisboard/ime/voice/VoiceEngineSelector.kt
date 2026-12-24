@@ -172,6 +172,10 @@ object VoiceEngineSelector {
      * the same way again. True when the recognizer says so itself, and when it fails before it
      * heard anything for a reason that is neither the microphone nor a busy service ([retryable]).
      * A failure in the middle of speech is an ordinary error and changes nothing.
+     *
+     * This only changes what the next tap does. The panel never starts the other recognizer by
+     * itself: it shows the consent notice, or (when consent was given earlier) the privacy line
+     * of the default recognizer, and waits for a tap.
      */
     fun isOnDeviceRecognizerUnusable(
         mode: SystemRecognizerMode?,

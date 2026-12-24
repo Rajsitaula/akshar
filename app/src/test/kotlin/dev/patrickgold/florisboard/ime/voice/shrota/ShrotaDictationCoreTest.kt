@@ -555,6 +555,23 @@ class ShrotaEngineCacheTest {
     }
 
     @Test
+    fun `a trim that waited for a load that failed does not close the next engine early`() {
+        val failure = runCatching {
+            cache.acquire {
+                cache.trim()
+                error("no memory")
+            }
+        }
+        assertTrue(failure.isFailure)
+        cache.acquire(::load)
+        cache.release()
+        // Kept for the idle period as usual.
+        assertTrue(cache.isLoaded)
+        assertEquals(0, model.closes)
+        assertEquals(1, scheduled.size)
+    }
+
+    @Test
     fun `trim on an empty cache does nothing`() {
         cache.trim()
         cache.release()

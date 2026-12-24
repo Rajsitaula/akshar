@@ -76,6 +76,14 @@ class VoicePanelSession(context: Context, openedByTap: Boolean = true) {
     var startFieldIdentity: String? = null
         private set
 
+    /**
+     * The end of what the running dictation wrote into the field, or empty when it wrote nothing
+     * yet. Lets the IME service tell an app that restarts input after a commit from one that
+     * moved the input connection to different text.
+     */
+    var writtenTail: String = ""
+        private set
+
     var isReleased: Boolean = false
         private set
 
@@ -84,7 +92,13 @@ class VoicePanelSession(context: Context, openedByTap: Boolean = true) {
         if (isReleased) return false
         startRequested = false
         startFieldIdentity = fieldIdentity
+        writtenTail = ""
         return true
+    }
+
+    /** Records [text] as written into the field by the running dictation. */
+    fun noteWritten(text: String) {
+        writtenTail = (writtenTail + text).takeLast(VoicePanelModel.WRITTEN_TAIL_CHARS)
     }
 
     /** Stops recording and lets the engine commit what was said so far. */
@@ -103,6 +117,7 @@ class VoicePanelSession(context: Context, openedByTap: Boolean = true) {
         startRequested = false
         closeWhenFinished = false
         startFieldIdentity = null
+        writtenTail = ""
         system.cancel()
         shrota.cancel()
     }
@@ -114,6 +129,7 @@ class VoicePanelSession(context: Context, openedByTap: Boolean = true) {
         startRequested = false
         closeWhenFinished = false
         startFieldIdentity = null
+        writtenTail = ""
         system.destroy()
         shrota.destroy()
     }
@@ -130,12 +146,16 @@ class VoicePanelSession(context: Context, openedByTap: Boolean = true) {
 object VoiceSessionRegistry {
     private const val RESUME_POLL_MS = 100L
 
+    /** How long the panel may take to appear after this registry reopened it. */
+    private const val IDLE_REOPEN_WINDOW_MS = 2_000L
+
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
 
     // Main-thread state.
     private var active: VoicePanelSession? = null
     private var recreationPending = false
+    private var idleReopenDeadline = 0L
     private var resumeRequest: VoiceResumeRequest? = null
     private var resumeJob: Job? = null
 
@@ -149,12 +169,15 @@ object VoiceSessionRegistry {
      * one. An older session is released first, so two can never hold a recognizer at once.
      *
      * The new session asks for listening only when the panel was opened by a tap. A panel that
-     * comes back because the keyboard view was rebuilt while it was showing stays idle.
+     * comes back because the keyboard view was rebuilt while it was showing stays idle, and so
+     * does one that this registry reopened after a permission grant.
      */
     fun createSession(context: Context): VoicePanelSession {
         val previous = active
-        val recreated = recreationPending || previous != null
+        val reopenedHere = SystemClock.elapsedRealtime() <= idleReopenDeadline
+        val recreated = recreationPending || reopenedHere || previous != null
         recreationPending = false
+        idleReopenDeadline = 0L
         previous?.release()
         val session = VoicePanelSession(context, openedByTap = VoicePanelModel.startsOnOpen(recreated))
         active = session
@@ -188,10 +211,26 @@ object VoiceSessionRegistry {
             val session = active
             active = null
             recreationPending = false
+            idleReopenDeadline = 0L
             session?.release()
             resumeRequest = null
             resumeJob?.cancel()
         }
+    }
+
+    /**
+     * Whether the voice panel stays up when the app restarts input, which is decided by the IME
+     * service before it applies the new field. Only a dictation that is running and has already
+     * written into this very text continues; see [VoicePanelModel.keepsPanelOnRestart]. Main
+     * thread only.
+     */
+    fun continuesAfterRestart(fieldIdentity: String, blockedField: Boolean, textBeforeCursor: () -> String?): Boolean {
+        val session = active?.takeUnless { it.isReleased } ?: return false
+        val start = session.startFieldIdentity
+        val tail = session.writtenTail
+        // No call into the app when the answer is already no.
+        val text = if (start == null || tail.isEmpty()) null else textBeforeCursor()
+        return VoicePanelModel.keepsPanelOnRestart(start, fieldIdentity, blockedField, tail, text)
     }
 
     fun markSystemOnDeviceFailed(language: VoiceLanguage) {
@@ -209,9 +248,9 @@ object VoiceSessionRegistry {
 
     /**
      * Called by [VoicePermissionActivity] with the answer. A grant reopens the voice panel once the
-     * keyboard is visible again on the same field, which starts listening exactly as a tap on the
-     * microphone key does. Without an armed request (a grant from onboarding or from system
-     * settings) nothing happens at all.
+     * keyboard is visible again on the same field, ready and idle: the grant is not a tap on the
+     * microphone, so recording waits for one. Without an armed request (a grant from onboarding or
+     * from system settings) nothing happens at all.
      */
     fun onPermissionResult(context: Context, granted: Boolean) {
         val appContext = context.applicationContext
@@ -241,11 +280,11 @@ object VoiceSessionRegistry {
                 blockedField = ShrotaVoice.isBlockedField(info, keyboardManager.activeState.keyVariation),
             )
             if (reopen) {
+                // A panel that never went away only has to re-read the permission, which it does
+                // from the outcome flow. Either way it shows Speak and waits for a tap.
                 if (keyboardManager.activeState.imeUiMode != ImeUiMode.VOICE) {
+                    idleReopenDeadline = SystemClock.elapsedRealtime() + IDLE_REOPEN_WINDOW_MS
                     keyboardManager.activeState.imeUiMode = ImeUiMode.VOICE
-                } else {
-                    // The panel never went away: it starts as the tap that asked for the grant.
-                    active?.takeUnless { it.isReleased }?.startRequested = true
                 }
                 return
             }

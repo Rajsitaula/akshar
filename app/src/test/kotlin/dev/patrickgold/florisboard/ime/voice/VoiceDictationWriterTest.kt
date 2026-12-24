@@ -36,10 +36,17 @@ class VoiceDictationWriterTest {
         val composerContexts = ArrayList<String>()
         var attempts = 0
 
+        /** False for a field that does not expose its text to the keyboard. */
+        var observable = true
+
+        /** True makes the text stage fail, as a bug in it would. */
+        var brokenTextStage = false
+
         val writer = VoiceDictationWriter(
-            textBeforeCursor = { text.toString() },
+            textBeforeCursor = { if (observable) text.toString() else null },
             newComposer = { context ->
                 composerContexts.add(context)
+                check(!brokenTextStage) { "text stage failure" }
                 VoiceCommitComposer(VoiceTextTestSupport.processor, context)
             },
             commit = { appended ->
@@ -149,5 +156,68 @@ class VoiceDictationWriterTest {
         field.say(second)
         assertEquals(listOf("क ख"), field.composerContexts)
         assertEquals(composed("क ख")[0], field.commits[0])
+    }
+
+    @Test
+    fun aFieldClearedBetweenSegmentsGetsNoMarkForTheTextThatIsGone() {
+        val field = Field()
+        field.say(first, 0)
+        // A chat app sends the message and empties the field while the speaker pauses.
+        field.text.setLength(0)
+        field.say(second)
+        // A new composer on the empty field: the words alone, no closing mark, no leading space.
+        assertEquals(listOf("", ""), field.composerContexts)
+        assertEquals(dictate("", Segment(second, 0))[0], field.commits[1])
+        assertEquals(field.commits[1], field.text.toString())
+    }
+
+    @Test
+    fun editedTextIsContinuedFromWhatIsThereNow() {
+        val field = Field()
+        field.say(first, 0)
+        // The user deleted the last word before speaking on.
+        val kept = field.text.toString().substringBeforeLast(' ')
+        field.text.setLength(0)
+        field.text.append(kept)
+        field.say(second)
+        assertEquals(listOf("", kept), field.composerContexts)
+        assertEquals(dictate(kept, Segment(second, 0))[0], field.commits[1])
+    }
+
+    @Test
+    fun anEndAfterTheFieldChangedCommitsNothing() {
+        for (changed in listOf("", "म घर", "अर्को कुरा")) {
+            val field = Field()
+            field.say(first, 0)
+            field.text.setLength(0)
+            field.text.append(changed)
+            field.writer.onEnd(ShrotaEndReason.STOPPED)
+            assertEquals(1, field.attempts, changed)
+            assertEquals(changed, field.text.toString(), changed)
+        }
+    }
+
+    @Test
+    fun aFieldThatHidesItsTextIsWrittenToAsBefore() {
+        val field = Field()
+        field.observable = false
+        field.say(first, 0)
+        field.say(second)
+        field.writer.onEnd(ShrotaEndReason.STOPPED)
+        val expected = composed()
+        assertEquals(listOf(""), field.composerContexts)
+        assertEquals(expected[0] + expected[1] + expected[2] + " ", field.text.toString())
+    }
+
+    @Test
+    fun aFailingTextStageStillWritesTheSpokenWords() {
+        val field = Field("पहिले")
+        field.brokenTextStage = true
+        field.say(first, 0)
+        field.say(second)
+        field.writer.onEnd(ShrotaEndReason.STOPPED)
+        assertEquals("पहिले $first $second ", field.text.toString())
+        // The text stage is not asked again once it has failed.
+        assertEquals(1, field.composerContexts.size)
     }
 }

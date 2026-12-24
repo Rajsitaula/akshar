@@ -195,9 +195,7 @@ fun VoiceInputPanel(
                 // Nepali text goes through the grammar and punctuation stage, which only appends.
                 session.shrota.startDictation(
                     VoiceDictationWriter(
-                        textBeforeCursor = {
-                            editorInstance.activeContent.textBeforeSelection.takeLast(COMPOSER_CONTEXT_CHARS)
-                        },
+                        textBeforeCursor = { observedTextBeforeCursor(editorInstance) },
                         newComposer = VoiceTextProcessing::newComposer,
                         commit = commit,
                     ),
@@ -299,7 +297,9 @@ fun VoiceInputPanel(
     }
 
     // Android's on-device recognizer has no model for the language. Remember that and decide
-    // again: the consent notice comes next unless the user already accepted it earlier.
+    // again: the consent notice comes next unless the user already accepted it earlier. Nothing
+    // starts by itself, because the next engine may send audio to a speech service: the panel
+    // shows which engine a tap on Speak will use, and waits for that tap.
     LaunchedEffect(systemState) {
         val error = systemState as? VoiceState.Error ?: return@LaunchedEffect
         when (error.reason) {
@@ -307,7 +307,6 @@ fun VoiceInputPanel(
                 val language = (decision as? VoiceDecision.Start)?.language ?: return@LaunchedEffect
                 VoiceSessionRegistry.markSystemOnDeviceFailed(language)
                 session.system.clearError()
-                session.startRequested = true
             }
             VoiceErrorReason.PERMISSION -> permissionChecks++
             else -> Unit
@@ -409,8 +408,10 @@ fun VoiceInputPanel(
                                 label = VoicePanelStrings.ALLOW_MICROPHONE,
                                 icon = Icons.Default.Mic,
                                 onClick = {
-                                    // If the keyboard hides behind the system dialog, a grant reopens
-                                    // this panel for the same field. See VoiceSessionRegistry.
+                                    // A grant is not a tap on the microphone: whether this panel stays
+                                    // or is reopened for the same field (see VoiceSessionRegistry),
+                                    // it then shows Speak and waits.
+                                    session.startRequested = false
                                     val field = ShrotaVoice.fieldIdentity(editorInstance.activeInfo)
                                     VoiceSessionRegistry.armResume(field)
                                     runCatching {
@@ -530,7 +531,21 @@ private fun commitVoiceSegment(
     if (text.isEmpty()) return true
     // A write the editor refuses (no input connection) ends the dictation's output: appending
     // later segments after a gap would produce text the speaker never said in that order.
-    return runCatching { editorInstance.commitText(text) }.getOrDefault(false)
+    val written = runCatching { editorInstance.commitText(text) }.getOrDefault(false)
+    if (written) session.noteWritten(text)
+    return written
+}
+
+/**
+ * The text in front of the cursor as the keyboard currently knows it, including what it has just
+ * committed, or null when the field does not expose its text (a raw editor, or one that reports
+ * no cursor position). Null means "cannot be checked", which is not the same as an empty field.
+ */
+private fun observedTextBeforeCursor(editorInstance: EditorInstance): String? {
+    if (editorInstance.activeInfo.isRawInputEditor) return null
+    val content = editorInstance.activeContent
+    if (content.selection.isNotValid) return null
+    return content.textBeforeSelection.takeLast(COMPOSER_CONTEXT_CHARS)
 }
 
 private fun readVoiceEnvironment(context: Context): VoiceEnvironment {

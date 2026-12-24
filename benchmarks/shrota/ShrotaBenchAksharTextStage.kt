@@ -74,7 +74,8 @@ class ShrotaBenchAksharTextStage : ShrotaBenchTextStage {
         val shared = checkNotNull(processor) { "configure() was not called" }
         val commits = ArrayList<String>()
         val writer = VoiceDictationWriter(
-            textBeforeCursor = { "" },
+            // The field starts empty and holds exactly what the writer appended.
+            textBeforeCursor = { commits.joinToString("") },
             newComposer = { before -> VoiceCommitComposer(shared, before) },
             commit = { text -> commits.add(text) },
         )

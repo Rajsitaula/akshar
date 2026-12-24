@@ -254,6 +254,11 @@ class ShrotaDictationCore(
 
         /** Microphone thread: opens the microphone immediately and queues everything it hears. */
         private fun capture() {
+            // Stop or cancel arrived before this thread ran: the microphone is never opened.
+            if (stopRequested) {
+                captureDone = true
+                return
+            }
             val mic = try {
                 host.openMicrophone()
             } catch (_: Exception) {
@@ -364,7 +369,8 @@ class ShrotaDictationCore(
                         end(endReason)
                     }
                 }
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
+                // Also an OutOfMemoryError from the decoder: end this dictation, keep the keyboard.
                 fail(MESSAGE_FAILED)
             } finally {
                 recognizer?.reset()

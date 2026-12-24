@@ -45,10 +45,10 @@ data class VoicePermissionOutcome(
 )
 
 /**
- * A wish to reopen the voice panel after the user granted the microphone from inside it. It is the
- * only way a permission grant leads to listening, and it exists only after two explicit taps: the
- * microphone key and the "allow" button of the panel. A grant from onboarding or from system
- * settings never creates one.
+ * A wish to reopen the voice panel after the user granted the microphone from inside it. The
+ * panel comes back idle: a grant never starts listening. The request exists only after two
+ * explicit taps, the microphone key and the "allow" button of the panel. A grant from onboarding
+ * or from system settings never creates one.
  */
 data class VoiceResumeRequest(val fieldIdentity: String)
 
@@ -106,7 +106,7 @@ object VoicePermissionPolicy {
     }
 
     /**
-     * Whether the voice panel may reopen (and so start listening) after a grant. Only for the same
+     * Whether the voice panel may reopen, idle, after a grant. Only for the same
      * text field the microphone key was tapped in, only while the keyboard is visible again, never
      * in a sensitive field, and only shortly after the grant.
      */

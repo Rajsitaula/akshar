@@ -120,7 +120,11 @@ class ShrotaEngineCache(
             val loaded = try {
                 load()
             } catch (failure: Throwable) {
-                synchronized(lock) { users-- }
+                synchronized(lock) {
+                    users--
+                    // Nothing was loaded, so a trim that waited for this user has nothing to free.
+                    if (users == 0) releaseWhenUnused = false
+                }
                 throw failure
             }
             synchronized(lock) { engine = loaded }

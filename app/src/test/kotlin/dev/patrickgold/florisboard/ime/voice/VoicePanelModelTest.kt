@@ -184,6 +184,32 @@ class VoicePanelModelTest {
     }
 
     @Test
+    fun `an input restart keeps the panel only for a dictation that already wrote into this text`() {
+        fun keeps(
+            start: String? = "field",
+            now: String = "field",
+            blocked: Boolean = false,
+            tail: String = "जान्छु",
+            before: String? = "म घर जान्छु",
+        ) = VoicePanelModel.keepsPanelOnRestart(start, now, blocked, tail, before)
+
+        // The app restarted input on the same field after a commit.
+        assertTrue(keeps())
+        // No dictation is running: the panel is idle, or was stopped.
+        assertFalse(keeps(start = null))
+        // Another field, also when it shares the view and looks alike but holds other text.
+        assertFalse(keeps(now = "other"))
+        assertFalse(keeps(before = ""))
+        assertFalse(keeps(before = "नाम"))
+        // A password field that reuses the view.
+        assertFalse(keeps(blocked = true))
+        // Nothing written yet, so nothing proves it is the same text.
+        assertFalse(keeps(tail = "", before = ""))
+        // The app does not say what is in the field.
+        assertFalse(keeps(before = null))
+    }
+
+    @Test
     fun `short keyboards and landscape get the compact layout`() {
         assertEquals(VoicePanelLayout.REGULAR, VoicePanelModel.layout(260f))
         assertEquals(VoicePanelLayout.REGULAR, VoicePanelModel.layout(VoicePanelModel.REGULAR_MIN_BODY_HEIGHT_DP))
