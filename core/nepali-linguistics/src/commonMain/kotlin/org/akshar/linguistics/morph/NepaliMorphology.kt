@@ -16,10 +16,9 @@
 
 package org.akshar.linguistics.morph
 
-import org.akshar.linguistics.DevanagariScript
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.UserLexiconOverlay
-import org.akshar.linguistics.morph.VerbParadigm.StemClass
+import org.akshar.linguistics.morph.NepaliFormGenerator.LemmaClass
 
 /**
  * Nepali word structure in both directions, shared by typing, prediction, transliteration, glide
@@ -56,6 +55,12 @@ object NepaliMorphology {
         val roots = RootLexicon(lexicon, weakRoots)
         if (word.length < 2 || word.length > MAX_LENGTH) return null
         if (overlay != null && overlay.isBlocked(word)) return null
+        val marker = NominalMorphology.BOUND_MARKERS[word]
+        if (marker != null) {
+            val spelling = if (word == "हरु") Spelling.MISSPELT else Spelling.STANDARD
+            if (spelling > upTo) return null
+            return MorphAnalysis(word, RootClass.MARKER, listOf(Morph(word, marker)), 0.95, spelling, null)
+        }
         val verb = VerbMorphology.read(word, roots)
         if (verb != null && verb.spelling <= Spelling.VARIANT && verb.spelling <= upTo) return verb.toAnalysis()
         val nominal = NominalMorphology.read(word, roots, overlay)
@@ -101,6 +106,8 @@ object NepaliMorphology {
      */
     fun classOf(root: String, lexicon: NepaliCoreLexicon): RootClass? {
         if (root !in lexicon) return null
+        if (root in NominalMorphology.BOUND_MARKERS && root != "को") return RootClass.MARKER
+        if (NepaliFormGenerator.isPronoun(root)) return RootClass.PRONOUN
         val verb = if (root.endsWith("नु")) VerbMorphology.read(root, RootLexicon(lexicon, false)) else null
         if (verb != null && verb.verbInfinitive == root && verb.ending?.isInfinitive == true) return verb.rootClass
         if (root.endsWith('ो') && (root.dropLast(1) + "ा") in lexicon) return RootClass.NOMINAL_O
@@ -113,105 +120,43 @@ object NepaliMorphology {
      * of the common paradigm, 2 the rare persons and tenses.
      */
     fun generate(root: String, lexicon: NepaliCoreLexicon, maxRarity: Int = 1): List<GeneratedForm> {
-        val forms = when (val cls = classOf(root, lexicon)) {
-            null -> return emptyList()
+        val cls = classOf(root, lexicon) ?: return emptyList()
+        val forms = ArrayList<GeneratedForm>()
+        val sink = NepaliFormGenerator.Sink { surface, cell ->
+            if (surface != root) forms += GeneratedForm(surface, cell.morphs, cell.rarity)
+        }
+        val options = NepaliFormGenerator.Options(maxRarity)
+        when (cls) {
             RootClass.VERB_CONSONANT, RootClass.VERB_CLUSTER, RootClass.VERB_I, RootClass.VERB_U,
             RootClass.VERB_IRREGULAR,
-            -> verbForms(root, cls)
-            RootClass.NOMINAL_O -> {
-                val oblique = root.dropLast(1) + "ा"
-                agreementForms(root, (root.dropLast(1) + "ी") in lexicon) +
-                    if (takesCase(oblique, lexicon)) {
-                        nominalForms(oblique, 1, listOf(Morph("ा", MorphTag.OBLIQUE)))
-                    } else {
-                        emptyList()
-                    }
+            -> {
+                val keepsVowel = cls == RootClass.VERB_CLUSTER
+                val kind = if (keepsVowel) LemmaClass.VERB_KEEPS_VOWEL else LemmaClass.VERB
+                NepaliFormGenerator.forms(root, kind, options, sink)
             }
-            else -> if (takesCase(root, lexicon)) nominalForms(root, 0, emptyList()) else emptyList()
+            RootClass.NOMINAL_O -> {
+                val stem = root.dropLast(1)
+                NepaliFormGenerator.forms(root, LemmaClass.ADJECTIVE, options, sink)
+                // Only an adjective has the feminine; the lexicon has to show it (राम्री, no बाटी).
+                if ((stem + "ी") !in lexicon) forms.removeAll { it.surface == stem + "ी" }
+                if (takesCase(stem + "ा", lexicon)) {
+                    NepaliFormGenerator.forms(root, LemmaClass.NOUN, options, sink)
+                }
+            }
+            RootClass.NOMINAL, RootClass.NUMERAL ->
+                if (takesCase(root, lexicon)) NepaliFormGenerator.forms(root, LemmaClass.NOUN, options, sink)
+            RootClass.PRONOUN -> NepaliFormGenerator.forms(root, LemmaClass.PRONOUN, options, sink)
+            RootClass.MARKER -> Unit
         }
-        return forms.filter { it.rarity <= maxRarity && it.surface != root }
-            .distinctBy { it.surface }
-            .sortedBy { it.rarity }
+        return forms.distinctBy { it.surface }.sortedBy { it.rarity }
     }
 
-    /** Particles, direct pronouns and possessives are headwords, but nothing joins them. */
-    private fun takesCase(word: String, lexicon: NepaliCoreLexicon): Boolean =
-        NominalMorphology.read(word + "को", RootLexicon(lexicon, false), null) != null
-
-    private fun verbForms(root: String, cls: RootClass): List<GeneratedForm> {
-        if (root == "लैजानु") return presentOfCarry()
-        val irregular = VerbParadigm.IRREGULARS.firstOrNull { it.infinitive == root }
-        val stemClass = StemClass.entries.first { it.rootClass == cls }
-        val base = if (irregular != null) "" else root.removeSuffix(stemClass.infinitiveTail)
-        val matches = if (irregular != null) VerbParadigm.matchesOf(irregular) else VerbParadigm.matchesOf(stemClass)
-        val out = ArrayList<GeneratedForm>()
-        for (m in matches) {
-            if (m.ending.spelling != Spelling.STANDARD) continue
-            // पर्‍यो needs the joiner after र and no other consonant takes it.
-            val eyelash = m.tail.length > 2 && m.tail[1] == DevanagariScript.ZWJ
-            val yoAfterVirama = m.tail.length > 1 && m.tail[0] == DevanagariScript.VIRAMA && m.tail[1] == 'य'
-            if (eyelash && !base.endsWith('र') || yoAfterVirama && base.endsWith('र')) continue
-            out += GeneratedForm(base + m.tail, listOf(Morph(m.tail, MorphTag.VERB_ENDING)), m.ending.rarity)
-        }
-        val honorificNu = Morph("नु", MorphTag.HONORIFIC)
-        for ((aux, rarity) in HONORIFIC_FORMS) {
-            out += GeneratedForm(root + aux, listOf(honorificNu, Morph(aux, MorphTag.VERB_ENDING)), rarity)
-        }
-        for ((aux, rarity) in OBLIGATION_FORMS) {
-            val tail = aux.removePrefix("पर")
-            val steps = listOf(Morph("नुपर्", MorphTag.OBLIGATION), Morph(tail, MorphTag.VERB_ENDING))
-            out += GeneratedForm(root + aux, steps, rarity)
-        }
-        return out
+    /**
+     * Particles, possessives and finite verbs are headwords, but nothing joins them; a listed
+     * participle or purposive (`पुर्‍याउन`) inflects as a form of its verb.
+     */
+    private fun takesCase(word: String, lexicon: NepaliCoreLexicon): Boolean {
+        val read = NominalMorphology.read(word + "को", RootLexicon(lexicon, false), null)
+        return read != null && !read.rootClass.name.startsWith("VERB")
     }
-
-    /** `लैजानु` is `लै` + `जानु`; its past is that of `लग्नु`. */
-    private fun presentOfCarry(): List<GeneratedForm> =
-        verbForms("जानु", RootClass.VERB_IRREGULAR).filter { it.surface.startsWith("जा") }
-            .map { GeneratedForm("लै" + it.surface, it.morphs, it.rarity) }
-
-    private val HONORIFIC_FORMS = listOf(
-        "हुन्छ" to 0, "भयो" to 0, "भएको" to 0, "होस्" to 0, "हुने" to 1, "भएका" to 1, "हुँदै" to 1, "हुन्न" to 1,
-        "हुँदैन" to 1, "हुन्थ्यो" to 1, "हुनेछ" to 1, "भएर" to 1, "भएन" to 1, "होला" to 1, "भए" to 1, "भई" to 2,
-    )
-    private val OBLIGATION_FORMS = listOf(
-        "पर्छ" to 0, "पर्ने" to 0, "पर्‍यो" to 1, "पर्दैन" to 1, "पर्थ्यो" to 1, "पर्दछ" to 1, "पर्नेछ" to 1,
-        "परेको" to 1, "पर्दा" to 1, "परे" to 1,
-    )
-
-    private fun agreementForms(root: String, feminine: Boolean): List<GeneratedForm> {
-        val stem = root.dropLast(1)
-        return listOf(
-            GeneratedForm(stem + "ा", listOf(Morph("ा", MorphTag.AGREEMENT)), 0),
-            // Only an adjective has it; the lexicon has to show that (राम्री, but no बाटी from बाटो).
-            GeneratedForm(stem + "ी", listOf(Morph("ी", MorphTag.AGREEMENT)), if (feminine) 1 else 2),
-            GeneratedForm(stem + "ै", listOf(Morph("ै", MorphTag.EMPHATIC)), 1),
-        )
-    }
-
-    private fun nominalForms(base: String, atLeast: Int, before: List<Morph>): List<GeneratedForm> {
-        val out = ArrayList<GeneratedForm>()
-        val plural = Morph("हरू", MorphTag.PLURAL)
-        out += GeneratedForm(base + "हरू", before + plural, atLeast)
-        for ((suffix, tag, rarity) in NOMINAL_FORMS) {
-            val morph = Morph(suffix, tag)
-            out += GeneratedForm(base + suffix, before + morph, maxOf(rarity, atLeast))
-            // Plural and a second suffix is regular but rare outside the seven main cases.
-            val pluralRarity = if (rarity == 0) atLeast else 2
-            out += GeneratedForm(base + "हरू" + suffix, before + plural + morph, pluralRarity)
-        }
-        return out
-    }
-
-    private val NOMINAL_FORMS = listOf(
-        Triple("को", MorphTag.CASE, 0), Triple("का", MorphTag.CASE, 0), Triple("मा", MorphTag.CASE, 0),
-        Triple("ले", MorphTag.CASE, 0), Triple("लाई", MorphTag.CASE, 0), Triple("बाट", MorphTag.CASE, 0),
-        Triple("सँग", MorphTag.POSTPOSITION, 0), Triple("की", MorphTag.CASE, 1), Triple("कै", MorphTag.CASE, 1),
-        Triple("मै", MorphTag.CASE, 1), Triple("देखि", MorphTag.POSTPOSITION, 1),
-        Triple("सम्म", MorphTag.POSTPOSITION, 1), Triple("द्वारा", MorphTag.POSTPOSITION, 1),
-        Triple("तिर", MorphTag.POSTPOSITION, 1), Triple("भन्दा", MorphTag.POSTPOSITION, 1),
-        Triple("प्रति", MorphTag.POSTPOSITION, 1), Triple("माथि", MorphTag.POSTPOSITION, 1),
-        Triple("भित्र", MorphTag.POSTPOSITION, 2), Triple("पछि", MorphTag.POSTPOSITION, 2),
-        Triple("सहित", MorphTag.POSTPOSITION, 2), Triple("सँगै", MorphTag.POSTPOSITION, 2),
-    )
 }

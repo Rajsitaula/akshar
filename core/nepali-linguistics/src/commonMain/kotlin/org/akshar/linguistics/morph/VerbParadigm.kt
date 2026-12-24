@@ -229,15 +229,15 @@ internal object VerbParadigm {
         add(Joint.PAST, t, P2, "इनस्", negative = true, rarity = 2)
         val u = VerbTense.UNKNOWN_PAST
         add(Joint.PAST, u, P3, "एछ", "एछन्")
-        add(Joint.PAST, u, P3, "इछ*", "~इछे*", "इछिन्*", rarity = 2)
+        add(Joint.PAST, u, P3, "इछे*", "~इछ*", "इछिन्*", rarity = 2)
         add(Joint.PAST, u, P1S, "एछु", rarity = 2)
         add(Joint.PAST, u, P1P, "एछौँ", "~एछौं", rarity = 2)
         add(Joint.PAST, u, P2, "एछौ", "एछस्", rarity = 2)
-        add(Joint.PAST, u, P2, "~इछस्*", "~इछेस्*", "~इछ्यौ*", rarity = 2)
+        add(Joint.PAST, u, P2, "~इछेस्*", "~इछ्यौ*", rarity = 2)
         add(Joint.PAST, u, P3, "एनछ", "एनछन्", negative = true, rarity = 2)
         // Not "इनछ": what is written that way is almost always a present that lost its halanta
         // (सुनिनछ for सुनिन्छ).
-        add(Joint.PAST, u, P3, "इनछिन्*", negative = true, rarity = 2)
+        add(Joint.PAST, u, P3, "इनछे*", "इनछिन्*", negative = true, rarity = 2)
         add(Joint.PAST, u, P1S, "एनछु", negative = true, rarity = 2)
         add(Joint.PAST, u, P1P, "एनछौँ", "~एनछौं", negative = true, rarity = 2)
         add(Joint.PAST, u, P2, "एनछौ", "एनछस्", negative = true, rarity = 2)

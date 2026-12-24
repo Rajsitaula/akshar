@@ -28,6 +28,9 @@ enum class RootClass {
 
     PRONOUN,
 
+    /** Case markers, the plural marker and bound postpositions standing alone: `को`, `मा`, `ले`. */
+    MARKER,
+
     /** Numerals, quantifiers and digits. */
     NUMERAL,
 

@@ -43,10 +43,12 @@ object MorphologyEvalCli {
     @JvmStatic
     fun main(args: Array<String>) {
         val opts = args.toList().chunked(2).associate { it[0].removePrefix("--") to it.getOrElse(1) { "" } }
-        val lexicon = AksharDictionaryLoader.loadNepaliBinaryLexicon(
-            bytes = File(opts.getValue("lexicon")).readBytes(),
-            base = NepaliCoreLexicon.default(),
-        )
+        val file = File(opts.getValue("lexicon"))
+        val lexicon = if (file.name.endsWith(".tsv")) {
+            AksharDictionaryLoader.loadNepaliLexicon(file.readText())
+        } else {
+            AksharDictionaryLoader.loadNepaliBinaryLexicon(file.readBytes())
+        }
         val all = readCorpus(File(opts.getValue("corpus")))
         val out = File(opts.getValue("out")).apply { mkdirs() }
         val names = (opts["recognisers"] ?: "engine,wordforms").split(',')

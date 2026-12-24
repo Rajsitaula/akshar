@@ -115,12 +115,27 @@ internal object NominalMorphology {
         "तिम्री", "मलाई", "तँलाई", "छ", "हो", "छन्", "हुन्", "छैन", "होइन", "थियो", "थिए", "माफ",
     )
 
+    /**
+     * Case and plural markers and the postpositions that are never words of their own. Written
+     * alone they are still these markers, separated from their noun, not forms of `लिनु` or `लाउनु`.
+     */
+    val BOUND_MARKERS: Map<String, MorphTag> = HashMap<String, MorphTag>().apply {
+        for (m in listOf("को", "का", "की", "कै", "मा", "मै", "ले", "लाई", "बाट", "बाटै")) put(m, MorphTag.CASE)
+        for (m in listOf("सँग", "सँगै", "सित", "द्वारा")) put(m, MorphTag.POSTPOSITION)
+        for (m in listOf("हरू", "हरु")) put(m, MorphTag.PLURAL)
+    }
+
+    /** `true` for words no suffix joins: particles, markers, copulas, possessives, direct pronouns. */
+    fun isNeverABase(word: String): Boolean =
+        word in NOT_A_BASE && word !in NUMERALS || word in DIRECT_PRONOUNS || word in BOUND_MARKERS
+
     /** `म` and `तँ` take these joined; `ले`, `को` and the plural have forms of their own. */
     private val PRONOUNS_OF_ONE_LETTER = setOf("म", "तँ")
 
     /** Oblique stems that are not always headwords. */
     private val OBLIQUE_PRONOUNS = setOf(
         "यस", "उस", "त्यस", "जस", "कस", "यिन", "उन", "तिन", "जुन", "कुन", "यिनी", "उनी", "तिनी", "यी", "ती",
+        "के", "जे", "कसै",
         "हामी", "तिमी", "आफू", "उहाँ", "यहाँ", "तपाईँ", "तपाईं",
     )
 
@@ -136,14 +151,17 @@ internal object NominalMorphology {
      * Elements that join ranked words of three letters or more into adjectives and nouns, all of
      * them productive in the development corpus (`जिल्लास्थित`, `चुनौतीपूर्ण`, `विकासकर्ता`).
      */
-    private val FORMATIVES: Map<Char, List<String>> = listOf(
+    val FORMATIVE_LIST: List<String> = listOf(
         "स्थित", "युक्त", "पूर्ण", "वाद", "वादी", "कर्ता", "गत", "जन्य", "मूलक", "विहीन", "रहित", "पूर्व", "योग्य",
         "कालीन", "केन्द्रित", "मुखी", "बद्ध", "शील", "प्रेमी", "मय", "पूर्वक", "सम्मत", "व्यापी", "बहादुर",
         "प्रसाद", "कुमार", "कुमारी", "नारायण", "चन्द्र", "नाथ", "देवी", "पुर", "नगर", "गञ्ज", "गाउँ", "खोला",
-    ).sortedByDescending { it.length }.groupBy { it.last() }
+    )
+
+    private val FORMATIVES: Map<Char, List<String>> =
+        FORMATIVE_LIST.sortedByDescending { it.length }.groupBy { it.last() }
 
     /** Prefixes that join ranked words (`उपमहानगर`, `गैरसैनिक`, `बहुजातीय`). */
-    private val PREFIXES = listOf("उप", "गैर", "बहु", "अन्तर", "सह", "नव", "पूर्व", "महा", "पुनः", "अर्ध", "अति")
+    val PREFIXES = listOf("उप", "गैर", "बहु", "अन्तर", "सह", "नव", "पूर्व", "महा", "पुनः", "अर्ध", "अति")
 
     private const val MIN_PART_LETTERS = 3
     private const val MIN_UNRANKED_LETTERS = 3
@@ -231,13 +249,31 @@ internal object NominalMorphology {
             if (next.text == "ले" || next.text in GENITIVE) return null
             return Base(word, RootClass.PRONOUN, emptyList(), 0.95)
         }
+        // The reference has both ऊसँग and उससँग; every other marker needs the oblique उस.
+        if (word == "ऊ" && next.text == "सँग") return Base(word, RootClass.PRONOUN, emptyList(), 0.95)
         if (word in DIRECT_PRONOUNS) return null
         // तीमध्ये, यीबाहेक, but तिनले and यिनको.
         if ((word == "ती" || word == "यी") && next.slot != Slot.POSTPOSITION) return null
-        // उनको, never उनीको; उनीले and उनीबाट are in use beside उनले and उनबाट.
-        if ((word == "उनी" || word == "यिनी" || word == "तिनी") && next.text in GENITIVE) return null
+        // उनको, never उनीको; the reference has उनले, and उनीले is in use; उनीसँग and उनीबाट are regular.
+        if (word == "उनी" || word == "यिनी" || word == "तिनी") {
+            val spelling = when (next.text) {
+                in GENITIVE -> Spelling.MISSPELT
+                "ले", "लाई" -> Spelling.VARIANT
+                else -> Spelling.STANDARD
+            }
+            if (next.slot == Slot.CLASSIFIER) return null
+            return Base(word, RootClass.PRONOUN, emptyList(), 0.95, spelling)
+        }
         if (word in OBLIQUE_PRONOUNS) {
-            return if (next.slot == Slot.CLASSIFIER) null else Base(word, RootClass.PRONOUN, emptyList(), 0.95)
+            // The genitive is हाम्रो, तिम्रो, आफ्नो: known as a mistake, so that it is not "corrected" into
+            // some other word that is one letter away.
+            val ownGenitive = word == "हामी" || word == "तिमी" || word == "आफू"
+            if (ownGenitive && next.text in GENITIVE) {
+                return Base(word, RootClass.PRONOUN, emptyList(), 0.95, Spelling.MISSPELT)
+            }
+            val singular = word == "के" || word == "जे" || word == "कसै"
+            if (next.slot == Slot.CLASSIFIER || singular && next.slot == Slot.PLURAL) return null
+            return Base(word, RootClass.PRONOUN, emptyList(), 0.95)
         }
         if (next.text in NUMERAL_CLASSIFIERS) return null
         val letters = baseLetters(word)
@@ -394,7 +430,7 @@ internal object NominalMorphology {
         return null
     }
 
-    private val SANDHI_FORMATIVES = listOf("ालय", "ात्मक", "ीकरण")
+    val SANDHI_FORMATIVES = listOf("ालय", "ात्मक", "ीकरण")
 
     private fun ranked(word: String, lexicon: RootLexicon): Boolean {
         val entry = lexicon.entry(word) ?: return false

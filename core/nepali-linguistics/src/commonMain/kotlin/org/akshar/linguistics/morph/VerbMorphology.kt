@@ -345,7 +345,9 @@ internal object VerbMorphology {
     ): NepaliCoreLexicon.Entry? {
         val letters = baseLetters(base)
         if (cls == StemClass.I_STEM && letters < 2) return null
-        val entry = lexicon.entry(infinitive)
+        // Word lists often cannot write the eyelash and have ओइर्याउनु for ओइर्‍याउनु.
+        val plain = if (infinitive.indexOf(ZWJ) > 0) infinitive.replace(ZWJ.toString(), "") else infinitive
+        val entry = lexicon.entry(infinitive) ?: (if (plain != infinitive) lexicon.entry(plain) else null)
             ?: return if (cls == StemClass.U_STEM && letters >= 3) purposive(base, lexicon) else null
         // उघारनु and खाँचनु are listed beside उघार्नु and खाँच्नु without a paradigm of their own;
         // दौडनु and तैरनु do conjugate this way, and the lexicon shows it (दौडन्छ).
