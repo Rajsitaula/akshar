@@ -16,6 +16,7 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import org.akshar.linguistics.morph.NepaliMorphology
 import org.akshar.linguistics.numbers.NepaliNumberEngine
 
@@ -33,6 +34,11 @@ import org.akshar.linguistics.numbers.NepaliNumberEngine
  * [LexiconEligibilityConfig.completionMargin]) and [LexiconFeature.NEXT_WORD_PREDICTION] for
  * next words (only ordinary candidates are predicted). A word the user has taught the keyboard
  * outranks its tier.
+ *
+ * Optional language model: when a call is given a [NepaliTypingLanguageModel], next-word slots
+ * that the tables above leave empty are filled with the model's most probable words under the
+ * same eligibility rule ([NepaliTypingLanguageModel.fillNextWords]). The shipped predictions come
+ * first and are not reordered. Without a model every result is exactly what it was.
  */
 class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLexicon.default()) {
 
@@ -47,6 +53,7 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         overlay: UserLexiconOverlay? = null,
         allowPossiblyOffensive: Boolean = false,
         previousPreviousNepaliWord: String? = null,
+        languageModel: NepaliTypingLanguageModel? = null,
     ): List<TransliterationCandidate> {
         if (maxCandidates <= 0) return emptyList()
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
@@ -57,7 +64,14 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
             ?.let { DevanagariUnicodeComposer.normalizeDevanagari(it) }
         if (prefix.isEmpty()) {
             return if (previous != null) {
-                predictNextWords(previous, maxCandidates, activeOverlay, allowPossiblyOffensive, prevPrev)
+                predictNextWords(
+                    previous,
+                    maxCandidates,
+                    activeOverlay,
+                    allowPossiblyOffensive,
+                    prevPrev,
+                    languageModel,
+                )
             } else {
                 emptyList()
             }
@@ -165,13 +179,17 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         return if (expansion != null) listOf(TransliterationCandidate(expansion, 1.0, isAutoCommit = false)) + body else body
     }
 
-    /** Words that typically follow [previousNepaliWord] (and optional [previousPreviousNepaliWord]), strongest first. */
+    /**
+     * Words that typically follow [previousNepaliWord] (and optional [previousPreviousNepaliWord]),
+     * strongest first. With a [languageModel], slots that are still empty are filled from it.
+     */
     fun predictNextWords(
         previousNepaliWord: String,
         maxCandidates: Int = 5,
         overlay: UserLexiconOverlay? = null,
         allowPossiblyOffensive: Boolean = false,
         previousPreviousNepaliWord: String? = null,
+        languageModel: NepaliTypingLanguageModel? = null,
     ): List<TransliterationCandidate> {
         if (maxCandidates <= 0) return emptyList()
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
@@ -179,7 +197,30 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         if (previous.isEmpty()) return emptyList()
         val prevPrev = previousPreviousNepaliWord?.trim()?.takeIf { it.isNotEmpty() }
             ?.let { DevanagariUnicodeComposer.normalizeDevanagari(it) }
+        val shipped = shippedNextWords(previous, prevPrev, maxCandidates, activeOverlay, allowPossiblyOffensive)
+        if (languageModel == null) return shipped
+        return languageModel.fillNextWords(
+            offered = shipped,
+            maxCandidates = maxCandidates,
+            previous = previous,
+            previousPrevious = prevPrev,
+            lexicon = lexicon,
+            overlay = activeOverlay,
+            allowPossiblyOffensive = allowPossiblyOffensive,
+        )
+    }
 
+    /**
+     * The next words without a language model: pairs, triples and phrases of the shipped tables,
+     * the user's own pairs, and the followers of a number. The model only fills what these leave.
+     */
+    private fun shippedNextWords(
+        previous: String,
+        prevPrev: String?,
+        maxCandidates: Int,
+        activeOverlay: UserLexiconOverlay?,
+        allowPossiblyOffensive: Boolean,
+    ): List<TransliterationCandidate> {
         val combined = lexicon.nextWordWeights(prevPrev, previous)
         for ((w, mw) in lexicon.mweNextWords(previous, maxCandidates * 2)) {
             // Calibrate MWE weight (typically 1..100 from AKD1 compiler, up to uint8 255) into
