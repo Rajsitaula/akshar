@@ -36,6 +36,7 @@ import tiers  # noqa: E402
 
 # CI runs this file only, so the unit tests of the lexicon modules are loaded with it.
 from test_lexicon_build import (  # noqa: E402,F401
+    AdmissionTest,
     CorpusCountsTest,
     LexiconBuildTest,
     MorphologyTest,

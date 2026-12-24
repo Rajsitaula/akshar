@@ -61,6 +61,14 @@ _ZWNJ_RYA = RA + HALANTA + ZWNJ + YA
 _WRONG_ORDER_RE = re.compile("(" + _CONS + NUKTA + "?)" + HALANTA + YA + HALANTA + RA)
 # Finite endings that follow a verb stem in र्: simple past and its persons.
 _PAST_AFTER_RYA_RE = re.compile(_PLAIN_RYA + "(?:ो|ौ|ौँ|ौं)$")
+_CONS_RE = re.compile(_CONS)
+_CONFUSION_TABLE = str.maketrans({
+    "\u0940": "\u093f", "\u0942": "\u0941", "\u0908": "\u0907", "\u090a": "\u0909",  # long to short i, u
+    "\u0936": "\u0938", "\u0937": "\u0938",  # sibilants
+    "\u0935": "\u092c",  # va to ba
+    CHANDRABINDU: ANUSVARA, ZWJ: None, ZWNJ: None,
+})
+_NASAL_BEFORE_CONSONANT_RE = re.compile("[\u0919\u091e\u0923\u0928\u092e]" + HALANTA + "(?=" + _CONS + ")")
 
 
 def lexicon_form(word: str) -> str:
@@ -145,6 +153,37 @@ def past_stem_of_rya_form(word: str) -> Optional[str]:
     if not m:
         return None
     return plain[: m.start()] + RA + HALANTA
+
+
+def starts_with_reph(word: str) -> bool:
+    """True for a word that begins with र + halanta + consonant without a joiner.
+
+    Such a र would be drawn as a reph on the next letter, which no Nepali word has at its start;
+    the intended spelling is the eyelash form (र + halanta + ZWJ).
+    """
+    return len(word) > 2 and word[0] == RA and word[1] == HALANTA and _CONS_RE.match(word[2]) is not None
+
+
+def confusion_key(word: str) -> str:
+    """A key shared by spellings that differ only in the classic confusions of Nepali spelling.
+
+    Short and long i and u, the three sibilants, ब and व, chandrabindu, anusvara and a nasal letter
+    with halanta before a consonant, joiners, and a final halanta. Two words with one key are
+    spelling twins: either two spellings of one word or, less often, two different words. The key
+    says nothing about which of them is right.
+    """
+    key = _NASAL_BEFORE_CONSONANT_RE.sub(ANUSVARA, word.translate(_CONFUSION_TABLE))
+    return key[:-1] if key.endswith(HALANTA) else key
+
+
+def confusion_keys(word: str) -> Tuple[str, str]:
+    """``confusion_key`` of the word as written and of the word without its chandrabindu.
+
+    A left-out chandrabindu is the most frequent nasal slip, so a word and its spelling without
+    the sign are twins too; an anusvara or a nasal letter is not treated as optional.
+    """
+    key = confusion_key(word)
+    return key, (confusion_key(word.replace(CHANDRABINDU, "")) if CHANDRABINDU in word else key)
 
 
 def has_wrong_conjunct_order(word: str) -> bool:

@@ -1,0 +1,98 @@
+{
+  "schema": "akshar-admission-sources-v1",
+  "note": "How the sources of the research vocabulary folder are read by vocabulary_admission.py. A source folder that is not named here is still read: its class, kind and licence come from its SOURCE.json and it forms an independence group of its own, unless a default below applies. Patterns are shell patterns on the source id.",
+  "independence_groups": {
+    "wikipedia-web": [
+      "wikimedia-newiki*",
+      "wikipedia-ne-titles",
+      "openslr54-transcripts",
+      "indiccorp-*",
+      "cc100-*",
+      "oscar-*",
+      "culturax-*",
+      "fasttext-cc-*",
+      "aksharantar-*",
+      "tesseract-langdata-*",
+      "news-*",
+      "sangraha-*"
+    ],
+    "social-media": [
+      "tweets-*",
+      "social-*",
+      "youtube-*",
+      "reddit-*"
+    ],
+    "subtitles": [
+      "opus-opensubtitles-*",
+      "opus-qed-*"
+    ],
+    "wikibooks": [
+      "wikimedia-newikibooks",
+      "wikibooks-ne-titles"
+    ],
+    "wiktionary-en": [
+      "kaikki-enwiktionary-*",
+      "wikipron-*",
+      "conceptnet-*"
+    ],
+    "wikidata": [
+      "wikidata-*"
+    ],
+    "l10n-wikimedia": [
+      "l10n-mediawiki*",
+      "l10n-wikipedia-android"
+    ],
+    "apertium": [
+      "apertium-*"
+    ],
+    "mpp": [
+      "mpp-thesaurus-*"
+    ],
+    "panlex": [
+      "panlex-*"
+    ],
+    "pdf-conversion": [
+      "gorkhapatra-*",
+      "legal-gov-reports-*"
+    ]
+  },
+  "group_reasons": {
+    "wikipedia-web": "Web crawls contain Wikipedia and news sites, and the mined word lists were cut from such crawls, so none of these confirms another.",
+    "social-media": "Collections of posts and comments that may share authors and reposts.",
+    "wiktionary-en": "All three are extracts of English Wiktionary.",
+    "pdf-conversion": "Text taken out of PDF files with legacy-font conversion or from a broken text layer. The same conversion fault gives the same wrong string in every such source, so they do not confirm one another."
+  },
+  "default_group_by_register": {
+    "web": "wikipedia-web",
+    "news": "wikipedia-web"
+  },
+  "mined_lists": [
+    "aksharantar-*",
+    "tesseract-langdata-*",
+    "fasttext-cc-*",
+    "apertium-ne-hitparade"
+  ],
+  "mined_lists_reason": "Frequency lists cut from running text by a program. Membership shows that a string occurred, not that a person checked it, so two of them do not make the ground open-word-list.",
+  "superseded": {
+    "wikimedia-newiki-train": "counted from the project's own train slice (corpus wikimedia-newiki)"
+  },
+  "excluded": {
+    "wikimedia-newiki-residual": "words outside the prose slices (tables, templates, lists); its own record says the counts are not frequencies",
+    "wikimedia-newiki-dev": "evaluation slice",
+    "wikimedia-newiki-test": "evaluation slice",
+    "osm-nepal-names": "ODbL 1.0: belongs in a pack of its own, which is not built yet"
+  },
+  "excluded_by_rule": [
+    "class other than production, pack or internal",
+    "a pack-class source whose licence is not CC BY-SA (no pack is built for it)",
+    "a source whose record says it also read a quarantined file",
+    "kind 'generated' (text written by a program)",
+    "a register marked regional (another language variety)",
+    "a source whose id is a corpus of corpora.json (counted from the project's own train slice instead)"
+  ],
+  "excluded_patterns": {
+    "*-dty": "Doteli (dty), another language variety; kept apart from standard Nepali",
+    "*-dev": "evaluation slice",
+    "*-test": "evaluation slice"
+  }
+}

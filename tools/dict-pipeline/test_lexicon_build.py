@@ -21,7 +21,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, FrozenSet, List, Tuple
 
 PIPELINE_DIR = Path(__file__).resolve().parent
 if str(PIPELINE_DIR) not in sys.path:
@@ -37,6 +37,7 @@ import pack_manifests  # noqa: E402
 import prepare_name_lists as names  # noqa: E402
 import prepare_open_corpora as prep  # noqa: E402
 import tiers  # noqa: E402
+import vocabulary_admission as admission  # noqa: E402
 import weighting  # noqa: E402
 
 ZWJ = "\u200d"
@@ -895,6 +896,304 @@ class PackTest(unittest.TestCase):
             with (copy / "names" / "names.tsv.gz").open("ab") as fh:
                 fh.write(b"x")
             self.assertEqual(pack_manifests.stale_files(copy), ["names/PACK.json"])
+
+
+def write_types(path: Path, rows: List[Tuple[str, int, int]], sort: bool = True) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = sorted(rows) if sort else rows
+    with gzip.open(path, "wt", encoding="utf-8") as fh:
+        for word, count, documents in rows:
+            fh.write(f"{word}\t{count}\t{documents}\n")
+
+
+class AdmissionTest(unittest.TestCase):
+    """vocabulary_admission: which sources are read, and where a word goes on which evidence."""
+
+    ENTRIES = frozenset({"घर", "पानी"})
+    GRAMMAR_FORMS = frozenset({"घरहरू", "पानीले"})
+
+    def world(self, root: Path, vocab: Dict[str, Tuple[Dict[str, object], List[Tuple[str, int, int]]]]) -> Tuple[Path, Path]:
+        packs, vocab_dir = root / "packs", root / "vocab"
+        corpora = [
+            {"id": "prod-text", "title": "t", "class": "production", "pack": "base", "independence_group": "prod-text",
+             "licence_spdx": "CC0-1.0"},
+            {"id": "sa-text", "title": "t", "class": "pack", "pack": "open-sa", "independence_group": "wikipedia-web",
+             "licence_spdx": "CC-BY-SA-4.0"},
+            {"id": "crawl", "title": "t", "class": "internal", "pack": "internal", "independence_group": "wikipedia-web",
+             "licence_spdx": "CC0-1.0"},
+        ]
+        packs.mkdir(parents=True)
+        (packs / cc.CORPORA_FILE).write_text(json.dumps({"corpora": corpora}), encoding="utf-8")
+        (packs / admission.SOURCES_FILE).write_text(json.dumps({
+            "independence_groups": {"wikipedia-web": ["mined-*", "news-*"], "social-media": ["tweets-*"]},
+            "default_group_by_register": {"web": "wikipedia-web"},
+            "mined_lists": ["mined-*"],
+            "excluded": {"left-out": "said so"},
+            "excluded_patterns": {"*-dty": "another variety", "*-dev": "evaluation slice"},
+            "superseded": {},
+        }), encoding="utf-8")
+        for source_id, (record, rows) in vocab.items():
+            folder = vocab_dir / source_id
+            folder.mkdir(parents=True)
+            (folder / "SOURCE.json").write_text(json.dumps(dict(record, id=source_id)), encoding="utf-8")
+            write_types(folder / "types.tsv.gz", rows)
+        return packs, vocab_dir
+
+    def table(self, packs: Path, corpus: str, pack: str, rows: List[Tuple[str, int, int]], internal: Path = None) -> None:
+        folder = internal if internal is not None else packs / pack
+        write_types(folder / "unigrams" / f"{corpus}.tsv.gz", rows)
+
+    def run_admission(
+        self, root: Path, packs: Path, vocab_dir: Path, internal: Path = None, entries: FrozenSet[str] = None
+    ) -> Dict[str, Dict[str, Tuple[str, str]]]:
+        admission.run(
+            vocab_dir, packs, internal, root / "work", self.ENTRIES if entries is None else entries,
+            analyse=lambda w: w in self.GRAMMAR_FORMS, canonical=lambda w: w.replace("हरु", "हरू"),
+        )
+        return {
+            "base": lexicon.read_admitted_words(packs / "base" / admission.BASE_LIST),
+            "open-sa": lexicon.read_admitted_words(packs / "open-sa" / admission.PACK_LIST),
+            "internal": lexicon.read_admitted_words(root / "work" / admission.INTERNAL_LIST),
+        }
+
+    LIST = {"class": "production", "kind": "dictionary", "licence": "CC0 1.0"}
+
+    def test_sources_are_read_or_left_out_by_their_record(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            row = [("किताब", 0, 0)]
+            packs, vocab_dir = self.world(Path(tmp), {
+                "good-list": (self.LIST, row),
+                "new-crawl": ({"class": "internal", "kind": "running-text", "register": "web", "licence": "none"}, row),
+                "tweets-x": ({"class": "internal", "kind": "running-text", "register": "conversational", "licence": "none"}, row),
+                "odbl-names": ({"class": "pack", "kind": "names", "licence": "ODbL 1.0"}, row),
+                "sa-list": ({"class": "pack", "kind": "dictionary", "licence": "CC BY-SA 4.0"}, row),
+                "bad-class": ({"class": "quarantined", "kind": "dictionary", "licence": "none"}, row),
+                "from-quarantine": (dict(self.LIST, also_read="quarantine/some-dump.xml"), row),
+                "robot-text": ({"class": "internal", "kind": "generated", "licence": "x"}, row),
+                "wiki-dty": (self.LIST, row),
+                "wiki-dev": (self.LIST, row),
+                "left-out": (self.LIST, row),
+                "prod-text": (self.LIST, row),
+            })
+            self.table(packs, "prod-text", "base", [("किताब", 1, 1)])
+            sources, skipped = admission.discover_sources(vocab_dir, packs, None, admission.load_config(packs))
+            read = {s.id: s for s in sources}
+            self.assertEqual(sorted(read), ["good-list", "new-crawl", "prod-text", "sa-list", "tweets-x"])
+            self.assertEqual(read["prod-text"].origin, "count table")
+            self.assertEqual(read["good-list"].group, "good-list")          # a group of its own
+            self.assertEqual(read["new-crawl"].group, "wikipedia-web")      # web text is one group
+            self.assertEqual(read["tweets-x"].group, "social-media")
+            reasons = {s["id"]: s["reason"] for s in skipped}
+            self.assertIn("no pack is built", reasons["odbl-names"])
+            self.assertIn("class 'quarantined'", reasons["bad-class"])
+            self.assertIn("quarantined file", reasons["from-quarantine"])
+            self.assertIn("program", reasons["robot-text"])
+            self.assertEqual(reasons["wiki-dty"], "another variety")
+            self.assertEqual(reasons["wiki-dev"], "evaluation slice")
+            self.assertEqual(reasons["left-out"], "said so")
+            self.assertIn("superseded", reasons["prod-text"])
+            self.assertIn("count table not present", reasons["sa-text"])
+
+    def test_a_word_goes_to_the_narrowest_class_scope_that_admits_it(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            crawl = {"class": "internal", "kind": "running-text", "register": "web", "licence": "none"}
+            packs, vocab_dir = self.world(root, {
+                "list-a": (self.LIST, [("किताब", 0, 0), ("कलम", 0, 0)]),
+                "list-b": (self.LIST, [("किताब", 0, 0)]),
+                "sa-list": ({"class": "pack", "kind": "dictionary", "licence": "CC BY-SA 4.0"}, [("कलम", 0, 0), ("मेच", 0, 0)]),
+                "tweets-x": ({"class": "internal", "kind": "running-text", "register": "conversational", "licence": "none"},
+                             [("झ्याप्प", 9, 9), ("ह्याकर", 1, 1)]),
+                "news-y": (crawl, [("ह्याकर", 9, 9), ("फुर्सद", 3, 3)]),
+            })
+            self.table(packs, "prod-text", "base", [("मेच", 6, 3), ("सडक", 6, 3), ("टेबुल", 9, 2)])
+            self.table(packs, "sa-text", "open-sa", [("सडक", 2, 2), ("टेबुल", 1, 1)])
+            self.table(packs, "crawl", "", [("झ्याप्प", 30, 20), ("फुर्सद", 30, 20), ("ह्याकर", 5, 5)], internal=root / "internal")
+            got = self.run_admission(root, packs, vocab_dir, internal=root / "internal")
+            self.assertEqual(got["base"], {"किताब": ("open-word-list", "production")})
+            self.assertEqual(got["open-sa"], {
+                "कलम": ("open-word-list", "production,pack"),          # one production list, one share-alike list
+                "मेच": ("second-corpus-group", "production,pack"),     # production text and a share-alike list
+                "सडक": ("second-corpus-group", "production,pack"),     # two text groups, one of them share-alike
+                "टेबुल": ("second-corpus-group", "production,pack"),   # documents add up over the two corpora
+            })
+            # Two independent internal groups admit; a crawl and a news collection are one group (फुर्सद).
+            self.assertEqual(got["internal"], {
+                "झ्याप्प": ("second-corpus-group", "internal"),
+                "ह्याकर": ("second-corpus-group", "internal"),
+            })
+
+    def test_groups_that_share_text_do_not_confirm_each_other(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            crawl = {"class": "internal", "kind": "running-text", "register": "web", "licence": "none"}
+            packs, vocab_dir = self.world(root, {
+                "news-y": (crawl, [("ह्याकर", 9, 9)]),
+                "mined-a": ({"class": "production", "kind": "word-list", "licence": "CC0"}, [("ह्याकर", 0, 0), ("डाटा", 0, 0)]),
+                "mined-b": ({"class": "production", "kind": "word-list", "licence": "CC0"}, [("डाटा", 0, 0)]),
+            })
+            self.table(packs, "crawl", "", [("ह्याकर", 50, 40)], internal=root / "internal")
+            got = self.run_admission(root, packs, vocab_dir, internal=root / "internal")
+            self.assertEqual(got, {"base": {}, "open-sa": {}, "internal": {}})
+
+    def test_grammar_forms_joined_endings_and_names(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            packs, vocab_dir = self.world(root, {
+                "list-a": (self.LIST, [("घरहरू", 0, 0), ("कलम", 0, 0)]),
+                "sa-list": ({"class": "pack", "kind": "dictionary", "licence": "CC BY-SA 4.0"}, [("कलम", 0, 0)]),
+            })
+            (packs / "names").mkdir()
+            with gzip.open(packs / "names" / "names.tsv.gz", "wt", encoding="utf-8") as fh:
+                fh.write("पोखरा\twikidata:label\nमहानगर\twikidata:part\n")
+            self.table(packs, "prod-text", "base", [
+                ("घरमा", 7, 4), ("घरबाट", 2, 2), ("कलमले", 8, 5), ("पोखरा", 5, 3), ("महानगर", 9, 9), ("पानीले", 1, 1),
+            ])
+            got = self.run_admission(root, packs, vocab_dir)
+            self.assertEqual(got["base"], {
+                "घरहरू": ("affix-grammar", "production"),             # in a list, generated by the grammar
+                "पानीले": ("affix-grammar", "production"),            # one occurrence is enough for a grammar form
+                "घरमा": ("joined-ending-on-entry", "production"),     # entry + case ending, counted
+                "पोखरा": ("name-list", "production"),                 # a whole label of the names pack
+            })
+            self.assertNotIn("घरबाट", got["base"])                    # below the count threshold
+            self.assertNotIn("महानगर", got["base"])                   # a part of a longer label is not a name
+            # कलम is admitted to the share-alike pack, so its form cannot enter the base list on it.
+            self.assertEqual(got["open-sa"], {
+                "कलम": ("open-word-list", "production,pack"),
+                "कलमले": ("joined-ending-on-entry", "production"),
+            })
+
+    def test_spellings_that_are_never_admitted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            words = ["घर", "ज़मीन", "केटाहरु", "क", "गर्दैछ", "किताब"]
+            packs, vocab_dir = self.world(root, {
+                "list-a": (self.LIST, [(w, 0, 0) for w in words]),
+                "list-b": (self.LIST, [(w, 0, 0) for w in words]),
+            })
+            got = self.run_admission(root, packs, vocab_dir)
+            self.assertEqual(sorted(got["base"]), ["किताब"])
+            report = json.loads((root / "work" / admission.REPORT_FILE).read_text(encoding="utf-8"))
+            self.assertEqual(report["not_admitted"], {
+                "already an entry": 1,
+                "nukta sign": 1,
+                "a repair rule gives another spelling": 1,
+                "fails the orthography checks": 1,
+                "participle and auxiliary written as one": 1,
+            })
+            self.assertEqual(report["admitted"]["base"], {"open-word-list": 1, "total": 1})
+
+    def test_a_spelling_twin_stands_only_where_it_is_more_frequent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            listed = ["पानि", "शीशा", "किताब", "कीताब", "फुल", "फूल", "पानिको", "शिसाले", "र्याली", "आखा", "हरूलाई"]
+            packs, vocab_dir = self.world(root, {
+                "list-a": (self.LIST, [(w, 0, 0) for w in listed]),
+                "list-b": (self.LIST, [(w, 0, 0) for w in ("किताब", "कीताब", "फुल", "फूल", "र्याली", "आखा", "हरूलाई")]),
+            })
+            self.table(packs, "prod-text", "base", [
+                ("पानी", 9, 9), ("पानि", 6, 3), ("पानिको", 8, 4),      # rarer than the entry: held, and its form with it
+                ("सिसा", 2, 2), ("शीशा", 20, 5),                      # more frequent than the entry: both stand
+                ("शिसाले", 6, 3),                                    # its stem is a twin of an entry and not admitted
+                ("किताब", 7, 3), ("कीताब", 6, 3),                    # two new spellings: the more frequent one
+            ])
+            self.table(packs, "sa-text", "open-sa", [("फूल", 5, 3), ("फुल", 3, 3)])
+            got = self.run_admission(root, packs, vocab_dir, entries=frozenset({"पानी", "सिसा", "आँखा"}))
+            self.assertEqual(sorted(got["base"]), ["किताब", "शीशा"])
+            # फुल and फूल are in the same two lists: nothing separates them until the share-alike counts are read.
+            self.assertEqual(sorted(got["open-sa"]), ["फूल"])
+            report = json.loads((root / "work" / admission.REPORT_FILE).read_text(encoding="utf-8"))
+            self.assertEqual(report["held_after_the_grounds"], {
+                # पानि, कीताब, फुल, and आखा: the entry आँखा without its chandrabindu
+                "a spelling twin stands and this spelling is not more frequent": 4,
+                "its stem is held": 1,
+                "its stem is an unadmitted spelling twin of an entry": 1,
+                "total": 6,
+            })
+            self.assertEqual(report["not_admitted"]["starts with a reph"], 1)
+            self.assertEqual(report["not_admitted"]["endings written apart from their word"], 1)
+            with gzip.open(root / "work" / admission.TWINS_FILE, "rt", encoding="utf-8") as fh:
+                status = {cols[1]: cols[2] for cols in (line.rstrip("\n").split("\t") for line in fh) if not cols[0].startswith("#")}
+            self.assertEqual(status["पानी"], "entry")
+            self.assertEqual(status["पानि"], "held")
+            self.assertEqual(status["शीशा"], "admitted to base")
+            self.assertEqual(status["फूल"], "admitted to open-sa")
+
+    def test_a_rare_spelling_one_edit_from_a_frequent_word_is_held(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            packs, vocab_dir = self.world(root, {"list-a": (self.LIST, [("अध्यन", 0, 0), ("कलम", 0, 0), ("कमल", 0, 0)])})
+            self.table(packs, "prod-text", "base", [
+                ("अध्ययन", 400, 90), ("अध्यन", 9, 6),      # one letter left out, 44 times rarer
+                ("कलम", 60, 20), ("कमल", 30, 12),          # neighbours of similar frequency: both are words
+            ])
+            got = self.run_admission(root, packs, vocab_dir, entries=frozenset({"अध्ययन"}))
+            self.assertEqual(sorted(got["base"]), ["कमल", "कलम"])
+            report = json.loads((root / "work" / admission.REPORT_FILE).read_text(encoding="utf-8"))
+            self.assertEqual(report["held_after_the_grounds"], {"a word one edit away is 20 times more frequent": 1, "total": 1})
+        one = admission.within_one_edit
+        self.assertTrue(one("सरकर", "सरकार") and one("कार्यायल", "कार्यालय") and one("धेरे", "धेरै"))
+        self.assertFalse(one("घर", "घर") or one("घर", "घरमा") or one("कलम", "कमला"))
+        # Another letter in the same place is another word, unless the two letters sound alike.
+        self.assertFalse(one("परिरहेको", "गरिरहेको"))
+        self.assertTrue(one("विधालय", "विदालय") and one("घन्टा", "घण्टा"))
+
+    def test_committed_lists_do_not_change_with_internal_sources(self) -> None:
+        def lists(root: Path, with_internal: bool) -> Tuple[bytes, bytes]:
+            crawl = {"class": "internal", "kind": "running-text", "register": "web", "licence": "none"}
+            vocab = {
+                "list-a": (self.LIST, [("किताब", 0, 0), ("कीताब", 0, 0), ("अध्यन", 0, 0), ("कलम", 0, 0)]),
+                "list-b": (self.LIST, [("किताब", 0, 0), ("कीताब", 0, 0)]),
+                "sa-list": ({"class": "pack", "kind": "dictionary", "licence": "CC BY-SA 4.0"}, [("कलम", 0, 0), ("मेच", 0, 0)]),
+            }
+            if with_internal:
+                # Counts that would turn every decision round if they were read for the committed lists.
+                vocab["tweets-x"] = (dict(crawl, register="conversational"), [("कीताब", 900, 90), ("अध्यन", 9000, 900), ("मेच", 1, 1)])
+            packs, vocab_dir = self.world(root, vocab)
+            self.table(packs, "prod-text", "base", [("किताब", 7, 3), ("कीताब", 6, 3), ("अध्ययन", 400, 90), ("अध्यन", 9, 6), ("मेच", 6, 3)])
+            self.table(packs, "sa-text", "open-sa", [("मेच", 2, 2)])
+            if with_internal:
+                self.table(packs, "crawl", "", [("कीताब", 5000, 400), ("अध्यन", 50000, 4000)], internal=root / "internal")
+            self.run_admission(root, packs, vocab_dir, internal=root / "internal" if with_internal else None, entries=frozenset({"अध्ययन"}))
+            return (packs / "base" / admission.BASE_LIST).read_bytes(), (packs / "open-sa" / admission.PACK_LIST).read_bytes()
+
+        with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:
+            without, with_internal = lists(Path(one), False), lists(Path(two), True)
+            self.assertEqual(without, with_internal)
+            self.assertEqual(sorted(lexicon.read_admitted_words(Path(one) / "packs" / "base" / admission.BASE_LIST)), ["किताब"])
+
+    def test_twins_are_settled_scope_by_scope(self) -> None:
+        twin = admission.Twin
+        # An entry with 5 occurrences in the widest scope; the candidate overtakes it only there.
+        self.assertEqual(
+            admission.resolve_twins([twin("क", 0, (3, 4, 5), True), twin("ख", 0, (3, 4, 9), False)]), {"ख": 2}
+        )
+        # A grammar form of a wider scope does not hold back a candidate of a narrower one.
+        self.assertEqual(
+            admission.resolve_twins([twin("क", 1, (0, 9, 9), True), twin("ख", 0, (2, 2, 2), False)]), {"ख": 0}
+        )
+        self.assertEqual(
+            admission.resolve_twins([twin("क", 0, (2, 2, 2), False), twin("ख", 0, (2, 2, 2), False)]), {"क": None, "ख": None}
+        )
+
+    def test_same_input_gives_the_same_bytes_and_an_unsorted_table_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            packs, vocab_dir = self.world(root, {
+                "list-a": (self.LIST, [("किताब", 0, 0), ("कलम", 0, 0)]),
+                "list-b": (self.LIST, [("किताब", 0, 0), ("कलम", 0, 0)]),
+            })
+            self.run_admission(root, packs, vocab_dir)
+            first = (packs / "base" / admission.BASE_LIST).read_bytes()
+            summary = json.loads((packs / "base" / admission.SUMMARY_FILE).read_text(encoding="utf-8"))
+            self.assertEqual([s["id"] for s in summary["sources"]], ["list-a", "list-b"])
+            self.assertEqual(summary["classes_read"], ["production"])
+            self.run_admission(root, packs, vocab_dir)
+            self.assertEqual((packs / "base" / admission.BASE_LIST).read_bytes(), first)
+            write_types(vocab_dir / "list-a" / "types.tsv.gz", [("किताब", 0, 0), ("कलम", 0, 0)], sort=False)
+            with self.assertRaises(SystemExit):
+                self.run_admission(root, packs, vocab_dir)
 
 
 class VerifierTest(unittest.TestCase):
