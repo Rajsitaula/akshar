@@ -20,15 +20,18 @@ package dev.patrickgold.florisboard.ime.voice.shrota
 import org.akshar.linguistics.CandidateUse
 import org.akshar.linguistics.LexiconFeature
 import org.akshar.linguistics.NepaliCoreLexicon
-import org.akshar.linguistics.NepaliMorphologyEngine
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.morph.Spelling
 
 /**
  * Backs the voice decoder's [ShrotaLexicon] with Akshar's own Nepali dictionary: a word counts as
  * known when the dictionary lists it or when the morphology engine recognizes it as a listed stem
- * plus a regular ending (postpositions, plural, verb endings).
+ * plus a regular ending (postpositions, plural, verb endings). The answer is the one every other
+ * feature gets, [NepaliMorphology.recognise].
  *
- * What the decoder may favour is not decided here. Every listed word is put to the lexicon's
+ * What the decoder may favour is not decided here. Every listed word, and every regular form with
+ * the tier its root gives it, is put to the lexicon's
  * eligibility policy for [LexiconFeature.VOICE_RECOGNITION] and [bonusShare] reports the answer:
  * the full known-word bonus for an ordinary word, a reduced one for a penalized word (rare,
  * regional, unverified), none for a word the decoder must not prefer (a fragment, a confirmed
@@ -63,7 +66,12 @@ class ShrotaCoreLexicon(
         if (word.isEmpty()) return 0f
         val current = lexicon()
         val personal = overlay()
-        val eligibility = current.eligibilityOf(word, LexiconFeature.VOICE_RECOGNITION, allowOffensive(), personal)
+        // One answer for a stored word, a personal word and a regular form of a stored root; it comes
+        // from the lexicon's shared cache, so the decoder needs no memo of its own.
+        val known = NepaliMorphology.recognise(word, current, personal, weakRoots = true)
+        val stored = known.isListed || known.isPersonal
+        if (!stored && word.length < MIN_INFLECTED_LENGTH) return 0f
+        val eligibility = known.eligibility(LexiconFeature.VOICE_RECOGNITION, allowOffensive())
         if (eligibility != null) {
             return when (eligibility.use) {
                 CandidateUse.NORMAL -> 1f
@@ -71,9 +79,7 @@ class ShrotaCoreLexicon(
                 CandidateUse.EXACT_ONLY, CandidateUse.NEVER -> 0f
             }
         }
-        if (personal?.isPersonalWord(word) == true) return 1f
-        val inflected = word.length >= MIN_INFLECTED_LENGTH &&
-            NepaliMorphologyEngine.isValidInflectedDevanagari(word, current)
-        return if (inflected) 1f else 0f
+        // Two words spoken as one (गर्दैछ) and forms of rare short roots keep the bonus they had.
+        return if (known.isKnown(Spelling.JOINED, weakRoots = true)) 1f else 0f
     }
 }

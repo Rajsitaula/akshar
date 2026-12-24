@@ -143,7 +143,7 @@ object NepaliPadayog {
 
     /** A headword, or an inflection of a core headword: strong enough to justify cutting a token. */
     private fun isSolidWord(word: String, lexicon: NepaliCoreLexicon, overlay: UserLexiconOverlay?): Boolean {
-        if (word in lexicon || overlay?.isPersonalWord(word) == true) return true
+        if (lexicon.isRecognized(word, overlay)) return true
         return NepaliWordForms.isCoreWord(word, lexicon, overlay)
     }
 
@@ -176,7 +176,7 @@ object NepaliPadayog {
             // could also be read as a verb form (`मान्छे` is "person" and "she obeys").
             if (b in ALWAYS_BOUND) return a + b
             val info = NepaliWordForms.describe(a, lexicon, overlay)
-            val joinedIsHeadword = (a + b) in lexicon
+            val joinedIsHeadword = lexicon.isRecognized(a + b)
             if (b in GENITIVE) {
                 // `को` alone is also "who": `यो को हो`, `त्यहाँ को छ`, `आयो को`. Join only inside a phrase.
                 if (next.isEmpty() || NepaliGrammarPostProcessor.isWhoPredicate(next)) return null
@@ -197,7 +197,7 @@ object NepaliPadayog {
         val bKnown = NepaliWordForms.isKnown(b, lexicon, overlay)
         if (!aKnown || !bKnown) {
             val joined = a + b
-            if (joined in lexicon || overlay?.isPersonalWord(joined) == true) return joined
+            if (lexicon.isRecognized(joined, overlay)) return joined
             if (!aKnown && !bKnown && NepaliWordForms.isCoreWord(joined, lexicon, overlay)) return joined
         }
         return null

@@ -131,8 +131,7 @@ class NepaliSpeechPostProcessor(
         if (!NepaliWordForms.isDevanagariWord(a) || !NepaliWordForms.isDevanagariWord(b)) return false
         if (NepaliWordForms.isKnown(a, lexicon, overlay) && NepaliWordForms.isKnown(b, lexicon, overlay)) return false
         val joined = previousLast + nextFirst
-        return joined in lexicon || overlay?.isPersonalWord(joined) == true ||
-            NepaliWordForms.isCoreWord(joined, lexicon, overlay)
+        return lexicon.isRecognized(joined, overlay) || NepaliWordForms.isCoreWord(joined, lexicon, overlay)
     }
 
     // ---------------------------------------------------------------------------------------------

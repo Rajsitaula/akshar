@@ -364,6 +364,17 @@ data class LexiconEligibilityConfig(
         }
     }
 
+    private val wordFlags: BooleanArray = BooleanArray(FLAG_VALUES) { flags ->
+        of(LexiconFeature.DICTIONARY_LOOKUP, flags, allowOffensive = true).recognized
+    }
+
+    /**
+     * `true` when an entry with [flags] is a word at all: every tier except a fragment and a
+     * confirmed misspelling (and every entry when [tierEligibility] is off). A table lookup, for
+     * the hot loops of the morphology engine.
+     */
+    fun isWord(flags: Int): Boolean = wordFlags[flags and (FLAG_VALUES - 1)]
+
     /** What [feature] may do with an entry that carries [flags]. */
     fun of(feature: LexiconFeature, flags: Int, allowOffensive: Boolean = false): LexiconEligibility =
         if (tierEligibility) {

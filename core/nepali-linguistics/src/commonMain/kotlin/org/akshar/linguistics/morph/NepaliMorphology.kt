@@ -16,6 +16,7 @@
 
 package org.akshar.linguistics.morph
 
+import org.akshar.linguistics.LexiconEligibilityConfig
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.UserLexiconOverlay
 import org.akshar.linguistics.morph.NepaliFormGenerator.LemmaClass
@@ -33,8 +34,9 @@ import org.akshar.linguistics.morph.NepaliFormGenerator.LemmaClass
  * Words are expected in canonical Devanagari (NFC, the eyelash joiner kept): use
  * `NepaliWordForms.lookupKey` or `DevanagariUnicodeComposer.normalizeDevanagari` first.
  *
- * All functions are pure and safe to call from any thread; nothing is cached between calls, so a
- * caller that asks about the same words again and again should remember the answers.
+ * All functions are safe to call from any thread. [analyze] and [generate] are pure and remember
+ * nothing; [recognise] and [isRecognised] answer from a bounded table that belongs to the lexicon
+ * and is shared by every feature, so no caller needs a cache of its own.
  */
 object NepaliMorphology {
 
@@ -71,19 +73,84 @@ object NepaliMorphology {
     }
 
     /**
-     * `true` when [word] is a headword, a personal word or a regular form of one, spelled no worse
-     * than [upTo]. This is the call for hot loops; it stops at the first reading.
+     * `true` when [word] is a known word: a personal word, a listed word of a tier that is a word
+     * (not a fragment, not a confirmed misspelling) or a regular form of one, spelled no worse than
+     * [upTo]. This is the one answer to "is this a word" for every feature; it is the boolean of
+     * [recognise] and is answered from the lexicon's shared cache.
      */
     fun isRecognised(
         word: String,
         lexicon: NepaliCoreLexicon,
         overlay: UserLexiconOverlay? = null,
         upTo: Spelling = Spelling.VARIANT,
-    ): Boolean {
-        if (overlay != null && overlay.isBlocked(word)) return false
-        if (word in lexicon || overlay?.isPersonalWord(word) == true) return true
-        return analyze(word, lexicon, overlay, upTo) != null
+    ): Boolean = recognise(word, lexicon, overlay).isKnown(upTo)
+
+    /**
+     * Everything the keyboard knows about [word]: listed or not, personal or not, its reading as a
+     * form, its tier, its weight, and through [WordRecognition.eligibility] what each feature may
+     * do with it. Answers are remembered in a bounded table that belongs to [lexicon], so asking
+     * again is cheap and every feature sees the same answer.
+     *
+     * @param weakRoots also look for a reading that needs a rare short root, when there is no
+     *   other ([WordRecognition.weakAnalysis]). For "leave this word alone" only.
+     * @param analyseListed also analyse a listed word, to learn the root of a stored form.
+     */
+    fun recognise(
+        word: String,
+        lexicon: NepaliCoreLexicon,
+        overlay: UserLexiconOverlay? = null,
+        weakRoots: Boolean = false,
+        analyseListed: Boolean = false,
+    ): WordRecognition {
+        val config = lexicon.eligibility
+        if (overlay != null) {
+            if (overlay.isBlocked(word)) return unknown(word, config)
+            if (overlay.isPersonalWord(word)) {
+                val own = lexicon.entry(word)
+                val weight = maxOf(own?.frequency ?: 0, overlay.personalWord(word)?.frequency ?: 1)
+                val flags = own?.flags ?: 0
+                return WordRecognition(word, own != null, true, flags, weight, null, null, false, false, config)
+            }
+        }
+        val cache = lexicon.recognitionCache
+        var found = cache.get(word)
+        if (found == null) {
+            val own = lexicon.entry(word)
+            found = if (own != null) {
+                WordRecognition(word, true, false, own.flags, own.frequency, null, null, false, false, config)
+            } else {
+                analysed(unknown(word, config, done = false), lexicon)
+            }
+            cache.put(found)
+        }
+        if (analyseListed && !found.analysisDone) {
+            found = analysed(found, lexicon)
+            cache.put(found)
+        }
+        if (weakRoots && !found.weakDone && found.analysisDone && found.analysis == null) {
+            found = found.withWeak(analyze(word, lexicon, null, Spelling.MISSPELT, weakRoots = true))
+            cache.put(found)
+        }
+        if (overlay == null || found.isListed || found.analysis != null || !overlay.hasPersonalWords) return found
+        // A form of a word the user taught the keyboard: not remembered, the user's words change.
+        val personal = analyze(word, lexicon, overlay, Spelling.MISSPELT, weakRoots) ?: return found
+        return formOf(unknown(word, config), personal, lexicon)
     }
+
+    private fun analysed(base: WordRecognition, lexicon: NepaliCoreLexicon): WordRecognition {
+        val analysis = analyze(base.word, lexicon, null, Spelling.MISSPELT, weakRoots = false)
+        if (base.isListed || analysis == null) return base.with(analysis, base.flags, base.weight)
+        return formOf(base, analysis, lexicon)
+    }
+
+    private fun formOf(base: WordRecognition, analysis: MorphAnalysis, lexicon: NepaliCoreLexicon): WordRecognition {
+        val root = lexicon.entry(analysis.root)
+        val flags = WordRecognition.formFlags(root?.flags ?: -1, analysis.isDerived, lexicon.eligibility)
+        return base.with(analysis, flags, MorphWeights.derive(root?.frequency ?: 0, analysis))
+    }
+
+    private fun unknown(word: String, config: LexiconEligibilityConfig, done: Boolean = true) =
+        WordRecognition(word, false, false, 0, 0, null, null, done, done, config)
 
     /**
      * The root [word] would have if it is a regular form of a root that is not listed, or `null`:

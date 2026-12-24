@@ -17,6 +17,8 @@
 package org.akshar.linguistics
 
 import kotlin.math.exp
+import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.morph.Spelling
 
 /**
  * Spelling correction for Devanagari typed directly (Bakaman/Traditional or a Devanagari layout).
@@ -99,9 +101,9 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
     fun isValidWord(word: String, overlay: UserLexiconOverlay? = null): Boolean {
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
         val w = DevanagariUnicodeComposer.normalizeDevanagari(word.trim())
-        if (activeOverlay?.isPersonalWord(w) == true) return true
-        if (w in lexicon) return lexicon.isRecognized(w)
-        return NepaliMorphologyEngine.isValidInflectedDevanagari(w, lexicon, activeOverlay)
+        // Two words written as one (गर्दैछ) and forms of rare short roots are left alone as well.
+        return NepaliMorphology.recognise(w, lexicon, activeOverlay, weakRoots = true)
+            .isKnown(Spelling.JOINED, weakRoots = true)
     }
 
     /**

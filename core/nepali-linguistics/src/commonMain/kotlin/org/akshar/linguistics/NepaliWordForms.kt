@@ -62,10 +62,14 @@ object NepaliWordForms {
         if (word.isEmpty()) return UNKNOWN
         val key = lookupKey(word)
         if (overlay != null && overlay.isBlocked(key)) return UNKNOWN
+        val known = NepaliMorphology.recognise(key, lexicon, overlay, weakRoots = true)
+        // A listed fragment or confirmed misspelling is not a word, and its record wins over any
+        // reading the rules could give it.
+        if (known.isListed && !known.isPersonal && !known.isKnown()) return UNKNOWN
         val verb = NepaliVerbForms.analyze(key, lexicon)
-        if (key in lexicon || overlay?.isPersonalWord(key) == true) return Info(Support.HEADWORD, key, verb)
+        if (known.isListed || known.isPersonal) return Info(Support.HEADWORD, key, verb)
         if (verb != null) return Info(Support.INFLECTED, verb.infinitive, verb)
-        val form = NepaliMorphology.analyze(key, lexicon, overlay, weakRoots = true) ?: return UNKNOWN
+        val form = known.analysis ?: known.weakAnalysis ?: return UNKNOWN
         return Info(Support.INFLECTED, form.root.takeUnless { form.isDerived }, null)
     }
 
