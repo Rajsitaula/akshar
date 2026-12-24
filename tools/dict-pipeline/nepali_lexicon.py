@@ -11,11 +11,16 @@ files, so a public build never needs private data. The steps, in order:
    (with the corrections of ``morphology``), the Akshar essentials and the words of the Kotlin
    lists of the engine.
 2. Evidence: the count tables of the chosen packs (``corpus_counts``), one group per pack, the
-   older Leipzig table as a corpus of unknown rows, and the name-word table.
+   older Leipzig table as a corpus of unknown rows, and the name-word table. A row of the older
+   table is read for a word of the base dictionary and for a word that a list made by people
+   holds; it never admits a word.
 3. The admitted words of the chosen packs (lists written by ``vocabulary_admission``).
 4. Orthography repairs (``orthography_repairs``), the -हरु misspelling class and the alias table.
 5. A tier for every entry (``tiers``), flags, and a weight (``weighting``): each group has its own
-   model, and the groups are mixed with shares fitted on development text.
+   model, and the groups are mixed with shares fitted on development text. The tier of a lexeme
+   reads the same model as its weight (a rate, not a raw count), and a corpus word without list
+   or grammar support is tested once more against its spelling neighbours with the counts of
+   this build.
 6. The pair table from the per-corpus pair counts, filtered by rule.
 
 No dictionary compilation is read at any step: the lists taken from the Brihat dictionary dump are
@@ -35,6 +40,7 @@ from pathlib import Path
 from typing import Callable, Dict, FrozenSet, Iterable, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 import corpus_counts
+import engine_forms
 import morphology
 import orthography_repairs as ortho
 import prepare_name_lists
@@ -63,6 +69,24 @@ PAIR_MIN_GROUPS = 2          # a pair must be seen in two independent corpus gro
 PAIR_MAX_TARGETS = 16        # the binary format holds 16 continuations per head
 PAIR_MAX_WEIGHT = 100
 MIN_GLUED_PART_LETTERS = 2
+
+# --- evidence reach and spelling confidence ----------------------------------------------------
+# Sources that are lists made by people. A row of an older, cut-down count table is read for their
+# words as it is for the words of the base dictionary: the word is an entry on its own ground, and
+# the row only says how often the corpus of that table showed it. For such a word a missing row
+# stays "unknown" (the table was cut to an older word list), never a count of zero.
+LISTED_SOURCES: FrozenSet[str] = frozenset({"akshar-kotlin", "extra-nepali"})
+LISTED_ADMISSION_GROUNDS: FrozenSet[str] = frozenset({"open-word-list"})
+# The engine's lists of word pairs and triples. A word that only they hold was not chosen as an
+# everyday word of its own, so it is not a starter word (tiers.WordFacts.starter_word).
+KOTLIN_PAIR_LISTS: FrozenSet[str] = frozenset({"LexiconBigrams", "LexiconTrigrams"})
+# Tiers whose entries are offered only when typed exactly, or never as a word.
+HELD_TIERS: FrozenSet[int] = frozenset({tiers.TIER_UNVERIFIED, tiers.TIER_FRAGMENT, tiers.TIER_MISSPELLING})
+# Spelling confidence at build time: the test of vocabulary_admission (a word one edit from a
+# standing word that is this many times more frequent), repeated with the counts of this build,
+# which may be larger than the counts admission saw, and with a left-out conjunct member counted
+# as one edit. A neighbour must have at least NEIGHBOUR_RATIO * ADMIT_MIN_COUNT occurrences.
+NEIGHBOUR_RATIO = 20
 
 BASE_SOURCES: FrozenSet[str] = frozenset({"mpp-root", "mpp-form", "akshar-essential", "akshar-kotlin", "extra-nepali"})
 _DEVANAGARI_TOKEN_RE = re.compile(r"^[\u0900-\u097f\u200c\u200d]+$")
@@ -109,6 +133,7 @@ class BuildInputs(NamedTuple):
     extra_words: Tuple[Tuple[str, int], ...] = ()    # --extra-nepali (word, low flag bits)
     name_words_as_entries: bool = False              # the names pack adds its strong names as entries
     development: Optional[Dict[str, Dict[str, int]]] = None  # dev corpus -> word -> count, to fit the shares
+    engine_forms: Optional[Dict[str, Tuple[str, str]]] = None  # word -> (root, rule), see engine_forms.py
 
 
 class Entry(NamedTuple):
@@ -301,15 +326,23 @@ def base_vocabulary(
 
 
 def load_group(
-    group: EvidenceGroup, legacy_words: Callable[[str], bool]
+    group: EvidenceGroup, legacy_words: Callable[[str], bool], listed_words: Optional[Callable[[str], bool]] = None
 ) -> Tuple[List[weighting.Corpus], Dict[str, object]]:
     """The corpora of one group.
 
     ``legacy_words`` says which words an older table can speak about: the words derived from the
     pinned Hunspell files, which were in the lexicon that table was cut down to. For such a word a
-    missing row is a count of zero. Every other row is dropped and every other word is unknown
-    there: that lexicon also held a dictionary compilation, so the presence of another row is not
-    independent evidence."""
+    missing row is a count of zero.
+
+    ``listed_words`` says which other words are entries because a list made by people holds them
+    (the engine's own lists, the open word lists). Their rows are read too: the count is a fact
+    about the corpus of the table, and the word does not owe its place to the row. A missing row
+    of such a word is unknown, not zero, because nobody can say that the older lexicon held it.
+
+    Every other row is dropped and every other word is unknown there: that lexicon also held a
+    dictionary compilation, so the presence of a row is not independent evidence that a string is
+    a word. The size and the vocabulary of the table are estimated from the rows of
+    ``legacy_words`` alone, so reading more rows does not move the scale of the weights."""
     manifest = corpus_counts.load_manifest(group.tables_dir / corpus_counts.MANIFEST_FILE)["corpora"]
     corpora: List[weighting.Corpus] = []
     used: Dict[str, object] = {}
@@ -332,6 +365,9 @@ def load_group(
         path = (group.tables_dir / str(legacy["unigram_table"])).resolve()
         table = weighting.read_legacy_counts(path)
         rows_all = len(table)
+        listed_rows = (
+            {w: c for w, c in table.items() if listed_words(w) and not legacy_words(w)} if listed_words is not None else {}
+        )
         table = {w: c for w, c in table.items() if legacy_words(w)}
         reference = max(
             (c for c in corpora if c.part == legacy["part"]), key=lambda c: (c.word_tokens, c.id), default=None
@@ -343,9 +379,11 @@ def load_group(
             size, calibrated = weighting.estimate_legacy_size(table, reference)
             lidstone = reference.lidstone
         size = max(size, visible)
+        vocabulary = float(len(table))
+        table.update(listed_rows)
         corpora.append(
             weighting.Corpus(
-                str(legacy["id"]), str(legacy["part"]), table, size, lidstone, float(len(table)), 1,
+                str(legacy["id"]), str(legacy["part"]), table, size, lidstone, vocabulary, 1,
                 str(legacy["independence_group"]), "unknown", 0, observable=legacy_words,
             )
         )
@@ -361,6 +399,7 @@ def load_group(
             "size_calibration_words": calibrated,
             "size_reference_corpus": reference.id if reference else "",
             "rows_used": len(table),
+            "rows_of_listed_words": len(listed_rows),
             "rows_in_table": rows_all,
             "unigram_table_sha256": corpus_counts.sha256_file(path),
             "attribution": legacy["attribution"],
@@ -482,10 +521,13 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
     # --- step 2: evidence ------------------------------------------------------------------------
     legacy_tags = {"mpp-root", "mpp-form", "akshar-essential"}
     base_words = frozenset(w for w, tags in sources.items() if tags & legacy_tags) | frozenset(base.generator_faults)
+    listed_words = frozenset(w for w, tags in sources.items() if tags & LISTED_SOURCES) | frozenset(
+        w for w, (ground, _classes) in inputs.admitted.items() if ground in LISTED_ADMISSION_GROUNDS
+    )
     group_corpora: Dict[str, List[weighting.Corpus]] = {}
     corpora_used: Dict[str, object] = {}
     for group in inputs.groups:
-        corpora, used = load_group(group, lambda w: w in base_words)
+        corpora, used = load_group(group, lambda w: w in base_words, lambda w: w in listed_words)
         group_corpora[group.name] = corpora
         corpora_used.update(used)
     evidence = weighting.Evidence([c for g in inputs.groups for c in group_corpora[g.name]])
@@ -651,15 +693,49 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
         head = alias_of.get(split[0], split[0])
         return (head, split[1]) if head in vocabulary or rules.analyse(head) else ("", "")
 
+    # The weight model is built before the tiers: the tier of a lexeme reads its rate from it.
+    models = {name: weighting.WeightModel(ev) for name, ev in group_evidence.items() if ev.corpora}
+    shares, shares_origin = inputs.shares, "given" if inputs.shares else ("single group" if len(models) < 2 else "equal")
+    if shares is None and len(models) > 1 and inputs.development:
+        shares = weighting.fit_mixture(models, inputs.development)
+        shares_origin = "fitted on development text of " + ", ".join(sorted(inputs.development))
+    model = weighting.MixtureModel(models, shares)
+    log(f"weight model: shares {model.shares} ({shares_origin}), top word {model.top_word}")
+
+    engine_table = inputs.engine_forms or {}
+    starter_words = frozenset(
+        alias_of.get(w, w) for w, lists in inputs.kotlin_words.items() if any(name not in KOTLIN_PAIR_LISTS for name in lists)
+    )
+    totals = {word: (0 if word in misspellings else evidence.total(word)) for word in vocabulary}
+    neighbour_of = frequent_neighbours(totals)
+
     bound = set(morphology.BOUND_MARKERS) | {"सित"}
     facts: Dict[str, tiers.WordFacts] = {}
     endings: Dict[str, str] = {}
     decided: Dict[str, Tuple[int, str]] = {}
     for word in sorted(vocabulary):
         root, ending = analysis_root(word)
-        count = 0 if word in misspellings else evidence.total(word)
+        count = totals[word]
         groups = 0 if word in misspellings else len(evidence.groups_with(word))
         ground = admitted.get(word, ("", ""))[0]
+        tags = vocabulary[word]
+        # The engine's reading, where the build grammar has none (engine_forms.py).
+        engine_root, engine_rule = "", ""
+        if not root and word in engine_table:
+            engine_root, engine_rule = engine_table[word]
+            engine_root = alias_of.get(engine_root, engine_root)
+            if engine_root == word or engine_root not in vocabulary or engine_root in misspellings:
+                engine_root, engine_rule = "", ""
+        if engine_root:
+            ending = "engine:" + engine_forms.rule_class(engine_rule)
+        # Spelling confidence is asked of a word that stands on corpus counts alone. A word of a
+        # list made by people or a form a grammar builds is not tested: the more frequent
+        # spelling is not automatically the right one. The answer changes no tier (tiers.py,
+        # rule 4); it is a row of the review list "spelling_confidence".
+        unsupported = (
+            not root and not engine_root and word not in generated
+            and not tiers.is_lexeme(frozenset(tags)) and "mpp-form" not in tags
+        )
         f = tiers.WordFacts(
             word=word,
             sources=frozenset(vocabulary[word]),
@@ -674,24 +750,33 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
             strong_name=word in strong_names,
             analysis_root=root,
             thin_admission=ground == "second-corpus-group" and count < ADMIT_SOLID_MIN_COUNT,
+            per_million=model.common_rate(word) * 1e6 if count else 0.0,
+            starter_word=word in starter_words,
+            outweighed_by=neighbour_of.get(word, "") if unsupported else "",
+            engine_root=engine_root,
+            engine_variant=engine_forms.is_variant(engine_rule),
         )
         facts[word] = f
         endings[word] = ending
         decided[word] = tiers.assign_tier(f)
+    # Rule 8 of tiers: an entry left without a trusted tier for want of counts that is a regular
+    # form of an entry in common use. The tiers of the first pass are read, so the order of the
+    # words does not matter.
+    first_pass = dict(decided)
+    for word, f in facts.items():
+        form_root = f.analysis_root or f.engine_root
+        if form_root and form_root in facts:
+            decided[word] = tiers.form_of_common_entry(
+                first_pass[word], f, tiers.is_common_root(first_pass[form_root], facts[form_root])
+            )
 
     # --- weights ---------------------------------------------------------------------------------
-    models = {name: weighting.WeightModel(ev) for name, ev in group_evidence.items() if ev.corpora}
-    shares, shares_origin = inputs.shares, "given" if inputs.shares else ("single group" if len(models) < 2 else "equal")
-    if shares is None and len(models) > 1 and inputs.development:
-        shares = weighting.fit_mixture(models, inputs.development)
-        shares_origin = "fitted on development text of " + ", ".join(sorted(inputs.development))
-    model = weighting.MixtureModel(models, shares)
-    log(f"weight model: shares {model.shares} ({shares_origin}), top word {model.top_word}")
     prior = weighting.MorphologyPrior()
     families: Dict[str, List[Tuple[str, str, float, float]]] = {}
     for word, f in facts.items():
-        if f.analysis_root:
-            families.setdefault(f.analysis_root, []).append(
+        form_root = f.analysis_root or f.engine_root
+        if form_root:
+            families.setdefault(form_root, []).append(
                 (word, endings[word], float(f.count), model.probability(word) if f.count else 0.0)
             )
     for root in sorted(families):
@@ -718,10 +803,15 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
             split = morphology.split_nominal(word)
             if split is not None and split[0] in inputs.offensive:
                 bits |= tiers.FLAG_OFFENSIVE
+        if rule == tiers.FORM_OF_COMMON_RULE and f.engine_variant:
+            # An accepted variant spelling of a form: offered after the standard spelling.
+            bits |= tiers.FLAG_SECONDARY_VARIANT
+            variant_marked += 1
         if tier == tiers.TIER_MISSPELLING:
             weight = zero_weight
         else:
-            estimate = prior.estimate(f.analysis_root, endings.get(word, "")) if f.analysis_root and f.count == 0 else None
+            form_root = f.analysis_root or f.engine_root
+            estimate = prior.estimate(form_root, endings.get(word, "")) if form_root and f.count == 0 else None
             weight = model.weight(word, estimate)
         tags = set(vocabulary[word])
         if word in admitted:
@@ -729,7 +819,7 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
             tags.update("attested-in:" + c for c in admitted[word][1].split(",") if c)
         entries[word] = Entry(
             word, weight, tiers.pack_flags(tier, bits, f.count), tier, rule,
-            tuple(sorted(tags)), f.count, f.groups, f.analysis_root,
+            tuple(sorted(tags)), f.count, f.groups, f.analysis_root or f.engine_root,
         )
     stats["secondary_variant_by_rule"] = variant_marked
     stats["flagged_offensive_words"] = sum(1 for e in entries.values() if e.flags & tiers.FLAG_OFFENSIVE)
@@ -762,7 +852,29 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
             if e.rule in ("participle-and-auxiliary-written-as-one", "glued-form-unattested")
         ],
         "attested_forms_of_corrected_rules": attested_faults,
+        # Spelling confidence: every entry the test applies to (a corpus word without list or
+        # grammar support beside a far more frequent spelling neighbour), with its tier. The
+        # test changes no tier and cannot say which spelling is right: the rows wait for a reader.
+        # "already-held": the entry is UNVERIFIED or below by another rule and so is offered
+        # only when typed exactly. "open": the entry is offered as any other word.
+        "spelling_confidence": [
+            (
+                word, facts[word].outweighed_by, str(totals[word]), str(totals[facts[word].outweighed_by]),
+                tiers.TIER_NAMES[entries[word].tier], ",".join(entries[word].sources),
+                "already-held" if entries[word].tier in HELD_TIERS else "open",
+            )
+            for word in sorted(entries)
+            if facts[word].outweighed_by
+        ],
     }
+    rule_counts: Dict[str, int] = {}
+    for e in entries.values():
+        rule_counts[e.rule] = rule_counts.get(e.rule, 0) + 1
+    stats["entries_per_rule"] = dict(sorted(rule_counts.items()))
+    stats["entries_read_as_forms_by_the_engine"] = sum(1 for f in facts.values() if f.engine_root)
+    stats["legacy_rows_of_listed_words"] = sum(
+        int(u.get("rows_of_listed_words", 0)) for u in corpora_used.values() if isinstance(u, dict)
+    )
     tier_counts: Dict[str, int] = {}
     for e in entries.values():
         name = tiers.TIER_NAMES[e.tier]
@@ -776,6 +888,33 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
     stats["zero_evidence_weight"] = zero_weight
     stats["name_words"] = len(names)
     return LexiconBuild(entries, alias_rows, pairs, plan, review, stats, evidence, model)
+
+
+def frequent_neighbours(totals: Dict[str, int]) -> Dict[str, str]:
+    """For every word that has one: its most frequent spelling neighbour among the words with at
+    least NEIGHBOUR_RATIO * ADMIT_MIN_COUNT occurrences that is NEIGHBOUR_RATIO times more
+    frequent than the word itself (``orthography_repairs.is_spelling_neighbour``).
+
+    The map says nothing about which spelling is right. The tier rule reads it only for a word
+    that no list and no grammar rule supports; everything else is a row of a review list."""
+    floor = NEIGHBOUR_RATIO * ADMIT_MIN_COUNT
+    index: Dict[str, List[str]] = {}
+    for word in sorted(w for w, n in totals.items() if n >= floor):
+        for key in ortho.neighbour_keys(word):
+            index.setdefault(key, []).append(word)
+    out: Dict[str, str] = {}
+    for word in sorted(totals):
+        own = max(1, totals[word])
+        best = ""
+        for key in sorted(ortho.neighbour_keys(word)):
+            for other in index.get(key, ()):
+                if other == word or totals[other] < NEIGHBOUR_RATIO * own or not ortho.is_spelling_neighbour(word, other):
+                    continue
+                if not best or (totals[other], other) > (totals[best], best):
+                    best = other
+        if best:
+            out[word] = best
+    return out
 
 
 def kotlin_intake(

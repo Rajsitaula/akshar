@@ -41,6 +41,7 @@ Method, formulas, tier rules and every parameter with its origin are in
 | names | `prepare_name_lists.py` | name words from open name lists, for the PROPER_NOUN tier |
 | repairs | `orthography_repairs.py` | eyelash, joiner and conjunct-order rules; the alias table |
 | tiers | `tiers.py` | one eligibility tier per entry, stored in the high four bits of the flags |
+| engine forms | `engine_forms.py` | the engine's reading of little-attested entries as regular forms (`sources/akshar/engine_forms.tsv.gz`), so that a stored form of a common word is not ranked below an unstored one |
 | weights | `weighting.py` | one weight scale from corpus counts; no value is set by hand |
 | assembly | `nepali_lexicon.py` | calls the steps above and builds the pair table |
 | packs | `pack_manifests.py` | `PACK.json` and `ATTRIBUTION.md` per pack; `--check` in CI style |
@@ -56,8 +57,8 @@ python3 tools/dict-pipeline/build_dictionaries.py --configuration base+open-sa -
 ```
 
 `--report-dir` writes the per-entry provenance table (`entries.tsv.gz`) and the review lists
-(repairs, fragments, glued forms, unverified entries, variant pairs for a linguist). They are
-never shipped.
+(repairs, fragments, glued forms, unverified entries, variant pairs for a linguist, entries
+beside a far more frequent spelling neighbour). They are never shipped.
 
 ### Optional overlays
 

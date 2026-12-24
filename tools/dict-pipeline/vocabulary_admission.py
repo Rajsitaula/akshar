@@ -115,21 +115,8 @@ FOREIGN_SIGNS = (ortho.NUKTA,)
 # is explained by slips alone; a real word of its own is rarely that close to a frequent one.
 NEIGHBOUR_RATIO = 20
 NEIGHBOUR_GROUNDS = ("second-corpus-group",)
-# One letter in place of another is a slip only for letters that sound alike: the aspirated and the
-# plain letter of one row, and the dental and the retroflex letter of one column. Any other letter
-# in the same place makes another word far more often than a slip (गरिरहेको and परिरहेको are
-# forms of two verbs), so it does not make two words neighbours.
-_CLOSE_LETTERS = frozenset(
-    frozenset(pair) for pair in (
-        "कख", "गघ", "चछ", "जझ", "टठ", "डढ", "तथ", "दध", "पफ", "बभ",   # aspiration
-        "तट", "थठ", "दड", "धढ", "नण",                                  # dental and retroflex
-    )
-)
-
-
-def _is_sign(ch: str) -> bool:
-    """A dependent sign: a vowel sign, the halanta, a nasal sign or the visarga."""
-    return "\u0900" <= ch <= "\u0903" or "\u093a" <= ch <= "\u094f"
+# What "one edit away" means is defined in orthography_repairs (within_one_edit), which the
+# lexicon build shares.
 SHARE_ALIKE_MARKS = ("BY-SA", "ShareAlike", "Share-Alike", "Share Alike")
 
 
@@ -175,29 +162,8 @@ class Twin(NamedTuple):
     fixed: bool                 # an entry or a form the grammar generates: never held
 
 
-def within_one_edit(a: str, b: str) -> bool:
-    """One inserted or left-out code point, two neighbouring ones exchanged, or one changed.
-
-    A change counts when a sign is involved or the two letters sound alike (``_CLOSE_LETTERS``).
-    """
-    if a == b or abs(len(a) - len(b)) > 1:
-        return False
-    if len(a) > len(b):
-        a, b = b, a
-    i = 0
-    while i < len(a) and a[i] == b[i]:
-        i += 1
-    if len(a) == len(b):
-        if a[i:i + 2] == b[i:i + 2][::-1] and a[i + 2:] == b[i + 2:]:
-            return True
-        if a[i + 1:] != b[i + 1:]:
-            return False
-        return _is_sign(a[i]) or _is_sign(b[i]) or frozenset((a[i], b[i])) in _CLOSE_LETTERS
-    return a[i:] == b[i + 1:]
-
-
-def _edit_keys(word: str) -> Set[str]:
-    return {word} | {word[:i] + word[i + 1:] for i in range(len(word))}
+within_one_edit = ortho.within_one_edit
+_edit_keys = ortho.edit_keys
 
 
 def resolve_twins(members: Sequence[Twin]) -> Dict[str, Optional[int]]:

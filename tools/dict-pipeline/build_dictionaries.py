@@ -33,6 +33,7 @@ if str(_PIPELINE_DIR) not in sys.path:
 
 import akd_compiler  # noqa: E402
 import corpus_counts  # noqa: E402
+import engine_forms  # noqa: E402
 import nepali_lexicon  # noqa: E402
 import orthography_repairs  # noqa: E402
 import tiers  # noqa: E402
@@ -473,6 +474,7 @@ NEPALI_CONFIGURATIONS = ("base", "base+open-sa", "experimental")
 DEFAULT_MAX_NEPALI = 50000
 PACKS_DIR = _PIPELINE_DIR / "sources" / "packs"
 OFFENSIVE_LIST = _PIPELINE_DIR / "sources" / "akshar" / "offensive_ne.txt"
+ENGINE_FORMS_TABLE = _PIPELINE_DIR / "sources" / "akshar" / engine_forms.TABLE_FILE
 KOTLIN_LISTS_DIR = (
     _PIPELINE_DIR.parent.parent / "core" / "nepali-linguistics" / "src" / "commonMain" / "kotlin" / "org" / "akshar" / "linguistics"
 )
@@ -543,6 +545,7 @@ def nepali_build_inputs(
     with_names_pack: bool = False,
     kotlin_lists_dir: Path = KOTLIN_LISTS_DIR,
     fit_mixture_on: Optional[Path] = None,
+    engine_forms_table: Path = ENGINE_FORMS_TABLE,
 ) -> nepali_lexicon.BuildInputs:
     """Collects every input of the Nepali lexicon build. Nothing outside the repository is read
     except the two pinned Hunspell files and, for the experimental configuration, the folders
@@ -588,6 +591,7 @@ def nepali_build_inputs(
         extra_words=tuple((w, fl) for w, _freq, fl in load_extra_nepali(extra_paths)),
         name_words_as_entries=with_names_pack,
         development=development,
+        engine_forms=engine_forms.read_table(engine_forms_table),
     )
 
 
@@ -1738,6 +1742,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ),
         "corpora_used_for_weights_tiers_and_pairs": corpora_used,
         "weight_model": weight_model,
+        "engine_forms_table": {
+            "file": "tools/dict-pipeline/sources/akshar/" + engine_forms.TABLE_FILE,
+            "sha256": sha256_file(ENGINE_FORMS_TABLE) if ENGINE_FORMS_TABLE.is_file() else None,
+            "rows": len(inputs.engine_forms or {}),
+            "note": "The engine's reading of entries as regular forms (engine_forms.py); lexicon words and rule labels only.",
+        },
         "extended_akd_sources": ext_meta,
         "living_essentials_note": (
             "Includes a small audited set of Akshar-contributed living Nepali forms (e.g. तपाईं, र, लाई, "
