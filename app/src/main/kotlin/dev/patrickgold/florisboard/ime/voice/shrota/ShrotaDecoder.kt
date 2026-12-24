@@ -38,6 +38,13 @@ fun interface ShrotaLexicon {
     fun stemOf(word: String): String? = null
 
     /**
+     * Share of the known-word bonus [word] should get: 1 for an ordinary known word, less for a word
+     * the lexicon's policy wants favoured less (rare, regional, unverified), 0 for a word that gets
+     * none. Only used with [ShrotaDecoderConfig.bonusByShare]. 0 never forbids a word.
+     */
+    fun bonusShare(word: String): Float = if (contains(word)) 1f else 0f
+
+    /**
      * How common a known word is: 0 for a rare or unknown word, up to 1 for the most common ones.
      * Only used by [ShrotaDecoderConfig.commonWordBonus].
      */
@@ -89,6 +96,8 @@ data class ShrotaDecoderConfig(
     val knownWordBonus: Float = 0.15f,
     /** Score removed for every place where a word breaks Devanagari syllable structure. */
     val illFormedPenalty: Float = 2.0f,
+    /** Whether [knownWordBonus] is multiplied by the share the lexicon gives a word ([ShrotaLexicon.bonusShare]). */
+    val bonusByShare: Boolean = false,
     /** Score added per known word, times how common the lexicon says it is ([ShrotaLexicon.commonness]). */
     val commonWordBonus: Float = 0f,
     /**
@@ -133,6 +142,13 @@ data class ShrotaDecoderConfig(
     val previewLanguageModel: Boolean = true,
     /** Beam width for previews. 0 means [beamWidth]. */
     val previewBeamWidth: Int = 0,
+    /**
+     * Which confusable spellings of the words of the final text are scored against them
+     * ([ShrotaConfusions], a sum of its constants). 0 is off. Previews never use it.
+     */
+    val confusionKinds: Int = 0,
+    /** How much better a confusable spelling must score before it replaces the word that was heard. */
+    val confusionMargin: Float = 0f,
 ) {
     companion object {
         /**
@@ -250,7 +266,33 @@ class ShrotaLexiconDecoder(
     }
 
     /** What is known about one word, whatever stands before it. */
-    private class WordInfo(val lexical: Float, val lmId: Int, val stemId: Int)
+    private class WordInfo(val lexical: Float, val lmId: Int, val stemId: Int, val known: Boolean)
+
+    private val confusionPass = if (config.confusionKinds != 0) ShrotaConfusionPass(tokenizer) else null
+
+    /** Set per call: whether the confusion pass may consult the language model. */
+    private var passModel = false
+
+    private val wordScorer = object : ShrotaWordScorer {
+        override fun isKnown(word: String): Boolean {
+            val info = wordInfo(word)
+            return info.known || info.lmId != NepaliLanguageModel.UNKNOWN
+        }
+
+        override fun lexical(word: String): Float = wordInfo(word).lexical
+
+        override fun start(context: String): Long = if (passModel) stateAfter(context) else 0L
+
+        override fun wordScore(state: Long, word: String): Float {
+            if (!passModel) return 0f
+            val weight = config.rescoreLmWeight ?: config.lmWeight
+            val insertion = if (config.rescoreLmWeight != null) config.rescoreWordInsertion else config.wordInsertion
+            return weight * wordLogProb(state, wordInfo(word), word) + insertion
+        }
+
+        override fun next(state: Long, word: String): Long =
+            if (passModel) model!!.nextState(state, wordInfo(word).lmId) else state
+    }
 
     private val vocab = tokenizer.size
     private val model: NepaliLanguageModel? = languageModel
@@ -374,7 +416,7 @@ class ShrotaLexiconDecoder(
         val useModel = model != null && (isFinal || config.previewLanguageModel)
         val width = if (isFinal || config.previewBeamWidth <= 0) config.beamWidth else config.previewBeamWidth
         search(logProbs, fromFrame, toFrame, context, width.coerceIn(1, beamCap), useModel)
-        val text = if (merging || (rescoring && useModel)) {
+        var text = if (merging || (rescoring && useModel)) {
             ranked(endsWithPause, useModel).firstOrNull()?.text ?: ""
         } else {
             // Exactly the lexicon-only decoder: the first of the best totals wins.
@@ -389,6 +431,13 @@ class ShrotaLexiconDecoder(
                 }
             }
             textOfNode(best)
+        }
+        val pass = confusionPass
+        if (pass != null && isFinal && text.isNotEmpty()) {
+            passModel = useModel && (fusion || rescoring)
+            text = pass.improve(
+                text, logProbs, fromFrame, toFrame, config.confusionKinds, config.confusionMargin, wordScorer, context,
+            )
         }
         if (wordMemo.size > MEMO_LIMIT) clearMemos()
         return text
@@ -712,9 +761,15 @@ class ShrotaLexiconDecoder(
         wordMemo[word]?.let { return it }
         val bad = illFormedCount(word)
         var lexical = -config.illFormedPenalty * bad
-        val known = bad == 0 && lexicon != null && lexicon.contains(word)
+        val share = when {
+            bad != 0 || lexicon == null -> 0f
+            config.bonusByShare -> lexicon.bonusShare(word)
+            lexicon.contains(word) -> 1f
+            else -> 0f
+        }
+        val known = share > 0f
         if (known) {
-            lexical += config.knownWordBonus * word.length
+            lexical += config.knownWordBonus * word.length * share
             if (config.commonWordBonus != 0f) lexical += config.commonWordBonus * lexicon!!.commonness(word)
         }
         if (config.userWordBonus != 0f && userWords != null && userWords.contains(word)) {
@@ -729,7 +784,7 @@ class ShrotaLexiconDecoder(
                 lexicon!!.stemOf(word)?.let { stem -> if (stem != word) stemId = lm.wordId(stem) }
             }
         }
-        val info = WordInfo(lexical, lmId, stemId)
+        val info = WordInfo(lexical, lmId, stemId, known)
         wordMemo[word] = info
         return info
     }

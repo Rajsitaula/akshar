@@ -48,6 +48,7 @@ BENCH_JAR="$WORK/shrota-bench.jar"
 # Exactly the files the app ships, minus the Android session wrapper and its microphone.
 APP_SOURCES=(
   "$SRC/ShrotaFeatures.kt" "$SRC/ShrotaCtc.kt" "$SRC/ShrotaBoundary.kt" "$SRC/ShrotaDecoder.kt"
+  "$SRC/ShrotaConfusions.kt"
   "$SRC/ShrotaRecognizer.kt" "$SRC/ShrotaModelPack.kt" "$SRC/ShrotaCoreLexicon.kt"
   "$SRC/ShrotaDictation.kt" "$FULL/ShrotaOrtModel.kt"
   # The text stage and the class that commits its output (used with --text-stage).

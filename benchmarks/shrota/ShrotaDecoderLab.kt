@@ -64,7 +64,7 @@ private const val LAB_USAGE = """usage: ShrotaDecoderLab <command> --pack <dir> 
   capture --dataset <spec> --store <dir> [--threads N] [--max-seg-s S] [--limit N]
           Runs the shipped live recognizer (no previews) and stores what it hands to the decoder.
           The only command allowed on a held-out split; it prints counts, never text or scores.
-  verify  --store <dir>
+  verify  --store <dir> [--lex other]
           Replays the shipped decoder on the store and compares with the stored live text.
   oracle  --store <dir> --dataset <spec> [--beams 8,16,32,64] [--config <spec>]
           Oracle error rate of the N best hypotheses, and how many reference words they contain.
@@ -83,14 +83,16 @@ private const val LAB_USAGE = """usage: ShrotaDecoderLab <command> --pack <dir> 
           One command per line of the file (`# comment` lines are skipped), all in one process, so the
           store, the lexicon and the language model are loaded once.
 
-  --open-lexicon <tsv>        a word list in the dictionary TSV format; `lex=open` decodes with it alone
-  --class-lexicon 1|open      eval: which lexicon sorts reference words into known and unknown
+  --other-lexicon <file>      a second lexicon (.akd or dictionary TSV) to compare with; `lex=other` uses it
+  --class-lexicon 1|other     eval: which lexicon sorts reference words into known and unknown
   --lm standin:<counts dir>   the benchmark stand-in n-gram model (ShrotaBenchStandInLm.kt)
-  --lm akshar:<file.aklm>     the keyboard's model file, when its reader is on the class path
+  --lm akshar:<file.aklm>[+<file.aklm>]   the keyboard's model files (several are mixed at run time),
+                              when their reader is on the class path
   A decoder <spec> is a comma separated list of key=value, all optional:
-    beam tokens floor bonus penalty common merge(0|1) alpha beta partial(word|none|ahead) lmfloor
-    ralpha rbeta eos infl user ctx pbeam plm(0|1)       decoder settings (ShrotaDecoderConfig)
-    lex(0|1|open) lm(0|1) order(1|2|3) bound(0|1) greedy(0|1) carry(0|1)   what the decoder is given"""
+    beam tokens floor bonus penalty common share(0|1) merge(0|1) alpha beta partial(word|none|ahead) lmfloor
+    ralpha rbeta eos infl user ctx pbeam plm(0|1) conf cmargin   decoder settings (ShrotaDecoderConfig)
+    lex(0|1|other) morph(lenient|strict) lm(0|1) order(1|2|3) bound(0|1) greedy(0|1) carry(0|1)
+                                                        what the decoder is given"""
 
 private class LabOptions(args: List<String>, defaults: LabOptions? = null) {
     private val values = HashMap<String, ArrayList<String>>()
@@ -129,9 +131,15 @@ private class LabConfig(val name: String, val spec: String) {
     private fun flag(key: String, default: Boolean): Boolean = map[key]?.let { it == "1" || it == "true" } ?: default
 
     val greedy = flag("greedy", false)
-    /** `1` the lexicon of `--lexicon`, `0` none, `open` the word list of `--open-lexicon`. */
+    /** `1` the lexicon of `--lexicon`, `0` none, `other` the one of `--other-lexicon`. */
     val lexiconKind: String = (map["lex"] ?: "1").also {
-        require(it in setOf("0", "1", "open")) { "lex=$it (0, 1 or open)" }
+        require(it in setOf("0", "1", "other")) { "lex=$it (0, 1 or other)" }
+    }
+
+    /** `morph=strict` asks the morphology engine's strict question for unlisted words. */
+    val strictMorphology: Boolean = (map["morph"] ?: "lenient").let {
+        require(it == "strict" || it == "lenient") { "morph=$it (strict or lenient)" }
+        it == "strict"
     }
     val useBound = flag("bound", false)
 
@@ -146,6 +154,7 @@ private class LabConfig(val name: String, val spec: String) {
             knownWordBonus = float("bonus") ?: base.knownWordBonus,
             illFormedPenalty = float("penalty") ?: base.illFormedPenalty,
             commonWordBonus = float("common") ?: base.commonWordBonus,
+            bonusByShare = flag("share", base.bonusByShare),
             mergeSameText = flag("merge", base.mergeSameText),
             lmWeight = float("alpha") ?: base.lmWeight,
             wordInsertion = float("beta") ?: base.wordInsertion,
@@ -165,6 +174,8 @@ private class LabConfig(val name: String, val spec: String) {
             contextMaxSilenceMs = map["ctx"]?.toInt() ?: base.contextMaxSilenceMs,
             previewBeamWidth = map["pbeam"]?.toInt() ?: base.previewBeamWidth,
             previewLanguageModel = flag("plm", base.previewLanguageModel),
+            confusionKinds = map["conf"]?.toInt() ?: base.confusionKinds,
+            confusionMargin = float("cmargin") ?: base.confusionMargin,
         )
     }
     val useLm = flag("lm", decoder.lmWeight != 0f || decoder.rescoreLmWeight != null)
@@ -173,7 +184,7 @@ private class LabConfig(val name: String, val spec: String) {
         val known = setOf(
             "beam", "tokens", "floor", "bonus", "penalty", "common", "merge", "alpha", "beta", "partial", "lmfloor",
             "ralpha", "rbeta", "eos", "infl", "user", "ctx", "pbeam", "plm", "lex", "lm", "order", "bound", "greedy",
-            "carry",
+            "carry", "share", "morph", "conf", "cmargin",
         )
         for (key in map.keys) require(key in known) { "unknown decoder setting '$key'" }
     }
@@ -201,16 +212,30 @@ private class Lab(options: LabOptions) {
     )
     val lexicon: ShrotaLexicon = ShrotaCoreLexicon { coreLexicon }
 
-    /** The lexicon built from a word list in the dictionary TSV format alone, for `lex=open`. */
-    val openLexicon: ShrotaLexicon? = options.text("--open-lexicon")?.let { path ->
-        val open = AksharDictionaryLoader.loadNepaliLexicon(File(path).readText(), base = NepaliCoreLexicon.default())
-        ShrotaCoreLexicon { open }
+    /** A second lexicon to compare with (`lex=other`): a binary `.akd` file or a dictionary TSV. */
+    private val otherLexicon: NepaliCoreLexicon? = options.text("--other-lexicon")?.let { path ->
+        val file = File(path)
+        if (file.name.endsWith(".tsv")) {
+            AksharDictionaryLoader.loadNepaliLexicon(file.readText(), base = NepaliCoreLexicon.default())
+        } else {
+            AksharDictionaryLoader.loadNepaliBinaryLexicon(
+                bytes = file.readBytes(), base = NepaliCoreLexicon.default(), verifyChecksum = true,
+            )
+        }
     }
+    private val lexicons = HashMap<String, ShrotaLexicon>()
 
-    fun lexiconOf(kind: String): ShrotaLexicon? = when (kind) {
-        "0" -> null
-        "open" -> openLexicon ?: error("lex=open needs --open-lexicon <tsv>")
-        else -> lexicon
+    /** The decoder's view of a lexicon: `0` none, `1` the shipped one, `other`; lenient or strict morphology. */
+    fun lexiconOf(kind: String, strict: Boolean = false): ShrotaLexicon? {
+        if (kind == "0") return null
+        return lexicons.getOrPut("$kind/$strict") {
+            val core = if (kind == "other") {
+                otherLexicon ?: error("lex=other needs --other-lexicon <akd or tsv>")
+            } else {
+                coreLexicon
+            }
+            ShrotaCoreLexicon(strictMorphology = strict) { core }
+        }
     }
 
     var lmLoadMs = 0.0
@@ -234,27 +259,37 @@ private class Lab(options: LabOptions) {
         val started = System.nanoTime()
         val model: NepaliLanguageModel = when (kind) {
             "standin" -> StandInLanguageModel.load(path, order)
-            "akshar" -> aksharModel(path).also { require(order >= it.order) { "order= needs the stand-in model" } }
+            "akshar" -> aksharModel(spec.substringAfter(':').split('+').map { File(it) })
+                .also { require(order >= it.order) { "order= needs the stand-in model" } }
             else -> error("unknown language model '$spec'")
         }
         if (order == 3) {
             lmLoadMs = (System.nanoTime() - started) / 1e6
             lmHeapMb = usedHeapMb() - before
-            lmName = "$kind:${path.name} (order ${model.order}, ${model.vocabularySize} words)"
+            val files = spec.substringAfter(':').split('+').joinToString("+") { File(it).name }
+            lmName = "$kind:$files (order ${model.order}, ${model.vocabularySize} words)"
         }
         return model
     }
 
     /**
-     * The keyboard's own model file. Its reader is another owner's class and is looked up by name, so that the
-     * harness also compiles on a tree that does not have it yet.
+     * The keyboard's own model files: one, or several joined with `+`, which are mixed at run time
+     * the way the app mixes licence-separated packs. The reader classes are another owner's and are
+     * looked up by name, so that the harness also compiles on a tree that does not have them yet.
      */
-    private fun aksharModel(file: File): NepaliLanguageModel {
-        val type = runCatching { Class.forName("org.akshar.linguistics.lm.AksharNgramLanguageModel") }.getOrNull()
-            ?: error("akshar:<file> needs org.akshar.linguistics.lm.AksharNgramLanguageModel on the class path")
-        val companion = type.getField("Companion").get(null)
-        val load = companion.javaClass.getMethod("load", ByteArray::class.java)
-        return load.invoke(companion, file.readBytes()) as NepaliLanguageModel
+    private fun aksharModel(files: List<File>): NepaliLanguageModel {
+        fun companionOf(name: String): Any {
+            val type = runCatching { Class.forName("org.akshar.linguistics.lm.$name") }.getOrNull()
+                ?: error("akshar:<file> needs org.akshar.linguistics.lm.$name on the class path")
+            return type.getField("Companion").get(null)
+        }
+        val single = companionOf("AksharNgramLanguageModel")
+        val load = single.javaClass.getMethod("load", ByteArray::class.java)
+        val models = files.map { load.invoke(single, it.readBytes()) as NepaliLanguageModel }
+        if (models.size == 1) return models[0]
+        val mixture = companionOf("AksharMixtureLanguageModel")
+        val of = mixture.javaClass.getMethod("of", List::class.java, FloatArray::class.java)
+        return of.invoke(mixture, models, null) as NepaliLanguageModel
     }
 
     private fun modelFor(config: LabConfig): NepaliLanguageModel? {
@@ -294,7 +329,8 @@ private class Lab(options: LabOptions) {
         }
 
     fun lexiconDecoder(config: LabConfig, userWords: ShrotaLexicon? = null) = ShrotaLexiconDecoder(
-        tokenizer, lexiconOf(config.lexiconKind), config.decoder, modelFor(config), userWords,
+        tokenizer, lexiconOf(config.lexiconKind, config.strictMorphology), config.decoder, modelFor(config),
+        userWords,
         boundFor(config),
     )
 
@@ -504,7 +540,10 @@ private fun verify(lab: Lab, options: LabOptions) {
     val dir = File(options.need("--store"))
     // Hash comparison only, so this check is also safe on a held-out store.
     val clips = AsrStore.read(dir, lab.tokenizer.size)
-    val decoder = ShrotaLexiconDecoder(lab.tokenizer, lab.lexicon, ShrotaDecoderConfig())
+    // The stored text was written with the lexicon whose SHA-256 is in meta.json: replay with that one.
+    val decoder = ShrotaLexiconDecoder(
+        lab.tokenizer, lab.lexiconOf(options.text("--lex") ?: "1"), ShrotaDecoderConfig(),
+    )
     var same = 0
     var segments = 0
     val started = System.nanoTime()
@@ -646,7 +685,7 @@ private fun eval(lab: Lab, options: LabOptions) {
     val examples = options.int("--examples", 0)
     // Which lexicon sorts reference words into known and unknown: the shipped one, or the open list.
     val classKind = options.text("--class-lexicon") ?: "1"
-    val classLexicon = lab.lexiconOf(classKind) ?: error("--class-lexicon 1 or open")
+    val classLexicon = lab.lexiconOf(classKind) ?: error("--class-lexicon 1 or other")
     val results = configs.map { evaluate(lab, it, clips) }
     val base = results.first()
 
@@ -660,7 +699,7 @@ private fun eval(lab: Lab, options: LabOptions) {
     }
     println()
     println("Reference words by class: right % (right/total). 'known' and 'unknown' refer to" +
-        (if (classKind == "open") " the open word list alone" else " the keyboard's lexicon") +
+        (if (classKind == "other") " the lexicon of --other-lexicon" else " the keyboard's lexicon") +
         " and morphology; 'not writable' holds a character the acoustic model cannot emit." +
         (if (model != null) " 'outside the language model' are writable words the model does not list." else ""))
     println("| Configuration | known | unknown | not writable | outside the language model |" +
