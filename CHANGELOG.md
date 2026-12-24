@@ -77,6 +77,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Scorer 1.3.1 (`benchmarks/voice/tools/`):** Stages are in pipeline order (`upstream`, `raw`, `boundary`, `decoder`, `live`, `grammar`, `punct`). Confidence intervals now treat the two or three recordings of one FLEURS sentence as one unit (`meta.sentence_id`); no score changed, the intervals became wider. `--summary-json-out` writes a report without example lists that is small enough to commit. New diagnostics: `voice_stage_edits.py` (every edit of a stage, judged alone under four lenses, attributed to a rule family) and `voice_gap_analysis.py` (spread over clips, labelled discounts, WER by properties of the text).
 - **Regression baselines and history:** `benchmarks/voice/baselines/fleurs-dev.json` and `fleurs-test.json` pin the FLEURS results at the final code; `benchmarks/voice/history/` has one line per split and measurement; `benchmarks/voice/results/` holds the scorer's Markdown and summary JSON. The CI job that would produce hypotheses on a runner stays a placeholder because it has not been run there; the manual procedure is in `benchmarks/voice/README.md`.
 
+### Community Vocabulary Validation (Akshar Lab)
+- **Word review queue (`/lab/words`, `/lab/words/suggest`):** Reviewers judge whether a word is valid, report spellings, tag regional words, choose between spellings, and check example sentences, Romanized mappings and word forms. Every question offers "I do not know". The existing verify queue gained the same answer.
+- **Validation rules (`docs/LAB_MODERATION.md` section 6):** Three independent agreeing reviewers; anything that would remove or demote a word, anything flagged offensive and any burst of agreement also needs a maintainer sign-off; disagreement keeps the item open. Answers and history are append-only and maintainer changes can be reverted.
+- **Maintainer tools (`/admin/vocabulary`):** Import a review queue from a TSV file the maintainer supplies (none is committed), sign off, decide, reopen, revert, and export validated decisions.
+- **Reviewed-candidates export (`corpus/schemas/community_vocabulary_decision.schema.json`):** Validated decisions only, with reviewer counts, sign-off, dates and licence grant per row. The dictionary build does not read it. Database migration `003_vocabulary_validation.sql` is required before deploying.
+- **Intake fixes:** Phone numbers written in Devanagari digits are now caught by the PII filter, and Lab dictionary headwords are checked with the dictionary build's Devanagari rules.
+
 ---
 
 ## [0.8.0-alpha.1] - 2026-12-22

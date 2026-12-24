@@ -6,7 +6,7 @@ Official web portal, interactive Romanized Nepali Playground, and community-driv
 
 - **Framework:** SvelteKit 2 + Svelte 5 + TypeScript (strict mode)
 - **Adapter:** `@sveltejs/adapter-node` (portable for self-hosted Linux and Docker)
-- **Database:** PostgreSQL (`pg`) with SQL migrations (`db/migrations/001_init.sql`) and an automatic in-memory fallback store when `DATABASE_URL` is unset (for local dev, previews, and Vitest)
+- **Database:** PostgreSQL (`pg`) with SQL migrations (`db/migrations/`) and an automatic in-memory fallback store when `DATABASE_URL` is unset (for local dev, previews, and Vitest)
 - **Testing:** Vitest (`src/lib/engine/parity.test.ts`, `src/lib/server/*.test.ts`) + `svelte-check`
 - **Security:** Cloudflare Turnstile (optional in dev, strict when configured), sliding-window rate limiting, NFC Devanagari normalization, automated PII blocking, constant-time admin authentication, signed `HttpOnly` `SameSite=Strict` admin sessions
 
@@ -37,6 +37,10 @@ To test the `/admin` moderation console locally, set `ADMIN_API_TOKEN` in `.env`
    ```
 
 The initial migration lives at [db/migrations/001_init.sql](db/migrations/001_init.sql) and creates `schema_migrations`, `contributions`, `contribution_votes`, `abuse_reports`, and `moderation_events`.
+
+`003_vocabulary_validation.sql` adds the word review tables (`vocab_items`, `vocab_votes`,
+`vocab_events`); run `npm run db:migrate` before serving `/lab/words` against an existing database. See
+[docs/linguistics/COMMUNITY_VALIDATION.md](../docs/linguistics/COMMUNITY_VALIDATION.md).
 
 ## Verification & Automated Tests
 
