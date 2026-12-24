@@ -13,11 +13,12 @@ None is computed from another. The only places where two meet are stated here: a
 rule names as a known mistake is not vocabulary (its band says which rule), and the files of
 stage 11 combine the columns by rules written in ``vp_outputs.py``.
 
-Validity is a logistic combination of evidence that the brief names: independent origin groups,
-lists compiled by people, the project's open list, the morphology engine, document spread and
-context in running Nepali text. The weights are fitted on labelled words (``vp_calibrate.py``)
-with their signs fixed in advance: evidence can only raise validity, a broken rule can only lower
-it. No source has a weight of its own and no count enters as a count of occurrences.
+The validity band is decided by named evidence, not by a fitted threshold (``evidence_band``):
+a word is validated only when something positive speaks for it, and everything else that is
+plausible stays ``unverified``, kept and never called invalid. How often a word occurs never
+validates it. The fitted logistic score of ``vp_calibrate.py`` is still written in the column
+``validity`` as a diagnostic; on the labelled words available it did not separate valid from
+invalid words, so it decides nothing.
 
 The stage writes ``research.tsv.gz``, one row for every word that passed the mechanical filter.
 """
@@ -164,24 +165,88 @@ def load_model(path: Path) -> Model:
     return Model(d["intercept"], tuple(d["weights"]), d["thresholds"]["valid"], d["thresholds"]["high"])
 
 
-def validity(rec: Rec, model: Model) -> Tuple[float, str, str]:
-    """(score, band, basis). A rule can only take a word out of the vocabulary, never put it in."""
+# Cut-offs of the evidence bands. Each is a statement about evidence, not about a word; the
+# report of a run shows what each route let through.
+CURATED_ALONE_MIN_DOCS = 3      # one curated origin and nothing else: this many documents
+WEB_MIN_DOCS = 20               # uncurated text only: this many documents ...
+WEB_MIN_NEPALI_SENTENCES = 3    # ... this many Nepali sentences in prepared running text ...
+WEB_MIN_PURITY = 0.9            # ... and this share of its sentences Nepali
+HIGH_MIN_CURATED = 2            # independent curated origins for the stricter band
+ROOT_MIN_FORMS = 2              # attested regular forms that make an unlisted word a root
+
+
+def curated_groups(run: vc.Run) -> frozenset:
+    """Indexes of the origin groups that count as curated (``sources_policy.json: uncurated_groups``)."""
+    uncurated = set(vr.load_policy().get("uncurated_groups", {})) - {"_note"}
+    return frozenset(s.group_index for s in vr.read(run.work / "registry.tsv") if s.group not in uncurated)
+
+
+def evidence_band(rec: Rec, level: str, curated: frozenset) -> Tuple[str, str]:
+    """(band, basis) from positive evidence alone; rules that exclude a word are applied by ``validity``.
+
+    Routes, the first that applies:
+
+    known-root            a word of the open list, or a root the engine knows           high
+    regular-form          a standard form of a listed root (an accepted variant: valid) high
+    lexical-list          a list compiled by people holds it                            valid, high with
+                                                                                        two curated origins
+    name-list             a name list or gazetteer holds it                             valid, high with
+                                                                                        two curated origins
+    curated-origins       two or more independent curated origins                       high
+    curated-and-another   one curated origin and any other origin, spelling not suspected   valid
+    curated-documents     one curated origin, several documents, spelling not suspected     valid
+    broad-web-in-context  uncurated text only: many documents, Nepali sentence context,
+                          spelling neither suspected nor undecided                      valid
+
+    Anything else is unverified. A count of occurrences is not evidence on any route.
+    """
+    a, m, ctx = rec.a, rec.m, rec.ctx
+    n_curated = sum(1 for g in a[4].split(",") if int(g) in curated)
+    n_groups = int(a[2])
+    docs = int(a[7])
+    clean = level not in (S_SUSPECT, S_MISSPELLING, S_JOINED)
+    if m[4] == "1" or m[3] == "root-known":
+        return BAND_HIGH, "evidence:known-root"
+    if m[3] == "form-of-known-root":
+        return (BAND_HIGH if vm.spelling_flag(m[2]) == "STANDARD" else BAND_VALID), "evidence:regular-form"
+    if int(a[11]) > 0:
+        return (BAND_HIGH if n_curated >= HIGH_MIN_CURATED else BAND_VALID), "evidence:lexical-list"
+    if int(a[13]) > 0:
+        return (BAND_HIGH if n_curated >= HIGH_MIN_CURATED else BAND_VALID), "evidence:name-list"
+    if n_curated >= HIGH_MIN_CURATED:
+        return (BAND_HIGH if clean else BAND_VALID), "evidence:curated-origins"
+    if n_curated == 1 and clean:
+        if n_groups >= 2:
+            return BAND_VALID, "evidence:curated-and-another"
+        if docs >= CURATED_ALONE_MIN_DOCS:
+            return BAND_VALID, "evidence:curated-documents"
+    if n_curated == 0 and clean and level != S_UNDECIDED and docs >= WEB_MIN_DOCS and ctx is not None:
+        nepali, seen = int(ctx[6]), int(ctx[1])
+        if nepali >= WEB_MIN_NEPALI_SENTENCES and nepali >= WEB_MIN_PURITY * seen:
+            return BAND_VALID, "evidence:broad-web-in-context"
+    return BAND_UNVERIFIED, "no-positive-evidence-yet"
+
+
+def validity(rec: Rec, model: Model, level: str, curated: frozenset) -> Tuple[float, str, str, str]:
+    """(diagnostic score, band, basis, band by evidence alone).
+
+    A rule can only take a word out of the vocabulary, never put it in. The last value is what the
+    evidence routes say before the rules, so that a run can report how many known mistakes the
+    evidence alone would have let through.
+    """
     a, m = rec.a, rec.m
     p = model.score(features(rec))
+    band, basis = evidence_band(rec, level, curated)
     flag = vm.spelling_flag(m[2])
     if flag == "MISSPELT":
-        return p, BAND_NOT_VOCABULARY, "rule:paradigm-spelling"
+        return p, BAND_NOT_VOCABULARY, "rule:paradigm-spelling", band
     if flag == "JOINED":
-        return p, BAND_NOT_VOCABULARY, "rule:written-apart"
+        return p, BAND_NOT_VOCABULARY, "rule:written-apart", band
     if rec.cat is not None and rec.cat[4] != "-":
-        return p, BAND_OTHER_LANGUAGE, "rule:other-language:" + rec.cat[4]
+        return p, BAND_OTHER_LANGUAGE, "rule:other-language:" + rec.cat[4], band
     if int(a[9]) + int(a[10]) + int(a[11]) + int(a[12]) + int(a[13]) == 0:
-        return p, BAND_UNVERIFIED, "rule:fragment-source-only"
-    if p >= model.t_high:
-        return p, BAND_HIGH, "score"
-    if p >= model.t_valid:
-        return p, BAND_VALID, "score"
-    return p, BAND_UNVERIFIED, "score"
+        return p, BAND_UNVERIFIED, "rule:fragment-source-only", band
+    return p, band, basis, band
 
 
 # ---------------------------------------------------------------------------------------------
@@ -280,16 +345,26 @@ def distribution(a: Sequence[str]) -> str:
 
 K_ROOT = "root"
 K_FORM = "observed-form"
+K_UNANALYSED = "unanalysed"
 
 
 def kind_of(m: Sequence[str], stem_band: str) -> str:
-    """root or observed-form. A form of a stem that is not itself validated is kept as a root:
-    the split is then only a guess of the engine."""
+    """root, observed-form or unanalysed.
+
+    A root is a word the engine knows as one, or a word that is the stem of several attested
+    regular forms. A word the engine could not analyse is not thereby a root: it keeps the kind
+    ``unanalysed``. A form of a stem outside the open list is a form only when that stem is
+    itself validated; otherwise the split is a guess.
+    """
+    if m[3] == "root-known":
+        return K_ROOT
     if m[3] == "form-of-known-root":
         return K_FORM
     if m[3] == "form-of-unknown-root" and stem_band in VALIDATED_BANDS:
         return K_FORM
-    return K_ROOT
+    if int(m[8]) >= ROOT_MIN_FORMS:
+        return K_ROOT
+    return K_UNANALYSED
 
 
 def tier_for(word: str, band: str, level: str, kind: str, stem: str, cat: Optional[Sequence[str]],
@@ -297,8 +372,9 @@ def tier_for(word: str, band: str, level: str, kind: str, stem: str, cat: Option
     """(tier, flags byte, rule) by contract C1, for a validated word with an acceptable spelling.
 
     The base decision is ``tiers.assign_tier`` of the dictionary build. Two statements are added
-    here because this pipeline knows more than that build did: a word below the stricter validity
-    threshold is never COMMON, and a spelling that is still undecided is UNVERIFIED.
+    here because this pipeline knows more than that build did: a word below the stricter evidence
+    band is RARE at most (recognized, never predicted), and a spelling that is still undecided is
+    UNVERIFIED.
     """
     marks = cat[2].split(",") if cat is not None else []
     sources = set()
@@ -315,8 +391,8 @@ def tier_for(word: str, band: str, level: str, kind: str, stem: str, cat: Option
     tier, rule = tiers.assign_tier(facts)
     if level == S_UNDECIDED and tier != tiers.TIER_BOUND_MARKER:
         tier, rule = tiers.TIER_UNVERIFIED, "spelling-undecided"
-    elif band != BAND_HIGH and tier == tiers.TIER_COMMON:
-        tier, rule = tiers.TIER_RARE, "below-the-stricter-validity-threshold"
+    elif band != BAND_HIGH and tier in (tiers.TIER_COMMON, tiers.TIER_INFLECTED, tiers.TIER_PROPER_NOUN):
+        tier, rule = tiers.TIER_RARE, "below-the-stricter-evidence-band"
     bits = tiers.FLAG_SECONDARY_VARIANT if level == S_SECONDARY else 0
     return tier, tiers.pack_flags(tier, bits, count), rule
 
@@ -349,17 +425,25 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     sources = vr.read(run.work / "registry.tsv")
     source_ids = {s.index: s.id for s in sources}
 
-    # Pass 1: validity and spelling of every word; (stem, word) for the forms of stems outside the list.
+    curated = curated_groups(run)
+
+    # Pass 1: spelling and validity of every word; (stem, word) for forms of stems outside the list
+    # that have no evidence of their own yet.
     stem_sink = vc.SortSink(run.tmp, memory="300M")
+    mistakes: Dict[str, int] = {}
     with vc.Writer(run.work / "validity.tsv") as out, vc.Writer(run.work / "bands.tsv") as bands:
         for rec in joined(run):
-            p, band, basis = validity(rec, mdl)
             level, evidence, target = spelling(rec)
+            p, band, basis, by_evidence = validity(rec, mdl, level, curated)
             out.row((rec.a[0], f"{p:.3f}", band, basis, level, evidence, target))
+            if band == BAND_NOT_VOCABULARY:
+                key = basis + " / evidence alone would say " + by_evidence
+                mistakes[key] = mistakes.get(key, 0) + 1
             if band in VALIDATED_BANDS:
                 bands.row((rec.a[0], band))
-                if rec.m[3] == "form-of-unknown-root" and rec.m[1] not in ("-", rec.a[0]):
-                    stem_sink.row((rec.m[1], rec.a[0]))
+            if rec.m[3] == "form-of-unknown-root" and rec.m[1] not in ("-", rec.a[0]) \
+                    and (band in VALIDATED_BANDS or (band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet")):
+                stem_sink.row((rec.m[1], rec.a[0]))
 
     # Pass 2: the band of each such stem.
     back = vc.SortSink(run.tmp, memory="300M")
@@ -385,6 +469,7 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     by_kind: Dict[str, int] = {}
     by_tier: Dict[str, int] = {}
     cross: Dict[str, int] = {}
+    kind_band: Dict[str, int] = {}
     words = 0
     with vc.Writer(run.out / "research.tsv.gz") as out:
         out.row(COLUMNS)
@@ -395,8 +480,12 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             f = next(freq)
             if vrow[0] != word or f[0] != word:
                 raise RuntimeError("validity.tsv or freq.tsv is not aligned with attest.tsv; run the stages again")
-            band, level = vrow[2], vrow[4]
+            band, basis, level = vrow[2], vrow[3], vrow[4]
             sb = stem_bands.get(word)
+            if sb is not None and band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet" \
+                    and level not in (S_SUSPECT, S_MISSPELLING, S_JOINED, S_UNDECIDED):
+                # a regular form of a validated stem: the rare form of a known word is legitimate
+                band, basis = BAND_VALID, "evidence:form-of-validated-stem"
             validated = band in VALIDATED_BANDS
             kind = kind_of(m, sb[1] if sb else "") if validated else "-"
             dist = distribution(a)
@@ -410,7 +499,7 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             src = a[3].split(",")
             out.row((
                 word,
-                vrow[1], band, vrow[3],
+                vrow[1], band, basis,
                 level, vrow[5], vrow[6],
                 f[4], f[5], f[1], f[2], f[3],
                 a[1], a[2], a[3], a[4], a[5], a[6], a[7], int(a[9]) + int(a[10]),
@@ -427,7 +516,10 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             ))
             words += 1
             by_band[band] = by_band.get(band, 0) + 1
-            by_basis[vrow[3]] = by_basis.get(vrow[3], 0) + 1
+            by_basis[basis] = by_basis.get(basis, 0) + 1
+            if validated:
+                kb = kind + " / " + band
+                kind_band[kb] = kind_band.get(kb, 0) + 1
             by_level[level] = by_level.get(level, 0) + 1
             by_dist[dist] = by_dist.get(dist, 0) + 1
             if validated:
@@ -435,7 +527,15 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             key = band + " / " + level
             cross[key] = cross.get(key, 0) + 1
     stats: Dict[str, object] = {
-        "words": words, "model": str(model_path), "thresholds": {"valid": mdl.t_valid, "high": mdl.t_high},
+        "words": words, "diagnostic_score_model": str(model_path),
+        "evidence_cutoffs": {
+            "curated_alone_min_docs": CURATED_ALONE_MIN_DOCS, "web_min_docs": WEB_MIN_DOCS,
+            "web_min_nepali_sentences": WEB_MIN_NEPALI_SENTENCES, "web_min_purity": WEB_MIN_PURITY,
+            "high_min_curated_origins": HIGH_MIN_CURATED, "root_min_attested_forms": ROOT_MIN_FORMS,
+        },
+        "curated_origin_groups": len(curated),
+        "known_mistakes_by_what_evidence_alone_would_say": dict(sorted(mistakes.items())),
+        "validated_words_by_kind_and_band": dict(sorted(kind_band.items())),
         "words_by_validity_band": dict(sorted(by_band.items())),
         "words_by_validity_basis": dict(sorted(by_basis.items())),
         "words_by_spelling_level": dict(sorted(by_level.items())),

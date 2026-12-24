@@ -116,7 +116,7 @@ class Queue:
         return sorted(self.heap, key=lambda x: (-x[0], x[1]))
 
 
-def queue_row(row: Sequence[str], model_t: float) -> Optional[Tuple[str, ...]]:
+def queue_row(row: Sequence[str]) -> Optional[Tuple[str, ...]]:
     """(word, reason, question, candidate, evidence) when the word is worth a review, else None."""
     word, band, level = row[0], row[C["validity_band"]], row[C["spelling"]]
     evidence = row[C["spelling_evidence"]]
@@ -135,9 +135,9 @@ def queue_row(row: Sequence[str], model_t: float) -> Optional[Tuple[str, ...]]:
         return (word, "mistake-without-a-target", "what is the standard spelling?", "-", evidence)
     if band == vp.BAND_OTHER_LANGUAGE and row[C["language"]] in ("hi", "mai", "sa") and row[C["listed"]] == "0":
         return (word, "other-language", "is this also a Nepali word?", row[C["language"]], row[C["validity_basis"]])
-    if band == vp.BAND_UNVERIFIED and row[C["validity_basis"]] == "score" and level in vp.FIRM_LEVELS \
-            and float(row[C["validity"]]) >= model_t - 0.1:
-        return (word, "validity-near-threshold", "is this a Nepali word?", "-", "score " + row[C["validity"]])
+    if band == vp.BAND_UNVERIFIED and row[C["validity_basis"]] == "no-positive-evidence-yet" and level in vp.FIRM_LEVELS:
+        return (word, "unverified-frequent", "is this a Nepali word?", "-",
+                f"{row[C['n_groups']]} origin groups, {row[C['docs']]} documents")
     return None
 
 
@@ -151,8 +151,6 @@ def _write_roots(path: Path, words: Sequence[str]) -> None:
 def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None) -> Dict[str, object]:
     research = run.out / "research.tsv.gz"
     sources = vr.read(run.work / "registry.tsv")
-    props = run.read_stats("properties")
-    t_valid = float(props["thresholds"]["valid"])  # type: ignore[index]
     counts: Dict[str, int] = {}
     alias_candidates: Dict[str, Tuple[str, str]] = {}
     queue = Queue(QUEUE_CAP)
@@ -220,7 +218,7 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         target = row[C["spelling_target"]]
         if target != "-" and level in (vp.S_MISSPELLING, vp.S_SECONDARY, vp.S_SUSPECT):
             alias_candidates[row[0]] = (target, level)
-        q = queue_row(row, t_valid)
+        q = queue_row(row)
         if q is not None:
             queue.offer(int(row[C["count_all"]]), row[0], (
                 q[0], q[1], q[2], q[3], row[C["count_all"]], row[C["n_groups"]], row[C["validity"]], band, level,
@@ -296,7 +294,7 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
     roots: List[str] = []
     with vc.Writer(work / "forms.txt") as forms:
         for row in vc.rows(cand):
-            if row[C["kind"]] == vp.K_ROOT:
+            if row[C["kind"]] != vp.K_FORM:
                 roots.append(row[0])
             else:
                 forms.row((row[0],))
@@ -306,7 +304,7 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
     analysed = work / "forms.analysed.tsv"
     engine_ran = True
     try:
-        vm.analyse_file(work / "forms.txt", analysed, jar, java, work / "roots.tsv", heap="1100m")
+        vm.analyse_file(work / "forms.txt", analysed, jar, java, work / "roots.tsv", heap="1300m")
     except (RuntimeError, OSError) as e:
         vc.log(f"outputs: the engine run over the production forms failed: {e}")
         engine_ran = False
@@ -334,8 +332,8 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
             total += 1
             bytes_all += size
             w_cleared = int(row[C["w_cleared"]])
-            if row[C["kind"]] == vp.K_ROOT:
-                stored = "root"
+            if row[C["kind"]] != vp.K_FORM:
+                stored = "root" if row[C["kind"]] == vp.K_ROOT else "entry:unanalysed"
                 bytes_roots += size
             else:
                 e = next(engine, None) if engine_ran else None
@@ -382,6 +380,7 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
         "by_distribution": dict(sorted(by_dist.items())),
         "recognition_set": total,
         "suggestion_set_trusted_everywhere": offered,
+        "suggestion_set_common_only": by_tier.get("COMMON", 0),
         "suggestion_set_penalized_never_predicted": penalized,
         "recognized_only_never_offered": by_tier.get("UNVERIFIED", 0) + by_tier.get("BOUND_MARKER", 0),
         "roots": n_roots, "observed_forms": n_forms, "by_stored": dict(sorted(by_stored.items())),

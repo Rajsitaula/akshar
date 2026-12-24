@@ -40,8 +40,8 @@ The same inputs and code give byte-identical outputs (no time stamps, `gzip -n`)
 | `context` | `vp_context.py` | `corpus/*/{train,dev}.txt` | `context.tsv` (cached) |
 | `categories` | `vp_categories.py` | the tables above | `categories.tsv` |
 | `frequency` | `vp_frequency.py` | `attest.tsv` | `freq.tsv` |
-| `fit` | `vp_calibrate.py` | labelled words, the tables above | `validity-model.json`, `labels.tsv` |
-| `properties` | `vp_properties.py` | everything above | `research.tsv.gz` |
+| `fit` | `vp_calibrate.py` | labelled words, the tables above | `validity-model.json` (diagnostic score only; no band depends on it), `labels.tsv` |
+| `properties` | `vp_properties.py` | everything above | `research.tsv.gz` (validity by evidence bands; `uncurated_groups` of `sources_policy.json` says which origins are not curated) |
 | `outputs` | `vp_outputs.py` | `research.tsv.gz`, the engine | the band files, `production-cleared.tsv.gz`, `aliases.tsv`, `ambiguous-queue.tsv` |
 | `manifest` | `vp_manifest.py` | the stage statistics | `MANIFEST.json` |
 

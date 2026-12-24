@@ -2,45 +2,87 @@
  "_comment": "How the pipeline reads the collected sources. Keys starting with _ are notes. A source that is not named here gets the defaults of vp_registry.py, so a new folder is picked up without an edit; add it here when it shares text with another source.",
  "origin_groups": {
   "web-crawl": {
-   "members": ["aksharantar-nep", "indiccorp-v1-ne", "indiccorp-v2-ne", "sangraha-verified-nep", "sangraha-synthetic-npi",
-               "hplt4-npi-clean", "fasttext-cc-ne", "cc100-ne", "oscar-2301-ne", "culturax-ne"],
+   "members": [
+    "aksharantar-nep",
+    "indiccorp-v1-ne",
+    "indiccorp-v2-ne",
+    "sangraha-verified-nep",
+    "sangraha-synthetic-npi",
+    "hplt4-npi-clean",
+    "fasttext-cc-ne",
+    "cc100-ne",
+    "oscar-2301-ne",
+    "culturax-ne"
+   ],
    "reason": "General crawls of the Nepali web. Aksharantar was mined from IndicCorp; IndicCorp v2 contains OSCAR (Common Crawl) text; Sangraha is AI4Bharat's later scrape of the same kind of sites; HPLT and the fastText vectors are built on Common Crawl and Internet Archive. How much text they share was not measured, so they are counted as one origin to stay on the safe side."
   },
   "wikimedia-ne": {
-   "members": ["wikimedia-newiki-train", "wikimedia-newiki-dev", "wikimedia-newiki-test", "wikimedia-newiki-residual",
-               "wikipedia-ne-titles", "wikidata-labels-ne"],
+   "members": [
+    "wikimedia-newiki-train",
+    "wikimedia-newiki-dev",
+    "wikimedia-newiki-test",
+    "wikimedia-newiki-residual",
+    "wikipedia-ne-titles",
+    "wikidata-labels-ne"
+   ],
    "reason": "One Wikipedia dump cut into slices, its article titles, and Wikidata labels, most of which are those titles."
   },
   "wikibooks-ne": {
-   "members": ["wikimedia-newikibooks", "wikibooks-ne-titles"],
+   "members": [
+    "wikimedia-newikibooks",
+    "wikibooks-ne-titles"
+   ],
    "reason": "Text and titles of the same wiki."
   },
   "wiktionary-en": {
-   "members": ["kaikki-enwiktionary-ne", "wikipron-nep", "conceptnet-5.7-ne"],
+   "members": [
+    "kaikki-enwiktionary-ne",
+    "wikipron-nep",
+    "conceptnet-5.7-ne"
+   ],
    "reason": "All three are extracts of English Wiktionary (entries, pronunciations, translation tables)."
   },
   "apertium-ne": {
-   "members": ["apertium-ne", "apertium-ne-hitparade"],
+   "members": [
+    "apertium-ne",
+    "apertium-ne-hitparade"
+   ],
    "reason": "Dictionary and the corpus word list of one project; the list was the project's own working material."
   },
   "google-nepali-speech": {
-   "members": ["openslr43-transcripts", "openslr54-transcripts", "google-lexicon-ne"],
+   "members": [
+    "openslr43-transcripts",
+    "openslr54-transcripts",
+    "google-lexicon-ne"
+   ],
    "reason": "Prompts and pronunciation lexicon of one publisher's speech project; the lexicon covers the prompts."
   },
   "stopword-lists": {
-   "members": ["stopwords-mit", "stopwords-unlicensed"],
+   "members": [
+    "stopwords-mit",
+    "stopwords-unlicensed"
+   ],
    "reason": "Stop-word lists on the web copy one another."
   },
   "nepal-local-levels": {
-   "members": ["local-states-nepal", "nepali-canonical-places"],
+   "members": [
+    "local-states-nepal",
+    "nepali-canonical-places"
+   ],
    "reason": "Both list the official names of provinces, districts and local levels."
   },
   "translatewiki": {
-   "members": ["l10n-mediawiki", "l10n-wikipedia-android"],
+   "members": [
+    "l10n-mediawiki",
+    "l10n-wikipedia-android"
+   ],
    "reason": "Both are translated on translatewiki.net by the same community."
   },
   "panlex": {
-   "members": ["panlex-npi", "panlex-dty"],
+   "members": [
+    "panlex-npi",
+    "panlex-dty"
+   ],
    "reason": "One compilation."
   }
  },
@@ -79,5 +121,31 @@
  "_bulk_distribution": "cleared: the source's own list may be redistributed under its licence (classes production and pack). unresolved: terms not verified for redistribution of the source's bulk list (class internal). restricted: terms forbid it (non-commercial, research only) or SOURCE.json says so. Overrides go here.",
  "bulk_distribution": {},
  "_held_out": "Sources made from a test split. They are never read.",
- "held_out": ["wikimedia-newiki-test"]
+ "held_out": [
+  "wikimedia-newiki-test"
+ ],
+ "uncurated_groups": {
+  "_note": "Origin groups whose text nobody edited or checked word by word. A word seen only in such groups needs further evidence before it is called validated; it is never called invalid for it. Every other group counts as curated: published or edited text, lists and terminology written by people, name lists.",
+  "web-crawl": "unedited web crawl",
+  "nepali-social-compilation": "social media posts",
+  "nepsee-tweets": "social media posts",
+  "reddit-nepal": "social media posts",
+  "singh2020-youtube": "social media comments",
+  "opensubtitles": "volunteer subtitles of mixed quality",
+  "qed": "volunteer subtitles of mixed quality",
+  "speech-interview-devrahul": "speech transcripts whose making was not verified",
+  "speech-nepglish": "speech transcripts whose making was not verified",
+  "speech-parliament-v2": "speech transcripts whose making was not verified",
+  "speech-podcast-bijay13": "speech transcripts whose making was not verified",
+  "speech-podcast-samafiroz": "speech transcripts whose making was not verified",
+  "textbooks-cdc": "optical character recognition of scanned books",
+  "nepal-legal-documents": "text converted from PDF files, partly by optical character recognition",
+  "apertium-ne": "bound stems and a list mined from web text",
+  "gh-lemmatizer-roots": "bound stems",
+  "gh-sushil-translit": "a list cut from text by a program",
+  "nepali-spell-corpus-vocab": "a list cut from text by a program",
+  "snowball-nepali": "a list cut from text by a program",
+  "tesseract-langdata-nep": "a list cut from web text by a program",
+  "wikipedia-dty": "Doteli text, not Nepali"
+ }
 }

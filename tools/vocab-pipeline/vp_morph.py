@@ -63,6 +63,9 @@ def rule_base(rule: str) -> str:
 
 def analyse_file(words_path: Path, out_path: Path, jar: Path, java: Path, roots: Path, heap: str = "700m") -> None:
     """Runs the CLI over one file of words under the machine's single heavy slot."""
+    for needed in (java, jar):
+        if not Path(needed).is_file():  # checked before queueing for the slot, which may be held for minutes
+            raise FileNotFoundError(f"MorphologyAnalyseCli cannot run: {needed} is missing")
     cmd = [str(java), "-Xmx" + heap, "-cp", f"{jar}:{STDLIB}", CLI, "--roots", str(roots)]
     if shutil.which("akshar-heavy"):
         cmd = ["akshar-heavy"] + cmd

@@ -135,7 +135,13 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     add("Validity band and spelling level are separate columns. Words by band:")
     add("")
     L.extend(table(["validity band", "words"], sorted((get(prop, "words_by_validity_band") or {}).items()), right=(1,)))
+    add("The band is decided by named evidence, the first route that applies (`vp_properties.evidence_band`); a rule "
+        "can only take a word out. Occurrence counts are not evidence on any route. Words by what decided the band:")
+    add("")
     L.extend(table(["what decided the band", "words"], sorted((get(prop, "words_by_validity_basis") or {}).items()), right=(1,)))
+    add(f"Cut-offs of the routes: {n(get(prop, 'evidence_cutoffs'))}. Curated origin groups: "
+        f"{n(get(prop, 'curated_origin_groups'))} (the others are listed with reasons in `sources_policy.json`).")
+    add("")
     add("Words by spelling level:")
     add("")
     L.extend(table(["spelling level", "words"], sorted((get(prop, "words_by_spelling_level") or {}).items()), right=(1,)))
@@ -158,10 +164,12 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     L.extend(table(["measure", "count"], [
         ("validated words marked `root`", kinds.get("root")),
         ("validated words marked `observed-form`", kinds.get("observed-form")),
+        ("validated words marked `unanalysed` (the engine has no analysis; not called a root)", kinds.get("unanalysed")),
         ("generated forms (distinct)", get(morph, "generated_distinct_forms")),
         ("generated forms that a source attests", get(morph, "generated_forms_attested_by_a_source")),
         ("generated forms that no source attests (`generated-form`, only in `generated-forms.tsv.gz`)", get(morph, "generated_forms_not_attested")),
     ], right=(1,)))
+    L.extend(table(["kind / band", "validated words"], sorted((get(prop, "validated_words_by_kind_and_band") or {}).items()), right=(1,)))
     add("All words by the engine's answer (roots = the pinned 50,000-row open list):")
     add("")
     L.extend(table(["status", "words"], sorted((get(morph, "by_status") or {}).items()), right=(1,)))
@@ -174,7 +182,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     a, b, c = get(storage, "a_full_forms"), get(storage, "b_roots_and_run_time_recognition"), get(storage, "c_roots_and_frequent_forms")
     srows: List[Sequence[object]] = [("(a) all forms stored", get(a, "entries"), get(a, "bytes_of_words"), "0")]
     if isinstance(b, dict):
-        srows.append(("(b) roots, and forms the engine does not recognise", b.get("entries"), b.get("bytes_of_words"),
+        srows.append(("(b) roots and unanalysed entries, and forms the engine does not recognise", b.get("entries"), b.get("bytes_of_words"),
                       n(b.get("forms_the_engine_recognises_from_a_stored_root"))))
     else:
         srows.append(("(b) roots plus run-time recognition", NM, NM, NM))
@@ -254,6 +262,16 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     feats = model.get("features") or []
     weights = model.get("weights") or []
     what = model.get("what_each_feature_measures") or {}
+    add("The fitted score below is a diagnostic only. It does not decide the band: the figures show that it does "
+        "not separate the labelled invalid words from the valid ones. The gates that follow it are the ones in use.")
+    add("")
+    km = get(prop, "known_mistakes_by_what_evidence_alone_would_say") or {}
+    if km:
+        add("A larger negative set: the forms the engine names as known mistakes. A rule keeps every one of them out "
+            "of the vocabulary. The table shows what the evidence routes alone would have said about them, that is, "
+            "how many known mistakes pass as words on attestation evidence when no rule stops them:")
+        add("")
+        L.extend(table(["rule / what evidence alone would say", "words"], sorted(km.items()), right=(1,)))
     add(f"Model: logistic, intercept {n(model.get('intercept'))}, signs fixed before the fit. Thresholds: valid "
         f"{n(get(model, 'thresholds', 'valid'))}, high {n(get(model, 'thresholds', 'high'))} (the lowest scores at which "
         f"the fit part reaches precision {n(get(model, 'parameters', 'precision_wanted_valid'))} and "
@@ -337,7 +355,8 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     L.extend(table(["tier (contract C1)", "words"], sorted((get(prod, "by_tier") or {}).items()), right=(1,)))
     L.extend(table(["set", "words"], [
         ("recognition set (every row of `production-cleared.tsv.gz`)", get(prod, "recognition_set")),
-        ("suggestion set, trusted everywhere (COMMON, INFLECTED, PROPER_NOUN)", get(prod, "suggestion_set_trusted_everywhere")),
+        ("suggestion set, trusted everywhere (COMMON, INFLECTED, PROPER_NOUN; all in the stricter band)", get(prod, "suggestion_set_trusted_everywhere")),
+        ("of these, COMMON only", get(prod, "suggestion_set_common_only")),
         ("offered with a penalty, never predicted (RARE)", get(prod, "suggestion_set_penalized_never_predicted")),
         ("recognized only, never offered (UNVERIFIED, BOUND_MARKER)", get(prod, "recognized_only_never_offered")),
         ("rows with the EXTENDED bit", get(prod, "rows_with_the_extended_bit")),

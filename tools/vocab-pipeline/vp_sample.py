@@ -25,8 +25,10 @@ import vp_properties as vp
 
 C = vp.COL
 PER_STRATUM = 50
-FREQUENCY_CLASSES = ((1, "count 1"), (9, "count 2 to 9"), (99, "count 10 to 99"), (10 ** 12, "count 100 and more"))
-BANDS = ("high-confidence", "valid", "suspected-spelling", "unverified", "other-language", "not-vocabulary")
+FREQUENCY_CLASSES = ((9, "count 1 to 9"), (10 ** 12, "count 10 and more"))
+# Bands that are sampled. Words a rule excludes (known mistakes, other-language marks) are not:
+# a reviewer's time goes to the bands a dictionary would be built from and to the two doubtful ones.
+BANDS = ("high-confidence", "valid", "suspected-spelling", "unverified")
 SAMPLE_COLUMNS = ("stratum", "word", "count_all", "n_groups", "validity", "validity_band", "spelling", "candidate",
                   "morph_status", "stem", "category")
 
@@ -64,8 +66,11 @@ def draw(run: vc.Run, per_stratum: int) -> Dict[str, object]:
     heaps: Dict[str, List[Tuple[int, str, Tuple[str, ...]]]] = {}
     sizes: Dict[str, int] = {}
     for row in vc.rows(run.out / "research.tsv.gz", skip_header=True):
-        stratum = band_of(row) + " | " + frequency_class(int(row[C["count_all"]]))
+        band = band_of(row)
+        stratum = band + " | " + frequency_class(int(row[C["count_all"]]))
         sizes[stratum] = sizes.get(stratum, 0) + 1
+        if band not in BANDS:
+            continue
         if row[C["label"]] != "-":
             continue
         key = -vc.stable_hash(row[0], "sample:" + run.id)

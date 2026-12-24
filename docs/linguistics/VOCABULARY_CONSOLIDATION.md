@@ -18,7 +18,8 @@ model's, the files say so.
 ## 1. Principles
 
 - A frequent token is not thereby a word, and a rare token or one seen in a single source is not
-  thereby wrong. No count of occurrences enters the validity score.
+  thereby wrong. Frequency alone never validates a word, and a word without positive evidence is
+  kept as `unverified`, never deleted and never called invalid.
 - Hindi, Sanskrit, Maithili and Doteli written in Devanagari are not malformed, and a word that
   Nepali shares with them is not foreign. A word is marked as another language only on positive
   evidence.
@@ -75,25 +76,49 @@ a URL or markup.
 
 None of the five is computed from another.
 
-**1. Linguistic validity** (`validity`, `validity_band`, `validity_basis`). A logistic
-combination of evidence: independent origin groups, lists compiled by people, the project's
-open list, the engine reading the word as a standard form of a listed root, a form of a stem
-that is itself attested, translators' strings, name lists, the number of documents, and context
-in running text (how many Nepali sentences, what share of its sentences are Nepali, how often a
-Nepali function word stands next to it, how many distinct neighbours it has). A broken rule of
-the grammar skill is the one piece of negative evidence. The sign of each weight is fixed before
-fitting: evidence can only raise the score and a broken rule can only lower it. No source has a
-weight of its own.
+**1. Linguistic validity** (`validity_band`, `validity_basis`, and the diagnostic `validity`).
+A word is validated only on positive evidence, and the route that validated it is written in
+`validity_basis`. The routes are tried in this order:
 
-The weights are fitted on labelled words. Each labelled word falls into the fit part or the
-held-out part by a hash of the word; the model and the thresholds see the fit part only, and
-precision and recall are reported on the held-out part with Wilson intervals. The two
-thresholds are the lowest scores at which the fit part reaches a stated precision. Bands:
-`high`, `valid`, `unverified`.
+| Basis | Evidence | Band |
+|---|---|---|
+| `evidence:known-root` | the word is in the pinned open list, or the engine knows it as a root | `high` |
+| `evidence:regular-form` | the engine reads it as a regular form of a known root | `high` when the reading is standard, else `valid` |
+| `evidence:lexical-list` | a word list, terminology list or dictionary compiled by people | `high` with two curated origins, else `valid` |
+| `evidence:name-list` | a list of names compiled by people | the same |
+| `evidence:curated-origins` | two or more curated origin groups | `high` when the spelling is not in doubt, else `valid` |
+| `evidence:curated-and-another` | one curated origin group and any other independent group | `valid` |
+| `evidence:curated-documents` | one curated origin group alone, in at least 3 documents | `valid` |
+| `evidence:broad-web-in-context` | no curated origin: at least 20 documents, at least 3 Nepali sentences in the context sample and at least 0.9 of its sentences Nepali | `valid` |
+| `evidence:form-of-validated-stem` | the engine splits it into a stem that is itself validated, and the spelling is not in doubt | `valid` |
+| `no-positive-evidence-yet` | none of the above | `unverified` |
+
+Every route below the first four also requires that the word is not a suspected one-slip
+neighbour of a far more frequent word, not a known mistake and not a joined pair. The web route
+also requires that two spellings of the word are not left undecided. An origin group counts as
+curated unless `sources_policy.json` lists it under `uncurated_groups` (web crawls, social
+media, subtitles, automatic speech transcripts, scanned text, lists derived by a program); the
+reason is written next to each. The cut-offs are constants in `vp_properties.py` and are
+reported with every run. They were set before the run and not tuned on labelled words.
+
+`unverified` means "no positive evidence yet". It is not a judgement that the word is wrong:
+most single-occurrence web tokens are there, and they stay in `unverified.tsv.gz`.
 
 A rule can take a word out of the vocabulary but never put one in: a form the engine names as a
-known mistake (`@MISSPELT`, `@JOINED`) has the band `not-vocabulary` whatever its score, and a
-word with positive evidence of another language has the band `other-language`.
+known mistake (`@MISSPELT`, `@JOINED`) has the band `not-vocabulary` whatever its evidence, a
+word with positive evidence of another language only has the band `other-language`, and a word
+seen only in sources that contain fragments has no band above `unverified`.
+
+The column `validity` is a score from a sign-constrained logistic fit on labelled words (stage
+`fit`). The first run used a threshold on that score as the gate; it did not separate valid from
+invalid words (the labelled words hold too few invalid ones), so the score is kept as a
+diagnostic column only and no band depends on it.
+
+How good the bands are is measured, never assumed, on three sets that no cut-off was fitted on:
+the forms the engine names as known mistakes (what would the evidence alone have said about
+them), the labelled words of earlier review rounds, and a fresh stratified sample of at most
+400 words judged once by a language model (`judge` is `ai:<reader>`; such a label is never
+stored or reported as verified).
 
 **2. Spelling confidence** (`spelling`, `spelling_evidence`, `spelling_target`).
 
@@ -144,13 +169,16 @@ stands above a rule.
 
 ## 5. Roots and forms
 
-Every validated word is marked `root` or `observed-form`; a form the engine generates that no
-source attests is a `generated-form` and stays in `generated-forms.tsv.gz`. A form of a stem
-outside the open list is an `observed-form` only when the stem is itself validated; otherwise
-the engine's split is only a guess and the word is kept as a root.
+Every word has one kind. `root`: the engine knows it as a root, or it is the attested stem of
+at least two attested regular forms. `observed-form`: the engine reads it as a regular form of a
+known root, or of a stem that is itself validated. `unanalysed`: everything else. A word is
+never called a root because the engine could not analyse it; `unanalysed` words that are
+validated on other evidence are stored as entries of their own (`entry:unanalysed`). A form the
+engine generates that no source attests is a `generated-form` and stays in
+`generated-forms.tsv.gz`.
 
 Whether a form needs its own dictionary entry is measured. The engine is run once more with the
-production roots as its only known words, and a form is marked `form:recognised-at-run-time`
+production entries that are not forms as its only known words, and a form is marked `form:recognised-at-run-time`
 only when that run reads it as a standard form of a stored root. Frequent forms keep an entry
 so that ranking has their own weight (`form:stored-frequent`); forms the engine does not
 recognise are stored (`form:stored-not-recognised`). The report gives the entry counts of
@@ -161,7 +189,7 @@ accuracy of the three choices are not measured by this pipeline.
 
 - **Tier and flags** (contract C1): `production-cleared.tsv.gz` gives `tier` and the `flags`
   byte. The base decision is `tools/dict-pipeline/tiers.assign_tier`; two statements are added:
-  a word below the stricter validity threshold is never COMMON, and a word whose spelling is
+  a word whose evidence band is not `high` is never COMMON, INFLECTED or PROPER_NOUN (it is RARE), and a word whose spelling is
   `undecided` is UNVERIFIED. FRAGMENT, MISSPELLING and REGIONAL are not assigned here: known
   mistakes are not in the production list at all, and no source marks regional words.
 - **Weight** (contract C2): `w_cleared` uses production and pack sources only and is the weight
@@ -171,7 +199,11 @@ accuracy of the three choices are not measured by this pipeline.
 - **Aliases** (contract C3): as above. A consumer must not add an alias for a `suspect` word.
 - **Recognition and suggestion** are different sets: every row of the production list may be
   recognized; only COMMON, INFLECTED and PROPER_NOUN are offered freely, RARE with a penalty,
-  UNVERIFIED and BOUND_MARKER never.
+  UNVERIFIED and BOUND_MARKER never. The report gives the size of both sets, and of the smaller
+  set of COMMON words alone.
+- **Production-eligible** means: validated band, spelling not suspect or worse, not marked as
+  another language only, not attested solely in restricted sources, and a storage mark (`root`,
+  `entry:unanalysed`, `form:stored-*` or `form:recognised-at-run-time`).
 - **A correct word** for autocorrection is a row of `production-cleared.tsv.gz`. A word of
   `validated.tsv.gz` whose spelling is `suspect` must not be loaded as a correct word.
 - **Labels**: a `label_judge` of `ai-agreement` or `ai:<reader>` is a language model's

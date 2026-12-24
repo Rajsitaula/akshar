@@ -251,25 +251,54 @@ class Properties(unittest.TestCase):
         large = vp.features(rec("क", a=attest_row("क", count=3000000)))
         self.assertEqual(small, large)
 
+    CURATED = frozenset({0, 1})
+
+    def band(self, r: vp.Rec) -> Tuple[str, str]:
+        return vp.validity(r, MODEL, vp.spelling(r)[0], self.CURATED)[1:3]
+
     def test_one_source_does_not_make_a_word_invalid(self) -> None:
         one = rec("घर", a=attest_row("घर", 1, 1, 1, 1, lexical=1), m=morph_row("घर", "घर", "LISTED", "root-known", True))
-        p, band, basis = vp.validity(one, MODEL)
-        self.assertIn(band, vp.VALIDATED_BANDS)
-        self.assertEqual(basis, "score")
+        self.assertEqual(self.band(one), (vp.BAND_HIGH, "evidence:known-root"))
+        hapax = rec("कखग", a=attest_row("कखग", 1, 1, 1, 1))
+        self.assertEqual(self.band(hapax)[0], vp.BAND_UNVERIFIED, "kept as unverified, never called invalid")
+
+    def test_frequency_alone_never_validates(self) -> None:
+        web = attest_row("कखग", 1, 1, 5000000, 1)
+        web[4] = "7"                               # one uncurated origin group
+        self.assertEqual(self.band(rec("कखग", a=web))[0], vp.BAND_UNVERIFIED)
+        web[7] = "900"                             # many documents, still no sentence context
+        self.assertEqual(self.band(rec("कखग", a=web))[0], vp.BAND_UNVERIFIED)
+        ctx = ["कखग", "400", "90", "80", "30", "200", "390", "2", "0", "0", "8"]
+        self.assertEqual(self.band(rec("कखग", a=web, ctx=ctx)), (vp.BAND_VALID, "evidence:broad-web-in-context"))
+        twin = ["कखग", "कखगघ", "900000", "5000000", "one-edit"]
+        self.assertEqual(self.band(rec("कखग", a=web, ctx=ctx, nb=twin))[0], vp.BAND_UNVERIFIED)
+
+    def test_curated_evidence(self) -> None:
+        two = attest_row("कखग", 2, 2, 2, 2)
+        self.assertEqual(self.band(rec("कखग", a=two)), (vp.BAND_HIGH, "evidence:curated-origins"))
+        one = attest_row("कखग", 1, 1, 1, 1)
+        self.assertEqual(self.band(rec("कखग", a=one))[0], vp.BAND_UNVERIFIED)
+        one[7] = "3"
+        self.assertEqual(self.band(rec("कखग", a=one)), (vp.BAND_VALID, "evidence:curated-documents"))
+        mixed = attest_row("कखग", 2, 2, 2, 1)
+        mixed[4] = "0,7"
+        self.assertEqual(self.band(rec("कखग", a=mixed)), (vp.BAND_VALID, "evidence:curated-and-another"))
+        name = attest_row("कखग", 1, 1, 1, 1, names=1)
+        self.assertEqual(self.band(rec("कखग", a=name)), (vp.BAND_VALID, "evidence:name-list"))
 
     def test_a_known_mistake_is_not_vocabulary_whatever_its_count(self) -> None:
         r = rec("गर्यो", a=attest_row("गर्यो", 9, 6, 900000, 90000, lexical=3),
                 m=morph_row("गर्यो", "गर्नु", "VERB.PAST:यो@MISSPELT", "unanalysed", True))
-        self.assertEqual(vp.validity(r, MODEL)[1:], (vp.BAND_NOT_VOCABULARY, "rule:paradigm-spelling"))
+        self.assertEqual(self.band(r), (vp.BAND_NOT_VOCABULARY, "rule:paradigm-spelling"))
         self.assertEqual(vp.spelling(r)[0], vp.S_MISSPELLING)
         j = rec("गर्दैछ", m=morph_row("गर्दैछ", "गर्नु", "VERB.CONT@JOINED", "unanalysed"))
-        self.assertEqual(vp.validity(j, MODEL)[1:], (vp.BAND_NOT_VOCABULARY, "rule:written-apart"))
+        self.assertEqual(self.band(j), (vp.BAND_NOT_VOCABULARY, "rule:written-apart"))
         self.assertEqual(vp.spelling(j)[0], vp.S_JOINED)
 
     def test_other_language_needs_a_mark(self) -> None:
         cat = ["है", "other-language", "other-language", "-", "hi", "form:hindi_function_word"]
-        self.assertEqual(vp.validity(rec("है", cat=cat), MODEL)[1], vp.BAND_OTHER_LANGUAGE)
-        self.assertNotEqual(vp.validity(rec("है"), MODEL)[1], vp.BAND_OTHER_LANGUAGE)
+        self.assertEqual(self.band(rec("है", cat=cat))[0], vp.BAND_OTHER_LANGUAGE)
+        self.assertNotEqual(self.band(rec("है"))[0], vp.BAND_OTHER_LANGUAGE)
 
     def test_spelling_levels(self) -> None:
         supported = rec("राष्ट्रिय", m=morph_row("राष्ट्रिय", "राष्ट्रिय", "LISTED", "root-known", True))
@@ -299,8 +328,13 @@ class Properties(unittest.TestCase):
     def test_kind(self) -> None:
         self.assertEqual(vp.kind_of(morph_row("घरमा", "घर", "NOUN.LOC:मा", "form-of-known-root"), ""), vp.K_FORM)
         self.assertEqual(vp.kind_of(morph_row("टिकटकमा", "टिकटक", "NOUN.LOC:मा", "form-of-unknown-root"), "valid"), vp.K_FORM)
-        self.assertEqual(vp.kind_of(morph_row("टिकटकमा", "टिकटक", "NOUN.LOC:मा", "form-of-unknown-root"), ""), vp.K_ROOT)
         self.assertEqual(vp.kind_of(morph_row("घर", "घर", "LISTED", "root-known", True), ""), vp.K_ROOT)
+        # a word the engine could not analyse is not thereby a root
+        self.assertEqual(vp.kind_of(morph_row("टिकटक"), ""), vp.K_UNANALYSED)
+        self.assertEqual(vp.kind_of(morph_row("टिकटकमा", "टिकटक", "NOUN.LOC:मा", "form-of-unknown-root"), ""), vp.K_UNANALYSED)
+        stem = morph_row("टिकटक")
+        stem[8] = "3"                               # the stem of three attested regular forms
+        self.assertEqual(vp.kind_of(stem, ""), vp.K_ROOT)
 
     def test_tiers_follow_contract_c1(self) -> None:
         import tiers
@@ -316,6 +350,8 @@ class Properties(unittest.TestCase):
         self.assertTrue(flags & tiers.FLAG_SECONDARY_VARIANT)
         tier, _, _ = vp.tier_for("घरमा", vp.BAND_HIGH, vp.S_SUPPORTED, vp.K_FORM, "घर", None, False, 0, 500, 3)
         self.assertEqual(tier, tiers.TIER_INFLECTED)
+        tier, _, _ = vp.tier_for("घरमा", vp.BAND_VALID, vp.S_SUPPORTED, vp.K_FORM, "घर", None, False, 0, 500, 3)
+        self.assertEqual(tier, tiers.TIER_RARE, "below the stricter band a word is recognized, not suggested")
 
 
 class Calibration(unittest.TestCase):
@@ -385,9 +421,9 @@ class Outputs(unittest.TestCase):
         self.assertFalse(vp_neighbours.neighbours("काम", "नाम", "ाम"))
 
     def test_sample_strata(self) -> None:
-        self.assertEqual(vp_sample.frequency_class(1), "count 1")
-        self.assertEqual(vp_sample.frequency_class(9), "count 2 to 9")
-        self.assertEqual(vp_sample.frequency_class(100), "count 100 and more")
+        self.assertEqual(vp_sample.frequency_class(1), "count 1 to 9")
+        self.assertEqual(vp_sample.frequency_class(9), "count 1 to 9")
+        self.assertEqual(vp_sample.frequency_class(10), "count 10 and more")
 
 
 def write_source(root: Path, sid: str, meta: Dict[str, object], types: Sequence[Tuple[str, int, int]]) -> None:
