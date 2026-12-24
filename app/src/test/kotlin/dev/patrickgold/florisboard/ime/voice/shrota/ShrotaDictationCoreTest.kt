@@ -18,6 +18,8 @@
 package dev.patrickgold.florisboard.ime.voice.shrota
 
 import dev.patrickgold.florisboard.ime.voice.VoiceState
+import org.akshar.linguistics.lm.NepaliLanguageModel
+import org.akshar.linguistics.lm.NepaliWordPrediction
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -129,6 +131,8 @@ class ShrotaDictationCoreTest {
 
         @Volatile var supported = true
 
+        @Volatile var languageModel: NepaliLanguageModel? = null
+
         override val isSupported: Boolean get() = supported
 
         override fun loadEngine(): ShrotaEngine {
@@ -138,7 +142,7 @@ class ShrotaDictationCoreTest {
             val model = FakeModel()
             models.add(model)
             val tokenizer = ShrotaTokenizer(listOf("<blank>", "<unk>", "\u2581", "\u2581शब्द"))
-            return ShrotaEngine(model, CMVN, tokenizer, ShrotaBoundaryRules.NONE, null)
+            return ShrotaEngine(model, CMVN, tokenizer, ShrotaBoundaryRules.NONE, null, { languageModel })
         }
 
         override fun openMicrophone(): ShrotaAudioSource {
@@ -408,7 +412,7 @@ class ShrotaDictationCoreTest {
         assertEquals(0, host.loads.get())
     }
 
-    private fun dictateOnce(): Recorder {
+    private fun dictateOnce(core: ShrotaDictationCore = this.core): Recorder {
         host.audio = speech(1.2) + silence(1.0)
         host.audioEndsByItself = true
         val recorder = Recorder()
@@ -445,6 +449,47 @@ class ShrotaDictationCoreTest {
         assertFalse(engines.isLoaded)
         assertEquals(listOf("शब्द"), dictateOnce().segments.map { it.text })
         assertEquals(2, host.loads.get())
+    }
+
+    /** Knows no word and counts how often it is asked. */
+    private class CountingLanguageModel : NepaliLanguageModel {
+        val lookups = AtomicInteger(0)
+        override val order = 2
+        override val vocabularySize = 1
+        override val startState = 0L
+        override fun wordId(word: CharSequence) = NepaliLanguageModel.UNKNOWN
+        override fun wordOf(id: Int): String? = null
+        override fun nextState(state: Long, wordId: Int) = 0L
+        override fun logProbEnd(state: Long) = -1f
+        override fun predict(state: Long, limit: Int) = emptyList<NepaliWordPrediction>()
+
+        override fun logProb(state: Long, wordId: Int): Float {
+            lookups.incrementAndGet()
+            return -3f
+        }
+    }
+
+    @Test
+    fun `a language model is used from the dictation that finds it loaded and not before`() {
+        val fused = ShrotaDecoderConfig(lmWeight = 0.5f, wordInsertion = 1f)
+        val subject = ShrotaDictationCore(host, engines, languageModelDecoderConfig = fused)
+        try {
+            // No model yet: the dictation runs exactly as before, on the engine that stays cached.
+            assertEquals(listOf("शब्द"), dictateOnce(subject).segments.map { it.text })
+            val model = CountingLanguageModel()
+            host.languageModel = model
+            assertEquals(listOf("शब्द"), dictateOnce(subject).segments.map { it.text })
+            assertTrue(model.lookups.get() > 0, "the decoder never asked the language model")
+            assertEquals(1, host.loads.get(), "the engine was reloaded to pick the model up")
+
+            // The model goes away again (memory pressure): the next dictation does not touch it.
+            host.languageModel = null
+            val before = model.lookups.get()
+            assertEquals(listOf("शब्द"), dictateOnce(subject).segments.map { it.text })
+            assertEquals(before, model.lookups.get())
+        } finally {
+            subject.cancel()
+        }
     }
 
     @Test

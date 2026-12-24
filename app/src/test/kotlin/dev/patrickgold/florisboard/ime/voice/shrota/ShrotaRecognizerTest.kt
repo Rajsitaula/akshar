@@ -263,6 +263,82 @@ class ShrotaRecognizerTest {
         // is allowed every three seconds at most, where a fast model would have produced twelve.
         assertTrue(slowModel.decodes in 2..4, "got ${slowModel.decodes} previews")
     }
+
+    @Test
+    fun `the decoder is told what kind of text is asked for and what was said before`() {
+        val requests = ArrayList<ShrotaDecodeRequest>()
+        val listening = ShrotaRecognizer(
+            model = FakeModel(),
+            features = ShrotaFeatures(FloatArray(80), FloatArray(80) { 1f }),
+            tokenizer = tokenizer,
+            boundaryRules = ShrotaBoundaryRules.NONE,
+            decoder = { request ->
+                requests.add(request)
+                if (request.isFinal) "शब्द ${requests.count { it.isFinal }}" else "शब्द"
+            },
+        )
+        fun feedTo(chunks: Int, source: () -> ShortArray): List<ShrotaResult> = (0 until chunks).mapNotNull {
+            val chunk = source()
+            listening.accept(chunk, chunk.size)
+            listening.step().takeIf { it != ShrotaResult.None }
+        }
+        val first = feedTo(20) { speech() } + feedTo(10) { silence() }
+        assertTrue(first.any { it is ShrotaResult.Partial })
+        assertEquals("शब्द 1", (first.last() as ShrotaResult.Final).text)
+        assertTrue(requests.dropLast(1).all { !it.isFinal && !it.endsWithPause && it.previousText.isEmpty() })
+        requests.last().let {
+            assertTrue(it.isFinal && it.endsWithPause && !it.continuation)
+            assertEquals("", it.previousText)
+            assertEquals(0, it.silenceBeforeMs)
+            assertEquals(it.logProbs.frames, it.frames)
+        }
+        // A second utterance after a long pause: the decoder gets the pause and the text before it.
+        val seen = requests.size
+        feedTo(20) { silence() }
+        val second = feedTo(20) { speech() } + feedTo(10) { silence() }
+        val final = second.last() as ShrotaResult.Final
+        assertEquals("शब्द 2", final.text)
+        for (request in requests.drop(seen)) {
+            assertEquals("शब्द 1", request.previousText)
+            assertEquals(final.silenceBeforeMs, request.silenceBeforeMs)
+            assertTrue(!request.continuation)
+        }
+        assertTrue(final.silenceBeforeMs >= 2000)
+        // Stop starts a new dictation: nothing is carried over.
+        listening.finish()
+        feedTo(15) { speech() }
+        assertEquals("", requests.last().previousText)
+    }
+
+    @Test
+    fun `a segment cut out of continuous speech is marked as going on`() {
+        val requests = ArrayList<ShrotaDecodeRequest>()
+        val listening = ShrotaRecognizer(
+            model = FakeModel(),
+            features = ShrotaFeatures(FloatArray(80), FloatArray(80) { 1f }),
+            tokenizer = tokenizer,
+            boundaryRules = ShrotaBoundaryRules.NONE,
+            config = ShrotaRecognizerConfig(maxSegmentSamples = 4 * RATE),
+            decoder = { request ->
+                requests.add(request)
+                "शब्द"
+            },
+        )
+        var cuts = 0
+        repeat(90) {
+            val chunk = speech()
+            listening.accept(chunk, chunk.size)
+            val result = listening.step(allowPartial = false)
+            if (result is ShrotaResult.Final) cuts++
+        }
+        assertTrue(cuts >= 1)
+        // The cut segment itself did not end with a pause; what follows continues it with its text as context.
+        assertTrue(requests.first().isFinal && !requests.first().endsWithPause && !requests.first().continuation)
+        assertTrue(requests.drop(1).all { it.continuation && it.previousText == "शब्द" && it.silenceBeforeMs == 0 })
+        val last = listening.finish()
+        assertTrue(last.forcedSplit)
+        assertTrue(requests.last().endsWithPause && requests.last().continuation)
+    }
 }
 
 /**

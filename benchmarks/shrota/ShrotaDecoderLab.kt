@@ -1,0 +1,988 @@
+/*
+ * Copyright (C) 2026 The Akshar Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * Decoder lab: decoder experiments on stored acoustic output.
+ *
+ * `capture` runs the shipped live recognizer once and stores every final decode request it makes
+ * (ShrotaBenchAsrStore.kt). Every other command replays the shipped decoder, in any configuration,
+ * on that store, so an experiment over a whole split takes seconds. Only `capture` may touch a
+ * held-out split; everything that decodes or scores refuses it.
+ *
+ * Numbers from this tool are desktop or single-board-computer numbers. They are never Android
+ * numbers. Usage: see benchmarks/shrota/README.md
+ */
+
+package shrotabench
+
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaBoundaryRules
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaCoreLexicon
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaDecodeRequest
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaDecoderConfig
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaFeatures
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaHypothesis
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaLexicon
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaLexiconDecoder
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaModelPack
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaOrtModel
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaPartialWord
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaPrefixBound
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaRecognizer
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaRecognizerConfig
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaResult
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaSegment
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaSegmentDecoder
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaTokenizer
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import org.akshar.linguistics.AksharDictionaryLoader
+import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.lm.NepaliLanguageModel
+import java.io.File
+import kotlin.math.min
+
+private const val LAB_USAGE = """usage: ShrotaDecoderLab <command> --pack <dir> --rules <json> --lexicon <akd> [options]
+
+  capture --dataset <spec> --store <dir> [--threads N] [--max-seg-s S] [--limit N]
+          Runs the shipped live recognizer (no previews) and stores what it hands to the decoder.
+          The only command allowed on a held-out split; it prints counts, never text or scores.
+  verify  --store <dir>
+          Replays the shipped decoder on the store and compares with the stored live text.
+  oracle  --store <dir> --dataset <spec> [--beams 8,16,32,64] [--config <spec>]
+          Oracle error rate of the N best hypotheses, and how many reference words they contain.
+  eval    --store <dir> --dataset <spec> --config <name>:<spec> [--config ...] [--lm <model>]
+          [--half A|B] [--examples N] [--hyp-dir <dir>]
+          Scores every configuration; the first one is the baseline for harmful and helpful changes.
+  grid    --store <dir> --dataset <spec> --base <spec> --vary <key>=<v1>:<v2>... [--vary ...] [--lm <model>]
+          Word error rate of every combination on half A, half B and the whole split.
+  time    --store <dir> --config <name>:<spec> [--config ...] [--lm <model>] [--passes N]
+          Decode time per second of audio and per segment.
+  names   --store <dir> --dataset <spec> --base <spec> [--lm <model>] [--boosts 0.1:0.2:0.4]
+          User word boost: reference words unknown to lexicon and model are put on a user list.
+  live    --dataset <spec> --config <name>:<spec> [--lm <model>] [--threads N] [--stride K]
+          The whole live pipeline with the acoustic model, previews on: real-time factor and latency.
+  batch   --script <file> [options shared by every line]
+          One command per line of the file (`# comment` lines are skipped), all in one process, so the
+          store, the lexicon and the language model are loaded once.
+
+  --open-lexicon <tsv>        a word list in the dictionary TSV format; `lex=open` decodes with it alone
+  --class-lexicon 1|open      eval: which lexicon sorts reference words into known and unknown
+  --lm standin:<counts dir>   the benchmark stand-in n-gram model (ShrotaBenchStandInLm.kt)
+  --lm akshar:<file.aklm>     the keyboard's model file, when its reader is on the class path
+  A decoder <spec> is a comma separated list of key=value, all optional:
+    beam tokens floor bonus penalty common merge(0|1) alpha beta partial(word|none|ahead) lmfloor
+    ralpha rbeta eos infl user ctx pbeam plm(0|1)       decoder settings (ShrotaDecoderConfig)
+    lex(0|1|open) lm(0|1) order(1|2|3) bound(0|1) greedy(0|1) carry(0|1)   what the decoder is given"""
+
+private class LabOptions(args: List<String>, defaults: LabOptions? = null) {
+    private val values = HashMap<String, ArrayList<String>>()
+
+    init {
+        defaults?.values?.forEach { (key, list) -> values[key] = ArrayList(list) }
+        val given = HashSet<String>()
+        var i = 0
+        while (i < args.size) {
+            val key = args[i]
+            require(key.startsWith("--")) { "unexpected argument '$key'" }
+            // An option given on this line replaces the shared one; repeating it on the line adds to it.
+            if (given.add(key)) values[key] = ArrayList()
+            if (i + 1 < args.size && !args[i + 1].startsWith("--")) {
+                values.getValue(key).add(args[i + 1])
+                i += 2
+            } else {
+                i++
+            }
+        }
+    }
+
+    fun has(key: String) = key in values
+    fun text(key: String): String? = values[key]?.lastOrNull()
+    fun all(key: String): List<String> = values[key] ?: emptyList()
+    fun int(key: String, default: Int): Int = text(key)?.toInt() ?: default
+    fun need(key: String): String = text(key) ?: error("missing $key\n$LAB_USAGE")
+}
+
+/** One decoder configuration of an experiment: `name:key=value,key=value`. */
+private class LabConfig(val name: String, val spec: String) {
+    private val map: Map<String, String> = spec.split(',').filter { it.contains('=') }
+        .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
+
+    private fun float(key: String): Float? = map[key]?.toFloat()
+    private fun flag(key: String, default: Boolean): Boolean = map[key]?.let { it == "1" || it == "true" } ?: default
+
+    val greedy = flag("greedy", false)
+    /** `1` the lexicon of `--lexicon`, `0` none, `open` the word list of `--open-lexicon`. */
+    val lexiconKind: String = (map["lex"] ?: "1").also {
+        require(it in setOf("0", "1", "open")) { "lex=$it (0, 1 or open)" }
+    }
+    val useBound = flag("bound", false)
+
+    /** `carry=0` hides the text of the previous segment from the decoder, to measure what context gives. */
+    val carryContext = flag("carry", true)
+    val order: Int? = map["order"]?.toInt()
+    val decoder: ShrotaDecoderConfig = ShrotaDecoderConfig().let { base ->
+        base.copy(
+            beamWidth = map["beam"]?.toInt() ?: base.beamWidth,
+            maxTokensPerFrame = map["tokens"]?.toInt() ?: base.maxTokensPerFrame,
+            tokenFloor = float("floor") ?: base.tokenFloor,
+            knownWordBonus = float("bonus") ?: base.knownWordBonus,
+            illFormedPenalty = float("penalty") ?: base.illFormedPenalty,
+            commonWordBonus = float("common") ?: base.commonWordBonus,
+            mergeSameText = flag("merge", base.mergeSameText),
+            lmWeight = float("alpha") ?: base.lmWeight,
+            wordInsertion = float("beta") ?: base.wordInsertion,
+            partialWord = when (map["partial"]) {
+                null -> base.partialWord
+                "word" -> ShrotaPartialWord.AS_WORD
+                "none" -> ShrotaPartialWord.NONE
+                "ahead" -> ShrotaPartialWord.LOOK_AHEAD
+                else -> error("partial=${map["partial"]}")
+            },
+            lmFloor = float("lmfloor") ?: base.lmFloor,
+            rescoreLmWeight = float("ralpha"),
+            rescoreWordInsertion = float("rbeta") ?: base.rescoreWordInsertion,
+            endOfSentenceWeight = float("eos") ?: base.endOfSentenceWeight,
+            inflectionLogProb = float("infl"),
+            userWordBonus = float("user") ?: base.userWordBonus,
+            contextMaxSilenceMs = map["ctx"]?.toInt() ?: base.contextMaxSilenceMs,
+            previewBeamWidth = map["pbeam"]?.toInt() ?: base.previewBeamWidth,
+            previewLanguageModel = flag("plm", base.previewLanguageModel),
+        )
+    }
+    val useLm = flag("lm", decoder.lmWeight != 0f || decoder.rescoreLmWeight != null)
+
+    init {
+        val known = setOf(
+            "beam", "tokens", "floor", "bonus", "penalty", "common", "merge", "alpha", "beta", "partial", "lmfloor",
+            "ralpha", "rbeta", "eos", "infl", "user", "ctx", "pbeam", "plm", "lex", "lm", "order", "bound", "greedy",
+            "carry",
+        )
+        for (key in map.keys) require(key in known) { "unknown decoder setting '$key'" }
+    }
+
+    companion object {
+        /** `name:key=value,...`, or only the settings, which then are the name too. */
+        fun parse(text: String): LabConfig =
+            if (text.contains(':')) {
+                LabConfig(text.substringBefore(':'), text.substringAfter(':'))
+            } else {
+                LabConfig(text, text)
+            }
+    }
+}
+
+/** Everything a replay needs that does not depend on the configuration under test. */
+private class Lab(options: LabOptions) {
+    val packDir = File(options.need("--pack"))
+    val tokenizer = ShrotaTokenizer.fromJson(File(packDir, "tokenizer.json").readText())
+    val rulesFile = File(options.need("--rules"))
+    val rules = ShrotaBoundaryRules.fromJson(rulesFile.readText())
+    val lexiconFile = File(options.need("--lexicon"))
+    val coreLexicon: NepaliCoreLexicon = AksharDictionaryLoader.loadNepaliBinaryLexicon(
+        bytes = lexiconFile.readBytes(), base = NepaliCoreLexicon.default(), verifyChecksum = true,
+    )
+    val lexicon: ShrotaLexicon = ShrotaCoreLexicon { coreLexicon }
+
+    /** The lexicon built from a word list in the dictionary TSV format alone, for `lex=open`. */
+    val openLexicon: ShrotaLexicon? = options.text("--open-lexicon")?.let { path ->
+        val open = AksharDictionaryLoader.loadNepaliLexicon(File(path).readText(), base = NepaliCoreLexicon.default())
+        ShrotaCoreLexicon { open }
+    }
+
+    fun lexiconOf(kind: String): ShrotaLexicon? = when (kind) {
+        "0" -> null
+        "open" -> openLexicon ?: error("lex=open needs --open-lexicon <tsv>")
+        else -> lexicon
+    }
+
+    var lmLoadMs = 0.0
+    var lmHeapMb = 0.0
+    var lmName = "none"
+    val languageModel: NepaliLanguageModel? = options.text("--lm")?.let { spec -> loadModel(spec, 3) }
+    private val lowerOrders = HashMap<Int, NepaliLanguageModel>()
+    private val lmSpec = options.text("--lm")
+    private var bound: ShrotaPrefixBound? = null
+
+    private fun usedHeapMb(): Double {
+        repeat(3) { System.gc() }
+        val runtime = Runtime.getRuntime()
+        return (runtime.totalMemory() - runtime.freeMemory()) / 1048576.0
+    }
+
+    private fun loadModel(spec: String, order: Int): NepaliLanguageModel {
+        val kind = spec.substringBefore(':')
+        val path = File(spec.substringAfter(':'))
+        val before = usedHeapMb()
+        val started = System.nanoTime()
+        val model: NepaliLanguageModel = when (kind) {
+            "standin" -> StandInLanguageModel.load(path, order)
+            "akshar" -> aksharModel(path).also { require(order >= it.order) { "order= needs the stand-in model" } }
+            else -> error("unknown language model '$spec'")
+        }
+        if (order == 3) {
+            lmLoadMs = (System.nanoTime() - started) / 1e6
+            lmHeapMb = usedHeapMb() - before
+            lmName = "$kind:${path.name} (order ${model.order}, ${model.vocabularySize} words)"
+        }
+        return model
+    }
+
+    /**
+     * The keyboard's own model file. Its reader is another owner's class and is looked up by name, so that the
+     * harness also compiles on a tree that does not have it yet.
+     */
+    private fun aksharModel(file: File): NepaliLanguageModel {
+        val type = runCatching { Class.forName("org.akshar.linguistics.lm.AksharNgramLanguageModel") }.getOrNull()
+            ?: error("akshar:<file> needs org.akshar.linguistics.lm.AksharNgramLanguageModel on the class path")
+        val companion = type.getField("Companion").get(null)
+        val load = companion.javaClass.getMethod("load", ByteArray::class.java)
+        return load.invoke(companion, file.readBytes()) as NepaliLanguageModel
+    }
+
+    private fun modelFor(config: LabConfig): NepaliLanguageModel? {
+        if (!config.useLm) return null
+        val full = languageModel ?: error("configuration '${config.name}' needs --lm")
+        val order = config.order ?: return full
+        if (order >= full.order) return full
+        return lowerOrders.getOrPut(order) { loadModel(lmSpec!!, order) }
+    }
+
+    private fun boundFor(config: LabConfig): ShrotaPrefixBound? {
+        if (!config.useBound) return null
+        val full = languageModel ?: error("bound=1 needs --lm")
+        bound?.let { return it }
+        val built = VocabularyPrefixBound.of(full) { id ->
+            (full as? StandInLanguageModel)?.unigramLogProb(id) ?: full.logProb(full.startState, id)
+        }
+        bound = built
+        return built
+    }
+
+    /** The decoder for [config], or null for greedy decoding. */
+    fun decoder(config: LabConfig, userWords: ShrotaLexicon? = null): ShrotaSegmentDecoder =
+        if (config.greedy) {
+            ShrotaSegmentDecoder { request -> tokenizer.greedyText(request.logProbs, 0, request.frames) }
+        } else if (config.carryContext) {
+            lexiconDecoder(config, userWords)
+        } else {
+            val inner = lexiconDecoder(config, userWords)
+            ShrotaSegmentDecoder { r ->
+                inner.decode(
+                    ShrotaDecodeRequest(
+                        r.logProbs, r.frames, r.isFinal, r.continuation, r.silenceBeforeMs, "", r.endsWithPause,
+                    ),
+                )
+            }
+        }
+
+    fun lexiconDecoder(config: LabConfig, userWords: ShrotaLexicon? = null) = ShrotaLexiconDecoder(
+        tokenizer, lexiconOf(config.lexiconKind), config.decoder, modelFor(config), userWords,
+        boundFor(config),
+    )
+
+    private val stores = HashMap<String, List<StoredClip>>()
+    private val referenceSets = HashMap<String, Map<String, Clip>>()
+
+    fun store(options: LabOptions): List<StoredClip> {
+        val dir = File(options.need("--store"))
+        val limit = options.int("--limit", Int.MAX_VALUE)
+        return stores.getOrPut("${dir.path}#$limit") {
+            val meta = AsrStore.meta(dir)
+            require(meta.getValue("split").jsonPrimitive.content == "dev") {
+                "the store holds the held-out split '${meta.getValue("split").jsonPrimitive.content}':" +
+                    " it is for the final measurement and may not be decoded or scored here"
+            }
+            AsrStore.read(dir, tokenizer.size, limit)
+        }
+    }
+
+    /** Scoring references of the stored recordings, by audio file name. Development split only. */
+    fun references(options: LabOptions): Map<String, Clip> = referenceSets.getOrPut(options.need("--dataset")) {
+        val dataset = Datasets.load(options.need("--dataset"))
+        require(dataset.split == "dev") { "only a dev split may be scored, not '${dataset.split}'" }
+        dataset.clips.associateBy { it.file.name }
+    }
+}
+
+/** The text one configuration writes for every recording of a store. */
+private fun replayAll(
+    clips: List<StoredClip>,
+    decoder: ShrotaSegmentDecoder,
+    rules: ShrotaBoundaryRules,
+): List<List<ShrotaSegment>> = clips.map { AsrStore.replay(it, decoder, rules) }
+
+private fun joined(segments: List<ShrotaSegment>): String = segments.joinToString(" ") { it.text }
+
+/** For every reference word: the hypothesis word it was aligned with (itself when right), or null. */
+private fun alignedWords(ref: List<String>, hyp: List<String>): Array<String?> {
+    val out = arrayOfNulls<String>(ref.size)
+    var i = 0
+    var j = 0
+    for (op in Scoring.align(ref, hyp)) when (op) {
+        '=', 'S' -> out[i++] = hyp[j++]
+        'D' -> i++
+        'I' -> j++
+    }
+    return out
+}
+
+private fun wordsOf(text: String): List<String> = Scoring.words(Scoring.normalize(text))
+
+/** Which half of the development split a recording is in. Sentences, not recordings, are split. */
+private class Halves(references: Collection<Clip>) {
+    private val sentences = references.map { it.sentenceId ?: it.id }.distinct().sorted()
+    private val half = sentences.withIndex().associate { (index, id) -> id to if (index % 2 == 0) "A" else "B" }
+    fun of(clip: Clip): String = half.getValue(clip.sentenceId ?: clip.id)
+}
+
+private const val CLASS_KNOWN = 0
+private const val CLASS_UNKNOWN = 1
+private const val CLASS_UNWRITABLE = 2
+
+/** Reference word classes: known to the keyboard's lexicon, not known, or not writable by the model. */
+private fun classOf(word: String, lexicon: ShrotaLexicon, tokenizerAlphabet: Set<Char>): Int = when {
+    word.any { it !in tokenizerAlphabet } -> CLASS_UNWRITABLE
+    lexicon.contains(word) -> CLASS_KNOWN
+    else -> CLASS_UNKNOWN
+}
+
+private fun alphabetOf(tokenizer: ShrotaTokenizer): Set<Char> {
+    val out = HashSet<Char>()
+    for (id in 2 until tokenizer.size) for (c in tokenizer.bareText(id)) out.add(c)
+    return out
+}
+
+private class ClassCounts {
+    val total = IntArray(3)
+    val right = IntArray(3)
+    fun cell(kind: Int): String =
+        "%.1f (%d/%d)".format(100.0 * right[kind] / maxOf(total[kind], 1), right[kind], total[kind])
+}
+
+fun main(args: Array<String>) {
+    if (args.isEmpty()) {
+        System.err.println(LAB_USAGE)
+        return
+    }
+    val options = LabOptions(args.drop(1))
+    val lab = Lab(options)
+    if (args[0] != "batch") return run(lab, args[0], options)
+    for (line in File(options.need("--script")).readLines()) {
+        val words = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty() || words[0].startsWith("#")) {
+            if (words.isNotEmpty()) println(line.trim().removePrefix("#").trim().let { "\n## $it\n" })
+            continue
+        }
+        println("\n\$ ${line.trim()}")
+        val started = System.nanoTime()
+        runCatching { run(lab, words[0], LabOptions(words.drop(1), options)) }
+            .onFailure { println("FAILED: ${it::class.simpleName}: ${it.message}") }
+        println("(${"%.1f".format((System.nanoTime() - started) / 1e9)} s)")
+        System.out.flush()
+    }
+}
+
+private fun run(lab: Lab, command: String, options: LabOptions) {
+    when (command) {
+        "capture" -> capture(lab, options)
+        "verify" -> verify(lab, options)
+        "oracle" -> oracle(lab, options)
+        "eval" -> eval(lab, options)
+        "grid" -> grid(lab, options)
+        "time" -> time(lab, options)
+        "names" -> names(lab, options)
+        "live" -> live(lab, options)
+        else -> System.err.println(LAB_USAGE)
+    }
+}
+
+private fun capture(lab: Lab, options: LabOptions) {
+    val dataset = Datasets.load(options.need("--dataset"))
+    val heldOut = dataset.split != "dev"
+    val dir = File(options.need("--store"))
+    val threads = options.int("--threads", 2)
+    val clips = dataset.clips.take(options.int("--limit", Int.MAX_VALUE))
+    val defaults = ShrotaRecognizerConfig()
+    val recognizerConfig = defaults.copy(
+        maxSegmentSamples = options.text("--max-seg-s")?.let { (it.toDouble() * Audio.RATE).toInt() }
+            ?: defaults.maxSegmentSamples,
+    )
+    val model = ShrotaOrtModel(File(lab.packDir, "model.int8.onnx").path, threads)
+    val features = ShrotaModelPack.featuresFromCmvnJson(File(lab.packDir, "cmvn.json").readText())
+    val shipped = ShrotaLexiconDecoder(lab.tokenizer, lab.lexicon, ShrotaDecoderConfig())
+    val writer = AsrStoreWriter(dir, lab.tokenizer.size, storeText = !heldOut)
+    val chunk = ShrotaRecognizer.CAPTURE_CHUNK
+    val buffer = ShortArray(chunk)
+    var audioSec = 0.0
+    var forced = 0
+    val started = System.nanoTime()
+    for ((index, clip) in clips.withIndex()) {
+        val pcm = Audio.readWav(clip.file)
+        val capturing = CapturingDecoder(shipped)
+        val recognizer = ShrotaRecognizer(model, features, lab.tokenizer, lab.rules, recognizerConfig, capturing)
+        val texts = ArrayList<String>()
+        fun take(result: ShrotaResult.Final) {
+            if (result.text.isEmpty()) return
+            if (result.forcedSplit) forced++
+            texts.add(result.text)
+        }
+        var offset = 0
+        while (offset < pcm.size) {
+            val n = min(chunk, pcm.size - offset)
+            System.arraycopy(pcm, offset, buffer, 0, n)
+            offset += n
+            recognizer.accept(buffer, n)
+            val result = recognizer.step(allowPartial = false)
+            if (result is ShrotaResult.Final) take(result)
+        }
+        take(recognizer.finish())
+        val seconds = pcm.size / Audio.RATE.toDouble()
+        audioSec += seconds
+        writer.add(clip, seconds, texts.joinToString(" "), capturing.captured)
+        if ((index + 1) % 50 == 0) System.err.println("  ${index + 1}/${clips.size} clips")
+    }
+    model.close()
+    val wallSec = (System.nanoTime() - started) / 1e9
+    writer.finish(
+        buildJsonObject {
+            put("schema", AsrStore.SCHEMA)
+            put("dataset", dataset.name)
+            put("split", dataset.split)
+            put("dataset_version", dataset.version)
+            put("held_out", heldOut)
+            put("vocab", lab.tokenizer.size)
+            put("clips", writer.clips)
+            put("segments", writer.segments)
+            put("frames", writer.totalFrames)
+            put("audio_sec", audioSec)
+            put("forced_splits", forced)
+            put("threads", threads)
+            put("chunk_samples", chunk)
+            put("max_segment_samples", recognizerConfig.maxSegmentSamples)
+            put("recognizer", recognizerConfig.toString())
+            put("decoder", ShrotaDecoderConfig().toString())
+            put("model_sha256", Machine.sha256(File(lab.packDir, "model.int8.onnx")))
+            put("tokenizer_sha256", Machine.sha256(File(lab.packDir, "tokenizer.json")))
+            put("cmvn_sha256", Machine.sha256(File(lab.packDir, "cmvn.json")))
+            put("boundary_rules_sha256", Machine.sha256(lab.rulesFile))
+            put("lexicon_sha256", Machine.sha256(lab.lexiconFile))
+            put("git_commit", System.getenv("SHROTA_BENCH_GIT_COMMIT") ?: "unknown")
+            put("machine", Machine.describe())
+            put(
+                "note",
+                "Every final decode request of the shipped live recognizer, previews off. Live text is stored" +
+                    " only for a dev split; a held-out split stores its SHA-256 alone.",
+            )
+        },
+    )
+    writer.close()
+    println("stored ${writer.clips} recordings, ${writer.segments} segments, ${writer.totalFrames} frames," +
+        " $forced forced splits, ${"%.1f".format(audioSec)} s of audio in ${"%.0f".format(wallSec)} s" +
+        " on ${Machine.describe()}")
+    if (heldOut) println("held-out split: nothing was scored and no text was printed or stored")
+}
+
+private fun verify(lab: Lab, options: LabOptions) {
+    val dir = File(options.need("--store"))
+    // Hash comparison only, so this check is also safe on a held-out store.
+    val clips = AsrStore.read(dir, lab.tokenizer.size)
+    val decoder = ShrotaLexiconDecoder(lab.tokenizer, lab.lexicon, ShrotaDecoderConfig())
+    var same = 0
+    var segments = 0
+    val started = System.nanoTime()
+    for (clip in clips) {
+        val replayed = AsrStore.replay(clip, decoder, lab.rules)
+        segments += clip.segments.size
+        if (AsrStore.sha256(joined(replayed)) == clip.liveSha256) same++
+    }
+    val ms = (System.nanoTime() - started) / 1e6
+    println("replay of the shipped decoder: $same of ${clips.size} recordings give exactly the stored live text" +
+        " ($segments segments, ${"%.0f".format(ms)} ms)")
+    check(same == clips.size) { "replay does not reproduce the stored live stage" }
+}
+
+private fun oracle(lab: Lab, options: LabOptions) {
+    val clips = lab.store(options)
+    val references = lab.references(options)
+    val beams = (options.text("--beams") ?: "8,16,32,64").split(',').map { it.toInt() }
+    val sizes = listOf(1, 4, 8, 16, 32, 64)
+    val base = LabConfig("oracle", options.text("--config") ?: "")
+    println("oracle over the N best hypotheses of every segment; settings of the search: '${base.spec}'" +
+        " (empty means the shipped decoder)")
+    println("| beam | N | oracle WER % | reference words found in some hypothesis % | distinct texts per segment |")
+    println("| --- | --- | --- | --- | --- |")
+    for (beam in beams) {
+        val config = LabConfig("b$beam", (if (base.spec.isEmpty()) "" else base.spec + ",") + "beam=$beam")
+        val decoder = lab.lexiconDecoder(config)
+        // N-best of every segment once, at the widest list.
+        val lists: List<List<List<String>>> = clips.map { clip ->
+            var previous = ""
+            clip.segments.map { segment ->
+                val context = decoder.contextOf(
+                    ShrotaDecodeRequest(
+                        segment.logProbs, segment.frames, true, segment.continuation, segment.silenceBeforeMs, previous,
+                        segment.endsWithPause,
+                    ),
+                )
+                val nbest = decoder
+                    .decodeNBest(segment.logProbs, 0, segment.frames, beam, context, segment.endsWithPause)
+                    .map { lab.rules.apply(it.text) }
+                previous = nbest.firstOrNull { it.isNotEmpty() } ?: previous
+                nbest
+            }
+        }
+        var distinct = 0L
+        var segments = 0
+        for (clip in lists) for (list in clip) {
+            distinct += list.size
+            segments++
+        }
+        for (n in sizes.filter { it <= beam }) {
+            var errors = 0
+            var words = 0
+            var found = 0
+            for ((index, clip) in clips.withIndex()) {
+                val ref = wordsOf(references.getValue(clip.audioFile).scoringRef)
+                val options = lists[index].map { it.take(n).ifEmpty { listOf("") } }
+                // Start from the best of every segment, then improve one segment at a time.
+                val chosen = IntArray(options.size)
+                fun text() = wordsOf(options.indices.joinToString(" ") { options[it][chosen[it]] })
+                var bestDistance = Scoring.distance(ref, text())
+                val hit = BooleanArray(ref.size)
+                fun mark() = alignedWords(ref, text()).forEachIndexed { i, word -> if (word == ref[i]) hit[i] = true }
+                mark()
+                var improved = true
+                var rounds = 0
+                while (improved && rounds++ < 3) {
+                    improved = false
+                    for (s in options.indices) {
+                        val keep = chosen[s]
+                        var bestChoice = keep
+                        for (k in options[s].indices) {
+                            chosen[s] = k
+                            if (rounds == 1) mark()
+                            val distance = Scoring.distance(ref, text())
+                            if (distance < bestDistance) {
+                                bestDistance = distance
+                                bestChoice = k
+                                improved = true
+                            }
+                        }
+                        chosen[s] = bestChoice
+                    }
+                }
+                errors += bestDistance
+                words += ref.size
+                found += hit.count { it }
+            }
+            println("| $beam | $n | %.2f | %.2f | %.1f |".format(
+                100.0 * errors / words, 100.0 * found / words, distinct.toDouble() / segments))
+        }
+    }
+}
+
+/** Scores of one configuration against the references, with word classes and a comparison. */
+private class Evaluation(
+    val config: LabConfig,
+    val texts: List<String>,
+    val decodeMs: Double,
+)
+
+private fun evaluate(
+    lab: Lab,
+    config: LabConfig,
+    clips: List<StoredClip>,
+    userWords: ShrotaLexicon? = null,
+): Evaluation {
+    val decoder = lab.decoder(config, userWords)
+    val started = System.nanoTime()
+    val texts = replayAll(clips, decoder, lab.rules).map { joined(it) }
+    return Evaluation(config, texts, (System.nanoTime() - started) / 1e6)
+}
+
+private fun scoreOf(
+    label: String,
+    clips: List<StoredClip>,
+    references: Map<String, Clip>,
+    texts: List<String>,
+    keep: (Clip) -> Boolean,
+): Score {
+    val score = Score(label)
+    for ((index, clip) in clips.withIndex()) {
+        val reference = references.getValue(clip.audioFile)
+        if (keep(reference)) score.add(reference.scoringRef, texts[index])
+    }
+    return score
+}
+
+private fun eval(lab: Lab, options: LabOptions) {
+    val clips = lab.store(options)
+    val references = lab.references(options)
+    val halves = Halves(references.values)
+    val half = options.text("--half")
+    val keep: (Clip) -> Boolean = { half == null || halves.of(it) == half }
+    val configs = options.all("--config").map { LabConfig.parse(it) }
+    require(configs.isNotEmpty()) { "eval needs at least one --config" }
+    val alphabet = alphabetOf(lab.tokenizer)
+    val model = lab.languageModel
+    val examples = options.int("--examples", 0)
+    // Which lexicon sorts reference words into known and unknown: the shipped one, or the open list.
+    val classKind = options.text("--class-lexicon") ?: "1"
+    val classLexicon = lab.lexiconOf(classKind) ?: error("--class-lexicon 1 or open")
+    val results = configs.map { evaluate(lab, it, clips) }
+    val base = results.first()
+
+    println("machine: ${Machine.describe()}")
+    println("store: ${options.need("--store")}, recordings ${clips.count { keep(references.getValue(it.audioFile)) }}" +
+        (half?.let { " (half $it of the dev split)" } ?: "") + "; language model: ${lab.lmName}")
+    println()
+    println(Score.HEADER)
+    for (result in results) {
+        println(scoreOf("${result.config.name}: ${result.config.spec}", clips, references, result.texts, keep).row())
+    }
+    println()
+    println("Reference words by class: right % (right/total). 'known' and 'unknown' refer to" +
+        (if (classKind == "open") " the open word list alone" else " the keyboard's lexicon") +
+        " and morphology; 'not writable' holds a character the acoustic model cannot emit." +
+        (if (model != null) " 'outside the language model' are writable words the model does not list." else ""))
+    println("| Configuration | known | unknown | not writable | outside the language model |" +
+        " right before, wrong now | wrong before, right now | decode ms |")
+    println("| --- | --- | --- | --- | --- | --- | --- | --- |")
+    val harmful = ArrayList<String>()
+    val helpful = ArrayList<String>()
+    for (result in results) {
+        val classes = ClassCounts()
+        var outsideTotal = 0
+        var outsideRight = 0
+        var worse = 0
+        var better = 0
+        val last = result === results.last() && result !== base
+        for ((index, clip) in clips.withIndex()) {
+            val reference = references.getValue(clip.audioFile)
+            if (!keep(reference)) continue
+            val ref = wordsOf(reference.scoringRef)
+            val now = alignedWords(ref, wordsOf(result.texts[index]))
+            val before = alignedWords(ref, wordsOf(base.texts[index]))
+            for (i in ref.indices) {
+                val kind = classOf(ref[i], classLexicon, alphabet)
+                val right = now[i] == ref[i]
+                classes.total[kind]++
+                if (right) classes.right[kind]++
+                if (model != null && kind != CLASS_UNWRITABLE && model.wordId(ref[i]) == NepaliLanguageModel.UNKNOWN) {
+                    outsideTotal++
+                    if (right) outsideRight++
+                }
+                val wasRight = before[i] == ref[i]
+                if (wasRight && !right) {
+                    worse++
+                    if (last) harmful.add("${ref[i]} -> ${now[i] ?: "(nothing)"}   [${clip.id}]")
+                }
+                if (!wasRight && right) {
+                    better++
+                    if (last) helpful.add("${before[i] ?: "(nothing)"} -> ${ref[i]}   [${clip.id}]")
+                }
+            }
+        }
+        val outside = if (model == null) "n/a" else {
+            "%.1f (%d/%d)".format(100.0 * outsideRight / maxOf(outsideTotal, 1), outsideRight, outsideTotal)
+        }
+        println("| ${result.config.name} | ${classes.cell(CLASS_KNOWN)} | ${classes.cell(CLASS_UNKNOWN)} |" +
+            " ${classes.cell(CLASS_UNWRITABLE)} | $outside | $worse | $better | ${"%.0f".format(result.decodeMs)} |")
+    }
+    if (examples > 0 && results.size > 1) {
+        val name = results.last().config.name
+        println()
+        println("Right with '${base.config.name}', wrong with '$name' (${harmful.size}; first $examples):")
+        harmful.take(examples).forEach { println("  $it") }
+        println("Wrong with '${base.config.name}', right with '$name' (${helpful.size}; first $examples):")
+        helpful.take(examples).forEach { println("  $it") }
+    }
+    options.text("--hyp-dir")?.let { dir ->
+        for (result in results) {
+            writeHypotheses(File(dir, "${result.config.name}.jsonl"), lab, clips, references, result.config)
+        }
+    }
+}
+
+/** A hypothesis file (`akshar.voice.hyp/1`, stage `live` only) for the shared scorer. */
+private fun writeHypotheses(
+    file: File,
+    lab: Lab,
+    clips: List<StoredClip>,
+    references: Map<String, Clip>,
+    config: LabConfig,
+) {
+    val decoder = lab.decoder(config)
+    file.absoluteFile.parentFile.mkdirs()
+    file.bufferedWriter().use { out ->
+        for (clip in clips) {
+            val reference = references.getValue(clip.audioFile)
+            val segments = AsrStore.replay(clip, decoder, lab.rules)
+            val line = buildJsonObject {
+                put("schema", "akshar.voice.hyp/1")
+                put("dataset", "fleurs-ne_np")
+                put("split", "dev")
+                put("id", clip.id)
+                put("speaker", JsonNull)
+                put("category", JsonNull)
+                put("audio_sec", clip.audioSec)
+                put("ref_raw", reference.refRaw)
+                put("ref_norm", reference.refNorm?.let { JsonPrimitive(it) } ?: JsonNull)
+                putJsonObject("stages") { put("live", joined(segments)) }
+                putJsonObject("meta") {
+                    clip.sentenceId?.let { put("sentence_id", it) }
+                    put("audio_file", clip.audioFile)
+                    putJsonArray("tags") {}
+                    put("live_segments", segmentsToJson(segments))
+                    put("decoder", config.spec)
+                }
+            }
+            out.write(line.toString())
+            out.newLine()
+        }
+    }
+}
+
+private fun grid(lab: Lab, options: LabOptions) {
+    val clips = lab.store(options)
+    val references = lab.references(options)
+    val halves = Halves(references.values)
+    val base = options.need("--base")
+    val axes = options.all("--vary").map { it.substringBefore('=') to it.substringAfter('=').split(':') }
+    require(axes.isNotEmpty()) { "grid needs --vary" }
+    var combos = listOf(emptyList<Pair<String, String>>())
+    for ((key, values) in axes) combos = combos.flatMap { combo -> values.map { combo + (key to it) } }
+    println("machine: ${Machine.describe()}; language model: ${lab.lmName}")
+    println("base: $base")
+    println("| " + axes.joinToString(" | ") { it.first } + " | WER % half A | WER % half B | WER % all | CER % all |" +
+        " sub / del / ins | decode ms |")
+    println("| " + axes.joinToString(" | ") { "---" } + " | --- | --- | --- | --- | --- | --- |")
+    for (combo in combos) {
+        val spec = (listOf(base) + combo.map { "${it.first}=${it.second}" }).filter { it.isNotEmpty() }
+            .joinToString(",")
+        val result = evaluate(lab, LabConfig("grid", spec), clips)
+        val a = scoreOf("A", clips, references, result.texts) { halves.of(it) == "A" }
+        val b = scoreOf("B", clips, references, result.texts) { halves.of(it) == "B" }
+        val all = scoreOf("all", clips, references, result.texts) { true }
+        val cells = combo.joinToString(" | ") { it.second }
+        println("| $cells | %.2f | %.2f | %.2f | %.2f | %d / %d / %d | %.0f |".format(
+            a.wer, b.wer, all.wer, all.cer, all.substitutions, all.deletions, all.insertions, result.decodeMs))
+    }
+}
+
+private fun time(lab: Lab, options: LabOptions) {
+    val clips = lab.store(options)
+    val passes = options.int("--passes", 5)
+    val audioSec = clips.sumOf { it.audioSec }
+    val segments = clips.sumOf { it.segments.size }
+    println("machine: ${Machine.describe()}")
+    println("decode time on stored acoustic output, single thread, $passes timed passes after one warm-up pass;" +
+        " ${clips.size} recordings, $segments segments, ${"%.0f".format(audioSec)} s of audio")
+    println("language model: ${lab.lmName}, load ${"%.0f".format(lab.lmLoadMs)} ms," +
+        " heap ${"%.0f".format(lab.lmHeapMb)} MB (JVM stand-in figures, not the shipped model)")
+    println("| Configuration | ms per second of audio | real-time factor | per segment: mean / p50 / p95 / max ms |")
+    println("| --- | --- | --- | --- |")
+    for (config in options.all("--config").map { LabConfig.parse(it) }) {
+        val decoder = lab.decoder(config)
+        replayAll(clips, decoder, lab.rules)
+        val perSegment = Timings()
+        var total = 0.0
+        repeat(passes) {
+            for (clip in clips) {
+                var previous = ""
+                for (segment in clip.segments) {
+                    val started = System.nanoTime()
+                    val raw = decoder.decode(
+                        ShrotaDecodeRequest(
+                            segment.logProbs, segment.frames, true, segment.continuation, segment.silenceBeforeMs,
+                            previous, segment.endsWithPause,
+                        ),
+                    )
+                    val ms = (System.nanoTime() - started) / 1e6
+                    perSegment.add(ms)
+                    total += ms
+                    if (raw.isNotEmpty()) previous = raw
+                }
+            }
+        }
+        val perSecond = total / passes / audioSec
+        println("| ${config.name}: ${config.spec} | %.4f | %.6f | %.2f / %.2f / %.2f / %.2f |".format(
+            perSecond, perSecond / 1000, total / perSegment.count, perSegment.percentile(0.5),
+            perSegment.percentile(0.95), perSegment.percentile(1.0)))
+    }
+    val peakMb = "%.0f".format(Machine.rssMb(peak = true))
+    println("peak resident memory of this JVM: $peakMb MB (includes the store in memory)")
+}
+
+/**
+ * User word boost on real audio. The "user list" is made of reference words that neither the
+ * lexicon nor the language model knows (mostly names), so this is a simulation of a user who has
+ * added the names they dictate; the list never leaves this command. Half of the eligible words go
+ * on the list (targets) and half stay off it (controls), and the list also holds as many words
+ * that are never spoken (distractors) so that a boost cannot look free.
+ */
+private fun names(lab: Lab, options: LabOptions) {
+    val clips = lab.store(options)
+    val references = lab.references(options)
+    val alphabet = alphabetOf(lab.tokenizer)
+    val model = lab.languageModel
+    val base = options.need("--base")
+    val boosts = (options.text("--boosts") ?: "0.1:0.2:0.4:0.8").split(':')
+    val eligible = sortedSetOf<String>()
+    for (clip in clips) for (word in wordsOf(references.getValue(clip.audioFile).scoringRef)) {
+        val unknownToModel = model == null || model.wordId(word) == NepaliLanguageModel.UNKNOWN
+        val unknownToLexicon = classOf(word, lab.lexicon, alphabet) == CLASS_UNKNOWN
+        if (word.length >= 4 && unknownToLexicon && unknownToModel) eligible.add(word)
+    }
+    val ordered = eligible.toList()
+    val targets = ordered.filterIndexed { index, _ -> index % 2 == 0 }.toSet()
+    val controls = ordered.filterIndexed { index, _ -> index % 2 == 1 }.toSet()
+    // Distractors: the control words written backwards syllable-free, i.e. strings nobody says.
+    val distractors = controls.map { it.reversed() }.filter { ShrotaLexiconDecoder.illFormedCount(it) == 0 }.toSet()
+    val userList = targets + distractors
+    val userWords = ShrotaLexicon { it in userList }
+    println("machine: ${Machine.describe()}; language model: ${lab.lmName}")
+    println("eligible reference words (4+ letters, unknown to lexicon and model): ${ordered.size};" +
+        " on the user list: ${targets.size} targets and ${distractors.size} never-spoken distractors;" +
+        " ${controls.size} controls stay off the list")
+    println("| Configuration | WER % | target words right | control words right | all other words right |" +
+        " right before, wrong now | wrong before, right now | distractors written |")
+    println("| --- | --- | --- | --- | --- | --- | --- | --- |")
+    val specs = ArrayList<Pair<String, String>>()
+    specs.add("shipped decoder, no list" to "")
+    specs.add("base, no list" to base)
+    for (boost in boosts) specs.add("base + user list, bonus $boost per character" to "$base,user=$boost")
+    var baseTexts: List<String>? = null
+    for ((label, spec) in specs) {
+        val result = evaluate(lab, LabConfig(label, spec), clips, userWords)
+        if (label == "base, no list") baseTexts = result.texts
+        val score = scoreOf(label, clips, references, result.texts) { true }
+        val right = IntArray(3)
+        val total = IntArray(3)
+        var worse = 0
+        var better = 0
+        var written = 0
+        for ((index, clip) in clips.withIndex()) {
+            val ref = wordsOf(references.getValue(clip.audioFile).scoringRef)
+            val hyp = wordsOf(result.texts[index])
+            written += hyp.count { it in distractors }
+            val now = alignedWords(ref, hyp)
+            val before = baseTexts?.let { alignedWords(ref, wordsOf(it[index])) }
+            for (i in ref.indices) {
+                val kind = if (ref[i] in targets) 0 else if (ref[i] in controls) 1 else 2
+                total[kind]++
+                val ok = now[i] == ref[i]
+                if (ok) right[kind]++
+                if (before != null && kind == 2) {
+                    if (before[i] == ref[i] && !ok) worse++
+                    if (before[i] != ref[i] && ok) better++
+                }
+            }
+        }
+        fun cell(kind: Int) =
+            "%.1f%% (%d/%d)".format(100.0 * right[kind] / maxOf(total[kind], 1), right[kind], total[kind])
+        val wer = "%.2f".format(score.wer)
+        println("| $label | $wer | ${cell(0)} | ${cell(1)} | ${cell(2)} | $worse | $better | $written |")
+    }
+}
+
+/** The whole live pipeline, acoustic model included, with previews: what a configuration costs. */
+private fun live(lab: Lab, options: LabOptions) {
+    val dataset = Datasets.load(options.need("--dataset"))
+    require(dataset.split == "dev") { "only a dev split may be decoded here, not '${dataset.split}'" }
+    val stride = options.int("--stride", 1)
+    val clips = dataset.clips.filterIndexed { index, _ -> index % stride == 0 }
+        .take(options.int("--limit", Int.MAX_VALUE))
+    val threads = options.int("--threads", 2)
+    val model = ShrotaOrtModel(File(lab.packDir, "model.int8.onnx").path, threads)
+    val features = ShrotaModelPack.featuresFromCmvnJson(File(lab.packDir, "cmvn.json").readText())
+    val chunk = ShrotaRecognizer.CAPTURE_CHUNK
+    val buffer = ShortArray(chunk)
+    println("machine: ${Machine.describe()}; threads $threads; ${clips.size} recordings;" +
+        " language model: ${lab.lmName}, load ${"%.0f".format(lab.lmLoadMs)} ms," +
+        " heap ${"%.0f".format(lab.lmHeapMb)} MB")
+    println("| Configuration | WER % | live real-time factor with previews | decoder share of it |" +
+        " preview p50 / p95 / max ms | finalize p50 / p95 / max ms | peak resident MB |")
+    println("| --- | --- | --- | --- | --- | --- | --- |")
+    for (config in options.all("--config").map { LabConfig.parse(it) }) {
+        val inner = lab.decoder(config)
+        var decoderNanos = 0L
+        val timed = ShrotaSegmentDecoder { request ->
+            val started = System.nanoTime()
+            val text = inner.decode(request)
+            decoderNanos += System.nanoTime() - started
+            text
+        }
+        val score = Score(config.name)
+        val preview = Timings()
+        val finalize = Timings()
+        var totalMs = 0.0
+        var audioSec = 0.0
+        for (pass in 0..1) {
+            // Pass 0 warms up the runtime on a few recordings and is not reported.
+            val set = if (pass == 0) clips.take(3) else clips
+            if (pass == 1) decoderNanos = 0L
+            for (clip in set) {
+                val pcm = Audio.readWav(clip.file)
+                val recognizer = ShrotaRecognizer(
+                    model, features, lab.tokenizer, lab.rules, ShrotaRecognizerConfig(), timed,
+                )
+                val texts = ArrayList<String>()
+                var offset = 0
+                while (offset < pcm.size) {
+                    val n = min(chunk, pcm.size - offset)
+                    System.arraycopy(pcm, offset, buffer, 0, n)
+                    offset += n
+                    recognizer.accept(buffer, n)
+                    val started = System.nanoTime()
+                    val result = recognizer.step(allowPartial = true)
+                    val ms = (System.nanoTime() - started) / 1e6
+                    if (pass == 1) totalMs += ms
+                    when (result) {
+                        is ShrotaResult.Final -> {
+                            if (result.text.isNotEmpty()) texts.add(result.text)
+                            if (pass == 1) finalize.add(ms)
+                        }
+                        is ShrotaResult.Partial -> if (pass == 1) preview.add(ms)
+                        ShrotaResult.None -> Unit
+                    }
+                }
+                val started = System.nanoTime()
+                val last = recognizer.finish()
+                val ms = (System.nanoTime() - started) / 1e6
+                if (last.text.isNotEmpty()) texts.add(last.text)
+                if (pass == 1) {
+                    totalMs += ms
+                    finalize.add(ms)
+                    audioSec += pcm.size / Audio.RATE.toDouble()
+                    score.add(clip.scoringRef, texts.joinToString(" "))
+                }
+            }
+        }
+        val row = "| ${config.name}: ${config.spec} | %.2f | %.4f | %.2f%% | %.0f / %.0f / %.0f |" +
+            " %.0f / %.0f / %.0f | %.0f |"
+        println(row.format(
+            score.wer, totalMs / 1000 / audioSec, 100.0 * decoderNanos / 1e6 / totalMs,
+            preview.percentile(0.5), preview.percentile(0.95), preview.percentile(1.0),
+            finalize.percentile(0.5), finalize.percentile(0.95), finalize.percentile(1.0), Machine.rssMb(peak = true)))
+    }
+    model.close()
+}

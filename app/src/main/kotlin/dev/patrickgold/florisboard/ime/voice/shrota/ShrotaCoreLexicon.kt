@@ -34,6 +34,10 @@ import org.akshar.linguistics.NepaliMorphologyEngine
 class ShrotaCoreLexicon(private val lexicon: () -> NepaliCoreLexicon) : ShrotaLexicon {
     private companion object {
         const val MIN_INFLECTED_LENGTH = 3
+
+        // Lexicon frequencies run from 1 to 1000; the long tail of ordinary words sits near the middle.
+        const val ORDINARY_FREQUENCY = 500
+        const val TOP_FREQUENCY = 1000
     }
 
     override fun contains(word: String): Boolean {
@@ -42,5 +46,27 @@ class ShrotaCoreLexicon(private val lexicon: () -> NepaliCoreLexicon) : ShrotaLe
         if (entry != null) return !entry.isPossiblyOffensive
         return word.length >= MIN_INFLECTED_LENGTH &&
             NepaliMorphologyEngine.isValidInflectedDevanagari(word, current)
+    }
+
+    /** 0 for an ordinary or unknown word, rising to 1 for the most frequent dictionary words. */
+    override fun commonness(word: String): Float {
+        val current = lexicon()
+        val entry = current.entry(word) ?: stemOf(word)?.let { current.entry(it) } ?: return 0f
+        if (entry.isPossiblyOffensive) return 0f
+        val above = (entry.frequency - ORDINARY_FREQUENCY).toFloat() / (TOP_FREQUENCY - ORDINARY_FREQUENCY)
+        return above.coerceIn(0f, 1f)
+    }
+
+    /**
+     * The listed stem of a regular inflected form (`काठमाडौंबाट` gives `काठमाडौं`), or null when [word]
+     * has no such split or its stem is flagged as possibly offensive. A language model that has never
+     * seen the inflected form can then score it through its stem.
+     */
+    override fun stemOf(word: String): String? {
+        if (word.length < MIN_INFLECTED_LENGTH) return null
+        val current = lexicon()
+        val stem = NepaliMorphologyEngine.decomposeDevanagari(word, current)?.first ?: return null
+        if (stem.isEmpty() || stem == word) return null
+        return if (current.entry(stem)?.isPossiblyOffensive == true) null else stem
     }
 }

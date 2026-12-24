@@ -60,12 +60,16 @@ interface ShrotaDictationHost {
  * - [cancel] discards buffered audio without decoding it. [stopListening] decodes what was said.
  * - Audio lives only in memory. It is never written to disk, logged, or sent anywhere.
  *   Recognized text is never logged.
+ * - When the engine has a language model ([ShrotaEngine.languageModel]) at the start of a
+ *   dictation, that dictation is decoded with [languageModelDecoderConfig]; otherwise with
+ *   [decoderConfig], which is the decoder as it was before language models existed.
  */
 class ShrotaDictationCore(
     private val host: ShrotaDictationHost,
     private val engines: ShrotaEngineCache,
     private val recognizerConfig: ShrotaRecognizerConfig = ShrotaRecognizerConfig(),
     private val decoderConfig: ShrotaDecoderConfig = ShrotaDecoderConfig(),
+    private val languageModelDecoderConfig: ShrotaDecoderConfig = ShrotaDecoderConfig.LANGUAGE_MODEL,
 ) {
     companion object {
         const val MESSAGE_MODEL_MISSING =
@@ -331,7 +335,15 @@ class ShrotaDictationCore(
                 if (cancelled) return
                 // The feature extractor and the decoder keep scratch buffers: one set per session.
                 val features = ShrotaModelPack.featuresFromCmvnJson(engine.cmvnJson)
-                val decoder = ShrotaLexiconDecoder(engine.tokenizer, engine.lexicon, decoderConfig)
+                // Without a language model the decoder is exactly the one that shipped before it.
+                val languageModel = runCatching { engine.languageModel() }.getOrNull()
+                val decoder = ShrotaLexiconDecoder(
+                    engine.tokenizer,
+                    engine.lexicon,
+                    if (languageModel == null) decoderConfig else languageModelDecoderConfig,
+                    languageModel,
+                    engine.userWords,
+                )
                 val active = ShrotaRecognizer(
                     engine.model, features, engine.tokenizer, engine.rules, recognizerConfig, decoder,
                 )

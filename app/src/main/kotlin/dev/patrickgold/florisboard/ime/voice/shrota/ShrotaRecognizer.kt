@@ -84,6 +84,34 @@ sealed interface ShrotaResult {
 }
 
 /**
+ * What the recognizer asks a [ShrotaSegmentDecoder] to write down: the model output of the segment
+ * so far, and what is known about where it stands in the dictation.
+ *
+ * @property logProbs model output; only the first [frames] rows belong to the request.
+ * @property isFinal false for a preview of a segment that is still being spoken.
+ * @property continuation true when the segment continues the previous one without a pause.
+ * @property silenceBeforeMs pause between the previous segment's last speech and this one's first.
+ * @property previousText final text of the previous non-empty segment of this dictation, or empty.
+ * @property endsWithPause true when the speaker stopped after the last frame (never for a preview
+ *   or for the first part of a segment that was cut because it grew too long).
+ */
+class ShrotaDecodeRequest(
+    val logProbs: ShrotaLogProbs,
+    val frames: Int,
+    val isFinal: Boolean,
+    val continuation: Boolean = false,
+    val silenceBeforeMs: Int = 0,
+    val previousText: String = "",
+    val endsWithPause: Boolean = isFinal,
+)
+
+/** Turns the model output of one segment into text. [ShrotaLexiconDecoder] is the shipped one. */
+fun interface ShrotaSegmentDecoder {
+    /** Normalized text with single spaces for the first `request.frames` output frames. */
+    fun decode(request: ShrotaDecodeRequest): String
+}
+
+/**
  * Turns a live microphone stream into finalized Nepali text segments using Shrota's offline
  * Conformer-CTC model.
  *
@@ -103,7 +131,7 @@ class ShrotaRecognizer(
     private val boundaryRules: ShrotaBoundaryRules,
     private val config: ShrotaRecognizerConfig = ShrotaRecognizerConfig(),
     /** Lexicon-aware decoder for previews and final text. Null means plain greedy decoding. */
-    private val decoder: ShrotaLexiconDecoder? = null,
+    private val decoder: ShrotaSegmentDecoder? = null,
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
     companion object {
@@ -159,6 +187,9 @@ class ShrotaRecognizer(
 
     /** Session position where the last non-empty segment's speech ended, or -1. */
     private var previousSpeechEnd = -1L
+
+    /** Final text of the last non-empty segment of this session: context for the decoder. */
+    private var previousText = ""
 
     private var alignIds = IntArray(capacity / FRAME_SAMPLES + 2)
     private var alignFrames = IntArray(capacity / FRAME_SAMPLES + 2)
@@ -257,7 +288,7 @@ class ShrotaRecognizer(
             return ShrotaResult.None
         }
         if (length - lastSpeechEnd >= config.endpointSilenceSamples) {
-            val result = finalResult(if (worthDecoding()) decode(length) else "", lastSpeechEnd)
+            val result = finalResult(if (worthDecoding()) decode(length, isFinal = true) else "", lastSpeechEnd)
             dropLeading(length - min(config.prerollSamples, length - lastSpeechEnd))
             continuation = false
             return result
@@ -266,13 +297,13 @@ class ShrotaRecognizer(
         val newAudio = length - lengthAtLastDecode
         val due = newAudio >= config.partialIntervalSamples &&
             newAudio * NANOS_PER_SAMPLE >= lastDecodeNanos * config.previewCostFactor
-        if (allowPartial && due && worthDecoding()) return ShrotaResult.Partial(decode(length))
+        if (allowPartial && due && worthDecoding()) return ShrotaResult.Partial(decode(length, isFinal = false))
         return ShrotaResult.None
     }
 
     /** Finalizes whatever is buffered (the user pressed stop) and clears the segment. */
     fun finish(): ShrotaResult.Final {
-        val result = finalResult(if (worthDecoding()) decode(length) else "", lastSpeechEnd)
+        val result = finalResult(if (worthDecoding()) decode(length, isFinal = true) else "", lastSpeechEnd)
         reset()
         return result
     }
@@ -293,6 +324,7 @@ class ShrotaRecognizer(
         continuation = false
         dropped = 0L
         previousSpeechEnd = -1L
+        previousText = ""
         noiseFloor = NOISE_FLOOR_START
         samplesSinceSpeech = 0
         level = 0f
@@ -301,15 +333,23 @@ class ShrotaRecognizer(
     /** A continued segment is known to hold words, however little energy the detector saw. */
     private fun worthDecoding(): Boolean = continuation || speechBlocks >= config.minSpeechBlocks
 
-    private fun finalResult(text: String, speechEnd: Int): ShrotaResult.Final {
+    /** Pause between the previous non-empty segment's last speech and this segment's first. */
+    private fun silenceBeforeMs(): Int {
         val start = dropped + firstSpeechStart
         val silence = if (continuation || previousSpeechEnd < 0) 0L else max(0L, start - previousSpeechEnd)
+        return (silence * 1000 / ShrotaFeatures.SAMPLE_RATE).toInt()
+    }
+
+    private fun finalResult(text: String, speechEnd: Int): ShrotaResult.Final {
         val result = ShrotaResult.Final(
             text = text,
-            silenceBeforeMs = (silence * 1000 / ShrotaFeatures.SAMPLE_RATE).toInt(),
+            silenceBeforeMs = silenceBeforeMs(),
             forcedSplit = continuation && text.isNotEmpty(),
         )
-        if (text.isNotEmpty()) previousSpeechEnd = dropped + speechEnd
+        if (text.isNotEmpty()) {
+            previousSpeechEnd = dropped + speechEnd
+            previousText = text
+        }
         return result
     }
 
@@ -348,12 +388,14 @@ class ShrotaRecognizer(
         }
         val result: ShrotaResult.Final
         if (logProbs != null && cut > 0) {
-            result = finalResult(textOf(logProbs, cutFrame), cut)
+            result = finalResult(textOf(logProbs, cutFrame, isFinal = true, endsWithPause = false), cut)
             dropLeading(cut)
         } else {
             // No word boundary was found (noise, or one very long word): cut at the quietest block.
             val split = quietestSplitPoint()
-            val text = if (logProbs == null) "" else textOf(logProbs, min(logProbs.frames, split / FRAME_SAMPLES))
+            val text = if (logProbs == null) "" else {
+                textOf(logProbs, min(logProbs.frames, split / FRAME_SAMPLES), isFinal = true, endsWithPause = false)
+            }
             result = finalResult(text, split)
             dropLeading(split)
         }
@@ -386,14 +428,18 @@ class ShrotaRecognizer(
         return result
     }
 
-    private fun decode(samples: Int): String {
+    private fun decode(samples: Int, isFinal: Boolean): String {
         val logProbs = logProbs(samples) ?: return ""
-        return textOf(logProbs, logProbs.frames)
+        return textOf(logProbs, logProbs.frames, isFinal, endsWithPause = isFinal)
     }
 
     /** Text of the first [frames] output frames. */
-    private fun textOf(logProbs: ShrotaLogProbs, frames: Int): String {
-        val raw = decoder?.decode(logProbs, 0, frames) ?: tokenizer.greedyText(logProbs, 0, frames)
+    private fun textOf(logProbs: ShrotaLogProbs, frames: Int, isFinal: Boolean, endsWithPause: Boolean): String {
+        val raw = if (decoder == null) tokenizer.greedyText(logProbs, 0, frames) else decoder.decode(
+            ShrotaDecodeRequest(
+                logProbs, frames, isFinal, continuation, silenceBeforeMs(), previousText, endsWithPause,
+            ),
+        )
         return boundaryRules.apply(raw)
     }
 
