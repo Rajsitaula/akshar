@@ -101,7 +101,7 @@
       "register": "conversational",
       "part": "general",
       "doc_kind": "sentence",
-      "licence_spdx": "CC-BY-2.0-FR",
+      "licence_spdx": "LicenseRef-CC-BY-2.0-FR",
       "licence_url": "https://tatoeba.org/en/downloads",
       "url": "https://downloads.tatoeba.org/exports/per_language/npi/npi_sentences.tsv.bz2",
       "attribution": "Tatoeba contributors (tatoeba.org).",

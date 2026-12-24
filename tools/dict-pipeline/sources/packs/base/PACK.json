@@ -1,0 +1,174 @@
+{
+  "schema": "akshar-pack-v1",
+  "id": "base",
+  "title": "Akshar Nepali base pack",
+  "version": "1",
+  "source_class": "production",
+  "licence_spdx": "LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0",
+  "licence_note": "Vocabulary: Madan Puraskar Pustakalaya Hunspell dictionary (LGPL-2.1-only) and the project's own lists (Apache-2.0). Weights and pairs: aggregate counts from corpora under attribution licences and CC0. No share-alike source.",
+  "licence_files": [
+    "LICENSES/CC-BY-4.0.txt",
+    "LICENSES/CC-BY-3.0.txt",
+    "LICENSES/CC-BY-2.0-FR.txt",
+    "LICENSES/CC0-1.0.txt"
+  ],
+  "licence_files_elsewhere": "The LGPL-2.1 text is fetched with the Hunspell files (tools/dict-pipeline/sources.json) and shipped as app/src/main/assets/ime/dict/ne_NP/LICENSE_LGPL-2.1.txt.",
+  "attribution_file": "ATTRIBUTION.md",
+  "attribution": [
+    "Global Voices (globalvoices.org); corpus prepared by OPUS (J. Tiedemann, 2012).",
+    "Tatoeba contributors (tatoeba.org).",
+    "Mozilla Common Voice contributors.",
+    "Leipzig Corpora Collection (Leipzig University), nep_news_2020_100K. D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012."
+  ],
+  "vocabulary_sources": [
+    {
+      "id": "mpp-ne-np",
+      "title": "Madan Puraskar Pustakalaya ne_NP Hunspell dictionary",
+      "licence_spdx": "LGPL-2.1-only",
+      "pinned_in": "tools/dict-pipeline/sources.json"
+    },
+    {
+      "id": "akshar-lists",
+      "title": "The project's own word lists (build_dictionaries.py, the engine's Lexicon*.kt lists, sources/akshar/offensive_ne.txt)",
+      "licence_spdx": "Apache-2.0"
+    }
+  ],
+  "sources": [
+    {
+      "id": "opus-globalvoices-ne",
+      "title": "Global Voices, Nepali monolingual text (OPUS v2018q4)",
+      "kind": "corpus counts",
+      "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/mono/ne.txt.gz",
+      "licence_spdx": "CC-BY-3.0",
+      "licence_url": "https://globalvoices.org/about/global-voices-attribution-policy/",
+      "attribution": "Global Voices (globalvoices.org); corpus prepared by OPUS (J. Tiedemann, 2012).",
+      "duty": "Attribution. The licence version 3.0 is inferred from the policy page.",
+      "retrieved": "2026-12-24",
+      "register": "news",
+      "input_file": "ne.txt.gz",
+      "input_sha256": "cebe79649ea288b294765196649f518d02f6d5a329e34dfa375344a79ff13637",
+      "word_tokens": 74726,
+      "types": 19481,
+      "sentences_dropped_for_benchmark_overlap": 0
+    },
+    {
+      "id": "tatoeba-npi",
+      "title": "Tatoeba, Nepali sentences",
+      "kind": "corpus counts",
+      "url": "https://downloads.tatoeba.org/exports/per_language/npi/npi_sentences.tsv.bz2",
+      "licence_spdx": "LicenseRef-CC-BY-2.0-FR",
+      "licence_url": "https://tatoeba.org/en/downloads",
+      "attribution": "Tatoeba contributors (tatoeba.org).",
+      "duty": "Attribution (part of the sentences is CC0).",
+      "retrieved": "2026-12-24",
+      "register": "conversational",
+      "input_file": "npi_sentences.tsv.bz2",
+      "input_sha256": "77b4a319813cb15207862469312e28449e4a207d3935aa577811642254457b5e",
+      "word_tokens": 21780,
+      "types": 4564,
+      "sentences_dropped_for_benchmark_overlap": 0
+    },
+    {
+      "id": "common-voice-sentences-ne",
+      "title": "Mozilla Common Voice, Nepali sentence prompts",
+      "kind": "corpus counts",
+      "url": "https://github.com/common-voice/common-voice/tree/main/server/data/ne-NP",
+      "licence_spdx": "CC0-1.0",
+      "licence_url": "https://github.com/common-voice/common-voice/blob/main/README.md",
+      "attribution": "Mozilla Common Voice contributors.",
+      "duty": "None (CC0).",
+      "retrieved": "2026-12-24",
+      "register": "conversational",
+      "input_file": "sentence-collector.txt",
+      "input_sha256": "9bf231cc194355e9bd7511709dab991e9e8c3de2e7c342fde7ac23583ddc40b9",
+      "word_tokens": 6494,
+      "types": 2705,
+      "sentences_dropped_for_benchmark_overlap": 0
+    },
+    {
+      "id": "leipzig-nep_news_2020_100K",
+      "title": "Leipzig Corpora Collection, nep_news_2020_100K (aggregate tables made before this pipeline)",
+      "kind": "count tables made before this pipeline",
+      "url": "https://downloads.wortschatz-leipzig.de/corpora/nep_news_2020_100K.tar.gz",
+      "licence_spdx": "CC-BY-4.0",
+      "licence_url": "https://wortschatz.uni-leipzig.de/en/usage",
+      "attribution": "Leipzig Corpora Collection (Leipzig University), nep_news_2020_100K. D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012.",
+      "duty": "Attribution; mark changes (the tables are filtered and rescaled).",
+      "register": "news",
+      "limits": "The corpus itself could not be downloaded on 2026-12-24. The unigram table holds only words of the lexicon of its day and no total token count; the pair table holds weights, not counts. A word outside that old lexicon has an unknown count here, not a zero.",
+      "tables": {
+        "bigram_table": {
+          "file": "tools/dict-pipeline/sources/nepali_extended/leipzig_nep_news_2020_100k_bigrams.tsv.gz",
+          "sha256": "410340606b9c76f8b303d45fb2f67c3cf467cc394b445acb0cb8a70244400000"
+        },
+        "unigram_table": {
+          "file": "tools/dict-pipeline/sources/nepali_extended/leipzig_nep_news_2020_100k_freq.tsv.gz",
+          "sha256": "9dbcad28bdf98c27e1b6031bc91417c93f37412a4e403c39bda94f8433b520f8"
+        }
+      }
+    }
+  ],
+  "optional_files": {
+    "admitted_words.tsv.gz": "words admitted by vocabulary_admission.py on production-class evidence: word, ground, source classes"
+  },
+  "build": [
+    "python3 tools/dict-pipeline/prepare_open_corpora.py --raw-dir <raw> --out-dir <work>/prep opus-globalvoices-ne tatoeba-npi common-voice-sentences-ne",
+    "python3 tools/dict-pipeline/corpus_counts.py --prepared-dir <work>/prep opus-globalvoices-ne tatoeba-npi common-voice-sentences-ne",
+    "python3 tools/dict-pipeline/pack_manifests.py"
+  ],
+  "reader_contract": {
+    "unigrams/<corpus>.tsv.gz": "word<TAB>count<TAB>documents, one corpus per file, sorted by word; '#' lines are comments",
+    "bigrams/<corpus>.tsv.gz": "first<TAB>second<TAB>count, at most 32 continuations per first word",
+    "manifest.json": "per corpus: word_tokens, types, estimated_vocabulary, lidstone (smoothing constant), part (register group)",
+    "names.tsv.gz": "word<TAB>evidence kinds (names pack only)",
+    "admitted_words.tsv.gz / words.tsv.gz": "word<TAB>ground<TAB>source classes: vocabulary the pack adds",
+    "mixing": "per pack a probability U_g(w) from that pack's tables alone (weighting.WeightModel); the engine mixes U(w) = sum_g share_g * U_g(w) with the shares of ../mixture.json renormalised over the installed packs"
+  },
+  "files": {
+    "LICENSES/CC-BY-2.0-FR.txt": {
+      "sha256": "2e1a17468bfd0978096d1ce62efd7f85fb63072546b1d2e146b417fda3d32ed0",
+      "bytes": 283
+    },
+    "LICENSES/CC-BY-3.0.txt": {
+      "sha256": "e6bc9e9c474700b708f568bac9e5a8a9bcb2b1dad53442f5ba449fcb848b8e76",
+      "bytes": 19467
+    },
+    "LICENSES/CC-BY-4.0.txt": {
+      "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+      "bytes": 18657
+    },
+    "LICENSES/CC0-1.0.txt": {
+      "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "bytes": 7048
+    },
+    "bigrams/common-voice-sentences-ne.tsv.gz": {
+      "sha256": "f06f291502e14402a52bb24013fff4846c77e1e6056fbb18d60c38ed04533ee6",
+      "bytes": 698
+    },
+    "bigrams/opus-globalvoices-ne.tsv.gz": {
+      "sha256": "c1ebad115437d4eca9e8de973ea5ab99aff865296caf5e40381a8af55bd5268c",
+      "bytes": 11641
+    },
+    "bigrams/tatoeba-npi.tsv.gz": {
+      "sha256": "81b7ad3e794b85389d342a754123adb0198b144f9ef9a18ba7750efcb84252b3",
+      "bytes": 4350
+    },
+    "manifest.json": {
+      "sha256": "e01a051add39fe05dba4fd50a7a1e9a45fa83bca37a38877c7f826a33c7302b6",
+      "bytes": 7805
+    },
+    "unigrams/common-voice-sentences-ne.tsv.gz": {
+      "sha256": "4cf363c09010176bf18914c22559b9354d219f93a675090d7e5fb0c03bc74783",
+      "bytes": 12848
+    },
+    "unigrams/opus-globalvoices-ne.tsv.gz": {
+      "sha256": "dfa8adbf2fd5aa3518f6e5cf8b9916aa7175058c08376265aee0426007d31c08",
+      "bytes": 96269
+    },
+    "unigrams/tatoeba-npi.tsv.gz": {
+      "sha256": "e544c169afa482fdb4f7a79d5f9201dda25c3b995611472020330598b5e2d5d8",
+      "bytes": 22183
+    }
+  },
+  "bytes": 201249
+}

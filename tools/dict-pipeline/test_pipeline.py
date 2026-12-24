@@ -40,6 +40,7 @@ from test_lexicon_build import (  # noqa: E402,F401
     LexiconBuildTest,
     MorphologyTest,
     OrthographyRepairTest,
+    PackTest,
     PreparationTest,
     TierRuleTest,
     VerifierTest,

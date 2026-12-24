@@ -108,6 +108,7 @@ class BuildInputs(NamedTuple):
     offensive: FrozenSet[str]
     extra_words: Tuple[Tuple[str, int], ...] = ()    # --extra-nepali (word, low flag bits)
     name_words_as_entries: bool = False              # the names pack adds its strong names as entries
+    development: Optional[Dict[str, Dict[str, int]]] = None  # dev corpus -> word -> count, to fit the shares
 
 
 class Entry(NamedTuple):
@@ -680,8 +681,12 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
 
     # --- weights ---------------------------------------------------------------------------------
     models = {name: weighting.WeightModel(ev) for name, ev in group_evidence.items() if ev.corpora}
-    model = weighting.MixtureModel(models, inputs.shares)
-    log(f"weight model: shares {model.shares}, top word {model.top_word}")
+    shares, shares_origin = inputs.shares, "given" if inputs.shares else ("single group" if len(models) < 2 else "equal")
+    if shares is None and len(models) > 1 and inputs.development:
+        shares = weighting.fit_mixture(models, inputs.development)
+        shares_origin = "fitted on development text of " + ", ".join(sorted(inputs.development))
+    model = weighting.MixtureModel(models, shares)
+    log(f"weight model: shares {model.shares} ({shares_origin}), top word {model.top_word}")
     prior = weighting.MorphologyPrior()
     families: Dict[str, List[Tuple[str, str, float, float]]] = {}
     for word, f in facts.items():
@@ -767,6 +772,7 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
     stats["aliases"] = len(alias_rows)
     stats["corpora_used"] = corpora_used
     stats["weight_model"] = model.describe()
+    stats["weight_model"]["shares_origin"] = shares_origin
     stats["zero_evidence_weight"] = zero_weight
     stats["name_words"] = len(names)
     return LexiconBuild(entries, alias_rows, pairs, plan, review, stats, evidence, model)

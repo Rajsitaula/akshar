@@ -1,0 +1,47 @@
+{
+  "schema": "akshar-pack-mixture-v1",
+  "note": "Mixture shares of the per-pack probability estimates: U(w) = sum over packs of share * U_pack(w). Fitted by expectation maximisation on development text (weighting.fit_mixture), every development corpus with the same say. The development slices are 2 % of each prepared corpus, are never counted, and are not in the repository; their hashes are recorded so that a refit can be compared. A runtime that has only some packs installed renormalises the shares over those packs.",
+  "configurations": {
+    "base": {
+      "shares": {
+        "base": 1.0
+      },
+      "fitted_on": {},
+      "method": "one pack"
+    },
+    "base+open-sa": {
+      "shares": {
+        "base": 0.554072,
+        "open-sa": 0.445928
+      },
+      "method": "python3 tools/dict-pipeline/build_dictionaries.py --configuration base+open-sa --fit-mixture-on <work>/prep --nepali-only --output-dir <work>/build/open-sa/dict",
+      "fitted_on": {
+        "common-voice-sentences-ne": {
+          "sha256": "a0e034379a100a6c36dffe7aa101c712695126a8f1bfed7de47592de133b6b86",
+          "sentences": 22
+        },
+        "openslr54-transcripts": {
+          "sha256": "ca5275dc065039085783614f3aca733beb35ac440705d9920a8ca1362ad702ab",
+          "sentences": 1709
+        },
+        "opus-globalvoices-ne": {
+          "sha256": "16510258246af5b5c55acdcba71e147e0da9bbfbefb8c9ada1e352cd0ead443f",
+          "sentences": 92
+        },
+        "tatoeba-npi": {
+          "sha256": "f1d7d93736293d07be37904a7b274a4fc754208c07ba4ae590abc6d3a986d605",
+          "sentences": 95
+        },
+        "wikimedia-newiki": {
+          "sha256": "5b680e26ef9431331f29b6e090481b46e77515f3097c19c752974417a0d133f1",
+          "sentences": 8457
+        },
+        "wikimedia-newikibooks": {
+          "sha256": "84483bb14a1fae2e6c0e982d77a8145af2f8bc0421b5ad9dd2e7db71cd75aad9",
+          "sentences": 747
+        }
+      }
+    }
+  },
+  "not_recorded": "The experimental configuration (with internal statistics) is fitted in a work folder and its shares are not committed."
+}

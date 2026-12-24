@@ -28,7 +28,7 @@
     "tatoeba-npi": {
       "group": "base",
       "class": "production",
-      "licence_spdx": "CC-BY-2.0-FR",
+      "licence_spdx": "LicenseRef-CC-BY-2.0-FR",
       "register": "conversational",
       "part": "general",
       "independence_group": "tatoeba",
@@ -103,7 +103,8 @@
           "leipzig-nep_news_2020_100K": 0.466591
         }
       }
-    }
+    },
+    "shares_origin": "given"
   },
   "extended_akd_sources": {
     "foss_only": true,

@@ -1,0 +1,124 @@
+{
+  "schema": "akshar-pack-v1",
+  "id": "open-sa",
+  "title": "Akshar Nepali open share-alike pack",
+  "version": "1",
+  "source_class": "pack",
+  "licence_spdx": "CC-BY-SA-4.0",
+  "licence_note": "Every table of this pack is computed only from CC BY-SA 4.0 text and is itself offered under CC BY-SA 4.0. Nothing of it is fused into the base lexicon.",
+  "licence_files": [
+    "LICENSES/CC-BY-SA-4.0.txt"
+  ],
+  "licence_files_elsewhere": "",
+  "attribution_file": "ATTRIBUTION.md",
+  "attribution": [
+    "Wikipedia contributors, Nepali Wikipedia (ne.wikipedia.org), Wikimedia Foundation dumps.",
+    "Wikibooks contributors, Nepali Wikibooks (ne.wikibooks.org), Wikimedia Foundation dumps.",
+    "Copyright 2016-2018 Google, Inc. (Kjartansson et al., SLTU 2018), OpenSLR resource 54."
+  ],
+  "vocabulary_sources": [],
+  "sources": [
+    {
+      "id": "wikimedia-newiki",
+      "title": "Nepali Wikipedia, pages-articles dump of 2026-12-01",
+      "kind": "corpus counts",
+      "url": "https://dumps.wikimedia.org/newiki/20261201/newiki-20261201-pages-articles.xml.bz2",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "licence_url": "https://dumps.wikimedia.org/legal.html",
+      "attribution": "Wikipedia contributors, Nepali Wikipedia (ne.wikipedia.org), Wikimedia Foundation dumps.",
+      "duty": "Attribution and share-alike (CC BY-SA 4.0, also GFDL).",
+      "retrieved": "2026-12-24",
+      "register": "encyclopedic",
+      "input_file": "newiki-20261201-pages-articles.xml.bz2",
+      "input_sha256": "789a4e529937dc746f21ffd6ac7927d3049d169c18434eb8d80f66c7dac54b51",
+      "word_tokens": 5476199,
+      "types": 375558,
+      "sentences_dropped_for_benchmark_overlap": 0
+    },
+    {
+      "id": "wikimedia-newikibooks",
+      "title": "Nepali Wikibooks, pages-articles dump of 2026-12-01",
+      "kind": "corpus counts",
+      "url": "https://dumps.wikimedia.org/newikibooks/20261201/newikibooks-20261201-pages-articles.xml.bz2",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "licence_url": "https://dumps.wikimedia.org/legal.html",
+      "attribution": "Wikibooks contributors, Nepali Wikibooks (ne.wikibooks.org), Wikimedia Foundation dumps.",
+      "duty": "Attribution and share-alike (CC BY-SA 4.0, also GFDL).",
+      "retrieved": "2026-12-24",
+      "register": "other",
+      "input_file": "newikibooks-20261201-pages-articles.xml.bz2",
+      "input_sha256": "8300c07970fdff7839a40daf07eeb534eb52c6060d1483a5c01e2867ab2137af",
+      "word_tokens": 364179,
+      "types": 62940,
+      "sentences_dropped_for_benchmark_overlap": 0
+    },
+    {
+      "id": "openslr54-transcripts",
+      "title": "OpenSLR 54, Large Nepali ASR training set, transcripts only",
+      "kind": "corpus counts",
+      "url": "https://www.openslr.org/54/",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "licence_url": "https://www.openslr.org/54/",
+      "attribution": "Copyright 2016-2018 Google, Inc. (Kjartansson et al., SLTU 2018), OpenSLR resource 54.",
+      "duty": "Attribution and share-alike (CC BY-SA 4.0).",
+      "retrieved": "2026-12-24",
+      "register": "other",
+      "input_file": "utt_spk_text.tsv",
+      "input_sha256": "2e4379f4799a280ef71150bce91dc629cc87e89ae344db1ec1575b00c76740fa",
+      "word_tokens": 239254,
+      "types": 46606,
+      "sentences_dropped_for_benchmark_overlap": 0
+    }
+  ],
+  "optional_files": {
+    "words.tsv.gz": "words this pack adds to the base vocabulary, admitted by vocabulary_admission.py on evidence of this pack: word, ground, source classes"
+  },
+  "build": [
+    "python3 tools/dict-pipeline/prepare_open_corpora.py --raw-dir <raw> --out-dir <work>/prep wikimedia-newiki wikimedia-newikibooks openslr54-transcripts",
+    "python3 tools/dict-pipeline/corpus_counts.py --prepared-dir <work>/prep wikimedia-newiki wikimedia-newikibooks openslr54-transcripts",
+    "python3 tools/dict-pipeline/pack_manifests.py"
+  ],
+  "reader_contract": {
+    "unigrams/<corpus>.tsv.gz": "word<TAB>count<TAB>documents, one corpus per file, sorted by word; '#' lines are comments",
+    "bigrams/<corpus>.tsv.gz": "first<TAB>second<TAB>count, at most 32 continuations per first word",
+    "manifest.json": "per corpus: word_tokens, types, estimated_vocabulary, lidstone (smoothing constant), part (register group)",
+    "names.tsv.gz": "word<TAB>evidence kinds (names pack only)",
+    "admitted_words.tsv.gz / words.tsv.gz": "word<TAB>ground<TAB>source classes: vocabulary the pack adds",
+    "mixing": "per pack a probability U_g(w) from that pack's tables alone (weighting.WeightModel); the engine mixes U(w) = sum_g share_g * U_g(w) with the shares of ../mixture.json renormalised over the installed packs"
+  },
+  "files": {
+    "LICENSES/CC-BY-SA-4.0.txt": {
+      "sha256": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+      "bytes": 20138
+    },
+    "bigrams/openslr54-transcripts.tsv.gz": {
+      "sha256": "903009838bf34b9531c26c7af158164349dd0389353ce155ebae87cef217c348",
+      "bytes": 28223
+    },
+    "bigrams/wikimedia-newiki.tsv.gz": {
+      "sha256": "9f2a64df3b82bece00b8b895cd8c902f6cafdc63c1519dac13e22f26d551d35c",
+      "bytes": 854258
+    },
+    "bigrams/wikimedia-newikibooks.tsv.gz": {
+      "sha256": "a1a3c4c8357eeda2df7df2d40e091aea747e83634d046dba85bd37652a75f97a",
+      "bytes": 63801
+    },
+    "manifest.json": {
+      "sha256": "9e874afb794252fe2baa52b1dd085ac78b09c43003105563cd63c90a813758ed",
+      "bytes": 8197
+    },
+    "unigrams/openslr54-transcripts.tsv.gz": {
+      "sha256": "57bf17d5b10cbff72ce9ae47c44a0f1235fd296ab07f8fd3b37113af8019b04a",
+      "bytes": 222172
+    },
+    "unigrams/wikimedia-newiki.tsv.gz": {
+      "sha256": "b6c0633a300812a373d1b213ff2a51ff35149a0271387117f57cc6cf129a0c5e",
+      "bytes": 831833
+    },
+    "unigrams/wikimedia-newikibooks.tsv.gz": {
+      "sha256": "996f16450b74177796543c718153d7578d943da57f6c2e7538751e879b8bede8",
+      "bytes": 327152
+    }
+  },
+  "bytes": 2355774
+}

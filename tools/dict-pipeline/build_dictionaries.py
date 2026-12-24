@@ -495,6 +495,37 @@ def nepali_evidence_groups(
     return tuple(groups)
 
 
+MIXTURE_FILE = "mixture.json"
+
+
+def committed_mixture_shares(configuration: str, packs_dir: Path) -> Optional[Dict[str, float]]:
+    """The shares recorded in ``<packs>/mixture.json`` for a configuration, or None."""
+    path = packs_dir / MIXTURE_FILE
+    if not path.is_file():
+        return None
+    record = json.loads(path.read_text(encoding="utf-8")).get("configurations", {}).get(configuration)
+    return {str(g): float(v) for g, v in record["shares"].items()} if record else None
+
+
+def development_counts(prepared_dir: Path, corpus_ids: Sequence[str]) -> Dict[str, Dict[str, int]]:
+    """Word counts of ``dev.txt`` of each named corpus under a folder of prepared corpora."""
+    normalizer = corpus_counts.TokenNormalizer()
+    out: Dict[str, Dict[str, int]] = {}
+    for corpus_id in corpus_ids:
+        dev_path = prepared_dir / corpus_id / "dev.txt"
+        if not dev_path.is_file():
+            continue
+        counts: Dict[str, int] = {}
+        with dev_path.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                for token in line.split():
+                    word = normalizer(token)
+                    if word:
+                        counts[word] = counts.get(word, 0) + 1
+        out[corpus_id] = counts
+    return out
+
+
 def nepali_build_inputs(
     dic_path: Path,
     aff_path: Path,
@@ -508,6 +539,7 @@ def nepali_build_inputs(
     extra_admitted: Sequence[Path] = (),
     with_names_pack: bool = False,
     kotlin_lists_dir: Path = KOTLIN_LISTS_DIR,
+    fit_mixture_on: Optional[Path] = None,
 ) -> nepali_lexicon.BuildInputs:
     """Collects every input of the Nepali lexicon build. Nothing outside the repository is read
     except the two pinned Hunspell files and, for the experimental configuration, the folders
@@ -534,6 +566,11 @@ def nepali_build_inputs(
         max_words=max_words,
     )
     names_path = packs_dir / "names" / "names.tsv.gz"
+    development = None
+    if fit_mixture_on is not None:
+        development = development_counts(fit_mixture_on, [cid for group in groups for cid in group.corpus_ids])
+    elif shares is None:
+        shares = committed_mixture_shares(configuration, packs_dir)
     return nepali_lexicon.BuildInputs(
         dic_lines=dic_lines,
         sfx_rules=sfx_rules,
@@ -547,6 +584,7 @@ def nepali_build_inputs(
         offensive=frozenset(offensive),
         extra_words=tuple((w, fl) for w, _freq, fl in load_extra_nepali(extra_paths)),
         name_words_as_entries=with_names_pack,
+        development=development,
     )
 
 
@@ -1355,7 +1393,17 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--mixture-shares", default="",
-        help="Mixture shares of the groups, for example base=0.4,open-sa=0.6. Default: equal shares.",
+        help=(
+            "Mixture shares of the groups, for example base=0.4,open-sa=0.6. Default: the shares recorded in "
+            "<packs>/mixture.json for the configuration, else equal shares."
+        ),
+    )
+    parser.add_argument(
+        "--fit-mixture-on", type=Path, default=None,
+        help=(
+            "Folder of prepared corpora. The shares are then fitted on dev.txt of every corpus of the "
+            "configuration (expectation maximisation, each corpus with the same say) instead of read."
+        ),
     )
     parser.add_argument(
         "--extra-admitted", type=Path, action="append", default=[],
@@ -1533,6 +1581,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         shares=parse_mixture_shares(args.mixture_shares),
         extra_admitted=args.extra_admitted,
         with_names_pack=args.with_names_pack,
+        fit_mixture_on=args.fit_mixture_on,
     )
     build = nepali_lexicon.build_lexicon(inputs, log=lambda m: print(f"[ne_NP] {m}", flush=True))
     missing_kotlin = [row[0] for row in build.review["kotlin_intake"] if row[1] == "missing"]

@@ -15,6 +15,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import shutil
 import sys
 import tempfile
 import types
@@ -32,6 +33,7 @@ import corpus_counts as cc  # noqa: E402
 import morphology  # noqa: E402
 import nepali_lexicon as lexicon  # noqa: E402
 import orthography_repairs as repairs  # noqa: E402
+import pack_manifests  # noqa: E402
 import prepare_name_lists as names  # noqa: E402
 import prepare_open_corpora as prep  # noqa: E402
 import tiers  # noqa: E402
@@ -823,6 +825,76 @@ class LexiconBuildTest(unittest.TestCase):
             (Path(tmp) / "Other.kt").write_text('val x = """\nपानी 1\n"""\n', encoding="utf-8")
             found = lexicon.read_kotlin_word_lists(Path(tmp))
             self.assertEqual(found, {"घर": ("LexiconSample",), "आज": ("LexiconSample",), "म": ("LexiconSample",)})
+
+
+class PackTest(unittest.TestCase):
+    """The licence-separated packs of contract C5, as they are committed."""
+
+    def setUp(self) -> None:
+        self.packs_dir = cc.PACKS_DIR
+        self.registry = json.loads((self.packs_dir / cc.CORPORA_FILE).read_text(encoding="utf-8"))
+
+    def test_manifests_match_their_folders(self) -> None:
+        self.assertEqual(pack_manifests.stale_files(self.packs_dir), [])
+
+    def test_every_table_sits_in_the_pack_of_its_licence_group(self) -> None:
+        by_id = {c["id"]: c for c in self.registry["corpora"]}
+        for pack in self.registry["packs"]:
+            for kind in ("unigrams", "bigrams"):
+                for table in sorted((self.packs_dir / pack / kind).glob("*.tsv.gz")):
+                    corpus = by_id[table.name[: -len(".tsv.gz")]]
+                    self.assertEqual(corpus["pack"], pack, table)
+                    self.assertNotEqual(corpus["class"], "internal", table)
+
+    def test_no_share_alike_source_feeds_the_base_or_the_names_pack(self) -> None:
+        for pack in ("base", "names"):
+            manifest = json.loads((self.packs_dir / pack / pack_manifests.PACK_FILE).read_text(encoding="utf-8"))
+            for source in manifest["sources"]:
+                self.assertNotIn("SA", source["licence_spdx"].split("-"), source["id"])
+                self.assertNotIn("ODbL", source["licence_spdx"], source["id"])
+
+    def test_a_pack_names_licence_text_attribution_sources_and_commands(self) -> None:
+        for pack in self.registry["packs"]:
+            folder = self.packs_dir / pack
+            manifest = json.loads((folder / pack_manifests.PACK_FILE).read_text(encoding="utf-8"))
+            self.assertEqual(manifest["id"], pack)
+            self.assertTrue(manifest["licence_spdx"] and manifest["version"] and manifest["build"])
+            for name in manifest["licence_files"]:
+                self.assertGreater((folder / name).stat().st_size, 100, name)
+            self.assertTrue((folder / pack_manifests.ATTRIBUTION_FILE).is_file())
+            for source in manifest["sources"]:
+                self.assertTrue(source["url"].startswith("https://"), source["id"])
+                self.assertTrue(source["licence_spdx"] and source["attribution"], source["id"])
+                self.assertTrue(
+                    source.get("input_sha256") or source.get("inputs_sha256") or source.get("tables"), source["id"]
+                )
+
+    def test_recorded_shares_cover_the_packs_of_each_configuration_and_sum_to_one(self) -> None:
+        for name, configuration in self.registry["configurations"].items():
+            if configuration["internal"]:
+                self.assertIsNone(bd.committed_mixture_shares(name, self.packs_dir), name)  # never committed
+                continue
+            shares = bd.committed_mixture_shares(name, self.packs_dir)
+            self.assertEqual(sorted(shares), sorted(configuration["packs"]), name)
+            self.assertAlmostEqual(sum(shares.values()), 1.0, places=5)
+
+    def test_development_counts_read_dev_text_only(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "c1"
+            folder.mkdir()
+            (folder / "dev.txt").write_text("घर छ\nघर <num> ठुलो\n", encoding="utf-8")
+            (folder / "train.txt").write_text("पानी पानी पानी\n", encoding="utf-8")
+            counts = bd.development_counts(Path(tmp), ["c1", "absent"])
+        self.assertEqual(counts, {"c1": {"घर": 2, "छ": 1, "ठुलो": 1}})
+
+    def test_a_stale_manifest_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(self.packs_dir.parent, Path(tmp) / "sources")  # the base pack names a table beside packs/
+            copy = Path(tmp) / "sources" / self.packs_dir.name
+            self.assertEqual(pack_manifests.stale_files(copy), [])
+            with (copy / "names" / "names.tsv.gz").open("ab") as fh:
+                fh.write(b"x")
+            self.assertEqual(pack_manifests.stale_files(copy), ["names/PACK.json"])
 
 
 class VerifierTest(unittest.TestCase):

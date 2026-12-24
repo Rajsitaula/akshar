@@ -78,7 +78,7 @@
       "register": "conversational",
       "part": "general",
       "doc_kind": "sentence",
-      "licence_spdx": "CC-BY-2.0-FR",
+      "licence_spdx": "LicenseRef-CC-BY-2.0-FR",
       "licence_url": "https://tatoeba.org/en/downloads",
       "url": "https://downloads.tatoeba.org/exports/per_language/npi/npi_sentences.tsv.bz2",
       "attribution": "Tatoeba contributors (tatoeba.org).",
@@ -182,5 +182,79 @@
       "id": "osm-nepal-names",
       "reason": "ODbL 1.0: its own pack, not built yet."
     }
-  ]
+  ],
+  "packs": {
+    "base": {
+      "title": "Akshar Nepali base pack",
+      "version": "1",
+      "source_class": "production",
+      "licence_spdx": "LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0",
+      "licence_note": "Vocabulary: Madan Puraskar Pustakalaya Hunspell dictionary (LGPL-2.1-only) and the project's own lists (Apache-2.0). Weights and pairs: aggregate counts from corpora under attribution licences and CC0. No share-alike source.",
+      "licence_files": [
+        "LICENSES/CC-BY-4.0.txt",
+        "LICENSES/CC-BY-3.0.txt",
+        "LICENSES/CC-BY-2.0-FR.txt",
+        "LICENSES/CC0-1.0.txt"
+      ],
+      "licence_files_elsewhere": "The LGPL-2.1 text is fetched with the Hunspell files (tools/dict-pipeline/sources.json) and shipped as app/src/main/assets/ime/dict/ne_NP/LICENSE_LGPL-2.1.txt.",
+      "vocabulary_sources": [
+        {
+          "id": "mpp-ne-np",
+          "title": "Madan Puraskar Pustakalaya ne_NP Hunspell dictionary",
+          "licence_spdx": "LGPL-2.1-only",
+          "pinned_in": "tools/dict-pipeline/sources.json"
+        },
+        {
+          "id": "akshar-lists",
+          "title": "The project's own word lists (build_dictionaries.py, the engine's Lexicon*.kt lists, sources/akshar/offensive_ne.txt)",
+          "licence_spdx": "Apache-2.0"
+        }
+      ],
+      "optional_files": {
+        "admitted_words.tsv.gz": "words admitted by vocabulary_admission.py on production-class evidence: word, ground, source classes"
+      },
+      "build": [
+        "python3 tools/dict-pipeline/prepare_open_corpora.py --raw-dir <raw> --out-dir <work>/prep opus-globalvoices-ne tatoeba-npi common-voice-sentences-ne",
+        "python3 tools/dict-pipeline/corpus_counts.py --prepared-dir <work>/prep opus-globalvoices-ne tatoeba-npi common-voice-sentences-ne",
+        "python3 tools/dict-pipeline/pack_manifests.py"
+      ]
+    },
+    "open-sa": {
+      "title": "Akshar Nepali open share-alike pack",
+      "version": "1",
+      "source_class": "pack",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "licence_note": "Every table of this pack is computed only from CC BY-SA 4.0 text and is itself offered under CC BY-SA 4.0. Nothing of it is fused into the base lexicon.",
+      "licence_files": [
+        "LICENSES/CC-BY-SA-4.0.txt"
+      ],
+      "vocabulary_sources": [],
+      "optional_files": {
+        "words.tsv.gz": "words this pack adds to the base vocabulary, admitted by vocabulary_admission.py on evidence of this pack: word, ground, source classes"
+      },
+      "build": [
+        "python3 tools/dict-pipeline/prepare_open_corpora.py --raw-dir <raw> --out-dir <work>/prep wikimedia-newiki wikimedia-newikibooks openslr54-transcripts",
+        "python3 tools/dict-pipeline/corpus_counts.py --prepared-dir <work>/prep wikimedia-newiki wikimedia-newikibooks openslr54-transcripts",
+        "python3 tools/dict-pipeline/pack_manifests.py"
+      ]
+    },
+    "names": {
+      "title": "Akshar Nepali names pack",
+      "version": "1",
+      "source_class": "production",
+      "licence_spdx": "CC0-1.0 AND CC-BY-4.0 AND MIT",
+      "licence_note": "Single name words from public-domain, attribution and MIT sources. No share-alike source.",
+      "licence_files": [
+        "LICENSES/CC0-1.0.txt",
+        "LICENSES/CC-BY-4.0.txt",
+        "LICENSES/MIT.txt"
+      ],
+      "vocabulary_sources": [],
+      "optional_files": {},
+      "build": [
+        "python3 tools/dict-pipeline/prepare_name_lists.py --raw-dir <raw>",
+        "python3 tools/dict-pipeline/pack_manifests.py"
+      ]
+    }
+  }
 }
