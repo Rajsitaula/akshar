@@ -7,23 +7,27 @@ voice decoder, next-word prediction, autocorrect and candidate ranking can all a
 question through one interface, `NepaliLanguageModel`.
 
 It is not a neural model. It has no native code, needs no network and adds no runtime
-dependency. A model is one file that is read in place from one `ByteArray`.
+dependency. A model is one file that is read in place, from a `ByteArray` or from a mapped file.
 
-Status on 2026-12-24: work in progress. The pipeline, the file format, the reader, the run-time
-mixture and their tests exist. No model file is part of the app yet: nothing under `app/` reads
-one. Sections 7 and 8 say what has been measured so far (Raspberry Pi 5, JVM; nothing here is an
-Android measurement) and what has not.
+Status on 2026-12-24: the pipeline, the file format, the reader, the run-time mixture, the
+safeguards against reconstruction and their tests exist, and two model files that follow the
+shipping rules have been built and measured. No model file is part of the app yet: nothing under
+`app/` reads one, and no model file is committed. Section 8 says what has been measured
+(Raspberry Pi 5, Python 3 and JDK 17; nothing here is an Android measurement, and a lower
+perplexity or a higher word coverage is not a measurement of voice recognition) and section 9
+what has not.
 
 ## Contents
 
 1. [Data policy: packs](#1-data-policy-packs)
 2. [Text rules](#2-text-rules)
 3. [The pipeline](#3-the-pipeline)
-4. [The AKLM file format](#4-the-aklm-file-format)
-5. [The runtime](#5-the-runtime)
-6. [Contract for callers](#6-contract-for-callers)
-7. [Measurements](#7-measurements)
-8. [What is not done](#8-what-is-not-done)
+4. [Safeguards against reconstruction](#4-safeguards-against-reconstruction)
+5. [The AKLM file format](#5-the-aklm-file-format)
+6. [The runtime](#6-the-runtime)
+7. [Contract for callers](#7-contract-for-callers)
+8. [Measurements](#8-measurements)
+9. [What is not done](#9-what-is-not-done)
 
 ## 1. Data policy: packs
 
@@ -45,21 +49,17 @@ Rules the pipeline enforces (`tools/lm/lmbuild.py`, `tools/lm/sources.json`):
   reported numbers.
 - Packs are combined at run time, not at build time: `AksharMixtureLanguageModel` loads the model
   files that are installed and adds their probabilities with weights. Nothing of one file is
-  copied into another. Section 7 reports what this separation costs against one model trained on
-  the pooled text.
+  copied into another, so a pack can be removed without rebuilding anything. Section 8 reports
+  what this separation costs against one model trained on the pooled text.
 - Nothing quarantined is read, at any step: not as text, not as vocabulary, not as a filter and
   not for evaluation. A source whose resource the survey marks other than approved stops the
   pipeline. The vocabulary of a model is the most frequent words of its own training text. It
   does not come from the shipped lexicon, the Brihat-derived lists or Nepali Wiktionary, and it
   is not filtered by them.
-- A model cannot be used to rebuild a sentence of its sources. No n-gram is longer than four
-  words. No n-gram of two or more words is stored unless it was seen at least twice in the
-  training text (`--cutoffs 1,2,2,2`, the default, refused if lowered without `--experiment`),
-  and no word enters a vocabulary unless it was seen at least twice. Exact duplicate sentences
-  are removed inside each source before counting, so two occurrences are two different
-  sentences of that source. Entropy pruning then removes most of the remaining long n-grams.
-  Numbers and words in Latin letters are replaced by class tokens before counting, so telephone
-  numbers, e-mail addresses, URLs and identifiers cannot enter a model.
+- A model that may ship passes the reconstruction test of section 4 before it is written, and
+  its manifest records the limits and the result.
+- No list derived from a voter roll is read. The person-name filter uses only the rows of the
+  names pack that come from Wikidata.
 - Benchmark text is never training text. Before counting, every corpus sentence that shares 8 or
   more consecutive words (after the text rules below) with a reference of FLEURS dev or test,
   `benchmarks/voice/manifests/*.jsonl` or `benchmarks/datasets/**` is removed and counted.
@@ -78,7 +78,7 @@ scaled weights, not counts, and it was filtered by the old lexicon.
 A model only helps if the text it is asked about is cut into words the same way as the text it
 was trained on. The rules exist twice, `tools/lm/lmtext.py` for training and
 `NepaliLmText` in the core for the keyboard, and a parity test holds them together
-(section 5).
+(section 6).
 
 1. Unicode NFC first.
 2. A sentence ends at `।`, `॥`, `?`, `!`, `|` and at a line break. A Latin full stop does not end
@@ -110,43 +110,95 @@ Python standard library only. Data lives outside the repository in a data direct
 
 ```
 raw/<source>/                  downloads with SOURCE.json (not made by this tool)
-corpus/<source>/               train.txt dev.txt test.txt heldout.bin stats.json   prepare
-work/ling-lm/counts/<tag>/     types.tsv  <source>.fwd  <source>.rev               count
-work/ling-lm/models/<name>/    estimator scratch, cached unpruned model            build
-lm/packs/<pack>/<name>.aklm    a model that may ship, with <name>.manifest.json    build
-lm/experiments/, lm/internal/  pooled comparisons and internal experiments         build
-lm/eval/<label>.json           measurements                                        lmeval.py
+corpus/<source>/               train.txt train.docs dev.txt test.txt heldout.bin stats.json   prepare
+work/ling-lm/counts/<tag>/     types.tsv  <source>.fwd  <source>.rev                          count
+work/ling-lm/counts/<tag>/     <source>.df1 .. .df4, document frequencies                     docfreq
+work/ling-lm/models/<name>/    estimator scratch, cached unpruned model, removals.txt         build
+lm/packs/<pack>/<name>.aklm    a model that may ship, with <name>.manifest.json               build
+lm/experiments/, lm/internal/  pooled comparisons and internal experiments                    build
+lm/eval/<label>.json           measurements                                                   lmeval.py
 ```
 
 ```
 python3 -B tools/lm/lmbuild.py --data-dir D prepare --pack all --fleurs-dir F
-python3 -B tools/lm/lmbuild.py --data-dir D count --tag all --pack all
-python3 -B tools/lm/lmbuild.py --data-dir D build --tag all --pack open-sa --name NAME \
-    --order 3 --vocab 60000 --prune 1e-7
+python3 -B tools/lm/lmbuild.py --data-dir D count --tag open --pack base --pack open-sa
+python3 -B tools/lm/lmbuild.py --data-dir D docfreq --tag open --pack base --pack open-sa
+python3 -B tools/lm/lmbuild.py --data-dir D build --tag open --pack open-sa --name ne-open-sa-3g \
+    --order 3 --vocab 120000 --min-count 1,3,3 --min-df 1,2,3 --min-word-df 3 --names pair \
+    --guard-rounds 8
+python3 -B tools/lm/lmeval.py --data-dir D reference-fit --model packs/base/A.aklm,packs/open-sa/B.aklm
+python3 -B tools/lm/lmbuild.py --data-dir D weight --model packs/open-sa/B.aklm --weight 0.77
+python3 -B tools/lm/reconstruct.py --data-dir D --model lm/packs/open-sa/B.aklm
 python3 -B -m unittest tools/lm/test_lm.py
 ```
 
 | Step | Module | What it does |
 |---|---|---|
-| prepare | `corpus.py` | Reads a source (plain, gzip, bzip2, tab separated column, byte slices of a large file, MediaWiki dump), applies the text rules, drops sentences that are too short (under 2 tokens), too long (over 200), under 60 % Devanagari words, overlapping a benchmark, or exact duplicates, and writes the slices. |
+| prepare | `corpus.py` | Reads a source (plain, gzip, bzip2, tab separated column, byte slices of a large file, MediaWiki dump), applies the text rules, drops sentences that are too short (under 2 tokens), too long (over 200), under 60 % Devanagari words, overlapping a benchmark, or exact duplicates, and writes the slices. `train.docs` holds the document number of every training sentence: the page for a MediaWiki dump, the line of the source otherwise. |
 | split | `corpus.py` | A sentence goes to dev, test or train by a 64-bit BLAKE2b hash of its words: 2 % dev and 2 % test for large sources, 10 % and 10 % for sources under one million tokens. A sentence held out in one source is dropped from the training slice of every other source. |
 | count | `counts.py`, `extsort.py` | One pass over a training slice writes every 4-word window twice, sorted oldest word first and newest word first, in chunks merged on disk. Cutting the keys gives every n-gram of order 1 to 4, so one count serves every order and every vocabulary size. Counts stay per source, so any source can be left out of a model. |
-| vocabulary | `counts.py` | The most frequent words of the chosen sources, at least two occurrences each. Ids are in code point order. |
-| estimate | `estimate.py` | Interpolated modified Kneser-Ney (`mkn`), Kneser-Ney with one discount (`kn`) or absolute discounting on raw counts (`abs`), with count cut-offs per order. Three streaming passes; the model is kept as sorted arrays, never as one object per n-gram. |
+| docfreq | `counts.py` | For every n-gram of order 1 to 4, the number of different documents it occurs in. |
+| vocabulary | `counts.py` | The most frequent words of the chosen sources that occur in enough documents (`--min-word-df`). Ids are in code point order. |
+| estimate | `estimate.py` | Interpolated modified Kneser-Ney (`mkn`), Kneser-Ney with one discount (`kn`) or absolute discounting on raw counts (`abs`). An n-gram is kept only above the limits of its order on occurrences (`--min-count`) and documents (`--min-df`), and only if no filter of section 4 rejects it. Three streaming passes; the model is kept as sorted arrays, never as one object per n-gram. |
 | prune | `estimate.py` | Entropy pruning (Stolcke): an n-gram is removed when removing it changes the model by less than a threshold; backoff weights are renormalised. |
-| write | `aklm.py` | Quantises, writes the file, and holds a reference reader used by the tests. |
+| write | `aklm.py` | Quantises, writes the file, and holds the reference reader used by the tests and by `lmeval.py reference`. |
 | unknown words | `lmbuild.py` | A character n-gram model of the word types of the same sources, stored in the same file. |
-| manifest | `lmbuild.py` | Next to every model: sources with licence, URL, sha256 and date of the raw file, counts per slice, dropped sentences and why, options, n-gram counts, sizes, sha256, the pack and licence position, the reconstruction guard. |
+| guard | `reconstruct.py`, `lmbuild.py` | The reconstruction test and the targeted removal of section 4. |
+| weight | `lmbuild.py`, `lmeval.py` | `reference-fit` fits the mixture weights of several files on development text (EM); `weight` stores one in a file. |
+| manifest | `lmbuild.py` | Next to every model: sources with licence, URL, sha256 and date of the raw file, counts per slice, dropped sentences and why, options, n-gram counts, sizes, sha256, the pack and licence position, the limits, filters, removal list hash and the result of the reconstruction test. |
 
 The estimator is checked against a slow implementation written from the definition of modified
 Kneser-Ney, for orders 1 to 4, and every scheme is checked to give probabilities that sum to one,
-with cut-offs and after pruning (`tools/lm/test_lm.py`).
+with limits and after pruning (`tools/lm/test_lm.py`).
 
 Memory: counting keeps at most two million distinct windows in memory before it writes a sorted
 chunk; estimation streams its inputs and holds only the finished model arrays (about 36 bytes an
-n-gram in Python).
+n-gram in Python). Section 8 gives the measured peaks.
 
-## 4. The AKLM file format
+## 4. Safeguards against reconstruction
+
+A model that ships must not let anybody rebuild sentences of its sources. The governance study
+(`reports/governance/STATISTICS_DISTRIBUTION.md`, section 9) proposed engineering safeguards;
+this is what the pipeline does and what was measured. None of this is a legal threshold.
+
+1. Order. Shipped models are of order 3. Order 4 was built and measured (section 8) and is not
+   proposed for shipping.
+2. Limits on every kept n-gram, per order: occurrences (`--min-count`) and number of different
+   documents (`--min-df`). A word enters the vocabulary only if it occurs in at least
+   `--min-word-df` documents. Limits may not fall with the order. Exact duplicate sentences are
+   removed inside each source before counting.
+3. Person names (`--names off|pair|any`). The names come from the `wikidata:person` rows of the
+   names pack. `pair` drops an n-gram that holds two adjacent name words, or any word directly
+   after an honorific; `any` drops every n-gram of two or more words with a name word. Single
+   words stay in the vocabulary: a name is a word people type.
+4. Numbers and Latin words are class tokens before counting, so telephone numbers, e-mail
+   addresses, URLs and identifiers cannot enter a model, and a number sequence is one token.
+5. One model per licence group, combined only at run time, so a group can be removed.
+6. The reconstruction test (`tools/lm/reconstruct.py`). It asks of the finished file, with the
+   reader the device uses: starting from the sentence start, from any word or from any stored
+   history, and always taking the most probable next word, how long a run of words of a training
+   sentence comes out? Because the state of the model is the last `order - 1` words, this is
+   decided by one pass over the training slices: at each position, is the next word the reader's
+   first choice? The test reports the longest run, the number of different spans of 8 words, and
+   how many of those occur in one document only. It fails when a span of 8 or more words that
+   occurs in a single document comes out. Spans that many documents share (infobox and stub
+   sentences of Wikipedia, for example) are counted but do not fail the test: they are not one
+   author's sentence.
+7. Targeted removal (`--guard-rounds N`). Limits alone did not pass the test at any level tried
+   (section 8), so the build repeats: write the file, run the test, put on a removal list the
+   longest stored n-gram that ends at the last word of every failing span, and estimate again
+   without any n-gram that contains a listed one, until the test passes. The list stays in the
+   build directory; the manifest records its size and hash, never its words.
+
+The manifest of every model that may ship carries the limits by order, the name filter, the
+size of the removal list and the test result (`reconstruction_guard`). The test and the manifest
+hold lengths and counts only, never text.
+
+What the test does not show: it measures greedy regeneration. Someone with the file can still
+read off which word pairs and triples were frequent in the sources; that is what a language
+model is.
+
+## 5. The AKLM file format
 
 Version 1, little-endian, read in place. The complete layout is the module comment of
 `tools/lm/aklm.py`; in short:
@@ -164,7 +216,7 @@ Version 1, little-endian, read in place. The complete layout is the module comme
 - `META`: a small JSON description (name, order, sources, packs, licence).
 - `MIXW` (optional): one float, the weight of this model in a run-time mixture.
 
-Two table layouts were built and measured (section 7):
+Two table layouts were built and measured (section 8):
 
 | Layout | Storage | Use |
 |---|---|---|
@@ -172,19 +224,27 @@ Two table layouts were built and measured (section 7):
 | 2, bit-packed rows | all fields of an n-gram in one row of exactly as many bits as needed | smallest file |
 
 Probabilities and backoff weights are natural logarithms, stored either as an 8-bit index into a
-256-entry codebook (Lloyd's algorithm, with an exact zero for backoff weights) or as 16-bit
-linear codes.
+codebook of at most 256 levels or as 16-bit linear codes. The 8-bit codebook is made by Lloyd's
+algorithm. For probabilities a value weighs the square root of its probability when the cells
+are chosen, and a level decodes to the logarithm of the mean probability of its cell, so the
+probability mass of a cell is kept. For backoff weights every value weighs the same, a level is
+the mean, and zero is exact. The first codebook counted every stored n-gram once: nearly all
+levels went to rare n-grams, the 512 most probable words shared 5 levels, and the probabilities
+of the empty history summed to 0.97. Section 8 has the comparison.
 
 Ids: 0 `<unk>`, 1 sentence start, 2 sentence end, 3 `<num>`, 4 `<foreign>`, then the words.
 
-## 5. The runtime
+## 6. The runtime
 
-`core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/lm/`
+`core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/lm/`, and
+`src/jvmMain/.../lm/AklmFiles.kt` for mapped files.
 
 | Class | Role |
 |---|---|
 | `NepaliLanguageModel` | The interface every caller uses. |
-| `AksharNgramLanguageModel` | One model file. `load(bytes)` validates magic, version, length, CRC-32 and every section bound, and throws `AksharLmFormatException` on anything else; `loadOrNull` returns null instead. Nothing is unpacked: the array is kept and read in place, lookups allocate nothing. |
+| `AksharNgramLanguageModel` | One model file. `load` validates magic, version, length, CRC-32 and every section bound, and throws `AksharLmFormatException` on anything else; `loadOrNull` returns null instead. Nothing is unpacked: the bytes are kept and read in place, lookups allocate nothing. |
+| `AklmBytes` | The bytes of a file: a size and a byte at an index. `load(ByteArray)` wraps an array; any other storage implements the two members. |
+| `AklmFiles`, `AklmBuffer` (JVM and Android) | `AklmFiles.map(file)` maps a file read-only and loads it; `map(channel, offset, length)` maps a region, which is how an uncompressed asset inside an APK is reached. `verifyChecksum = false` skips the one pass over the file that the CRC needs, so no page is read before it is used. |
 | `AksharMixtureLanguageModel` | Several model files as one model (packs). |
 | `NepaliLmText` | The text rules of section 2 for running text. |
 | `NgramTable` | Internal: the table reader for both layouts. |
@@ -193,7 +253,33 @@ Unknown words never get probability zero. `unknownWordLogProb(state, word)` is
 `logProb(state, <unk>)` plus the character model's score of the spelling, so a string that looks
 like a Nepali word costs less than a random one.
 
-Tests (all run on the JVM with kotlinc; see section 7 for what was run):
+One instance serves typing and voice. An instance is immutable after loading and holds no
+per-caller state: the state of a history is a `Long` the caller keeps. The keyboard service
+should load the installed packs once, build one mixture and hand the same object to the
+predictor and to the voice decoder.
+
+The vocabulary is not held a second time. Words are read from the `VOCB` section in place:
+`wordId` is a binary search over the front-coded blocks and `wordOf` decodes one block. The
+reader makes no string table and no hash map. A mixture keeps, per model, two `Int` arrays that
+translate between the ids of the model and the ids of the union vocabulary (4 bytes a word
+each); its cache of spelling scores is allocated only when an unknown word is first scored.
+
+Sharing word ids with the lexicon (`AksharBinaryLexicon`) was examined and is not done:
+
+- Measured on the files of section 8: 45.2 % of the words of the open-sa model and 87.2 % of the
+  words of the base model are keys of the shipped lexicon (165,444 keys); of the tokens of the
+  development text, 90.9 % are in the model and 79.9 % are in both. A model that could only name
+  lexicon words would lose 11 points of token coverage.
+- The saving would be the `VOCB` section: 459,614 of 4,223,513 bytes in the open-sa file, and
+  that part is mapped, not heap.
+- What it would take: a lexicon id space that covers the model vocabulary (or a model limited
+  to lexicon words), ids that stay stable between lexicon builds or a lexicon hash in the model
+  header that the reader checks, a build that reads the lexicon word list, a reader variant
+  without `VOCB`, and every pack built against the same list, which would also remove the
+  translation tables of the mixture. This couples every model file to one lexicon build, so it
+  is a decision for the owners of both.
+
+Tests (all run on the JVM with kotlinc; see section 8 for what was run):
 
 - `AksharNgramLanguageModelTest`: random models written by an independent test-only writer and
   read by the real reader, both layouts, 8 and 16 bits, orders 1 to 4: header, word ids, joiners,
@@ -207,29 +293,38 @@ Tests (all run on the JVM with kotlinc; see section 7 for what was run):
   Python pipeline wrote, and compares word ids, probabilities, unknown-word scores, predictions
   and tokenisation with what the Python reference reader computed. `tools/lm/test_lm.py` checks
   that the pipeline still writes those files byte for byte.
+- `AklmFilesTest` (JVM): a mapped file, a mapped region at an offset and a heap buffer give the
+  same answers as the array, with and without the checksum pass; a damaged mapped file is
+  refused.
 
-## 6. Contract for callers
+## 7. Contract for callers
 
 Loading:
 
 ```kotlin
-val model: NepaliLanguageModel = AksharNgramLanguageModel.load(bytes)      // one file
-val mixed: NepaliLanguageModel = AksharMixtureLanguageModel.of(listOf(base, openSa))  // packs
+val base = AksharNgramLanguageModel.load(bytes)                 // a ByteArray holding the file
+val openSa = AklmFiles.map(File(dir, "ne-open-sa-3g.aklm"))     // JVM and Android: mapped
+val model: NepaliLanguageModel = AksharMixtureLanguageModel.of(listOf(base, openSa))
 ```
 
-- `bytes` is the whole file, read once. The reader keeps the array and never copies it; the
-  caller must not change it. Heap cost is the file size plus a few kilobytes of decode tables.
-  A mixture adds three 4-byte tables per model and word of the union vocabulary.
+- An array is kept and never copied; the caller must not change it. Its heap cost is the file
+  size plus a few kilobytes of decode tables. A mapped file costs those few kilobytes of heap;
+  its pages belong to the page cache and the system can drop and reload them.
+- `AksharMixtureLanguageModel.of(models, weights)` takes the weights stored in the files (`MIXW`)
+  when `weights` is null and renormalises them over the models given, so the same call works
+  with one pack or several. A single file can also be used directly: it is a
+  `NepaliLanguageModel` itself.
 - A damaged or foreign file never loads: the caller gets an exception (or null) and should run
   without a language model.
-- Instances are immutable and may be shared between threads.
+- Instances are immutable and may be shared between threads and between features.
 
 Asking:
 
 1. Turn text into tokens with `NepaliLmText.tokenize`, `sentences` or, for the text before the
    cursor, `contextTokens`. Do not pass raw text.
 2. Start at `startState` at the beginning of a sentence, or at `0L` when the history is unknown.
-   Move with `nextState(state, wordId(token))`.
+   Move with `nextState(state, wordId(token))`; `NepaliLmText.stateAfter(model, tokens)` does
+   both for a list of tokens.
 3. `logProb(state, id)` is the natural logarithm of P(word | history). `logProbEnd(state)` is the
    same for the end of the sentence. For a word with id 0 use `unknownWordLogProb(state, word)`.
    No call returns minus infinity or NaN for a valid state.
@@ -261,10 +356,12 @@ For the owners of other modules (nothing of theirs was changed here):
   offensive-word filter.
 - Autocorrect and candidate ranking: add `weight * logProb(state, wordId(candidate))` to the
   existing score of each candidate; an unknown candidate uses `unknownWordLogProb`.
-- Android: read the asset of each installed pack into a `ByteArray` on a background thread, call
-  `loadOrNull`, build the mixture once, keep it for the life of the keyboard service.
+- Android: store each pack's model uncompressed, map it with `AklmFiles.map` (a file) or with
+  the channel, offset and length of the asset, on a background thread; call the mixture once and
+  keep it for the life of the keyboard service. Reading the asset into a `ByteArray` and calling
+  `loadOrNull` also works and costs the file size in heap.
 
-## 7. Measurements
+## 8. Measurements
 
 Raspberry Pi 5, JDK 17, kotlinc 2.3.20. Not Android.
 
@@ -280,24 +377,133 @@ Corpus preparation (training slices, after all filters):
 | OpenSLR 54 transcripts | open-sa | spoken | 67,221 | 202,380 | 0 | 72,076 | 0 |
 | IndicCorp v2 (four parts) | internal | news and web | 4,307,324 | 63,297,795 | 1 | 83,168 | 325 |
 
-The base pack has 86,256 training tokens. A first base-pack trigram model (`ne-base-3g`, count
-cut-offs 1,2,2) is 205,114 bytes (135,106 gzip) with 7,916 words, 9,599 bigrams and 5,050
-trigrams; on the development slices of its own three sources its perplexity is 249.8 with 21.0 %
-of the words unknown (unquantised probabilities, Python estimator). That is far too little text
-for a useful model, and it is all that the production class holds today.
+Machine and reader are named with every table. "Python" is the reference reader of
+`tools/lm/aklm.py` on the quantised file; "JVM" is the Kotlin reader. Both give the same
+perplexities and prediction rates to the digits shown. Only development slices were used: no
+test slice, no FLEURS test, no held-out benchmark.
 
-Everything else is `NOT_MEASURED` yet: models of the `open-sa` pack, orders 2 to 4, vocabulary
-sizes, pruning levels, smoothing schemes, the run-time mixture against a pooled model, the
-predictor that ships today on the same inputs, registers, unknown-word separation, speed, load
-time and memory.
+Terms: `OOV` is the share of running words outside the vocabulary. `ppl` is the perplexity over
+the words the model knows (unknown words skipped), so it flatters a small vocabulary. `ppl open`
+scores every word, an unknown one through `<unk>` and the character model; it is the number to
+compare between configurations. Top 1 / 3 / 5 is how often the next word is among the first
+1, 3 or 5 predictions, over every position of the text.
 
-## 8. What is not done
+### 8.1 The two models that follow the shipping rules
 
-- The experiments listed above, and the choice of the size points that could ship.
-- Safeguards asked for after the first design: a document-frequency threshold beside the count
-  threshold for every stored n-gram, a filter for person names, and a reconstruction test that
-  tries to regenerate source sentences from a finished model. Preparation already records a
-  document number for every training sentence (`train.docs`); the rest is not written.
+Order 3, limits of occurrences 1 / 3 / 3 and of documents 1 / 2 / 3 by order, vocabulary words
+in at least 3 documents, name filter `pair`, targeted removal, 8-bit codebooks, byte columns.
+
+| | `ne-base-3g` | `ne-open-sa-3g` |
+|---|---:|---:|
+| Training tokens | 86,256 | 6,203,122 |
+| Vocabulary | 4,761 | 94,301 |
+| n-grams of 1 / 2 / 3 words | 4,761 / 5,059 / 2,291 | 94,301 / 289,987 / 159,721 |
+| File, bytes (gzip) | 140,350 (93,166) | 4,217,181 (2,108,707) |
+| Build time, peak memory (Python) | 3.7 s, 76 MB | 1,070 s with 4 guard rounds, 467 MB |
+| Mixture weight (EM on 17,543 development events) | 0.221 | 0.779 |
+| Reconstruction: longest run | 11 words | 23 words |
+| Reconstruction: spans of 8 words, of these from one document | 4, 0 | 512, 0 |
+| n-grams on the removal list | 0 | 140 |
+
+Counting the six sources took 96 s (peak 615 MB) and their document frequencies 149 s (peak
+390 MB).
+
+Perplexity and unknown words (Raspberry Pi 5, Python and JVM agree):
+
+| Development set (words) | base OOV | base ppl open | open-sa OOV | open-sa ppl | open-sa ppl open | both OOV | both ppl open |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| conversational (1,645) | 18.5 % | 1,756.6 | 7.7 % | 955.5 | 2,987.5 | 5.5 % | 1,207.8 |
+| spoken, OpenSLR 54 (12,722) | 40.7 % | 31,261.0 | 7.3 % | 728.3 | 2,236.4 | 7.2 % | 2,202.9 |
+| encyclopedic (59,527) | 39.4 % | 125,448.0 | 7.7 % | 576.3 | 2,617.9 | 7.7 % | 2,748.0 |
+| literary (19,765) | 51.3 % | 562,053.5 | 14.0 % | 1,291.5 | 23,779.1 | 14.0 % | 23,783.4 |
+| news, Global Voices (4,047) | 29.0 % | 36,829.8 | 11.5 % | 1,249.6 | 13,539.8 | 10.2 % | 8,388.1 |
+| news and web, IndicCorp (87,126) | 38.4 % | 132,126.5 | 8.6 % | 1,250.5 | 6,978.0 | 8.6 % | 6,770.3 |
+| FLEURS dev references (2,560) | 33.1 % | 67,587.9 | 7.9 % | 1,238.3 | 5,814.5 | 7.9 % | 5,541.0 |
+
+"both" is the run-time mixture of the two files. The base pack alone leaves 18 to 51 % of the
+words unknown: it is 86 thousand tokens of text.
+
+Next word among the first 1 / 3 / 5 predictions (Raspberry Pi 5, JVM), against the predictor
+that ships today (`NepaliWordPredictor.predictNextWords` with the shipped lexicon) at the same
+positions:
+
+| Development set | shipped predictor | base | open-sa | both |
+|---|---|---|---|---|
+| conversational | 3.1 / 5.1 / 5.4 % | 10.0 / 16.0 / 20.0 % | 5.7 / 9.6 / 12.8 % | 7.5 / 13.0 / 18.4 % |
+| spoken | 1.2 / 1.9 / 2.1 % | 2.5 / 5.3 / 6.5 % | 6.9 / 12.0 / 14.4 % | 7.0 / 11.9 / 14.5 % |
+| encyclopedic | 1.4 / 2.7 / 3.0 % | 4.7 / 8.2 / 9.5 % | 12.9 / 20.5 / 24.1 % | 12.8 / 20.7 / 24.2 % |
+| literary | 0.9 / 1.5 / 1.7 % | 2.6 / 4.6 / 5.6 % | 6.0 / 10.1 / 12.3 % | 6.1 / 10.2 / 12.4 % |
+| news | 2.4 / 3.7 / 4.1 % | 5.8 / 9.7 / 11.3 % | 6.7 / 12.4 / 14.7 % | 7.8 / 13.7 / 16.6 % |
+| news and web | 2.3 / 3.4 / 3.7 % | 4.2 / 7.2 / 8.8 % | 7.0 / 13.0 / 15.8 % | 7.1 / 13.2 / 16.1 % |
+| FLEURS dev references | 2.0 / 2.6 / 3.0 % | 4.9 / 8.7 / 9.9 % | 8.0 / 13.8 / 16.0 % | 8.2 / 13.9 / 16.2 % |
+
+The shipped predictor gives no answer at 67 to 83 % of these positions. On the 45 rows of
+`benchmarks/datasets/v2_realworld/contextual_prediction.jsonl` (development benchmark) the order
+is the other way round: the shipped predictor has the expected word first in 68.9 % of the rows
+(top 5: 84.4 %), base 15.6 %, open-sa 6.7 %, both 11.1 % (top 5: 40.0 %). The shipped tables hold
+hand-written everyday phrases; the models hold what Wikipedia, transcripts and 86 thousand
+tokens of base text contain. The model is an addition to the shipped tables for running text,
+not a replacement, and conversational text is what it lacks.
+
+Unknown words (JVM, 3,000 real words outside the vocabulary against the same words with one
+edit, and against random strings; area under the curve of the spelling score): open-sa 0.851
+and 0.9998, base 0.771 and 0.9994.
+
+Load, memory and speed (Raspberry Pi 5, JDK 17, `-Xmx1g`; load includes the checksum pass;
+resident memory is `VmRSS` before and after loading and predicting once):
+
+| Configuration | Bytes | Load, median (first load in a fresh JVM) | Heap added | Resident before / after | Word ids / s | Probabilities / s | Predictions of 5 / s |
+|---|---:|---|---:|---|---:|---:|---:|
+| base, array | 140,350 | 0.8 ms (33 ms) | 154,488 B | 37,940 / 39,388 kB | 3.33 M | 5.29 M | 212,989 |
+| open-sa, array | 4,217,181 | 14.7 ms (57 ms) | 5,257,000 B | 38,644 / 44,476 kB | 2.40 M | 2.12 M | 28,705 |
+| open-sa, mapped | 4,217,181 | 14.9 ms (59 ms) | 14,384 B | 39,080 / 44,224 kB | 2.31 M | 2.15 M | 22,635 |
+| both, arrays | 4,357,531 | 112 ms (245 ms) | 6,565,232 B | 38,804 / 53,792 kB | 1.24 M | 0.98 M | 11,925 |
+| both, mapped | 4,357,531 | 115 ms (341 ms) | 1,182,512 B | 38,656 / 54,516 kB | 1.84 M | 0.97 M | 11,914 |
+
+Mapping removes the file from the heap (5.3 MB to 14 kB for one file) and costs nothing
+measurable in lookups. The resident size is the same here because the checksum pass touches
+every page; without it (`verifyChecksum = false`) pages are read as they are used, which was
+not measured. A mixture takes about 0.1 s to build its union vocabulary and 1.2 MB of heap.
+
+### 8.2 Limits, the reconstruction test and targeted removal
+
+Open-sa trigram models, Raspberry Pi 5, Python. Perplexity is that of the build's own
+development slices before quantisation; "single" is the number of 8-word spans that come out
+and occur in one document only (the test passes at 0).
+
+| Occurrences 2 / 3 words | Documents 2 / 3 words | Bytes | Dev ppl | Longest run | Spans | Single |
+|---|---|---:|---:|---:|---:|---:|
+| 3 / 3 | 2 / 3 | 4,223,513 | 691.0 | 23 | 955 | 238 |
+| 5 / 5 | 3 / 5 | 2,703,459 | 802.3 | 19 | 374 | 78 |
+| 10 / 10 | 5 / 10 | 1,707,748 | 965.5 | 19 | 180 | 21 |
+| 20 / 20 | 10 / 20 | 1,400,523 | 1,141.0 | 14 | 88 | 10 |
+| 40 / 40 (the study's proposal) | 20 / 30 | 1,268,141 | 1,324.3 | 14 | 48 | 3 |
+| 3 / 3 with targeted removal (140 n-grams) | 2 / 3 | 4,217,181 | 708.1 | 23 | 512 | 0 |
+
+Raising the limits never passed the test and nearly doubled the perplexity. Removing 140
+n-grams passed it at a cost of 2.5 % in perplexity. Single-document spans by round of the
+removal: 238, 66, 11, 1, 0. The rows above the last were tested with the first codebook, which
+changes the ranking slightly (947 spans and 233 single for the first row then).
+
+### 8.3 Size against accuracy, orders, and the internal experiment
+
+`NOT_MEASURED` with the current codebook at the time of this commit: pruning levels, the
+bit-packed layout, 16-bit codes and smaller codebooks, orders 2 and 4, vocabulary sizes,
+smoothing schemes, one pooled model against the mixture, the experimental model with internal
+web text, and the news bias of the vocabulary. The builds are scripted and running.
+
+## 9. What is not done
+
+- Nothing has run on Android: no load time, memory or speed on a phone, and no model file is
+  read by the app. Raspberry Pi numbers do not show production readiness.
+- No measurement of voice recognition with the model. That is the decoder's experiment, on
+  FLEURS dev; perplexity and word coverage do not stand in for it.
+- The base pack is 86 thousand tokens. A base-only model leaves 18 to 51 % of the words of the
+  development sets unknown. More production-class text is the only remedy.
+- Conversational Nepali is thin in every pack: 299 development sentences, and the training
+  text of that register is Tatoeba and the Common Voice sentence collection.
 - `PACK.json` files for real packs (the command exists; no pack has been assembled).
-- A morphology-aware variant.
-- Nothing has run on Android.
+- A morphology-aware variant (scoring an unknown inflected form through its stem).
+- Loading without the checksum pass, and a mapped file on Android, are written and tested on
+  the JVM but not measured.
+- Word ids shared with the lexicon (section 6).
