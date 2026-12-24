@@ -17,6 +17,7 @@
 package org.akshar.linguistics
 
 import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.numbers.NepaliNumberEngine
 import kotlin.math.exp
 import kotlin.math.sqrt
 
@@ -568,10 +569,43 @@ class RomanizedNepaliTransliterator(
             if (autoCommit) autoCommitAssigned = true
             TransliterationCandidate(text, confidences[i], isAutoCommit = autoCommit, isVerbatim = verbatim)
         }
-        return if (expansion != null) listOf(TransliterationCandidate(expansion, 1.0, isAutoCommit = false)) + body else body
+        val row = withDigitForm(body, bodyMax)
+        if (expansion == null) return row
+        return listOf(TransliterationCandidate(expansion, 1.0, isAutoCommit = false)) + row
+    }
+
+    /**
+     * Offers the digits of a number word below the word itself: `pachas` gives `पचास` first and `५०` lower
+     * down. The word keeps its place and its auto-commit; the digits are never auto-committed. In a full
+     * row the digits take the place of the weakest word, never of the typed letters.
+     */
+    private fun withDigitForm(body: List<TransliterationCandidate>, limit: Int): List<TransliterationCandidate> {
+        val first = body.firstOrNull() ?: return body
+        // `छ` is the verb "is" nearly every time it is typed: no `६` there.
+        if (first.isVerbatim || limit < MIN_ROW_FOR_DIGITS || first.text == COPULA_CHA) return body
+        val digits = NepaliNumberEngine.digitForm(first.text) ?: return body
+        if (body.any { it.text == digits }) return body
+        val row = ArrayList(body)
+        if (row.size >= limit) {
+            var weakest = row.size - 1
+            while (weakest > 0 && row[weakest].isVerbatim) weakest--
+            if (weakest == 0) return body
+            row.removeAt(weakest)
+        }
+        val lowest = row.minOf { it.confidence }
+        val at = if (row[row.size - 1].isVerbatim && row.size > 1) row.size - 1 else row.size
+        row.add(at, TransliterationCandidate(digits, lowest * DIGIT_FORM_CONFIDENCE, isAutoCommit = false))
+        return row
     }
 
     companion object {
+        /** A row shorter than this has no room for the digits of a number word. */
+        private const val MIN_ROW_FOR_DIGITS = 3
+
+        /** The digit form ranks under everything else in the row. */
+        private const val DIGIT_FORM_CONFIDENCE = 0.5
+        private const val COPULA_CHA = "\u091B"
+
         /**
          * Returns the plain ITRANS-like lowercase romanization of a Devanagari [word]
          * (`नमस्ते` -> `namaste`), useful for indexing personal Devanagari words in swipe typing.

@@ -88,4 +88,21 @@ class NumberEngineApiTest {
         engine.analyze("पाँच सय रुपैयाँ")
         assertEquals(first, engine.analyze(phone))
     }
+
+    @Test
+    fun digitsAndLettersMeetOnlyWhereNepaliWritingJoinsThem() {
+        // A plain digit string and a word without digits are never a break.
+        for (word in listOf("२०८१", "2081", "पचास", "एघार", "", "५", "5kg", "mp3")) {
+            assertEquals(0, engine.digitLetterBreaks(word), word)
+        }
+        // Endings that Nepali writes right after digits.
+        for (word in listOf("५औँ", "१२औं", "२०८१मा", "५०को", "१०वटा", "५जना", "५जनाले", "१२बजे", "३०गते")) {
+            assertEquals(0, engine.digitLetterBreaks(word), word)
+        }
+        // A digit after a letter, or digits with letters that are no ending: half a number in digits.
+        for (word in listOf("ए१", "पचा०", "सो६", "८सी", "७त्तरी", "एक४१")) {
+            assertEquals(1, engine.digitLetterBreaks(word), word)
+        }
+        for (word in listOf("४या६", "स७ासी", "त्र४३स")) assertEquals(2, engine.digitLetterBreaks(word), word)
+    }
 }

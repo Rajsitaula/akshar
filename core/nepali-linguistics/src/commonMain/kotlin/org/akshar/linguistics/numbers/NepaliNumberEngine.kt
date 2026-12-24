@@ -80,6 +80,64 @@ object NepaliNumberEngine {
     }
 
     /**
+     * [typed] with its international digits written as Devanagari digits (`2081` gives `२०८१`, `12:30` gives
+     * `१२:३०`), or `null` when [typed] is not a plain number: it must hold a digit and nothing but digits
+     * and the marks that stand inside numbers. For the candidate row of a Latin layout, by setting: what was
+     * typed stays the first candidate.
+     */
+    fun devanagariDigits(typed: String): String? {
+        var digits = 0
+        for (c in typed) {
+            when {
+                c in '0'..'9' -> digits++
+                c !in NUMBER_MARKS -> return null
+            }
+        }
+        return if (digits == 0) null else NepaliDigits.convert(typed, DigitSystem.DEVANAGARI)
+    }
+
+    /**
+     * Number of places in [word] where a digit and a letter meet in a way Nepali writing does not use: a
+     * digit right after a letter (`ए१`, `पचा०`), or a letter right after a digit when what follows is not an
+     * ordinal ending, a postposition, a unit or a classifier (`८सी`, but not `५औँ`, `२०८१मा`, `१०वटा`).
+     * 0 for a word without a digit, for a plain digit string and for digits next to Latin letters (`5kg`).
+     * A speech decoder uses it: such a word is a recogniser writing half of a number in digits.
+     */
+    fun digitLetterBreaks(word: String): Int {
+        var breaks = 0
+        for (i in 1 until word.length) {
+            val digit = NepaliDigits.isDigit(word[i])
+            val digitBefore = NepaliDigits.isDigit(word[i - 1])
+            if (digit && !digitBefore && isLetter(word[i - 1])) {
+                breaks++
+            } else if (!digit && digitBefore && isLetter(word[i]) && !isNumberEnding(word.substring(i))) {
+                breaks++
+            }
+        }
+        return breaks
+    }
+
+    /** Devanagari only: Latin letters next to digits (`5kg`, `mp3`, `4G`) are ordinary writing. */
+    private fun isLetter(c: Char): Boolean = c in '\u0900'..'\u097F' && !NepaliDigits.isDigit(c)
+
+    /** What may be written right after digits without a space: `औँ`, `मा`, `वटा`, `जनाले`. */
+    private fun isNumberEnding(tail: String): Boolean {
+        if (isBareNumberEnding(tail)) return true
+        for (suffix in NepaliNumberMarkers.SUFFIXES) {
+            if (tail == suffix) return true
+            if (tail.length > suffix.length && tail.endsWith(suffix) &&
+                isBareNumberEnding(tail.substring(0, tail.length - suffix.length))
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun isBareNumberEnding(tail: String): Boolean =
+        tail in ORDINAL_ENDINGS || tail in NepaliNumberMarkers.CLASSIFIERS || NepaliNumberMarkers.lookup(tail) != null
+
+    /**
      * The classifiers and units that Nepali puts after a number, most likely first, for the word typed or
      * spoken just before the cursor. Empty when [previous] is not a number. The list is a small fixed table:
      * a caller ranks it below a strong learned prediction.
@@ -114,5 +172,7 @@ object NepaliNumberEngine {
     )
 
     private val YEAR_RANGE = 1900L..2200L
+    private const val NUMBER_MARKS = ",.:/-+%"
+    private val ORDINAL_ENDINGS: Set<String> = setOf("औँ", "औं", "ौँ", "ौं")
     private const val DEFAULT_FOLLOWERS = 8
 }
