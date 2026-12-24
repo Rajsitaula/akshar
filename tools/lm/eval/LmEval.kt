@@ -20,6 +20,7 @@ import kotlin.math.ln
 import org.akshar.linguistics.AksharDictionaryLoader
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliWordPredictor
+import org.akshar.linguistics.lm.AklmFiles
 import org.akshar.linguistics.lm.AksharMixtureLanguageModel
 import org.akshar.linguistics.lm.AksharNgramLanguageModel
 import org.akshar.linguistics.lm.NepaliLanguageModel
@@ -48,12 +49,17 @@ import org.akshar.linguistics.lm.NepaliLanguageModel
 object LmEval {
     private class Loaded(val model: NepaliLanguageModel, val single: AksharNgramLanguageModel?, val bytes: Long)
 
+    /** `-Daklm.map=true` reads models through a memory mapping instead of an array. */
+    internal val mapped: Boolean = System.getProperty("aklm.map") == "true"
+
+    internal fun open(path: String): AksharNgramLanguageModel =
+        if (mapped) AklmFiles.map(File(path)) else AksharNgramLanguageModel.load(File(path).readBytes())
+
     private fun load(spec: String): Loaded {
         val paths = spec.substringBefore('=').split(',')
         val weights = if ('=' in spec) spec.substringAfter('=').split(',').map { it.toFloat() }.toFloatArray() else null
-        val files = paths.map { File(it).readBytes() }
-        val models = files.map { AksharNgramLanguageModel.load(it) }
-        val total = files.sumOf { it.size.toLong() }
+        val models = paths.map { open(it) }
+        val total = paths.sumOf { File(it).length() }
         return if (models.size == 1 && weights == null) {
             Loaded(models[0], models[0], total)
         } else {
@@ -265,11 +271,11 @@ object LmEval {
         val model = loaded.model
         val after = usedHeap()
         val paths = spec.substringBefore('=').split(',')
-        val files = paths.map { File(it).readBytes() }
+        val files = if (mapped) emptyList() else paths.map { File(it).readBytes() }
         val loads = ArrayList<Double>()
         repeat(7) {
             val start = System.nanoTime()
-            val parts = files.map { AksharNgramLanguageModel.load(it) }
+            val parts = if (mapped) paths.map { open(it) } else files.map { AksharNgramLanguageModel.load(it) }
             if (parts.size > 1) AksharMixtureLanguageModel.of(parts) else parts[0]
             loads.add((System.nanoTime() - start) / 1e6)
         }
@@ -328,7 +334,8 @@ object LmEval {
         return "{\"file_bytes\": ${loaded.bytes}, \"heap_delta_bytes\": ${after - before}, " +
             "\"load_ms_median\": ${loads[loads.size / 2]}, \"load_ms_min\": ${loads[0]}, " +
             "\"word_ids_per_s\": ${wordIds.toLong()}, \"lookups_per_s\": ${lookups.toLong()}, " +
-            "\"predictions_per_s\": ${predictions.toLong()}, \"check\": ${(total + sink).isFinite()}}"
+            "\"predictions_per_s\": ${predictions.toLong()}, \"mapped\": $mapped, " +
+            "\"check\": ${(total + sink).isFinite()}}"
     }
 
     @JvmStatic
@@ -364,7 +371,7 @@ object LmRss {
     fun main(args: Array<String>) {
         val before = residentKb()
         val start = System.nanoTime()
-        val parts = args[0].substringBefore('=').split(',').map { AksharNgramLanguageModel.load(File(it).readBytes()) }
+        val parts = args[0].substringBefore('=').split(',').map { LmEval.open(it) }
         val model: NepaliLanguageModel = if (parts.size > 1) AksharMixtureLanguageModel.of(parts) else parts[0]
         val coldMs = (System.nanoTime() - start) / 1e6
         val predicted = model.predict(model.startState, 5).size
@@ -374,7 +381,8 @@ object LmRss {
         }
         println(
             "{\"rss_kb_before_load\": $before, \"rss_kb_after_load\": ${residentKb()}, " +
-                "\"first_load_ms\": $coldMs, \"vocabulary\": ${model.vocabularySize}, \"predicted\": $predicted}",
+                "\"first_load_ms\": $coldMs, \"mapped\": ${LmEval.mapped}, " +
+                "\"vocabulary\": ${model.vocabularySize}, \"predicted\": $predicted}",
         )
     }
 }

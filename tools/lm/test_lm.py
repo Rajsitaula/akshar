@@ -1133,24 +1133,33 @@ class ReconstructionTest(unittest.TestCase):
         self.assertTrue(both(key(12, 13)) and both(key(6, 7)) and not both(key(13, 12)))
 
     def test_choices_are_the_most_probable_next_words(self) -> None:
-        model = self.model("choices")
-        reader = reconstruct.GreedyReader(model, top=3)
+        built = estimate_from(self.sentences, 3, self.VOCAB, self.dir / "choices", cutoffs=(1, 1, 1))
         rnd = random.Random(22)
-        states = [model.start_state, 0]
-        for sentence in self.sentences[:40] + [self.SECRET]:
-            state = model.start_state
-            for word in sentence:
-                state = model.next_state(state, word)
-                states.append(state)
-        states += [model.next_state(0, rnd.randrange(5, self.VOCAB)) for _ in range(20)]
-        for state in set(states):
-            scored = sorted(
-                (-model.log_prob(state, w), w) for w in range(self.VOCAB) if w != aklm.AklmModel.BOS
-            )
-            got = reader.choices(state)
-            self.assertEqual(len(got), 3)
-            for position, word in enumerate(got):
-                self.assertAlmostEqual(-model.log_prob(state, word), scored[position][0], places=9)
+        # 4 codebook levels make most scores equal: ties must come out in id order
+        for levels in (256, 4):
+            model = aklm.AklmModel(aklm.write_model(built, self.words, self.words, levels=levels))
+            reader = reconstruct.GreedyReader(model, top=3)
+            states = [model.start_state, 0]
+            for sentence in self.sentences[:40] + [self.SECRET]:
+                state = model.start_state
+                for word in sentence:
+                    state = model.next_state(state, word)
+                    states.append(state)
+            states += [model.next_state(0, rnd.randrange(5, self.VOCAB)) for _ in range(20)]
+            for state in set(states):
+                scored = sorted(
+                    (-model.log_prob(state, w), w) for w in range(self.VOCAB) if w != aklm.AklmModel.BOS
+                )
+                self.assertEqual(list(reader.choices(state)), [w for _, w in scored[:3]], "levels %d" % levels)
+
+    def test_choices_look_past_the_unigram_list_when_it_runs_out(self) -> None:
+        built = estimate_from(self.sentences, 2, self.VOCAB, self.dir / "short", cutoffs=(1, 1))
+        model = aklm.AklmModel(aklm.write_model(built, self.words, self.words, levels=4))
+        reader = reconstruct.GreedyReader(model, top=3)
+        reader.top_unigrams = reader.top_unigrams[:2]
+        for state in (0, model.start_state, model.next_state(0, 7)):
+            scored = sorted((-model.log_prob(state, w), w) for w in range(self.VOCAB) if w != aklm.AklmModel.BOS)
+            self.assertEqual(list(reader.choices(state)), [w for _, w in scored[:3]])
 
 
 class EvaluationTest(unittest.TestCase):

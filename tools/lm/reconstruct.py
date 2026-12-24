@@ -106,14 +106,28 @@ class GreedyReader:
                     break
             higher.append((k + 1, node))
             backoff += table.log_bow_at(k, node)
+        # The list is in the order of the probabilities before quantisation, so equal stored
+        # scores are not in id order: take every word that ties with the last one taken.
         taken = 0
+        last = 0.0
+        exhausted = True
         for word in self.top_unigrams:
+            cost = -table.log_prob_at(1, word) - backoff
+            if taken >= top and cost != last:
+                exhausted = False
+                break
             if any(table.find_child(order, parent, word) >= 0 for order, parent in higher):
                 continue
-            scored.append((-table.log_prob_at(1, word) - backoff, word))
+            scored.append((cost, word))
             taken += 1
-            if taken == top:
-                break
+            last = cost
+        if exhausted and len(self.top_unigrams) < table.count[1] - aklm.SPECIAL_COUNT:
+            # rare: the list ran out (or its end ties with words outside it); look at every word
+            listed = set(self.top_unigrams)
+            for word in range(aklm.SPECIAL_COUNT, table.count[1]):
+                if word in listed or any(table.find_child(order, parent, word) >= 0 for order, parent in higher):
+                    continue
+                scored.append((-table.log_prob_at(1, word) - backoff, word))
         for word in END_AND_CLASSES:
             if not any(table.find_child(order, parent, word) >= 0 for order, parent in higher):
                 scored.append((-table.log_prob_at(1, word) - backoff, word))

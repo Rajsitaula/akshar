@@ -1148,7 +1148,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             log("%s: %d bytes, gzip %d, dev perplexity %.1f, OOV %.2f%%" % (
                 args.name, manifest["size_bytes"], manifest["size_gzip_bytes"], dev["perplexity"], 100 * dev["oov_rate"]))
             guarding = args.guard_rounds > 0
-            if not guarding and not use_removals and not args.reconstruction_test:
+            wanted = args.reconstruction_test or (use_removals and not args.experiment)
+            if not guarding and not wanted:
                 break
             found: List[Tuple[int, ...]] = []
             result = reconstruct.reconstruction_test(
