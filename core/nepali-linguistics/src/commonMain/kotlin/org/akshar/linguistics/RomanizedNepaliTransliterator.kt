@@ -16,6 +16,7 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import org.akshar.linguistics.morph.NepaliMorphology
 import org.akshar.linguistics.numbers.NepaliNumberEngine
 import kotlin.math.exp
@@ -34,6 +35,10 @@ import kotlin.math.sqrt
  *    with [PhoneticSyllableLattice] spellings for unseen words.
  * 4. **Context** – bigrams with `previousNepaliWord` boost likely continuations (`मेरो` -> `नाम`).
  * 5. **Verbatim fallback** – the Latin token is always offered (when `maxCandidates >= 2`).
+ * 6. **Language model (optional)** – a call that is given a [NepaliTypingLanguageModel] adds its
+ *    bounded context evidence to the candidates when there are previous words
+ *    ([NepaliTypingLanguageModel.addContextEvidence]). Without one, or without previous words,
+ *    the ranking is exactly what it was.
  *
  * Phase 2 additions (all optional, Phase 1 behaviour is unchanged with the defaults):
  * - an [EnglishWordEngine] (constructor or per call) recognises real English words beyond the
@@ -99,6 +104,7 @@ class RomanizedNepaliTransliterator(
         allowPossiblyOffensive: Boolean = false,
         englishEngine: EnglishWordEngine? = this.englishEngine,
         previousPreviousNepaliWord: String? = null,
+        languageModel: NepaliTypingLanguageModel? = null,
     ): List<TransliterationCandidate> {
         val token = romanizedWord.trim()
         if (token.isEmpty() || maxCandidates <= 0) return emptyList()
@@ -457,6 +463,11 @@ class RomanizedNepaliTransliterator(
                 }
             }
         }
+
+        // Context evidence of the word language model, when the caller has one: a bounded shift
+        // per candidate, and none without previous words. Applied before the personal prefix
+        // completions, which are placed relative to the leading candidate.
+        languageModel?.addContextEvidence(scores, previous, prevPrev)
 
         val isNepaliOnlyMode = enh.enabled && enh.mode == TransliterationMode.NEPALI_ONLY
         val confirmedVerbatimPref = !isNepaliOnlyMode && activeOverlay?.prefersVerbatimRoman(lower) == true

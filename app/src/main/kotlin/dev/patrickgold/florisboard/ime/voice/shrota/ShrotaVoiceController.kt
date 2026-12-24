@@ -18,16 +18,13 @@
 package dev.patrickgold.florisboard.ime.voice.shrota
 
 import android.content.Context
-import android.content.res.AssetManager
 import android.os.Handler
 import android.os.Looper
+import dev.patrickgold.florisboard.ime.nlp.AksharLanguageModels
 import dev.patrickgold.florisboard.ime.nlp.nepali.AksharLinguisticsStore
 import dev.patrickgold.florisboard.ime.voice.VoiceState
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
-import org.akshar.linguistics.lm.AklmFiles
-import org.akshar.linguistics.lm.AksharNgramLanguageModel
-import java.io.FileInputStream
 
 /**
  * Runs on-device Nepali dictation sessions with the Shrota model. This is the Android side of
@@ -45,10 +42,11 @@ import java.io.FileInputStream
  *   one. [cancel] discards buffered audio without decoding it.
  * - Audio lives only in memory. It is never written to disk, logged, or sent anywhere.
  *   Recognized text is never logged.
- * - When a language model pack is installed in the APK's assets (see [ShrotaLanguageModelPacks]),
- *   its model is mapped once per process and dictations are decoded with it. Without a pack, or
- *   when a pack cannot be read, dictation works exactly as it does without a language model.
- *   Nothing is downloaded in either case.
+ * - When a language model pack is installed in the APK's assets, its model is mapped once per
+ *   process and dictations are decoded with it. The model belongs to the whole keyboard
+ *   ([AksharLanguageModels]): typing uses the same object, so it is not loaded a second time.
+ *   Without a pack, or when a pack cannot be read, dictation works exactly as it does without a
+ *   language model. Nothing is downloaded in either case.
  */
 class ShrotaVoiceController(
     context: Context,
@@ -84,9 +82,6 @@ class ShrotaVoiceController(
             )
         }
 
-        /** The language model of the installed packs, looked for when the first engine loads. */
-        private val languageModels = ShrotaLanguageModelHolder()
-
         /**
          * Frees the cached voice model now, or as soon as the running dictation ends, and lets go
          * of the language model; both are loaded again by the next dictation. Safe to call from
@@ -94,31 +89,8 @@ class ShrotaVoiceController(
          */
         fun trimMemory() {
             engines.trim()
-            languageModels.release()
+            AksharLanguageModels.release()
         }
-    }
-
-    /**
-     * Language model packs in the APK's own assets. A model file is mapped in place, which needs
-     * the asset to be stored uncompressed (`noCompress` for `aklm` in `app/build.gradle.kts`);
-     * `openFd` refuses a compressed asset, and the pack is then not used.
-     */
-    private class AssetPackFiles(private val assets: AssetManager) : ShrotaPackFiles {
-        override fun list(dir: String): List<String> = assets.list(dir)?.toList().orEmpty()
-
-        override fun read(path: String): ByteArray? = try {
-            assets.open(path).use { it.readBytes() }
-        } catch (_: Exception) {
-            null
-        }
-
-        override fun openModel(path: String): AksharNgramLanguageModel =
-            assets.openFd(path).use { descriptor ->
-                // The mapping stays valid after the stream and the descriptor are closed.
-                FileInputStream(descriptor.fileDescriptor).use { stream ->
-                    AklmFiles.map(stream.channel, descriptor.startOffset, descriptor.length)
-                }
-            }
     }
 
     /**
@@ -165,12 +137,13 @@ class ShrotaVoiceController(
             runCatching { runBlocking { AksharLinguisticsStore.ensureLoaded(appContext) } }
             val lexicon = ShrotaCoreLexicon { AksharLinguisticsStore.nepaliLexicon }
             // Optional: a pack that is missing or unreadable leaves the decoder as it is without one.
-            languageModels.ensureLoaded { ShrotaLanguageModelPacks.load(AssetPackFiles(appContext.assets)) }
+            // The same holder serves typing; whichever asks first maps the files.
+            AksharLanguageModels.ensureLoaded(appContext)
             // The look-ahead index is heap, so it is built per engine and freed with it.
-            val lookAhead = ShrotaVocabularyBound.forDictation(languageModels.current)
+            val lookAhead = ShrotaVocabularyBound.forDictation(AksharLanguageModels.current)
             return ShrotaEngine(
                 model, cmvnJson, tokenizer, rules, lexicon,
-                languageModel = { languageModels.current },
+                languageModel = { AksharLanguageModels.current },
                 lookAhead = lookAhead,
             )
         }
@@ -220,7 +193,7 @@ class ShrotaVoiceController(
     /** Same as the companion [Companion.trimMemory], for callers that hold a controller. */
     fun trimMemory() {
         core.trimMemory()
-        languageModels.release()
+        AksharLanguageModels.release()
     }
 
     private fun readAsset(entry: ShrotaModelPack.Entry): String =

@@ -24,6 +24,7 @@ import dev.patrickgold.florisboard.ime.editor.EditorContent
 import dev.patrickgold.florisboard.ime.editor.EditorRange
 import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
 import dev.patrickgold.florisboard.ime.nlp.BreakIteratorGroup
+import dev.patrickgold.florisboard.ime.nlp.AksharLanguageModels
 import dev.patrickgold.florisboard.ime.nlp.PersonalizationPrivacyGate
 import dev.patrickgold.florisboard.ime.nlp.SpellingProvider
 import dev.patrickgold.florisboard.ime.nlp.SpellingResult
@@ -232,6 +233,10 @@ class NepaliRomanizedProvider(
             inputType = inputType,
         )
         AksharLinguisticsStore.ensureLoaded(context)
+        // Optional word language model: looked for once, off the typing path; null until it is
+        // loaded, when no pack is installed, and in every field that takes no suggestions.
+        AksharLanguageModels.ensureLoadedInBackground(context)
+        val languageModel = AksharLanguageModels.typingModelFor(keyVariation, inputVariation, inputType)
         val limit = maxCandidateCount.coerceIn(1, 8)
         val raw = content.composingText
         val overlay = if (canUsePersonalData) AksharLinguisticsStore.syncedOverlay(subtype.primaryLocale) else null
@@ -247,6 +252,7 @@ class NepaliRomanizedProvider(
                 overlay = overlay,
                 allowPossiblyOffensive = allowPossiblyOffensive,
                 previousPreviousNepaliWord = prevPrevWord,
+                languageModel = languageModel,
             )
             return nextWords.map { candidate ->
                 WordSuggestionCandidate(
@@ -269,6 +275,7 @@ class NepaliRomanizedProvider(
             allowPossiblyOffensive = allowPossiblyOffensive,
             englishEngine = AksharLinguisticsStore.englishEngine,
             previousPreviousNepaliWord = prevPrevWord,
+            languageModel = languageModel,
         )
         val row = candidates.map { candidate ->
             WordSuggestionCandidate(
@@ -337,6 +344,12 @@ class NepaliRomanizedProvider(
             allowPossiblyOffensive = allowPossiblyOffensive,
             englishEngine = AksharLinguisticsStore.englishEngine,
             previousPreviousNepaliWord = prevPrevWord,
+            // The same model as in suggest(), so that Space commits the candidate that is shown.
+            languageModel = AksharLanguageModels.typingModelFor(
+                keyVariation = keyVariation,
+                inputVariation = inputAttributes.variation,
+                inputType = inputAttributes.type,
+            ),
         ).firstOrNull { it.isAutoCommit } ?: return null
         return WordSuggestionCandidate(
             text = autoCandidate.text,
