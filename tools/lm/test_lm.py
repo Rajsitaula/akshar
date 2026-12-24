@@ -452,6 +452,11 @@ class CountTest(unittest.TestCase):
                 self.assertEqual(got, {gram: len(names) for gram, names in found.items()})
                 self.assertEqual(stats["gf%d_ngrams" % k], len(found))
                 self.assertLessEqual(max(got.values()), 9)
+            # a run of one group that is longer than a chunk is written in parts: the same numbers
+            small = {k: tmp_dir / ("small.gf%d" % k) for k in (1, 2, 3, 4)}
+            counts.count_group_frequency(train, groups, types, small, tmp_dir / "t", chunk_keys=3)
+            for k in (1, 2, 3, 4):
+                self.assertEqual(small[k].read_bytes(), paths[k].read_bytes())
             frequency = counts.read_word_document_frequency([paths[1]], types)
             rare = min(frequency.values())
             everything = counts.select_vocabulary(types, 1000, min_count=1)

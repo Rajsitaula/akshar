@@ -353,7 +353,8 @@ def count_group_frequency(
                 group = labels.get(label)
                 if group is None:
                     group = labels[label] = be(len(labels))
-                if group != current:
+                if group != current or len(seen) >= chunk_keys:
+                    # a long run of one group is written in parts: the sorter merges equal keys
                     if seen:
                         sorter.add_all(key + current for key in seen)  # type: ignore[operator]
                     seen = set()
