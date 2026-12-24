@@ -35,9 +35,11 @@ CP="$SER_CORE:$SER_JSON:$ORT"
 # The lexicon and morphology the decoder consults: the app's own linguistics module.
 export JAVA_OPTS="${JAVA_OPTS:--Xmx1200m}"
 CORE_SRC="$ROOT/core/nepali-linguistics/src/commonMain/kotlin"
+# The desktop side of the language model reader (maps a model file); the lab's --lm needs it.
+CORE_LM_JVM="$ROOT/core/nepali-linguistics/src/jvmMain/kotlin/org/akshar/linguistics/lm"
 CORE_JAR="$WORK/nepali-linguistics.jar"
-if newer_than "$CORE_JAR" "$CORE_SRC"; then
-  kotlinc -nowarn "$CORE_SRC" -d "$CORE_JAR"
+if newer_than "$CORE_JAR" "$CORE_SRC" "$CORE_LM_JVM"; then
+  kotlinc -nowarn "$CORE_SRC" "$CORE_LM_JVM" -d "$CORE_JAR"
 fi
 
 VOICE="$ROOT/app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice"
@@ -49,7 +51,7 @@ BENCH_JAR="$WORK/shrota-bench.jar"
 APP_SOURCES=(
   "$SRC/ShrotaFeatures.kt" "$SRC/ShrotaCtc.kt" "$SRC/ShrotaBoundary.kt" "$SRC/ShrotaDecoder.kt"
   "$SRC/ShrotaRecognizer.kt" "$SRC/ShrotaModelPack.kt" "$SRC/ShrotaCoreLexicon.kt"
-  "$SRC/ShrotaDictation.kt" "$FULL/ShrotaOrtModel.kt"
+  "$SRC/ShrotaDictation.kt" "$SRC/ShrotaLanguageModelPacks.kt" "$FULL/ShrotaOrtModel.kt"
   # The text stage and the class that commits its output (used with --text-stage).
   "$VOICE/text/NepaliSpeechPostProcessor.kt" "$VOICE/text/VoiceCommitComposer.kt" "$VOICE/VoiceDictationWriter.kt"
 )

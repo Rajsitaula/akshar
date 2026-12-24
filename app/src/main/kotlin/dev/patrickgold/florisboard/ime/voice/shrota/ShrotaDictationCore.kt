@@ -346,6 +346,7 @@ class ShrotaDictationCore(
                     if (languageModel == null) decoderConfig else languageModelDecoderConfig,
                     languageModel,
                     engine.userWords,
+                    if (languageModel == null) null else engine.lookAhead,
                 )
                 val active = ShrotaRecognizer(
                     engine.model, features, engine.tokenizer, engine.rules, recognizerConfig, decoder,

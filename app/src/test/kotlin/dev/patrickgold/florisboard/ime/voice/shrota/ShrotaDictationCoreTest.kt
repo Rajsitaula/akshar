@@ -133,6 +133,9 @@ class ShrotaDictationCoreTest {
 
         @Volatile var languageModel: NepaliLanguageModel? = null
 
+        /** Counts how often the decoder asks the look-ahead index of the engine. */
+        val lookAheads = AtomicInteger(0)
+
         override val isSupported: Boolean get() = supported
 
         override fun loadEngine(): ShrotaEngine {
@@ -142,7 +145,13 @@ class ShrotaDictationCoreTest {
             val model = FakeModel()
             models.add(model)
             val tokenizer = ShrotaTokenizer(listOf("<blank>", "<unk>", "\u2581", "\u2581शब्द"))
-            return ShrotaEngine(model, CMVN, tokenizer, ShrotaBoundaryRules.NONE, null, { languageModel })
+            val lookAhead = ShrotaPrefixBound { _ ->
+                lookAheads.incrementAndGet()
+                ShrotaPrefixBound.NONE
+            }
+            return ShrotaEngine(
+                model, CMVN, tokenizer, ShrotaBoundaryRules.NONE, null, { languageModel }, lookAhead = lookAhead,
+            )
         }
 
         override fun openMicrophone(): ShrotaAudioSource {
@@ -507,6 +516,23 @@ class ShrotaDictationCoreTest {
             host.languageModel = large
             assertEquals(listOf("शब्द"), dictateOnce(subject).segments.map { it.text })
             assertTrue(large.lookups.get() > 0)
+        } finally {
+            subject.cancel()
+        }
+    }
+
+    @Test
+    fun `the look-ahead index of the engine is asked only in a dictation that uses the language model`() {
+        assertEquals(ShrotaPartialWord.LOOK_AHEAD, ShrotaDecoderConfig.LANGUAGE_MODEL.partialWord)
+        val subject = ShrotaDictationCore(host, engines)
+        try {
+            assertEquals(listOf("शब्द"), dictateOnce(subject).segments.map { it.text })
+            host.languageModel = CountingLanguageModel(ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS - 1)
+            assertEquals(listOf("शब्द"), dictateOnce(subject).segments.map { it.text })
+            assertEquals(0, host.lookAheads.get(), "no model in use, so nothing to look ahead in")
+            host.languageModel = CountingLanguageModel()
+            assertEquals(listOf("शब्द"), dictateOnce(subject).segments.map { it.text })
+            assertTrue(host.lookAheads.get() > 0, "the decoder never asked the look-ahead index")
         } finally {
             subject.cancel()
         }

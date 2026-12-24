@@ -1,0 +1,17 @@
+{
+  "_comment": "Registered raw archives of private corpora. Only hashes of the checksum and of the byte size are stored, so the values themselves are not in the repository. Add an entry with: python3 scripts/ci/check_private_corpus.py --print-fingerprint RAW_FILE",
+  "archives": [
+    {
+      "source_id": "akshar-private-literary-archive",
+      "kind": "raw export",
+      "sha256_of_sha256": "f6769ea23940712ed1d4e6b753f6a440f605d52313cc982b50abd8fcf3aff5b7",
+      "sha256_of_size": "b848acf458508028edae4e5104e7631de1ec6ae270a097e93ed045f6f8c1be1b"
+    },
+    {
+      "source_id": "akshar-private-literary-archive",
+      "kind": "compressed transfer file",
+      "sha256_of_sha256": "1c30d6fdfc7d9a03258f1230d55f6d189ad38e0392b51afd059832c05db64618",
+      "sha256_of_size": "11e87c261613cc6467522d82831644f78038be85a295c4de323de81bb648013a"
+    }
+  ]
+}

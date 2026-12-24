@@ -1,0 +1,5 @@
+#!/bin/sh
+# Akshar commit-msg hook: private corpus guard over the commit message.
+# Install once per clone:  git config core.hooksPath scripts/hooks
+root=$(git rev-parse --show-toplevel) || exit 1
+exec python3 -B "$root/scripts/ci/check_private_corpus.py" --repo-root "$root" --commit-msg-file "$1" --quiet

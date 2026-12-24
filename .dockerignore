@@ -9,3 +9,13 @@ utils/
 .env
 gradlew.bat
 local.properties
+# Private corpora never enter an image or a build context (docs/CORPUS_GOVERNANCE.md).
+**/private-corpora/
+**/private-corpus/
+**/*.wxr
+**/*.wxr.*
+**/normalized-documents*.jsonl*
+**/cleaned-documents*.jsonl*
+**/private-identifiers.txt
+**/private-provenance.json
+**/owner-authorization.md

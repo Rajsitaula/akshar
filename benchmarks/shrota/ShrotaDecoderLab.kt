@@ -46,6 +46,7 @@ import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaResult
 import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaSegment
 import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaSegmentDecoder
 import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaTokenizer
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaVocabularyBound
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -55,8 +56,11 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.akshar.linguistics.AksharDictionaryLoader
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.lm.AklmFiles
+import org.akshar.linguistics.lm.AksharMixtureLanguageModel
 import org.akshar.linguistics.lm.NepaliLanguageModel
 import java.io.File
+import kotlin.math.ln
 import kotlin.math.min
 
 private const val LAB_USAGE = """usage: ShrotaDecoderLab <command> --pack <dir> --rules <json> --lexicon <akd> [options]
@@ -80,6 +84,14 @@ private const val LAB_USAGE = """usage: ShrotaDecoderLab <command> --pack <dir> 
           User word boost: reference words unknown to lexicon and model are put on a user list.
   live    --dataset <spec> --config <name>:<spec> [--lm <model>] [--threads N] [--stride K]
           The whole live pipeline with the acoustic model, previews on: real-time factor and latency.
+  models  --store <dir> --dataset <spec> --sets <file> [--model-root <dir>] [--alphas a:b] [--betas a:b]
+          [--with <spec>] [--passes N]
+          One row per named model set of the file (`name | licence class | model`, where model is `none`
+          or what --lm takes, paths relative to --model-root): the shipped settings with that model, and
+          the fusion weights chosen on one half of the split and read on the other.
+  deletions --store <dir> --dataset <spec> --config <before> --config <after> [--lm <model>] [--top N]
+          Which reference words the second configuration drops that the first one wrote, sorted by
+          length, place, frequency and neighbours, and which words it inserts.
   batch   --script <file> [options shared by every line]
           One command per line of the file (`# comment` lines are skipped), all in one process, so the
           store, the lexicon and the language model are loaded once.
@@ -87,8 +99,9 @@ private const val LAB_USAGE = """usage: ShrotaDecoderLab <command> --pack <dir> 
   --other-lexicon <file>      a second lexicon (.akd or dictionary TSV) to compare with; `lex=other` uses it
   --class-lexicon 1|other     eval: which lexicon sorts reference words into known and unknown
   --lm standin:<counts dir>   the benchmark stand-in n-gram model (ShrotaBenchStandInLm.kt)
-  --lm akshar:<file.aklm>[+<file.aklm>]   the keyboard's model files (several are mixed at run time),
-                              when their reader is on the class path
+  --lm akshar:<file.aklm>[+<file.aklm>...][@w1,w2...]   the keyboard's model files, mapped as the app maps
+                              them; several are mixed at run time with the weights stored in the files, or
+                              with the weights after `@`
   A decoder <spec> is a comma separated list of key=value, all optional:
     beam tokens floor bonus penalty merge(0|1) alpha beta partial(word|none|ahead) lmfloor
     ralpha rbeta eos infl user ctx pbeam plm(0|1)                decoder settings (ShrotaDecoderConfig)
@@ -254,11 +267,36 @@ private class Lab(options: LabOptions) {
 
     var lmLoadMs = 0.0
     var lmHeapMb = 0.0
+
+    /** Build time and heap of the look-ahead index, 0 until a configuration with `bound=1` ran. */
+    var boundBuildMs = 0.0
+    var boundHeapMb = 0.0
+    var lmBytes = 0L
     var lmName = "none"
-    val languageModel: NepaliLanguageModel? = options.text("--lm")?.let { spec -> loadModel(spec, 3) }
+    var languageModel: NepaliLanguageModel? = null
+        private set
     private val lowerOrders = HashMap<Int, NepaliLanguageModel>()
-    private val lmSpec = options.text("--lm")
+    private var lmSpec: String? = null
     private var bound: ShrotaPrefixBound? = null
+
+    init {
+        useModel(options.text("--lm"))
+    }
+
+    /** Makes [spec] (what `--lm` takes, or null or `none`) the language model of every later decoder. */
+    fun useModel(spec: String?) {
+        lowerOrders.clear()
+        bound = null
+        boundBuildMs = 0.0
+        boundHeapMb = 0.0
+        languageModel = null
+        lmSpec = spec?.takeIf { it != "none" }
+        lmName = "none"
+        lmLoadMs = 0.0
+        lmHeapMb = 0.0
+        lmBytes = 0L
+        lmSpec?.let { languageModel = loadModel(it, 3) }
+    }
 
     private fun usedHeapMb(): Double {
         repeat(3) { System.gc() }
@@ -266,44 +304,41 @@ private class Lab(options: LabOptions) {
         return (runtime.totalMemory() - runtime.freeMemory()) / 1048576.0
     }
 
+    private fun filesOf(spec: String): List<File> =
+        spec.substringAfter(':').substringBefore('@').split('+').map { File(it) }
+
     private fun loadModel(spec: String, order: Int): NepaliLanguageModel {
         val kind = spec.substringBefore(':')
-        val path = File(spec.substringAfter(':'))
         val before = usedHeapMb()
         val started = System.nanoTime()
         val model: NepaliLanguageModel = when (kind) {
-            "standin" -> StandInLanguageModel.load(path, order)
-            "akshar" -> aksharModel(spec.substringAfter(':').split('+').map { File(it) })
-                .also { require(order >= it.order) { "order= needs the stand-in model" } }
+            "standin" -> StandInLanguageModel.load(File(spec.substringAfter(':')), order)
+            "akshar" -> aksharModel(spec).also { require(order >= it.order) { "order= needs the stand-in model" } }
             else -> error("unknown language model '$spec'")
         }
         if (order == 3) {
             lmLoadMs = (System.nanoTime() - started) / 1e6
             lmHeapMb = usedHeapMb() - before
-            val files = spec.substringAfter(':').split('+').joinToString("+") { File(it).name }
-            lmName = "$kind:$files (order ${model.order}, ${model.vocabularySize} words)"
+            val files = filesOf(spec)
+            lmBytes = if (kind == "akshar") files.sumOf { it.length() } else 0L
+            val weights = (model as? AksharMixtureLanguageModel)?.let { mixture ->
+                " weights " + files.indices.joinToString(" / ") { "%.3f".format(mixture.weight(it)) } + ","
+            } ?: ""
+            lmName = "$kind:${files.joinToString("+") { it.name }} ($weights order ${model.order}," +
+                " ${model.vocabularySize} words)"
         }
         return model
     }
 
     /**
      * The keyboard's own model files: one, or several joined with `+`, which are mixed at run time
-     * the way the app mixes licence-separated packs. The reader classes are another owner's and are
-     * looked up by name, so that the harness also compiles on a tree that does not have them yet.
+     * the way the app mixes licence-separated packs. The files are mapped, not read into the heap.
      */
-    private fun aksharModel(files: List<File>): NepaliLanguageModel {
-        fun companionOf(name: String): Any {
-            val type = runCatching { Class.forName("org.akshar.linguistics.lm.$name") }.getOrNull()
-                ?: error("akshar:<file> needs org.akshar.linguistics.lm.$name on the class path")
-            return type.getField("Companion").get(null)
-        }
-        val single = companionOf("AksharNgramLanguageModel")
-        val load = single.javaClass.getMethod("load", ByteArray::class.java)
-        val models = files.map { load.invoke(single, it.readBytes()) as NepaliLanguageModel }
-        if (models.size == 1) return models[0]
-        val mixture = companionOf("AksharMixtureLanguageModel")
-        val of = mixture.javaClass.getMethod("of", List::class.java, FloatArray::class.java)
-        return of.invoke(mixture, models, null) as NepaliLanguageModel
+    private fun aksharModel(spec: String): NepaliLanguageModel {
+        val weights = spec.substringAfter('@', "").takeIf { it.isNotEmpty() }
+            ?.split(',')?.map { it.toFloat() }?.toFloatArray()
+        val models = filesOf(spec).map { AklmFiles.map(it) }
+        return if (models.size == 1) models[0] else AksharMixtureLanguageModel.of(models, weights)
     }
 
     private fun modelFor(config: LabConfig): NepaliLanguageModel? {
@@ -318,9 +353,16 @@ private class Lab(options: LabOptions) {
         if (!config.useBound) return null
         val full = languageModel ?: error("bound=1 needs --lm")
         bound?.let { return it }
-        val built = VocabularyPrefixBound.of(full) { id ->
-            (full as? StandInLanguageModel)?.unigramLogProb(id) ?: full.logProb(full.startState, id)
+        val before = usedHeapMb()
+        val started = System.nanoTime()
+        // The keyboard's models get the index the app would build; the stand-in keeps its own.
+        val built: ShrotaPrefixBound = if (full is StandInLanguageModel) {
+            VocabularyPrefixBound.of(full) { id -> full.unigramLogProb(id) }
+        } else {
+            ShrotaVocabularyBound.of(full)
         }
+        boundBuildMs = (System.nanoTime() - started) / 1e6
+        boundHeapMb = usedHeapMb() - before
         bound = built
         return built
     }
@@ -461,6 +503,8 @@ private fun run(lab: Lab, command: String, options: LabOptions) {
         "time" -> time(lab, options)
         "names" -> names(lab, options)
         "live" -> live(lab, options)
+        "models" -> models(lab, options)
+        "deletions" -> deletions(lab, options)
         else -> System.err.println(LAB_USAGE)
     }
 }
@@ -854,31 +898,10 @@ private fun time(lab: Lab, options: LabOptions) {
     println("| Configuration | ms per second of audio | real-time factor | per segment: mean / p50 / p95 / max ms |")
     println("| --- | --- | --- | --- |")
     for (config in options.all("--config").map { LabConfig.parse(it) }) {
-        val decoder = lab.decoder(config)
-        replayAll(clips, decoder, lab.rules)
-        val perSegment = Timings()
-        var total = 0.0
-        repeat(passes) {
-            for (clip in clips) {
-                var previous = ""
-                for (segment in clip.segments) {
-                    val started = System.nanoTime()
-                    val raw = decoder.decode(
-                        ShrotaDecodeRequest(
-                            segment.logProbs, segment.frames, true, segment.continuation, segment.silenceBeforeMs,
-                            previous, segment.endsWithPause,
-                        ),
-                    )
-                    val ms = (System.nanoTime() - started) / 1e6
-                    perSegment.add(ms)
-                    total += ms
-                    if (raw.isNotEmpty()) previous = raw
-                }
-            }
-        }
-        val perSecond = total / passes / audioSec
+        val perSegment = timeDecoder(lab, config, clips, passes)
+        val perSecond = perSegment.total / passes / audioSec
         println("| ${config.name}: ${config.spec} | %.4f | %.6f | %.2f / %.2f / %.2f / %.2f |".format(
-            perSecond, perSecond / 1000, total / perSegment.count, perSegment.percentile(0.5),
+            perSecond, perSecond / 1000, perSegment.total / perSegment.count, perSegment.percentile(0.5),
             perSegment.percentile(0.95), perSegment.percentile(1.0)))
     }
     val peakMb = "%.0f".format(Machine.rssMb(peak = true))
@@ -1038,4 +1061,367 @@ private fun live(lab: Lab, options: LabOptions) {
             finalize.percentile(0.5), finalize.percentile(0.95), finalize.percentile(1.0), Machine.rssMb(peak = true)))
     }
     model.close()
+}
+
+/** Decode times of every segment over [passes] timed passes, after one pass that is not timed. */
+private fun timeDecoder(lab: Lab, config: LabConfig, clips: List<StoredClip>, passes: Int): Timings {
+    val decoder = lab.decoder(config)
+    replayAll(clips, decoder, lab.rules)
+    val perSegment = Timings()
+    repeat(passes) {
+        for (clip in clips) {
+            var previous = ""
+            for (segment in clip.segments) {
+                val started = System.nanoTime()
+                val raw = decoder.decode(
+                    ShrotaDecodeRequest(
+                        segment.logProbs, segment.frames, true, segment.continuation, segment.silenceBeforeMs,
+                        previous, segment.endsWithPause,
+                    ),
+                )
+                perSegment.add((System.nanoTime() - started) / 1e6)
+                if (raw.isNotEmpty()) previous = raw
+            }
+        }
+    }
+    return perSegment
+}
+
+/** One line of a model set file: `name | licence class | model`. */
+private class ModelSet(val name: String, val licence: String, val spec: String)
+
+private fun modelSets(file: File, root: File): List<ModelSet> =
+    file.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { line ->
+        val cells = line.split('|').map { it.trim() }
+        require(cells.size == 3) { "model set line needs `name | licence class | model`: $line" }
+        val spec = cells[2]
+        if (spec == "none" || !spec.contains(':')) {
+            ModelSet(cells[0], cells[1], spec)
+        } else {
+            // Relative file names are looked up under --model-root, so one list serves any machine.
+            val kind = spec.substringBefore(':')
+            val weights = spec.substringAfter('@', "").let { if (it.isEmpty()) "" else "@$it" }
+            val files = spec.substringAfter(':').substringBefore('@').split('+').joinToString("+") { name ->
+                if (File(name).isAbsolute) name else File(root, name).path
+            }
+            ModelSet(cells[0], cells[1], "$kind:$files$weights")
+        }
+    }
+
+/** Word counts of one result against the references and against a result to compare with. */
+private class WordStats {
+    val classes = ClassCounts()
+    var outsideTotal = 0
+    var outsideRight = 0
+    var worse = 0
+    var better = 0
+}
+
+private fun wordStats(
+    lab: Lab,
+    clips: List<StoredClip>,
+    references: Map<String, Clip>,
+    texts: List<String>,
+    baseTexts: List<String>,
+    model: NepaliLanguageModel?,
+): WordStats {
+    val stats = WordStats()
+    val alphabet = alphabetOf(lab.tokenizer)
+    val classLexicon = lab.classLexicon("1")
+    for ((index, clip) in clips.withIndex()) {
+        val ref = wordsOf(references.getValue(clip.audioFile).scoringRef)
+        val now = alignedWords(ref, wordsOf(texts[index]))
+        val before = alignedWords(ref, wordsOf(baseTexts[index]))
+        for (i in ref.indices) {
+            val kind = classOf(ref[i], classLexicon, alphabet)
+            val right = now[i] == ref[i]
+            stats.classes.total[kind]++
+            if (right) stats.classes.right[kind]++
+            if (model != null && kind != CLASS_UNWRITABLE && model.wordId(ref[i]) == NepaliLanguageModel.UNKNOWN) {
+                stats.outsideTotal++
+                if (right) stats.outsideRight++
+            }
+            val wasRight = before[i] == ref[i]
+            if (wasRight && !right) stats.worse++
+            if (!wasRight && right) stats.better++
+        }
+    }
+    return stats
+}
+
+/**
+ * The same measurement for every model set of a list: the settings under test with that model, and
+ * the fusion weight and word bonus chosen on one half of the split and read on the other.
+ */
+private fun models(lab: Lab, options: LabOptions) {
+    val clips = lab.store(options)
+    val references = lab.references(options)
+    val halves = Halves(references.values)
+    val setsFile = File(options.need("--sets"))
+    val root = options.text("--model-root")?.let { File(it) } ?: setsFile.absoluteFile.parentFile
+    val sets = modelSets(setsFile, root)
+    val alphas = (options.text("--alphas") ?: "0.1:0.15:0.2:0.25:0.3").split(':')
+    val betas = (options.text("--betas") ?: "0.25:0.5:0.75:1").split(':')
+    val passes = options.int("--passes", 2)
+    val extra = options.text("--with")?.let { ",$it" } ?: ""
+    val shipped = ShrotaDecoderConfig.LANGUAGE_MODEL
+    // The settings the keyboard uses with a model; --with can change any of them (partial=word,bound=0).
+    val ahead = if (shipped.partialWord == ShrotaPartialWord.LOOK_AHEAD) ",partial=ahead,bound=1" else ""
+    val shippedSpec = "alpha=${shipped.lmWeight},beta=${shipped.wordInsertion}$ahead$extra"
+    val audioSec = clips.sumOf { it.audioSec }
+
+    fun wer(texts: List<String>, half: String?): Score =
+        scoreOf(half ?: "all", clips, references, texts) { half == null || halves.of(it) == half }
+
+    lab.useModel(null)
+    val plain = evaluate(lab, LabConfig("no model", "beam=8"), clips)
+    val summary = ArrayList<String>()
+    val tuning = ArrayList<String>()
+    for (set in sets) {
+        val none = set.spec == "none"
+        val loaded = runCatching { lab.useModel(if (none) null else set.spec) }
+        if (loaded.isFailure) {
+            summary.add("| ${set.name} | ${set.licence} | NOT_MEASURED: ${loaded.exceptionOrNull()?.message} |")
+            continue
+        }
+        val model = lab.languageModel
+        val config = LabConfig(set.name, if (none) "beam=8" else shippedSpec)
+        val result = evaluate(lab, config, clips)
+        val all = wer(result.texts, null)
+        val stats = wordStats(lab, clips, references, result.texts, plain.texts, model)
+        val timings = timeDecoder(lab, config, clips, passes)
+        // Words the model does not list: right without any model, then with this one.
+        val outside = if (model == null) {
+            "n/a"
+        } else {
+            val before = wordStats(lab, clips, references, plain.texts, plain.texts, model).outsideRight
+            "$before -> ${stats.outsideRight} / ${stats.outsideTotal}"
+        }
+        val size = if (none) "" else "%,d".format(lab.lmBytes)
+        val words = model?.let { "%,d".format(it.vocabularySize) } ?: ""
+        val load = if (none) "" else "%.0f".format(lab.lmLoadMs)
+        val heap = if (none) "" else "%.1f".format(lab.lmHeapMb)
+        val index = if (lab.boundBuildMs > 0.0) "%.0f / %.1f".format(lab.boundBuildMs, lab.boundHeapMb) else "not used"
+        summary.add(
+            ("| ${set.name} | ${set.licence} | $size | $words | %.2f / %.2f / %.2f | %.2f | %d / %d / %d |" +
+                " %d / %d | $outside | %d / %d | %.3f | $load | $heap | $index |").format(
+                wer(result.texts, "A").wer, wer(result.texts, "B").wer, all.wer, all.cer,
+                all.substitutions, all.deletions, all.insertions,
+                stats.classes.right[CLASS_UNKNOWN], stats.classes.total[CLASS_UNKNOWN], stats.worse, stats.better,
+                timings.total / passes / audioSec,
+            ),
+        )
+        if (none) continue
+        // The grid: every weight and bonus, scored on each half.
+        class Cell(val alpha: String, val beta: String, val a: Double, val b: Double, val all: Double)
+        val cells = ArrayList<Cell>()
+        for (alpha in alphas) for (beta in betas) {
+            val texts = evaluate(lab, LabConfig("grid", "alpha=$alpha,beta=$beta$ahead$extra"), clips).texts
+            cells.add(Cell(alpha, beta, wer(texts, "A").wer, wer(texts, "B").wer, wer(texts, null).wer))
+        }
+        // Ties go to the first setting in grid order, which is the lowest weight.
+        val bestA = cells.minByOrNull { it.a }!!
+        val bestB = cells.minByOrNull { it.b }!!
+        val bestAll = cells.minByOrNull { it.all }!!
+        tuning.add(
+            ("| ${set.name} | ${bestA.alpha}, ${bestA.beta} | %.2f | %.2f |" +
+                " ${bestB.alpha}, ${bestB.beta} | %.2f | %.2f |" +
+                " ${bestAll.alpha}, ${bestAll.beta} | %.2f | %.2f to %.2f |").format(
+                bestA.a, bestA.b, bestB.b, bestB.a, bestAll.all, cells.minOf { it.all }, cells.maxOf { it.all },
+            ),
+        )
+    }
+    lab.useModel(options.text("--lm"))
+
+    println("machine: ${Machine.describe()}")
+    println("store: ${options.need("--store")}, recordings ${clips.size}; settings with a model: $shippedSpec;" +
+        " decode time: single thread, $passes timed passes; load time and heap: desktop JVM, files mapped")
+    println("without a model: half A %.2f, half B %.2f".format(wer(plain.texts, "A").wer, wer(plain.texts, "B").wer))
+    println()
+    println("| Model set | Licence class | Bytes | Words | WER % A / B / all | CER % | sub / del / ins |" +
+        " unknown to lexicon: right / total | outside the model: right / total |" +
+        " against no model: worse / better | decode ms per s of audio | load ms | heap MB |" +
+        " look-ahead index: build ms / heap MB |")
+    println("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    summary.forEach { println(it) }
+    println()
+    println("Fusion weight and word bonus chosen on one half and read on the other" +
+        " (weights ${alphas.joinToString(", ")}; bonuses ${betas.joinToString(", ")}):")
+    println("| Model set | best on A | WER % A | read on B | best on B | WER % B | read on A |" +
+        " best on all | WER % all | all settings, WER % all |")
+    println("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    tuning.forEach { println(it) }
+}
+
+/** Counts of dropped reference words by what they are and where they stand. */
+private class DropCounts {
+    val rows = LinkedHashMap<String, Int>()
+    val words = HashMap<String, Int>()
+    fun add(key: String) {
+        rows[key] = (rows[key] ?: 0) + 1
+    }
+}
+
+/**
+ * Which reference words a configuration drops. A dropped word is one the alignment marks as deleted;
+ * it counts as glued when its letters are at the edge of the neighbouring written word.
+ */
+private fun deletions(lab: Lab, options: LabOptions) {
+    val clips = lab.store(options)
+    val references = lab.references(options)
+    val configs = options.all("--config").map { LabConfig.parse(it) }
+    require(configs.size == 2) { "deletions needs two --config: before and after" }
+    val top = options.int("--top", 20)
+    val model = lab.languageModel
+    val before = evaluate(lab, configs[0], clips)
+    val after = evaluate(lab, configs[1], clips)
+    val frequent = ln(0.001).toFloat()
+    val keys = listOf(
+        "all", "glued to the written neighbour", "exactly the two words written as one", "really missing",
+        "missing: 1 or 2 letters", "missing: 3 or 4 letters", "missing: 5 letters or more",
+        "missing: first word", "missing: last word", "missing: inside",
+        "missing: frequent word (unigram probability 0.001 or more)", "missing: other word the model knows",
+        "missing: word outside the model", "missing: has a letter the acoustic model cannot write",
+        "missing: reference word before it is outside the model",
+        "missing: reference word after it is outside the model",
+        "missing: next to a reference word that is written wrongly", "missing: next to another missing word",
+    )
+    val alphabet = alphabetOf(lab.tokenizer)
+    // What became of the words the two results disagree on: right or wrong where they are written.
+    var newWasRight = 0
+    var newWasWrong = 0
+    var goneIsRight = 0
+    var goneIsWrong = 0
+    val written = IntArray(2)
+    val rightWords = IntArray(2)
+    val groups = listOf(
+        "before", "after", "new (written before, dropped after)", "gone (dropped before, written after)",
+    )
+    val counts = groups.map { DropCounts() }
+    val inserted = Array(2) { IntArray(3) }
+    var recordingsWithThree = 0
+
+    fun glue(ref: List<String>, hyp: Array<String?>, i: Int): Int {
+        val word = ref[i]
+        val previous = if (i > 0) hyp[i - 1] else null
+        val next = if (i + 1 < ref.size) hyp[i + 1] else null
+        if (previous != null && previous == ref[i - 1] + word) return 2
+        if (next != null && next == word + ref[i + 1]) return 2
+        if (previous != null && previous != ref[i - 1] && previous.length > word.length && previous.endsWith(word)) {
+            return 1
+        }
+        if (next != null && next != ref[i + 1] && next.length > word.length && next.startsWith(word)) return 1
+        return 0
+    }
+
+    fun classify(into: DropCounts, ref: List<String>, hyp: Array<String?>, i: Int) {
+        val word = ref[i]
+        into.add("all")
+        val glued = glue(ref, hyp, i)
+        if (glued > 0) {
+            into.add("glued to the written neighbour")
+            if (glued == 2) into.add("exactly the two words written as one")
+            return
+        }
+        into.add("really missing")
+        into.words[word] = (into.words[word] ?: 0) + 1
+        into.add(
+            when {
+                word.length <= 2 -> "missing: 1 or 2 letters"
+                word.length <= 4 -> "missing: 3 or 4 letters"
+                else -> "missing: 5 letters or more"
+            },
+        )
+        into.add(
+            when (i) {
+                0 -> "missing: first word"
+                ref.size - 1 -> "missing: last word"
+                else -> "missing: inside"
+            },
+        )
+        fun outside(w: String) = model != null && model.wordId(w) == NepaliLanguageModel.UNKNOWN
+        if (model != null) {
+            val id = model.wordId(word)
+            into.add(
+                when {
+                    id == NepaliLanguageModel.UNKNOWN -> "missing: word outside the model"
+                    model.logProb(0L, id) >= frequent -> "missing: frequent word (unigram probability 0.001 or more)"
+                    else -> "missing: other word the model knows"
+                },
+            )
+            if (i > 0 && outside(ref[i - 1])) into.add("missing: reference word before it is outside the model")
+            if (i + 1 < ref.size && outside(ref[i + 1])) {
+                into.add("missing: reference word after it is outside the model")
+            }
+        }
+        if (word.any { it !in alphabet }) into.add("missing: has a letter the acoustic model cannot write")
+        // The alignment puts a dropped word before the wrong ones of the same stretch, so both sides count.
+        val wrongBefore = i > 0 && hyp[i - 1] != null && hyp[i - 1] != ref[i - 1]
+        val wrongAfter = i + 1 < ref.size && hyp[i + 1] != null && hyp[i + 1] != ref[i + 1]
+        if (wrongBefore || wrongAfter) into.add("missing: next to a reference word that is written wrongly")
+        if ((i > 0 && hyp[i - 1] == null) || (i + 1 < ref.size && hyp[i + 1] == null)) {
+            into.add("missing: next to another missing word")
+        }
+    }
+
+    for ((index, clip) in clips.withIndex()) {
+        val ref = wordsOf(references.getValue(clip.audioFile).scoringRef)
+        val hyps = listOf(wordsOf(before.texts[index]), wordsOf(after.texts[index]))
+        val aligned = hyps.map { alignedWords(ref, it) }
+        var fresh = 0
+        for (i in ref.indices) {
+            val was = aligned[0][i] == null
+            val now = aligned[1][i] == null
+            if (was) classify(counts[0], ref, aligned[0], i)
+            if (now) classify(counts[1], ref, aligned[1], i)
+            if (now && !was) {
+                classify(counts[2], ref, aligned[1], i)
+                fresh++
+                if (aligned[0][i] == ref[i]) newWasRight++ else newWasWrong++
+            }
+            if (was && !now) {
+                classify(counts[3], ref, aligned[0], i)
+                if (aligned[1][i] == ref[i]) goneIsRight++ else goneIsWrong++
+            }
+            for (which in 0..1) if (aligned[which][i] == ref[i]) rightWords[which]++
+        }
+        if (fresh >= 3) recordingsWithThree++
+        for (which in 0..1) written[which] += hyps[which].size
+        for ((which, hyp) in hyps.withIndex()) {
+            var j = 0
+            for (op in Scoring.align(ref, hyp)) when (op) {
+                '=', 'S' -> j++
+                'I' -> {
+                    val length = hyp[j++].length
+                    inserted[which][if (length <= 2) 0 else if (length <= 4) 1 else 2]++
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    println("machine: ${Machine.describe()}; language model: ${lab.lmName}")
+    println("before: ${configs[0].spec}; after: ${configs[1].spec}")
+    println(Score.HEADER)
+    println(scoreOf("before", clips, references, before.texts) { true }.row())
+    println(scoreOf("after", clips, references, after.texts) { true }.row())
+    println()
+    println("Reference words the alignment marks as deleted:")
+    println("| | " + groups.joinToString(" | ") + " |")
+    println("| --- | --- | --- | --- | --- |")
+    for (key in keys) println("| $key | " + counts.joinToString(" | ") { (it.rows[key] ?: 0).toString() } + " |")
+    println()
+    println("words written: before ${written[0]}, after ${written[1]}; of them right: before ${rightWords[0]}," +
+        " after ${rightWords[1]}; wrong or extra: before ${written[0] - rightWords[0]}," +
+        " after ${written[1] - rightWords[1]}")
+    println("new deletions: $newWasRight were written right before, $newWasWrong were written as another word;" +
+        " gone deletions: $goneIsRight are right now, $goneIsWrong are written as another word")
+    println("recordings with three or more new deletions: $recordingsWithThree of ${clips.size}")
+    println("inserted words by length (1 or 2 / 3 or 4 / 5 or more letters): before " +
+        inserted[0].joinToString(" / ") + ", after " + inserted[1].joinToString(" / "))
+    for (which in listOf(2, 3)) {
+        val words = counts[which].words.entries.sortedWith(compareBy({ -it.value }, { it.key })).take(top)
+        println("really missing, ${groups[which]}, most frequent first: " +
+            words.joinToString(", ") { "${it.key} ${it.value}" })
+    }
 }

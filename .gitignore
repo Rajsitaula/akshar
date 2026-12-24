@@ -150,3 +150,19 @@ __pycache__/
 # Xcode per-user state
 xcuserdata/
 *.xcuserstate
+
+# ---------------------------------------------------------------------------
+# Private corpora (never commit, never package, never upload)
+# Privately contributed corpora live outside the repository on local storage.
+# These rules are a second line of defence; scripts/ci/check_private_corpus.py
+# is the check that fails a commit or a CI run. See docs/CORPUS_GOVERNANCE.md.
+# ---------------------------------------------------------------------------
+private-corpora/
+private-corpus/
+*.wxr
+*.wxr.*
+normalized-documents*.jsonl*
+cleaned-documents*.jsonl*
+private-identifiers.txt
+private-provenance.json
+owner-authorization.md

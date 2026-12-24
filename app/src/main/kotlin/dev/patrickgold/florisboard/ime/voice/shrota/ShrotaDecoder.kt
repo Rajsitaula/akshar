@@ -59,6 +59,106 @@ fun interface ShrotaPrefixBound {
     }
 }
 
+/**
+ * [ShrotaPrefixBound] over the vocabulary of a language model: for a prefix, the highest
+ * probability at the start of a sentence of any word that begins with it.
+ *
+ * The words are kept once, sorted, in one character array, with a range-maximum tree of their
+ * scores over them: about 2 characters and 12 bytes a word, no object per word. A lookup is two
+ * binary searches and a walk up the tree; it allocates nothing. Immutable after construction.
+ */
+class ShrotaVocabularyBound private constructor(
+    private val text: CharArray,
+    private val starts: IntArray,
+    private val tree: FloatArray,
+    private val leaves: Int,
+) : ShrotaPrefixBound {
+    /** Number of words indexed. */
+    val size: Int get() = starts.size - 1
+
+    override fun bound(prefix: CharSequence): Float {
+        var from = firstIndex(prefix, past = false) + leaves
+        var to = firstIndex(prefix, past = true) + leaves
+        var best = Float.NEGATIVE_INFINITY
+        while (from < to) {
+            if (from and 1 == 1) best = max(best, tree[from++])
+            if (to and 1 == 1) best = max(best, tree[--to])
+            from = from ushr 1
+            to = to ushr 1
+        }
+        return if (best == Float.NEGATIVE_INFINITY) ShrotaPrefixBound.NONE else best
+    }
+
+    /** The first word that starts with [prefix] or sorts after it; with [past], the first one after them. */
+    private fun firstIndex(prefix: CharSequence, past: Boolean): Int {
+        var low = 0
+        var high = size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            val order = compare(mid, prefix)
+            if (order < 0 || (past && order == 0)) low = mid + 1 else high = mid
+        }
+        return low
+    }
+
+    /** Negative when word [index] sorts before the words with [prefix], 0 when it is one of them. */
+    private fun compare(index: Int, prefix: CharSequence): Int {
+        val start = starts[index]
+        val length = starts[index + 1] - start
+        val shared = if (length < prefix.length) length else prefix.length
+        for (k in 0 until shared) {
+            val difference = text[start + k] - prefix[k]
+            if (difference != 0) return difference
+        }
+        return if (length >= prefix.length) 0 else -1
+    }
+
+    companion object {
+        /**
+         * The index for dictation with [model], or null when there is no model, when the model is
+         * too small to be used ([ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS]), or when the index
+         * cannot be built. Null only costs the look-ahead; it never stops a dictation.
+         */
+        fun forDictation(
+            model: NepaliLanguageModel?,
+            minWords: Int = ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS,
+        ): ShrotaVocabularyBound? {
+            if (model == null || model.vocabularySize < minWords) return null
+            return try {
+                of(model)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        /** The index of every word of [model]. Reads the whole vocabulary once: build it off the main thread. */
+        fun of(model: NepaliLanguageModel): ShrotaVocabularyBound {
+            val words = ArrayList<String>(model.vocabularySize)
+            val scores = ArrayList<Float>(model.vocabularySize)
+            val start = model.startState
+            for (id in 0 until model.vocabularySize) {
+                val word = model.wordOf(id) ?: continue
+                words.add(word)
+                scores.add(model.logProb(start, id))
+            }
+            val order = words.indices.sortedBy { words[it] }
+            val starts = IntArray(words.size + 1)
+            for (i in order.indices) starts[i + 1] = starts[i] + words[order[i]].length
+            val text = CharArray(starts[words.size])
+            var leaves = 1
+            while (leaves < words.size) leaves = leaves shl 1
+            val tree = FloatArray(leaves * 2) { Float.NEGATIVE_INFINITY }
+            for (i in order.indices) {
+                val word = words[order[i]]
+                word.toCharArray(text, starts[i], 0, word.length)
+                tree[leaves + i] = scores[order[i]]
+            }
+            for (i in leaves - 1 downTo 1) tree[i] = max(tree[2 * i], tree[2 * i + 1])
+            return ShrotaVocabularyBound(text, starts, tree, leaves)
+        }
+    }
+}
+
 /** How the language model treats the last word of a hypothesis while it may still grow. */
 enum class ShrotaPartialWord {
     /** Scored as if it ended here. Simple, but the start of a long word looks like an unknown word. */
@@ -139,9 +239,17 @@ data class ShrotaDecoderConfig(
          * bonus, and a bonus for the user's own words. The two fusion weights were chosen on the
          * FLEURS Nepali `dev` split, each half checked against the other, in a region where the
          * neighbouring weights score the same (`benchmarks/reports/shrota-decoder-lm.md`).
+         *
+         * The unfinished word is scored by look-ahead. That needs a [ShrotaPrefixBound]
+         * ([ShrotaVocabularyBound]); a decoder that is given none scores the unfinished word as if
+         * it ended there, which is what [ShrotaPartialWord.AS_WORD] does.
          */
-        val LANGUAGE_MODEL: ShrotaDecoderConfig =
-            ShrotaDecoderConfig(lmWeight = 0.2f, wordInsertion = 0.5f, userWordBonus = 0.2f)
+        val LANGUAGE_MODEL: ShrotaDecoderConfig = ShrotaDecoderConfig(
+            lmWeight = 0.2f,
+            wordInsertion = 0.5f,
+            partialWord = ShrotaPartialWord.LOOK_AHEAD,
+            userWordBonus = 0.2f,
+        )
 
         /**
          * A language model that knows fewer words than this is not used for dictation. Measured: a
