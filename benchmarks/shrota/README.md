@@ -59,6 +59,11 @@ benchmarks/shrota/run.sh --dataset upstream:<asr>/samples --scenarios normal,imm
 benchmarks/shrota/run.sh --dataset fleurs:<root>:test --no-previews \
   --hyp-out <out>/fleurs-test.jsonl --run-info <out>/fleurs-test.run.json
 
+# the same with a language model, as the keyboard runs with a model pack installed
+# (ShrotaDecoderConfig.LANGUAGE_MODEL and the look-ahead index; several files: a.aklm+b.aklm)
+benchmarks/shrota/run.sh --dataset fleurs:<root>:dev --no-previews --lm <models>/ne-open-sa-3g.aklm \
+  --hyp-out <out>/fleurs-dev.lm.jsonl
+
 # quiet speech and SYNTHETIC white noise (always label these results as synthetic)
 benchmarks/shrota/run.sh --dataset fleurs:<root>:test --stride 5 --gain-db -30
 benchmarks/shrota/run.sh --dataset fleurs:<root>:test --stride 5 --noise-snr 10
@@ -209,8 +214,10 @@ see `benchmarks/reports/shrota-numbers.md`).
 Other commands: `time` (decode time per second of audio and per segment), `live` (the whole live
 pipeline with the acoustic model and previews, for the real-time factor), `names` (the user word
 boost on words that neither the lexicon nor the language model knows), `models` (one row per named
-model set, below), `deletions` (which reference words one configuration drops that another wrote)
-and `batch --script <file>` (one command per line in one process, so the store and the model are
+model set, below), `deletions` (which reference words one configuration drops that another wrote),
+`nbest --config <spec> --out <dir>` (the N best alternatives of every segment with their scores and
+how the number engine reads each, one JSON line per recording, for studying a decision rule outside
+the decoder) and `batch --script <file>` (one command per line in one process, so the store and the model are
 loaded once). Run `run.sh lab` with a command and no options for the full list.
 
 `models --sets <file>` measures a list of language model sets in one run, so the same table can be

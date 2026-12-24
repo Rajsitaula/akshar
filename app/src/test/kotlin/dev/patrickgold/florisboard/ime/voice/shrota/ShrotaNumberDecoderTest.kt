@@ -33,11 +33,12 @@ class ShrotaNumberDecoderTest {
         const val TWENTY = 9 // ▁२०
         const val MA = 10 // मा
         const val M = 11 // म
+        const val K = 12 // क
     }
 
     private val tokenizer = ShrotaTokenizer(
         listOf(
-            "<blank>", "<unk>", "\u2581", "\u2581ए", "घार", "१", "\u2581पचा", "स", "०", "\u2581२०", "मा", "म",
+            "<blank>", "<unk>", "\u2581", "\u2581ए", "घार", "१", "\u2581पचा", "स", "०", "\u2581२०", "मा", "म", "क",
         ),
     )
 
@@ -66,7 +67,7 @@ class ShrotaNumberDecoderTest {
     fun `the shipped values are the measured ones and off means plain decoding`() {
         assertEquals(0.4f, ShrotaDecoderConfig().numberWordBonus)
         assertEquals(4f, ShrotaDecoderConfig().mixedDigitPenalty)
-        // Not measured together with a language model, so off there.
+        // Measured with a language model: any bonus costs words on one FLEURS dev half, so off there.
         assertEquals(0f, ShrotaDecoderConfig.LANGUAGE_MODEL.numberWordBonus)
         assertEquals(0f, ShrotaDecoderConfig.LANGUAGE_MODEL.mixedDigitPenalty)
         assertEquals("ए१", decode(elevenHalfInDigits, settings()))
@@ -109,5 +110,35 @@ class ShrotaNumberDecoderTest {
         val unclear = logProbs(mapOf(TWENTY to 0.97), mapOf(M to 0.55, MA to 0.43))
         assertEquals("२०म", decode(unclear, settings()))
         assertEquals("२०मा", decode(unclear, settings(mixedDigitPenalty = 1f)))
+    }
+
+    @Test
+    fun `a number that another number comes close to is left as the plain decoder wrote it`() {
+        // Plain decoding writes `ए१`. With the number settings `एघार` (11) wins, and `एक` (1) is the next
+        // number: ln(0.30 / 0.24) of audio and two characters of bonus behind, 1.02 in all.
+        val unsure = logProbs(mapOf(E to 0.97), mapOf(ONE to 0.45, GHAR to 0.30, K to 0.24))
+        assertEquals("ए१", decode(unsure, settings()))
+        assertEquals("एघार", decode(unsure))
+        assertEquals("एघार", decode(unsure, ShrotaDecoderConfig(numberRivalMargin = 0.5f)))
+        assertEquals("ए१", decode(unsure, ShrotaDecoderConfig(numberRivalMargin = 2f)))
+        // When the audio decides between the two numbers the number is written.
+        val sure = logProbs(mapOf(E to 0.97), mapOf(ONE to 0.45, GHAR to 0.50, K to 0.03))
+        assertEquals("एघार", decode(sure, ShrotaDecoderConfig(numberRivalMargin = 2f)))
+        // A reading that is no number is not a rival: without `एक` in reach nothing is contested.
+        assertEquals("एघार", decode(elevenHalfInDigits, ShrotaDecoderConfig(numberRivalMargin = 2f)))
+    }
+
+    @Test
+    fun `the rival test is off by default and does nothing without the number settings`() {
+        assertEquals(0f, ShrotaDecoderConfig().numberRivalMargin)
+        assertEquals(0f, ShrotaDecoderConfig.LANGUAGE_MODEL.numberRivalMargin)
+        val unsure = logProbs(mapOf(E to 0.97), mapOf(ONE to 0.45, GHAR to 0.30, K to 0.24))
+        val plain = ShrotaDecoderConfig(numberWordBonus = 0f, mixedDigitPenalty = 0f, numberRivalMargin = 2f)
+        assertEquals("ए१", decode(unsure, plain))
+        // One decoder gives the same answers when it is used again.
+        val decoder = ShrotaLexiconDecoder(tokenizer, null, ShrotaDecoderConfig(numberRivalMargin = 2f))
+        assertEquals("ए१", decoder.decode(unsure))
+        assertEquals("एघार", decoder.decode(elevenHalfInDigits))
+        assertEquals("ए१", decoder.decode(unsure))
     }
 }

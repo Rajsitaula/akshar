@@ -79,6 +79,9 @@ case " $* " in *" --pack "*) ;; *) DEFAULTS+=(--pack "$PACK") ;; esac
 case " $* " in *" --rules "*) ;; *) DEFAULTS+=(--rules "$PACK/boundary-rules.v1.json") ;; esac
 case " $* " in *" --lexicon "*) ;; *) DEFAULTS+=(--lexicon "$ROOT/app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd") ;; esac
 
+# `run.sh lab` without a command prints the lab's usage: no defaults, so that it sees no arguments.
+if [ "$MAIN" = shrotabench.ShrotaDecoderLabKt ] && [ ${#LAB_COMMAND[@]} -eq 0 ]; then DEFAULTS=(); fi
+
 # Recorded in the run-info file. Paths are written as given: keep private paths out of shared files.
 export SHROTA_BENCH_GIT_COMMIT="${SHROTA_BENCH_GIT_COMMIT:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}"
 export SHROTA_BENCH_COMMAND="${SHROTA_BENCH_COMMAND:-benchmarks/shrota/run.sh $*}"

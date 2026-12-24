@@ -82,7 +82,8 @@ ShrotaBench --dataset numbers:<harness>/orig:dev --no-previews \
 NumberBench --table <splits>/orig.dev.tsv --hyp orig-dev.jsonl --stage raw,live,punct --by take
 ```
 
-`NumberBench.kt` needs only the core library on its class path. `--examples N` prints outputs and is
-refused for any split but `dev`.
+`NumberBench.kt` needs only the core library on its class path. `--examples N` prints outputs and
+`--clips-out <file.tsv>` writes one line per clip and stage (expected values, outcome, how each word
+was read, the text); both are refused for any split but `dev`.
 
 Every number from these tools is a desktop or single-board-computer number. None is an Android number.
