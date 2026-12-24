@@ -173,3 +173,35 @@ If a released dictionary package causes ranking regressions, missing everyday Ne
 2. **Verify Prior Artifact Integrity:** Validate the prior package's `package_manifest.json` and `.tsv` SHA-256 via `akshar_corpus.py validate --package-manifest ...` (or rebuild bit-identically from the pinned `source_manifest` commit).
 3. **Publish Hotfix Rollback Release:** Emit a new monotonically increasing package version (e.g. `2.0.1`) whose contents match the verified prior stable dataset, recording `"rollback_from": "<faulty-version>"` and an explicit reason in `changelog`, so offline update clients cleanly replace the faulty package without downgrade errors.
 4. **Post-Mortem Gate:** Add regression vectors for the failure mode to `corpus/datasets/human-verified/` before re-shipping the reverted change.
+
+## 8. Privately Contributed Corpora & the Repository Guard
+
+Akshar may use a corpus that its rights holder contributes privately, with permission for linguistic research, data processing, model training and for distributing approved derived linguistic resources. Such a corpus is **not** part of Akshar Corpus, is not a public dataset and is never licensed onward. The first one is registered as `akshar-private-literary-archive` (Akshar Private Nepali Literary Corpus: privately contributed Nepali literary and editorial corpus, used with permission).
+
+### 8.1 Rules
+1. The raw material, every text extracted from it, its private manifests and reports, and everything that identifies where it came from stay on local storage outside every git repository. They never go to GitHub, Git LFS, a model hub, cloud storage, an external AI service, a container image, an APK or AAB, a CI artifact or a release attachment.
+2. Repository files, commit messages, branch names and public reports name such a corpus only by its neutral source ID and public description.
+3. Only approved, sanitized and non-reconstructive derived resources (for example aggregated word statistics above a document-frequency threshold) may be considered for distribution, and only after a privacy and memorization audit of that artifact and the owner's approval. Until then nothing computed from a private corpus is committed or bundled.
+4. Public code may hold generic extraction and training utilities. It holds no private path, no private content and no origin-identifying string, and its test fixtures are invented.
+
+### 8.2 The guard (`scripts/ci/check_private_corpus.py`)
+The guard fails a commit or a CI run on:
+
+| Rule | What it finds |
+|---|---|
+| `path` | a file inside a private corpus folder, a site export extension (`.wxr`), or a private artifact file name (raw export, normalized documents, private manifests, audits and frequency tables) |
+| `export` | markers of a site export (extended RSS items, author records) in a file, also one level inside gzip and zip files |
+| `private-path` | a private corpus folder path written in a file or a commit message |
+| `fingerprint` | a file that is a registered raw archive, or its checksum or byte size written in a file. `scripts/ci/private_corpus_fingerprints.json` stores only hashes of the checksum and of the size, never the values |
+| `identifier` | a string of the local private identifier list, in a file, a path, a commit message or (with `--refs`) a branch or tag name. The list lives with the private corpus, is never committed, and exists only on machines that hold the corpus, so this rule does not run in CI. Matched text is never printed, only the line number of the list. An entry written as `text<TAB>allow=glob,glob` is not reported in files whose path matches a glob and is still reported everywhere else |
+
+It runs in CI over all tracked files (`python3 -B scripts/ci/check_private_corpus.py`) with its unit tests (`scripts/ci/test_check_private_corpus.py`, invented fixtures only). On a machine that holds a private corpus, install the hooks once per clone so that staged files, ref names and commit messages are checked before every commit:
+
+```bash
+git config core.hooksPath scripts/hooks
+```
+
+The identifier list is found through `AKSHAR_PRIVATE_IDENTIFIERS` (a file), `AKSHAR_PRIVATE_CORPUS_DIR` (a corpus folder) or `AKSHAR_DATA` (the local data root). Register a new raw archive with `--print-fingerprint RAW_FILE`, which prints the two hashes to add.
+
+### 8.3 Other layers
+`.gitignore` and `.dockerignore` exclude private corpus folders and artifact names. `docs/ASSET_PROVENANCE.json` lists them under `forbidden_asset_globs`, so `tools/sbom/validate_compliance.py` fails on such a file among the app assets or inside a built APK, in addition to its rule that every packaged asset must be declared. The guard is a safety net, not a licence review: it cannot recognise text that was retyped or paraphrased.

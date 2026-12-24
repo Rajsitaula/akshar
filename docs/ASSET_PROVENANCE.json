@@ -30,7 +30,15 @@
     "**/*.woff2",
     "**/sabdakosh.json",
     "**/*.jks",
-    "**/*.keystore"
+    "**/*.keystore",
+    "**/private-corpora/**",
+    "**/private-corpus/**",
+    "**/*.wxr",
+    "**/*.wxr.*",
+    "**/normalized-documents*",
+    "**/cleaned-documents*",
+    "**/private-identifiers.txt",
+    "**/private-provenance.json"
   ],
   "fonts_audit": {
     "bundled_in_apk": true,
