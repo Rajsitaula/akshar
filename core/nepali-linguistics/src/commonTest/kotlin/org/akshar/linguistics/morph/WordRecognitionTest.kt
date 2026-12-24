@@ -249,4 +249,60 @@ class WordRecognitionTest {
         assertFalse(misspelt.isKnown(Spelling.JOINED, weakRoots = true), name)
         assertTrue(misspelt.isKnown(Spelling.MISSPELT), name)
     }
+
+    @Test
+    fun aShapingJoinerDoesNotHideAWord() = each { name, lexicon ->
+        val plain = NepaliMorphology.recognise("घरमा", lexicon)
+        val joined = NepaliMorphology.recognise("घर\u200Cमा", lexicon)
+        assertTrue(joined.isKnown(), name)
+        assertEquals(plain.weight, joined.weight, name)
+        assertEquals("घरमा", joined.word, name)
+        // The eyelash joiner is part of the spelling and stays.
+        assertEquals("गर\u094D\u200Dयो", NepaliMorphology.recognise("गर\u094D\u200Dयो", lexicon).word, name)
+    }
+
+    @Test
+    fun aDerivedWeightIsWholeStepsBelowTheRoot() = each { name, lexicon ->
+        val form = NepaliMorphology.recognise("अक्षतालाई", lexicon)
+        val analysis = assertNotNull(form.analysis, name)
+        assertFalse(form.isListed, name)
+        val root = lexicon.entry(analysis.root)?.frequency ?: 0
+        assertEquals(MorphWeights.derive(root, analysis), form.weight, name)
+        assertTrue(form.weight in MorphWeights.FLOOR..MorphWeights.MAX_DERIVED, name)
+        assertEquals(MorphWeights.FLOOR, MorphWeights.derive(MorphWeights.FLOOR, analysis), name)
+        assertTrue(MorphWeights.derive(1000, analysis) <= MorphWeights.MAX_DERIVED, name)
+        assertEquals(20, MorphWeights.derive(520, analysis) - MorphWeights.derive(500, analysis), name)
+    }
+
+    @Test
+    fun aWeakFormIsLeftAloneButIsNotEvidence() = each { name, lexicon ->
+        val form = NepaliMorphology.recognise("अक्षतालाई", lexicon)
+        assertFalse(form.isWeakForm, name)
+        assertTrue(form.isKnown(), name)
+        val strict = lexicon.withEligibility(lexicon.eligibility.copy(weakFormMaxWeight = form.weight))
+        val weak = NepaliMorphology.recognise("अक्षतालाई", strict)
+        assertTrue(weak.isWeakForm, name)
+        assertEquals(LexiconTier.UNVERIFIED, weak.tier, name)
+        assertFalse(weak.isKnown(), name)
+        assertTrue(weak.isKnown(Spelling.JOINED, weakRoots = true), name)
+        assertFalse(NepaliMorphology.isRecognised("अक्षतालाई", strict), name)
+        // A form with more behind it and a listed word are not touched.
+        val common = NepaliMorphology.recognise("घरहरूलाई", strict)
+        assertFalse(common.isWeakForm, "$name ${common.weight} ${form.weight}")
+        assertTrue(common.isKnown(), name)
+        assertFalse(NepaliMorphology.recognise("घरमा", strict).isWeakForm, name)
+    }
+
+    @Test
+    fun aRefusedRareEntryStillHostsEndingsAsTheFormOfACommonWord() {
+        val pair = listOf(
+            row("आगो", LexiconTier.COMMON, 470),
+            row("आगा", LexiconTier.RARE, 4, low = DictionaryRow.FLAG_EXTENDED_VOCABULARY),
+        )
+        for ((name, lexicon) in TieredTestLexicons.both(pair)) {
+            val form = NepaliMorphology.recognise("आगाको", lexicon)
+            assertTrue(form.isForm, name)
+            assertTrue(form.isKnown(), name)
+        }
+    }
 }

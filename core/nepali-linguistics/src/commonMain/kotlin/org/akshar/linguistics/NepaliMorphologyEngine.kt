@@ -248,6 +248,19 @@ object NepaliMorphologyEngine {
         overlay: UserLexiconOverlay? = null,
     ): List<Pair<String, Double>> {
         val lower = lowerLatin.trim().lowercase()
+        val direct = decomposeRomanized(lower, lexicon, overlay)
+        if (direct.isNotEmpty()) return direct
+        // Endings typed with every long vowel doubled (`gharaharuulaaii`): the endings are listed
+        // with single vowels, and the stem is found through the Romanized index either way.
+        val single = NepaliPhonetics.singleVowelRoman(lower)
+        return if (single == lower) direct else decomposeRomanized(single, lexicon, overlay)
+    }
+
+    private fun decomposeRomanized(
+        lower: String,
+        lexicon: NepaliCoreLexicon,
+        overlay: UserLexiconOverlay?,
+    ): List<Pair<String, Double>> {
         if (lower.length < 4) return emptyList()
 
         val best = LinkedHashMap<String, Double>()

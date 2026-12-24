@@ -98,10 +98,13 @@ object AksharBenchmarkCli {
                 dictionaryFormat = "akd1"
                 val akdBytes = neAkdFile.readBytes()
                 dictBytes += akdBytes.size.toLong()
-                AksharDictionaryLoader.loadNepaliBinaryLexicon(
+                val loaded = AksharDictionaryLoader.loadNepaliBinaryLexicon(
                     bytes = akdBytes,
                     base = NepaliCoreLexicon.default(),
                 )
+                // An operating point other than the shipped one, for the trade-off runs.
+                val weak = opts["weak-form-max-weight"]?.toIntOrNull()
+                if (weak == null) loaded else loaded.withEligibility(loaded.eligibility.copy(weakFormMaxWeight = weak))
             }
             neDictFile != null -> {
                 dictionaryFormat = "tsv"

@@ -93,6 +93,15 @@ class WordRecognition internal constructor(
     }
 
     /**
+     * `true` for a form that is recognised with little behind it: its derived weight is at most
+     * [LexiconEligibilityConfig.weakFormMaxWeight], or it only has a reading from a rare short root.
+     * Such a word is left alone when typed, but it is not evidence that the text is right.
+     */
+    val isWeakForm: Boolean
+        get() = !isListed && !isPersonal && config.weakFormMaxWeight > 0 &&
+            if (analysis != null) weight <= config.weakFormMaxWeight else weakAnalysis != null
+
+    /**
      * `true` when the word counts as a known word: a personal word, a listed word of a tier that is
      * a word, or a regular form spelled no worse than [upTo]. With [weakRoots] a form of a rare
      * short root counts too: right for "leave this word alone", wrong for "prefer this word".
@@ -100,7 +109,7 @@ class WordRecognition internal constructor(
     fun isKnown(upTo: Spelling = Spelling.VARIANT, weakRoots: Boolean = false): Boolean {
         if (isPersonal) return true
         if (isListed) return config.of(LexiconFeature.DICTIONARY_LOOKUP, flags, allowOffensive = true).recognized
-        if (analysis != null && analysis.spelling <= upTo) return true
+        if (analysis != null && analysis.spelling <= upTo) return weakRoots || weight > config.weakFormMaxWeight
         return weakRoots && weakAnalysis != null && weakAnalysis.spelling <= upTo
     }
 

@@ -155,7 +155,7 @@ class NepaliCoreLexicon private constructor(
      * The remembered answers of [org.akshar.linguistics.morph.NepaliMorphology.recognise] for this
      * lexicon: one bounded table, shared by every feature that reads the lexicon.
      */
-    internal val recognitionCache: RecognitionCache = RecognitionCache()
+    internal var recognitionCache: RecognitionCache = RecognitionCache()
 
     private val romanIndex: RomanIndex get() = romanIndexLazy.value
 

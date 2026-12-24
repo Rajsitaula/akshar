@@ -19,9 +19,13 @@ package org.akshar.linguistics.benchmark
 import org.akshar.linguistics.AksharDictionaryLoader
 import org.akshar.linguistics.DictionaryRow
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.NepaliPhonetics
+import org.akshar.linguistics.NepaliWordForms
+import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.UserLexiconOverlay
 import org.akshar.linguistics.morph.MorphWeights
 import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.morph.RecognitionCache
 import org.akshar.linguistics.morph.Spelling
 import java.io.File
 import kotlin.random.Random
@@ -57,6 +61,8 @@ object MorphologyStorageCli {
             )
             "check" -> check(opts)
             "measure" -> measure(opts)
+            "cache" -> cache(opts)
+            "roman" -> roman(opts)
             else -> error("unknown command ${args[0]}")
         }
     }
@@ -73,6 +79,36 @@ object MorphologyStorageCli {
         }
 
     /** Prints and writes the words of a list that [NepaliMorphology.isRecognised] refuses. */
+    /**
+     * Romanized lookup of words that may not be stored: each word of the list is typed in its own
+     * romanization and the place of the word among the five candidates is written down (0 when it
+     * is not offered). Run on the full dictionary and on a smaller one to compare word by word.
+     */
+    private fun roman(opts: Map<String, List<String>>) {
+        val lexicon = load(File(opts.getValue("lexicon")[0]), opts["base"]?.get(0) == "default")
+        val limit = opts["sample"]?.get(0)?.toInt() ?: Int.MAX_VALUE
+        val words = File(opts.getValue("words")[0]).readLines().filter { it.isNotEmpty() }
+            .shuffled(Random(SEED)).take(limit)
+        val transliterator = RomanizedNepaliTransliterator(lexicon = lexicon)
+        // "short" types every long vowel once, as most people do; the default doubles them.
+        val short = opts["style"]?.get(0) == "short"
+        val places = IntArray(ROMAN_CANDIDATES + 1)
+        File(opts.getValue("out")[0]).bufferedWriter().use { out ->
+            out.write("word\troman\tplace\tfirst\n")
+            for (word in words) {
+                val own = NepaliPhonetics.romanize(word)
+                val typed = if (short) NepaliPhonetics.singleVowelRoman(own) else own
+                val candidates = transliterator.transliterate(typed, maxCandidates = ROMAN_CANDIDATES)
+                val place = candidates.indexOfFirst { it.text == word } + 1
+                places[place]++
+                out.write("$word\t$typed\t$place\t${candidates.firstOrNull()?.text.orEmpty()}\n")
+            }
+        }
+        val name = opts["name"]?.get(0) ?: "roman"
+        println("$name\twords\t${words.size}\tplace_1\t${places[1]}\tplace_2_3\t${places[2] + places[3]}" +
+            "\tplace_4_5\t${places[4] + places[5]}\tnot_offered\t${places[0]}")
+    }
+
     private fun check(opts: Map<String, List<String>>) {
         val lexicon = load(File(opts.getValue("lexicon")[0]), opts["base"]?.get(0) == "default")
         val words = File(opts.getValue("words")[0]).readLines().filter { it.isNotEmpty() }
@@ -192,6 +228,43 @@ object MorphologyStorageCli {
         check(lexicon.size > 0)
     }
 
+    /**
+     * The shared recognition cache at several sizes: how often an answer is found again, what a
+     * call costs and what the remembered answers hold on the heap. Two streams: running text (words
+     * drawn by their frequency) and typing (every prefix of each word in turn).
+     */
+    private fun cache(opts: Map<String, List<String>>) {
+        val lexicon = load(File(opts.getValue("lexicon")[0]), opts["base"]?.get(0) == "default")
+        val counts = File(opts.getValue("text")[0]).readLines().map { it.split('\t') }.filter { it[0].length > 1 }
+        val random = Random(SEED)
+        val running = counts.flatMap { w -> List(w[1].toInt()) { w[0] } }.shuffled(random).take(CACHE_PROBES)
+        val typing = running.take(CACHE_PROBES / 6).flatMap { w -> (2..w.length).map { w.substring(0, it) } }
+        val streams = listOf("running_text" to running, "typing_prefixes" to typing)
+        for ((_, stream) in streams) for (w in stream) NepaliMorphology.recognise(w, lexicon, weakRoots = true)
+        println("stream\tslots\tcalls\tdistinct\thit_rate\tmicros_per_call\tretained_heap_bytes")
+        for ((label, stream) in streams) for (slots in listOf(1, 256, 1024, 4096, 16384, 65536)) {
+            lexicon.recognitionCache = RecognitionCache(slots)
+            var hits = 0
+            for (w in stream) {
+                if (lexicon.recognitionCache.get(NepaliWordForms.lookupKey(w)) != null) hits++
+                NepaliMorphology.recognise(w, lexicon, weakRoots = true)
+            }
+            var best = Long.MAX_VALUE
+            var retained = 0L
+            repeat(3) {
+                lexicon.recognitionCache = RecognitionCache(slots)
+                val before = usedHeap()
+                val start = System.nanoTime()
+                for (w in stream) NepaliMorphology.recognise(w, lexicon, weakRoots = true)
+                best = minOf(best, System.nanoTime() - start)
+                retained = usedHeap() - before
+            }
+            val micros = "%.2f".format(best / 1000.0 / stream.size)
+            val rate = "%.4f".format(hits.toDouble() / stream.size)
+            println("$label\t$slots\t${stream.size}\t${stream.toHashSet().size}\t$rate\t$micros\t$retained")
+        }
+    }
+
     private fun time(probes: List<String>, accepts: (String) -> Boolean): String {
         var best = Long.MAX_VALUE
         var hits = 0
@@ -213,6 +286,8 @@ object MorphologyStorageCli {
 
     private const val EVIDENCE_ROUNDS = 3
     private const val PROBES = 20_000
+    private const val CACHE_PROBES = 60_000
+    private const val ROMAN_CANDIDATES = 5
     private const val ROUNDS = 12
     private const val SEED = 20261224
 }

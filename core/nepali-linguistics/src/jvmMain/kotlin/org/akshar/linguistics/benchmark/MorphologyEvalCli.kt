@@ -62,6 +62,32 @@ object MorphologyEvalCli {
         if ("redundant" in modes) redundant(lexicon, out)
         if ("guess" in modes) guess(lexicon, out)
         if ("explain" in modes) explain(File(opts.getValue("words")), lexicon)
+        if ("tradeoff" in modes) tradeoff(all, lexicon, out)
+    }
+
+    /**
+     * One row per word that is not listed (corpus words, then the non-words of the `nonwords` mode):
+     * how the engine reads it and the weight it derives. The curve of false accepts against recall
+     * for every weight threshold is computed from this file.
+     */
+    private fun tradeoff(all: List<CorpusWord>, lexicon: NepaliCoreLexicon, out: File) {
+        val nonWords = File(out, "non_words.txt").readLines().filter { it.isNotEmpty() }
+        File(out, "tradeoff.tsv").bufferedWriter().use { w ->
+            w.write("set\tword\tcount\treading\tweight\trule\n")
+            fun row(set: String, word: String, count: Int) {
+                val r = NepaliMorphology.recognise(word, lexicon, weakRoots = true)
+                val a = r.analysis ?: r.weakAnalysis
+                val reading = when {
+                    r.isListed -> "listed"
+                    r.analysis != null -> if (r.analysis.spelling <= Spelling.VARIANT) "form" else "joined"
+                    a != null -> "weak_root"
+                    else -> "none"
+                }
+                w.write("$set\t$word\t$count\t$reading\t${r.weight}\t${a?.label ?: ""}\n")
+            }
+            for (c in all) if (c.word !in lexicon) row(if (isDev(c.word)) "dev" else "held", c.word, c.count)
+            for (n in nonWords) row("nonword", n, 0)
+        }
     }
 
     private fun recogniser(name: String, lexicon: NepaliCoreLexicon): (String) -> Boolean = when (name) {

@@ -17,7 +17,9 @@
 package org.akshar.linguistics.morph
 
 import org.akshar.linguistics.LexiconEligibilityConfig
+import org.akshar.linguistics.LexiconTier
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.UserLexiconOverlay
 import org.akshar.linguistics.morph.NepaliFormGenerator.LemmaClass
 
@@ -86,7 +88,7 @@ object NepaliMorphology {
     ): Boolean = recognise(word, lexicon, overlay).isKnown(upTo)
 
     /**
-     * Everything the keyboard knows about [word]: listed or not, personal or not, its reading as a
+     * Everything the keyboard knows about [text]: listed or not, personal or not, its reading as a
      * form, its tier, its weight, and through [WordRecognition.eligibility] what each feature may
      * do with it. Answers are remembered in a bounded table that belongs to [lexicon], so asking
      * again is cheap and every feature sees the same answer.
@@ -96,18 +98,21 @@ object NepaliMorphology {
      * @param analyseListed also analyse a listed word, to learn the root of a stored form.
      */
     fun recognise(
-        word: String,
+        text: String,
         lexicon: NepaliCoreLexicon,
         overlay: UserLexiconOverlay? = null,
         weakRoots: Boolean = false,
         analyseListed: Boolean = false,
     ): WordRecognition {
         val config = lexicon.eligibility
+        // The lexicon stores every word under its lookup key (no shaping joiners). The user's own
+        // words keep the joiners they were saved with, so those are asked with the text as given.
+        val word = NepaliWordForms.lookupKey(text)
         if (overlay != null) {
-            if (overlay.isBlocked(word)) return unknown(word, config)
-            if (overlay.isPersonalWord(word)) {
+            if (overlay.isBlocked(text)) return unknown(word, config)
+            if (overlay.isPersonalWord(text)) {
                 val own = lexicon.entry(word)
-                val weight = maxOf(own?.frequency ?: 0, overlay.personalWord(word)?.frequency ?: 1)
+                val weight = maxOf(own?.frequency ?: 0, overlay.personalWord(text)?.frequency ?: 1)
                 val flags = own?.flags ?: 0
                 return WordRecognition(word, own != null, true, flags, weight, null, null, false, false, config)
             }
@@ -145,8 +150,11 @@ object NepaliMorphology {
 
     private fun formOf(base: WordRecognition, analysis: MorphAnalysis, lexicon: NepaliCoreLexicon): WordRecognition {
         val root = lexicon.entry(analysis.root)
-        val flags = WordRecognition.formFlags(root?.flags ?: -1, analysis.isDerived, lexicon.eligibility)
-        return base.with(analysis, flags, MorphWeights.derive(root?.frequency ?: 0, analysis))
+        val weight = MorphWeights.derive(root?.frequency ?: 0, analysis)
+        val own = WordRecognition.formFlags(root?.flags ?: -1, analysis.isDerived, lexicon.eligibility)
+        val weak = weight <= lexicon.eligibility.weakFormMaxWeight
+        val flags = if (weak) LexiconTier.withTier(own, LexiconTier.UNVERIFIED) else own
+        return base.with(analysis, flags, weight)
     }
 
     private fun unknown(word: String, config: LexiconEligibilityConfig, done: Boolean = true) =
