@@ -452,10 +452,11 @@ class ShrotaDictationCoreTest {
     }
 
     /** Knows no word and counts how often it is asked. */
-    private class CountingLanguageModel : NepaliLanguageModel {
+    private class CountingLanguageModel(
+        override val vocabularySize: Int = ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS,
+    ) : NepaliLanguageModel {
         val lookups = AtomicInteger(0)
         override val order = 2
-        override val vocabularySize = 1
         override val startState = 0L
         override fun wordId(word: CharSequence) = NepaliLanguageModel.UNKNOWN
         override fun wordOf(id: Int): String? = null
@@ -487,6 +488,25 @@ class ShrotaDictationCoreTest {
             val before = model.lookups.get()
             assertEquals(listOf("शब्द"), dictateOnce(subject).segments.map { it.text })
             assertEquals(before, model.lookups.get())
+        } finally {
+            subject.cancel()
+        }
+    }
+
+    @Test
+    fun `a language model with a small vocabulary is not used`() {
+        assertTrue(ShrotaDecoderConfig.LANGUAGE_MODEL.lmWeight > 0f)
+        assertEquals(0f, ShrotaDecoderConfig().lmWeight)
+        val subject = ShrotaDictationCore(host, engines)
+        try {
+            val small = CountingLanguageModel(ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS - 1)
+            host.languageModel = small
+            assertEquals(listOf("शब्द"), dictateOnce(subject).segments.map { it.text })
+            assertEquals(0, small.lookups.get())
+            val large = CountingLanguageModel()
+            host.languageModel = large
+            assertEquals(listOf("शब्द"), dictateOnce(subject).segments.map { it.text })
+            assertTrue(large.lookups.get() > 0)
         } finally {
             subject.cancel()
         }

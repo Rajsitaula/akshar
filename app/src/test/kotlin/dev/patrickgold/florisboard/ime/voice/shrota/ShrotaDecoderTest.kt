@@ -76,6 +76,19 @@ class ShrotaDecoderTest {
     }
 
     @Test
+    fun `a word the lexicon favours less gets only its share of the bonus`() {
+        val close = logProbs(mapOf(K to 0.97), blank, mapOf(L to 0.55, M to 0.43), blank, mapOf(L to 0.97))
+        fun shared(share: Float) = object : ShrotaLexicon {
+            override fun contains(word: String) = word == "कमल"
+            override fun bonusShare(word: String) = if (contains(word)) share else 0f
+        }
+        assertEquals("कमल", decoder(shared(1f)).decode(close))
+        // 0.4 of the bonus is 0.18 for three letters, less than what the audio prefers by: ln(0.55 / 0.43) = 0.25.
+        assertEquals("कलल", decoder(shared(0.4f)).decode(close))
+        assertEquals("कलल", decoder(shared(0f)).decode(close))
+    }
+
+    @Test
     fun `a known word never overrides clear audio`() {
         val clear = logProbs(mapOf(K to 0.97), blank, mapOf(L to 0.93, M to 0.05), blank, mapOf(L to 0.97))
         assertEquals("कलल", decoder(kamal).decode(clear))

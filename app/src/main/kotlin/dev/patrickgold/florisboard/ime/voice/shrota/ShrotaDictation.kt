@@ -75,7 +75,8 @@ interface ShrotaDictationListener {
  * @property languageModel asked once at the start of every dictation, on the worker thread. It
  *   returns the word language model when one is loaded and null otherwise, and must not block or
  *   load anything itself: a dictation that starts before the model is ready simply runs without
- *   it. The engine does not own the model and never closes it.
+ *   it. The engine does not own the model and never closes it. A model that knows fewer than
+ *   [ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS] words is ignored.
  * @property userWords the user's own words (names, places), or null. Like [lexicon] it is asked
  *   on the worker thread and must answer from memory.
  */

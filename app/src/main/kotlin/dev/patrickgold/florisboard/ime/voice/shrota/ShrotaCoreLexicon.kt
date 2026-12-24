@@ -41,24 +41,21 @@ import org.akshar.linguistics.morph.NepaliMorphology
  * [lexicon] is read on every call so the adapter follows the keyboard's dictionary as it loads.
  * [allowOffensive] is the user's setting for offensive suggestions, and [overlay] the words the
  * user has taught the keyboard, which count as ordinary known words whatever their tier.
- * [strictMorphology] asks the morphology engine's strict question for an unlisted word (standard
- * and accepted variant spellings of a form whose root is believed), instead of the lenient check
- * that also accepts joined and misspelt forms. The decoder remembers every answer for the length
- * of a dictation, so each word is analysed once.
+ * An unlisted word is put to the morphology engine's strict question (`NepaliMorphology.isRecognised`:
+ * standard and accepted variant spellings of a form whose root is believed). With [strictMorphology]
+ * off it is the older lenient check, which also accepts joined and misspelt forms; the benchmark
+ * harness uses that to compare the two. The decoder remembers every answer for the length of a
+ * dictation, so each word is analysed once.
  * [lexicon] is the last parameter so that `ShrotaCoreLexicon { dictionary }` keeps working.
  */
 class ShrotaCoreLexicon(
     private val allowOffensive: () -> Boolean = { false },
     private val overlay: () -> UserLexiconOverlay? = { null },
-    private val strictMorphology: Boolean = false,
+    private val strictMorphology: Boolean = true,
     private val lexicon: () -> NepaliCoreLexicon,
 ) : ShrotaLexicon {
     private companion object {
         const val MIN_INFLECTED_LENGTH = 3
-
-        // Lexicon frequencies run from 1 to 1000; the long tail of ordinary words sits near the middle.
-        const val ORDINARY_FREQUENCY = 500
-        const val TOP_FREQUENCY = 1000
     }
 
     /** True when the decoder may give [word] any known-word bonus. */
@@ -89,15 +86,6 @@ class ShrotaCoreLexicon(
             NepaliMorphologyEngine.isValidInflectedDevanagari(word, current)
         }
         return if (inflected) 1f else 0f
-    }
-
-    /** 0 for an ordinary or unknown word, rising to 1 for the most frequent dictionary words. */
-    override fun commonness(word: String): Float {
-        val current = lexicon()
-        val entry = current.entry(word) ?: stemOf(word)?.let { current.entry(it) } ?: return 0f
-        if (entry.isPossiblyOffensive) return 0f
-        val above = (entry.frequency - ORDINARY_FREQUENCY).toFloat() / (TOP_FREQUENCY - ORDINARY_FREQUENCY)
-        return above.coerceIn(0f, 1f)
     }
 
     /**

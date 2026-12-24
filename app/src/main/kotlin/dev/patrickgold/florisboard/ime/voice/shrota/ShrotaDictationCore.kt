@@ -61,8 +61,9 @@ interface ShrotaDictationHost {
  * - Audio lives only in memory. It is never written to disk, logged, or sent anywhere.
  *   Recognized text is never logged.
  * - When the engine has a language model ([ShrotaEngine.languageModel]) at the start of a
- *   dictation, that dictation is decoded with [languageModelDecoderConfig]; otherwise with
- *   [decoderConfig], which is the decoder as it was before language models existed.
+ *   dictation, and the model knows at least [ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS] words,
+ *   that dictation is decoded with [languageModelDecoderConfig]; otherwise with [decoderConfig],
+ *   which is the decoder without a language model.
  */
 class ShrotaDictationCore(
     private val host: ShrotaDictationHost,
@@ -335,8 +336,10 @@ class ShrotaDictationCore(
                 if (cancelled) return
                 // The feature extractor and the decoder keep scratch buffers: one set per session.
                 val features = ShrotaModelPack.featuresFromCmvnJson(engine.cmvnJson)
-                // Without a language model the decoder is exactly the one that shipped before it.
+                // Without a language model the decoder is the lexicon-only one. A model with a small
+                // vocabulary is left out too: it costs unknown words more than it gives.
                 val languageModel = runCatching { engine.languageModel() }.getOrNull()
+                    ?.takeIf { it.vocabularySize >= ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS }
                 val decoder = ShrotaLexiconDecoder(
                     engine.tokenizer,
                     engine.lexicon,

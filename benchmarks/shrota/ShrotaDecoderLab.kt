@@ -64,8 +64,9 @@ private const val LAB_USAGE = """usage: ShrotaDecoderLab <command> --pack <dir> 
   capture --dataset <spec> --store <dir> [--threads N] [--max-seg-s S] [--limit N]
           Runs the shipped live recognizer (no previews) and stores what it hands to the decoder.
           The only command allowed on a held-out split; it prints counts, never text or scores.
-  verify  --store <dir> [--lex other]
-          Replays the shipped decoder on the store and compares with the stored live text.
+  verify  --store <dir> [--config <spec>]
+          Replays the decoder on the store and compares with the stored live text. Give the settings the
+          store was made with when the shipped ones have changed since (`share=0,morph=lenient`).
   oracle  --store <dir> --dataset <spec> [--beams 8,16,32,64] [--config <spec>]
           Oracle error rate of the N best hypotheses, and how many reference words they contain.
   eval    --store <dir> --dataset <spec> --config <name>:<spec> [--config ...] [--lm <model>]
@@ -89,9 +90,9 @@ private const val LAB_USAGE = """usage: ShrotaDecoderLab <command> --pack <dir> 
   --lm akshar:<file.aklm>[+<file.aklm>]   the keyboard's model files (several are mixed at run time),
                               when their reader is on the class path
   A decoder <spec> is a comma separated list of key=value, all optional:
-    beam tokens floor bonus penalty common share(0|1) merge(0|1) alpha beta partial(word|none|ahead) lmfloor
-    ralpha rbeta eos infl user ctx pbeam plm(0|1) conf cmargin   decoder settings (ShrotaDecoderConfig)
-    lex(0|1|other) morph(lenient|strict) lm(0|1) order(1|2|3) bound(0|1) greedy(0|1) carry(0|1)
+    beam tokens floor bonus penalty merge(0|1) alpha beta partial(word|none|ahead) lmfloor
+    ralpha rbeta eos infl user ctx pbeam plm(0|1)                decoder settings (ShrotaDecoderConfig)
+    lex(0|1|other) morph(strict|lenient) share(1|0) lm(0|1) order(1|2|3) bound(0|1) greedy(0|1) carry(0|1)
                                                         what the decoder is given"""
 
 private class LabOptions(args: List<String>, defaults: LabOptions? = null) {
@@ -136,11 +137,14 @@ private class LabConfig(val name: String, val spec: String) {
         require(it in setOf("0", "1", "other")) { "lex=$it (0, 1 or other)" }
     }
 
-    /** `morph=strict` asks the morphology engine's strict question for unlisted words. */
-    val strictMorphology: Boolean = (map["morph"] ?: "lenient").let {
+    /** `morph=lenient` is the older check for unlisted words, which also accepts joined and misspelt forms. */
+    val strictMorphology: Boolean = (map["morph"] ?: "strict").let {
         require(it == "strict" || it == "lenient") { "morph=$it (strict or lenient)" }
         it == "strict"
     }
+
+    /** `share=0` gives every favoured word the full bonus, as before the lexicon's tiers reached the decoder. */
+    val flatShare = !flag("share", true)
     val useBound = flag("bound", false)
 
     /** `carry=0` hides the text of the previous segment from the decoder, to measure what context gives. */
@@ -153,8 +157,6 @@ private class LabConfig(val name: String, val spec: String) {
             tokenFloor = float("floor") ?: base.tokenFloor,
             knownWordBonus = float("bonus") ?: base.knownWordBonus,
             illFormedPenalty = float("penalty") ?: base.illFormedPenalty,
-            commonWordBonus = float("common") ?: base.commonWordBonus,
-            bonusByShare = flag("share", base.bonusByShare),
             mergeSameText = flag("merge", base.mergeSameText),
             lmWeight = float("alpha") ?: base.lmWeight,
             wordInsertion = float("beta") ?: base.wordInsertion,
@@ -174,17 +176,15 @@ private class LabConfig(val name: String, val spec: String) {
             contextMaxSilenceMs = map["ctx"]?.toInt() ?: base.contextMaxSilenceMs,
             previewBeamWidth = map["pbeam"]?.toInt() ?: base.previewBeamWidth,
             previewLanguageModel = flag("plm", base.previewLanguageModel),
-            confusionKinds = map["conf"]?.toInt() ?: base.confusionKinds,
-            confusionMargin = float("cmargin") ?: base.confusionMargin,
         )
     }
     val useLm = flag("lm", decoder.lmWeight != 0f || decoder.rescoreLmWeight != null)
 
     init {
         val known = setOf(
-            "beam", "tokens", "floor", "bonus", "penalty", "common", "merge", "alpha", "beta", "partial", "lmfloor",
+            "beam", "tokens", "floor", "bonus", "penalty", "merge", "alpha", "beta", "partial", "lmfloor",
             "ralpha", "rbeta", "eos", "infl", "user", "ctx", "pbeam", "plm", "lex", "lm", "order", "bound", "greedy",
-            "carry", "share", "morph", "conf", "cmargin",
+            "carry", "share", "morph",
         )
         for (key in map.keys) require(key in known) { "unknown decoder setting '$key'" }
     }
@@ -225,18 +225,32 @@ private class Lab(options: LabOptions) {
     }
     private val lexicons = HashMap<String, ShrotaLexicon>()
 
-    /** The decoder's view of a lexicon: `0` none, `1` the shipped one, `other`; lenient or strict morphology. */
-    fun lexiconOf(kind: String, strict: Boolean = false): ShrotaLexicon? {
+    /**
+     * The decoder's view of a lexicon: `0` none, `1` the shipped one, `other`; strict or lenient morphology;
+     * with [flat] every favoured word has the full bonus share.
+     */
+    fun lexiconOf(kind: String, strict: Boolean = true, flat: Boolean = false): ShrotaLexicon? {
         if (kind == "0") return null
-        return lexicons.getOrPut("$kind/$strict") {
+        return lexicons.getOrPut("$kind/$strict/$flat") {
             val core = if (kind == "other") {
                 otherLexicon ?: error("lex=other needs --other-lexicon <akd or tsv>")
             } else {
                 coreLexicon
             }
-            ShrotaCoreLexicon(strictMorphology = strict) { core }
+            val shipped = ShrotaCoreLexicon(strictMorphology = strict) { core }
+            if (!flat) {
+                shipped
+            } else {
+                object : ShrotaLexicon {
+                    override fun contains(word: String) = shipped.contains(word)
+                    override fun stemOf(word: String) = shipped.stemOf(word)
+                }
+            }
         }
     }
+
+    /** The lexicon that sorts reference words into known and unknown: listed or a lenient inflection. */
+    fun classLexicon(kind: String): ShrotaLexicon = lexiconOf(kind, strict = false) ?: error("lexicon 1 or other")
 
     var lmLoadMs = 0.0
     var lmHeapMb = 0.0
@@ -329,7 +343,8 @@ private class Lab(options: LabOptions) {
         }
 
     fun lexiconDecoder(config: LabConfig, userWords: ShrotaLexicon? = null) = ShrotaLexiconDecoder(
-        tokenizer, lexiconOf(config.lexiconKind, config.strictMorphology), config.decoder, modelFor(config),
+        tokenizer, lexiconOf(config.lexiconKind, config.strictMorphology, config.flatShare), config.decoder,
+        modelFor(config),
         userWords,
         boundFor(config),
     )
@@ -540,10 +555,9 @@ private fun verify(lab: Lab, options: LabOptions) {
     val dir = File(options.need("--store"))
     // Hash comparison only, so this check is also safe on a held-out store.
     val clips = AsrStore.read(dir, lab.tokenizer.size)
-    // The stored text was written with the lexicon whose SHA-256 is in meta.json: replay with that one.
-    val decoder = ShrotaLexiconDecoder(
-        lab.tokenizer, lab.lexiconOf(options.text("--lex") ?: "1"), ShrotaDecoderConfig(),
-    )
+    // The stored text was written with the lexicon whose SHA-256 is in meta.json and the decoder
+    // settings of that day: `--config` names them when they are not the shipped ones any more.
+    val decoder = lab.lexiconDecoder(LabConfig.parse(options.text("--config") ?: "shipped:beam=8"))
     var same = 0
     var segments = 0
     val started = System.nanoTime()
@@ -685,7 +699,7 @@ private fun eval(lab: Lab, options: LabOptions) {
     val examples = options.int("--examples", 0)
     // Which lexicon sorts reference words into known and unknown: the shipped one, or the open list.
     val classKind = options.text("--class-lexicon") ?: "1"
-    val classLexicon = lab.lexiconOf(classKind) ?: error("--class-lexicon 1 or other")
+    val classLexicon = lab.classLexicon(classKind)
     val results = configs.map { evaluate(lab, it, clips) }
     val base = results.first()
 
@@ -836,7 +850,7 @@ private fun time(lab: Lab, options: LabOptions) {
     println("decode time on stored acoustic output, single thread, $passes timed passes after one warm-up pass;" +
         " ${clips.size} recordings, $segments segments, ${"%.0f".format(audioSec)} s of audio")
     println("language model: ${lab.lmName}, load ${"%.0f".format(lab.lmLoadMs)} ms," +
-        " heap ${"%.0f".format(lab.lmHeapMb)} MB (JVM stand-in figures, not the shipped model)")
+        " heap ${"%.0f".format(lab.lmHeapMb)} MB (desktop JVM figures)")
     println("| Configuration | ms per second of audio | real-time factor | per segment: mean / p50 / p95 / max ms |")
     println("| --- | --- | --- | --- |")
     for (config in options.all("--config").map { LabConfig.parse(it) }) {
@@ -888,7 +902,7 @@ private fun names(lab: Lab, options: LabOptions) {
     val eligible = sortedSetOf<String>()
     for (clip in clips) for (word in wordsOf(references.getValue(clip.audioFile).scoringRef)) {
         val unknownToModel = model == null || model.wordId(word) == NepaliLanguageModel.UNKNOWN
-        val unknownToLexicon = classOf(word, lab.lexicon, alphabet) == CLASS_UNKNOWN
+        val unknownToLexicon = classOf(word, lab.classLexicon("1"), alphabet) == CLASS_UNKNOWN
         if (word.length >= 4 && unknownToLexicon && unknownToModel) eligible.add(word)
     }
     val ordered = eligible.toList()

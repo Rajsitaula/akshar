@@ -21,7 +21,9 @@ import org.akshar.linguistics.DictionaryRow
 import org.akshar.linguistics.LexiconEligibilityConfig
 import org.akshar.linguistics.LexiconTier
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.NepaliMorphologyEngine
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.morph.NepaliMorphology
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -102,6 +104,21 @@ class ShrotaCoreLexiconTest {
         // Without tier eligibility every listed word is known, as before tiers.
         val off = lexiconOf(LexiconTier.MISSPELLING).withEligibility(LexiconEligibilityConfig.TIERS_OFF)
         assertEquals(1f, ShrotaCoreLexicon { off }.bonusShare(WORD))
+    }
+
+    @Test
+    fun `an unlisted word is put to the strict morphology question unless the lenient check is asked for`() {
+        val lexicon = NepaliCoreLexicon.default()
+        val strict = ShrotaCoreLexicon { lexicon }
+        val lenient = ShrotaCoreLexicon(strictMorphology = false) { lexicon }
+        var asked = 0
+        for (word in listOf("नेपालको", "नेपालहरूलाई", "नेपालकोको", "नेपालहरुमा", "नपलक")) {
+            if (lexicon.entry(word) != null) continue
+            asked++
+            assertEquals(NepaliMorphology.isRecognised(word, lexicon, null), strict.contains(word), word)
+            assertEquals(NepaliMorphologyEngine.isValidInflectedDevanagari(word, lexicon), lenient.contains(word), word)
+        }
+        assertTrue(asked >= 3)
     }
 
     @Test
