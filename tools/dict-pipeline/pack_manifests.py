@@ -138,6 +138,17 @@ def name_sources(folder: Path) -> List[Dict[str, object]]:
     return out
 
 
+def word_evidence_sources(folder: Path) -> List[Dict[str, object]]:
+    """The sources that showed the admitted words of a pack, from the summary of ``vocabulary_admission``."""
+    path = folder / "admission.json"
+    if not path.is_file():
+        return []
+    keep = ("id", "title", "class", "licence", "licence_url", "url", "date", "kind", "mined_list", "table_sha256")
+    records = json.loads(path.read_text(encoding="utf-8"))["sources"]
+    # The count tables of the pack are among them; they are already listed with the pack's corpora.
+    return [{key: record.get(key, "") for key in keep} for record in records if record.get("origin") != "count table"]
+
+
 def pack_manifest(pack: str, registry: Dict[str, object], packs_dir: Path) -> Dict[str, object]:
     spec = registry["packs"][pack]  # type: ignore[index]
     folder = packs_dir / pack
@@ -160,6 +171,7 @@ def pack_manifest(pack: str, registry: Dict[str, object], packs_dir: Path) -> Di
         "attribution": [str(s["attribution"]) for s in sources],
         "vocabulary_sources": spec["vocabulary_sources"],
         "sources": sources,
+        "word_evidence_sources": word_evidence_sources(folder),
         "optional_files": spec["optional_files"],
         "build": spec["build"],
         "reader_contract": READER_CONTRACT,
@@ -185,6 +197,19 @@ def attribution_text(manifest: Dict[str, object]) -> str:
             f"- **{source['title']}** (`{source['licence_spdx']}`, {source['kind']}). {source['attribution']} "
             f"Source: <{source['url']}>. Licence: <{source['licence_url']}>. {source['duty']}"
         )
+    evidence = manifest.get("word_evidence_sources") or []
+    if evidence:
+        lines.extend([
+            "",
+            "## Sources that show the admitted words",
+            "",
+            "The list of admitted words holds single words. A word is on it because the sources below show it",
+            "(see `admission.json` for the rule and the counts). Licence as stated by each source:",
+            "",
+        ])
+        for source in evidence:  # type: ignore[union-attr]
+            url = source["url"][0] if isinstance(source["url"], list) and source["url"] else source["url"]
+            lines.append(f"- **{source['title'] or source['id']}** (`{source['id']}`): {source['licence']}. <{url}>")
     lines.extend(["", "Licence texts: " + ", ".join(f"`{name}`" for name in manifest["licence_files"]) + ".", ""])  # type: ignore[union-attr]
     return "\n".join(lines)
 

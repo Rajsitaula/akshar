@@ -468,6 +468,8 @@ NEPALI_PAIRS_HEADER = "# akshar-bigrams-v1 locale=ne-NP license=LGPL-2.1-data"
 NEPALI_PAIRS_FILE = "akshar_ne_bigrams_v1.tsv"
 NEPALI_ALIASES_FILE = "akshar_ne_aliases_v1.tsv"
 NEPALI_CONFIGURATIONS = ("base", "base+open-sa", "experimental")
+# Size of the vocabulary taken from the base dictionary and its affix rules before admissions.
+DEFAULT_MAX_NEPALI = 50000
 PACKS_DIR = _PIPELINE_DIR / "sources" / "packs"
 OFFENSIVE_LIST = _PIPELINE_DIR / "sources" / "akshar" / "offensive_ne.txt"
 KOTLIN_LISTS_DIR = (
@@ -1342,7 +1344,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--max-nepali",
         type=int,
-        default=50000,
+        default=DEFAULT_MAX_NEPALI,
         help="Target maximum unique Nepali words before --extra-nepali merges (default: 50000).",
     )
     parser.add_argument(

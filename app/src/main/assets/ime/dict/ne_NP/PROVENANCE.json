@@ -174,59 +174,60 @@
     "kotlin_list_words_added": 236,
     "extra_nepali_added": 0,
     "base_vocabulary": 50236,
-    "admitted_words_used": 0,
+    "admitted_words_used": 115285,
     "name_pack_words_added": 0,
-    "vocabulary_before_repairs": 50236,
-    "repairs_applied": 495,
-    "repairs_listed_only": 57,
-    "secondary_variant_by_rule": 8,
-    "flagged_offensive_words": 8,
+    "vocabulary_before_repairs": 165521,
+    "repairs_applied": 500,
+    "repairs_listed_only": 73,
+    "secondary_variant_by_rule": 18,
+    "flagged_offensive_words": 30,
     "pairs": {
       "rows_read": 2439,
-      "not_both_entries": 727,
-      "mapped_from_misspelling_or_encoding": 13,
+      "not_both_entries": 208,
+      "mapped_from_misspelling_or_encoding": 15,
       "older_table_rows_matched": 539,
-      "distinct_pairs_of_entries": 1572,
+      "distinct_pairs_of_entries": 2083,
       "removed_by_filter": {
         "misspelling_or_fragment": 0,
-        "detached_bound_marker": 50,
-        "name_piece": 218,
-        "single_corpus_group": 817
+        "detached_bound_marker": 54,
+        "name_piece": 270,
+        "single_corpus_group": 1265
       },
-      "kept_pairs": 487,
-      "dropped_by_16_per_head": 3,
-      "heads": 252,
-      "pairs_stored": 484
+      "kept_pairs": 494,
+      "dropped_by_16_per_head": 5,
+      "heads": 257,
+      "pairs_stored": 489
     },
-    "entries": 50219,
+    "entries": 165498,
     "entries_per_tier": {
       "BOUND_MARKER": 15,
-      "COMMON": 4148,
-      "FRAGMENT": 1581,
-      "INFLECTED": 15196,
-      "RARE": 29267,
-      "UNVERIFIED": 12
+      "COMMON": 4230,
+      "FRAGMENT": 1582,
+      "INFLECTED": 126430,
+      "PROPER_NOUN": 33,
+      "RARE": 31723,
+      "UNVERIFIED": 1485
     },
-    "aliases": 508,
+    "aliases": 513,
     "zero_evidence_weight": 1,
     "name_words": 9560,
-    "total_words": 50219
+    "total_words": 165498
   },
   "outputs": {
     "akshar_ne_v1.tsv": {
-      "sha256": "093c1ed72567ef0c20e52b734b3962208b7698cef1150684fb6e3066509b35e9",
-      "bytes": 1308069,
-      "entries": 50219
+      "sha256": "0528095b6593b1fd368859bfcae84519c187664846487c9359996e7524f0007b",
+      "bytes": 4982837,
+      "entries": 165498
     },
     "akshar_ne_bigrams_v1.tsv": {
-      "sha256": "7c395cc90e24e1a12f22d486cb0945ca7b18b6df78a4e75470e547976114137b",
-      "bytes": 14367,
-      "entries": 484
+      "sha256": "b03b4cd1244e65243ca40710814ec6788c86b29fce95c2cc92b958c4ecf7e1f7",
+      "bytes": 14550,
+      "entries": 489
     },
     "akshar_ne_aliases_v1.tsv": {
-      "sha256": "96f8f428b57c4b821587280cb1749da4bfaccd089d1bb17630205c482bc98f92",
-      "bytes": 33167,
-      "entries": 508,
+      "sha256": "a0d54a5fe56c08e61740153189d68f7cd07b7ddfcb4b4a45197e6a378ceca127",
+      "bytes": 33439,
+      "entries": 513,
       "format": "akshar-aliases-v1: input<TAB>preferred<TAB>kind; an input is never offered as output"
     },
     "README_ne_NP.txt": {
@@ -238,13 +239,13 @@
       "bytes": 26419
     },
     "akshar_ne_v1.akd": {
-      "sha256": "36d562d511b71af2818aa41be019dff2096e36d9fa2f7541c7f69e30da769be6",
-      "bytes": 1375743,
-      "gzip_bytes": 678383,
-      "entries": 50219,
-      "mwe_and_bigram_heads": 252,
+      "sha256": "6218c2b15d071a309ae12efc1998b587084c3a4b952df781683f1c3a44a3481e",
+      "bytes": 4661408,
+      "gzip_bytes": 2036253,
+      "entries": 165498,
+      "mwe_and_bigram_heads": 257,
       "format": "AKD1-v1",
-      "payload_crc32": "0x86cfa101",
+      "payload_crc32": "0x2a7e7b38",
       "foss_only": true,
       "compiled_from": [
         "akshar_ne_v1.tsv",

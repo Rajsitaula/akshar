@@ -104,6 +104,7 @@
       "words": 9074
     }
   ],
+  "word_evidence_sources": [],
   "optional_files": {},
   "build": [
     "python3 tools/dict-pipeline/prepare_name_lists.py --raw-dir <raw>",
