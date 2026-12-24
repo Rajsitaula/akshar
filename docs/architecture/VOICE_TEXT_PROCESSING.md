@@ -46,6 +46,7 @@ NepaliSpeechPostProcessor.processSegment(raw, wordsOfTheOpenSentence)
       + boundary move for a token that is not a word
       (then step 2 again if anything changed)
    4. NepaliGrammarPostProcessor.agreeSpokenClause
+   5. NepaliNumberEngine.normalize           only when the user chose digits for dictated numbers
         |
         v
 VoiceCommitComposer.onSegment / onEnd
@@ -202,6 +203,34 @@ in the lexicon) does not end the clause.
 The disambiguations that `postProcess` applies to Romanized typing (`ma`, `khana`, `pani`, `ki`,
 and `पठाउ` to `पढाउ` after `शिक्षक`) are off for speech. The `कि`/`की` rule in particular would turn
 `चिया कि कफी` into `की`.
+
+### 7. Numbers (`NepaliNumberEngine`)
+
+Two things, both from the shared number engine (`docs/linguistics/NUMBERS.md`).
+
+**Guard, always on.** A number word in any accepted spelling (`उनन्तीस`, `सत्ताइस`, `पच्चिस`) and any token
+with a digit is never repaired into another word by rule 5, even when the lexicon does not list it. A
+number word may get the dictionary's spelling of the same number (`पच्चिस` to `पच्चीस`) and nothing else:
+the correction is accepted only when both forms read as the same value. The benchmark switch is
+`off=protectNumbers`.
+
+**Written form, by setting.** "Numbers in dictation" (`voice__number_style`) has three values:
+
+| Setting | Engine style | `मैले पाँच सय रुपैयाँ तिरेँ` | `बीस जना आए` |
+| --- | --- | --- | --- |
+| As spoken (default) | engine not called | unchanged | unchanged |
+| Digits where clearly a number | `DIGITS_WHERE_NUMERIC` | `मैले ५०० रुपैयाँ तिरेँ` | unchanged |
+| Always digits | `ALWAYS_DIGITS` | `मैले ५०० रुपैयाँ तिरेँ` | `२० जना आए` |
+
+A second switch writes `0-9` where the first would write `०-९`. The step runs on the words of one
+segment after agreement and before punctuation, so the sentence mark is still decided on words. The
+engine keeps no state and learns nothing. A number that a pause splits over two segments (`पाँच`,
+pause, `सय`) is not joined: each segment is committed when it ends, and committed text is never
+rewritten.
+
+The default is "as spoken". The engine never changes the value of a number, so the share of right
+numbers is the same in all three styles; what was measured is in "On recogniser output" below and in
+`benchmarks/reports/shrota-numbers.md`.
 
 ## Punctuation (`NepaliSentenceBoundary`)
 
@@ -470,6 +499,8 @@ Time and memory on an Android device: `NOT_MEASURED`.
 - The lexicon has gaps and noise. A correct word that is missing from it and sits one edit from a
   listed word can be changed; the external transcripts show how often (see above).
 - Punctuation inside a segment is never produced.
+- It cannot repair a misheard number. `तेइस` heard for `तीस` is a valid number word and stays; with a
+  digit style it is written `२३`, which looks exact and is wrong.
 
 ## Files
 

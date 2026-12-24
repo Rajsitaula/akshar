@@ -23,6 +23,8 @@ converts only what a named rule is sure about and leaves the rest exactly as it 
 | `isProtected(token)` | A token autocorrection must leave alone: a number word or anything with a digit |
 | `digitForm(word, system)` | `पचास` gives `५०`; for the candidate row, below the word itself |
 | `followers(previous, limit)` | Classifiers and units that follow a number: `जना`, `वटा`, `रुपैयाँ` |
+| `devanagariDigits(typed)` | `2081` gives `२०८१`; `null` unless the text is digits and number marks only |
+| `digitLetterBreaks(word)` | Places where a digit is glued to Devanagari letters against writing practice: `ए१` 1, `५औँ` 0 |
 
 All calls are deterministic and safe from any thread. `normalize` returns the same `String` instance
 when the text has no number in it, and running its output through again changes nothing
@@ -156,7 +158,39 @@ The parser accepts what people say: descending scales (`एक करोड ब�
 `सय` up to 99 (`पन्ध्र सय`), `डेढ सय`, `साढे तीन लाख`, `सवा` and `पौने` with a scale. It refuses what is
 not one number: `हजार लाख`, two units side by side, a scale out of order.
 
-## 7. What a native reviewer should check
+## 7. Where the keyboard uses the engine
+
+One object serves every caller; no caller keeps a copy of a table or a second parser.
+
+| Where | What it does | Default |
+| --- | --- | --- |
+| Voice text stage (`NepaliSpeechPostProcessor`) | Step 5 writes the numbers of a finished segment the way the setting "Numbers in dictation" asks: as spoken, digits where clearly a number (`DIGITS_WHERE_NUMERIC`), or always digits. A second setting chooses `0-9` over `०-९`. | As spoken |
+| Voice text stage, unknown-word repair | A number word in any accepted spelling and any token with a digit is never repaired into another word. A number word may only get the dictionary's spelling of the same number (`पच्चिस` to `पच्चीस`). | on |
+| Voice decoder (`ShrotaLexiconDecoder`) | `isNumberWord` gives a number word a bonus; `digitLetterBreaks` charges a word that glues a digit to letters (`ए१`, `पचा०`). See `docs/architecture/VOICE_TYPING.md`. | on, off with a language model |
+| Romanized typing (`RomanizedNepaliTransliterator`) | When the first candidate is a number word, its digits are offered lower in the row: `pachas` gives `पचास` first and `५०` below. The word keeps first place and its auto-commit; the digits are never auto-committed; `छ` gets no `६`. Typed digits still pass through untouched. | on |
+| Romanized typing, setting "Offer Devanagari digits" (`NepaliRomanizedProvider`) | `2081` typed on the number row is also offered as `२०८१`. What was typed stays first and is what Space commits. | off |
+| Autocorrection (`NepaliAutocorrectEngine`) | `isProtected`: a number word or a token with a digit is a valid word and gets no corrections. | on |
+| Next-word prediction (`NepaliWordPredictor`) | After a number the classifiers and units of `followers` (`जना`, `वटा`, `रुपैयाँ`, by value also `बजे`, `गते`, `साल`) fill the row at a low weight (12 and less on the 1 to 100 scale of learned continuations). A word that is already a shipped or learned continuation keeps its own weight, so the table never reorders what was learned. | on |
+
+Why dictation keeps numbers as spoken by default: the engine never changes the value of a number, so
+on the spoken-number benchmark the three styles give exactly the same share of right numbers. Digits
+would only make a misheard number look exact, and the recognizer still mishears a large share of
+isolated numbers (`benchmarks/reports/shrota-numbers.md`). On read sentences (FLEURS dev, 305 clips,
+Raspberry Pi 5, desktop JVM) "digits where clearly a number" changed three clips: two correctly
+(`छ माइल` to `६ माइल`) and one wrongly (`उन्नाइस सय उन्नासी` to `१९०० उन्नासी`, because the engine does
+not read the spelling `उन्नासी` as 79). "Always digits" changed 36 clips. Neither digit style gained
+accuracy on either set, so the style that changes no dictated text is the default.
+
+Privacy: the engine keeps no state. A token with a digit of either system is refused by
+`SensitiveTokenFilter.isLearnable`, so amounts, dates, times and phone numbers that the engine writes
+never enter the learned words; a test pins this for every form the engine produces.
+
+Measured on a Raspberry Pi 5 with a desktop JVM (not Android): the typing suites `benchmarks/datasets`
+(215 items) and `benchmarks/datasets/v2_realworld` (490 items) score the same before and after these
+changes in every measure; 2 of the 705 candidate rows differ, both by the digit candidate in fifth
+place (`sat`: `७`, `char`: `४`).
+
+## 8. What a native reviewer should check
 
 These choices are the engine's, taken from the grammar reference and common usage, and have not
 been confirmed by a native reviewer:
@@ -170,3 +204,13 @@ been confirmed by a native reviewer:
 5. The lists of fixed expressions and place names in `NepaliNumberMarkers`.
 6. The reading of `छ` in section 4.
 7. The default written forms: `२ लाख`, `साढे ५ बजे`, `१.५ किलो`, `आधा` always a word.
+8. The words offered after a number (`जना`, `वटा`, `रुपैयाँ`, `प्रतिशत`, `वर्ष`, `दिन`, `किलो`, `महिना`, `पटक`,
+   `घण्टा`, `मिनेट`, the scales, `मिटर`, `लिटर`) and their order.
+9. The Nepali text of the three number settings in `values-ne/strings.xml`.
+10. What may be written right after digits without a space (`५औँ`, `२०८१मा`, `१०वटा`, `१२बजे`): the decoder
+    treats every other letter glued to a digit as a mistake.
+11. Spellings the speech recognizer writes and the engine does not read as numbers: `उन्नासी` (79),
+    `एक्कासी` (81), `छ्यासी` (86), `छ्यानब्बे` (96), `छत्तर` and `छ्यात्तर` (76), `सैँतालीस` and `सैँतालिस` (47),
+    `सरसठी` (67), `पैसाठी` (65), `सोरा` (16), `सुन्न` (0). Each needs a decision: accepted variant, or a
+    misspelling to leave alone. Until then such a word is neither protected nor turned into digits
+    (`उन्नाइस सय उन्नासी` is written `१९०० उन्नासी` in the digit styles).
