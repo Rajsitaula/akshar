@@ -71,23 +71,40 @@ still output it, because names and new words must not be blocked by the vocabula
 
 ## How the features ask
 
-No feature reads a tier or the extended-vocabulary bit itself. Each one asks the lexicon:
-`NepaliCoreLexicon.eligibilityOf(entry or word, feature, allowOffensive, overlay)`.
+No feature reads a tier or the extended-vocabulary bit itself, and no feature has its own idea of
+"known word". Each one asks `NepaliMorphology.recognise(text, lexicon, overlay)`
+(`docs/linguistics/MORPHOLOGY.md`, section 9) and reads the answer:
+
+- `eligibility(feature, allowOffensive)`: what the feature may do with the word, for a listed word,
+  a personal word and a form that is not stored alike. `null` means the word is unknown.
+- `isKnown(upTo, weakRoots)`: the boolean "is this a word".
+- `tier`, `weight`, `isListed`, `isPersonal`, `isForm`, `root`.
+
+A form that is not stored gets the tier of its root: a form of a RARE or REGIONAL root keeps that
+tier, a form of an UNVERIFIED, FRAGMENT or MISSPELLING entry is UNVERIFIED, a derived word is RARE,
+every other form is INFLECTED. A fragment or a confirmed misspelling is never a root, so nothing is
+built on it. Tiers 7, 8 and 9 are therefore never a correct word for autocorrection, stored or not.
+A stored record always wins over the rules: its tier and weight are what the features see.
+
+For a listed entry that is already in hand, `NepaliCoreLexicon.eligibilityOf(entry or word, feature,
+allowOffensive, overlay)` gives the same answer without the analysis.
 
 | feature | where | what it does with the answer |
 |---|---|---|
 | autocorrect | `NepaliAutocorrectEngine` | a recognized typed word is never replaced; a candidate must be `normal` or `penalized`, and a penalized one must make up `correctionMargin`; a typed word that is correctable (misspelling, fragment) is replaced, first of all by its alias |
 | finished text (speech) | `NepaliConservativeCorrector` | the same rule; a penalized candidate also needs a longer word |
-| next word | `NepaliWordPredictor.predictNextWords` | only `normal` entries; a word the lexicon does not list comes from the user's own text and is kept |
+| next word | `NepaliWordPredictor.predictNextWords` | only `normal` words, listed or forms; a word that is neither comes from the user's own text and is kept |
 | completion | `NepaliWordPredictor.predictCompletions`, the completions of autocorrect and of transliteration | `normal` and `penalized` (minus the completion margin) |
 | transliteration | `RomanizedNepaliTransliterator` | `exact` entries only when the typed letters are the word's own romanization (with or without long vowels and the final `a`), never through a phonetic, skeleton or typo match; `penalized` entries minus `transliterationMargin` |
 | neural re-ranking | `HybridTransliterationCoordinator` | a neural guess is never an exact reading, so `exact` and `never` entries are dropped; unlisted words stay |
-| glide | `NepaliCoreLexicon.topEntries(limit, allowOffensive)` | returns `normal` entries by weight, then `penalized` ones; nothing else. The app needs no rule of its own |
-| voice | `ShrotaCoreLexicon.bonusShare(word)` | 1 for `normal`, `voicePenalizedBonus` for `penalized`, 0 otherwise. Never a ban |
-| lookup | `NepaliCoreLexicon.lookup(text, overlay)` | is it a word, its tier, weight, variant, offensive and compound flags, whether it is a personal word, and the preferred form of an alias |
+| glide | `NepaliCoreLexicon.topEntries(limit, allowOffensive)`; `AksharSwipeTypingPolicy` for the attestation bonus | the candidate list holds `normal` entries by weight, then `penalized` ones; the bonus is the full one for a `normal` word, a smaller one for a form that is not stored and a small one for a `penalized` word |
+| voice | `ShrotaCoreLexicon.bonusShare(word)` | 1 for `normal`, `voicePenalizedBonus` for `penalized`, 0 otherwise, for listed words and for forms. Never a ban |
+| lookup | `NepaliCoreLexicon.lookup(text, overlay)` | is it a word, its tier, weight, variant, offensive and compound flags, whether it is a personal word, the preferred form of an alias, and for a form (`isForm`) its `root` |
+| text repair | `NepaliWordForms.describe`, `NepaliPadayog`, `NepaliGrammarPostProcessor`, `NepaliSpeechPostProcessor` | `isRecognized` or `recognise`: a fragment or a misspelling is not a word and not a stem |
 
-`NepaliCoreLexicon.contains` still answers "is listed". `isRecognized(word, overlay)` answers "is a
-known word": false for a fragment or a misspelling.
+`NepaliCoreLexicon.contains` still answers "is listed" and is for tools only. `isRecognized(word,
+overlay)` answers "is a listed or personal word": false for a fragment or a misspelling, and false
+for a form that is not stored, which only `recognise` knows.
 
 ## The numbers and the switch
 
@@ -134,11 +151,14 @@ The Android app reads the file once in `AksharLinguisticsStore` when the Nepali 
 ## Status
 
 The policy, the configuration, the alias table and the lookup are in place and every feature in
-the core asks the policy. The shipped lexicon carries no tier codes yet, so its entries read as
-UNCLASSIFIED: COMMON, or RARE for extended vocabulary. Tier codes and the alias file come from the
-dictionary build.
+the core asks the policy. The shipped lexicon carries tier codes and an alias file, both written by
+the dictionary build (`docs/linguistics/VOCABULARY_PIPELINE.md`); a file without tier codes still
+reads as UNCLASSIFIED: COMMON, or RARE for extended vocabulary.
 
-Still outside the policy, because other owners hold the files: the speech decoder reads the
-boolean `ShrotaLexicon.contains` (it should scale its bonus by `bonusShare`), the glide candidate
-code in the app reads the extended bit in one place, and the morphology and word-form helpers
-accept any listed stem, including a fragment or a misspelling.
+Every feature of the core and the voice text stage now ask `recognise`: typing, transliteration,
+autocorrection, prediction, lookup, the text repair stages and the voice bonus. The morphology and
+the word-form helpers no longer accept a fragment or a misspelling as a stem.
+
+Still to check on a device build (the files are changed but were not compiled outside CI): the
+glide policy `AksharSwipeTypingPolicy`. The speech decoder reads the boolean
+`ShrotaLexicon.contains` in one place and should scale its bonus by `bonusShare`.

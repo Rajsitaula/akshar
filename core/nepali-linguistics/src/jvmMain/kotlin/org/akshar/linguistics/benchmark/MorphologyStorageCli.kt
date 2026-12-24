@@ -16,9 +16,16 @@
 
 package org.akshar.linguistics.benchmark
 
+import org.akshar.linguistics.AksharDictionaryLoader
+import org.akshar.linguistics.DictionaryRow
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.NepaliPhonetics
+import org.akshar.linguistics.NepaliWordForms
+import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.morph.MorphWeights
 import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.morph.RecognitionCache
 import org.akshar.linguistics.morph.Spelling
 import java.io.File
 import kotlin.random.Random
@@ -27,14 +34,17 @@ import kotlin.random.Random
  * Compares storing inflected forms with storing roots and recognising the forms by rule.
  *
  * ```
- * MorphologyStorageCli split --lexicon list.akd --out dir
+ * MorphologyStorageCli split --lexicon list.akd --out dir [--base default]
+ * MorphologyStorageCli check --lexicon roots.akd --words inflected.txt --out lost.txt [--base default]
  * MorphologyStorageCli measure --name roots --lexicon roots.akd --rules true \
  *     --inflected dir/inflected.txt --non-words non_words.txt --text test=words.tsv [--text news=words.tsv]
  * ```
  *
  * `split` writes `full.tsv` (the whole list), `roots.tsv` (the list without the regular forms of its
  * other words), `roots_kept.tsv` (the same plus the few forms the rules need to see listed before
- * they believe a root, such as one case form of a noun that is also a verb form) and `inflected.txt`.
+ * they believe a root, such as one case form of a noun that is also a verb form), `inflected.txt`
+ * and `plan.tsv`: for every regular form its stored weight, its root, its rule and the weight the
+ * engine derives for it when it is not stored.
  * `measure` prints one table row per question for one lexicon. It is run once per lexicon, in a JVM
  * of its own, so that the memory of one does not count for the other.
  */
@@ -44,8 +54,15 @@ object MorphologyStorageCli {
     fun main(args: Array<String>) {
         val opts = args.drop(1).chunked(2).groupBy({ it[0].removePrefix("--") }, { it[1] })
         when (args[0]) {
-            "split" -> split(File(opts.getValue("lexicon")[0]), File(opts.getValue("out")[0]).apply { mkdirs() })
+            "split" -> split(
+                File(opts.getValue("lexicon")[0]),
+                File(opts.getValue("out")[0]).apply { mkdirs() },
+                opts["base"]?.get(0) == "default",
+            )
+            "check" -> check(opts)
             "measure" -> measure(opts)
+            "cache" -> cache(opts)
+            "roman" -> roman(opts)
             else -> error("unknown command ${args[0]}")
         }
     }
@@ -53,26 +70,114 @@ object MorphologyStorageCli {
     private fun rows(entries: Collection<NepaliCoreLexicon.Entry>) =
         "# akshar-dict-v1\n" + entries.joinToString("") { "${it.word}\t${it.frequency}\t${it.flags}\n" }
 
-    private fun split(file: File, out: File) {
-        val lexicon = MorphologyAnalyseCli.loadLexicon(file)
-        val all = lexicon.topEntries(lexicon.size)
+    /** The lexicon of [file]; with [starter] behind the built-in starter list, as the keyboard loads it. */
+    private fun load(file: File, starter: Boolean): NepaliCoreLexicon =
+        if (starter && file.name.endsWith(".akd")) {
+            AksharDictionaryLoader.loadNepaliBinaryLexicon(file.readBytes())
+        } else {
+            MorphologyAnalyseCli.loadLexicon(file)
+        }
+
+    /** Prints and writes the words of a list that [NepaliMorphology.isRecognised] refuses. */
+    /**
+     * Romanized lookup of words that may not be stored: each word of the list is typed in its own
+     * romanization and the place of the word among the five candidates is written down (0 when it
+     * is not offered). Run on the full dictionary and on a smaller one to compare word by word.
+     */
+    private fun roman(opts: Map<String, List<String>>) {
+        val lexicon = load(File(opts.getValue("lexicon")[0]), opts["base"]?.get(0) == "default")
+        val limit = opts["sample"]?.get(0)?.toInt() ?: Int.MAX_VALUE
+        val words = File(opts.getValue("words")[0]).readLines().filter { it.isNotEmpty() }
+            .shuffled(Random(SEED)).take(limit)
+        val transliterator = RomanizedNepaliTransliterator(lexicon = lexicon)
+        // "short" types every long vowel once, as most people do; the default doubles them.
+        val short = opts["style"]?.get(0) == "short"
+        val places = IntArray(ROMAN_CANDIDATES + 1)
+        File(opts.getValue("out")[0]).bufferedWriter().use { out ->
+            out.write("word\troman\tplace\tfirst\n")
+            for (word in words) {
+                val own = NepaliPhonetics.romanize(word)
+                val typed = if (short) NepaliPhonetics.singleVowelRoman(own) else own
+                val candidates = transliterator.transliterate(typed, maxCandidates = ROMAN_CANDIDATES)
+                val place = candidates.indexOfFirst { it.text == word } + 1
+                places[place]++
+                out.write("$word\t$typed\t$place\t${candidates.firstOrNull()?.text.orEmpty()}\n")
+            }
+        }
+        val name = opts["name"]?.get(0) ?: "roman"
+        println("$name\twords\t${words.size}\tplace_1\t${places[1]}\tplace_2_3\t${places[2] + places[3]}" +
+            "\tplace_4_5\t${places[4] + places[5]}\tnot_offered\t${places[0]}")
+    }
+
+    private fun check(opts: Map<String, List<String>>) {
+        val lexicon = load(File(opts.getValue("lexicon")[0]), opts["base"]?.get(0) == "default")
+        val words = File(opts.getValue("words")[0]).readLines().filter { it.isNotEmpty() }
+        val lost = words.filter { !NepaliMorphology.isRecognised(it, lexicon) }
+        File(opts.getValue("out")[0]).writeText(lost.joinToString("") { it + "\n" })
+        println("checked ${words.size} not recognised ${lost.size}")
+    }
+
+    /**
+     * With [starter] the question is asked as the keyboard asks it: the file stands behind the
+     * built-in starter list, only entries of the file can leave, and a starter word stays a root.
+     */
+    private fun split(file: File, out: File, starter: Boolean = false) {
+        val lexicon = load(file, starter)
+        val binary = lexicon.binaryIndex
+        val all = if (starter && binary != null) {
+            List(binary.wordCount) { lexicon.entry(binary.entryAt(it).word)!! }
+        } else {
+            lexicon.topEntries(lexicon.size)
+        }
+        val base = if (starter) NepaliCoreLexicon.default() else null
+        fun lexiconOf(entries: List<NepaliCoreLexicon.Entry>): NepaliCoreLexicon = if (base == null) {
+            NepaliCoreLexicon.fromText(entries.joinToString("\n") { "${it.word} ${it.frequency} ${it.flags}" })
+        } else {
+            val rows = entries.map { DictionaryRow(it.word, it.frequency, it.flags) }
+            AksharDictionaryLoader.mergeIntoNepaliLexicon(base, rows)
+        }
         val (inflected, roots) = all.partition { e ->
             val a = NepaliMorphology.analyze(e.word, lexicon, upTo = Spelling.STANDARD)
             a != null && a.root != e.word && !a.isDerived
         }
         val rootOf = inflected.associate { it.word to NepaliMorphology.analyze(it.word, lexicon)!!.root }
-        fun lost(small: NepaliCoreLexicon) = inflected.filter { !NepaliMorphology.isRecognised(it.word, small) }
-        val lost = lost(lexiconOf(roots))
+        fun lost(small: NepaliCoreLexicon, among: List<NepaliCoreLexicon.Entry>) =
+            among.filter { !NepaliMorphology.isRecognised(it.word, small) }
+        val lost = lost(lexiconOf(roots), inflected)
+        println("roots ${roots.size} inflected ${inflected.size} not recognised with roots only ${lost.size}")
+        val byWord = inflected.associateBy { it.word }
         var kept = roots
         var still = lost
-        // One form per root at a time, the one in ा or else the most frequent, until all are reached.
+        var round = 0
+        // One form per root at a time, the one in ा or else the most frequent; after a few rounds a
+        // form that is still not reached is kept itself.
         while (still.isNotEmpty()) {
+            round++
             val have = kept.mapTo(HashSet()) { it.word }
-            kept = kept + still.groupBy { rootOf.getValue(it.word) }.map { (root, forms) ->
-                val oblique = root.dropLast(1) + "ा"
-                inflected.firstOrNull { root.endsWith('ो') && it.word == oblique && it.word !in have } ?: forms.first()
+            val add = if (round > EVIDENCE_ROUNDS) {
+                still
+            } else {
+                still.groupBy { rootOf.getValue(it.word) }.map { (root, forms) ->
+                    val oblique = if (root.endsWith('ो')) byWord[root.dropLast(1) + "ा"] else null
+                    oblique?.takeIf { it.word !in have } ?: forms.first()
+                }
             }
-            still = lost(lexiconOf(kept))
+            kept = kept + add
+            val added = add.mapTo(HashSet()) { it.word }
+            still = lost(lexiconOf(kept), still.filter { it.word !in added })
+            println("round $round kept ${kept.size - roots.size} still ${still.size}")
+        }
+        // One row per regular form: what is stored for it and what the engine derives without it.
+        File(out, "plan.tsv").bufferedWriter().use { w ->
+            w.write("form\tweight\tflags\troot\troot_weight\troot_flags\trule\tderived_weight\tneeds_listing\n")
+            val needed = kept.drop(roots.size).mapTo(HashSet()) { it.word }
+            for (e in inflected) {
+                val a = NepaliMorphology.analyze(e.word, lexicon, upTo = Spelling.STANDARD)!!
+                val root = lexicon.entry(a.root)
+                val derived = MorphWeights.derive(root?.frequency ?: 0, a)
+                w.write("${e.word}\t${e.frequency}\t${e.flags}\t${a.root}\t${root?.frequency ?: 0}\t")
+                w.write("${root?.flags ?: -1}\t${a.label}\t$derived\t${if (e.word in needed) 1 else 0}\n")
+            }
         }
         File(out, "full.tsv").writeText(rows(all))
         File(out, "roots.tsv").writeText(rows(roots))
@@ -83,14 +188,11 @@ object MorphologyStorageCli {
         println("not recognised with roots only ${lost.size}, forms kept to reach all ${kept.size - roots.size}")
     }
 
-    private fun lexiconOf(entries: List<NepaliCoreLexicon.Entry>) =
-        NepaliCoreLexicon.fromText(entries.joinToString("\n") { "${it.word} ${it.frequency} ${it.flags}" })
-
     private fun measure(opts: Map<String, List<String>>) {
         val name = opts.getValue("name")[0]
         val rules = opts["rules"]?.get(0) == "true"
         val before = usedHeap()
-        val lexicon = MorphologyAnalyseCli.loadLexicon(File(opts.getValue("lexicon")[0]))
+        val lexicon = load(File(opts.getValue("lexicon")[0]), opts["base"]?.get(0) == "default")
         val loaded = usedHeap()
         val overlay: UserLexiconOverlay? = null
         val accepts: (String) -> Boolean =
@@ -126,6 +228,43 @@ object MorphologyStorageCli {
         check(lexicon.size > 0)
     }
 
+    /**
+     * The shared recognition cache at several sizes: how often an answer is found again, what a
+     * call costs and what the remembered answers hold on the heap. Two streams: running text (words
+     * drawn by their frequency) and typing (every prefix of each word in turn).
+     */
+    private fun cache(opts: Map<String, List<String>>) {
+        val lexicon = load(File(opts.getValue("lexicon")[0]), opts["base"]?.get(0) == "default")
+        val counts = File(opts.getValue("text")[0]).readLines().map { it.split('\t') }.filter { it[0].length > 1 }
+        val random = Random(SEED)
+        val running = counts.flatMap { w -> List(w[1].toInt()) { w[0] } }.shuffled(random).take(CACHE_PROBES)
+        val typing = running.take(CACHE_PROBES / 6).flatMap { w -> (2..w.length).map { w.substring(0, it) } }
+        val streams = listOf("running_text" to running, "typing_prefixes" to typing)
+        for ((_, stream) in streams) for (w in stream) NepaliMorphology.recognise(w, lexicon, weakRoots = true)
+        println("stream\tslots\tcalls\tdistinct\thit_rate\tmicros_per_call\tretained_heap_bytes")
+        for ((label, stream) in streams) for (slots in listOf(1, 256, 1024, 4096, 16384, 65536)) {
+            lexicon.recognitionCache = RecognitionCache(slots)
+            var hits = 0
+            for (w in stream) {
+                if (lexicon.recognitionCache.get(NepaliWordForms.lookupKey(w)) != null) hits++
+                NepaliMorphology.recognise(w, lexicon, weakRoots = true)
+            }
+            var best = Long.MAX_VALUE
+            var retained = 0L
+            repeat(3) {
+                lexicon.recognitionCache = RecognitionCache(slots)
+                val before = usedHeap()
+                val start = System.nanoTime()
+                for (w in stream) NepaliMorphology.recognise(w, lexicon, weakRoots = true)
+                best = minOf(best, System.nanoTime() - start)
+                retained = usedHeap() - before
+            }
+            val micros = "%.2f".format(best / 1000.0 / stream.size)
+            val rate = "%.4f".format(hits.toDouble() / stream.size)
+            println("$label\t$slots\t${stream.size}\t${stream.toHashSet().size}\t$rate\t$micros\t$retained")
+        }
+    }
+
     private fun time(probes: List<String>, accepts: (String) -> Boolean): String {
         var best = Long.MAX_VALUE
         var hits = 0
@@ -145,7 +284,10 @@ object MorphologyStorageCli {
         return Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
     }
 
+    private const val EVIDENCE_ROUNDS = 3
     private const val PROBES = 20_000
+    private const val CACHE_PROBES = 60_000
+    private const val ROMAN_CANDIDATES = 5
     private const val ROUNDS = 12
     private const val SEED = 20261224
 }

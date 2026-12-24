@@ -144,7 +144,7 @@ object NepaliConservativeCorrector {
     private val AMBIGUOUS = Correction("", Compound.NONE)
 
     /**
-     * The candidate that makes a ranked lexicon compound with a neighbouring word, [AMBIGUOUS] when
+     * The candidate that makes a listed lexicon compound with a neighbouring word, [AMBIGUOUS] when
      * several do, `null` when none does.
      */
     private fun compoundChoice(
@@ -308,8 +308,15 @@ object NepaliConservativeCorrector {
         return wanted
     }
 
-    private fun isCompoundHeadword(joined: String, lexicon: NepaliCoreLexicon, allowOffensive: Boolean): Boolean =
-        candidateUse(joined, lexicon, null, allowOffensive) == CandidateUse.NORMAL
+    /**
+     * The two words written as one are a listed word that may be a candidate at all. A rare compound
+     * counts too: it only confirms a candidate that is acceptable on its own, and most compounds
+     * of the lexicon are in the RARE tier.
+     */
+    private fun isCompoundHeadword(joined: String, lexicon: NepaliCoreLexicon, allowOffensive: Boolean): Boolean {
+        val use = candidateUse(joined, lexicon, null, allowOffensive)
+        return use == CandidateUse.NORMAL || use == CandidateUse.PENALIZED
+    }
 
     // ---------------------------------------------------------------------------------------------
     // Edit generation

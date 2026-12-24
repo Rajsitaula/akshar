@@ -16,6 +16,7 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.morph.NepaliMorphology
 import kotlin.math.exp
 import kotlin.math.sqrt
 
@@ -297,17 +298,25 @@ class RomanizedNepaliTransliterator(
             val best = generated[0].logScore
             for (g in generated) {
                 val rel = sqrt(exp(g.logScore - best))
-                val e = lexicon.entry(g.text)
-                val use = e?.let { useOf(it) }
+                // A stored word and a regular form of a stored root are vouched for alike; the form
+                // has no record, so its weight is derived from its root and its rule.
+                val known = NepaliMorphology.recognise(g.text, lexicon, activeOverlay)
+                val listedOrForm = known.isListed || known.isForm
+                val use = if (listedOrForm) {
+                    known.eligibility(LexiconFeature.TRANSLITERATION, allowOffensive = true)?.use
+                } else {
+                    null
+                }
                 // A spelling built from the typed letters is offered as typed. The lexicon only
                 // vouches for it when the entry may be produced.
-                val score = if (e != null && use != null && use != CandidateUse.NEVER) {
-                    var verified = 2.8 * rel + 1.2 * frequencyNorm(e.frequency)
+                val score = if (use != null && use != CandidateUse.NEVER) {
+                    var verified = 2.8 * rel + 1.2 * frequencyNorm(known.weight)
                     if (use < CandidateUse.NORMAL) verified -= policy.transliterationLatticeMargin
-                    if (e.isSecondaryVariant) verified -= SECONDARY_VARIANT_PENALTY
+                    val secondary = (known.flags and DictionaryRow.FLAG_SECONDARY_VARIANT) != 0
+                    if (secondary) verified -= SECONDARY_VARIANT_PENALTY
                     verified
                 } else {
-                    if (e != null) {
+                    if (known.isListed) {
                         lexicon.preferredFormOf(g.text, activeOverlay)?.let { preferred ->
                             offer(preferred, 2.8 * rel + 1.2 * frequencyNorm(lexicon.frequencyOf(preferred)))
                         }

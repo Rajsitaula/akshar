@@ -17,6 +17,8 @@
 package org.akshar.linguistics
 
 import kotlin.math.exp
+import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.morph.Spelling
 
 /**
  * Spelling correction for Devanagari typed directly (Bakaman/Traditional or a Devanagari layout).
@@ -99,9 +101,9 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
     fun isValidWord(word: String, overlay: UserLexiconOverlay? = null): Boolean {
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
         val w = DevanagariUnicodeComposer.normalizeDevanagari(word.trim())
-        if (activeOverlay?.isPersonalWord(w) == true) return true
-        if (w in lexicon) return lexicon.isRecognized(w)
-        return NepaliMorphologyEngine.isValidInflectedDevanagari(w, lexicon, activeOverlay)
+        // Two words written as one (गर्दैछ) and forms of rare short roots are left alone as well.
+        return NepaliMorphology.recognise(w, lexicon, activeOverlay, weakRoots = true)
+            .isKnown(Spelling.JOINED, weakRoots = true)
     }
 
     /**
@@ -337,16 +339,24 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             typedEligibility.recognized &&
             typedEligibility.use < CandidateUse.NORMAL &&
             exactEntry.frequency <= policy.weakTypedWordMaxFrequency
+        // A form that is not stored and has little behind it is treated the same way.
+        val typedForm = if (exactEntry == null && policy.weakFormMaxWeight > 0) {
+            NepaliMorphology.recognise(word, lexicon, activeOverlay, weakRoots = true).takeIf { it.isWeakForm }
+        } else {
+            null
+        }
+        val typedWeight = exactEntry?.frequency ?: typedForm?.weight ?: 0
+        val isWeakTyped = isWeakTypedWord || typedForm != null
         val valid = isValidWord(word, activeOverlay)
-        val rawCorrections = if (valid && !isWeakTypedWord) {
+        val rawCorrections = if (valid && !isWeakTyped) {
             emptyList()
         } else {
             corrections(word, CORRECTION_POOL, allowPossiblyOffensive, activeOverlay)
         }
-        val corrections = if (isWeakTypedWord) {
+        val corrections = if (isWeakTyped) {
             // Never auto-commit (0% FAR), but still surface a strongly higher-frequency ordinary
             // neighbour (e.g. निर्नय -> निर्णय) as a suggestion.
-            val minNeighbourFreq = maxOf(policy.weakTypedWordMinNeighbourFrequency, exactEntry.frequency * 10)
+            val minNeighbourFreq = maxOf(policy.weakTypedWordMinNeighbourFrequency, typedWeight * 10)
             rawCorrections.filter { c ->
                 val ce = lexicon.entry(c.word)
                 c.cost <= policy.weakTypedWordMaxEditCost &&

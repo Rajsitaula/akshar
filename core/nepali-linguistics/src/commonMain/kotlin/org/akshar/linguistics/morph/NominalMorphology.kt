@@ -300,7 +300,13 @@ internal object NominalMorphology {
             if (h == Host.PERFECT_O || h == Host.PERFECT_A || h == Host.PERFECT_I) return null
         }
         val entry = lexicon.entry(word)
-        if (entry != null) return listed(word, entry, verb, letters, lexicon)
+        if (entry != null) {
+            val own = listed(word, entry, verb, letters, lexicon)
+            // A rare entry that is refused as a root may still be the agreeing form of a common word
+            // (आगा of आगो): it hosts endings as that form, as it would if it were not listed.
+            if (own != null || !entry.isExtendedVocabulary || word.length < 3) return own
+            return agreement(word, lexicon)
+        }
         // सानैदेखि is regular, but कलैमा is a slip for कलामा: otherwise the emphatic goes last.
         return derived(word, lexicon)?.takeIf { it.morphs.last().tag != MorphTag.EMPHATIC || next.text == "देखि" }
     }

@@ -339,6 +339,11 @@ object LexiconEligibilityPolicy {
  * @property weakTypedWordMinNeighbourFrequency least weight of such a neighbour (and at least ten
  *   times the weight of the typed word).
  * @property weakTypedWordMaxEditCost greatest edit cost of such a neighbour.
+ * @property weakFormMaxWeight a form that is not stored and whose derived weight
+ *   ([org.akshar.linguistics.morph.MorphWeights]) is at most this is a weak form: it is read as an
+ *   unverified word. It is left alone when typed and may be shown a much more common neighbour,
+ *   and it is not preferred, completed or predicted. 0 turns the rule off. The number is an
+ *   operating point on the curve in `docs/linguistics/MORPHOLOGY.md`, section 9.
  */
 data class LexiconEligibilityConfig(
     val tierEligibility: Boolean = true,
@@ -353,6 +358,7 @@ data class LexiconEligibilityConfig(
     val weakTypedWordMaxFrequency: Int = 50,
     val weakTypedWordMinNeighbourFrequency: Int = 350,
     val weakTypedWordMaxEditCost: Double = 0.60,
+    val weakFormMaxWeight: Int = 0,
 ) {
     private val rankClasses: IntArray = IntArray(FLAG_VALUES) { flags ->
         if (tierEligibility) {
@@ -363,6 +369,17 @@ data class LexiconEligibilityConfig(
             0
         }
     }
+
+    private val wordFlags: BooleanArray = BooleanArray(FLAG_VALUES) { flags ->
+        of(LexiconFeature.DICTIONARY_LOOKUP, flags, allowOffensive = true).recognized
+    }
+
+    /**
+     * `true` when an entry with [flags] is a word at all: every tier except a fragment and a
+     * confirmed misspelling (and every entry when [tierEligibility] is off). A table lookup, for
+     * the hot loops of the morphology engine.
+     */
+    fun isWord(flags: Int): Boolean = wordFlags[flags and (FLAG_VALUES - 1)]
 
     /** What [feature] may do with an entry that carries [flags]. */
     fun of(feature: LexiconFeature, flags: Int, allowOffensive: Boolean = false): LexiconEligibility =

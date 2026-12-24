@@ -16,6 +16,8 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.morph.NepaliMorphology
+
 /**
  * Conservative Devanagari word completion and next-word prediction for the traditional (Bakaman)
  * layout. Suggestions are never auto-committed.
@@ -198,7 +200,7 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         if (combined.isEmpty()) {
             if (!isParticipleExpectingAuxiliary(previous)) return emptyList()
             for ((aux, weight) in PARTICIPLE_AUXILIARIES) {
-                if (aux in lexicon) combined[aux] = weight
+                if (NepaliMorphology.isRecognised(aux, lexicon)) combined[aux] = weight
             }
         }
 
@@ -207,17 +209,11 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         val ranked = ArrayList<NextWord>(combined.size)
         for ((word, weight) in combined) {
             if (activeOverlay?.isBlocked(word) == true) continue
-            val entry = lexicon.entry(word)
-            if (entry != null) {
-                val use = lexicon.eligibilityOf(
-                    entry,
-                    LexiconFeature.NEXT_WORD_PREDICTION,
-                    allowPossiblyOffensive,
-                    activeOverlay,
-                ).use
-                if (use < CandidateUse.PENALIZED) continue
-            }
-            ranked.add(NextWord(word, weight, entry?.frequency ?: 0))
+            // A stored word and a regular form of one are judged alike; the form has a derived weight.
+            val known = NepaliMorphology.recognise(word, lexicon, activeOverlay)
+            val use = known.eligibility(LexiconFeature.NEXT_WORD_PREDICTION, allowPossiblyOffensive)?.use
+            if (use != null && use < CandidateUse.PENALIZED) continue
+            ranked.add(NextWord(word, weight, known.weight))
         }
         ranked.sortWith(
             compareByDescending<NextWord> { it.weight }

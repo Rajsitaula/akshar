@@ -22,12 +22,14 @@ import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliDevanagariProvider
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliRomanizedProvider
 import dev.patrickgold.florisboard.ime.smartbar.AksharCandidatePresentation
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
+import org.akshar.linguistics.CandidateUse
 import org.akshar.linguistics.DevanagariScript
 import org.akshar.linguistics.EnglishWordEngine
+import org.akshar.linguistics.LexiconFeature
 import org.akshar.linguistics.NepaliCoreLexicon
-import org.akshar.linguistics.NepaliMorphologyEngine
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.morph.NepaliMorphology
 
 /**
  * Routing decision for Akshar's swipe/glide typing subsystem.
@@ -791,19 +793,22 @@ object AksharSwipeTypingPolicy {
                 val rankInHyp = devaRank++
                 val relConf = (conf / topDevaConf).coerceIn(0.05, 1.0)
                 val rankDecay = 1.0 - (rankInHyp * 0.10).coerceAtMost(0.35)
-                val lexEntry = lexicon.entry(cand.text)
+                // The one answer every feature gets: a stored word or a regular form of a stored root,
+                // and what glide typing may do with it.
+                val known = NepaliMorphology.recognise(cand.text, lexicon, overlay)
+                val glideUse = known.eligibility(LexiconFeature.GLIDE_TYPING, allowOffensive = true)?.use
                 val directAliases = RomanizedNepaliTransliterator.directAliasCandidates(hyp.word.lowercase())
                 val isDirectAlias = directAliases != null && cand.text in directAliases
                 val isPersonal = overlay?.isPersonalWord(cand.text) == true
                 val attestationBonus = when {
                     isPersonal -> 0.25
                     isDirectAlias -> 0.23
-                    lexEntry != null && !lexEntry.isExtendedVocabulary -> {
-                        val freqExcess = (lexEntry.frequency.coerceIn(1, 1000) - 500).coerceAtLeast(0) / 500.0
+                    known.isListed && glideUse == CandidateUse.NORMAL -> {
+                        val freqExcess = (known.weight.coerceIn(1, 1000) - 500).coerceAtLeast(0) / 500.0
                         0.18 + 0.05 * freqExcess
                     }
-                    NepaliMorphologyEngine.isValidInflectedDevanagari(cand.text, lexicon, overlay) -> 0.17
-                    lexEntry != null -> 0.08
+                    known.isForm && glideUse == CandidateUse.NORMAL -> 0.17
+                    glideUse == CandidateUse.PENALIZED -> 0.08
                     else -> 0.0
                 }
                 val contextBonus = if (!previousNepaliWord.isNullOrBlank()) {

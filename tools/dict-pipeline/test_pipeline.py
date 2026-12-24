@@ -847,5 +847,96 @@ class AkdCompilerTest(unittest.TestCase):
             self.assertEqual(stats["word_count"], len(entries) - 1)
 
 
+class ReachableKeyTest(unittest.TestCase):
+    """Every stored key must equal what the engine searches for (C6 item 6)."""
+
+    ZWJ, ZWNJ = "\u200d", "\u200c"
+
+    def test_lookup_form_removes_shaping_joiners_and_keeps_the_eyelash(self):
+        self.assertEqual(repairs.lookup_form("श्रीमान्" + self.ZWNJ + "को"), "श्रीमान्को")
+        self.assertEqual(repairs.lookup_form("क्" + self.ZWJ + "ष"), "क्ष")
+        eyelash = "गर्" + self.ZWJ + "यो"
+        self.assertEqual(repairs.lookup_form(eyelash), eyelash)
+        self.assertEqual(repairs.lookup_form("घर" + self.ZWJ), "घर")
+        self.assertEqual(repairs.lookup_form("घर"), "घर")
+
+    def test_a_key_with_a_shaping_joiner_is_unreachable(self):
+        self.assertTrue(repairs.is_reachable_key("घरमा"))
+        self.assertTrue(repairs.is_reachable_key("गर्" + self.ZWJ + "यो"))
+        self.assertFalse(repairs.is_reachable_key("अट्" + self.ZWNJ + "टा"))
+        self.assertFalse(repairs.is_reachable_key("अक्" + self.ZWJ + "सर"))
+        count, examples = repairs.unreachable_keys(["घर", "अट्" + self.ZWNJ + "टा"])
+        self.assertEqual(count, 1)
+        self.assertEqual(examples, ["अट्<ZWNJ>टा"])
+
+    def test_the_pipeline_forms_are_reachable(self):
+        for raw in ("अट्" + self.ZWNJ + "टा", "क्" + self.ZWJ + "ष", "गर्" + self.ZWJ + "यो"):
+            self.assertTrue(repairs.is_reachable_key(bd.normalize_nepali_word(raw)), raw)
+            self.assertTrue(repairs.is_reachable_key(repairs.lexicon_form(raw)), raw)
+
+    def test_the_build_check_names_the_file_and_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            entries = {"घर": (10, 16), "अट्" + self.ZWNJ + "टा": (5, 16)}
+            pairs = {"घर": {"मा" + self.ZWJ: 3}}
+            report = bd.unreachable_key_report(Path(tmp), entries, pairs)
+            self.assertEqual(len(report), 2, report)
+            self.assertIn("akshar_ne_v1.tsv entries: 1 unreachable", report[0])
+            self.assertIn("second words: 1 unreachable", report[1])
+            self.assertEqual(bd.unreachable_key_report(Path(tmp), {"घर": (10, 16)}, {"घर": {"मा": 3}}), [])
+
+    def test_the_committed_dictionary_has_no_unreachable_key(self):
+        ne_dir = Path(__file__).resolve().parents[2] / "app/src/main/assets/ime/dict/ne_NP"
+        entries = bd.read_nepali_tsv(ne_dir / "akshar_ne_v1.tsv")
+        pairs = bd.read_nepali_pairs(ne_dir / bd.NEPALI_PAIRS_FILE)
+        self.assertEqual(bd.unreachable_key_report(ne_dir, entries, pairs), [])
+
+
+class RulePriorFitTest(unittest.TestCase):
+    """The per-rule steps of derived weights (`fit_rule_priors.py`) and their copy in the engine."""
+
+    def test_a_rule_is_fitted_in_whole_steps_and_falls_back_to_its_category(self):
+        import fit_rule_priors as priors
+
+        rows = [(f"w{i}को", 400, f"w{i}", 500, "NOUN.CASE:को") for i in range(50)]
+        rows += [(f"u{i}ले", 300, f"u{i}", 500, "NOUN.CASE:ले") for i in range(100)]
+        rows += [(f"v{i}मा", 300, f"v{i}", 500, "NOUN.CASE:मा") for i in range(10)]
+        table = priors.fit(rows)
+        by_rule, by_category, default = table
+        # The category follows most of its forms; a rule is kept only where it differs.
+        self.assertEqual(by_category["NOUN.CASE"], 10)
+        self.assertEqual(by_rule, {"NOUN.CASE:को": 5})
+        self.assertEqual(priors.steps_of("NOUN.CASE:को", table), 5)
+        self.assertEqual(priors.steps_of("NOUN.CASE:ले", table), 10)
+        self.assertEqual(priors.steps_of("NOUN.CASE:मा", table), 10)
+        self.assertEqual(priors.steps_of("VERB.UNSEEN:x", table), default)
+        self.assertEqual(priors.derive(500, 5), 400)
+        self.assertEqual(priors.derive(10, 5), priors.FLOOR)
+        self.assertEqual(priors.derive(1000, priors.MIN_STEPS), priors.MAX_DERIVED)
+        text = priors.kotlin(table, "a test")
+        self.assertIn("internal object RulePriorTable", text)
+        self.assertIn('"NOUN.CASE:को"', text)
+        self.assertNotIn("\u2014", text)
+
+    def test_the_engine_uses_the_same_scale_as_the_fit(self):
+        import fit_rule_priors as priors
+
+        morph = Path(__file__).resolve().parents[2] / (
+            "core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/morph"
+        )
+        weights = (morph / "MorphWeights.kt").read_text(encoding="utf-8")
+        for name, value in (
+            ("STEP: Int", priors.STEP),
+            ("MAX_DERIVED: Int", priors.MAX_DERIVED),
+            ("FLOOR: Int", priors.FLOOR),
+            ("UNLISTED_ROOT_WEIGHT", priors.UNLISTED_ROOT),
+        ):
+            self.assertRegex(weights, rf"const val {re.escape(name)} = {value}\b", name)
+        table = (morph / "RulePriorTable.kt").read_text(encoding="utf-8")
+        default = int(re.search(r"const val DEFAULT_STEPS: Int = (-?\d+)", table).group(1))
+        self.assertTrue(priors.MIN_STEPS <= default <= priors.MAX_STEPS)
+        steps = [int(n) for n in re.findall(r"put\((-?\d+),", table)]
+        self.assertTrue(steps and all(priors.MIN_STEPS <= n <= priors.MAX_STEPS for n in steps))
+
+
 if __name__ == "__main__":
     unittest.main()

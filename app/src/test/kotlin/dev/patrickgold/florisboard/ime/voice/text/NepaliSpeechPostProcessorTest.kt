@@ -83,8 +83,11 @@ class NepaliSpeechPostProcessorTest {
         // The vowel sign of a case marker lost.
         assertEquals("नेपालको राजधानी काठमाडौँ हो", fix("नेपालक राजधानी काठमाडौँ हो"))
         assertEquals("सरकारले नयाँ नियम बनायो", fix("सरकारल नयाँ नियम बनायो"))
-        // A neighbour that makes a lexicon compound outranks the case marker reading (`आयामको`).
-        assertEquals("यो बहुआयामिक समस्या हो", fix("यो बहु आयामक समस्या हो"))
+        // A neighbour that makes a lexicon compound outranks the case marker reading (`नागरको`).
+        assertEquals("यो आमनागरिक समस्या हो", fix("यो आम नागरक समस्या हो"))
+        // `बहुआयामिक` is a correct word that the default word list does not hold (it is admitted
+        // in the share-alike pack only), so without the compound the case marker reading stands.
+        assertEquals("यो बहु आयामको समस्या हो", fix("यो बहु आयामक समस्या हो"))
         // A genitive is not restored at the end of a clause or before the verb.
         assertEquals("ऊ आयामक गयो", fix("ऊ आयामक गयो"))
     }

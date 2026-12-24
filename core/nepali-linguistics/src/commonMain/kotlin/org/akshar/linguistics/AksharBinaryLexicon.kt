@@ -203,6 +203,12 @@ class AksharBinaryLexicon private constructor(
         return selected
     }
 
+    /** The flags byte of [word], or -1 when the word table does not have it. Allocates no entry. */
+    internal fun flagsOf(word: String): Int {
+        val id = wordId(word)
+        return if (id < 0) -1 else unpackMetaFlags(readWordMetaPacked(id))
+    }
+
     /** Returns the decoded [NepaliCoreLexicon.Entry] for [word], or `null` if absent. */
     fun entry(word: String): NepaliCoreLexicon.Entry? {
         if (word.isEmpty() || wordCount == 0) return null
