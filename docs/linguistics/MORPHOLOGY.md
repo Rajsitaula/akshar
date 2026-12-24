@@ -10,14 +10,17 @@ grammar reference in `docs/skills/nepali-byakaran/`.
 
 | Call | Use | Notes |
 | --- | --- | --- |
-| `isRecognised(word, lexicon, overlay, upTo)` | Hot loops: is this a headword, a personal word or a regular form? | Section 4 has the cost. Default accepts `VARIANT` spellings. |
+| `recognise(text, lexicon, overlay, weakRoots, analyseListed)` | The one entry point of every feature: listed or not, personal or not, the reading as a form, tier, weight, and what each feature may do with the word | Returns a `WordRecognition`. Answers are kept in one bounded table per lexicon. Section 9 |
+| `isRecognised(word, lexicon, overlay, upTo)` | Hot loops: is this a headword, a personal word or a regular form? | The boolean of `recognise`. Section 4 has the cost. Default accepts `VARIANT` spellings. |
 | `analyze(word, lexicon, overlay, upTo, weakRoots)` | Root, root class, suffix chain, confidence, spelling level, verb features | `null` for a word that is not a form of another word, headwords included |
 | `generate(root, lexicon, maxRarity)` | Forms of a listed root, everyday forms first | Standard spellings only; every form reads back through `analyze` |
 | `classOf(root, lexicon)` | The class the generator uses; `MARKER` for `हरू`, `को`, `मा` and other bound markers | `null` for a word that is not listed |
 | `NepaliFormGenerator.forms(lemma, class, options, sink)` | Forms of a lemma that is listed nowhere, from its word class alone | Section 5. Returns a `Refusal` instead of guessing |
 
-All calls are pure, keep no state and are safe from any thread. Words must be normalised first
-(`DevanagariUnicodeComposer.normalizeDevanagari` or `NepaliWordForms.lookupKey`).
+All calls are pure and safe from any thread. `recognise` and `isRecognised` remember answers in the
+bounded table of the lexicon they are asked about (section 9); the other calls keep no state. Words
+must be in Devanagari normal form first (`DevanagariUnicodeComposer.normalizeDevanagari`).
+`recognise` removes shaping joiners itself (`NepaliWordForms.lookupKey`), `analyze` does not.
 
 `Spelling` orders how far a form is from the standard, and `upTo` is the worst level accepted:
 
@@ -39,13 +42,14 @@ safe side. It must not be used to prefer a word over another one.
 
 | Feature | Call |
 | --- | --- |
-| Voice decoder | `isRecognised(word, lexicon, overlay)`, memoised per word. `isValidInflectedDevanagari`, which it calls today, still works but is the lenient check |
-| Autocorrect ("leave this word alone") | `NepaliMorphologyEngine.isValidInflectedDevanagari` (`upTo = JOINED`, `weakRoots = true`) |
+| Voice decoder | `recognise(word, lexicon, overlay, weakRoots = true)`, then `eligibility(VOICE_DECODING)` for the share of the bonus (`ShrotaCoreLexicon.bonusShare`) |
+| Autocorrect ("leave this word alone") | `recognise(word, lexicon, overlay, weakRoots = true).isKnown(JOINED, weakRoots = true)` (`NepaliAutocorrectEngine.isValidWord`) |
 | Autocorrect ("is this a good correction?") | `isRecognised(word, lexicon, overlay)`; do not offer a word whose analysis has `isDerived` |
+| Next word, transliteration, glide | `recognise(word, lexicon, overlay)`, then `eligibility(feature)` and `weight` |
+| Lookup | `NepaliCoreLexicon.lookup`, which reports `isForm` and `root` from `recognise(analyseListed = true)` |
 | Text repair (`NepaliOrthography`, `NepaliPadayog`) | `NepaliWordForms.describe`, which accepts all levels and weak roots because these stages repair them; `lemma` is `null` for derived words |
 | Sentence boundary, agreement | `NepaliVerbForms.analyze` (finiteness, person, negation) |
 | Prediction | `generate(root, lexicon, maxRarity = 0)` and rank by the language model; do not show rarity 1 or 2 without a frequency |
-| Transliteration, glide | Rank candidates higher when `analyze` gives a chain; weight by `confidence` |
 
 The older entry points keep their signatures and now ask this engine: `NepaliVerbForms`,
 `NepaliWordForms` and `NepaliMorphologyEngine.isValidInflectedDevanagari`. The Romanized functions
@@ -269,6 +273,92 @@ compiled without them, so their heap is for the words only and is not comparable
   index leads from Latin letters to it. Typing suggestions with roots only are `NOT_MEASURED`. Do not remove
   entries before that is measured.
 
+### 7.1 The committed dictionary, with the typing benchmarks
+
+The table above is for the 50,000-entry list. The committed dictionary holds 165,474 entries, and
+124,463 of them are regular forms of another entry. `MorphologyStorageCli split --base default`
+writes one row per form (`plan.tsv`: stored weight and flags, root, rule, derived weight); no
+vocabulary is added. Four ways of storing the same dictionary were compiled and run through the
+typing benchmarks (`seed` and `v2_realworld`; `v3_heldout` was not run). Machine: Raspberry Pi 5,
+desktop JVM 17. Android is NOT_MEASURED.
+
+| Stored | Entries | `.akd` bytes | gzip bytes | Lexicon heap MB |
+| --- | ---: | ---: | ---: | ---: |
+| Every form (as committed) | 165,474 | 4,659,333 | 2,048,404 | 5.81 |
+| Roots only | 41,011 | 1,237,795 | 628,229 | 2.73 |
+| Roots and the 3,965 forms the rules need to see | 44,976 | 1,339,275 | 675,942 | 2.73 |
+| Roots and every form that needs its own record | 63,724 | 1,832,535 | 915,864 | 2.74 |
+
+| Stored | Romanized words top-1 / top-3 | Romanized sentences top-1 | Spelling top-1 (false corrections) | Next word top-1 / top-3 |
+| --- | --- | --- | --- | --- |
+| Every form | seed 99.17 / 100.00, v2 99.63 / 99.63 | seed 96.67, v2 98.46 | seed 95.00 (0 of 20), v2 100.00 (0) | seed 0.0957 / 0.1489, v2 0.0842 / 0.1211 |
+| Roots only | seed 96.67 / 98.33, v2 97.78 / 99.63 | seed 93.33, v2 96.92 | unchanged | unchanged |
+| Roots and evidence forms | seed 96.67 / 98.33, v2 97.78 / 99.26 | seed 93.33, v2 96.92 | unchanged | unchanged |
+| Roots and forms that need a record | equal to every form | equal | equal | equal |
+
+| Stored | The 124,463 forms recognised | Wikipedia tokens % | News tokens % | Non-words accepted, of 20,000 | µs per token | µs per typed prefix | Peak resident memory of the measuring process MB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Every form | 124,309 | 85.66 | 86.28 | 482 | 2.74 | 3.95 | 186.7 |
+| Roots only | 118,415 | 85.00 | 85.57 | 442 | 3.13 | 3.39 | 188.0 |
+| Roots and evidence forms | 124,459 | 85.60 | 86.24 | 463 | 3.63 | 3.27 | 184.9 |
+| Roots and forms that need a record | 124,309 | 85.65 | 86.28 | 481 | 3.56 | 3.74 | 156.9 |
+
+The 154 forms that are never recognised are stored fragments (tier 8), which are not words. Peak
+resident memory is that of the whole JVM process that loads the dictionary and runs the probes; it
+is dominated by the JVM and does not separate the rows. Cold start of the benchmark process was
+between 1.2 and 2.9 seconds for every row across runs on the shared machine and does not separate
+them either.
+
+A form **needs its own record** when the engine cannot give back what the record says:
+
+1. the rules need to see it (3,965 forms: evidence for an ambiguous or rare root), or
+2. its stored tier is not INFLECTED (3,119 more: the list has it as a word in its own right, for
+   example `बल`, `बार`, `हाल`, `सुन`, which are also bare verb stems, and stored fragments and
+   unverified forms, whose record must keep overriding the rules), or
+3. its stored weight differs from the derived weight of section 9 by more than one step, 20 weight
+   units (15,621 forms; 9,697 of them are heavier than derived, forms that are attested much more
+   often than their root suggests).
+
+That is 22,705 forms, and 8 more that the check of the result asked for (forms the rules stop
+recognising once the others are gone); 101,750 may leave (61.5 % of the entries, 60.7 % of the file). With them
+gone no benchmark record changes its first candidate or its verdict: of 215 seed and 490 v2 records
+41 and 84 differ, all of them in the second or third candidate only. The lists are
+written by `explain.py` in the measurement folder (`storage/s4/diff.full-needed20.txt`). With a
+tolerance of 100 units instead of 20 (109,371 forms gone) one record loses its first place
+(`rw2-014`: `ghumne` gives `गुम्ने` before `घुम्ने`), so 20 is the tolerance to keep.
+
+Roots only, and roots with only the evidence forms, lose Romanized answers: seed `rw-071` `har`,
+`rw-074` `bar`, `rw-077` `bal`, `rs-004` (`चलिरहेको`), v2 `rw2-210` `sun`, `rw2-213` `hal`,
+`rw2-216` `mar`, `rw2-219` `bhar`, `rw2-220` `chal`, `rs2-017` (`चलेन`). Each is a word of class 2
+or 3 above.
+
+**What the benchmarks do not show.** Each removed form was also typed in its own romanization
+(`MorphologyStorageCli roman`, a sample of 20,000 of the 101,750), once with long vowels doubled
+as the Romanized index writes them and once with single vowels:
+
+| Typed | Stored | First candidate | Second or third | Fourth or fifth | Not offered |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Long vowels doubled (`gharaharuulaaii`) | Every form | 19,787 | 213 | 0 | 0 |
+| Long vowels doubled | Roots and forms that need a record | 16,090 | 1,606 | 164 | 2,140 |
+| Single vowels (`gharaharulai`) | Every form | 19,297 | 693 | 9 | 1 |
+| Single vowels | Roots and forms that need a record | 15,701 | 1,852 | 169 | 2,278 |
+
+Before the Romanized decomposition learned to read doubled long vowels in an ending, the second
+row was 13,453 / 1,928 / 244 / 4,375. So the engine does not yet lead from Latin letters to every
+form that is not stored: a stored
+form is found through the Romanized index whatever its spelling, a form that is not stored only
+when the letters themselves give its spelling or when its ending is one of the endings the
+Romanized decomposition lists. The forms that are lost are mostly rare (19,514 of the 20,000 forms
+in the sample are at the lowest weight), which is why the benchmarks, made of everyday words, do
+not move.
+
+**Recommendation.** The 101,750 forms are redundant for recognition, autocorrection, next-word
+prediction and for every benchmark record, and the per-record lists prove it. They are not yet
+redundant for Romanized typing of rare forms. Do not remove them until the Romanized
+decomposition reads every ending the morphology knows (it has its own, older table of endings), or
+until the owner accepts the loss shown in the probe. Nothing was removed from the committed
+dictionary.
+
 ## 8. Questions for a linguist
 
 The generated vocabulary data has a review file with counts and examples. The questions are the `UnsureRule`
@@ -279,3 +369,146 @@ texts and these:
 - Are postpositions such as `विरुद्ध`, `अन्तर्गत`, `सम्बन्धी` joined after a plural (`मठहरूविरुद्ध`)?
 - May a passive or an intransitive verb take the honorific `-नुहुन्छ` (`उनिनुहुन्छ`)? It is formed regularly and rarely said.
 - Is `उनीले` an accepted variant of `उनले`? The engine accepts it and does not make it.
+- A one-letter slip that gives an emphatic or a feminine genitive of a real noun (`ै`, `कै`, `की`,
+  `मै`) is read as a word (section 9). Which of these forms are common enough to be left alone, and
+  which should be offered a correction?
+- 330 words that the sources write with a joiner (`अद्‌भूत`, `अश्‍लील`) are now stored and offered
+  without it, because a key with a joiner cannot be found. Should the keyboard write the joiner
+  back for some of them?
+
+## 9. One recognition for every feature
+
+`NepaliMorphology.recognise(text, lexicon, overlay, weakRoots, analyseListed)` is the one place
+that answers "does the keyboard know this word, and what may be done with it". Typing,
+transliteration, glide, autocorrection, prediction, lookup, the text repair stages and the voice
+bonus all ask it, so none of them keeps its own idea of a known word
+(`docs/linguistics/LEXICON_TIERS.md`, "How the features ask"). It returns a `WordRecognition`:
+
+| Field | Meaning |
+| --- | --- |
+| `isListed`, `isPersonal` | the dictionary or the user's own words hold the word |
+| `analysis`, `isForm`, `root` | the reading as a form of another word; for a listed word only when asked (`analyseListed`) |
+| `weakAnalysis` | a reading that needs a rare short root; only for "leave this word alone" |
+| `tier`, `flags`, `eligibility(feature)` | a stored record gives its own; a form that is not stored takes them from its root |
+| `weight` | the stored weight, or a derived one |
+| `isKnown(upTo, weakRoots)` | the boolean |
+
+The text is looked up under its lookup key: shaping joiners are removed, the eyelash joiner stays.
+The user's own words are asked with the text as given, because they are saved with their joiners.
+
+### Derived weights
+
+A form that is not stored has no weight of its own. Stored weights are linear in the logarithm of
+the corpus frequency (224 units are a factor of ten in the committed dictionary), so a rule that
+makes a form a fixed number of times rarer than its root lowers the weight by a fixed number of
+units:
+
+    weight(form) = weight(root) - steps(rule) * 20,   kept within 4 (no evidence) and 700
+
+`steps` is read from the generated table `RulePriorTable`: by the whole rule (category and endings,
+91 rules that at least 40 stored forms show), else by its category (94 categories), else the
+default of 23. A negative number is a form that is more frequent than the dictionary form of its
+root. A stored record always wins. The table is fitted by
+`tools/dict-pipeline/fit_rule_priors.py` on the 124,448 stored forms of the dictionary as it was
+before the joiner repair, by least absolute error per rule.
+
+How well the derived weight agrees with the stored one, on the half of the roots that the fit did
+not see (62,878 forms, 8,352 of them above the lowest weight):
+
+| Measure | Fitted per rule | One prior for every rule |
+| --- | ---: | ---: |
+| Rank correlation (Spearman), all forms | 0.527 | 0.347 |
+| Rank correlation, forms above the lowest weight | 0.188 | 0.151 |
+| Pairs of forms above the lowest weight ranked the same way (354,020 pairs) | 56.7 % | 54.5 % |
+| Forms within one step of the stored weight | 86.0 % | 86.0 % |
+| Forms at the lowest weight that are derived at the lowest weight | 95.9 % | 96.4 % |
+| Mean absolute difference, all forms / forms above the lowest weight | 22.4 / 146.6 | 23.9 / 162.1 |
+
+Read this as follows. The model is right about which forms have no evidence (107,713 of the 124,448
+stored forms sit at the lowest weight, and the model puts 96 % of them there). It is weak at ranking the
+attested forms among themselves: whether a form of a noun is attested depends on the weight of the
+root (`को` on a root of weight 400 or more is attested in 97 % of the cases, on a root below 100
+in 1 %), but once it is attested its weight hardly follows the root. This is why the forms whose
+stored weight differs from the derived one are the largest class that needs its own record
+(section 7.1), and why a derived weight is only used when there is no record.
+
+### The shared cache
+
+Answers are kept in one direct-mapped table per lexicon (`RecognitionCache`): a fixed number of
+slots, a newer answer overwrites an older one in the same slot, no locks, no growth. The user's
+own words are never kept in it. Measured with `MorphologyStorageCli cache` on 60,000 running words
+drawn by their frequency from the news text (17,481 different words) and on 49,036 typed prefixes
+of 10,000 of them, the committed dictionary, Raspberry Pi 5, desktop JVM 17:
+
+| Slots | Found again, running text | Found again, typed prefixes | µs per call, running text | µs per call, prefixes | Heap held after the stream, kB |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| none | 0.1 % | 0.0 % | 5.40 (3.32 in the run before) | 3.12 | 0 |
+| 256 | 13.5 % | 10.0 % | 2.79 | 3.03 | 14 |
+| 1,024 | 28.1 % | 23.0 % | 2.64 | 3.43 | 59 |
+| 4,096 | 47.3 % | 40.7 % | 2.16 | 2.80 | 237 |
+| 16,384 | 61.9 % | 55.4 % | 1.82 | 2.05 | 682 |
+| 65,536 | 68.3 % | 61.2 % | 1.68 | 1.81 | 1,003 |
+
+The default is 4,096 slots: it answers almost half of the questions again for a quarter of a
+megabyte. Four times the slots give 15 points more and cost three times the memory; the time saved
+per call is a third of a microsecond. Timings on the shared machine vary by some tenths of a
+microsecond between runs.
+
+### Words recognised with little behind them
+
+A one-letter slip on a common word sometimes lands on a regular form of some rare word, and the
+keyboard then leaves it alone. 20,000 such non-words (one edit away from a word of the Wikipedia
+text, in neither the dictionary nor the text) were asked, together with the 161,461 word types of
+the held-out half of that text that the dictionary does not list. "Before" is the engine and the
+dictionary at the start of this work, "now" the committed ones.
+
+| | Before this work | Now |
+| --- | ---: | ---: |
+| Non-words read as a word | 2.24 % | 2.23 % |
+| Held-out word types recognised | 16.11 % | 16.39 % |
+| Held-out tokens recognised | 22.86 % | 23.14 % |
+
+A threshold on the derived weight was measured as the way to separate the two: a form at or below
+it would count as an unverified word (left alone when typed, not preferred, not predicted;
+`LexiconEligibilityConfig.weakFormMaxWeight`).
+
+| Threshold | Non-words still trusted | Held-out types still trusted | Held-out tokens still trusted |
+| ---: | ---: | ---: | ---: |
+| off | 2.23 % | 16.21 % | 23.01 % |
+| 4 | 0.75 % | 3.42 % | 7.62 % |
+| 44 | 0.60 % | 2.59 % | 6.48 % |
+| 104 | 0.39 % | 1.63 % | 4.49 % |
+| 224 | 0.19 % | 0.59 % | 1.74 % |
+| 404 | 0.04 % | 0.10 % | 0.41 % |
+
+(The first row counts forms only; 294 more held-out types are entries once their joiner is
+removed, which gives the 16.39 % above.) Every threshold removes real words faster than non-words: the first step alone gives up 79 % of
+the held-out types to remove 66 % of the non-words. The derived weight does not separate them,
+because a real form that the dictionary lacks is mostly a form of a rare root, exactly like the
+non-word that lands on one. The typing and autocorrection benchmarks gave the same score on every
+task with the threshold off, at 4, at 44 and at 104. The operating point is therefore **off**
+(`weakFormMaxWeight = 0`); the rule stays in the code, tested, for a dictionary whose weights
+separate better. What is left alone when typed (any reading, also through a rare short root) is
+2.35 % of the non-words and 17.62 % of the held-out types.
+
+Most of the accepted non-words are correct Nepali: an emphatic `ै`, a feminine genitive `की`, `कै`
+or `मै` on a real noun. Whether those should count as errors is a question for a linguist
+(section 8).
+
+### Keys that cannot be found
+
+The engine normalizes what is typed before it searches, so a stored key that normalization would
+change can never be found. What was checked, and what was found:
+
+| Keys | Found | Now |
+| --- | --- | --- |
+| Dictionary entries | 384 with a shaping joiner (118 ZWNJ, 136 ZWJ, 130 both) | stored under the lookup form; the build stops on such a key (`docs/linguistics/VOCABULARY_PIPELINE.md`, section 5) |
+| Alias table, preferred forms | 133 with a shaping joiner | repaired by the same rule; checked by the build |
+| Alias table, inputs | 153 with a joiner | correct: an input is matched against the text as typed, before joiners are removed |
+| Pair table | none; every word of every pair is an entry | checked by the build |
+| Romanized keys | built by the engine from the entries when the file is compiled, so they follow the entry keys | nothing to repair |
+| Personal dictionary | keyed by `PersonalizationNormalizer.lookupKey`, which keeps joiners inside a word; the dictionary key drops them | `recognise` asks the user's words with the text as given and the dictionary with the lookup key; a personal word that differs from a dictionary word only by a joiner stays a separate personal word |
+| Autocorrection | normalized the typed word without removing joiners, so a word typed with a joiner was "unknown" | goes through `recognise` |
+| Pack word lists (`sources/packs`) | not scanned key by key; the build normalizes every admitted word with the same function as the entries | covered by the build check on the result |
+| Python copy of the lookup key in `coverage_report.py` | keeps a final ZWJ after `र्`, the engine and the build do not treat the end of the word specially | reported, not changed (a measuring tool of another owner) |
+

@@ -151,10 +151,11 @@ class LexiconAliasTable private constructor(
  * word, and what kind of word it is.
  *
  * @property word the looked-up text in canonical form.
- * @property isWord the text is a real word: a lexicon entry of a tier that is a word, or a word
- *   the user has taught the keyboard. False for fragments, confirmed misspellings and alias inputs
- *   that are not entries.
- * @property tier the tier of the lexicon entry, or `null` when the lexicon does not list the text.
+ * @property isWord the text is a real word: a lexicon entry of a tier that is a word, a regular
+ *   form of one, or a word the user has taught the keyboard. False for fragments, confirmed
+ *   misspellings and alias inputs that are not entries.
+ * @property tier the tier of the lexicon entry; for a form that is not listed the tier its root
+ *   gives it; `null` when the text is neither.
  * @property frequency the entry weight (1..1000), 0 when the lexicon does not list the text.
  * @property isSecondaryVariant an accepted spelling that is not the leading one.
  * @property isPossiblyOffensive the entry is flagged as possibly offensive.
@@ -162,6 +163,9 @@ class LexiconAliasTable private constructor(
  * @property isPersonal the user has taught the keyboard this word.
  * @property preferredForm the form to write instead, when the alias table lists the text.
  * @property aliasKind why [preferredForm] is preferred.
+ * @property isForm the lexicon does not list the text, and the rules read it as a regular form of
+ *   a listed root. [tier] and [frequency] are then derived from the root.
+ * @property root the root the rules lead to, for a form (listed or not); `null` for a root itself.
  */
 data class LexiconLookupResult(
     val word: String,
@@ -174,4 +178,6 @@ data class LexiconLookupResult(
     val isPersonal: Boolean,
     val preferredForm: String?,
     val aliasKind: LexiconAliasKind?,
+    val isForm: Boolean = false,
+    val root: String? = null,
 )

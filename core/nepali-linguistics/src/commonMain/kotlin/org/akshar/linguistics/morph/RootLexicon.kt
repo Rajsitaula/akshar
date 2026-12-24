@@ -22,9 +22,19 @@ import org.akshar.linguistics.NepaliCoreLexicon
  * The lexicon as the analysers see it. With [weakRoots] they also believe rare, very short roots of
  * the unranked list (`घास`, `बाउ`, but also `डिटी`), which a damaged common word often lands on:
  * right for "leave this word alone", wrong for "this word deserves a bonus".
+ *
+ * Only an entry that is a word can be a root or count as evidence for one: a fragment or a
+ * confirmed misspelling ([NepaliCoreLexicon.isRecognized] is false for it) is not seen here, so
+ * no form is built on it.
  */
 internal open class RootLexicon(private val lexicon: NepaliCoreLexicon, val weakRoots: Boolean) {
-    open operator fun contains(word: String): Boolean = word in lexicon
+    open operator fun contains(word: String): Boolean {
+        val flags = lexicon.flagsOf(word)
+        return flags >= 0 && lexicon.eligibility.isWord(flags)
+    }
 
-    open fun entry(word: String): NepaliCoreLexicon.Entry? = lexicon.entry(word)
+    open fun entry(word: String): NepaliCoreLexicon.Entry? {
+        val found = lexicon.entry(word) ?: return null
+        return if (lexicon.eligibility.isWord(found.flags)) found else null
+    }
 }

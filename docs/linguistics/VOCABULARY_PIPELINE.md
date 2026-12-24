@@ -253,14 +253,29 @@ entry and keeps the old spelling as an alias; an uncertain one changes nothing a
 | rule | what it does |
 | --- | --- |
 | eyelash | in a verb form, र + halanta + य is written with the eyelash (र + halanta + ZWJ + य): गर्‍यो, पुर्‍याउनु. कार्य and सूर्य are not verb forms and are not touched |
-| joiner | two entries that differ only in ZWJ or ZWNJ are one word; the spelling is chosen by rule or by clear corpus evidence, otherwise both stay. Joiners are never stripped from the vocabulary as a whole |
+| joiner | two entries that differ only in ZWJ or ZWNJ are one word. Every entry is stored under its lookup form: the keyboard removes shaping joiners before it searches (`NepaliWordForms.lookupKey`), so an entry with one could never be found. The eyelash ZWJ (after र + halanta) is part of the spelling and stays |
 | conjunct order | consonant + halanta + य + halanta + र is repaired to consonant + halanta + र + halanta + य |
 | -हरु | the plural marker is -हरू; the short form is an alias |
 
 The alias table `akshar_ne_aliases_v1.tsv` sits beside the lexicon: header `# akshar-aliases-v1`,
 rows `input<TAB>preferred<TAB>kind`, kind one of `misspelling`, `joiner`, `conjunct-order`,
-`eyelash`, `variant`. `preferred` is a lexicon entry; an `input` is not offered as output. No
-engine code reads the table yet.
+`eyelash`, `variant`. `preferred` is a lexicon entry; an `input` is not offered as output.
+
+### Reachable keys
+
+A stored key is reachable when it equals what the engine searches for after it has normalized that
+same key: Devanagari normal form, then the lookup form (`orthography_repairs.runtime_key`, the
+same rule as `NepaliWordForms.lookupKey` in the engine; `ReachableKeyTest` holds the two together).
+The build stops when a lexicon entry, a word of the pair table or a preferred form of the alias
+table is not reachable, and `--verify-only` reports the same for the committed files. An alias
+input is matched against the text as typed, before joiners are removed, so it only has to be in
+Devanagari normal form.
+
+Before this check the committed lexicon held 384 entries with a shaping joiner (118 with ZWNJ, 136
+with ZWJ, 130 with both) and 133 alias rows whose preferred form had one. None of them could be
+found by a Devanagari lookup. In the rebuilt lexicon 55 of the 384 fell together with a twin that
+was already listed and 330 are listed under the form without the joiner (165,498 entries before,
+165,474 after; 68 other entries changed weight or tier by the knock-on of the merged counts).
 
 ## 6. Pair table
 
@@ -306,6 +321,10 @@ python3 tools/dict-pipeline/build_dictionaries.py --verify-only
 python3 -B -m unittest tools/dict-pipeline/test_pipeline.py
 python3 -B tools/dict-pipeline/pack_manifests.py --check
 
+# the per-rule steps of derived weights (docs/linguistics/MORPHOLOGY.md, section 9)
+python3 tools/dict-pipeline/fit_rule_priors.py <plan.tsv of MorphologyStorageCli split> \
+    --kotlin core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/morph/RulePriorTable.kt --report <report.json>
+
 # measurement builds, outside the repository
 python3 tools/dict-pipeline/build_dictionaries.py --configuration base+open-sa \
     --nepali-only --output-dir <work>/build/open-sa/dict --report-dir <work>/build/open-sa/report
@@ -338,6 +357,9 @@ them at one flat weight):
 | next word top 1, `v2_realworld` | 0.105 | 0.089 |
 | `.akd` size | 6,212,847 bytes | 4,661,408 bytes |
 | `.tsv` size | 1,331,586 bytes | 4,982,837 bytes |
+
+The table was measured before the joiner repair of section 5. The committed lexicon now holds
+165,474 entries; the coverage rows were not measured again.
 
 Known limits:
 

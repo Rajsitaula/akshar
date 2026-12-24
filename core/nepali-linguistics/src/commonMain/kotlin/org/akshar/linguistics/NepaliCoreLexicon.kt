@@ -16,6 +16,8 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.morph.RecognitionCache
 import kotlin.math.exp
 import kotlin.math.ln
 
@@ -149,6 +151,12 @@ class NepaliCoreLexicon private constructor(
     /** Romanized phonetic indexes over core in-memory entries only, built lazily on first use. */
     private val romanIndexLazy: Lazy<RomanIndex> = sharedRomanIndex ?: lazy { buildRomanIndex() }
 
+    /**
+     * The remembered answers of [org.akshar.linguistics.morph.NepaliMorphology.recognise] for this
+     * lexicon: one bounded table, shared by every feature that reads the lexicon.
+     */
+    internal var recognitionCache: RecognitionCache = RecognitionCache()
+
     private val romanIndex: RomanIndex get() = romanIndexLazy.value
 
     /** Pool order of this lexicon: rank class, then weight, then the word. */
@@ -262,6 +270,15 @@ class NepaliCoreLexicon private constructor(
 
     fun frequencyOf(word: String): Int = entry(word)?.frequency ?: 0
 
+    /** The flags of [word] as [entry] would report them, or -1 when the lexicon does not list it. */
+    internal fun flagsOf(word: String): Int {
+        val core = byWord[word]
+        val bin = binaryIndex?.flagsOf(word) ?: -1
+        if (core == null) return bin
+        if (bin < 0) return core.flags
+        return LexiconTier.mergeFlags(bin, core.flags, extended = core.isExtendedVocabulary)
+    }
+
     /**
      * What [feature] may do with [entry]. This is the only place the engines ask: it applies the
      * lexicon's [eligibility] configuration, and it lets a word the user has taught the keyboard
@@ -293,8 +310,8 @@ class NepaliCoreLexicon private constructor(
      */
     fun isRecognized(word: String, overlay: UserLexiconOverlay? = null): Boolean {
         if (overlay != null && overlay.isPersonalWord(word)) return true
-        val own = entry(word) ?: return false
-        return eligibility.of(LexiconFeature.DICTIONARY_LOOKUP, own.flags, allowOffensive = true).recognized
+        val flags = flagsOf(word)
+        return flags >= 0 && eligibility.isWord(flags)
     }
 
     /**
@@ -320,19 +337,22 @@ class NepaliCoreLexicon private constructor(
         val own = if (word.isEmpty()) null else entry(word)
         val personal = word.isNotEmpty() && overlay?.isPersonalWord(word) == true
         val alias = if (word.isEmpty()) null else aliases.aliasOf(text.trim()) ?: aliases.aliasOf(word)
-        val recognized = own != null &&
-            eligibility.of(LexiconFeature.DICTIONARY_LOOKUP, own.flags, allowOffensive = true).recognized
+        // The same answer every feature gets: a stored word, or a regular form of a stored root.
+        val known = if (word.isEmpty()) null else NepaliMorphology.recognise(word, this, overlay, analyseListed = true)
+        val reading = known?.analysis?.takeIf { it.spelling <= org.akshar.linguistics.morph.Spelling.VARIANT }
         return LexiconLookupResult(
             word = word,
-            isWord = recognized || personal,
-            tier = own?.let { eligibility.tierOf(it.flags) },
-            frequency = own?.frequency ?: 0,
+            isWord = known?.isKnown() == true,
+            tier = own?.let { eligibility.tierOf(it.flags) } ?: known?.tier,
+            frequency = own?.frequency ?: known?.weight ?: 0,
             isSecondaryVariant = own?.isSecondaryVariant == true,
             isPossiblyOffensive = own?.isPossiblyOffensive == true,
             isCompound = own?.isCompound == true,
             isPersonal = personal,
             preferredForm = alias?.preferred,
             aliasKind = alias?.kind,
+            isForm = known?.isForm == true,
+            root = reading?.root?.takeIf { it != word },
         )
     }
 
