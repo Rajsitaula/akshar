@@ -1,0 +1,21 @@
+# Akshar Nepali Linguistic Engine
+
+Working notes and reports for the shared Nepali linguistic resources: the lexicon, morphology,
+the statistical language model, phonetic similarity, and how typing and voice features use them.
+
+| Document | Contents |
+| --- | --- |
+| `VOCABULARY_AUDIT.md` | What the shipped Nepali resources contain and what is wrong with them. |
+| `VOCABULARY_COVERAGE.md` | Unknown-word rates on corpora and benchmarks, missing words by category. |
+| `RESOURCE_SURVEY.md` | External Nepali resources, their licences and whether Akshar may use them. |
+| `VOCABULARY_PIPELINE.md` | The reproducible import, validation, cleaning and classification pipeline. |
+| `MORPHOLOGY.md` | Analysis and generation of inflected Nepali word forms. |
+| `LANGUAGE_MODEL.md` | The n-gram language model: training, file format, sizes, measurements. |
+| `PHONETIC_SIMILARITY.md` | Sound confusions and the similarity measure built on them. |
+
+Rules that hold for all of it:
+
+- Everything runs offline on the device. No network, no downloaded model.
+- Benchmark references are never a source of vocabulary or training text.
+- Every imported resource keeps its source, licence and checksum, and can be removed on its own.
+- A number that was not measured is written `NOT_MEASURED`.
