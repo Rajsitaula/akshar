@@ -1039,6 +1039,9 @@ class ReconstructionTest(unittest.TestCase):
         self.assertEqual(result["longest_run_words"], len(self.SECRET))
         self.assertEqual(result["spans_recovered"], len(self.SECRET) - 8 + 1)
         self.assertEqual(result["spans_recovered_from_one_document"], len(self.SECRET) - 8 + 1)
+        # the first word is supplied: a common word is the likelier start of a sentence
+        self.assertEqual(result["longest_run_of_chosen_words"], len(self.SECRET) - 1)
+        self.assertEqual(result["spans_of_chosen_words_only_from_one_document"], len(self.SECRET) - 1 - 8 + 1)
         self.assertFalse(result["passed"])
 
     def test_a_sentence_in_several_documents_is_not_a_single_document_span(self) -> None:
@@ -1056,6 +1059,56 @@ class ReconstructionTest(unittest.TestCase):
         self.assertLess(result["longest_run_words"], 8)
         self.assertEqual(result["spans_recovered"], 0)
         self.assertTrue(result["passed"])
+
+    def test_targeted_removal_reaches_a_passing_model_in_a_few_rounds(self) -> None:
+        vocabulary = counts.Vocabulary(self.words, list(self.words))
+        removals = self.dir / "removals.txt"
+        listed: set = set()
+        plain = self.model("round0")
+        for rounds in range(6):
+            banned = lmbuild.removal_filter(lmbuild.read_removals(removals, vocabulary))
+            model = self.model("round%d" % (rounds + 1), banned=banned)
+            found: List[Tuple[int, ...]] = []
+            result = reconstruct.reconstruction_test(model, [(self.train, self.docs)], removals=found)
+            if result["passed"]:
+                break
+            self.assertTrue(found)
+            self.assertTrue(all(len(ngram) >= 2 and model.table.find_node(list(ngram)) >= 0 for ngram in found))
+            listed.update(" ".join(self.words[i] for i in ngram) for ngram in found)
+            removals.write_text("".join(line + "\n" for line in sorted(listed)), encoding="utf-8")
+        self.assertTrue(result["passed"])
+        self.assertLess(result["longest_run_words"], len(self.SECRET))
+        self.assertLessEqual(len(listed), 8)
+        kept = sum(model.table.count[k] for k in (2, 3))
+        self.assertGreater(kept, 0.95 * sum(plain.table.count[k] for k in (2, 3)))
+
+    def test_removal_list_rejects_every_ngram_that_contains_a_listed_one(self) -> None:
+        vocabulary = counts.Vocabulary(self.words, list(self.words))
+        path = self.dir / "list.txt"
+        path.write_text(
+            "%s %s\n%s %s %s\nnot-a-word %s\n\n%s\n"
+            % (self.words[6], self.words[7], self.words[8], self.words[9], self.words[10], self.words[6], self.words[11]),
+            encoding="utf-8",
+        )
+        removals = lmbuild.read_removals(path, vocabulary)
+        self.assertEqual({words: len(keys) for words, keys in removals.items()}, {2: 1, 3: 1})
+        banned = lmbuild.removal_filter(removals)
+
+        def key(*ids: int) -> bytes:
+            return b"".join(counts.be(i + 1) for i in ids)
+
+        self.assertTrue(banned(key(6, 7)))
+        self.assertTrue(banned(key(5, 6, 7)))
+        self.assertTrue(banned(key(6, 7, 5)))
+        self.assertTrue(banned(key(8, 9, 10)))
+        self.assertTrue(banned(key(5, 8, 9, 10)))
+        self.assertFalse(banned(key(7, 6)))
+        self.assertFalse(banned(key(8, 9)))
+        self.assertFalse(banned(key(6, 5, 7)))
+        self.assertIsNone(lmbuild.removal_filter({}))
+        self.assertIsNone(lmbuild.any_filter(None, None))
+        both = lmbuild.any_filter(banned, lambda k: k == key(12, 13), None)
+        self.assertTrue(both(key(12, 13)) and both(key(6, 7)) and not both(key(13, 12)))
 
     def test_choices_are_the_most_probable_next_words(self) -> None:
         model = self.model("choices")

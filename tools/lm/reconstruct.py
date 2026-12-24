@@ -13,9 +13,10 @@ asking at every position whether the model would have chosen the word that follo
 such run without generating anything.
 
 Reported: the longest run in words (start words included), the number of different spans of
-``span`` words that came out, and how many of those occur in one document only. Only lengths and
-counts are written, never text. The test fails when a span of ``span`` words from a single
-document comes out.
+``span`` words that came out, and how many of those occur in one document only. The same counts
+are given for spans made of chosen words alone, without the start words the attacker supplied.
+Only lengths and counts are written, never text. The test fails when a span of ``span`` words
+from a single document comes out, start words included.
 
     python3 tools/lm/reconstruct.py --data-dir DIR --model lm/packs/base/ne-base-3g.aklm
 """
@@ -27,7 +28,7 @@ import json
 import struct
 import sys
 from pathlib import Path
-from typing import Dict, Iterable, Iterator, List, Sequence, Tuple
+from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -137,22 +138,103 @@ def read_sentences(train_file: Path, docs_file: Path) -> Iterator[Tuple[List[str
             yield line.split(), docs.readline().strip()
 
 
+def sentence_runs(
+    reader: GreedyReader, ids: Sequence[int], floor: int
+) -> List[Tuple[int, int, int]]:
+    """Runs of one training sentence that come out of the model: (position, words in the run,
+    start words supplied). Runs shorter than ``floor`` words may be left out."""
+    model = reader.model
+    table = reader.table
+    context_words = max(model.order - 1, 0)
+    n = len(ids)
+    # hit[p]: from the state of the true history, the model chooses the word at p
+    hit = [False] * n
+    state = model.start_state
+    for p, word in enumerate(ids):
+        if word != UNKNOWN and word in reader.choices(state):
+            hit[p] = True
+        state = reader.next_state(state, word)
+    run = [0] * (n + 1)  # run[p]: words that come out in a row from position p
+    for p in range(n - 1, -1, -1):
+        run[p] = run[p + 1] + 1 if hit[p] else 0
+    found: List[Tuple[int, int, int]] = []
+    if run[0]:
+        found.append((0, run[0], 0))  # from the sentence start, no start word supplied
+    for i in range(n):
+        if ids[i] == UNKNOWN:
+            continue
+        for given in range(1, context_words + 1):
+            if i + given > n:
+                break
+            synced = min(i + context_words, n)
+            if synced - i + run[synced] < floor:
+                continue
+            start = ids[i : i + given]
+            if UNKNOWN in start or (given > 1 and table.find_node(start) < 0):
+                continue
+            state = 0
+            for word in start:
+                state = reader.next_state(state, word)
+            p = i + given
+            while p < synced and ids[p] != UNKNOWN and ids[p] in reader.choices(state):
+                state = reader.next_state(state, ids[p])
+                p += 1
+            found.append((i, p - i + (run[p] if p == synced else 0), given))
+    return found
+
+
+def removal_candidates(
+    reader: GreedyReader,
+    ids: Sequence[int],
+    runs: Sequence[Tuple[int, int, int]],
+    single: Dict[Tuple[int, ...], List[object]],
+    span: int,
+) -> List[Tuple[int, ...]]:
+    """One stored n-gram of two or more words for every single-document span of these runs: the
+    longest stored n-gram that ends at the last chosen word of the span. Without it the model no
+    longer chooses that word there, which cuts every span that contains the position."""
+    table = reader.table
+    order = table.order
+    out: List[Tuple[int, ...]] = []
+    for i, length, given in runs:
+        cut = -1  # last position of this run that is already cut
+        for j in range(i, i + length - span + 1):
+            entry = single.get(tuple(ids[j : j + span]))
+            if entry is None or entry[2] or cut >= max(j, i + given):
+                continue
+            for p in range(j + span - 1, max(j, i + given) - 1, -1):
+                chosen = None
+                for words in range(min(order, p - i + 1), 1, -1):
+                    ngram = list(ids[p - words + 1 : p + 1])
+                    if table.find_node(ngram) >= 0:
+                        chosen = tuple(ngram)
+                        break
+                if chosen is not None:
+                    out.append(chosen)
+                    cut = p
+                    break
+    return out
+
+
 def reconstruction_test(
     model: aklm.AklmModel,
     sources: Sequence[Tuple[Path, Path]],
     top: int = 1,
     span: int = DEFAULT_SPAN,
+    removals: Optional[List[Tuple[int, ...]]] = None,
 ) -> Dict[str, object]:
-    """Runs of training text that come out of ``model``. ``sources``: (train.txt, train.docs)."""
+    """Runs of training text that come out of ``model``. ``sources``: (train.txt, train.docs).
+
+    When ``removals`` is a list, the stored n-grams whose removal cuts the single-document spans
+    are appended to it (``removal_candidates``)."""
     reader = GreedyReader(model, top)
-    table = model.table
-    context_words = max(model.order - 1, 0)
     word_ids: Dict[str, int] = {}
-    longest = 0
+    longest = longest_chosen = 0
     histogram: Dict[int, int] = {}
-    spans: Dict[Tuple[int, ...], Tuple[int, str, bool]] = {}
+    spans: Dict[Tuple[int, ...], List[object]] = {}  # source number, document, in several, chosen only
+    flagged: List[Tuple[int, int]] = []  # source number, line number of sentences with a long run
     spans_full = False
-    sentences = tokens_seen = predicted = 0
+    sentences = tokens_seen = 0
 
     def ids_of(tokens: Iterable[str]) -> List[int]:
         out = []
@@ -163,57 +245,28 @@ def reconstruction_test(
             out.append(word)
         return out
 
-    for train_file, docs_file in sources:
-        for tokens, _ in read_sentences(train_file, docs_file):
+    for number, (train_file, docs_file) in enumerate(sources):
+        for line, (tokens, _) in enumerate(read_sentences(train_file, docs_file)):
             ids = ids_of(tokens)
-            n = len(ids)
             sentences += 1
-            tokens_seen += n
-            # hit[p]: from the state of the true history, the model chooses the word at p
-            hit = [False] * n
-            state = model.start_state
-            for p, word in enumerate(ids):
-                if word != UNKNOWN and word in reader.choices(state):
-                    hit[p] = True
-                    predicted += 1
-                state = reader.next_state(state, word)
-            run = [0] * (n + 1)  # run[p]: words that come out in a row from position p
-            for p in range(n - 1, -1, -1):
-                run[p] = run[p + 1] + 1 if hit[p] else 0
-            found: List[Tuple[int, int]] = []
-            if run[0]:
-                found.append((0, run[0]))  # from the sentence start, no start word given
-            floor = min(longest + 1, span)
-            for i in range(n):
-                if ids[i] == UNKNOWN:
-                    continue
-                for given in range(1, context_words + 1):
-                    if i + given > n:
-                        break
-                    synced = min(i + context_words, n)
-                    if given + (synced - i - given) + run[synced] < floor:
-                        continue
-                    start = ids[i : i + given]
-                    if UNKNOWN in start or (given > 1 and table.find_node(start) < 0):
-                        continue
-                    state = 0
-                    for word in start:
-                        state = reader.next_state(state, word)
-                    p = i + given
-                    while p < synced and ids[p] != UNKNOWN and ids[p] in reader.choices(state):
-                        state = reader.next_state(state, ids[p])
-                        p += 1
-                    length = p - i + (run[p] if p == synced else 0)
-                    found.append((i, length))
-            for i, length in found:
+            tokens_seen += len(ids)
+            long_run = False
+            for i, length, given in sentence_runs(reader, ids, min(longest + 1, span, 4)):
                 if length > longest:
                     longest = length
+                if length - given > longest_chosen:
+                    longest_chosen = length - given
                 if length >= 4:
                     histogram[length] = histogram.get(length, 0) + 1
                 if length >= span and not spans_full:
+                    long_run = True
                     for j in range(i, i + length - span + 1):
-                        spans.setdefault(tuple(ids[j : j + span]), (0, "", False))
+                        entry = spans.setdefault(tuple(ids[j : j + span]), [0, "", False, False])
+                        if j >= i + given:
+                            entry[3] = True
                     spans_full = len(spans) >= MAX_SPANS
+            if long_run:
+                flagged.append((number, line))
 
     # In how many documents does every span that came out occur?
     if spans:
@@ -223,26 +276,36 @@ def reconstruction_test(
                     continue
                 ids = ids_of(tokens)
                 for j in range(len(ids) - span + 1):
-                    key = tuple(ids[j : j + span])
-                    seen = spans.get(key)
+                    seen = spans.get(tuple(ids[j : j + span]))
                     if seen is None:
                         continue
-                    if not seen[1] and not seen[0]:
-                        spans[key] = (number + 1, document, False)
+                    if not seen[0]:
+                        seen[0], seen[1] = number + 1, document
                     elif (seen[0], seen[1]) != (number + 1, document):
-                        spans[key] = (seen[0], seen[1], True)
-    single = sum(1 for _, _, several in spans.values() if not several)
+                        seen[2] = True
+    single = sum(1 for entry in spans.values() if not entry[2])
+    chosen = sum(1 for entry in spans.values() if entry[3])
+    chosen_single = sum(1 for entry in spans.values() if entry[3] and not entry[2])
+    if removals is not None and single:
+        wanted = set(flagged)
+        for number, (train_file, docs_file) in enumerate(sources):
+            for line, (tokens, _) in enumerate(read_sentences(train_file, docs_file)):
+                if (number, line) in wanted:
+                    ids = ids_of(tokens)
+                    removals.extend(removal_candidates(reader, ids, sentence_runs(reader, ids, span), spans, span))
     return {
         "method": "greedy walk of the finished file from every stored start, compared with the training slices",
         "choices_per_step": top,
         "span_words": span,
         "sentences": sentences,
         "tokens": tokens_seen,
-        "share_of_words_chosen_from_the_true_history": round(predicted / tokens_seen, 6) if tokens_seen else 0.0,
         "longest_run_words": longest,
         "starts_by_run_length": {str(length): histogram[length] for length in sorted(histogram)},
         "spans_recovered": len(spans),
         "spans_recovered_from_one_document": single,
+        "longest_run_of_chosen_words": longest_chosen,
+        "spans_of_chosen_words_only": chosen,
+        "spans_of_chosen_words_only_from_one_document": chosen_single,
         "span_list_truncated": spans_full,
         "class_tokens": "<num> and <foreign> count as words; an unknown word ends a run",
         "passed": single == 0,

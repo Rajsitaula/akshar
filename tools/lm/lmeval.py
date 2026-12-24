@@ -341,6 +341,11 @@ def run_model(
             "mean_score_random": sum(spelling["random"]) / len(spelling["random"]),
             "score": "ln P(spelling) per symbol, end of word included",
         }
+    if with_speed:
+        memory = subprocess.run(
+            java_command(class_path, "LmRss") + [resolved], check=True, capture_output=True, text=True
+        ).stdout.strip()
+        results["memory"] = json.loads(memory)
     sizes = [path.read_bytes() for path in paths]
     results["file"] = {
         "bytes": sum(len(d) for d in sizes),

@@ -355,6 +355,30 @@ object LmEval {
     }
 }
 
+/** Resident memory of this JVM before and after loading the models of `a.aklm[,b.aklm]`. */
+object LmRss {
+    private fun residentKb(): Long =
+        File("/proc/self/status").readLines().first { it.startsWith("VmRSS:") }.filter { it.isDigit() }.toLong()
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val before = residentKb()
+        val start = System.nanoTime()
+        val parts = args[0].substringBefore('=').split(',').map { AksharNgramLanguageModel.load(File(it).readBytes()) }
+        val model: NepaliLanguageModel = if (parts.size > 1) AksharMixtureLanguageModel.of(parts) else parts[0]
+        val coldMs = (System.nanoTime() - start) / 1e6
+        val predicted = model.predict(model.startState, 5).size
+        repeat(4) {
+            System.gc()
+            Thread.sleep(60)
+        }
+        println(
+            "{\"rss_kb_before_load\": $before, \"rss_kb_after_load\": ${residentKb()}, " +
+                "\"first_load_ms\": $coldMs, \"vocabulary\": ${model.vocabularySize}, \"predicted\": $predicted}",
+        )
+    }
+}
+
 /** The next-word predictor that ships today, measured on the same inputs as [LmEval]. */
 object ShippedEval {
     private fun hitsLine(rows: Long, strict: LongArray, lenient: LongArray?, noAnswer: Long): String {

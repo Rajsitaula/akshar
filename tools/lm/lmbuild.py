@@ -51,6 +51,7 @@ import counts  # noqa: E402
 import estimate  # noqa: E402
 import extsort  # noqa: E402
 import lmtext  # noqa: E402
+import reconstruct  # noqa: E402
 
 REPO_ROOT = TOOL_DIR.parent.parent
 SOURCES_FILE = TOOL_DIR / "sources.json"
@@ -327,6 +328,47 @@ def name_filter(vocabulary: counts.Vocabulary, names: Iterable[str], mode: str):
     return banned
 
 
+def read_removals(path: Optional[Path], vocabulary: counts.Vocabulary) -> Dict[int, set]:
+    """The n-grams of a removal list (one a line, model words separated by spaces) as estimator
+    keys, by their number of words. Lines with a word outside the vocabulary are skipped."""
+    out: Dict[int, set] = {}
+    if path is None or not path.is_file():
+        return out
+    index = vocabulary.index
+    for line in path.read_text(encoding="utf-8").splitlines():
+        words = line.split()
+        if len(words) < 2 or any(word not in index for word in words):
+            continue
+        out.setdefault(len(words), set()).add(b"".join(counts.be(index[word] + 1) for word in words))
+    return out
+
+
+def removal_filter(removals: Dict[int, set]):
+    """True for an n-gram that contains an n-gram of the removal list. None when the list is empty."""
+    if not removals:
+        return None
+    sizes = [(4 * words, keys) for words, keys in sorted(removals.items())]
+
+    def banned(key: bytes) -> bool:
+        for width, keys in sizes:
+            for offset in range(0, len(key) - width + 1, 4):
+                if key[offset : offset + width] in keys:
+                    return True
+        return False
+
+    return banned
+
+
+def any_filter(*filters):
+    """One test that is true when any of ``filters`` (None entries ignored) is."""
+    active = [f for f in filters if f is not None]
+    if not active:
+        return None
+    if len(active) == 1:
+        return active[0]
+    return lambda key: any(f(key) for f in active)
+
+
 # --------------------------------------------------------------------------------------------
 # Model building
 # --------------------------------------------------------------------------------------------
@@ -361,13 +403,15 @@ def build_base(
     min_documents: Sequence[int] = (),
     min_word_documents: int = 1,
     names: str = "off",
+    removals: Optional[Path] = None,
 ) -> BuiltModel:
     """Maps the counts of ``sources`` to a vocabulary and estimates the unpruned model. The result
     is cached as ``model.pickle`` under the model's work folder.
 
     ``min_counts`` and ``min_documents`` are the smallest number of occurrences and of documents
     of a stored n-gram of each order, ``min_word_documents`` the smallest number of documents of
-    a vocabulary word, ``names`` the person-name filter (``NAME_FILTERS``)."""
+    a vocabulary word, ``names`` the person-name filter (``NAME_FILTERS``), ``removals`` a file
+    of n-grams that are not stored, nor any n-gram that contains one (``read_removals``)."""
     work = model_dir(data_dir, name)
     cache = work / "model.pickle"
     options = {
@@ -381,6 +425,9 @@ def build_base(
         "min_documents": list(min_documents[:order]),
         "min_word_documents": min_word_documents,
         "name_filter": names,
+        "removals_sha256": hashlib.sha256(removals.read_bytes()).hexdigest()
+        if removals is not None and removals.is_file()
+        else None,
     }
     if reuse and cache.is_file():
         with cache.open("rb") as handle:
@@ -404,7 +451,11 @@ def build_base(
             )
             document_paths[k] = work / ("df%d" % k)
             counts.map_counts(stream, k, table, document_paths[k], work / "tmp")
-    banned = name_filter(vocabulary, load_person_names(), names) if names != "off" else None
+    removed = read_removals(removals, vocabulary)
+    banned = any_filter(
+        name_filter(vocabulary, load_person_names(), names) if names != "off" else None,
+        removal_filter(removed),
+    )
     started = time.time()
     paths = {}
     for direction in ("fwd", "rev"):
@@ -426,6 +477,7 @@ def build_base(
     options_out["request"] = dict(options, sources=list(sources) if sources else None)
     options_out["sources"] = chosen
     options_out["vocab_size"] = len(vocabulary)
+    options_out["removed_ngrams"] = sum(len(keys) for keys in removed.values())
     built = BuiltModel(model, vocabulary, options_out)
     with cache.open("wb") as handle:
         pickle.dump(built, handle, protocol=pickle.HIGHEST_PROTOCOL)
@@ -802,6 +854,24 @@ def read_ids(path: Path, vocabulary: counts.Vocabulary, limit: Optional[int] = N
             yield [index.get(lmtext.word_key(token), counts.ID_UNK) for token in line.split()]
 
 
+def record_reconstruction(manifest_path: Path, result: Dict[str, object], removals: Path, rounds: int) -> None:
+    """Writes the reconstruction test and the targeted removals into a model's manifest."""
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    guard = manifest.setdefault("reconstruction_guard", {})
+    listed = removals.read_bytes() if removals.is_file() else b""
+    guard["targeted_removal"] = {
+        "rule": "after a build the reconstruction test runs on the finished file; for every span that comes "
+        "out of one document only, the longest stored n-gram that ends at its last chosen word is put on a "
+        "removal list; the model is built again without any n-gram that contains a listed one, until no such "
+        "span is left",
+        "rounds": rounds,
+        "ngrams_removed": len(listed.splitlines()),
+        "list_sha256": hashlib.sha256(listed).hexdigest(),
+    }
+    guard.setdefault("reconstruction_test", {})["top_%d" % result["choices_per_step"]] = result
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def dev_perplexity(data_dir: Path, built: BuiltModel, model: estimate.NgramModel, sources: Sequence[str]) -> Dict[str, float]:
     def sentences() -> Iterator[List[int]]:
         for source in sources:
@@ -955,6 +1025,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--min-count", default="", help="smallest number of occurrences of a stored n-gram, orders 1,2,3,4")
     p.add_argument("--min-df", default="", help="smallest number of documents of a stored n-gram, orders 1,2,3,4")
     p.add_argument("--min-word-df", type=int, default=1, help="smallest number of documents of a vocabulary word")
+    p.add_argument(
+        "--guard-rounds", type=int, default=0,
+        help="run the reconstruction test on the finished file and rebuild without the n-grams that "
+        "carry single-document spans, at most this many times",
+    )
     p.add_argument("--names", choices=NAME_FILTERS, default="off", help="person-name filter for n-grams")
     p.add_argument("--mixture-weight", type=float, help="weight of this model in a run-time mixture")
     p.add_argument("--prune", type=float, default=0.0, help="entropy pruning threshold")
@@ -1003,30 +1078,57 @@ def main(argv: Optional[List[str]] = None) -> int:
         base = args.base or args.name
         min_counts = [int(x) for x in args.min_count.split(",")] if args.min_count else []
         min_documents = [int(x) for x in args.min_df.split(",")] if args.min_df else []
-        built = build_base(
-            data_dir, args.tag, base, args.order, args.vocab, chosen, args.smoothing, cutoffs,
-            min_counts=min_counts, min_documents=min_documents, min_word_documents=args.min_word_df,
-            names=args.names,
-        )
-        model = built.model
-        if args.prune > 0.0 and args.order > 1:
-            model = estimate.entropy_prune(model, args.prune)
-            log("%s: pruned to %s" % (args.name, model.counts()))
-        char_model = None
-        if args.char_order > 0:
-            words = spelling_words(data_dir, args.tag, built.options["sources"])  # type: ignore[arg-type]
-            char_model = build_char_model(
-                words, args.char_order, model_dir(data_dir, base) / "char", prune=args.char_prune
+        removals = model_dir(data_dir, base) / "removals.txt"
+        if args.guard_rounds > 0 and removals.is_file():
+            removals.unlink()  # the list is rebuilt from nothing, so a build is repeatable
+        rounds = 0
+        while True:
+            built = build_base(
+                data_dir, args.tag, base, args.order, args.vocab, chosen, args.smoothing, cutoffs,
+                min_counts=min_counts, min_documents=min_documents, min_word_documents=args.min_word_df,
+                names=args.names, removals=removals if args.guard_rounds > 0 else None,
             )
-        dev = dev_perplexity(data_dir, built, model, built.options["sources"])  # type: ignore[arg-type]
-        manifest = write_model_file(
-            data_dir, built, model, args.name, char_model, args.layout, args.prob_bits, args.bow_bits,
-            {"dev": dict(dev, data="dev.txt of every source of the model, unquantised probabilities")},
-            mixture_weight=args.mixture_weight,
-            command=command_line(sys.argv[1:] if argv is None else argv),
-        )
-        log("%s: %d bytes, gzip %d, dev perplexity %.1f, OOV %.2f%%" % (
-            args.name, manifest["size_bytes"], manifest["size_gzip_bytes"], dev["perplexity"], 100 * dev["oov_rate"]))
+            model = built.model
+            if args.prune > 0.0 and args.order > 1:
+                model = estimate.entropy_prune(model, args.prune)
+                log("%s: pruned to %s" % (args.name, model.counts()))
+            char_model = None
+            if args.char_order > 0:
+                words = spelling_words(data_dir, args.tag, built.options["sources"])  # type: ignore[arg-type]
+                char_model = build_char_model(
+                    words, args.char_order, model_dir(data_dir, base) / "char", prune=args.char_prune
+                )
+            dev = dev_perplexity(data_dir, built, model, built.options["sources"])  # type: ignore[arg-type]
+            manifest = write_model_file(
+                data_dir, built, model, args.name, char_model, args.layout, args.prob_bits, args.bow_bits,
+                {"dev": dict(dev, data="dev.txt of every source of the model, unquantised probabilities")},
+                mixture_weight=args.mixture_weight,
+                command=command_line(sys.argv[1:] if argv is None else argv),
+            )
+            log("%s: %d bytes, gzip %d, dev perplexity %.1f, OOV %.2f%%" % (
+                args.name, manifest["size_bytes"], manifest["size_gzip_bytes"], dev["perplexity"], 100 * dev["oov_rate"]))
+            if args.guard_rounds <= 0:
+                break
+            out_dir = output_dir(data_dir, registry, built.options["sources"])  # type: ignore[arg-type]
+            found: List[Tuple[int, ...]] = []
+            result = reconstruct.reconstruction_test(
+                aklm.AklmModel((out_dir / (args.name + ".aklm")).read_bytes()),
+                reconstruct.model_sources(data_dir, manifest),
+                removals=found,
+            )
+            log("%s: reconstruction round %d: longest run %d words, %d spans, %d from one document" % (
+                args.name, rounds, result["longest_run_words"], result["spans_recovered"],
+                result["spans_recovered_from_one_document"]))
+            if result["passed"] or rounds >= args.guard_rounds or not found:
+                record_reconstruction(out_dir / (args.name + ".manifest.json"), result, removals, rounds)
+                if not result["passed"]:
+                    log("%s: THE RECONSTRUCTION TEST FAILS after %d rounds" % (args.name, rounds))
+                break
+            rounds += 1
+            words = built.vocabulary.words
+            listed = set(removals.read_text(encoding="utf-8").splitlines()) if removals.is_file() else set()
+            listed.update(" ".join(words[i] for i in ngram) for ngram in found)
+            removals.write_text("".join(line + "\n" for line in sorted(listed)), encoding="utf-8")
     return 0
 
 
