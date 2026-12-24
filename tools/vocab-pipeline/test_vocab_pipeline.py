@@ -32,6 +32,7 @@ import vp_categories  # noqa: E402
 import vp_common as vc  # noqa: E402
 import vp_coverage  # noqa: E402
 import vp_evaluate  # noqa: E402
+import vp_negatives
 import vp_frequency  # noqa: E402
 import vp_manifest  # noqa: E402
 import vp_morph  # noqa: E402
@@ -498,6 +499,7 @@ class SmallRun(unittest.TestCase):
         os.environ["PATH"] = os.environ.get("PATH", "")
         vp_outputs.run_stage(run, jar=str(root / "no.jar"), java=str(root / "no-java"))
         vp_evaluate.run_stage(run)
+        vp_negatives.run_stage(run)
         vp_sample.run_stage(run)
         vp_coverage.run_stage(run)
         vp_manifest.run_stage(run)

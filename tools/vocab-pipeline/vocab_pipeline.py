@@ -43,6 +43,7 @@ STAGES: Dict[str, str] = {
 EXTRA: Dict[str, str] = {
     "evaluate": "vp_evaluate",
     "sample": "vp_sample",
+    "negatives": "vp_negatives",
     "coverage": "vp_coverage",
     "report": "vp_report",
 }

@@ -60,7 +60,7 @@ def get(d: object, *path: str) -> object:
 def run_stage(run: vc.Run) -> Dict[str, object]:
     st = {name: run.read_stats(name) for name in (
         "registry", "normalize", "attest", "morph", "variants", "neighbours", "rules", "context", "categories",
-        "frequency", "fit", "properties", "outputs", "evaluate", "sample", "coverage")}
+        "frequency", "fit", "properties", "outputs", "evaluate", "negatives", "sample", "coverage")}
     L: List[str] = []
     add = L.append
     add(f"# Vocabulary consolidation, run `{run.id}`")
@@ -303,6 +303,34 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     L.extend(table(["labelled words", "labelled misspellings flagged", "valid words flagged"],
                    [(name, rate(get(ev[name], "spelling_column", "labelled_misspellings_flagged")),
                      rate(get(ev[name], "spelling_column", "valid_words_flagged"))) for name in sorted(ev)]))
+
+    neg = st["negatives"]
+    add("### Larger sets of words known or believed to be wrong")
+    add("")
+    add("The labelled words hold too few invalid words to measure a gate, so the gates are also measured on larger "
+        "sets that no cut-off was fitted on. `engine-misspelt` and `engine-joined` are forms the engine names as a "
+        "known mistake; `shipped-alias-inputs` are the inputs of the alias table shipped with the app; the labelled "
+        "sets take both parts. The engine's flags are rules and the labels are agreements of language models: none "
+        "of this is a linguist's judgement. The share is the part of each set that passes a gate.")
+    add("")
+    gates = ("validated", "validated_spelling_not_flagged", "production", "suggestion", "suggestion_common_only")
+    sets = get(neg, "sets") or {}
+    L.extend(table(["set", "candidates"] + [g.replace("_", " ") for g in gates],
+                   [[name, get(sets[name], "candidates")] + [rate(get(sets[name], "passed", g)) for g in gates]
+                    for name in sorted(sets)]))
+    add("All sets but `labelled-valid` pooled (a word in two sets counts in each). Precision depends on the mix of "
+        "the sets and is not an estimate for the vocabulary:")
+    add("")
+    pooled = get(neg, "pooled") or {}
+    L.extend(table(["gate", "recall on labelled valid", "negatives let through", "negatives kept out",
+                    "precision on this mix"],
+                   [(g.replace("_", " "), rate(get(pooled, g, "recall_on_labelled_valid")),
+                     rate(get(pooled, g, "negatives_let_through")), rate(get(pooled, g, "negatives_kept_out")),
+                     rate(get(pooled, g, "precision_on_this_mix"))) for g in gates]))
+    add(f"Inputs of the shipped alias table by kind: {get(neg, 'shipped_alias_inputs_listed_by_kind') or NM}; of "
+        f"these, candidates after normalization: {get(neg, 'shipped_alias_inputs_that_are_candidates_by_kind') or NM}. "
+        "An input that normalization repairs never becomes a candidate.")
+    add("")
 
     # 9 sample review
     add("## 9. Review of a fresh stratified sample")
