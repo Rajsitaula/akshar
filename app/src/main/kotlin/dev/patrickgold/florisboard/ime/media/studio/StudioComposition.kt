@@ -40,7 +40,7 @@ data object StudioClipEnd : StudioOp
 
 /**
  * What a drawing surface must be able to do. Android draws with `Canvas` and `Path`
- * ([StudioAndroidSurface]); the unit tests and the desktop measurements draw with Java 2D.
+ * ([StudioAndroidSurface]); the unit tests draw on a small canvas of their own.
  */
 interface StudioSurface {
     fun fill(path: StudioPath, argb: Int, evenOdd: Boolean, transform: StudioTransform)
@@ -73,6 +73,24 @@ class StudioComposition(val ops: List<StudioOp>) {
             }
         }
         box
+    }
+
+    /**
+     * False for a blend that cannot be drawn: nothing would be painted, or one of its steps is moved by
+     * numbers that are not finite. Such a blend is never offered.
+     */
+    val isDrawable: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        fun finite(t: StudioTransform): Boolean =
+            t.a.isFinite() && t.b.isFinite() && t.c.isFinite() && t.d.isFinite() && t.e.isFinite() && t.f.isFinite()
+        val box = bounds
+        val boxIsFinite = box.left.isFinite() && box.top.isFinite() && box.right.isFinite() && box.bottom.isFinite()
+        boxIsFinite && !box.isEmpty && ops.any { it is StudioFill } && ops.all { op ->
+            when (op) {
+                is StudioFill -> finite(op.transform)
+                is StudioClipStart -> finite(op.transform)
+                StudioClipEnd -> true
+            }
+        }
     }
 
     /**

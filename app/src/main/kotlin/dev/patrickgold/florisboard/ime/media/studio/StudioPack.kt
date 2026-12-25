@@ -166,12 +166,18 @@ class StudioIndex(val entries: List<StudioEntry>) {
 
         fun stripVariationSelectors(text: String): String = text.replace("\uFE0F", "")
 
-        /** Reads `index.tsv`. Lines that do not parse are skipped, so one bad line never empties the picker. */
+        /**
+         * Reads `index.tsv`. Lines that do not parse are skipped, so one bad line never empties the picker,
+         * and so is a second line with an id or an emoji that was already read: lists are keyed by them.
+         */
         fun parse(text: String): StudioIndex {
             val out = ArrayList<StudioEntry>(1400)
+            val ids = HashSet<String>()
+            val glyphs = HashSet<String>()
             for (line in text.lineSequence()) {
                 if (line.isEmpty() || line[0] == '#') continue
-                parseLine(line)?.let { out.add(it) }
+                val entry = parseLine(line) ?: continue
+                if (ids.add(entry.id) && glyphs.add(entry.glyph)) out.add(entry)
             }
             return StudioIndex(out)
         }
@@ -182,7 +188,8 @@ class StudioIndex(val entries: List<StudioEntry>) {
             val group = cols[3].singleOrNull()?.let { StudioGroup.fromCode(it) } ?: return null
             val kind = StudioKind.fromCode(cols[4]) ?: return null
             val anchor = cols[5].split(',').mapNotNull { it.toIntOrNull() }
-            if (anchor.size != 3) return null
+            // A place for a face without a size would turn every blend with this emoji into nonsense.
+            if (anchor.size != 3 || anchor[2] <= 0) return null
             val palette = cols[6].split(',').mapNotNull { it.toIntOrNull(16) }
             if (palette.isEmpty() || cols[0].isEmpty() || cols[1].isEmpty()) return null
             val shard = cols[2].toIntOrNull() ?: return null
@@ -290,19 +297,32 @@ class StudioPack(private val source: StudioPackSource, private val maxShards: In
     @Volatile
     private var loadedIndex: StudioIndex? = null
 
-    /** The index, read on first use. Empty when the pack is missing. */
+    /**
+     * The index, read on first use. Empty when the pack is missing or cannot be read; a read that
+     * failed is not remembered, so the next request tries again.
+     */
     val index: StudioIndex
         get() = loadedIndex ?: synchronized(lock) {
-            loadedIndex ?: (source.readText(StudioIndex.FILE_NAME)?.let { StudioIndex.parse(it) } ?: StudioIndex.EMPTY)
-                .also { loadedIndex = it }
+            loadedIndex ?: (readIndex()?.also { loadedIndex = it } ?: StudioIndex.EMPTY)
         }
 
-    /** The emoji with its outlines, or `null` when the pack does not hold it. */
+    private fun readIndex(): StudioIndex? = try {
+        source.readText(StudioIndex.FILE_NAME)?.let { StudioIndex.parse(it) }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The emoji with its outlines, or `null` when the pack does not hold it or its file cannot be read. */
     fun emoji(entry: StudioEntry): StudioEmoji? {
         val parts = synchronized(lock) {
             val shard = shards[entry.shard] ?: run {
-                val text = source.readText(StudioShard.fileName(entry.shard)) ?: return null
-                StudioShard.parse(text).also { shards[entry.shard] = it }
+                val read = try {
+                    source.readText(StudioShard.fileName(entry.shard))?.let { StudioShard.parse(it) }
+                } catch (_: Exception) {
+                    null
+                }
+                // A file that could not be read is not remembered: the next request tries again.
+                read?.also { shards[entry.shard] = it } ?: return null
             }
             shard[entry.id]
         } ?: return null

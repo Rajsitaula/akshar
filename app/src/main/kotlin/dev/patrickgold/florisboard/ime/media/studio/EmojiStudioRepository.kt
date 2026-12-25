@@ -26,6 +26,7 @@ import dev.patrickgold.florisboard.ime.utilities.AnimatedGifEncoder
 import dev.patrickgold.florisboard.ime.utilities.NepaliStickerPacks
 import dev.patrickgold.florisboard.ime.utilities.StickerDeliveryFormat
 import dev.patrickgold.florisboard.ime.utilities.StickerWebp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -40,6 +41,11 @@ import java.io.FileOutputStream
  * blend is computed from it when it is asked for, on a background thread. Three bounded stores are
  * used: the outlines of at most [MAX_SHARDS_IN_MEMORY] pack files, small preview pictures by size
  * in bytes, and the picture files of blends that were sent (see [StudioCachePolicy]).
+ *
+ * Nothing here throws at the panel. What cannot be read or drawn (a pack file that does not parse, a
+ * picture there is no memory for, a folder that cannot be written) comes back as "nothing": an empty
+ * list, or `null` for one emoji, one blend or one picture, and the panel shows a plain sentence or an
+ * empty place.
  */
 object EmojiStudioRepository {
     /** Folder of the parts pack in the assets. */
@@ -86,54 +92,91 @@ object EmojiStudioRepository {
         }
     }
 
+    /**
+     * [block], with every failure turned into [fallback]. When the device has no memory left for a
+     * picture, the pictures held here are let go as well, so that the next one has room.
+     */
+    private inline fun <T> softly(fallback: T, block: () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        fallback
+    } catch (_: OutOfMemoryError) {
+        tiles.evictAll()
+        previews.evictAll()
+        fallback
+    }
+
     /** The list of the emoji that can be blended. Empty when the pack cannot be read. */
     suspend fun index(context: Context): StudioIndex = withContext(Dispatchers.IO) {
-        pack(context).index
+        softly(StudioIndex.EMPTY) { pack(context).index }
     }
 
     /** The outlines of [entry], or `null` when the pack cannot be read. */
     suspend fun emoji(context: Context, entry: StudioEntry): StudioEmoji? = withContext(Dispatchers.IO) {
-        pack(context).emoji(entry)
+        softly(null) { pack(context).emoji(entry) }
     }
 
     /** Every blend of [first] and [second], best first. Empty when the two do not blend. */
     suspend fun mixes(first: StudioEmoji, second: StudioEmoji, limit: Int): List<StudioMix> {
-        return withContext(Dispatchers.Default) { StudioComposer.suggest(first, second, limit) }
+        return withContext(Dispatchers.Default) {
+            softly(emptyList()) { StudioComposer.suggest(first, second, limit) }
+        }
     }
 
     /** The blend [spec] names, made again from the pack (for the recent and favourite blends). */
     suspend fun mix(context: Context, spec: StudioMixSpec): StudioMix? = withContext(Dispatchers.IO) {
-        val pack = pack(context)
-        val base = pack.emoji(spec.baseId) ?: return@withContext null
-        val donor = pack.emoji(spec.donorId) ?: return@withContext null
-        StudioComposer.compose(spec, base, donor)?.let { StudioMix(spec, it) }
+        softly(null) {
+            val pack = pack(context)
+            val base = pack.emoji(spec.baseId)
+            val donor = pack.emoji(spec.donorId)
+            if (base == null || donor == null) {
+                null
+            } else {
+                StudioComposer.compose(spec, base, donor)?.let { StudioMix(spec, it) }
+            }
+        }
     }
 
-    /** The picture of one emoji of the pack for a picker, [sizePx] pixels a side. */
+    /** The picture of one emoji of the pack for a picker, [sizePx] pixels a side, or `null`. */
     suspend fun tile(context: Context, entry: StudioEntry, sizePx: Int): Bitmap? {
         val key = entry.id + "@" + sizePx
         tiles.get(key)?.let { return it }
         return withContext(Dispatchers.Default) {
-            val emoji = pack(context).emoji(entry) ?: return@withContext null
-            StudioAndroidSurface.render(StudioComposition.of(emoji), sizePx).also { tiles.put(key, it) }
+            softly(null) {
+                val composition = pack(context).emoji(entry)?.let { StudioComposition.of(it) }
+                if (composition == null || !composition.isDrawable) {
+                    null
+                } else {
+                    StudioAndroidSurface.render(composition, sizePx).also { tiles.put(key, it) }
+                }
+            }
         }
     }
 
-    /** The preview picture of [mix], [sizePx] pixels a side: pair, order, style and size name it. */
-    suspend fun preview(mix: StudioMix, sizePx: Int): Bitmap {
+    /**
+     * The preview picture of [mix], [sizePx] pixels a side: pair, order, style and size name it.
+     * `null` when it cannot be drawn.
+     */
+    suspend fun preview(mix: StudioMix, sizePx: Int): Bitmap? {
         val key = mix.spec.key + "@" + sizePx
         previews.get(key)?.let { return it }
         return withContext(Dispatchers.Default) {
-            StudioAndroidSurface.render(mix.composition, sizePx).also { previews.put(key, it) }
+            softly(null) { StudioAndroidSurface.render(mix.composition, sizePx).also { previews.put(key, it) } }
         }
     }
 
     /**
      * Draws [mix] as a file in [format] and returns its content address for the app that receives
-     * it, or `null` when the format cannot be made. Call this off the main thread; the sticker
-     * sender does. The same blend in the same format is drawn and encoded once.
+     * it, or `null` when the format cannot be made or the file cannot be written. Call this off the
+     * main thread; the sticker sender does. The same blend in the same format is drawn and encoded once.
      */
     fun renderForDelivery(context: Context, mix: StudioMix, format: StickerDeliveryFormat): Uri? {
+        return softly(null) { deliveryFile(context, mix, format) }
+    }
+
+    private fun deliveryFile(context: Context, mix: StudioMix, format: StickerDeliveryFormat): Uri? {
         val variant = if (format.isWhatsAppSticker) "wa" else ""
         // A blend does not move, so there is no animated WhatsApp sticker of it; the still one follows.
         if (format == StickerDeliveryFormat.WHATSAPP_ANIMATED) return null
@@ -150,7 +193,8 @@ object EmojiStudioRepository {
                 bitmap.recycle()
             } ?: return null
             if (!writeAtomically(dir, file, bytes)) return null
-            prune(dir)
+            // Tidying the folder is not what the tap asked for: a failure there must not cost the sticker.
+            runCatching { prune(dir) }
         }
         return FileProvider.getUriForFile(context, "${context.packageName}.provider.file", file)
     }
@@ -196,18 +240,21 @@ object EmojiStudioRepository {
 
     /** Writes through a temporary file, so that [file] is never seen half written. */
     private fun writeAtomically(dir: File, file: File, bytes: ByteArray): Boolean {
-        val temp = File.createTempFile(file.name, TEMP_FILE_SUFFIX, dir)
+        var temp: File? = null
         return try {
-            FileOutputStream(temp).use { stream ->
+            val written = File.createTempFile("studio", TEMP_FILE_SUFFIX, dir).also { temp = it }
+            FileOutputStream(written).use { stream ->
                 stream.write(bytes)
                 stream.flush()
             }
-            if (!temp.renameTo(file)) temp.copyTo(file, overwrite = true)
+            if (!written.renameTo(file)) written.copyTo(file, overwrite = true)
             true
         } catch (_: java.io.IOException) {
             false
+        } catch (_: SecurityException) {
+            false
         } finally {
-            if (temp.exists()) temp.delete()
+            temp?.let { if (it.exists()) it.delete() }
         }
     }
 
