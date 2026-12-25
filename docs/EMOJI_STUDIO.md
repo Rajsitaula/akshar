@@ -112,8 +112,9 @@ graduation cap, billed cap, woman's hat, glasses, sunglasses, goggles and ribbon
 
 - The index (969 lines) is read once. The parts are in 16 files of 64 emoji; at most 4 are kept parsed.
 - Composing and drawing run on background threads; the panel never waits for them.
-- In memory: grid tiles up to 5 MB, previews up to 4 MB, both least recently used first out, and both
-  are emptied when Android asks for memory (`onTrimMemory`, `onLowMemory`).
+- In memory: grid tiles up to 5 MB, previews up to 4 MB, both least recently used first out. Tiles,
+  previews and the parsed parts files are all let go when Android asks for memory (`onTrimMemory`,
+  `onLowMemory`); they are made again on the next use.
 - On disk: a sent sticker is written to `cache/stickers/studio/` under a name made of render version,
   style, the two emoji in order, size and format. At most 40 files and 4 MB are kept; the oldest go
   first. Android may delete the cache folder at any time; every file can be made again.
@@ -146,7 +147,8 @@ and the growth of each APK: NOT_MEASURED.
 
 - The MIT text travels with the pack (`LICENSE-FLUENT-EMOJI.txt`, SHA-256
   `c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383`) and is repeated in `NOTICE`, in its
-  copy inside the APK, in `THIRD_PARTY_NOTICES.md` and in the in-app list of third-party licences.
+  copy inside the APK, in `THIRD_PARTY_NOTICES.md` and, word for word, in the in-app list of third-party
+  licences (entry `microsoft-fluent-emoji`, licence `fluent-emoji-mit`).
 - `PROVENANCE.json` in the pack records the source revision, what was changed and the SHA-256 of every
   file. `docs/ASSET_PROVENANCE.json` lists the 19 files as the group `fluent-emoji-studio-parts`.
 - The names Microsoft and Fluent appear in credits and licence notices only, never in the keyboard.
@@ -159,7 +161,7 @@ The pack is rebuilt, or proven unchanged, with `tools/emoji-studio/build_pack.py
 
 Checked here, without an Android SDK:
 
-- 21 unit tests of the composer, the pack reader, history, cache rules and search
+- 22 unit tests of the composer, the pack reader, history, cache rules and search
   (`EmojiStudioTest`), run on a desktop JVM against the pack in the tree. They draw with a small test
   canvas written in Kotlin, not with Android's.
 - 27 tests of the pack tools and of the committed pack (`tools/emoji-studio/test_build_pack.py`),

@@ -87,6 +87,32 @@ class EmojiStudioTest {
         assertEquals(0, damaged.index.size)
     }
 
+    @Test
+    fun `only a few pack files are held at a time and all are let go on request`() {
+        var reads = 0
+        val small = StudioPack(
+            StudioPackSource { name ->
+                if (name != StudioIndex.FILE_NAME) reads++
+                File(packDir, name).takeIf { it.isFile }?.readText(Charsets.UTF_8)
+            },
+            maxShards = 2,
+        )
+        val oneOfEach = small.index.entries.distinctBy { it.shard }
+        assertTrue(oneOfEach.size > 4, "the pack has several files")
+        for (entry in oneOfEach) {
+            assertNotNull(small.emoji(entry))
+            assertTrue(small.shardsInMemory <= 2)
+        }
+        assertEquals(oneOfEach.size, reads)
+        // The one used last is still there and is not read again.
+        assertNotNull(small.emoji(oneOfEach.last()))
+        assertEquals(oneOfEach.size, reads)
+        small.trim()
+        assertEquals(0, small.shardsInMemory)
+        assertNotNull(small.emoji(oneOfEach.last()), "read again after a trim")
+        assertEquals(oneOfEach.size + 1, reads)
+    }
+
     // ----- outlines and geometry
 
     @Test

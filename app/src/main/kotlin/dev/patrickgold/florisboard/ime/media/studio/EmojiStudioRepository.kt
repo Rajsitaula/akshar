@@ -230,5 +230,6 @@ object EmojiStudioRepository {
     fun trimMemory() {
         tiles.evictAll()
         previews.evictAll()
+        pack?.trim()
     }
 }

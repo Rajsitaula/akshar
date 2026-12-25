@@ -310,4 +310,13 @@ class StudioPack(private val source: StudioPackSource, private val maxShards: In
     }
 
     fun emoji(id: String): StudioEmoji? = index.byId(id)?.let { emoji(it) }
+
+    /** Lets go of the parsed outlines; a shard is read again when one of its emoji is asked for. */
+    fun trim() {
+        synchronized(lock) { shards.clear() }
+    }
+
+    /** Parsed shards held at the moment. */
+    val shardsInMemory: Int
+        get() = synchronized(lock) { shards.size }
 }
