@@ -160,6 +160,10 @@ jobs:
         run: |
           python3 -B tools/stickers/test_sticker_vectors.py
 
+      - name: Verify the Emoji Studio parts pack against its record & pack tool tests (no artwork download)
+        run: |
+          python3 -B -m unittest -v tools/emoji-studio/test_build_pack.py
+
       - name: Private corpus guard & packaging rules (no private corpus material in the repository, no undeclared asset)
         run: |
           python3 -B scripts/ci/check_private_corpus.py

@@ -24,13 +24,16 @@ package dev.patrickgold.florisboard.ime.media
  */
 enum class MediaPanelTab {
     EMOJI,
-    STICKERS;
+    STICKERS,
+
+    /** Emoji Studio: two emoji blended into one sticker, on the phone. */
+    STUDIO;
 
     companion object {
         /** Tab shown when the Emoji / Media panel is opened. */
         val DEFAULT: MediaPanelTab = EMOJI
 
         /** Tabs in the order they appear in the panel's bottom row. */
-        val ordered: List<MediaPanelTab> = listOf(EMOJI, STICKERS)
+        val ordered: List<MediaPanelTab> = listOf(EMOJI, STICKERS, STUDIO)
     }
 }

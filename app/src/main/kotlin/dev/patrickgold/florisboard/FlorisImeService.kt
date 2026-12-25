@@ -52,6 +52,7 @@ import dev.patrickgold.florisboard.ime.keyboard.isFullscreenInputRequired
 import dev.patrickgold.florisboard.ime.landscapeinput.ExtractedInputRootView
 import dev.patrickgold.florisboard.ime.landscapeinput.LandscapeInputUiMode
 import dev.patrickgold.florisboard.ime.lifecycle.LifecycleInputMethodService
+import dev.patrickgold.florisboard.ime.media.studio.EmojiStudioRepository
 import dev.patrickgold.florisboard.ime.nlp.NlpInlineAutofill
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
 import dev.patrickgold.florisboard.ime.theme.WallpaperChangeReceiver
@@ -388,12 +389,14 @@ class FlorisImeService : LifecycleInputMethodService() {
         // The transliteration model follows the level: remembered spellings go first, the model
         // itself when memory is critical or the process is in the background. It loads again on use.
         NeuralTransliteration.trimMemory(level)
+        EmojiStudioRepository.trimMemory()
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
         ShrotaVoiceController.trimMemory()
         NeuralTransliteration.onLowMemory()
+        EmojiStudioRepository.trimMemory()
     }
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
