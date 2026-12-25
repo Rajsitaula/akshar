@@ -16,6 +16,8 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.context.PreviousWordKinds
+import org.akshar.linguistics.context.RomanContextConfig
 import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import org.akshar.linguistics.morph.NepaliMorphology
 import org.akshar.linguistics.numbers.NepaliNumberEngine
@@ -39,6 +41,12 @@ import org.akshar.linguistics.numbers.NepaliNumberEngine
  * that the tables above leave empty are filled with the model's most probable words under the
  * same eligibility rule ([NepaliTypingLanguageModel.fillNextWords]). The shipped predictions come
  * first and are not reordered. Without a model every result is exactly what it was.
+ *
+ * After a number or a quantifier ([PreviousWordKinds.isNumber]) the words the number engine
+ * supplies there ([NepaliNumberEngine.isFollower]) are not ranked by their lexicon weight alone,
+ * because the dictionary build takes that weight from their uses that do not follow a number: a
+ * completion gets the follower boost of [RomanContextConfig] on this ranking's scale, and next
+ * words of the same pair weight keep the number engine's order.
  */
 class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLexicon.default()) {
 
@@ -128,6 +136,7 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         }
 
         val completionMargin = lexicon.eligibility.completionMargin
+        val afterNumber = previous != null && PreviousWordKinds.isNumber(previous)
         val scored = pool.entries.filter { (w, _) ->
             // Words that came from the context or from the user, not from the prefix range, are
             // judged here. A word the lexicon does not list is the user's own and is kept.
@@ -139,7 +148,8 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
             )?.isSuggestible != false
             allowed && w !in rejected && activeOverlay?.isBlocked(w) != true
         }.map { (w, freq) ->
-            var s = 2.0 * frequencyNorm(freq)
+            var s = COMPLETION_FREQUENCY_WEIGHT * frequencyNorm(freq)
+            if (afterNumber && NepaliNumberEngine.isFollower(w)) s += COMPLETION_FOLLOWER_BOOST
             if (w in penalizedWords) s -= completionMargin
             if (w == prefix) s -= 0.5
             if (previous != null) {
@@ -263,6 +273,7 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
                 .thenByDescending { it.frequency }
                 .thenBy { it.word },
         )
+        keepFollowerOrderAfterNumber(ranked, previous)
         val next = ranked.take(maxCandidates)
         val total = next.sumOf { it.weight }.toDouble()
         return next.map {
@@ -271,6 +282,34 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
     }
 
     private class NextWord(val word: String, val weight: Int, val frequency: Int)
+
+    /**
+     * After a number, followers of the same weight stand in the number engine's order, not in the
+     * order of their lexicon weights: those weights say how usual a word is where no number
+     * stands before it. Only the places that followers hold within one run of equal weights are
+     * refilled; no other word moves, and nothing moves after a word that is not a number.
+     */
+    private fun keepFollowerOrderAfterNumber(ranked: MutableList<NextWord>, previous: String) {
+        if (ranked.size < 2 || !PreviousWordKinds.isNumber(previous)) return
+        var order: List<String>? = null
+        var start = 0
+        while (start < ranked.size) {
+            var end = start + 1
+            while (end < ranked.size && ranked[end].weight == ranked[start].weight) end++
+            if (end - start > 1) {
+                val places = (start until end).filter { NepaliNumberEngine.isFollower(ranked[it].word) }
+                if (places.size > 1) {
+                    val engineOrder = order
+                        ?: NepaliNumberEngine.followers(previous, FOLLOWER_ORDER_LIMIT).also { order = it }
+                    val inOrder = places.map { ranked[it] }.sortedBy { next ->
+                        engineOrder.indexOf(next.word).let { if (it < 0) Int.MAX_VALUE else it }
+                    }
+                    for (i in places.indices) ranked[places[i]] = inOrder[i]
+                }
+            }
+            start = end
+        }
+    }
 
     private fun isParticipleExpectingAuxiliary(word: String): Boolean {
         val split = NepaliMorphologyEngine.decomposeDevanagari(word, lexicon) ?: return false
@@ -295,6 +334,16 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
          * run from 1 to 100 with a median of 16, so an ordinary learned continuation outranks every follower.
          */
         const val NUMBER_FOLLOWER_WEIGHT = 12
+
+        /** More than the number engine can offer after one number: its whole order is asked. */
+        private const val FOLLOWER_ORDER_LIMIT = 64
+
+        /** The weight of `frequencyNorm` in the score of a completion. */
+        private const val COMPLETION_FREQUENCY_WEIGHT = 2.0
+
+        /** What a completion that is a follower of numbers gains after a number (see the class docs). */
+        private val COMPLETION_FOLLOWER_BOOST: Double =
+            RomanContextConfig.numberFollowerBoostFor(COMPLETION_FREQUENCY_WEIGHT)
         // Bounded personalization boosts for Devanagari completion (total cap +1.15).
         // Explicit (manually added) words keep the +1.0 they had before learning existed.
         const val EXPLICIT_PERSONAL_BOOST = 1.0

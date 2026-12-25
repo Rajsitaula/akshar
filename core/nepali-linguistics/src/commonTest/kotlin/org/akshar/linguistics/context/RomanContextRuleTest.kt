@@ -16,7 +16,9 @@
 package org.akshar.linguistics.context
 
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.NepaliWordPredictor
 import org.akshar.linguistics.RomanizedNepaliTransliterator
+import org.akshar.linguistics.numbers.NepaliNumberEngine
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -126,17 +128,55 @@ class RomanContextRuleTest {
     }
 
     @Test
-    fun theShippedConfigurationMovesNothing() {
+    fun theShippedConfigurationAsksNoTableAndLiftsOnlyFollowersAfterANumber() {
         val rule = RomanContextRule(counting())
-        assertFalse(rule.config.isActive)
-        val scores = scores()
-        rule.apply(scores, "५", lexicon)
-        assertEquals(scores(), scores)
+        assertEquals(0.0, rule.config.weight)
+        val boost = RomanContextConfig.DEFAULT_NUMBER_FOLLOWER_BOOST
+        assertTrue(boost > 0.0 && boost <= 0.5, "the follower term is on and bounded")
+        for (previous in listOf("५", "<num>", "तीन", "धेरै")) {
+            val scores = scores()
+            rule.apply(scores, previous, lexicon)
+            assertEquals(4.0 + boost, scores.getValue(classifier), 1e-9, previous)
+            assertEquals(scores() - classifier, scores - classifier, previous)
+        }
+        for (previous in listOf("पोखरा", "घरमा", "गर्छ", "छ", "office")) {
+            val scores = scores()
+            rule.apply(scores, previous, lexicon)
+            assertEquals(scores(), scores, previous)
+        }
+        val alone = scores()
+        RomanContextRule.DEFAULT.apply(alone, null, lexicon)
+        assertEquals(scores(), alone)
+    }
+
+    @Test
+    fun isNumberIsTheNumberKindWithoutALexicon() {
+        val words = listOf(
+            "५", "10", "१,५००", "<num>", "पाँच", "दुई", "धेरै", "कति", "छ", "घर", "घरमा", "मा", "१०मा", "गर्छ",
+            "पोखरा", "office", "", "  ", "<foreign>", "जना",
+        )
+        for (word in words) {
+            assertEquals(kind(word) == PreviousWordKind.NUMBER, PreviousWordKinds.isNumber(word), "[$word]")
+        }
+    }
+
+    @Test
+    fun whatTheNumberEngineOffersAfterANumberIsAFollower() {
+        for (number in listOf("५", "१२", "२०८१", "३०", "१००")) {
+            for (word in NepaliNumberEngine.followers(number, 64)) {
+                assertTrue(NepaliNumberEngine.isFollower(word), "$word after $number")
+            }
+        }
+        assertTrue(NepaliNumberEngine.isFollower(classifier))
+        for (word in listOf(verbForm, "घर", "मा", "छ", "")) assertFalse(NepaliNumberEngine.isFollower(word), word)
+        val all = NepaliNumberEngine.followerWords()
+        assertTrue(classifier in all && all.all { NepaliNumberEngine.isFollower(it) } && all == all.sorted())
+        assertTrue(all.containsAll(NepaliNumberEngine.followers("५", 64)))
     }
 
     @Test
     fun afterANumberTheTableMovesEachCandidateByItsBoundedPreference() {
-        val rule = RomanContextRule(counting(), RomanContextConfig(weight = 0.25, cap = 2.0))
+        val rule = RomanContextRule(counting(), RomanContextConfig(weight = 0.25, cap = 2.0, numberFollowerBoost = 0.0))
         val scores = scores()
         rule.apply(scores, "५", lexicon)
         // 2.5 is cut to the cap of 2: +0.5. The other reading has -2: -0.5.
@@ -148,7 +188,7 @@ class RomanContextRuleTest {
 
     @Test
     fun aLeadOfMoreThanTwiceWeightTimesCapIsNeverOverturned() {
-        val rule = RomanContextRule(counting(), RomanContextConfig(weight = 0.25, cap = 2.0))
+        val rule = RomanContextRule(counting(), RomanContextConfig(weight = 0.25, cap = 2.0, numberFollowerBoost = 0.0))
         val scores = hashMapOf(classifier to 3.0, verbForm to 4.05)
         rule.apply(scores, "५", lexicon)
         assertTrue(scores.getValue(verbForm) > scores.getValue(classifier))
@@ -159,7 +199,11 @@ class RomanContextRuleTest {
 
     @Test
     fun aKindThatIsNotAskedMovesNothing() {
-        val config = RomanContextConfig(weight = 0.25, kinds = setOf(PreviousWordKind.NUMBER))
+        val config = RomanContextConfig(
+            weight = 0.25,
+            kinds = setOf(PreviousWordKind.NUMBER),
+            numberFollowerBoost = 0.0,
+        )
         val rule = RomanContextRule(counting(), config)
         val scores = scores()
         rule.apply(scores, "घरमा", lexicon)
@@ -186,7 +230,7 @@ class RomanContextRuleTest {
     @Test
     fun theTransliteratorRanksByTheRuleOnlyWithAPreviousWord() {
         val transliterator = RomanizedNepaliTransliterator(lexicon)
-        val rule = RomanContextRule(counting(), RomanContextConfig(weight = 0.25, cap = 2.0))
+        val rule = RomanContextRule(counting(), RomanContextConfig(weight = 0.25, cap = 2.0, numberFollowerBoost = 0.0))
         fun typed(previous: String?, with: RomanContextRule?) =
             transliterator.transliterate("jana", previous, maxCandidates = 8, contextRule = with).map { it.text }
 
@@ -196,10 +240,62 @@ class RomanContextRuleTest {
         assertTrue(afterNumber.indexOf(classifier) < afterNumber.indexOf(verbForm), afterNumber.toString())
         val reversed = RomanContextRule(
             table(verbForm to doubleArrayOf(2.0, 0.0, 0.0, 0.0), classifier to doubleArrayOf(-2.0, 0.0, 0.0, 0.0)),
-            RomanContextConfig(weight = 0.25, cap = 2.0),
+            RomanContextConfig(weight = 0.25, cap = 2.0, numberFollowerBoost = 0.0),
         )
         val other = typed("५", reversed)
         assertTrue(other.indexOf(verbForm) < other.indexOf(classifier), other.toString())
         assertEquals(typed("५", null), typed("५", RomanContextRule(counting())))
+    }
+
+    @Test
+    fun theTransliteratorLiftsAFollowerAfterANumberAndNowhereElse() {
+        val transliterator = RomanizedNepaliTransliterator(lexicon)
+        val off = RomanContextRule(null, RomanContextConfig(numberFollowerBoost = 0.0))
+        val strong = RomanContextRule(null, RomanContextConfig(numberFollowerBoost = 0.5))
+        fun typed(previous: String?, with: RomanContextRule?) =
+            transliterator.transliterate("jana", previous, maxCandidates = 8, contextRule = with).map { it.text }
+
+        for (previous in listOf(null, "पोखरा", "घरमा")) assertEquals(typed(previous, off), typed(previous, null))
+        for (number in listOf("५", "5", "तीन", "धेरै")) {
+            val without = typed(number, off)
+            val shipped = typed(number, null)
+            assertTrue(classifier in without && classifier in shipped, "$number: $without $shipped")
+            assertTrue(shipped.indexOf(classifier) <= without.indexOf(classifier), "$number: $without $shipped")
+            assertEquals(classifier, typed(number, strong).first { it == classifier || it == verbForm }, number)
+        }
+    }
+
+    @Test
+    fun theFollowerBoostIsTheSameShareOfAWeightOnEveryRankingScale() {
+        val boost = RomanContextConfig.DEFAULT_NUMBER_FOLLOWER_BOOST
+        assertEquals(boost, RomanContextConfig.numberFollowerBoostFor(RomanContextConfig.FREQUENCY_SCORE_WEIGHT), 1e-12)
+        val twice = RomanContextConfig.numberFollowerBoostFor(2 * RomanContextConfig.FREQUENCY_SCORE_WEIGHT)
+        assertEquals(2 * boost, twice, 1e-12)
+    }
+
+    @Test
+    fun afterANumberACompletionThatIsAFollowerLeadsAndElsewhereTheHeavierWordDoes() {
+        // The classifier is stored lighter than the verb form, as the dictionary build stores it.
+        val predictor = NepaliWordPredictor(NepaliCoreLexicon.fromText("$classifier 596\n$verbForm 667\nघर 600\n"))
+        fun completed(previous: String?) = predictor.predictCompletions("ज", previous).map { it.text }
+        for (previous in listOf(null, "घर", "पोखरा")) assertEquals(listOf(verbForm, classifier), completed(previous))
+        for (number in listOf("५", "5", "तीन", "धेरै")) assertEquals(listOf(classifier, verbForm), completed(number))
+    }
+
+    @Test
+    fun afterANumberFollowersOfOnePairWeightKeepTheNumberEnginesOrder() {
+        val order = NepaliNumberEngine.followers("एक", 64)
+        val later = order.last { it != classifier && NepaliNumberEngine.isFollower(it) }
+        assertTrue(order.indexOf(classifier) < order.indexOf(later))
+        // The later follower is the heavier word, and so is a word that is no follower.
+        val lexicon = NepaliCoreLexicon.fromText(
+            "$classifier 300\n$later 700\nकिताब 900\nएक 800\nघर 600\n",
+            "एक $classifier 40\nएक $later 40\nएक किताब 40\nघर $classifier 40\nघर $later 40\nघर किताब 40\n",
+        )
+        val predictor = NepaliWordPredictor(lexicon)
+        fun next(previous: String) = predictor.predictNextWords(previous, maxCandidates = 3).map { it.text }
+        assertEquals(listOf("किताब", later, classifier), next("घर"))
+        // After a number the two followers swap among their own places; the other word stays.
+        assertEquals(listOf("किताब", classifier, later), next("एक"))
     }
 }

@@ -59,33 +59,58 @@ object PreviousWordKinds {
      * the digits are one token and the letters the next, so `१०मा` is the marker `मा`.
      */
     fun of(previous: String, lexicon: NepaliCoreLexicon): PreviousWordKind {
+        val text = lettersOf(previous) ?: return PreviousWordKind.NUMBER
+        return if (text.isEmpty()) PreviousWordKind.OTHER else ofWord(text, lexicon)
+    }
+
+    /**
+     * `true` when [of] would answer [PreviousWordKind.NUMBER]. It needs no lexicon, because a
+     * number is decided by the number engine and the numeral roots alone. The follower term of the
+     * Romanized candidates asks this, and so does the tool that counts, for the dictionary build,
+     * how often a word stands directly after a number: one definition for both.
+     */
+    fun isNumber(previous: String): Boolean {
+        val text = lettersOf(previous) ?: return true
+        if (text.isEmpty()) return false
+        val word = NepaliWordForms.lookupKey(DevanagariUnicodeComposer.normalizeDevanagari(text))
+        return DevanagariUnicodeComposer.containsDevanagari(word) && isNumberWord(word)
+    }
+
+    /**
+     * The letters of [previous] that decide its kind, empty when there are none, or `null` when
+     * the token is a number written in digits (or the class token of one).
+     */
+    private fun lettersOf(previous: String): String? {
         val text = previous.trim()
-        if (text.isEmpty()) return PreviousWordKind.OTHER
-        if (text == NUMBER_TOKEN) return PreviousWordKind.NUMBER
+        if (text.isEmpty()) return ""
+        if (text == NUMBER_TOKEN) return null
         var lastDigit = -1
         for (i in text.indices) if (NepaliDigits.isDigit(text[i])) lastDigit = i
-        if (lastDigit >= 0) {
-            var start = lastDigit + 1
-            while (start < text.length && !isLetter(text[start])) start++
-            return if (start >= text.length) PreviousWordKind.NUMBER else ofWord(text.substring(start), lexicon)
-        }
-        return ofWord(text, lexicon)
+        if (lastDigit < 0) return text
+        var start = lastDigit + 1
+        while (start < text.length && !isLetter(text[start])) start++
+        return if (start >= text.length) null else text.substring(start)
     }
 
     private fun isLetter(c: Char): Boolean = c in '\u0900'..'\u097F' && !NepaliDigits.isDigit(c)
 
+    /**
+     * A numeral or quantifier, for a normalised Devanagari [word]. A word the morphology lists as
+     * a particle or a copula is that first: `छ` is "is" far more often than "six", and the engine
+     * cannot tell the two apart from one word.
+     */
+    private fun isNumberWord(word: String): Boolean =
+        !NominalMorphology.isParticleOrCopula(word) &&
+            (NominalMorphology.isNumeralRoot(word) || NepaliNumberEngine.valueOf(word) != null)
+
     private fun ofWord(text: String, lexicon: NepaliCoreLexicon): PreviousWordKind {
         val word = NepaliWordForms.lookupKey(DevanagariUnicodeComposer.normalizeDevanagari(text))
         if (!DevanagariUnicodeComposer.containsDevanagari(word)) return PreviousWordKind.OTHER
-        // A word the morphology lists as a particle or a copula is that first: `छ` is "is" far more
-        // often than "six", and the engine cannot tell the two apart from one word.
         if (NominalMorphology.isParticleOrCopula(word)) {
             val marker = NominalMorphology.BOUND_MARKERS.containsKey(word)
             return if (marker) PreviousWordKind.MARKED else PreviousWordKind.OTHER
         }
-        if (NominalMorphology.isNumeralRoot(word) || NepaliNumberEngine.valueOf(word) != null) {
-            return PreviousWordKind.NUMBER
-        }
+        if (isNumberWord(word)) return PreviousWordKind.NUMBER
         val analysis = NepaliMorphology.recognise(word, lexicon, analyseListed = true).analysis
             ?: return PreviousWordKind.OTHER
         if (analysis.rootClass == RootClass.MARKER) return PreviousWordKind.MARKED

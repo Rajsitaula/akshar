@@ -39,6 +39,7 @@ import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.NepaliWordPredictor
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.TransliterationEnhancementConfig
+import org.akshar.linguistics.context.PreviousWordKinds
 import org.akshar.linguistics.context.RomanContextRule
 import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import java.io.File
@@ -465,6 +466,11 @@ object AksharBenchmarkCli {
             perTokenAlts.add(wrapped)
             if (DevanagariUnicodeComposer.containsDevanagari(topText)) {
                 prevPrevNepali = prevNepali
+                prevNepali = topText
+            } else if (PreviousWordKinds.isNumber(topText)) {
+                // A number stays the previous word, as the keyboard passes the token before the
+                // cursor whatever it is: the follower term needs it.
+                prevPrevNepali = null
                 prevNepali = topText
             } else if (topText.isNotEmpty() && topText.all { it in 'a'..'z' || it in 'A'..'Z' }) {
                 prevPrevNepali = null

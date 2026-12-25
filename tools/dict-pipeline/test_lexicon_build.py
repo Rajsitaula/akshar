@@ -15,6 +15,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -33,6 +34,7 @@ import corpus_counts as cc  # noqa: E402
 import engine_forms  # noqa: E402
 import morphology  # noqa: E402
 import nepali_lexicon as lexicon  # noqa: E402
+import number_context  # noqa: E402
 import orthography_repairs as repairs  # noqa: E402
 import pack_manifests  # noqa: E402
 import prepare_name_lists as names  # noqa: E402
@@ -585,6 +587,7 @@ class PreparationTest(unittest.TestCase):
             self.assertEqual(names.read_names_table(path)["पोखरा"], ("wikidata:label", "wikidata:part"))
 
 
+
 SMALL_DIC = [
     "20", "गर्/1", "घर/15,18", "यो/13", "कार्य", "सूर्य", "डाकि/8", "पढाइ/8", "पनि", "मा", "काम", "छ", "उसले", "हो",
     "घरहरु", "सधैं", "सधैँ", "छन्", "म", "पानी/15",
@@ -606,7 +609,13 @@ CORPUS_B = (
 )
 
 
-def small_build(root: Path, more_news: Tuple[str, ...] = (), **overrides) -> lexicon.LexiconBuild:
+def small_build(
+    root: Path,
+    more_news: Tuple[str, ...] = (),
+    bound: Dict[str, Dict[str, Tuple[int, bool]]] = {},
+    **overrides,
+) -> lexicon.LexiconBuild:
+    """``bound``: corpus id -> word -> (uses after a number, follower), written as that corpus's table."""
     prepared, packs = root / "prep", root / "packs"
     specs = []
     for cid, part, text in (("news-a", "news", CORPUS_A + list(more_news)), ("talk-b", "general", CORPUS_B)):
@@ -618,6 +627,10 @@ def small_build(root: Path, more_news: Tuple[str, ...] = (), **overrides) -> lex
             "doc_kind": "sentence",
         })
     cc.build_tables(prepared, packs, specs)
+    counted = cc.load_manifest(packs / "base" / cc.MANIFEST_FILE)["corpora"]
+    for cid, rows in bound.items():
+        table = number_context.Table(cid, str(counted[cid]["train_sha256"]), sum(n for n, _f in rows.values()), dict(rows))
+        number_context.write_table(number_context.table_path(packs / "base", cid), table)
     expansion = lexicon.LegacyExpansion(
         closed_class_flags=frozenset({"13"}),
         priority_suffixes=frozenset(),
@@ -641,6 +654,188 @@ def small_build(root: Path, more_news: Tuple[str, ...] = (), **overrides) -> lex
         offensive=frozenset({"सूर्य"}),
     )
     return lexicon.build_lexicon(inputs._replace(**overrides))
+
+
+KOTLIN_MAIN = (
+    Path(__file__).resolve().parents[2]
+    / "core" / "nepali-linguistics" / "src" / "commonMain" / "kotlin" / "org" / "akshar" / "linguistics"
+)
+
+
+def group_context(uses: Dict[str, int], bound: Dict[str, Tuple[int, bool]]) -> number_context.GroupContext:
+    table = number_context.Table("c", "0" * 64, sum(n for n, _f in bound.values()), dict(bound))
+    return number_context.GroupContext([("c", {w: (n, 1) for w, n in uses.items()}, table)])
+
+
+class NumberContextTest(unittest.TestCase):
+    """The weight of a follower of numbers comes from its uses that do not stand after a number."""
+
+    # Forty ordinary words in three bands of use, a few of their uses after a number, and two
+    # words that stand almost only after one. Only one of the two is a follower for the engine.
+    USES = dict(
+        [(f"w{i}", 40 + i) for i in range(40)] + [("classifier", 400), ("counted", 400), ("rare", 3), ("plain", 300)]
+    )
+    BOUND = dict(
+        [(f"w{i}", (i % 3, False)) for i in range(40)]
+        + [("classifier", (360, True)), ("counted", (360, False)), ("rare", (2, True)), ("plain", (0, True))]
+    )
+
+    def test_table_round_trip_and_the_text_it_was_counted_on(self) -> None:
+        unigrams = {"जना": (10, 4), "घर": (5, 3)}
+        header = {"train_sha256": "a" * 64}
+        raw = [("जना", 7, True), ("घर", 1, False), ("अर्को", 2, False)]
+        table = number_context.make_table("c", header, raw, unigrams, "a" * 64, normalizer=lambda t: t)
+        self.assertEqual(table.after_number, 10, "a word below the table's minimum count still counts in the total")
+        self.assertEqual(table.rows, {"जना": (7, True), "घर": (1, False)})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = number_context.table_path(Path(tmp), "c")
+            number_context.write_table(path, table)
+            first = path.read_bytes()
+            self.assertEqual(number_context.read_table(path), table)
+            number_context.write_table(path, table)
+            self.assertEqual(path.read_bytes(), first, "the table is deterministic")
+            self.assertIsNone(number_context.read_table(Path(tmp) / "absent.tsv.gz"))
+        with self.assertRaises(ValueError):
+            number_context.make_table("c", header, raw, unigrams, "b" * 64, normalizer=lambda t: t)
+        with self.assertRaises(ValueError):
+            number_context.make_table("c", header, [("घर", 6, False)], unigrams, "a" * 64, normalizer=lambda t: t)
+
+    def test_concentration_is_fitted_from_the_spread_of_shares(self) -> None:
+        self.assertIsNone(number_context.fit_concentration({}, 0.1))
+        alike = {(100, 10): 200}
+        apart = {(100, 0): 180, (100, 100): 20}
+        self.assertGreater(
+            number_context.fit_concentration(alike, 0.1), 100 * number_context.fit_concentration(apart, 0.1)
+        )
+
+    def test_only_a_follower_with_bound_uses_is_discounted(self) -> None:
+        ctx = group_context(self.USES, self.BOUND)
+        self.assertIsNotNone(ctx.concentration)
+        self.assertLess(ctx.factor(["classifier"]), 0.2)
+        self.assertEqual(ctx.factor(["counted"]), 1.0, "no follower for the engine: the keyboard gives nothing back")
+        self.assertEqual(ctx.factor(["plain"]), 1.0, "a follower that stands after numbers less than words do")
+        self.assertEqual(ctx.factor(["unseen"]), 1.0, "no use in a text with word order")
+        self.assertEqual(ctx.factor(["w5"]), 1.0)
+        # Two of three uses say little: the share stays nearer the share of all words than 2/3.
+        self.assertLess(ctx.share(["rare"]), 2.0 / 3.0)
+        self.assertGreater(ctx.factor(["rare"]), ctx.factor(["classifier"]))
+        self.assertEqual(ctx.describe()["word_tokens_with_order"], sum(self.USES.values()))
+
+    def test_the_discount_reaches_the_weight_and_a_table_without_order(self) -> None:
+        ordered = corpus("ordered", "news", self.USES, tokens=sum(self.USES.values()))
+        legacy = corpus("legacy", "news", {"classifier": 900, "counted": 900, "w1": 100}, tokens=5000)
+        evidence = weighting.Evidence([ordered, legacy])
+        plain = weighting.WeightModel(evidence, shape=1.0)
+        model = weighting.WeightModel(evidence, shape=1.0, context=group_context(self.USES, self.BOUND))
+        self.assertLess(model.weight("classifier"), plain.weight("classifier"))
+        for word in ("counted", "plain", "w1", "w7", "unseen"):
+            self.assertEqual(model.weight(word), plain.weight(word), word)
+        self.assertEqual(
+            model.dispersed_probability("classifier", None), plain.dispersed_probability("classifier", None)
+        )
+        self.assertEqual(model.common_rate("classifier"), plain.common_rate("classifier"), "tiers read the full rate")
+        mixture = weighting.MixtureModel({"base": model}, {"base": 1.0})
+        before, after = mixture.weights("classifier")
+        self.assertEqual((before, after), (plain.weight("classifier"), model.weight("classifier")))
+        self.assertEqual(mixture.weights("counted")[0], mixture.weights("counted")[1])
+        self.assertEqual(model.describe()["number_context"]["ordered_corpora"], ["c"])
+        self.assertIsNone(plain.describe()["number_context"])
+
+    def test_the_discount_is_bounded_by_the_floor_and_by_what_the_keyboard_gives_back(self) -> None:
+        floor = weighting.attested_min_weight()
+        self.assertEqual(weighting.quantize_to_tsv(floor), 2)
+        self.assertEqual(weighting.quantize_to_tsv(floor - 1), 1)
+        scale = lambda p: max(1, min(1000, int(round(p))))  # noqa: E731
+        for full in (1000.0, 700.0, 300.0, 90.0, 30.0, 9.0, 6.0, 3.0):
+            stored = weighting.context_free_weight(scale, full, full * 1e-6)
+            self.assertLessEqual(stored, scale(full))
+            self.assertGreaterEqual(stored, min(scale(full), floor))
+            lost = weighting.runtime_frequency_score(scale(full)) - weighting.runtime_frequency_score(stored)
+            self.assertLessEqual(lost, weighting.RUNTIME_FOLLOWER_BOOST + 1e-12, full)
+            self.assertEqual(weighting.context_free_weight(scale, full, full), scale(full))
+            self.assertEqual(weighting.context_free_weight(scale, full, full * 0.999999), scale(full))
+        # A small discount is taken as it is: the bounds only limit it.
+        self.assertEqual(weighting.context_free_weight(scale, 700.0, 690.0), 690)
+        self.assertLess(weighting.covered_min_weight(700), 690)
+
+    def test_the_keyboard_side_of_the_rule_is_the_one_in_the_engine(self) -> None:
+        """The bound uses the engine's own numbers: this fails when a Kotlin constant moves alone."""
+        rule = (KOTLIN_MAIN / "context" / "RomanContextRule.kt").read_text(encoding="utf-8")
+        boost = re.search(r"const val DEFAULT_NUMBER_FOLLOWER_BOOST: Double = ([0-9.]+)", rule)
+        self.assertIsNotNone(boost)
+        self.assertEqual(float(boost.group(1)), weighting.RUNTIME_FOLLOWER_BOOST)
+        scale = re.search(r"const val FREQUENCY_SCORE_WEIGHT: Double = ([0-9.]+)", rule)
+        self.assertIsNotNone(scale)
+        self.assertEqual(float(scale.group(1)), weighting.RUNTIME_FREQUENCY_SCORE_WEIGHT)
+        self.assertIn("NepaliNumberEngine.isFollower(", rule)
+        self.assertIn("PreviousWordKinds.isNumber(", rule)
+        scoring = (KOTLIN_MAIN / "RomanizedNepaliTransliterator.kt").read_text(encoding="utf-8")
+        weights = set(re.findall(r"([0-9.]+) \* frequencyNorm\(m\.entry\.frequency\)", scoring))
+        self.assertEqual(weights, {repr(weighting.RUNTIME_FREQUENCY_SCORE_WEIGHT)})
+        norm = (KOTLIN_MAIN / "NepaliCoreLexicon.kt").read_text(encoding="utf-8")
+        self.assertIn("fun frequencyNorm(frequency: Int): Double = ln(1.0 + frequency.coerceAtLeast(0)) / ln(1001.0)", norm)
+        loader = (KOTLIN_MAIN / "AksharDictionaryLoader.kt").read_text(encoding="utf-8")
+        self.assertIn(f"const val AKSHAR_DICT_V1_SCALE_MAX: Int = {weighting.RUNTIME_STORED_MAX}", loader)
+        self.assertIn("const val MAX_FREQUENCY: Int = 1000", loader)
+        self.assertIn("(r.frequency.toDouble() * MAX_FREQUENCY / linearMax).roundToInt()", loader)
+        self.assertEqual([weighting.runtime_frequency(w) for w in (1, 500, 729, 1000)], [4, 502, 729, 1000])
+        self.assertAlmostEqual(weighting.runtime_frequency_score(1000), 1.2)
+
+    def test_every_table_of_the_packs_was_counted_on_the_text_of_its_word_counts(self) -> None:
+        for pack in sorted(p for p in bd.PACKS_DIR.iterdir() if (p / number_context.TABLE_DIR).is_dir()):
+            counted = cc.load_manifest(pack / cc.MANIFEST_FILE)["corpora"]
+            for path in sorted((pack / number_context.TABLE_DIR).glob("*.tsv.gz")):
+                table = number_context.read_table(path)
+                self.assertIn(table.corpus, counted, path)
+                self.assertEqual(path.name, table.corpus + ".tsv.gz")
+                self.assertEqual(table.train_sha256, counted[table.corpus]["train_sha256"], path)
+                uses = cc.read_unigram_table(pack / str(counted[table.corpus]["unigram_table"]["file"]))
+                for word, (bound, _follower) in table.rows.items():
+                    self.assertLessEqual(bound, uses[word][0], (path, word))
+
+    def test_the_follower_flags_of_the_tables_are_the_engine_list_of_today(self) -> None:
+        """The tables are counted by the engine's tool; this fails when the engine's list moves without a recount."""
+        engine = (KOTLIN_MAIN / "numbers" / "NepaliNumberEngine.kt").read_text(encoding="utf-8")
+        markers = (KOTLIN_MAIN / "numbers" / "NepaliNumberMarkers.kt").read_text(encoding="utf-8")
+        offered = re.search(r"private val FOLLOWERS: List<String> = listOf\((.*?)\n    \)", engine, re.S)
+        classifiers = re.search(r"internal val CLASSIFIERS: List<String> = listOf\((.*?)\)", markers)
+        self.assertIsNotNone(offered)
+        self.assertIsNotNone(classifiers)
+        followers = set(re.findall(r'"([^"]+)"', offered.group(1) + classifiers.group(1)))
+        followers.update(re.findall(r'private const val [A-Z]+_FOLLOWER = "([^"]+)"', engine))
+        self.assertGreater(len(followers), 20)
+        normalize = cc.TokenNormalizer()
+        followers = {normalize(w) for w in followers}
+        tables = 0
+        for pack in sorted(p for p in bd.PACKS_DIR.iterdir() if (p / number_context.TABLE_DIR).is_dir()):
+            for path in sorted((pack / number_context.TABLE_DIR).glob("*.tsv.gz")):
+                tables += 1
+                table = number_context.read_table(path)
+                flagged = {w for w, (_n, follower) in table.rows.items() if follower}
+                self.assertEqual(flagged, followers & set(table.rows), path)
+        self.assertGreaterEqual(tables, 3, "the shipped build has a table for each base corpus with word order")
+
+    def test_a_build_with_a_table_moves_only_the_weight_of_the_follower(self) -> None:
+        with tempfile.TemporaryDirectory() as plain_dir, tempfile.TemporaryDirectory() as bound_dir:
+            plain = small_build(Path(plain_dir))
+            word = "पनि"
+            rows = {"news-a": {word: (4, True), "घर": (1, False)}, "talk-b": {word: (3, True), "काम": (2, False)}}
+            build = small_build(Path(bound_dir), bound=rows)
+        self.assertEqual(set(build.entries), set(plain.entries))
+        moved = [w for w in plain.entries if build.entries[w].weight != plain.entries[w].weight]
+        self.assertEqual(moved, [word])
+        self.assertLess(build.entries[word].weight, plain.entries[word].weight)
+        self.assertGreaterEqual(build.entries[word].weight, weighting.covered_min_weight(plain.entries[word].weight))
+        for w, e in plain.entries.items():
+            self.assertEqual((build.entries[w].tier, build.entries[w].flags), (e.tier, e.flags), w)
+        review = build.review["number_context_weights"]
+        self.assertEqual([r[0] for r in review], [word])
+        self.assertEqual(review[0][1:3], (str(plain.entries[word].weight), str(build.entries[word].weight)))
+        self.assertEqual(build.stats["number_context_discounted_entries"], 1)
+        self.assertEqual(plain.stats["number_context_discounted_entries"], 0)
+        self.assertIn("number_context_table_sha256", build.stats["corpora_used"]["news-a"])
+        self.assertNotIn("number_context_table_sha256", plain.stats["corpora_used"]["news-a"])
+        self.assertEqual(build.pairs, plain.pairs)
 
 
 class LexiconBuildTest(unittest.TestCase):

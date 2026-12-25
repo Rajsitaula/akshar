@@ -31,8 +31,16 @@ data class RomanContextConfig(
     /** The kinds of previous word the table is asked about. */
     val kinds: Set<PreviousWordKind> = ALL_KINDS,
     /**
-     * Score added, after a number, to a candidate that is one of the number engine's followers
-     * (classifiers and units). Needs no table. 0 turns it off.
+     * Score added, after a number or a quantifier, to a candidate that is one of the number
+     * engine's followers (classifiers and units, [NepaliNumberEngine.isFollower]). Needs no table.
+     * 0 turns it off.
+     *
+     * The dictionary build weighs a follower by its uses that do not stand after a number
+     * (`tools/dict-pipeline/number_context.py`), so that a classifier does not outrank an
+     * everyday word of the same key where no number stands before it. This term is the other
+     * half: after a number it gives back at least what the build took, because the build never
+     * lowers a stored weight by more than this term is worth (`weighting.covered_min_weight`;
+     * its test reads [DEFAULT_NUMBER_FOLLOWER_BOOST] and [FREQUENCY_SCORE_WEIGHT] from this file).
      */
     val numberFollowerBoost: Double = DEFAULT_NUMBER_FOLLOWER_BOOST,
 ) {
@@ -42,7 +50,22 @@ data class RomanContextConfig(
     companion object {
         const val DEFAULT_WEIGHT: Double = 0.0
         const val DEFAULT_CAP: Double = 2.0
-        const val DEFAULT_NUMBER_FOLLOWER_BOOST: Double = 0.0
+        const val DEFAULT_NUMBER_FOLLOWER_BOOST: Double = 0.1
+
+        /**
+         * The weight of `frequencyNorm` in the score of a Romanized candidate: the scale on which
+         * [DEFAULT_NUMBER_FOLLOWER_BOOST] is stated.
+         */
+        const val FREQUENCY_SCORE_WEIGHT: Double = 1.2
+
+        /**
+         * The follower boost for a score that weighs `frequencyNorm` by [frequencyScoreWeight]:
+         * the same share of a word's weight as [DEFAULT_NUMBER_FOLLOWER_BOOST] is for a Romanized
+         * candidate, so every ranking that reads the lexicon weight gives a follower back, after
+         * a number, what the dictionary build took.
+         */
+        fun numberFollowerBoostFor(frequencyScoreWeight: Double): Double =
+            DEFAULT_NUMBER_FOLLOWER_BOOST * frequencyScoreWeight / FREQUENCY_SCORE_WEIGHT
         val ALL_KINDS: Set<PreviousWordKind> = PreviousWordKind.entries.toSet()
         val DEFAULT: RomanContextConfig = RomanContextConfig()
     }
@@ -59,6 +82,10 @@ data class RomanContextConfig(
  * overtaken, and a shipped or learned pair of words (worth 1.2 and more on the same scale)
  * outweighs the kind of the previous word.
  *
+ * A second term needs no table and is on in the shipped configuration: after a number or a
+ * quantifier, a candidate that is a follower of numbers (a classifier or a unit) gets
+ * [RomanContextConfig.numberFollowerBoost].
+ *
  * Nothing changes without a previous word: the ranking of a word typed alone, or first in a
  * sentence, is what it is without the rule.
  */
@@ -69,26 +96,22 @@ class RomanContextRule(
     /** Adds the rule's shifts to [scores], in place. */
     fun apply(scores: MutableMap<String, Double>, previous: String?, lexicon: NepaliCoreLexicon) {
         if (previous == null || scores.size < 2 || !config.isActive) return
-        val kind = PreviousWordKinds.of(previous, lexicon)
-        val asked = if (config.weight > 0.0 && kind in config.kinds) table else null
-        val followers = if (config.numberFollowerBoost > 0.0 && kind == PreviousWordKind.NUMBER) {
-            NepaliNumberEngine.followers(previous, ALL_FOLLOWERS).ifEmpty {
-                // A quantifier or a number the engine does not parse alone: the followers of a plain count.
-                NepaliNumberEngine.followers(PLAIN_COUNT, ALL_FOLLOWERS)
-            }
-        } else {
-            emptyList()
-        }
-        if (asked == null && followers.isEmpty()) return
+        val useTable = config.weight > 0.0 && table != null
+        // Without a table only "is it a number" is asked, which needs no analysis of the word.
+        val kind = if (useTable) PreviousWordKinds.of(previous, lexicon) else null
+        val asked = if (kind != null && kind in config.kinds) table else null
+        val afterNumber = if (kind != null) kind == PreviousWordKind.NUMBER else PreviousWordKinds.isNumber(previous)
+        val boostFollowers = config.numberFollowerBoost > 0.0 && afterNumber
+        if (asked == null && !boostFollowers) return
         for (entry in scores.entries) {
             val word = entry.key
             if (!DevanagariUnicodeComposer.containsDevanagari(word)) continue
             var shift = 0.0
-            if (asked != null) {
+            if (asked != null && kind != null) {
                 val preference = asked.preference(word, kind)
                 if (preference != 0.0) shift += config.weight * preference.coerceIn(-config.cap, config.cap)
             }
-            if (followers.isNotEmpty() && word in followers) shift += config.numberFollowerBoost
+            if (boostFollowers && NepaliNumberEngine.isFollower(word)) shift += config.numberFollowerBoost
             if (shift != 0.0) entry.setValue(entry.value + shift)
         }
     }
@@ -100,8 +123,8 @@ class RomanContextRule(
         return scores.getValue(word)
     }
 
-    private companion object {
-        const val ALL_FOLLOWERS = 64
-        const val PLAIN_COUNT = "\u096B"
+    companion object {
+        /** The rule of the shipped configuration: no table, the follower term only. */
+        val DEFAULT: RomanContextRule = RomanContextRule(null)
     }
 }

@@ -44,14 +44,22 @@ import org.akshar.linguistics.context.RomanContextRule
 import org.akshar.linguistics.lm.NepaliLmText
 import org.akshar.linguistics.lm.Sha256
 import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.numbers.NepaliNumberEngine
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 
 /**
  * The build tool and the measurements of typing context that needs no language model
- * (`AksharBenchmarkCli typing-context --mode build|grid|probe|kinds|pairs`). It reads development
- * material only: a path that names the held-out suite is refused.
+ * (`AksharBenchmarkCli typing-context --mode build|grid|probe|kinds|pairs|number-context`). It
+ * reads development material only: a path that names the held-out suite is refused.
  *
+ * - `number-context`: for the dictionary build (`tools/dict-pipeline/number_context.py`). Reads
+ *   one prepared corpus (`--train`, one sentence a line) and writes, for every token that stands
+ *   directly after a number or a quantifier ([PreviousWordKinds.isNumber]) at least once, how
+ *   often it does and whether the number engine lists it as a follower
+ *   ([NepaliNumberEngine.isFollower]). It needs no lexicon, so the table does not depend on the
+ *   dictionary it helps to build.
  * - `build`: counts the kind of the previous word over prepared running text of the chosen packs
  *   of `tools/lm/sources.json` and writes a [RomanContextClassTable], a readable report and a
  *   manifest with the sources, their licences and the counts. A source that is not of class
@@ -83,12 +91,13 @@ internal object TypingContextCli {
 
     /**
      * The rule of `--context-table`, `--context-weight`, `--context-cap`, `--context-kinds` and
-     * `--context-follower-boost`, or `null` when neither a weight nor a boost is given.
+     * `--context-follower-boost`, or `null` (the shipped rule) when neither a weight nor a boost
+     * is given. `--context-follower-boost 0` without a weight is the rule switched off.
      */
     fun ruleOf(opts: Map<String, String>): RomanContextRule? {
+        if (opts["context-weight"] == null && opts["context-follower-boost"] == null) return null
         val weight = opts["context-weight"]?.toDouble() ?: 0.0
-        val boost = opts["context-follower-boost"]?.toDouble() ?: 0.0
-        if (weight <= 0.0 && boost <= 0.0) return null
+        val boost = opts["context-follower-boost"]?.toDouble() ?: RomanContextConfig.DEFAULT_NUMBER_FOLLOWER_BOOST
         val table = tableOf(opts)
         require(weight <= 0.0 || table != null) { "--context-weight needs --context-table" }
         val config = RomanContextConfig(
@@ -102,6 +111,10 @@ internal object TypingContextCli {
 
     fun run(opts: Map<String, String>) {
         for ((key, value) in opts) require(HELD_OUT !in value) { "--$key names the held-out suite" }
+        if (opts["mode"] == "number-context") {
+            numberContext(opts)
+            return
+        }
         val lexicon = AksharDictionaryLoader.loadNepaliBinaryLexicon(
             bytes = File(opts.getValue("ne-akd")).readBytes(),
             base = NepaliCoreLexicon.default(),
@@ -111,9 +124,10 @@ internal object TypingContextCli {
             "build" -> build(opts, lexicon, out)
             "grid" -> grid(opts, lexicon, out)
             "probe" -> probe(opts, lexicon, out)
+            "followers" -> followers(opts, lexicon, out)
             "kinds" -> kinds(opts, lexicon, out)
             "pairs" -> pairs(opts, lexicon, out)
-            else -> error("--mode build|grid|probe|kinds|pairs")
+            else -> error("--mode build|grid|probe|kinds|pairs|number-context")
         }
         print(out)
         opts["out-text"]?.let { write(it, out.toString()) }
@@ -143,6 +157,55 @@ internal object TypingContextCli {
             if (words >= maxWords) break
         }
         return lines
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // number-context
+
+    /**
+     * `--train <train.txt> --out <raw table>`. Rows are `token<TAB>after a number<TAB>follower`,
+     * sorted by token, tokens as they are written in the text (the build normalises and merges
+     * them). The header names the SHA-256 of the text, so a table can be tied to the corpus whose
+     * word counts the build reads.
+     */
+    private fun numberContext(opts: Map<String, String>) {
+        val train = File(opts.getValue("train"))
+        val after = HashMap<String, Int>()
+        val isNumber = HashMap<String, Boolean>()
+        val digest = MessageDigest.getInstance("SHA-256")
+        var tokens = 0L
+        var bound = 0L
+        train.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
+            for (line in lines) {
+                digest.update(line.toByteArray(StandardCharsets.UTF_8))
+                digest.update('\n'.code.toByte())
+                var previous: String? = null
+                for (token in line.split(' ', '\t')) {
+                    if (token.isEmpty()) continue
+                    tokens++
+                    val before = previous
+                    previous = token
+                    if (before == null || token.startsWith("<")) continue
+                    if (isNumber.getOrPut(before) { PreviousWordKinds.isNumber(before) }) {
+                        after[token] = (after[token] ?: 0) + 1
+                        bound++
+                    }
+                }
+            }
+        }
+        val out = StringBuilder()
+        out.append("# akshar-number-context-raw-v1\n")
+        out.append("# train_sha256=").append(digest.digest().joinToString("") { "%02x".format(it) }).append('\n')
+        out.append("# tokens=").append(tokens).append('\n')
+        out.append("# after_number=").append(bound).append('\n')
+        out.append("# token\tafter_number\tfollower\n")
+        for (token in after.keys.sorted()) {
+            val key = NepaliWordForms.lookupKey(DevanagariUnicodeComposer.normalizeDevanagari(token))
+            val follower = if (NepaliNumberEngine.isFollower(key)) 1 else 0
+            out.append(token).append('\t').append(after.getValue(token)).append('\t').append(follower).append('\n')
+        }
+        write(opts.getValue("out"), out.toString())
+        println("number-context\t${train.path}\ttokens=$tokens\tafter_number=$bound\ttypes=${after.size}")
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -249,7 +312,9 @@ internal object TypingContextCli {
     private fun pointsOf(opts: Map<String, String>): List<Point> {
         val table = tableOf(opts)
         val points = ArrayList<Point>()
-        points.add(Point("none", null))
+        // "none" is the engine without the rule, not the shipped rule, so that a point with the
+        // shipped follower boost can be compared with it.
+        points.add(Point("none", RomanContextRule(null, RomanContextConfig(numberFollowerBoost = 0.0))))
         for (spec in list(opts, "points", ';')) {
             val label = spec.substringBefore('=')
             val parts = spec.substringAfter('=').split(':')
@@ -382,14 +447,53 @@ internal object TypingContextCli {
     // ---------------------------------------------------------------------------------------------
     // probe and kinds
 
+    /**
+     * The whole class of number followers through the Romanized path: each follower is typed by
+     * its romanization (and by the same key with long vowels written short), alone and after
+     * each previous word of `--prevs`. A row says which word came first and at which place the
+     * follower stood; the last lines count the followers that came first.
+     */
+    private fun followers(opts: Map<String, String>, lexicon: NepaliCoreLexicon, out: StringBuilder) {
+        val transliterator = transliteratorOf(opts, lexicon)
+        val rule = ruleOf(opts)
+        val previousWords = listOf("") + (list(opts, "prevs").ifEmpty { listOf("5", "५", "तीन", "दुई", "धेरै") })
+        val first = IntArray(previousWords.size)
+        var rows = 0
+        out.append("# word\tkey\tin_lexicon")
+        for (p in previousWords) out.append("\tafter[").append(p).append("]")
+        out.append('\n')
+        for (word in NepaliNumberEngine.followerWords()) {
+            val roman = NepaliPhonetics.romanize(word)
+            val short = roman.replace("aa", "a").replace("ee", "i").replace("oo", "u")
+            for (key in linkedSetOf(roman, short)) {
+                if (key.isBlank()) continue
+                rows++
+                out.append(word).append('\t').append(key).append('\t').append(lexicon.contains(word))
+                for ((i, previous) in previousWords.withIndex()) {
+                    val found = transliterator.transliterate(key, previous.ifEmpty { null }, 8, contextRule = rule)
+                        .map { it.text }.filter { DevanagariUnicodeComposer.containsDevanagari(it) }
+                    val place = found.indexOf(word) + 1
+                    if (place == 1) first[i]++
+                    out.append('\t').append(found.firstOrNull() ?: "-").append('/').append(place)
+                }
+                out.append('\n')
+            }
+        }
+        for ((i, previous) in previousWords.withIndex()) {
+            out.append("# follower first after [").append(previous).append("]: ").append(first[i])
+                .append(" of ").append(rows).append('\n')
+        }
+    }
+
     private fun probe(opts: Map<String, String>, lexicon: NepaliCoreLexicon, out: StringBuilder) {
         val transliterator = transliteratorOf(opts, lexicon)
-        val rule = requireNotNull(ruleOf(opts)) { "--context-weight or --context-follower-boost is needed" }
+        val rule = ruleOf(opts) ?: RomanContextRule.DEFAULT
+        val off = RomanContextRule(null, RomanContextConfig(numberFollowerBoost = 0.0))
         val key = opts.getValue("key")
         val previous = opts["prev"]
         val kind = previous?.let { PreviousWordKinds.of(it, lexicon) }
         out.append("# key=$key after [${previous.orEmpty()}] kind=${kind?.name ?: "none"}\n")
-        val without = transliterator.transliterate(key, previous, 5)
+        val without = transliterator.transliterate(key, previous, 5, contextRule = off)
         val with = transliterator.transliterate(key, previous, 5, contextRule = rule)
         fun shown(list: List<org.akshar.linguistics.TransliterationCandidate>): String =
             list.joinToString(" ") { "${it.text}:${"%.4f".format(it.confidence)}" }
