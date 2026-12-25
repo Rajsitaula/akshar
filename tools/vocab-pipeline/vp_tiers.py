@@ -10,8 +10,16 @@ dictionary build calls them.
 
 What this pipeline passes:
 
-    sources         ``open-word-list`` when the project's open list or a list compiled by people
-                    holds the word, ``corpus`` when running text shows it
+    sources         ``corpus`` when running text of the scope shows the word. ``open-word-list`` when
+                    the project's open list or a list compiled by people holds it, and also when
+                    no text of the scope shows it: every word that reaches this rule is a
+                    validated word of this vocabulary, so a word without a count is one the
+                    vocabulary lists on other evidence (a source that carries no counts, or text
+                    outside the scope). The rule's test "neither lexical nor corpus evidence"
+                    asks whether anything vouches for the word, and the validity property has
+                    answered that. Such a word is a lexeme without corpus evidence: RARE with
+                    the EXTENDED bit, or a form of an entry in common use. A name without a
+                    count stays a name
     count, groups   occurrences, and independent text origins that show the word
     per_million     the larger of the pooled and the register-balanced rate (``vp_frequency``),
                     0 for a word that no text shows
@@ -80,7 +88,7 @@ def starter_words(directory: Path = ENGINE_LISTS_DIR) -> FrozenSet[str]:
 def facts(word: str, *, listed: bool, count: int, groups: int, per_million: float, bound_marker: bool,
           strong_name: bool, engine_root: str, engine_variant: bool, starter: bool) -> tiers.WordFacts:
     sources = set()
-    if listed:
+    if listed or (count <= 0 and not strong_name):
         sources.add("open-word-list")
     if count > 0:
         sources.add("corpus")

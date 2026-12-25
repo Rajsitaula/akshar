@@ -254,7 +254,10 @@ accuracy of the three choices are not measured by this pipeline.
   rate, or a place in the engine's starter word lists. A regular form of an entry in common use
   that has little evidence of its own is INFLECTED; a form with the rate of its own is COMMON;
   a form of an entry that is not in common use is judged like any other word. Every form reading
-  here is the engine's, so no form is INFLECTED merely for being a form. The validity band and
+  here is the engine's, so no form is INFLECTED merely for being a form. A validated word that
+  no text of the scope shows is passed as a listed word (a lexeme without corpus evidence: RARE
+  with the EXTENDED bit, or a form of an entry in common use), never as a word nothing vouches
+  for: whether a word exists is the validity property's question. The validity band and
   the spelling level are not inputs of the tier: band `valid` caps nothing, and a doubted
   spelling keeps its tier (the strict columns are for a build that holds it back). FRAGMENT,
   MISSPELLING and REGIONAL are not assigned here: known mistakes are not in the production list

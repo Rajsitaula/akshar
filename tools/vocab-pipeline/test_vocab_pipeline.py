@@ -522,6 +522,27 @@ class Properties(unittest.TestCase):
         # a word that no text of the scope shows has no rate, whatever the table says
         self.assertEqual(word_facts("घर", listed=True, count=0, per_million=50.0).per_million, 0.0)
 
+    def test_a_validated_word_without_a_count_is_a_listed_word_not_an_unverified_one(self) -> None:
+        import tiers
+        # no text of the scope shows it: the vocabulary lists it on other evidence
+        bare = word_facts("अदृश्य", count=0, groups=0, per_million=0.0)
+        tier, flags, rule, _, _ = vp.tier_for(bare, vp.S_SUPPORTED, False)
+        self.assertEqual((tier, rule), (tiers.TIER_RARE, "lexeme-without-corpus-evidence"))
+        self.assertTrue(flags & tiers.FLAG_EXTENDED, "RARE without corpus evidence carries the EXTENDED bit")
+        self.assertIsNone(tiers.check_flags(flags))
+        # ... and a regular form of an entry in common use is a form
+        form = word_facts("घरतिर", count=0, groups=0, per_million=0.0, engine_root="घर")
+        self.assertEqual(vp.tier_for(form, vp.S_SUPPORTED, True)[0], tiers.TIER_INFLECTED)
+        self.assertEqual(vp.tier_for(form, vp.S_SUPPORTED, False)[0], tiers.TIER_RARE)
+        # a starter word needs no count; a name without a count stays a name
+        starter = word_facts("घर", count=0, groups=0, per_million=0.0, starter=True)
+        self.assertEqual(vp.tier_for(starter, vp.S_SUPPORTED, False)[0], tiers.TIER_COMMON)
+        name = word_facts("काठमाडौँ", count=0, groups=0, per_million=0.0, strong_name=True)
+        self.assertEqual(vp.tier_for(name, vp.S_SUPPORTED, False)[0], tiers.TIER_PROPER_NOUN)
+        # the rule's verdict "nothing vouches for this word" is never asked of a validated word
+        for f in (bare, form, starter, name):
+            self.assertNotEqual(vt.first(f)[1], "no-lexical-or-corpus-evidence")
+
     def test_a_form_is_stored_as_a_form_when_its_root_is_in_common_use(self) -> None:
         import tiers
         form = word_facts("घरमा", per_million=0.3, engine_root="घर")
