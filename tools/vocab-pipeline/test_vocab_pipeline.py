@@ -156,6 +156,40 @@ class Registry(unittest.TestCase):
         for gid, group in policy["origin_groups"].items():
             self.assertTrue(group["reason"], gid)
 
+    def test_every_origin_group_has_a_written_curated_status(self) -> None:
+        cur = vr.curation()
+        self.assertFalse(set(cur.curated) & set(cur.uncurated))
+        for table in (cur.curated, cur.uncurated, cur.uncurated_sources):
+            for name, reason in table.items():
+                self.assertTrue(reason.strip(), name)
+        self.assertLessEqual(set(cur.first_reading), set(cur.uncurated))
+        self.assertLessEqual(set(cur.undecided), set(cur.curated))
+        source = lambda sid, group, status="used": vr.Source(**{**{f: "" for f in vr.Source._fields}, "id": sid,
+                                                              "group": group, "status": status})
+        some = sorted(cur.curated)[0], sorted(cur.uncurated)[0]
+        vr.check_curation([source("a", some[0]), source("b", some[1])], cur)
+        vr.check_curation([source("a", some[0]), source("n", "a-group-nobody-listed", "skipped:class-rejected")], cur)
+        with self.assertRaises(RuntimeError) as failed:
+            vr.check_curation([source("a", some[0]), source("n", "a-group-nobody-listed")], cur)
+        self.assertIn("a-group-nobody-listed", str(failed.exception))
+        both = cur._replace(uncurated={**cur.uncurated, some[0]: "listed twice"})
+        with self.assertRaises(RuntimeError):
+            vr.check_curation([source("a", some[0])], both)
+        with self.assertRaises(RuntimeError):
+            vr.check_curation([source("a", some[0])], cur._replace(undecided=("a-group-nobody-listed",)))
+        # a group can be listed by the digest of its name, where a tracked file must not hold the name
+        key = vr.group_digest("a-group-nobody-listed")
+        self.assertRegex(key, "^sha256:[0-9a-f]{16}$")
+        hidden = cur._replace(uncurated={**cur.uncurated, key: "listed by digest"}, first_reading=(key,))
+        named = vr.check_curation([source("a", some[0]), source("n", "a-group-nobody-listed")], hidden)
+        self.assertEqual(named.uncurated["a-group-nobody-listed"], "listed by digest")
+        self.assertEqual(named.first_reading, ("a-group-nobody-listed",))
+        self.assertNotIn(key, named.uncurated)
+        for table in (cur.curated, cur.uncurated):
+            for name in table:
+                if name.startswith("sha256:"):
+                    self.assertRegex(name, "^sha256:[0-9a-f]{16}$")
+
     def test_bulk_distribution(self) -> None:
         policy = {"bulk_distribution": {}}
         self.assertEqual(vr.bulk_distribution({"id": "a", "class": "production"}, policy)[0], "cleared")
@@ -426,6 +460,67 @@ class Properties(unittest.TestCase):
         self.assertEqual(band(mixed, 7)[0], vp.BAND_UNVERIFIED, "a crawl holds copies of text published elsewhere")
         mixed[7] = "3"
         self.assertEqual(band(mixed, 7), (vp.BAND_VALID, "evidence:curated-documents"))
+
+    def test_the_strict_reading_counts_documents_inside_curated_sources(self) -> None:
+        one = attest_row("कखग", 3, 3, 3, 3)
+        one[4] = "0,7,8"                           # one curated origin and two that are not
+        first = vp.evidence_band(rec("कखग", a=one), vp.S_UNCHALLENGED, self.CURATED, 7)
+        self.assertEqual(first, (vp.BAND_VALID, "evidence:curated-and-another"))
+        alone = attest_row("कखग", 2, 2, 3, 3)
+        alone[4] = "0,7"                           # one curated origin and the web crawls
+        band = lambda docs, n=1, a=alone, ctx=None: vp.evidence_band(
+            rec("कखग", a=a, ctx=ctx), vp.S_UNCHALLENGED, self.CURATED, 7, n, docs)
+        self.assertEqual(vp.evidence_band(rec("कखग", a=alone), vp.S_UNCHALLENGED, self.CURATED, 7),
+                         (vp.BAND_VALID, "evidence:curated-documents"), "three documents wherever they are")
+        self.assertEqual(band(1)[0], vp.BAND_UNVERIFIED, "one document in the curated origin and two in a crawl")
+        self.assertEqual(band(2)[0], vp.BAND_UNVERIFIED)
+        self.assertEqual(band(3), (vp.BAND_VALID, "evidence:curated-documents"), "one curated source is enough")
+        self.assertEqual(band(3, 0)[0], vp.BAND_UNVERIFIED, "the origin is not curated in the strict reading")
+        # a word that the curated route does not take is judged like a word of uncurated text
+        wide = list(alone)
+        wide[7] = "900"
+        ctx = ["कखग", "400", "90", "80", "30", "200", "390", "2", "0", "0", "8"]
+        self.assertEqual(band(1, 1, wide, ctx), (vp.BAND_VALID, "evidence:broad-web-in-context"))
+        self.assertEqual(band(1, 1, wide)[0], vp.BAND_UNVERIFIED)
+        # the strict reading never validates what the first does not, and never ranks a word higher
+        order = {vp.BAND_UNVERIFIED: 0, vp.BAND_VALID: 1, vp.BAND_HIGH: 2}
+        for groups in ("0", "0,1", "0,7", "7", "7,8", "0,8"):
+            for docs in (1, 3, 30):
+                for context in (None, ctx):
+                    a = attest_row("कखग", len(groups.split(",")), len(groups.split(",")), docs, docs)
+                    a[4] = groups
+                    r = rec("कखग", a=a, ctx=context)
+                    loose = vp.evidence_band(r, vp.S_UNCHALLENGED, self.CURATED, 7)[0]
+                    curated = sum(1 for g in groups.split(",") if int(g) in self.CURATED)
+                    for n in range(curated + 1):
+                        for inside in range(0, docs + 1, max(1, docs // 3)):
+                            tight = vp.evidence_band(r, vp.S_UNCHALLENGED, self.CURATED, 7, n, inside)[0]
+                            self.assertLessEqual(order[tight], order[loose], (groups, docs, n, inside))
+
+    def test_an_older_spelling_is_a_candidate_for_an_accepted_alternative_and_not_a_mistake(self) -> None:
+        self.assertEqual(vp.alternative(vp.S_WEAKER, "vowel-length"), vp.ALT_CANDIDATE)
+        self.assertEqual(vp.alternative(vp.S_WEAKER, "nasal,sibilant"), vp.ALT_CANDIDATE)
+        self.assertEqual(vp.alternative(vp.S_WEAKER, "ba-va,ya-e"), vp.ALT_WEAKER, "one class is not a named one")
+        self.assertEqual(vp.alternative(vp.S_WEAKER, "-"), vp.ALT_WEAKER)
+        self.assertEqual(vp.alternative(vp.S_BOTH, "vowel-length"), vp.ALT_ACCEPTED)
+        self.assertEqual(vp.alternative(vp.S_SECONDARY, "nasal"), vp.ALT_ACCEPTED)
+        self.assertEqual(vp.alternative(vp.S_UNDECIDED, "nasal"), vp.ALT_OPEN)
+        self.assertEqual(vp.alternative(vp.S_CONTESTED, "ya-e"), vp.ALT_OPEN)
+        self.assertEqual(vp.alternative(vp.S_MISSPELLING, "vowel-length"), vp.ALT_MISTAKE)
+        self.assertEqual(vp.alternative(vp.S_SUSPECT, "-"), vp.ALT_NONE, "a suspicion is neither")
+        self.assertEqual(vp.alternative(vp.S_SUPPORTED, "-"), vp.ALT_NONE)
+        import vp_variants
+        self.assertLessEqual(vp.ALTERNATIVE_CLASSES, set(vp_variants.FEATURE_NAMES))
+
+    def test_the_strict_band_of_a_form_follows_the_strict_band_of_its_stem(self) -> None:
+        m = morph_row("कखगको", "कखग", "NOUN.GEN:को", "form-of-unknown-root")
+        none = (vp.BAND_UNVERIFIED, "no-positive-evidence-yet")
+        stem = lambda strict: ["कखग", vp.BAND_VALID, vp.S_UNCHALLENGED, strict]
+        self.assertEqual(vp.with_stem_strict(m, *none, vp.S_UNCHALLENGED, stem(vp.BAND_VALID)),
+                         (vp.BAND_VALID, "evidence:form-of-validated-stem"))
+        self.assertEqual(vp.with_stem_strict(m, *none, vp.S_UNCHALLENGED, stem("-")), none)
+        self.assertEqual(vp.with_stem_strict(m, *none, vp.S_UNDECIDED, stem(vp.BAND_VALID)), none)
+        self.assertEqual(vp.with_stem_strict(m, *none, vp.S_UNCHALLENGED, None), none)
 
     def test_a_regular_form_stands_or_falls_with_its_stem(self) -> None:
         m = morph_row("बिकासको", "बिकास", "NOUN.GEN:को", "form-of-known-root")
@@ -777,11 +872,15 @@ class SmallRun(unittest.TestCase):
 
     WORDS_A = [("घर", 900, 300), ("घरमा", 300, 200), ("घरहरू", 200, 150), ("घरहरु", 40, 30), ("नेपाल", 800, 400),
                ("राष्ट्रिय", 700, 300), ("राष्टिय", 12, 10), ("र", 5000, 900), ("छ", 4000, 900), ("है", 30, 5),
-               ("टिकटक", 50, 20), ("abc", 9, 9), ("घर2", 3, 3), ("गर्दैछ", 60, 40), ("काठमाडौँ", 300, 200)]
+               ("टिकटक", 50, 20), ("abc", 9, 9), ("घर2", 3, 3), ("गर्दैछ", 60, 40), ("काठमाडौँ", 300, 200),
+               ("फुर्सद", 2, 1), ("बिहानी", 9, 5)]
     WORDS_B = [("घर", 90, 60), ("घरमा", 30, 20), ("घरहरू", 20, 15), ("नेपाल", 80, 40), ("राष्ट्रिय", 70, 30),
                ("र", 500, 90), ("छ", 400, 90), ("टिकटक", 5, 2), ("घरहरु", 4, 3), ("गर्दैछ", 6, 4)]
     NAMES = [("काठमाडौँ", 1, 1), ("नेपाल", 1, 1)]
     SCANNED = [("घर", 3, 1), ("कखगघ", 2, 1), ("राष्ट्रिथ", 1, 1)]
+    # A second source of the origin news-a that the policy of the test calls uncurated: reader
+    # comments under the articles. Its documents count in the first reading and not in the strict one.
+    COMMENTS = [("झिल्के", 6, 4), ("फुर्सद", 3, 2)]
     LISTED = ("घर", "नेपाल", "राष्ट्रिय", "र", "छ")
     KNOWN = {
         "घर": ("घर", "LISTED", "root-known"), "नेपाल": ("नेपाल", "LISTED", "root-known"),
@@ -792,7 +891,26 @@ class SmallRun(unittest.TestCase):
         "गर्दैछ": ("गर्नु", "VERB.CONT:दैछ@JOINED", "unanalysed"),
     }
 
+    def setUp(self) -> None:
+        """The groups of the small run are not in the policy file; the test writes a copy that has them."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        policy = vr.load_policy()
+        policy["curated_groups"] = {"news-a": "edited news", "talk-b": "transcripts made by hand",
+                                    "places": "a gazetteer", "lit-d": "edited books"}
+        policy["uncurated_groups"] = {"scan-c": "read from page images by a program"}
+        policy["uncurated_sources"] = {"zine-e": "reader comments under the articles"}
+        policy["curated_in_the_first_reading"] = {"groups": ["scan-c"]}
+        policy["curation_undecided"] = []
+        path = Path(folder.name) / "sources_policy.json"
+        path.write_text(json.dumps(policy, ensure_ascii=False), encoding="utf-8")
+        self.addCleanup(setattr, vr, "POLICY_FILE", vr.POLICY_FILE)
+        vr.POLICY_FILE = path
+
     def build(self, root: Path) -> vc.Run:
+        write_source(root, "zine-e", {"class": "internal", "kind": "running-text", "register": "web",
+                                      "origin_group": {"id": "news-a", "note": "comments under the same articles"}},
+                     self.COMMENTS)
         write_source(root, "news-a", {"class": "internal", "kind": "running-text", "register": "news"}, self.WORDS_A)
         write_source(root, "talk-b", {"class": "production", "kind": "transcripts", "register": "conversational"},
                      self.WORDS_B)
@@ -893,6 +1011,27 @@ class SmallRun(unittest.TestCase):
             self.assertEqual({k: v for k, v in against.items() if k not in ("base", "delta_file")},
                              {k: v for k, v in stats.items() if k not in ("base", "delta_file")})
             self.assertTrue((added.out / "delta-vs-t1r.tsv.gz").exists())
+            # the same after both runs were computed again from a later stage: the chain of base runs
+            # says that both go back to t1 and that one of them added the source
+            later, later_added = vc.Run(root, "t1d"), vc.Run(root, "t1b2")
+            for new, old in ((later, again), (later_added, added)):
+                new.ensure()
+                if not (old.out / "generated-forms.tsv.gz").exists():
+                    with vc.Writer(old.out / "generated-forms.tsv.gz") as out:
+                        out.row(("form", "stem", "rule"))
+                vocab_pipeline.adopt(new, old, "properties")
+                vc.write_json(new.work / "base.json", {"base": old.id, "from": "properties"})
+                vp.run_stage(new)
+            self.assertEqual(vc.lineage(later), ("t1", None))
+            self.assertEqual(vc.lineage(later_added), ("t1", "lit-d"))
+            chained = vp_delta.run_stage(later_added, compare="t1d")
+            self.assertEqual((chained["base"], chained["started_from"], chained["added_source"],
+                              chained["recomputed_from_stage"]), ("t1d", "t1", "lit-d", "-"))
+            self.assertEqual(chained["words"], against["words"])
+            self.assertEqual(chained["production_by_the_strict_reading"], against["production_by_the_strict_reading"])
+            newly = chained["rows_that_entered_a_production_list"]["larger"]
+            self.assertEqual(newly["entered_in_the_first_reading"], chained["production"]["larger"]["entered"])
+            self.assertLessEqual(newly["of_these_validated_by_the_strict_reading"], newly["entered_in_the_first_reading"])
             with self.assertRaises(SystemExit):
                 vp_delta.run_stage(added, compare="t2")
             with self.assertRaises(SystemExit):
@@ -992,11 +1131,47 @@ class SmallRun(unittest.TestCase):
             self.assertEqual(research["टिकटक"][C["distribution"]], vp.D_ELIGIBLE)
             self.assertEqual(research["है"][C["distribution"]], vp.D_UNRESOLVED)
             self.assertEqual(research["है"][C["sole_source"]], "news-a")
+            # the two readings of the validity: the first counts every document of a curated group,
+            # the strict one the documents inside curated sources
+            pair = lambda w: (research[w][C["validity_band"]], research[w][C["validity_basis"]],
+                              research[w][C["validity_band_strict"]], research[w][C["validity_basis_strict"]],
+                              research[w][C["curated_docs"]], research[w][C["curated_docs_strict"]])
+            self.assertEqual(pair("फुर्सद"), (vp.BAND_VALID, "evidence:curated-documents", vp.BAND_UNVERIFIED,
+                                               "no-positive-evidence-yet", "3", "1"),
+                             "one document in the edited source and two in the comments")
+            self.assertEqual(pair("झिल्के"), (vp.BAND_VALID, "evidence:curated-documents", vp.BAND_UNVERIFIED,
+                                              "no-positive-evidence-yet", "4", "0"))
+            self.assertEqual(pair("बिहानी"), (vp.BAND_VALID, "evidence:curated-documents", vp.BAND_VALID,
+                                              "evidence:curated-documents", "5", "5"), "one curated source is enough")
+            for word, row in research.items():
+                if row[C["validity_band_strict"]] in vp.VALIDATED_BANDS:
+                    self.assertIn(row[C["validity_band"]], vp.VALIDATED_BANDS, word)
+            # nothing is deleted and no row set changes: the word is where the first reading puts it
+            self.assertNotIn("झिल्के", self.table(run.out / "unverified.tsv.gz"))
+            for name in ("validated.tsv.gz", "high-confidence.tsv.gz", "unverified.tsv.gz", "proper-nouns.tsv.gz",
+                         "production-cleared.tsv.gz"):
+                head = next(vc.rows(run.out / name))
+                self.assertIn("validity_band_strict", head, name)
+                self.assertIn("validity_basis_strict", head, name)
+            rare_head = next(vc.rows(run.out / "rare-literary.tsv.gz"))
+            self.assertEqual(rare_head[-4:], ["why", "validity_band_strict", "validity_basis_strict", "spelling_alternative"],
+                             "the added columns come after every column a list had before")
+            for name in ("validated.tsv.gz", "unverified.tsv.gz", "proper-nouns.tsv.gz"):
+                self.assertEqual(next(vc.rows(run.out / name))[-3:],
+                                 ["validity_band_strict", "validity_basis_strict", "spelling_alternative"], name)
+            listed = self.table(run.out / "validated.tsv.gz")
+            head = next(vc.rows(run.out / "validated.tsv.gz"))
+            self.assertEqual(listed["झिल्के"][head.index("validity_band_strict")], vp.BAND_UNVERIFIED)
             # aliases: the misspelling points to the validated spelling; the suspicion does not
             aliases = (run.out / "aliases.tsv").read_text(encoding="utf-8").splitlines()
             self.assertEqual(aliases[0], "# akshar-aliases-v1")
+            self.assertTrue(aliases[1].startswith("# columns: input, preferred, kind, source_class"), aliases[1])
+            rows = [a.split("\t") for a in aliases[2:]]
+            self.assertTrue(all(len(r) == 4 for r in rows), "every alias row has the class of its input")
+            for source, _preferred, _kind, source_class in rows:
+                self.assertEqual(source_class, research[source][C["spelling_alternative"]], source)
             if research["घरहरू"][C["validity_band"]] in vp.VALIDATED_BANDS:
-                self.assertIn("घरहरु\tघरहरू\tmisspelling", aliases)
+                self.assertIn("घरहरु\tघरहरू\tmisspelling\tmistake", aliases)
             self.assertFalse([a for a in aliases if a.startswith("राष्टिय\t")])
             production = self.table(run.out / "production-cleared.tsv.gz")
             for bad in ("घरहरु", "गर्दैछ", "राष्टिय", "abc", "कखगघ", "राष्ट्रिथ"):
@@ -1007,6 +1182,14 @@ class SmallRun(unittest.TestCase):
                         "tier_rule", "spelling", "kind", "stem", "starter"):
                 self.assertIn(col, header)
             H = {name: i for i, name in enumerate(header)}
+            self.assertEqual(header[:len(header) - 6], [c for c in header if c not in (
+                "validity_band_strict", "validity_basis_strict", "curated_docs", "curated_docs_strict", "strict_note",
+                "spelling_alternative")],
+                "the columns of the strict reading come last, so the columns before them keep their places")
+            self.assertEqual(production["झिल्के"][H["strict_note"]], vp_outputs.NOTE_NOT_VALIDATED)
+            self.assertEqual(production["बिहानी"][H["strict_note"]], vp_outputs.NOTE_NONE)
+            strict = run.read_stats("outputs")["production"]["strict_reading"]
+            self.assertEqual(strict["rows"]["larger"], len(production) - strict["rows_by_strict_note"]["not-in-strict"])
             import tiers
             for word, row in production.items():
                 # the delivered tier is the rule of the dictionary build over the columns of the row
@@ -1050,6 +1233,12 @@ class SmallRun(unittest.TestCase):
                              list(vp_outputs.PRODUCTION_COLUMNS))
             self.assertEqual(manifest["files"]["research.tsv.gz"]["columns"], list(vp.COLUMNS))
             self.assertNotIn("columns", manifest["files"]["aliases.tsv"])
+            self.assertEqual(manifest["files"]["aliases.tsv"]["data_rows"], len(aliases) - 2)
+            self.assertEqual(manifest["aliases"]["column_order"], list(vp_outputs.ALIAS_COLUMNS))
+            self.assertEqual(sorted(manifest["aliases"]["columns"]), sorted(vp_outputs.ALIAS_COLUMNS))
+            self.assertIn("only the rows whose source_class is mistake", manifest["aliases"]["corrections"])
+            self.assertEqual(sum(manifest["aliases"]["rows_by_source_class"].values()), len(aliases) - 2)
+            self.assertEqual(manifest["files"]["validated.tsv.gz"]["data_rows"], len(listed))
             self.assertNotIn("NOT_DOCUMENTED", json.dumps(manifest["columns"]))
             self.assertIn("index", manifest["columns"]["in_one_file_only"]["registry.tsv"])
             registers = manifest["registers"]
@@ -1069,10 +1258,39 @@ class SmallRun(unittest.TestCase):
             self.assertNotIn("everyday", manifest["columns"]["general"])
             self.assertNotIn("registers_all", manifest["columns"]["general"])
             self.assertEqual(manifest["started_from"], "nothing: a full run")
+            readings = manifest["validity_readings"]
+            self.assertEqual(sorted(readings["curation"]["curated_groups"]), ["news-a", "places", "talk-b"])
+            self.assertEqual(readings["curation"]["uncurated_groups_the_first_reading_counts_as_curated"], ["scan-c"])
+            self.assertIn("zine-e", readings["curation"]["uncurated_sources_inside_curated_groups"])
+            properties = run.read_stats("properties")
+            self.assertEqual(properties["curated_routes_of_the_first_reading"]["words_by_documents_inside_curated_sources"]
+                             ["evidence:curated-documents"], {"3 or more": 3})
+            seen = properties["validated_words_of_the_first_reading_in_the_other_readings"]["evidence:curated-documents"]
+            self.assertEqual((seen["words"], seen["not_validated_in_the_strict_reading"],
+                              seen["not_validated_when_only_the_documents_are_counted_inside_curated_sources"]),
+                             (3, 2, 0), "the comments are a source of a curated group in the first reading")
+            negatives = run.read_stats("negatives")["strict_reading"]["sets"]
+            for name, s in run.read_stats("negatives")["sets"].items():
+                for gate, r in s["passed"].items():
+                    if isinstance(r, dict):
+                        self.assertLessEqual(negatives[name]["passed"][gate]["k"], r["k"], (name, gate))
+            cov_strict = run.read_stats("coverage")["strict_reading"]
+            self.assertLessEqual(cov_strict["token_coverage"]["production_cleared"]["all_dev_text"],
+                                 run.read_stats("coverage")["token_coverage"]["production_cleared"]["all_dev_text"])
             report = (Path(d1) / "vocab" / "reports" / "consolidation-t1.md").read_text(encoding="utf-8")
             self.assertIn("NOT_MEASURED", report)
             self.assertNotIn("\u2014", report)
             self.assertIn("aksharantar-nep", report)
+            self.assertIn("## 21. The two readings of the validity, side by side", report)
+            self.assertIn("## 22. Accepted alternative spellings, open pairs and confirmed mistakes", report)
+            rare = properties["rare_words_by_route"]
+            self.assertEqual(sum(c["words"] for c in rare["words_by_occurrences"].values()), len(research))
+            self.assertEqual(sum(n for c in rare["validated_words_of_the_strict_reading_by_basis_and_occurrences"].values()
+                                 for n in c.values()),
+                             sum(1 for r in research.values() if r[C["validity_band_strict"]] in vp.VALIDATED_BANDS))
+            for row in research.values():
+                self.assertEqual(row[C["spelling_alternative"]],
+                                 vp.alternative(row[C["spelling"]], row[C["variant_kinds"]]), row[0])
             evaluate = run.read_stats("evaluate")
             self.assertIn("held-out", " ".join(evaluate["by_part_and_judge"]))
             coverage = run.read_stats("coverage")

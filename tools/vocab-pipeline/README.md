@@ -50,7 +50,7 @@ The same inputs and code give byte-identical outputs (no time stamps, `gzip -n`)
 | `categories` | `vp_categories.py` | the tables above | `categories.tsv` |
 | `frequency` | `vp_frequency.py` | `attest.tsv` | `freq.tsv` (weights, and the pooled and register-balanced rate per million, for all sources and for cleared sources) |
 | `fit` | `vp_calibrate.py` | labelled words, the tables above | `validity-model.json` (diagnostic score only; no band depends on it), `labels.tsv` |
-| `properties` | `vp_properties.py`, `vp_tiers.py` | everything above | `research.tsv.gz` (validity by evidence bands; `uncurated_groups` of `sources_policy.json` says which origins are not curated; the tier is decided by `tools/dict-pipeline/tiers.py`) |
+| `properties` | `vp_properties.py`, `vp_tiers.py` | everything above | `research.tsv.gz` (validity by evidence bands in two readings, see below; the tier is decided by `tools/dict-pipeline/tiers.py`), `curated-docs.tsv` (documents inside curated sources, per word) |
 | `outputs` | `vp_outputs.py` | `research.tsv.gz`, the engine | the band files, `production-cleared.tsv.gz` (with the per-register evidence columns), `aliases.tsv`, `ambiguous-queue.tsv` |
 | `manifest` | `vp_manifest.py` | the stage statistics | `MANIFEST.json` |
 
@@ -107,6 +107,36 @@ recomputes cached tables.
 The engine runs under `akshar-heavy` when that command exists (one JVM at a time on the shared
 machine); the large sorts are meant to be started under `akshar-corpus`.
 
+## Curated origins and the two readings of the validity
+
+`sources_policy.json` gives every origin group one status, `curated_groups` or
+`uncurated_groups`, with a reason; `uncurated_sources` names sources inside a curated group that
+are not edited text. The `registry` stage and the `properties` stage stop with the names of the
+groups when a used group is in neither list or in both. A new source therefore needs a line in
+the policy file before a run can use it.
+
+Every list has two pairs of validity columns. `validity_band` and `validity_basis` are the
+reading of every run up to r3c (groups under `curated_in_the_first_reading` still count as
+curated there, and the route `curated-documents` counts the documents of all sources).
+`validity_band_strict` and `validity_basis_strict` take the lists as written, source by source,
+and count the documents inside curated sources (`curated_docs_strict`). The row sets, weights and
+tiers of all lists are those of the first reading; nothing is removed. To build from the strict
+reading, keep the rows whose `validity_band_strict` is `high` or `valid` and read `strict_note`
+of `production-cleared.tsv.gz`. `MANIFEST.json` describes both under `validity_readings`. The
+stages `negatives`, `coverage` and `delta` report every figure for both readings, and the report
+sets them side by side in its section 21, with the validated words by route and occurrences
+(rarity alone rejects nothing). A group can be listed by the digest of its name
+(`sha256:` and 16 hex digits, `vp_registry.group_digest`) where the private-corpus guard does not
+let this file hold the name.
+
+The column `spelling_alternative` keeps accepted alternative spellings (`accepted`), open pairs
+(`open`) and confirmed mistakes (`mistake`) apart, and marks as `candidate` a spelling that only
+the spread of its cluster calls the weaker one and that differs from the most used spelling by
+the nasal sign, vowel length, ब/व, a sibilant or a final halanta alone. The column `spelling` is
+unchanged. Section 22 of the report counts them and the alias rows that start from them.
+`aliases.tsv` carries the same value for its input in a fourth column, `source_class`: only the
+rows with `mistake` are corrections, every other row is a fact for recognition and review.
+
 ## What is never read
 
 `vp_common.guard` refuses any path with a part named `quarantine`, `_excluded`, `excluded`,
@@ -132,7 +162,7 @@ Each data file is `word<TAB>...`, sorted, with a header line.
 | `production-cleared.tsv.gz` | validated, acceptable spelling, eligible; root or form, storage mark, `w_cleared`, four pairs of tier and flags (all sources or cleared sources; doubted spellings kept or held back), spelling level; `distribution` separates the cleared list (`eligible`) from the larger one (`eligible:unresolved-only` too); counts and document counts per register (`detail_*`, in the order of `vp_common.DETAIL_REGISTERS`) and the rates per million (`pm_*`) |
 | `rejected-malformed.tsv.gz` | mechanical rejects with reason codes |
 | `ambiguous-queue.tsv` | cases worth a review, the most frequent first, at most 20,000 |
-| `aliases.tsv` | `# akshar-aliases-v1`: `input<TAB>preferred<TAB>kind` |
+| `aliases.tsv` | `# akshar-aliases-v1`, a comment line with the columns, then `input<TAB>preferred<TAB>kind<TAB>source_class`; only `source_class` `mistake` is a correction |
 | `registry.tsv`, `origin-groups.json` | the sources as used, and why sources count as one origin |
 | `samples/review-sample.tsv` | the stratified sample; `samples/review.tsv` is the review of it |
 | `MANIFEST.json` | inputs with checksums, code commit, counts of every stage, parameters, file checksums |

@@ -120,6 +120,25 @@ def compared_base(run: Run) -> Optional[Dict[str, str]]:
     return _base_file(run)
 
 
+def lineage(run: Run) -> Tuple[str, Optional[str]]:
+    """(the full run this run goes back to, the source added on the way or None).
+
+    A run can be recomputed from a run that added a source to a run that was itself recomputed; the
+    chain of ``base.json`` files says what its words and sources are."""
+    added: Optional[str] = None
+    current = run
+    for _ in range(64):
+        d = _base_file(current)
+        if d is None:
+            return current.id, added
+        if "add_source" in d:
+            if added is not None:
+                raise RuntimeError(f"run {run.id} goes back to two added sources; compare it step by step")
+            added = d["add_source"]
+        current = Run(run.root, d["base"])
+    raise RuntimeError(f"run {run.id}: the chain of base runs does not end")
+
+
 def write_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".part")

@@ -53,7 +53,7 @@ not verified.
 | NepFinSpeech-403 | read commands | n/v | n/v | CC BY 4.0 | A | medium (numbers, names) | none |
 | OpenSLR 43 | read, TTS | 18 female | 2.8 | CC BY-SA 4.0 | A | low | none |
 | OpenSLR 54 | read, crowdsourced | 527 | n/v | CC BY-SA 4.0 | A | low as evaluation | known |
-| IndicVoices Nepali | read and spontaneous | 610 | 106 | CC BY 4.0 (login) | A | in-domain only | known |
+| IndicVoices Nepali | read and spontaneous | 1,076 | 467.4 | CC BY 4.0 (login) | A | in-domain only | known |
 | Vaani main release Nepali | spontaneous | n/v | n/v | CC BY 4.0 (login) | A | medium | none |
 | Rasa Nepali | acted | n/v | n/v | CC BY 4.0 (login) | A | low | none |
 | eQOURSE Nepali | simulated call | 2 | under 0.1 | CC BY 4.0 | A | negligible | none |
@@ -206,6 +206,10 @@ unseen by the model: check the overlap column.
 - CC BY 4.0, Hugging Face login and acceptance needed. Public files: train 27.9 GB, valid 275 MB.
 - Paper: train 496 speakers and 100 h, test 114 speakers and 5 h, validation 1 h. The test split is not in the
   public repository. The 610 total assumes no speaker is in both.
+- Counted in the public files on 2026-12-25 (revision `c96f9088`, `nepali/` folder): 1,076 speakers, 249,422 clips,
+  467.37 h (train 462.63 h, valid 4.74 h), all recorded in India (West Bengal, Assam, Sikkim), none in Nepal.
+  All 310 `valid` speakers also occur in `train`. The table above now gives the counted figures, not the paper's.
+  Details: `benchmarks/reports/shrota-indicvoices.md`.
 - Mostly extempore and conversational across the whole corpus (74 and 17 percent); Nepali shares not given.
   Two-level human transcription. App recordings at 44.1 kHz, telephone conversations at 8 kHz.
 - Overlap: known. At most use the valid split as an "in-domain spontaneous" row, clearly labelled.
