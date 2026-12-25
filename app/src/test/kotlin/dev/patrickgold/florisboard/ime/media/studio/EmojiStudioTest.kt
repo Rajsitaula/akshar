@@ -60,7 +60,8 @@ class EmojiStudioTest {
             val emoji = assertNotNull(pack.emoji(entry), entry.name)
             assertTrue(emoji.parts.isNotEmpty(), entry.name)
             assertFalse(emoji.bounds.isEmpty, entry.name)
-            assertTrue(entry.anchor.r >= 0f && entry.palette.isNotEmpty(), entry.name)
+            assertTrue(StudioComposition.of(emoji).isDrawable, "${entry.name} can be drawn")
+            assertTrue(entry.anchor.r > 0f && entry.palette.isNotEmpty(), entry.name)
             if (entry.kind.givesFeatures) assertTrue(emoji.has(StudioRole.HEAD), "${entry.name} has a head")
             if (entry.kind.takesFeatures) assertTrue(emoji.has(StudioRole.EYES), "${entry.name} has eyes")
             if (!entry.kind.takesFeatures) assertTrue(emoji.parts.all { it.role == StudioRole.BODY }, entry.name)
@@ -85,6 +86,47 @@ class EmojiStudioTest {
         assertNull(missing.emoji("1f600"))
         val damaged = StudioPack(StudioPackSource { "not\ta\tpack\n\u0000\n" })
         assertEquals(0, damaged.index.size)
+    }
+
+    @Test
+    fun `a pack that fails while it is read gives nothing and is read again the next time`() {
+        var isBroken = true
+        var indexReads = 0
+        val flaky = StudioPack(
+            StudioPackSource { name ->
+                if (name == StudioIndex.FILE_NAME) indexReads++
+                if (isBroken) throw java.io.IOException("the storage is not there")
+                File(packDir, name).takeIf { it.isFile }?.readText(Charsets.UTF_8)
+            },
+        )
+        assertEquals(0, flaky.index.size)
+        assertNull(flaky.emoji("1f600"))
+        isBroken = false
+        val entry = assertNotNull(flaky.index.byId("1f600"), "the index is read again once it can be")
+        val readsSoFar = indexReads
+        assertTrue(flaky.index.size > 900)
+        assertEquals(readsSoFar, indexReads, "a good index is read once")
+        isBroken = true
+        assertNull(flaky.emoji(entry), "the file of the outlines cannot be read")
+        assertEquals(0, flaky.shardsInMemory, "nothing is remembered of a failed read")
+        isBroken = false
+        assertNotNull(flaky.emoji(entry), "and the next request reads it")
+    }
+
+    @Test
+    fun `a damaged line of the index costs one emoji and never a second entry with the same id`() {
+        val lines = File(packDir, StudioIndex.FILE_NAME).readLines().filter { it.isNotEmpty() && it[0] != '#' }
+        val good = lines.take(3)
+        val noSize = good[2].split('\t').toMutableList().also { cols ->
+            cols[0] = "1f9ff"
+            cols[1] = "\uD83E\uDDFF"
+            cols[5] = cols[5].substringBeforeLast(',') + ",0"
+        }.joinToString("\t")
+        val text = (good + good[0] + noSize + "1f600\tbroken" + "").joinToString("\n")
+        val index = StudioIndex.parse(text)
+        assertEquals(3, index.size, "three good lines; the repeated, the sizeless and the short one are dropped")
+        assertEquals(good.map { it.substringBefore('\t') }, index.entries.map { it.id })
+        assertNull(index.byId("1f9ff"), "a place for a face without a size is no place")
     }
 
     @Test
@@ -327,6 +369,21 @@ class EmojiStudioTest {
             assertTrue(spec in offered, "${spec.key} is among $offered")
         }
         assertEquals(StudioPresets.NEPALI.size, pictures.size, "no two presets look the same")
+    }
+
+    @Test
+    fun `a blend that cannot be drawn is not a blend`() {
+        val face = emoji("grinning face")
+        val whole = StudioComposition.of(face)
+        assertTrue(whole.isDrawable)
+        assertFalse(StudioComposition(emptyList()).isDrawable, "nothing to paint")
+        val fill = whole.ops.filterIsInstance<StudioFill>().first()
+        val astray = StudioFill(fill.path, fill.argb, fill.evenOdd, StudioTransform(a = Float.NaN))
+        assertFalse(StudioComposition(listOf(astray)).isDrawable, "moved by a number that is none")
+        val endless = StudioFill(fill.path, fill.argb, fill.evenOdd, StudioTransform(e = Float.POSITIVE_INFINITY))
+        assertFalse(StudioComposition(listOf(endless)).isDrawable, "moved out of every picture")
+        val onlyClip = listOf(StudioClipStart(listOf(fill.path), fill.transform), StudioClipEnd)
+        assertFalse(StudioComposition(onlyClip).isDrawable, "a clip paints nothing")
     }
 
     // ----- drawing

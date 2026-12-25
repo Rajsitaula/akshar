@@ -37,7 +37,7 @@ object StudioPresets {
         "pattern_2764-fe0f_1f95f",
         "tint_1f33c_2764-fe0f",
         "pattern_1f98f_1f33c",
-    ).mapNotNull { StudioMixSpec.parse(it) }
+    ).mapNotNull { StudioMixSpec.parse(it) }.distinct()
 
     /** The emoji whose picture stands for the Nepali presets on their tab: the snow-capped mountain. */
     const val NEPALI_TAB_EMOJI = "1f3d4-fe0f"

@@ -162,11 +162,31 @@ and the growth of each APK: NOT_MEASURED.
 The pack is rebuilt, or proven unchanged, with `tools/emoji-studio/build_pack.py`
 (see [its README](../tools/emoji-studio/README.md)).
 
+## When something goes wrong
+
+No phone has run this feature yet, so every step that could fail on one ends in "nothing" and not in
+a closed keyboard:
+
+| What fails | What the user sees |
+| --- | --- |
+| The list of emoji (`index.tsv`) is missing or cannot be read | One sentence in the tab: "The Emoji Studio artwork could not be read." The read is tried again the next time the tab opens. |
+| A line of the list is damaged, repeats an emoji that was already read, or has no size for the place of a face | That one emoji is not offered |
+| The file with the outlines of a picked emoji cannot be read | The same sentence in the row of blends; the file is tried again on the next pick |
+| A rule fails on the outlines of an emoji, or gives a picture that cannot be drawn (nothing to paint, numbers that are not finite) | That blend is not offered; the other blends of the pair are |
+| A picture cannot be drawn or there is no memory for it | An empty place for that picture; the pictures held in memory are let go |
+| A sticker file cannot be written or handed over | The short message of the sticker sender: "Could not render sticker right now." |
+| A saved or ready-made blend names an emoji that is no longer in the pack | An empty place |
+| The keyboard's Nepali emoji words cannot be loaded | Search still finds every emoji by its English name |
+| Recents and favourites cannot be stored | The sticker is sent; the list stays as it was |
+
+The first seven rows are covered by unit tests of the pack reader and the composer; the behaviour of
+the panel itself can only be seen on a phone.
+
 ## What was checked
 
 Checked here, without an Android SDK:
 
-- 23 unit tests of the composer, the pack reader, history, cache rules and search
+- 26 unit tests of the composer, the pack reader, history, cache rules and search
   (`EmojiStudioTest`), run on a desktop JVM against the pack in the tree. They draw with a small test
   canvas written in Kotlin, not with Android's.
 - 27 tests of the pack tools and of the committed pack (`tools/emoji-studio/test_build_pack.py`),
