@@ -1254,6 +1254,42 @@ class PackTest(unittest.TestCase):
             counts = bd.development_counts(Path(tmp), ["c1", "absent"])
         self.assertEqual(counts, {"c1": {"घर": 2, "छ": 1, "ठुलो": 1}})
 
+    def test_recognition_words_are_recorded_with_their_sources(self) -> None:
+        source = {
+            "id": "open-list", "title": "An open list", "publisher": "A group", "class": "production",
+            "kind": "word-list", "licence": "CC BY 4.0", "licence_url": "https://example.org/l",
+            "url": "https://example.org/list", "date": "2026-01-01", "taken": "that a word occurs in it",
+            "words": 1200, "words_no_other_source_of_the_list_shows": 7, "uncertain": ["who mined the words"],
+            "evidence": "left out of the manifest",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.assertEqual(pack_manifests.recognition_sources(folder), {})
+            (folder / "recognition.json").write_text(json.dumps({
+                "list": "recognition_words.tsv.gz", "sha256": "ab", "words": 1200, "rule": "r",
+                "what_the_list_holds": "single words", "sources": [source],
+            }), encoding="utf-8")
+            got = pack_manifests.recognition_sources(folder)
+        self.assertEqual((got["list"], got["sha256"], got["words"]), ("recognition_words.tsv.gz", "ab", 1200))
+        self.assertNotIn("evidence", got["sources"][0])
+        text = pack_manifests.attribution_text({
+            "title": "T", "licence_spdx": "X", "licence_note": "n", "vocabulary_sources": [], "sources": [],
+            "licence_files": ["L"], "recognition_words": got,
+        })
+        self.assertIn("## Sources that show the recognition words", text)
+        self.assertIn("**An open list** (`open-list`, A group): CC BY 4.0. 1,200 words. <https://example.org/list>", text)
+        self.assertIn("who mined the words", text)
+
+    def test_a_recognition_list_names_only_sources_its_pack_may_use(self) -> None:
+        allowed = {"base": {"production"}, "open-sa": {"pack"}}
+        for pack, classes in allowed.items():
+            manifest = json.loads((self.packs_dir / pack / pack_manifests.PACK_FILE).read_text(encoding="utf-8"))
+            recognition = manifest.get("recognition_words") or {}
+            for source in recognition.get("sources", []):
+                self.assertIn(source["class"], classes, (pack, source["id"]))
+                if pack == "base":
+                    self.assertNotRegex(source["licence"], r"(?i)share.?alike|\bSA\b|ODbL", source["id"])
+
     def test_a_stale_manifest_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copytree(self.packs_dir.parent, Path(tmp) / "sources")  # the base pack names a table beside packs/
@@ -1624,6 +1660,52 @@ class VerifierTest(unittest.TestCase):
         self.assertIsNone(bd.parse_mixture_shares(""))
         self.assertEqual(bd.parse_mixture_shares("base=0.7, open-sa=0.3"), {"base": 0.7, "open-sa": 0.3})
 
+
+
+class WithdrawnNameSourceTest(unittest.TestCase):
+    """A word admitted as a name loses its place when the names pack no longer holds it as a name."""
+
+    def world(self, root: Path) -> Path:
+        packs = root / "packs"
+        (packs / "names").mkdir(parents=True)
+        with gzip.open(packs / "names" / "names.tsv.gz", "wt", encoding="utf-8") as fh:
+            fh.write("# akshar-name-words-v1\tword\tevidence kinds\n")
+            fh.write("अंसारी\twikidata:person\nअंगिका\twikidata:part\n")
+        for pack, name in (("base", admission.BASE_LIST), ("open-sa", admission.PACK_LIST)):
+            (packs / pack).mkdir()
+            with gzip.open(packs / pack / name, "wt", encoding="utf-8") as fh:
+                fh.write("# akshar-admitted-words-v1\n# word\tground\tsource classes that show the word\n")
+                fh.write("अंसारी\tname-list\tproduction\n")
+                if pack == "open-sa":
+                    fh.write("अंगिका\tname-list\tpack\nघलान\tname-list\tpack\nघरमै\taffix-grammar\tpack\n")
+            counts = {"name-list": 3, "affix-grammar": 1, "total": 4} if pack == "open-sa" else {"name-list": 1, "total": 1}
+            (packs / pack / admission.SUMMARY_FILE).write_text(json.dumps({"admitted": counts}), encoding="utf-8")
+        return packs
+
+    def test_a_name_without_a_name_source_is_dropped_and_counted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            packs = self.world(Path(tmp))
+            self.assertEqual(admission.unsupported_name_words(packs), {"base": [], "open-sa": ["अंगिका", "घलान"]})
+            dropped = admission.drop_unsupported_name_words(packs)
+            self.assertEqual(dropped["open-sa"], ["अंगिका", "घलान"])
+            kept = lexicon.read_admitted_words(packs / "open-sa" / admission.PACK_LIST)
+            self.assertEqual(sorted(kept), ["अंसारी", "घरमै"])
+            record = json.loads((packs / "open-sa" / admission.SUMMARY_FILE).read_text(encoding="utf-8"))
+            self.assertEqual(record["admitted"], {"name-list": 1, "affix-grammar": 1, "total": 2})
+            self.assertEqual(record["withdrawn_after_the_run"], {"name-list": 2})
+            base = json.loads((packs / "base" / admission.SUMMARY_FILE).read_text(encoding="utf-8"))
+            self.assertNotIn("withdrawn_after_the_run", base)
+
+    def test_a_second_run_changes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            packs = self.world(Path(tmp))
+            admission.drop_unsupported_name_words(packs)
+            before = (packs / "open-sa" / admission.PACK_LIST).read_bytes()
+            self.assertEqual(admission.drop_unsupported_name_words(packs), {"base": [], "open-sa": []})
+            self.assertEqual((packs / "open-sa" / admission.PACK_LIST).read_bytes(), before)
+
+    def test_the_committed_lists_hold_no_name_without_a_name_source(self) -> None:
+        self.assertEqual(admission.unsupported_name_words(cc.PACKS_DIR), {"base": [], "open-sa": []})
 
 if __name__ == "__main__":
     unittest.main()

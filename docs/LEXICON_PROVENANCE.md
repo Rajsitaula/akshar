@@ -9,7 +9,7 @@ statement, checksum or count is out of step with it.
 
 ## What the lexicon is
 
-The Nepali lexicon in this source tree (akshar_ne_v1, configuration base, built 2026-12-25) holds 165,474 entries, 489 word pairs and 488 aliases. Origin of the entries: 49,931 from the Madan Puraskar Pustakalaya Hunspell dictionary (its roots and the forms its affix rules make, LGPL-2.1-only); 303 from the project's own lists (Apache-2.0); 115,240 words admitted by the project's pipeline on the evidence of the open sources listed for the pack. Weights and word pairs are computed from aggregate counts of the corpora of the same pack; no sentence of any source is shipped. Packs in the file: base (LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0). Read for name marks only, adding no entry: names (CC0-1.0 AND CC-BY-4.0 AND MIT). Not read by this build: open-sa (CC-BY-SA-4.0). No share-alike source (CC BY-SA, ODbL) is in the file. Each part keeps its own licence and attribution (LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT). Under which single licence the combined file is offered has not been decided by the owner. The Academy-derived word lists (a third-party dump of the Nepali Brihat Shabdakosh, no licence found for the data) are quarantined: they are not in the source tree and no build step reads them. Releases v0.5.0-alpha.1 to v0.8.0-alpha.1 shipped older lexicons that contained them (v0.8.0-alpha.1: 193,423 entries); those releases were not changed.
+The Nepali lexicon in this source tree (akshar_ne_v1, configuration base, built 2026-12-25) holds 165,474 entries, 489 word pairs and 488 aliases. Origin of the entries: 49,931 from the Madan Puraskar Pustakalaya Hunspell dictionary (its roots and the forms its affix rules make, LGPL-2.1-only); 303 from the project's own lists (Apache-2.0); 115,240 words admitted by the project's pipeline on the evidence of the open sources listed for the pack. Weights and word pairs are computed from aggregate counts of the corpora of the same pack; no sentence of any source is shipped. Packs in the file: base (LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0). Read for name marks only, adding no entry: names (CC0-1.0 AND CC-BY-4.0 AND MIT). Not read by this build: open-sa (CC-BY-SA-4.0). No share-alike source (CC BY-SA, ODbL) is in the file. Licence of the combined file (owner decision of 2026-12-25): The combined file is offered under no single licence. Every part keeps the licence and the attribution of its source, and the record names them source by source; a word list or a count table carries the terms of the source it was taken from, and no label on the file replaces them. The Academy-derived word lists (a third-party dump of the Nepali Brihat Shabdakosh, no licence found for the data) are quarantined: they are not in the source tree and no build step reads them. Releases v0.5.0-alpha.1 to v0.8.0-alpha.1 shipped older lexicons that contained them (v0.8.0-alpha.1: 193,423 entries); those releases were not changed.
 
 | Fact | Value |
 | :--- | :--- |
@@ -19,7 +19,7 @@ The Nepali lexicon in this source tree (akshar_ne_v1, configuration base, built 
 | Entries | 165,474 |
 | Word pairs (heads) | 489 (257) |
 | Aliases | 488 |
-| `akshar_ne_v1.tsv` | 4,981,384 bytes, sha256 `0736cb95a16d3eaefa60b076e78a11cc8219862ea94ed1d4a29a93b4852e8f2d` |
+| `akshar_ne_v1.tsv` | 4,981,404 bytes, sha256 `0a9cfe7744d0462c53c9fe1bb41ea8dd1eb051da4cc268e390ba0dd80fbede48` |
 | `akshar_ne_v1.akd` | 4,659,342 bytes (4.44 MiB), sha256 `337ac706ed985a52f7e95a822f5ab09c1dfaa3169ac2a81e0c7ff2853b7af487` |
 | Internal-class statistics used | no |
 
@@ -66,7 +66,7 @@ with a manifest (`PACK.json`), an attribution file and the licence texts.
 - Title: Akshar Nepali open share-alike pack (version 1).
 - Role in this build: not read by this build.
 - Licence of the parts: `CC-BY-SA-4.0`. Every table of this pack is computed only from CC BY-SA 4.0 text and is itself offered under CC BY-SA 4.0. Nothing of it is fused into the base lexicon.
-- Manifest: `tools/dict-pipeline/sources/packs/open-sa/PACK.json` (sha256 `97de54b00cb4572856ca9e0da9a9fa55a4b15604aaf8bb3fef3bef4499b2a865`).
+- Manifest: `tools/dict-pipeline/sources/packs/open-sa/PACK.json` (sha256 `f2454319b861a47bbd633ef9b04a11377b60973064543f7c9fbc3b6ee5f58141`).
 - Attribution file: `tools/dict-pipeline/sources/packs/open-sa/ATTRIBUTION.md`.
 - Licence texts: `tools/dict-pipeline/sources/packs/open-sa/LICENSES/CC-BY-SA-4.0.txt`.
 
@@ -115,10 +115,8 @@ pack manifests hold the licence as the source states it, and that wording is rep
 
 - Licence ids of the parts: `LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT`. The licence ids of every source group named by the packs this build read, joined by AND: each part keeps its own licence and attribution. It is a list of the parts, not a licence chosen for the whole.
 - No share-alike source (CC BY-SA, ODbL) is in the file.
-- Each part keeps its own licence and attribution (LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT). Under which single licence the combined file is offered has not been decided by the owner.
-- Open decisions for the owner:
-  1. One file (akshar_ne_v1.tsv, compiled to akshar_ne_v1.akd) holds entries and statistics that come from sources under several licences (LGPL-2.1-only, CC-BY-4.0, CC-BY-3.0, LicenseRef-CC-BY-2.0-FR, CC0-1.0, Apache-2.0, MIT). The pack manifests state the licence of each source; none of them states under which single licence the combined file is offered. The file's header and the older notices call it LGPL-2.1 data. Decision needed: the licence statement for the combined file.
-  2. The admitted words and the weights are stored in the same file as the LGPL-2.1-only vocabulary. Whether the project offers its own part (the admitted-word list, the weights, the project's own lists) under that licence, under Apache-2.0, or under another licence is not stated in any pack manifest. Decision needed.
+- Licence of the combined file (owner decision of 2026-12-25): The combined file is offered under no single licence. Every part keeps the licence and the attribution of its source, and the record names them source by source; a word list or a count table carries the terms of the source it was taken from, and no label on the file replaces them.
+- The project's own part (owner decision of 2026-12-25): What the project adds itself (the mechanisms that choose the admitted words, the ranking weights and the resources the project wrote) is offered under Apache-2.0, to the extent the project holds the relevant rights. Nothing changes for a third-party part: every source keeps its own licence and attribution, as the record names them.
 
 ## Quarantined material
 
@@ -128,22 +126,24 @@ Quarantined file names (none may be in the tree): `extended_headwords.txt.gz`, `
 
 ## Fingerprints of the build
 
-- Code digest: `203963222dd5099bf05398fcf4742802c883bd9bf93fba0c9e883f8e7a40996b` over 12 pipeline modules.
+- Code digest: `19937b5a81376e22b6d749cf9d32957d481d99999ae0c688057c193e387d74e3` over 14 pipeline modules.
 - Input digest: `43deeefa2f56b88c5f47b44286001714396121eabf2633b91f18f66d6cc22910` (Hunspell files, pack manifests, pack registry, the
   project's own lists).
 
 | Pipeline module | sha256 |
 | :--- | :--- |
-| `tools/dict-pipeline/akd_compiler.py` | `59cdebbb4fcef02a780217b07c65cf804d645b49037295687920442b22e3cb5f` |
-| `tools/dict-pipeline/build_dictionaries.py` | `7a43c7c2b8a4d0fe8c12e406ce0c01a5400cec4c168d707c95bf3cc231474b3a` |
+| `tools/dict-pipeline/akd_compiler.py` | `66c43d0820678f7b6d03ca919785291db2f51ae52d8baa338340fff984feb864` |
+| `tools/dict-pipeline/build_dictionaries.py` | `611353620a6d88db396f71e4e3a11fba9ce386f0db1f651bcbbd2fbf06c6be8d` |
 | `tools/dict-pipeline/corpus_counts.py` | `24e722e5709e01ae7ec4aa968faac3a6b01e8aef4f9925c9877569531a4b88b8` |
 | `tools/dict-pipeline/engine_forms.py` | `3e022ae4709165da36926bdb4345a6406fe2c75ed6250a74d486a06dd5031614` |
-| `tools/dict-pipeline/lexicon_manifest.py` | `e46e97db5dae0e5988e746896a1fcbcc165d71e2186e9cae27a38fb0ef0e7f73` |
+| `tools/dict-pipeline/lexicon_manifest.py` | `922c01e4c66c5e5bb120807f9a1899bf56f26e3ffa605e340751e080f55d2db3` |
 | `tools/dict-pipeline/morphology.py` | `c0eec8f76b3d3121f6e7e8317b27498ec26327da5fe64fcd564cb68cf0cd85f1` |
 | `tools/dict-pipeline/nepali_lexicon.py` | `778d68e8874cfed96da46b444d741a9dd76f1bedf494e030e8ef2b4314c9fec5` |
 | `tools/dict-pipeline/number_context.py` | `37c7ad4c0f4fd435e63b9179221fcd2eaa733a6f6b8ab3307637244bc64e763d` |
 | `tools/dict-pipeline/orthography_repairs.py` | `b574fe78d4b60122222a0b42481166bf7d9acf8dc3fa5fd1403dbaad80ed02ca` |
 | `tools/dict-pipeline/prepare_name_lists.py` | `db080d53a5e910c05dea55bf0c00cba07f7058086de8391e57b9564f568197d8` |
+| `tools/dict-pipeline/production_list.py` | `ba3ba287b47dc9727e359eb0e6162e1588fd931f1506cd327a670acc6ffe7ec0` |
+| `tools/dict-pipeline/recognition_tail.py` | `8099c4f8238dc77bd64e2ef0e909008f5963e970440a763fbce530b37a878b79` |
 | `tools/dict-pipeline/tiers.py` | `05e44a73dd585e8ba4a6fe4011b6e52d2207d601b3a578acc74fbcadcb409f18` |
 | `tools/dict-pipeline/weighting.py` | `85b270f73b75d0479a210cd6fa08a2e9dc01d1a13630b19520d5e55efec39884` |
 

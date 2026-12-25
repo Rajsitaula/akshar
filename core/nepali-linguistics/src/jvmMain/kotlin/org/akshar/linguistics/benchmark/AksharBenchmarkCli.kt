@@ -62,6 +62,10 @@ import kotlin.math.roundToLong
  * shipped one, and `--next-word-out` writes one line per next-word probe so two runs can be
  * compared record by record. Without `--lm` every output is what it was before the option
  * existed. The `lm-typing` subcommand is [LanguageModelTypingCli].
+ *
+ * Correction aliases (optional): `--ne-aliases akshar_ne_aliases_v1.tsv` attaches the alias table
+ * to the Nepali lexicon, as the keyboard does when the asset is present. Without the option no
+ * alias is known, so a run measures the lexicon alone.
  */
 object AksharBenchmarkCli {
 
@@ -115,7 +119,7 @@ object AksharBenchmarkCli {
 
         var dictBytes = 0L
         val dictionaryFormat: String
-        val lexicon = when {
+        val loadedLexicon = when {
             neAkdFile != null -> {
                 dictionaryFormat = "akd1"
                 val akdBytes = neAkdFile.readBytes()
@@ -126,7 +130,12 @@ object AksharBenchmarkCli {
                 )
                 // An operating point other than the shipped one, for the trade-off runs.
                 val weak = opts["weak-form-max-weight"]?.toIntOrNull()
-                if (weak == null) loaded else loaded.withEligibility(loaded.eligibility.copy(weakFormMaxWeight = weak))
+                val tailRoots = opts["tail-roots"]?.toBooleanStrictOrNull()
+                val config = loaded.eligibility.copy(
+                    weakFormMaxWeight = weak ?: loaded.eligibility.weakFormMaxWeight,
+                    recognitionTailRoots = tailRoots ?: loaded.eligibility.recognitionTailRoots,
+                )
+                if (config == loaded.eligibility) loaded else loaded.withEligibility(config)
             }
             neDictFile != null -> {
                 dictionaryFormat = "tsv"
@@ -140,6 +149,14 @@ object AksharBenchmarkCli {
                 dictionaryFormat = "tsv"
                 NepaliCoreLexicon.default()
             }
+        }
+        // The correction alias table, as the keyboard attaches it when the asset is present.
+        val aliasFile = opts["ne-aliases"]?.let { File(it) }?.takeIf { it.isFile }
+        val lexicon = if (aliasFile == null) {
+            loadedLexicon
+        } else {
+            dictBytes += aliasFile.length()
+            AksharDictionaryLoader.attachAliases(loadedLexicon, aliasFile.readText(StandardCharsets.UTF_8))
         }
 
         val englishEngine = if (enDictFile != null) {

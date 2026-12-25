@@ -729,7 +729,72 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+NAME_GROUND = "name-list"
+ADMITTED_HEADER = ["# akshar-admitted-words-v1", "# word\tground\tsource classes that show the word"]
+
+
+def unsupported_name_words(packs_dir: Path) -> Dict[str, List[str]]:
+    """Per pack: the words its list admits on the ground ``name-list`` that are no strong name of
+    the names pack as it stands. Empty lists when every such word is still supported."""
+    names = prepare_name_lists.read_names_table(packs_dir / "names" / "names.tsv.gz")
+    strong = {word for word, kinds in names.items() if prepare_name_lists.is_strong_name(kinds)}
+    out: Dict[str, List[str]] = {}
+    for _scope, _classes, pack in SCOPES:
+        if not pack:
+            continue
+        path = packs_dir / pack / (BASE_LIST if pack == "base" else PACK_LIST)
+        rows = lexicon.read_admitted_words(path)
+        out[pack] = sorted(word for word, (ground, _c) in rows.items() if ground == NAME_GROUND and word not in strong)
+    return out
+
+
+def drop_unsupported_name_words(packs_dir: Path) -> Dict[str, List[str]]:
+    """Takes the words of :func:`unsupported_name_words` out of the pack lists and their counts.
+
+    For the time after a source of the names pack is withdrawn: a word that only that source made
+    a name has no ground left. The rest of a list is not decided again (that is a full run with
+    the research vocabulary); rows keep their order and the file its fixed bytes.
+    """
+    dropped = unsupported_name_words(packs_dir)
+    for pack, words in dropped.items():
+        if not words:
+            continue
+        gone = set(words)
+        path = packs_dir / pack / (BASE_LIST if pack == "base" else PACK_LIST)
+        with gzip.open(path, "rt", encoding="utf-8") as handle:
+            rows = [line.rstrip("\n").split("\t") for line in handle if not line.startswith("#")]
+        target = _GzipLines(path, ADMITTED_HEADER)
+        try:
+            for cols in rows:
+                if cols[0] not in gone:
+                    target.write(*cols)
+        finally:
+            target.close()
+        record_path = packs_dir / pack / SUMMARY_FILE
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        record["admitted"][NAME_GROUND] -= len(words)
+        record["admitted"]["total"] -= len(words)
+        withdrawn = record.setdefault("withdrawn_after_the_run", {})
+        withdrawn[NAME_GROUND] = withdrawn.get(NAME_GROUND, 0) + len(words)
+        record["withdrawn_note"] = (
+            "Words admitted on the ground name-list whose only name evidence was a source since taken out of the "
+            "names pack. Removed by vocabulary_admission.py --drop-unsupported-names; the other rows are as the run "
+            "wrote them."
+        )
+        record_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return dropped
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if "--drop-unsupported-names" in arguments:
+        parser = argparse.ArgumentParser(description="Drop name-list words the names pack no longer supports.")
+        parser.add_argument("--drop-unsupported-names", action="store_true")
+        parser.add_argument("--packs-dir", type=Path, default=corpus_counts.PACKS_DIR)
+        chosen = parser.parse_args(arguments)
+        for pack, words in drop_unsupported_name_words(chosen.packs_dir).items():
+            print(f"[admission] {pack}: {len(words)} name-list words without a name source left")
+        return 0
     args = parse_args(argv)
     entries, analyse, canonical = grammar_tools(args.cache_dir, args.sources)
     report = run(

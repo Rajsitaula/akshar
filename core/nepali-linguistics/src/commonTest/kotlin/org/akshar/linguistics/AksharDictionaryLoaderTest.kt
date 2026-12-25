@@ -55,7 +55,8 @@ class AksharDictionaryLoaderTest {
 
     @Test
     fun aksharDictV1FilesAreScaledFrom255() {
-        val tsv = "# akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data\nको\t255\t0\nतपाई\t172\t2\nदुर्लभ\t108\t0\n"
+        val tsv = "# akshar-dict-v1 locale=ne-NP license=per-source record=PROVENANCE.json\n" +
+            "को\t255\t0\nतपाई\t172\t2\nदुर्लभ\t108\t0\n"
         val rows = loader.parseTsv(tsv)
         assertEquals(listOf(1000, 675, 424), rows.map { it.frequency })
         assertTrue(rows[1].isSecondaryVariant)

@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "locale": "en-US",
   "dictionary_version": "akshar_en_v1",
-  "generated_date_utc": "2026-12-19",
+  "generated_date_utc": "2026-12-25",
   "generator": "tools/dict-pipeline/build_dictionaries.py",
   "license": "SCOWL-Permissive",
   "license_spdx": "MIT",

@@ -16,8 +16,11 @@
 
 package org.akshar.linguistics.benchmark
 
+import org.akshar.linguistics.AksharBinaryLexicon
 import org.akshar.linguistics.AksharDictionaryLoader
+import org.akshar.linguistics.DevanagariUnicodeComposer
 import org.akshar.linguistics.DictionaryRow
+import org.akshar.linguistics.NepaliAutocorrectEngine
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliPhonetics
 import org.akshar.linguistics.NepaliWordForms
@@ -28,6 +31,7 @@ import org.akshar.linguistics.morph.NepaliMorphology
 import org.akshar.linguistics.morph.RecognitionCache
 import org.akshar.linguistics.morph.Spelling
 import java.io.File
+import java.util.zip.GZIPInputStream
 import kotlin.random.Random
 
 /**
@@ -53,6 +57,7 @@ object MorphologyStorageCli {
     @JvmStatic
     fun main(args: Array<String>) {
         val opts = args.drop(1).chunked(2).groupBy({ it[0].removePrefix("--") }, { it[1] })
+        tailRoots = opts["tail-roots"]?.get(0)?.toBooleanStrictOrNull()
         when (args[0]) {
             "split" -> split(
                 File(opts.getValue("lexicon")[0]),
@@ -63,6 +68,9 @@ object MorphologyStorageCli {
             "measure" -> measure(opts)
             "cache" -> cache(opts)
             "roman" -> roman(opts)
+            "labels" -> labels(opts)
+            "load" -> loadCost(opts)
+            "tail" -> tailCheck(opts)
             else -> error("unknown command ${args[0]}")
         }
     }
@@ -71,12 +79,18 @@ object MorphologyStorageCli {
         "# akshar-dict-v1\n" + entries.joinToString("") { "${it.word}\t${it.frequency}\t${it.flags}\n" }
 
     /** The lexicon of [file]; with [starter] behind the built-in starter list, as the keyboard loads it. */
-    private fun load(file: File, starter: Boolean): NepaliCoreLexicon =
-        if (starter && file.name.endsWith(".akd")) {
+    private fun load(file: File, starter: Boolean): NepaliCoreLexicon {
+        val lexicon = if (starter && file.name.endsWith(".akd")) {
             AksharDictionaryLoader.loadNepaliBinaryLexicon(file.readBytes())
         } else {
             MorphologyAnalyseCli.loadLexicon(file)
         }
+        val roots = tailRoots ?: return lexicon
+        return lexicon.withEligibility(lexicon.eligibility.copy(recognitionTailRoots = roots))
+    }
+
+    /** `--tail-roots true|false`: an operating point other than the shipped one, for the sweep. */
+    private var tailRoots: Boolean? = null
 
     /** Prints and writes the words of a list that [NepaliMorphology.isRecognised] refuses. */
     /**
@@ -107,6 +121,123 @@ object MorphologyStorageCli {
         val name = opts["name"]?.get(0) ?: "roman"
         println("$name\twords\t${words.size}\tplace_1\t${places[1]}\tplace_2_3\t${places[2] + places[3]}" +
             "\tplace_4_5\t${places[4] + places[5]}\tnot_offered\t${places[0]}")
+    }
+
+    /**
+     * Labelled words against one lexicon. Input rows are `word<TAB>label`. For each word: whether
+     * autocorrection takes it for a word (`accepted`), its tier, the place of the word among the
+     * five candidates when it is typed in its own romanization with single vowels (`offered` is a
+     * place from 1 to 3), and whether autocorrection would replace it on its own (`corrected`).
+     * One summary row per label.
+     */
+    private fun labels(opts: Map<String, List<String>>) {
+        val loaded = load(File(opts.getValue("lexicon")[0]), opts["base"]?.get(0) == "default")
+        val lexicon = AksharDictionaryLoader.attachAliases(loaded, opts["aliases"]?.get(0)?.let { File(it).readText() })
+        val name = opts["name"]?.get(0) ?: "labels"
+        val transliterator = RomanizedNepaliTransliterator(lexicon = lexicon)
+        val autocorrect = NepaliAutocorrectEngine(lexicon = lexicon)
+        val rows = File(opts.getValue("words")[0]).readLines().filter { it.isNotEmpty() }.map { it.split('\t') }
+        val totals = sortedMapOf<String, IntArray>()
+        File(opts.getValue("out")[0]).bufferedWriter().use { out ->
+            out.write("word\tlabel\taccepted\ttier\tlisted\tin_tail\tplace\tfirst\tcorrected_to\n")
+            for (row in rows) {
+                val word = row[0]
+                val label = row.getOrElse(1) { "-" }
+                val recognition = NepaliMorphology.recognise(word, lexicon, null, weakRoots = true)
+                val accepted = autocorrect.isValidWord(word)
+                val typed = NepaliPhonetics.singleVowelRoman(NepaliPhonetics.romanize(word))
+                val candidates = transliterator.transliterate(typed, maxCandidates = ROMAN_CANDIDATES)
+                val place = candidates.indexOfFirst { it.text == word } + 1
+                val commit = autocorrect.suggest(typed = word, maxCandidates = 5, conservativeAutocorrectOptIn = true)
+                    .firstOrNull { it.isAutoCommit }?.text?.takeIf { it != word }.orEmpty()
+                val inTail = lexicon.binaryIndex?.inRecognitionTail(word) == true
+                val t = totals.getOrPut(label) { IntArray(6) }
+                t[0]++
+                if (accepted) t[1]++
+                if (place == 1) t[2]++
+                if (place in 1..3) t[3]++
+                if (commit.isNotEmpty()) t[4]++
+                if (inTail) t[5]++
+                out.write(
+                    "$word\t$label\t${if (accepted) 1 else 0}\t${recognition.tier?.name ?: "-"}\t" +
+                        "${if (recognition.isListed) 1 else 0}\t${if (inTail) 1 else 0}\t$place\t" +
+                        "${candidates.firstOrNull()?.text.orEmpty()}\t$commit\n",
+                )
+            }
+        }
+        for ((label, t) in totals) {
+            println(
+                "$name\tlabel\t$label\twords\t${t[0]}\taccepted\t${t[1]}\toffered_first\t${t[2]}" +
+                    "\toffered_top3\t${t[3]}\tcorrected_away\t${t[4]}\tin_tail\t${t[5]}",
+            )
+        }
+    }
+
+    /**
+     * The recognition tail is exact: every word of `--words` (the list the tail was compiled from,
+     * plain or gzip) is found, and no string that is not in that list is. The strings that must not
+     * be found are made from the words themselves (a letter less at either end, a letter or a
+     * halanta more, the letters in reverse), which are the nearest things to a member. A lookup
+     * normalizes what it is given, so a made string whose normal form is a member is that member
+     * written another way and is no test; every string found wrongly is printed to the error stream.
+     */
+    private fun tailCheck(opts: Map<String, List<String>>) {
+        val name = opts["name"]?.get(0) ?: "tail"
+        val binary = AksharBinaryLexicon.fromBytes(File(opts.getValue("lexicon")[0]).readBytes())
+        val file = File(opts.getValue("words")[0])
+        val stream = if (file.name.endsWith(".gz")) GZIPInputStream(file.inputStream()) else file.inputStream()
+        val words = stream.bufferedReader().useLines { lines -> lines.filter { it.isNotEmpty() }.toList() }
+        val members = words.toHashSet()
+        words.mapTo(members) { DevanagariUnicodeComposer.normalizeDevanagari(it) }
+        val missing = words.count { !binary.inRecognitionTail(it) }
+        var probes = 0
+        var falsePositives = 0
+        fun probe(text: String) {
+            if (text.isEmpty() || text in members) return
+            if (DevanagariUnicodeComposer.normalizeDevanagari(text) in members) return
+            probes++
+            if (binary.inRecognitionTail(text)) {
+                falsePositives++
+                System.err.println("$name\tfalse_positive\t$text")
+            }
+        }
+        for (word in words) {
+            probe(word.dropLast(1))
+            probe(word.drop(1))
+            probe(word + "क")
+            probe(word + "\u094D")
+            probe(word.reversed())
+        }
+        println(
+            "$name\ttail_words\t${binary.recognitionTailCount}\tlisted\t${members.size}\tmissing\t$missing" +
+                "\tprobes\t$probes\tfalse_positives\t$falsePositives",
+        )
+    }
+
+    /** Reading and parsing one lexicon file: the best and the median of several runs, and the heap it holds. */
+    private fun loadCost(opts: Map<String, List<String>>) {
+        val file = File(opts.getValue("lexicon")[0])
+        val name = opts["name"]?.get(0) ?: "load"
+        val starter = opts["base"]?.get(0) == "default"
+        val times = ArrayList<Double>()
+        var kept: NepaliCoreLexicon? = null
+        val before = usedHeap()
+        repeat(LOAD_RUNS) {
+            val t0 = System.nanoTime()
+            val lexicon = load(file, starter)
+            lexicon.entry("गर्नुहुन्छ")
+            times.add((System.nanoTime() - t0) / 1e6)
+            if (kept == null) kept = lexicon
+        }
+        val heap = usedHeap() - before
+        val sorted = times.sorted()
+        println(
+            "$name\tfile_bytes\t${file.length()}\tentries\t${kept!!.size}" +
+                "\ttail\t${kept!!.binaryIndex?.recognitionTailCount ?: 0}" +
+                "\tfirst_load_ms\t${"%.1f".format(times[0])}" +
+                "\tmedian_load_ms\t${"%.1f".format(sorted[sorted.size / 2])}" +
+                "\theap_after_bytes\t$heap",
+        )
     }
 
     private fun check(opts: Map<String, List<String>>) {
@@ -288,6 +419,7 @@ object MorphologyStorageCli {
     private const val PROBES = 20_000
     private const val CACHE_PROBES = 60_000
     private const val ROMAN_CANDIDATES = 5
+    private const val LOAD_RUNS = 7
     private const val ROUNDS = 12
     private const val SEED = 20261224
 }

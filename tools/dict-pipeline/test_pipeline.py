@@ -132,7 +132,8 @@ class DictionaryAssetsTest(unittest.TestCase):
         self.assertTrue(any(w == "विचार" for w, _, _ in reader.lookup_deva_skeleton("बिचार")))
 
         lines = tsv_path.read_text(encoding="utf-8").splitlines()
-        self.assertEqual(lines[0], "# akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data")
+        self.assertEqual(lines[0], "# akshar-dict-v1 locale=ne-NP license=per-source record=PROVENANCE.json")
+        self.assertNotIn("LGPL", lines[0])
 
         words: dict[str, tuple[int, int]] = {}
         prev_key = None
@@ -436,7 +437,7 @@ class DictionaryAssetsTest(unittest.TestCase):
             bigram_path = out_dir / "ne_NP" / "akshar_ne_bigrams_v1.tsv"
             self.assertTrue(bigram_path.exists())
             bigram_lines = bigram_path.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(bigram_lines[0], "# akshar-bigrams-v1 locale=ne-NP license=LGPL-2.1-data")
+            self.assertEqual(bigram_lines[0], "# akshar-bigrams-v1 locale=ne-NP license=per-source record=PROVENANCE.json")
             self.assertIn(f"नमस्ते\tनेपाल\t{lexicon.PAIR_MAX_WEIGHT}", bigram_lines)
             self.assertIn(f"तपाईं\tकस्तो\t{lexicon.PAIR_MAX_WEIGHT}", bigram_lines)
             self.assertFalse(any("शब्दहोइन" in line for line in bigram_lines))
@@ -541,12 +542,12 @@ class DictionaryAssetsTest(unittest.TestCase):
             self.assertTrue(out_tri.exists())
 
             rom_lines = out_rom.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(rom_lines[0], "# akshar-romanized-v1 locale=ne-NP license=LGPL-2.1-data")
+            self.assertEqual(rom_lines[0], "# akshar-romanized-v1 locale=ne-NP license=per-source record=PROVENANCE.json")
             self.assertEqual(rom_lines[1], "छ\t255\tcha,chha,xa")
             self.assertEqual(rom_lines[2], "नेपाल\t250\tnepaal,nepal")
 
             tri_lines = out_tri.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(tri_lines[0], "# akshar-trigrams-v1 locale=ne-NP license=LGPL-2.1-data")
+            self.assertEqual(tri_lines[0], "# akshar-trigrams-v1 locale=ne-NP license=per-source record=PROVENANCE.json")
             self.assertEqual(tri_lines[1], "तपाईंलाई\tकस्तो\tछ\t96")
             self.assertEqual(tri_lines[2], "नेपाल\tसुन्दर\tदेश\t82")
 
@@ -762,7 +763,7 @@ class AkdCompilerTest(unittest.TestCase):
                 ("इ-शासन", 1, compound),
             ]
             base_tsv.write_text(
-                "# akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data\n"
+                bd.NEPALI_TSV_HEADER + "\n"
                 + "\n".join(f"{w}\t{f}\t{fl}" for w, f, fl in base_rows)
                 + "\n",
                 encoding="utf-8",

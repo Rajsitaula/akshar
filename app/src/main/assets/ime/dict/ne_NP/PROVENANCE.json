@@ -258,13 +258,13 @@
   },
   "outputs": {
     "akshar_ne_v1.tsv": {
-      "sha256": "0736cb95a16d3eaefa60b076e78a11cc8219862ea94ed1d4a29a93b4852e8f2d",
-      "bytes": 4981384,
+      "sha256": "0a9cfe7744d0462c53c9fe1bb41ea8dd1eb051da4cc268e390ba0dd80fbede48",
+      "bytes": 4981404,
       "entries": 165474
     },
     "akshar_ne_bigrams_v1.tsv": {
-      "sha256": "b03b4cd1244e65243ca40710814ec6788c86b29fce95c2cc92b958c4ecf7e1f7",
-      "bytes": 14550,
+      "sha256": "8b8c42f26bd5f7d046e851a835fc8bab328366f939448f59ae3a4b329efb7437",
+      "bytes": 14570,
       "entries": 489
     },
     "akshar_ne_aliases_v1.tsv": {
@@ -717,7 +717,7 @@
         "attribution_file": "tools/dict-pipeline/sources/packs/open-sa/ATTRIBUTION.md",
         "pack_manifest": {
           "file": "tools/dict-pipeline/sources/packs/open-sa/PACK.json",
-          "sha256": "97de54b00cb4572856ca9e0da9a9fa55a4b15604aaf8bb3fef3bef4499b2a865"
+          "sha256": "f2454319b861a47bbd633ef9b04a11377b60973064543f7c9fbc3b6ee5f58141"
         },
         "vocabulary_sources": [],
         "sources": [
@@ -1065,8 +1065,8 @@
         "LGPL-2.1-only"
       ],
       "decisions_for_the_owner": [
-        "One file (akshar_ne_v1.tsv, compiled to akshar_ne_v1.akd) holds entries and statistics that come from sources under several licences (LGPL-2.1-only, CC-BY-4.0, CC-BY-3.0, LicenseRef-CC-BY-2.0-FR, CC0-1.0, Apache-2.0, MIT). The pack manifests state the licence of each source; none of them states under which single licence the combined file is offered. The file's header and the older notices call it LGPL-2.1 data. Decision needed: the licence statement for the combined file.",
-        "The admitted words and the weights are stored in the same file as the LGPL-2.1-only vocabulary. Whether the project offers its own part (the admitted-word list, the weights, the project's own lists) under that licence, under Apache-2.0, or under another licence is not stated in any pack manifest. Decision needed."
+        "One file (akshar_ne_v1.tsv, compiled to akshar_ne_v1.akd) holds entries and statistics that come from sources under several licences (LGPL-2.1-only, CC-BY-4.0, CC-BY-3.0, LicenseRef-CC-BY-2.0-FR, CC0-1.0, Apache-2.0, MIT). The pack manifests state the licence of each source; none of them states a single licence for the combined file. Decision needed: the licence statement for the combined file.",
+        "The file also holds what the project adds itself beyond its own word lists (those are Apache-2.0, as the pack manifest says): the choice of the admitted words and the weights computed from the corpus counts. Decision needed: under which licence the project offers its own part, or that it claims none beyond the licences of the sources that part is derived from."
       ]
     },
     "quarantined_and_not_read": {
@@ -1080,20 +1080,22 @@
     },
     "fingerprints": {
       "code": {
-        "tools/dict-pipeline/akd_compiler.py": "59cdebbb4fcef02a780217b07c65cf804d645b49037295687920442b22e3cb5f",
-        "tools/dict-pipeline/build_dictionaries.py": "7a43c7c2b8a4d0fe8c12e406ce0c01a5400cec4c168d707c95bf3cc231474b3a",
+        "tools/dict-pipeline/akd_compiler.py": "66c43d0820678f7b6d03ca919785291db2f51ae52d8baa338340fff984feb864",
+        "tools/dict-pipeline/build_dictionaries.py": "611353620a6d88db396f71e4e3a11fba9ce386f0db1f651bcbbd2fbf06c6be8d",
         "tools/dict-pipeline/corpus_counts.py": "24e722e5709e01ae7ec4aa968faac3a6b01e8aef4f9925c9877569531a4b88b8",
         "tools/dict-pipeline/engine_forms.py": "3e022ae4709165da36926bdb4345a6406fe2c75ed6250a74d486a06dd5031614",
-        "tools/dict-pipeline/lexicon_manifest.py": "e46e97db5dae0e5988e746896a1fcbcc165d71e2186e9cae27a38fb0ef0e7f73",
+        "tools/dict-pipeline/lexicon_manifest.py": "922c01e4c66c5e5bb120807f9a1899bf56f26e3ffa605e340751e080f55d2db3",
         "tools/dict-pipeline/morphology.py": "c0eec8f76b3d3121f6e7e8317b27498ec26327da5fe64fcd564cb68cf0cd85f1",
         "tools/dict-pipeline/nepali_lexicon.py": "778d68e8874cfed96da46b444d741a9dd76f1bedf494e030e8ef2b4314c9fec5",
         "tools/dict-pipeline/number_context.py": "37c7ad4c0f4fd435e63b9179221fcd2eaa733a6f6b8ab3307637244bc64e763d",
         "tools/dict-pipeline/orthography_repairs.py": "b574fe78d4b60122222a0b42481166bf7d9acf8dc3fa5fd1403dbaad80ed02ca",
         "tools/dict-pipeline/prepare_name_lists.py": "db080d53a5e910c05dea55bf0c00cba07f7058086de8391e57b9564f568197d8",
+        "tools/dict-pipeline/production_list.py": "ba3ba287b47dc9727e359eb0e6162e1588fd931f1506cd327a670acc6ffe7ec0",
+        "tools/dict-pipeline/recognition_tail.py": "8099c4f8238dc77bd64e2ef0e909008f5963e970440a763fbce530b37a878b79",
         "tools/dict-pipeline/tiers.py": "05e44a73dd585e8ba4a6fe4011b6e52d2207d601b3a578acc74fbcadcb409f18",
         "tools/dict-pipeline/weighting.py": "85b270f73b75d0479a210cd6fa08a2e9dc01d1a13630b19520d5e55efec39884"
       },
-      "code_digest": "203963222dd5099bf05398fcf4742802c883bd9bf93fba0c9e883f8e7a40996b",
+      "code_digest": "19937b5a81376e22b6d749cf9d32957d481d99999ae0c688057c193e387d74e3",
       "inputs": {
         "hunspell": {
           "ne_NP.aff": "ab53d76a82da5229d484ce0d4c892f6c1ffba5fddeb7bac73685cbf590ae130d",
