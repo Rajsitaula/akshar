@@ -23,6 +23,7 @@ converts only what a named rule is sure about and leaves the rest exactly as it 
 | `isProtected(token)` | A token autocorrection must leave alone: a number word or anything with a digit |
 | `digitForm(word, system)` | `पचास` gives `५०`; for the candidate row, below the word itself |
 | `followers(previous, limit)` | Classifiers and units that follow a number: `जना`, `वटा`, `रुपैयाँ` |
+| `isFollower(word)`, `followerWords()` | Whether the engine supplies the word after some number (what `followers` can offer, and the classifiers), and the whole list. The Romanized follower term and the number-context discount of the dictionary build ask this one function ([VOCABULARY_PIPELINE.md](VOCABULARY_PIPELINE.md), section 3) |
 | `devanagariDigits(typed)` | `2081` gives `२०८१`; `null` unless the text is digits and number marks only |
 | `digitLetterBreaks(word)` | Places where a digit is glued to Devanagari letters against writing practice: `ए१` 1, `५औँ` 0 |
 
@@ -169,8 +170,10 @@ One object serves every caller; no caller keeps a copy of a table or a second pa
 | Voice decoder (`ShrotaLexiconDecoder`) | `isNumberWord` gives a number word a bonus; `digitLetterBreaks` charges a word that glues a digit to letters (`ए१`, `पचा०`). See `docs/architecture/VOICE_TYPING.md`. | on, off with a language model |
 | Romanized typing (`RomanizedNepaliTransliterator`) | When the first candidate is a number word, its digits are offered lower in the row: `pachas` gives `पचास` first and `५०` below. The word keeps first place and its auto-commit; the digits are never auto-committed; `छ` gets no `६`. Typed digits still pass through untouched. | on |
 | Romanized typing, setting "Offer Devanagari digits" (`NepaliRomanizedProvider`) | `2081` typed on the number row is also offered as `२०८१`. What was typed stays first and is what Space commits. | off |
+| Romanized typing after a number (`RomanContextRule`) | When the previous word is a number or a quantifier (`PreviousWordKinds.isNumber`), a candidate that is a follower (`isFollower`) gains 0.1 on its score. The dictionary build weighs the same words by their uses that do not follow a number, and never by more than this term gives back, so a classifier leads its key after a number and the everyday word of the same key leads elsewhere. | on |
 | Autocorrection (`NepaliAutocorrectEngine`) | `isProtected`: a number word or a token with a digit is a valid word and gets no corrections. | on |
-| Next-word prediction (`NepaliWordPredictor`) | After a number the classifiers and units of `followers` (`जना`, `वटा`, `रुपैयाँ`, by value also `बजे`, `गते`, `साल`) fill the row at a low weight (12 and less on the 1 to 100 scale of learned continuations). A word that is already a shipped or learned continuation keeps its own weight, so the table never reorders what was learned. | on |
+| Next-word prediction (`NepaliWordPredictor`) | After a number the classifiers and units of `followers` (`जना`, `वटा`, `रुपैयाँ`, by value also `बजे`, `गते`, `साल`) fill the row at a low weight (12 and less on the 1 to 100 scale of learned continuations). A word that is already a shipped or learned continuation keeps its own weight, so the table never reorders what was learned. Followers that have the same pair weight after a number stand in the number engine's order, because their lexicon weights are taken from their uses elsewhere. | on |
+| Devanagari completion after a number (`NepaliWordPredictor.predictCompletions`) | A completion that is a follower gains the same share of its weight as a Romanized candidate does (`RomanContextConfig.numberFollowerBoostFor`). | on |
 
 Why dictation keeps numbers as spoken by default: the engine never changes the value of a number, so
 on the spoken-number benchmark the three styles give exactly the same share of right numbers. Digits

@@ -30,7 +30,7 @@ A **pack** is a folder of files built only from sources of one licence group. Th
 | --- | --- | --- |
 | `base` | LGPL-2.1 vocabulary, CC BY and CC0 evidence | count tables of Global Voices, Tatoeba and Common Voice; the words admitted on `production` evidence |
 | `open-sa` | CC BY-SA 4.0 | count tables of Nepali Wikipedia, Wikibooks and OpenSLR 54; the words admitted with share-alike evidence |
-| `names` | CC0, CC BY 4.0, MIT | name words from Wikidata labels, GeoNames, the local-level lists and a surname list |
+| `names` | CC0, CC BY 4.0, MIT | name words from Wikidata labels, GeoNames and the local-level lists. No list compiled from voter rolls or candidate lists is read (a surname list of that origin was removed on 2026-12-25) |
 | `osm` | ODbL 1.0 | not built yet |
 
 Rules that the code and the tests enforce:
@@ -187,6 +187,10 @@ One scale for every entry, no value set by hand. For a word `w`:
 6. The stored weight: `1 + round(999 * (ln U(w) - ln U_0) / (ln U_max - ln U_0))`, in 1..1000,
    where `U_0` is the value of a word without evidence and `U_max` that of the most frequent
    word.
+7. A word that the keyboard supplies after a number is weighed by its uses that do not stand
+   directly after a number: `U_g(w)` is multiplied by a factor of at most 1 before step 5, and
+   the stored weight is bounded from below twice (see "Uses after a number" below). Tiers read
+   the values of steps 1 to 5 and never this one.
 
 A confirmed misspelling gives its counts to the correct form. The former clamps (60..760, 780),
 the flat weight 35 for extended words, the hand weights of the essential words and the shared
@@ -223,6 +227,74 @@ counts alone are still not read, because their presence in the table depends on 
 now quarantined. The size, the smoothing constant and the vocabulary of the table are estimated
 from the rows of the base dictionary only, so reading more rows does not change the estimate. A
 full recount needs the Leipzig corpus itself, which could not be reached from the build machine.
+
+### Uses after a number (`number_context.py`)
+
+Nepali counts with classifiers and units (a word directly after a numeral or a quantifier). Such
+a word is frequent in text, but almost only in that place, and there the keyboard supplies it by
+a term of its own: the number engine offers its followers as next words, and a Romanized
+candidate that is a follower gains a constant after a number (`RomanContextRule`,
+[LANGUAGE_MODEL.md](LANGUAGE_MODEL.md), section 11.3). Counting the same uses into the weight
+made a classifier outrank an everyday word of the same Roman key where no number stands before
+it. The rule, with no word named in the build:
+
+1. **Bound use.** A use of a word directly after a number or a quantifier. What a number is, is
+   decided by one function of the engine, `PreviousWordKinds.isNumber` (digits in either script,
+   the `<num>` token of the prepared texts, numerals and quantifiers by the morphology's closed
+   classes, number words by the number engine), the same function the keyboard asks while
+   typing. The engine's tool counts the bound uses per corpus
+   (`typing-context --mode number-context`); the Python build only reads the resulting tables.
+2. **Which words.** Only a word the number engine lists as a follower
+   (`NepaliNumberEngine.isFollower`: what it offers after a number, and its classifiers) is
+   discounted, because only for those does the keyboard give the weight back after a number. The
+   flag is written into the table by the same tool. A postposition after digits or a noun that
+   is being counted keeps its weight, however often it follows a number.
+3. **Share.** Per licence group, from the corpora that have a table:
+   `s(w) = (B(w) + a * p0) / (O(w) + a)`, with `B` the bound uses, `O` all uses in those corpora,
+   `p0 = sum B / sum O` over all words and `a` the concentration that maximises the
+   beta-binomial likelihood of `(O, B)` over all words of the group. A word seen a few times
+   stays near `p0`.
+4. **Factor.** `f(w) = min(1, (1 - s(w)) / (1 - p0))` on the group's `U_g(w)`. A word that
+   follows numbers no more often than words do on average keeps its weight exactly. The factor
+   applies to the whole estimate of the group, also to the part that comes from a count table
+   without word order (the share is a property of the word, not of one corpus). A word with no
+   use in a corpus with word order has `f = 1`: unchanged.
+5. **Bounds.** The stored weight never falls below the smallest weight that the stored scale
+   shows as attested (stored level 2), and never by more than the keyboard gives a follower
+   back after a number: `weighting.covered_min_weight` is the smallest weight whose candidate
+   score (`1.2 * ln(1 + frequency) / ln(1001)` on the stored level) is within the follower boost
+   (0.1) of the score of the full weight. So after a number a follower scores at least what it
+   scored with all its uses, and the rule cannot make a candidate after a number worse. The
+   three numbers of that bound are the engine's; `test_lexicon_build.NumberContextTest` reads
+   the Kotlin sources and fails when one of them moves alone.
+6. **Tiers and pairs** read the undiscounted counts and rates. No entry changes tier or flag by
+   this rule.
+
+Word order is needed, so only counted text can supply the split:
+
+| pack | corpora with a table | word tokens with order | bound uses | `p0` | `a` |
+| --- | --- | ---: | ---: | ---: | ---: |
+| base (shipped build) | Global Voices, Tatoeba, Common Voice sentences | 103,000 | 3,406 | 0.0331 | 3.82 |
+| open-sa (measurement builds) | Nepali Wikipedia, Wikibooks, OpenSLR 54 transcripts | 5,857,763 | 296,819 | 0.0507 | 3.78 |
+
+The open-sa figure counts the words that its word tables hold (rarer words are cut from those
+tables). The Leipzig table has no word order and supplies no split; a word whose only counts come
+from it is unchanged, and a follower seen in ordered text has its Leipzig part discounted by the
+same factor. The tables are `sources/packs/<pack>/number_context/<corpus>.tsv.gz` (word, bound
+uses, follower flag; no text), each in the folder of the pack its corpus belongs to and each
+bound to the SHA-256 of the text its word counts were made from. An absent table means "no word
+order known for this corpus". The build writes the discounted entries with their counts, shares
+and both weights to the review list `number_context_weights.tsv`, and the fitted values of each
+group into `PROVENANCE.json` (`weight_model.groups.<pack>.number_context`).
+
+What the rule changes in the shipped (base) build, measured on a Raspberry Pi 5 against the
+build without it: 21 of the entries change weight, every one a follower with bound uses in the
+base text. On the 1..1000 scale they lose 9 to 228 (median 96), in stored levels 3 to 59 (median
+25); the largest loss of candidate score is 0.0835, below the 0.1 the keyboard gives back, so
+neither bound was reached. No entry changes tier or flags, no entry is added or removed, and the
+pair table and the alias table are byte for byte the same. With the open-sa tables the shares
+are larger (up to 0.99) and the second bound decides for most followers; that configuration was
+not built for this change (NOT_MEASURED).
 
 ### The rate the tier rule reads
 

@@ -112,7 +112,9 @@ public enum AksharEngineSwiftExample {
             maxCandidates: 5,
             overlay: nil,
             allowPossiblyOffensive: false,
-            englishEngine: nil
+            englishEngine: nil,
+            previousPreviousNepaliWord: nil,
+            languageModel: nil
         )
         let summary = namaste.map { "\($0.text)(auto=\($0.isAutoCommit), verbatim=\($0.isVerbatim))" }
         print("namaste -> \(summary.joined(separator: ", "))")
@@ -133,7 +135,9 @@ public enum AksharEngineSwiftExample {
                 maxCandidates: 5,
                 overlay: nil,
                 allowPossiblyOffensive: false,
-                englishEngine: nil
+                englishEngine: nil,
+                previousPreviousNepaliWord: nil,
+                languageModel: nil
             )
             if let chosen = candidates.first(where: { $0.isAutoCommit }) ?? candidates.first {
                 committed.append(chosen.text)
@@ -216,7 +220,9 @@ public enum AksharEngineSwiftExample {
             previousNepaliWord: nil,
             maxCandidates: 3,
             overlay: nil,
-            allowPossiblyOffensive: false
+            allowPossiblyOffensive: false,
+            previousPreviousNepaliWord: nil,
+            languageModel: nil
         )
         print("Completions('अक्')  : \(completions.map(\.text))")
 

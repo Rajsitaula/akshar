@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "catalog_name": "Akshar Corpus Catalog",
-  "updated_at_utc": "2026-12-22T00:00:00Z",
-  "truth_policy_notice": "This catalog reports exact, verifiable counts and provenance separately from project-owner integration decisions. Akshar's compiled akshar_ne_v1.akd (193,423 words + 8,324 MWE/bigram heads) merges the 50,000-word Madan Puraskar Pustakalaya ne_NP base (LGPL-2.1) with 113,403 normalized headwords, 61,010 inflected word forms appearing in definition text, 14 compounds, and 9,966 MWEs (word forms only; zero definitions/editorial content) derived from bikashpadhikari/nepali-brihat-sabdakosh-json (underlying: Nepal Academy's Nepali Brihat Sabdakosh from a third-party Android app; MIT covers code only, dictionary data license unknown, no redistribution permission obtained; integrated by explicit project-owner decisions on 2026-12-19 and 2026-12-22 and excluded from official F-Droid pure-FOSS builds), calibrated with independent empirical frequencies and 12,000 bigrams from University of Leipzig nep_news_2020_100K (CC-BY-4.0).",
+  "updated_at_utc": "2026-12-25T00:00:00Z",
+  "truth_policy_notice": "This catalog reports exact, verifiable counts and provenance. The record of the shipped Nepali lexicon (akshar-ne-lexicon-v1) is written by tools/provenance/sync.py from app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json; its sources, licences and attribution are listed in docs/LEXICON_PROVENANCE.md. The Academy-derived word lists are quarantined and are in no dataset of this catalog.",
   "collection_targets_note": "Targets below are adjustable long-term community goals, NOT completed counts.",
   "schemas": [
     {
@@ -87,9 +87,9 @@
     "unique_nepali_words": {
       "target": 100000,
       "current_human_verified": 0,
-      "current_imported": 50000,
-      "current_generated_provisional": 1575,
-      "notes": "Imported 50,000 words originate from MPP ne_NP Hunspell + affix expansion with provisional frequencies."
+      "current_imported": 49931,
+      "current_generated_provisional": 115543,
+      "notes": "Entries of the shipped lexicon (akshar-ne-lexicon-v1). Imported: entries that are roots of the MPP Hunspell dictionary or forms made by its affix rules. Generated: words admitted by the pipeline on the evidence of open sources and the project's own lists (the engine's starter lists are among them and are not counted a second time). None is human-verified as a set."
     },
     "romanized_pairs": {
       "target": 200000,
@@ -122,17 +122,18 @@
   },
   "datasets": [
     {
-      "dataset_id": "mpp-ne-np-v1",
-      "manifest_path": "corpus/manifests/mpp-ne-np-v1.manifest.json",
+      "dataset_id": "akshar-ne-lexicon-v1",
+      "manifest_path": "corpus/manifests/akshar-ne-lexicon-v1.manifest.json",
       "dataset_type": "vocabulary",
       "locale": "ne-NP",
-      "verification_tier": "imported",
-      "verification_status": "imported-upstream-verified",
+      "verification_tier": "generated",
+      "verification_status": "provisional-generated",
       "license": "LGPL-2.1-only",
+      "license_spdx": "LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT",
       "redistribution_allowed": true,
-      "record_count": 50000,
-      "sha256": "e4b654fe08ffabeb0913d5430d8e0e51e19e3a698ed5a75fcbd80ddc39b7c385",
-      "provisional_frequencies": true,
+      "record_count": 165474,
+      "sha256": "0736cb95a16d3eaefa60b076e78a11cc8219862ea94ed1d4a29a93b4852e8f2d",
+      "provisional_frequencies": false,
       "reference_path": "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv"
     },
     {
@@ -219,6 +220,18 @@
       "sha256": null,
       "provisional_frequencies": false,
       "reference_path": null
+    }
+  ],
+  "retired_datasets": [
+    {
+      "dataset_id": "mpp-ne-np-v1",
+      "retired_on_utc": "2026-12-25",
+      "replaced_by": "akshar-ne-lexicon-v1",
+      "last_record_count": 50000,
+      "last_sha256": "e4b654fe08ffabeb0913d5430d8e0e51e19e3a698ed5a75fcbd80ddc39b7c385",
+      "last_license": "LGPL-2.1-only",
+      "reason": "The manifest described app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv as a 50,000-row import of the Madan Puraskar Pustakalaya Hunspell dictionary under LGPL-2.1-only. Since the lexicon was rebuilt from the licence-separated packs (2026-12-24) that file is no longer such an import: most of its rows are words admitted by the project's pipeline, and its sha256 and row count changed. The file that ships is described by akshar-ne-lexicon-v1, which is written from PROVENANCE.json. The Hunspell dictionary itself is still a source: it is pinned in tools/dict-pipeline/sources.json and credited in every notice.",
+      "manifest_removed": "corpus/manifests/mpp-ne-np-v1.manifest.json (last version: git history)"
     }
   ]
 }

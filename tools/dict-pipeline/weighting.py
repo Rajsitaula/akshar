@@ -28,6 +28,14 @@ Model, in the order it is computed for a word w:
    of the most frequent word of the corpora:
        weight(w) = 1 + round( 999 * (ln U(w) - ln U_0) / (ln U_max - ln U_0) ),  in 1..1000.
 
+6. A word that the keyboard supplies after a number (a classifier, a unit) is weighed by its
+   uses that do not stand directly after a number: U(w) is multiplied by a factor of at most 1
+   from ``number_context`` before step 5, where the group has corpora with word order. The
+   stored weight then never falls below the weight of an attested word, and never by more than
+   the keyboard gives the word back after a number (``covered_min_weight``), so after a number
+   the word scores at least what it scored with all its uses. Tiers do not read the discounted
+   value.
+
 Nothing here depends on which words a lexicon holds, so two builds give a shared word the same
 weight (the paradigm estimate of step 2 is the one exception and only moves unattested forms).
 
@@ -36,6 +44,7 @@ Python standard library only.
 
 from __future__ import annotations
 
+import functools
 import gzip
 import math
 from pathlib import Path
@@ -45,6 +54,13 @@ import corpus_counts
 import orthography_repairs as ortho
 
 MAX_WEIGHT = 1000
+# Step 6, the keyboard's side, mirrored from the Kotlin engine: what a Romanized candidate that
+# the number engine lists as a follower gains after a number, and how a stored weight enters a
+# candidate's score. ``test_lexicon_build.NumberContextTest`` reads the Kotlin sources and fails
+# when one of these differs from them.
+RUNTIME_FOLLOWER_BOOST = 0.1           # RomanContextConfig.DEFAULT_NUMBER_FOLLOWER_BOOST
+RUNTIME_FREQUENCY_SCORE_WEIGHT = 1.2   # RomanizedNepaliTransliterator: 1.2 * frequencyNorm(frequency)
+RUNTIME_STORED_MAX = 255               # AksharDictionaryLoader.AKSHAR_DICT_V1_SCALE_MAX
 # Words used to fit the shape: those with at least this many occurrences over the corpora, so that
 # the pooled rate is known well and the count threshold of a table does not hide part of it.
 SHAPE_FIT_MIN_COUNT = 50
@@ -212,8 +228,10 @@ class WeightModel:
     rank above some evidence.
     """
 
-    def __init__(self, evidence: Evidence, shape: Optional[float] = None) -> None:
+    def __init__(self, evidence: Evidence, shape: Optional[float] = None, context: Optional[object] = None) -> None:
         self.evidence = evidence
+        # ``number_context.GroupContext`` of this group, or None: step 6 then changes nothing.
+        self.context = context
         self.shape = fit_shape(evidence) if shape is None else shape
         self.one_occurrence_cap = self._one_occurrence()
         self._zero = self._spread(self._pooled_zero(), None)
@@ -292,6 +310,16 @@ class WeightModel:
             return self._zero if prior is None or p <= self._pooled_zero() else self._spread(p, None)
         return self._spread(p, self._usable(word))
 
+    def context_factor(self, word: str) -> float:
+        """The factor of step 6 for a word, 1.0 without a context table or for a word it leaves alone."""
+        if self.context is None:
+            return 1.0
+        return self.context.factor(self.evidence.spellings(word))  # type: ignore[attr-defined]
+
+    def context_free_probability(self, word: str, prior: Optional[float]) -> float:
+        """The dispersed probability of the uses that are not bound to a number before the word."""
+        return self.dispersed_probability(word, prior) * self.context_factor(word)
+
     def common_rate(self, word: str) -> float:
         """The rate the tier rule reads (``tiers.COMMON_MIN_PER_MILLION``): the larger of the pooled
         probability of step 2 and the register-balanced value of step 4; 0.0 for a word that no
@@ -318,10 +346,12 @@ class WeightModel:
         return max(1, min(MAX_WEIGHT, value))
 
     def weight(self, word: str, prior: Optional[float] = None) -> int:
-        return self.weight_of(self.dispersed_probability(word, prior))
+        full = self.dispersed_probability(word, prior)
+        return context_free_weight(self.weight_of, full, full * self.context_factor(word))
 
     def describe(self) -> Dict[str, object]:
         return {
+            "number_context": self.context.describe() if self.context is not None else None,  # type: ignore[attr-defined]
             "shape": self.shape,
             "zero_evidence_probability": self._zero,
             "top_probability": self._top,
@@ -445,8 +475,21 @@ class MixtureModel:
         value = 1 + int(round((MAX_WEIGHT - 1) * (math.log(probability) - math.log(self._zero)) / self._span))
         return max(1, min(MAX_WEIGHT, value))
 
+    def context_free_probability(self, word: str, prior: Optional[float] = None) -> float:
+        """The mixture of the groups' probabilities without the uses bound to a number (step 6)."""
+        return sum(self.shares[g] * m.context_free_probability(word, prior) for g, m in self.models.items())
+
+    def weights(self, word: str, prior: Optional[float] = None) -> Tuple[int, int]:
+        """(the weight of step 5 alone, the stored weight after step 6)."""
+        full = free = 0.0
+        for group, model in self.models.items():
+            value = self.shares[group] * model.dispersed_probability(word, prior)
+            full += value
+            free += value * model.context_factor(word)
+        return self.weight_of(full), context_free_weight(self.weight_of, full, free)
+
     def weight(self, word: str, prior: Optional[float] = None) -> int:
-        return self.weight_of(self.probability(word, prior))
+        return self.weights(word, prior)[1]
 
     def describe(self) -> Dict[str, object]:
         return {
@@ -535,6 +578,54 @@ class MorphologyPrior:
         if family <= 0.0:
             return None
         return family * min(1.0, self.share(ending))
+
+
+def attested_min_weight() -> int:
+    """The smallest weight that the stored 1..255 scale does not show as 1 (no evidence).
+
+    The floor of step 6: taking away the uses of one context never makes an attested word look
+    like a word that no corpus shows. Derived from the rounding of ``quantize_to_tsv``."""
+    weight = 1
+    while quantize_to_tsv(weight) < 2:
+        weight += 1
+    return weight
+
+
+def runtime_frequency(weight: int) -> int:
+    """The frequency the keyboard reads for ``weight``: stored as 1..255, scaled back to 1..1000."""
+    stored = quantize_to_tsv(weight)
+    return max(1, min(MAX_WEIGHT, int(math.floor(stored * float(MAX_WEIGHT) / RUNTIME_STORED_MAX + 0.5))))
+
+
+def runtime_frequency_score(weight: int) -> float:
+    """The part of a Romanized candidate's score that comes from ``weight`` (``frequencyNorm``)."""
+    return RUNTIME_FREQUENCY_SCORE_WEIGHT * math.log(1.0 + runtime_frequency(weight)) / math.log(1.0 + MAX_WEIGHT)
+
+
+@functools.lru_cache(maxsize=None)
+def covered_min_weight(weight: int) -> int:
+    """The smallest weight whose candidate score is within the follower boost of the score of ``weight``.
+
+    A follower stored at that weight or above scores after a number, with the boost, at least
+    what it scored at ``weight`` without one: the discount is never larger than what the
+    keyboard gives back where the bound uses are."""
+    score = runtime_frequency_score(weight)
+    low = weight
+    while low > 1 and score - runtime_frequency_score(low - 1) <= RUNTIME_FOLLOWER_BOOST + 1e-12:
+        low -= 1
+    return low
+
+
+def context_free_weight(weight_of: Callable[[float], int], full: float, free: float) -> int:
+    """The stored weight of a word whose probability is ``full`` and ``free`` without its bound uses.
+
+    Without a discount it is the weight of ``full``. With one it is the weight of ``free``, but
+    never below the floor of an attested word, never below what the keyboard gives back after a
+    number, and never above the weight of ``full``."""
+    weight = weight_of(full)
+    if free >= full:
+        return weight
+    return min(weight, max(weight_of(free), attested_min_weight(), covered_min_weight(weight)))
 
 
 def quantize_to_tsv(weight: int) -> int:

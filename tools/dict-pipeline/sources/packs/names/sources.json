@@ -1,5 +1,5 @@
 {
-  "generated_date_utc": "2026-12-24",
+  "generated_date_utc": "2026-12-25",
   "schema": "akshar-name-words-v1",
   "sources": {
     "canonical-places": {
@@ -35,17 +35,6 @@
       "url": "https://github.com/sagautam5/local-states-nepal",
       "words": 886
     },
-    "surnames": {
-      "duty": "Keep the MIT notice (Copyright (c) 2015 Amit Chaudhary).",
-      "inputs_sha256": {
-        "repo.tar.gz": "d95621dac4711d501a4f0b15c1979a9a225fd372d2e65b9552daca96c84f38c2"
-      },
-      "licence_spdx": "MIT",
-      "licence_url": "https://github.com/amitness/thar/blob/HEAD/LICENSE",
-      "title": "Thar: Nepali surnames (surname strings only)",
-      "url": "https://github.com/amitness/thar",
-      "words": 475
-    },
     "wikidata": {
       "duty": "None (public domain dedication).",
       "inputs_sha256": {
@@ -64,11 +53,11 @@
       "words": 9074
     }
   },
-  "strong_words": 7299,
+  "strong_words": 7011,
   "table": {
-    "bytes": 54163,
+    "bytes": 52122,
     "file": "names.tsv.gz",
-    "sha256": "e766e21b3511745759f9e2d0a453006d1f1ee37eed71d53d874d4d2d7ecacc9d",
-    "words": 9560
+    "sha256": "9a26d0a493619891ca762bce024396c7280e9748282454ea36d10be634e42bfb",
+    "words": 9271
   }
 }

@@ -394,8 +394,8 @@
 			</strong>
 			{pickText(
 				prefs.locale,
-				' Compliance-ready draft (pure-FOSS dictionary mode without unknown-license headwords, dependenciesInfo disabled, Akshar Fastlane metadata verified). Not yet submitted to gitlab.com/fdroid/fdroiddata - awaiting compliance verification and explicit owner approval.',
-				' अनुपालन-तयार मस्यौदा (अज्ञात इजाजतपत्र भएका शब्दरहित शुद्ध FOSS शब्दकोश मोड र Akshar Fastlane मेटाडेटा प्रमाणित)। मालिकको स्वीकृतिपछि मात्र F-Droid.org मा पेश गरिनेछ।'
+				' On hold. Akshar is not in the official repository at present, and nothing is submitted. The self-hosted repository above is the F-Droid channel.',
+				' रोकिएको छ। आधिकारिक रिपोजिटरीमा गरिएको पेस अस्वीकृत भयो; अहिले केही पेस गरिएको छैन र नयाँ पेसका लागि परियोजना मालिकको निर्णय चाहिन्छ। माथिको आफ्नै रिपोजिटरी नै F-Droid च्यानल हो।'
 			)}
 		</div>
 	</article>

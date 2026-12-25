@@ -318,6 +318,38 @@ def validate_android_sbom_pair(
             if not str(cprops.get("akshar:provenance:status", "")).startswith("verified-open"):
                 errors.append(f"{ref}: lexicon input must have a verified open licence status")
 
+        # The lexicon names the packs its build read (from lexicon_manifest in PROVENANCE.json). Each of
+        # them must be a component with its own licence and an open status, and no pack component may
+        # stand in the SBOM that the lexicon does not name.
+        pack_refs = {
+            ref: comp for ref, comp in comps_by_ref.items()
+            if props_to_dict(comp).get("akshar:asset_category") == "lexicon-pack"
+        }
+        for ref, comp in pack_refs.items():
+            cprops = props_to_dict(comp)
+            if not comp.get("licenses"):
+                errors.append(f"{ref}: lexicon pack without a licence")
+            if not str(cprops.get("akshar:provenance:status", "")).startswith("verified-open"):
+                errors.append(f"{ref}: lexicon pack must have a verified open licence status")
+        for ref, comp in comps_by_ref.items():
+            if not ref.startswith("data:nepali-compiled-akd1-lexicon@"):
+                continue
+            cprops = props_to_dict(comp)
+            if "akshar:lexicon:packs_in_file" not in cprops:
+                continue
+            named = {
+                pack
+                for key in ("akshar:lexicon:packs_in_file", "akshar:lexicon:packs_read_for_marks_only")
+                for pack in cprops.get(key, "").split(",") if pack
+            }
+            listed = {props_to_dict(c).get("akshar:lexicon_pack:id", "") for c in pack_refs.values()}
+            for pack in sorted(named - listed):
+                errors.append(f"{ref}: lexicon pack '{pack}' is read by the build but is not a component")
+            for pack in sorted(listed - named):
+                errors.append(f"{ref}: lexicon pack '{pack}' is a component but the build did not read it")
+            if not comp.get("licenses"):
+                errors.append(f"{ref}: the Nepali lexicon must list the licences of its parts")
+
     serials = [bom["serialNumber"] for _, bom in boms]
     if len(set(serials)) != len(serials):
         errors.append("Android edition SBOMs must have distinct serialNumbers reflecting variant differences")

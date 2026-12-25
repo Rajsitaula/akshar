@@ -18,6 +18,11 @@ python3 -B -m unittest tools/dict-pipeline/test_pipeline.py
 
 # Check that every pack manifest matches its folder
 python3 -B tools/dict-pipeline/pack_manifests.py --check
+
+# After a rebuild: bring every notice, manifest and document that states a fact about the
+# Nepali lexicon in step with ne_NP/PROVENANCE.json, then prove it (see tools/provenance/README.md)
+python3 tools/provenance/sync.py
+python3 tools/provenance/sync.py --check
 ```
 
 Raw upstream `.dic`/`.aff`/license files are downloaded into `--cache-dir` (default: `/tmp/akshar-dict-cache`) and verified against pinned SHA-256 checksums in `tools/dict-pipeline/sources.json`, so temporary upstream files are never left untracked inside the repository.
@@ -43,6 +48,7 @@ Method, formulas, tier rules and every parameter with its origin are in
 | tiers | `tiers.py` | one eligibility tier per entry, stored in the high four bits of the flags |
 | engine forms | `engine_forms.py` | the engine's reading of little-attested entries as regular forms (`sources/akshar/engine_forms.tsv.gz`), so that a stored form of a common word is not ranked below an unstored one |
 | weights | `weighting.py` | one weight scale from corpus counts; no value is set by hand |
+| uses after a number | `number_context.py` | a word the keyboard supplies after a number (a classifier, a unit) is weighed by its uses that do not stand directly after a number; reads `sources/packs/<pack>/number_context/<corpus>.tsv.gz`, counted by the engine's own tool so that build and keyboard share one definition of "after a number" |
 | assembly | `nepali_lexicon.py` | calls the steps above and builds the pair table |
 | packs | `pack_manifests.py` | `PACK.json` and `ATTRIBUTION.md` per pack; `--check` in CI style |
 | measurement | `measure_lexicon.py` | tiers, weights, pair checks, coverage of development text, sizes |
@@ -58,7 +64,22 @@ python3 tools/dict-pipeline/build_dictionaries.py --configuration base+open-sa -
 
 `--report-dir` writes the per-entry provenance table (`entries.tsv.gz`) and the review lists
 (repairs, fragments, glued forms, unverified entries, variant pairs for a linguist, entries
-beside a far more frequent spelling neighbour). They are never shipped.
+beside a far more frequent spelling neighbour, followers of numbers with both weights). They are
+never shipped.
+
+The number-context tables are remade when a corpus is recounted or the engine's follower list or
+number kinds change, in two steps (the engine is Kotlin, the build Python), then the pack
+manifests are regenerated:
+
+```bash
+java -cp <core jar and its libraries> org.akshar.linguistics.benchmark.AksharBenchmarkCli typing-context \
+  --mode number-context --train <prepared>/<corpus>/train.txt --out <work>/<corpus>.tsv
+python3 tools/dict-pipeline/number_context.py table <work>/<corpus>.tsv <corpus> \
+  --pack-dir tools/dict-pipeline/sources/packs/<pack>
+python3 -B tools/dict-pipeline/pack_manifests.py
+```
+
+`table` refuses counts made on a text other than the one the pack's word counts were made from.
 
 ### Optional overlays
 
@@ -159,3 +180,5 @@ python3 tools/dict-pipeline/akd_compiler.py \
 
 ### `PROVENANCE.json` (in `ne_NP/` and `en_US/`)
 Records upstream URLs, raw input SHA-256 hashes, output SHA-256 hashes (including `akshar_ne_v1.akd` CRC-32, byte sizes, and component counts), license metadata, attribution notices, and separate project-owner integration decision records.
+
+`ne_NP/PROVENANCE.json` also holds `lexicon_manifest` (written by `lexicon_manifest.py`): entry counts in total, by origin and by pack; each pack with its licence, manifest checksum and sources with their licence and attribution; the licence expression of the parts with the questions left to the owner; the quarantined files no step reads; and fingerprints of the pipeline code and of the inputs. It is the one source of truth for every statement about the Nepali lexicon in the repository: `tools/provenance/sync.py` writes the notices, manifests and documents from it and `--check` fails when one of them differs.

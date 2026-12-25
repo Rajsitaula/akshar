@@ -36,6 +36,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import aklm  # noqa: E402
 
 DEFAULT_SPAN = 8
+# What a span must not come out of alone: one document, or one group of documents (the documents
+# of one author; ``train.groups`` of a source that names groups).
+UNITS = ("document", "group")
 MAX_SPANS = 2_000_000
 STATE_CACHE = 1_500_000
 
@@ -246,8 +249,12 @@ def reconstruction_test(
     top: int = 1,
     span: int = DEFAULT_SPAN,
     removals: Optional[List[Tuple[int, ...]]] = None,
+    unit: str = "document",
 ) -> Dict[str, object]:
-    """Runs of training text that come out of ``model``. ``sources``: (train.txt, train.docs).
+    """Runs of training text that come out of ``model``. ``sources``: (train.txt, train.docs), or
+    (train.txt, train.groups) with the ``unit`` "group": a span then counts as coming from one
+    place when all the documents it occurs in belong to one group. The result keeps the key
+    names that say "document" and names the unit.
 
     When ``removals`` is a list, the stored n-grams whose removal cuts the single-document spans
     are appended to it (``removal_candidates``)."""
@@ -320,6 +327,7 @@ def reconstruction_test(
     return {
         "method": "greedy walk of the finished file from every stored start, compared with the training slices",
         "choices_per_step": top,
+        "unit": unit,
         "span_words": span,
         "sentences": sentences,
         "tokens": tokens_seen,
@@ -336,12 +344,16 @@ def reconstruction_test(
     }
 
 
-def model_sources(data_dir: Path, manifest: Dict[str, object]) -> List[Tuple[Path, Path]]:
+def model_sources(data_dir: Path, manifest: Dict[str, object], unit: str = "document") -> List[Tuple[Path, Path]]:
+    if unit not in UNITS:
+        raise ValueError("unknown unit: " + unit)
+    if unit == "group" and len(manifest["sources"]) != 1:  # type: ignore[arg-type]
+        raise SystemExit("groups are compared within one source: a group can have documents in several")
     out = []
     for record in manifest["sources"]:  # type: ignore[union-attr]
         name = record["id"] if isinstance(record, dict) else record
         folder = data_dir / "corpus" / str(name)
-        out.append((folder / "train.txt", folder / "train.docs"))
+        out.append((folder / "train.txt", folder / ("train.groups" if unit == "group" else "train.docs")))
     return out
 
 
@@ -351,17 +363,20 @@ def main(argv: Sequence[str] = ()) -> int:
     parser.add_argument("--model", required=True, help="model file, relative to the data directory")
     parser.add_argument("--top", type=int, default=1, help="choices per step (1 is greedy)")
     parser.add_argument("--span", type=int, default=DEFAULT_SPAN)
+    parser.add_argument("--unit", choices=UNITS, default="document", help="one document, or one group of documents")
     parser.add_argument("--write-manifest", action="store_true", help="record the result in the manifest")
     args = parser.parse_args(list(argv) or None)
     path = args.data_dir / args.model
     manifest_path = path.with_name(path.name[: -len(".aklm")] + ".manifest.json")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     model = aklm.AklmModel(path.read_bytes())
-    result = reconstruction_test(model, model_sources(args.data_dir, manifest), args.top, args.span)
+    result = reconstruction_test(
+        model, model_sources(args.data_dir, manifest, args.unit), args.top, args.span, unit=args.unit
+    )
     result["model_sha256"] = manifest.get("sha256")
     if args.write_manifest:
         tests = manifest.setdefault("reconstruction_guard", {}).setdefault("reconstruction_test", {})
-        tests["top_%d" % args.top] = result
+        tests["top_%d" % args.top + ("" if args.unit == "document" else "_by_group")] = result
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["passed"] else 1

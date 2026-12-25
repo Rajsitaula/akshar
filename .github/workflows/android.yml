@@ -124,7 +124,17 @@ jobs:
       - name: Verify bundled open dictionaries & dictionary pipeline unit tests
         run: |
           python3 tools/dict-pipeline/build_dictionaries.py --verify-only
-          python3 -B -m unittest -v tools/dict-pipeline/test_pipeline.py
+          python3 -B -m unittest discover -v -s tools/dict-pipeline -p 'test_*.py'
+
+      - name: Language model tools & vocabulary pipeline unit tests (synthetic text only, no corpus needed)
+        run: |
+          python3 -B -m unittest -v tools/lm/test_lm.py
+          python3 -B -m unittest discover -v -s tools/vocab-pipeline -p 'test_*.py'
+
+      - name: Verify every lexicon notice, manifest and document against the record of the dictionary build
+        run: |
+          python3 -B tools/provenance/sync.py --check
+          python3 -B -m unittest -v tools/provenance/test_sync.py
 
       - name: Verify CycloneDX 1.5 SBOM tooling, asset provenance & notice compliance
         run: |

@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "dataset_id": "akshar-ne-lexicon-v1",
+  "name": "Akshar Nepali Lexicon (akshar_ne_v1), as shipped",
+  "description": "The Nepali lexicon the keyboard ships, built by tools/dict-pipeline/build_dictionaries.py (configuration base). Written by tools/provenance/sync.py from app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json; do not edit. Origin of the entries: 49,931 from the Madan Puraskar Pustakalaya Hunspell dictionary (its roots and the forms its affix rules make, LGPL-2.1-only); 303 from the project's own lists (Apache-2.0); 115,240 words admitted by the project's pipeline on the evidence of the open sources listed for the pack. It is compiled by a program and is not human-verified as a whole, hence the generated tier.",
+  "dataset_type": "vocabulary",
+  "locale": "ne-NP",
+  "version": "akshar_ne_v1+2026-12-25",
+  "verification_tier": "generated",
+  "verification_status": "provisional-generated",
+  "license": "LGPL-2.1-only",
+  "license_spdx": "LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT",
+  "license_boundary": "The field 'license' takes one id; it holds LGPL-2.1-only, the strictest id among the parts as tools/corpus/akshar_corpus.py ranks licences for a merged pack. It is not a decision on the licence of the combined file. Each part keeps its own licence and attribution (LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT). Under which single licence the combined file is offered has not been decided by the owner. No share-alike source (CC BY-SA, ODbL) is in the file.",
+  "redistribution_allowed": true,
+  "provenance": {
+    "origin": "tools/dict-pipeline/build_dictionaries.py from the packs base, names and the pinned Hunspell files",
+    "attribution": "Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal - Contributors: Amar Gurung, Bal Krishna Bal, Basanta Karki, Basanta Shrestha, Ishwor Sharma, Laxmi Prasad Khatiwada, Paras Pradhan, Prajol Shrestha, Subir Pradhanang. | Global Voices (globalvoices.org); corpus prepared by OPUS (J. Tiedemann, 2012). | Tatoeba contributors (tatoeba.org). | Mozilla Common Voice contributors. | Leipzig Corpora Collection (Leipzig University), nep_news_2020_100K. D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012. | nepali-canonical: standardised local level names (https://github.com/ritushishir/nepali-canonical) | GeoNames Nepal gazetteer, alternate names in Nepali (https://download.geonames.org/export/dump/) | local-states-nepal: provinces, districts and local levels (https://github.com/sagautam5/local-states-nepal) | Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) (https://query.wikidata.org/sparql)",
+    "upstream_url": "https://github.com/LibreOffice/dictionaries/tree/master/ne_NP",
+    "reference_path": "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv",
+    "provenance_file": "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
+    "collected_date_utc": "2026-12-25",
+    "provisional_frequencies": false,
+    "notes": "The Nepali lexicon in this source tree (akshar_ne_v1, configuration base, built 2026-12-25) holds 165,474 entries, 489 word pairs and 488 aliases. Origin of the entries: 49,931 from the Madan Puraskar Pustakalaya Hunspell dictionary (its roots and the forms its affix rules make, LGPL-2.1-only); 303 from the project's own lists (Apache-2.0); 115,240 words admitted by the project's pipeline on the evidence of the open sources listed for the pack. Weights and word pairs are computed from aggregate counts of the corpora of the same pack; no sentence of any source is shipped. Packs in the file: base (LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0). Read for name marks only, adding no entry: names (CC0-1.0 AND CC-BY-4.0 AND MIT). Not read by this build: open-sa (CC-BY-SA-4.0). No share-alike source (CC BY-SA, ODbL) is in the file. Each part keeps its own licence and attribution (LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT). Under which single licence the combined file is offered has not been decided by the owner. The Academy-derived word lists (a third-party dump of the Nepali Brihat Shabdakosh, no licence found for the data) are quarantined: they are not in the source tree and no build step reads them. Releases v0.5.0-alpha.1 to v0.8.0-alpha.1 shipped older lexicons that contained them (v0.8.0-alpha.1: 193,423 entries); those releases were not changed."
+  },
+  "data_file": "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv",
+  "schema_ref": "corpus/schemas/vocabulary.schema.json",
+  "sha256": "0736cb95a16d3eaefa60b076e78a11cc8219862ea94ed1d4a29a93b4852e8f2d",
+  "record_count": 165474,
+  "contains_provisional": true,
+  "tiers_included": [
+    "generated"
+  ],
+  "pii_scrubbed": true,
+  "created_at_utc": "2026-12-25T00:00:00Z",
+  "updated_at_utc": "2026-12-25T00:00:00Z"
+}

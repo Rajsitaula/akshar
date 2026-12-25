@@ -50,6 +50,11 @@ Rules the pipeline enforces (`tools/lm/lmbuild.py`, `tools/lm/sources.json`):
 - A model that counted an `internal` source is written to `lm/internal/` in the data directory.
   It is never committed, never referenced by a build, and appears in this repository only as
   reported numbers.
+- Text that exists on one machine only (an additional internal corpus) is not described in this
+  repository at all. It is listed in `sources.local.json` of the data directory, in the format of
+  the source list of `tools/lm/sources.json`. Every source of that file is of class `internal`,
+  whatever the file says: an entry that names another class or pack, or an id that
+  `sources.json` already uses, stops the pipeline. So nothing listed there can reach a pack.
 - Packs are combined at run time, not at build time: `AksharMixtureLanguageModel` loads the model
   files that are installed and adds their probabilities with weights. Nothing of one file is
   copied into another, so a pack can be removed without rebuilding anything. Section 8 reports
@@ -113,9 +118,12 @@ Python standard library only. Data lives outside the repository in a data direct
 
 ```
 raw/<source>/                  downloads with SOURCE.json (not made by this tool)
+sources.local.json             sources of this machine only, always class internal            (by hand)
 corpus/<source>/               train.txt train.docs dev.txt test.txt heldout.bin stats.json   prepare
+corpus/<source>/               train.groups, for a source that names groups of documents     prepare
 work/ling-lm/counts/<tag>/     types.tsv  <source>.fwd  <source>.rev                          count
 work/ling-lm/counts/<tag>/     <source>.df1 .. .df4, document frequencies                     docfreq
+work/ling-lm/counts/<tag>/     <source>.gf1 .. .gf4, group frequencies (with train.groups)    docfreq
 work/ling-lm/models/<name>/    estimator scratch, cached unpruned model, removals.txt         build
 lm/packs/<pack>/<name>.aklm    a model that may ship, with <name>.manifest.json               build
 lm/experiments/, lm/internal/  pooled comparisons and internal experiments                    build
@@ -137,12 +145,12 @@ python3 -B -m unittest tools/lm/test_lm.py
 
 | Step | Module | What it does |
 |---|---|---|
-| prepare | `corpus.py` | Reads a source (plain, gzip, bzip2, tab separated column, byte slices of a large file, MediaWiki dump), applies the text rules, drops sentences that are too short (under 2 tokens), too long (over 200), under 60 % Devanagari words, overlapping a benchmark, or exact duplicates, and writes the slices. `train.docs` holds the document number of every training sentence: the page for a MediaWiki dump, the line of the source otherwise. |
-| split | `corpus.py` | A sentence goes to dev, test or train by a 64-bit BLAKE2b hash of its words: 2 % dev and 2 % test for large sources, 10 % and 10 % for sources under one million tokens. A sentence held out in one source is dropped from the training slice of every other source. |
+| prepare | `corpus.py` | Reads a source (plain, gzip, bzip2, tab separated column, byte slices of a large file, MediaWiki dump), applies the text rules, drops sentences that are too short (under 2 tokens), too long (over 200), under 60 % Devanagari words, overlapping a benchmark, or exact duplicates, and writes the slices. `train.docs` holds the document number of every training sentence: the page for a MediaWiki dump, the line of the source otherwise. A text file can mark its own documents (`"documents": "marked"` in the source entry): a line that starts with the character U+0000 ends a document, and what follows the mark on that line is the label of the group of the next document, for example its author. `train.groups` then holds that label for every training sentence; a document without a label is a group of its own. |
+| split | `corpus.py` | A sentence goes to dev, test or train by a 64-bit BLAKE2b hash of its words: 2 % dev and 2 % test for large sources, 10 % and 10 % for sources under one million tokens. A sentence held out in one source is dropped from the training slice of every other source. A source that arrives already split by its owner (by document, say) is listed with `"held_out_percent": 0`: all of it is training text, nothing of it is held out here, and what the other sources hold out is still dropped from it. |
 | count | `counts.py`, `extsort.py` | One pass over a training slice writes every 4-word window twice, sorted oldest word first and newest word first, in chunks merged on disk. Cutting the keys gives every n-gram of order 1 to 4, so one count serves every order and every vocabulary size. Counts stay per source, so any source can be left out of a model. |
-| docfreq | `counts.py` | For every n-gram of order 1 to 4, the number of different documents it occurs in. |
+| docfreq | `counts.py` | For every n-gram of order 1 to 4, the number of different documents it occurs in and, for a source with `train.groups`, the number of different groups. The sentences of a group need not be adjacent. |
 | vocabulary | `counts.py` | The most frequent words of the chosen sources that occur in enough documents (`--min-word-df`). Ids are in code point order. |
-| estimate | `estimate.py` | Interpolated modified Kneser-Ney (`mkn`), Kneser-Ney with one discount (`kn`) or absolute discounting on raw counts (`abs`). An n-gram is kept only above the limits of its order on occurrences (`--min-count`) and documents (`--min-df`), and only if no filter of section 4 rejects it. Three streaming passes; the model is kept as sorted arrays, never as one object per n-gram. |
+| estimate | `estimate.py` | Interpolated modified Kneser-Ney (`mkn`), Kneser-Ney with one discount (`kn`) or absolute discounting on raw counts (`abs`). An n-gram is kept only above the limits of its order on occurrences (`--min-count`), documents (`--min-df`) and groups of documents (`--min-groups`), and only if no filter of section 4 rejects it. Three streaming passes; the model is kept as sorted arrays, never as one object per n-gram. |
 | prune | `estimate.py` | Entropy pruning (Stolcke): an n-gram is removed when removing it changes the model by less than a threshold; backoff weights are renormalised. |
 | write | `aklm.py` | Quantises, writes the file, and holds the reference reader used by the tests and by `lmeval.py reference`. |
 | unknown words | `lmbuild.py` | A character n-gram model of the word types of the same sources, stored in the same file. |
@@ -170,6 +178,15 @@ this is what the pipeline does and what was measured. None of this is a legal th
    documents (`--min-df`). A word enters the vocabulary only if it occurs in at least
    `--min-word-df` documents. Limits may not fall with the order. Exact duplicate sentences are
    removed inside each source before counting.
+
+   A document limit says little when many documents have one origin: a refrain, a signature line
+   or a standing introduction that one author repeats in a hundred documents is in a hundred
+   documents. For a source that names groups of documents (the documents of one author),
+   `--min-groups` and `--min-word-groups` are the same limits counted in groups. They need a
+   model of one source, because a group can have documents in several sources and the numbers
+   of two sources cannot be added. If the group is an account and not a person, several people
+   may stand behind one label: the limit is then stricter than it reads for them and exact for
+   everyone else.
 3. Person names (`--names off|pair|any`). The names come from the `wikidata:person` rows of the
    names pack. `pair` drops an n-gram that holds two adjacent name words, or any word directly
    after an honorific; `any` drops every n-gram of two or more words with a name word. Single
@@ -186,12 +203,23 @@ this is what the pipeline does and what was measured. None of this is a legal th
    how many of those occur in one document only. It fails when a span of 8 or more words that
    occurs in a single document comes out. Spans that many documents share (infobox and stub
    sentences of Wikipedia, for example) are counted but do not fail the test: they are not one
-   author's sentence.
+   author's sentence. With `--unit group` (`--guard-unit group` in `build`) a span fails when
+   all the documents it occurs in belong to one group, which is the stricter reading for a
+   source where one author has many documents.
 7. Targeted removal (`--guard-rounds N`). Limits alone did not pass the test at any level tried
    (section 8), so the build repeats: write the file, run the test, put on a removal list the
    longest stored n-gram that ends at the last word of every failing span, and estimate again
    without any n-gram that contains a listed one, until the test passes. The list stays in the
    build directory; the manifest records its size and hash, never its words.
+
+8. Lists handed in by the builder. The name filter knows only names that Wikidata has. For a
+   source whose own identifiers are known to the builder (the names of its authors, the name of
+   the place it came from), `--exclude-words FILE` keeps the listed words out of the vocabulary,
+   so they are the unknown word wherever they occur and no n-gram can hold them, and
+   `--remove-ngrams FILE` adds n-grams that are never stored, nor any n-gram that contains one,
+   beside the list of step 7 and untouched by it. The manifest records how many words and
+   n-grams the lists held and their hash; the recorded build command names them as `LIST`, not
+   by path.
 
 The manifest of every model that may ship carries the limits by order, the name filter, the
 size of the removal list and the test result (`reconstruction_guard`). The test and the manifest
@@ -1016,9 +1044,12 @@ remembered until `release`), `AksharLanguageModelsTest` (app: which fields may u
 
 The rule of 10.3 needs a model that has seen the two words together, and the open models have
 not seen most pairs. This section is a second, smaller source of context that needs no model at
-run time: the **kind** of the previous word, which the engine can already compute. It is
-implemented, tested and **switched off** (`RomanContextConfig.DEFAULT_WEIGHT` is 0, no table is
-bundled, the app does not load one). The measurements below say why.
+run time: the **kind** of the previous word, which the engine can already compute. The table
+of preferences is implemented, tested and **switched off** (`RomanContextConfig.DEFAULT_WEIGHT`
+is 0, no table is bundled, the app does not load one). The measurements below say why. One
+table-free term of the rule is **on**: after a number or a quantifier, a candidate that the
+number engine lists as a follower gains a small constant. It is the keyboard's half of a rule
+whose other half is in the dictionary build (11.6).
 
 ### 11.1 Kinds
 
@@ -1098,6 +1129,13 @@ personal terms, so a strong lexical or personal match is not overturned. A secon
 term (`numberFollowerBoost`) adds a constant to the number engine's followers after a number.
 `kinds` restricts the table to some kinds.
 
+When `transliterate` is given no rule it applies `RomanContextRule.DEFAULT`: no table, and the
+follower term at `RomanContextConfig.DEFAULT_NUMBER_FOLLOWER_BOOST` (0.1). That term asks two
+functions and nothing else: `PreviousWordKinds.isNumber(previous)` (digits in either script, the
+`<num>` token, numerals, quantifiers and number words; no lexicon lookup) and
+`NepaliNumberEngine.isFollower(word)` (what the number engine offers after a number, and its
+classifiers). After any other word, and for any other candidate, no score moves.
+
 ### 11.4 Measurements
 
 Raspberry Pi 5, desktop JVM 17, development material only; nothing on Android. The round trip
@@ -1170,19 +1208,81 @@ verb reading first after `पोखरा` at weight 0.05 and so repairs the `se
 rebuilt lexicon lost against main; none of them passed on tuning text, so the sentence stays
 as it is. The cleaner repair is in the dictionary build: weigh a word that mostly follows
 numbers by its uses elsewhere, and let the follower term of this rule lift it after a number.
-That is a change to the lexicon's weights and was not made here.
+That change was made afterwards and is section 11.6.
 
 ### 11.5 Tool and tests
 
 `typing-context` (`TypingContextCli`) has the modes `build`, `grid` (sentences and round trip
 over points, gained and lost by kind, with examples), `kinds` (the distribution of kinds in a
-text), `probe` (one key after a given word) and `pairs` (the next-word comparison of 10.2.1).
+text), `probe` (one key after a given word), `pairs` (the next-word comparison of 10.2.1),
+`number-context` (counts, for one prepared corpus of the dictionary build, the uses of each word
+directly after a number and marks the followers; the input of
+`tools/dict-pipeline/number_context.py`) and `followers` (every follower typed by its
+romanization alone and after numbers).
 It refuses a path that contains the held-out set. `AksharBenchmarkCli` takes `--context-table`,
 `--context-weight`, `--context-cap`, `--context-kinds` and `--context-follower-boost` for the
 sentence suite.
 
 Tests: `RomanContextRuleTest` (common: the kinds, the table round trip and its size, rounding,
-damaged files, no previous word and the shipped configuration change nothing, the bound, the
-restriction to kinds, the follower term) and `ContextClassTableBuilderTest` (JVM: the counts,
-the pooled variant, the rival rule, class tokens, rare words, the same text gives the same
-file).
+damaged files, no previous word changes nothing, the shipped configuration asks no table and
+lifts only followers after a number, the bound, the restriction to kinds, the number kind
+without a lexicon, the transliterator lifting a follower after a number and nowhere else) and
+`ContextClassTableBuilderTest` (JVM: the counts, the pooled variant, the rival rule, class
+tokens, rare words, the same text gives the same file). The build's side is tested in
+`tools/dict-pipeline/test_lexicon_build.py` (`NumberContextTest`).
+
+### 11.6 Followers of numbers: weight from the uses elsewhere, and the keyboard gives it back
+
+The repair named at the end of 11.4, as one rule with two halves and no word named in either.
+
+**The build** (`tools/dict-pipeline/number_context.py`,
+[VOCABULARY_PIPELINE.md](VOCABULARY_PIPELINE.md), section 3). A word that the number engine
+lists as a follower is weighed by its uses that do not stand directly after a number or a
+quantifier. "After a number" is `PreviousWordKinds.isNumber`, asked by the engine's own tool
+while it counts, so build and keyboard share the definition. The stored weight never falls by
+more than the keyboard gives back, and never to the weight of an unattested word. Tiers do not
+change.
+
+**The keyboard.** After a number or a quantifier a follower gets the taken weight back in every
+ranking that has a previous word and reads the lexicon weight:
+
+| Ranking | Term |
+|---|---|
+| Romanized candidates (`RomanizedNepaliTransliterator`, `RomanContextRule.DEFAULT`) | `+ 0.1` on the score, which weighs `frequencyNorm` by 1.2 |
+| Devanagari completion (`NepaliWordPredictor.predictCompletions`) | the same share on its scale: `+ 0.1 * 2.0 / 1.2` (`RomanContextConfig.numberFollowerBoostFor`) |
+| Next words (`NepaliWordPredictor.predictNextWords`) | the lexicon weight only breaks ties there: followers of the same pair weight keep the number engine's order; no other word moves |
+
+The terms are bounded by construction: the build lowers a follower by at most the 0.1 (in
+score) that the first row adds, so after a number a follower scores at least what it scored
+with all its uses, and elsewhere nothing but the lower weight acts. Swipe typing and spelling
+correction take no previous word into their ranking and read the lower weight as it is.
+
+Measured on a Raspberry Pi 5, desktop JVM 17, development sets only; nothing on Android or iOS.
+The shipped lexicon before the change against the rebuilt one, both under the code of this
+section:
+
+| Check | Before | After |
+|---|---:|---:|
+| Entries whose weight changes | | 21, all followers; stored level lower by 3 to 59 (median 25) |
+| Entries whose tier or flags change | | 0 |
+| `seed` sentences right (30) | 29 | 30 |
+| `seed`, records that differ (215, all task types) | | 1, the sentence above, now right |
+| `v2_realworld`, records that differ (490, all task types) | | 0 |
+| Next-word files, `seed` and `v2_realworld` | | identical |
+| Followers first for their key after `5`, `५`, `तीन`, `दुई`, `धेरै` (25 words, 35 machine-made keys) | 35 of 35 | 35 of 35 |
+| The same with the follower term switched off, after `5` and `५` | 35 of 35 | 34 of 35 |
+| Followers first for their key with no word before | 35 of 35 | 34 of 35 |
+| Glide: the 41 words of the regression test, right | 41 | 41 |
+| Glide: sampled entries of the four classes that are in both samples (530) | | 0 change outcome |
+
+The one key that changes with no word before it is `jana`: the verb reading now leads there
+and after a word that is not a number, and the classifier leads after a number in digits only
+because of the follower term (0.350 against 0.323 in candidate confidence; without the term
+0.333 against 0.339). After a number written as a word the pair evidence of the lexicon
+already decided it. The code of this section on the lexicon as it was changes no record and
+no next-word line, so the lexicon change and the terms are only useful together. The glide
+samples are drawn by weight order and so differ in a few words between the two lexicons (32
+only in one, 24 only in the other); the summary counts are 344 and 322 of 400 (ideal path and
+word) before and 347 and 327 after for attested ordinary entries, 325 and 288 both times for
+attested penalized entries, 91 and 96 both times for the unattested forms of the old cut, and
+389 and 381 before and 390 and 384 after for starter words.

@@ -42,6 +42,7 @@ from typing import Callable, Dict, FrozenSet, Iterable, Iterator, List, NamedTup
 import corpus_counts
 import engine_forms
 import morphology
+import number_context
 import orthography_repairs as ortho
 import prepare_name_lists
 import tiers
@@ -361,6 +362,9 @@ def load_group(
             "bigram_table_sha256": entry["bigram_table"]["sha256"],
             "attribution": entry["attribution"],
         }
+        context_table = number_context.table_path(group.tables_dir, corpus_id)
+        if context_table.is_file():
+            used[corpus_id]["number_context_table_sha256"] = corpus_counts.sha256_file(context_table)  # type: ignore[index]
     for legacy in group.legacy_tables:
         path = (group.tables_dir / str(legacy["unigram_table"])).resolve()
         table = weighting.read_legacy_counts(path)
@@ -694,7 +698,15 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
         return (head, split[1]) if head in vocabulary or rules.analyse(head) else ("", "")
 
     # The weight model is built before the tiers: the tier of a lexeme reads its rate from it.
-    models = {name: weighting.WeightModel(ev) for name, ev in group_evidence.items() if ev.corpora}
+    # Each group reads the bound uses after a number from its own tables (number_context.py); the
+    # tiers do not see them.
+    contexts = {
+        g.name: number_context.load_group_context(g.tables_dir, [(c.id, c.counts) for c in group_corpora[g.name]])
+        for g in inputs.groups
+    }
+    models = {
+        name: weighting.WeightModel(ev, context=contexts.get(name)) for name, ev in group_evidence.items() if ev.corpora
+    }
     shares, shares_origin = inputs.shares, "given" if inputs.shares else ("single group" if len(models) < 2 else "equal")
     if shares is None and len(models) > 1 and inputs.development:
         shares = weighting.fit_mixture(models, inputs.development)
@@ -789,6 +801,7 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
     zero_weight = model.weight_of(0.0)
     entries: Dict[str, Entry] = {}
     variant_marked = 0
+    context_rows: List[Tuple[str, ...]] = []
     for word in sorted(vocabulary):
         f = facts[word]
         tier, rule = decided[word]
@@ -812,7 +825,17 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
         else:
             form_root = f.analysis_root or f.engine_root
             estimate = prior.estimate(form_root, endings.get(word, "")) if form_root and f.count == 0 else None
-            weight = model.weight(word, estimate)
+            full_weight, weight = model.weights(word, estimate)
+            if weight != full_weight:
+                spellings = evidence.spellings(word)
+                detail = [
+                    f"{name}:{ctx.uses(spellings)}/{ctx.bound(spellings)}/{ctx.share(spellings):.4f}/{ctx.factor(spellings):.4f}"
+                    for name, ctx in sorted(contexts.items())
+                    if ctx is not None and ctx.is_follower(spellings)
+                ]
+                context_rows.append(
+                    (word, str(full_weight), str(weight), tiers.TIER_NAMES[tier], str(f.count), " ".join(detail))
+                )
         tags = set(vocabulary[word])
         if word in admitted:
             tags.add("admitted:" + admitted[word][0])
@@ -852,6 +875,10 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
             if e.rule in ("participle-and-auxiliary-written-as-one", "glued-form-unattested")
         ],
         "attested_forms_of_corrected_rules": attested_faults,
+        # Followers of numbers whose weight comes from their uses that do not stand after a number:
+        # weight of all uses, stored weight, tier, count, and per group "uses with order / bound
+        # uses / shrunk share / factor" (number_context.py).
+        "number_context_weights": context_rows,
         # Spelling confidence: every entry the test applies to (a corpus word without list or
         # grammar support beside a far more frequent spelling neighbour), with its tier. The
         # test changes no tier and cannot say which spelling is right: the rows wait for a reader.
@@ -886,6 +913,7 @@ def build_lexicon(inputs: BuildInputs, log: Callable[[str], None] = lambda _m: N
     stats["weight_model"] = model.describe()
     stats["weight_model"]["shares_origin"] = shares_origin
     stats["zero_evidence_weight"] = zero_weight
+    stats["number_context_discounted_entries"] = len(context_rows)
     stats["name_words"] = len(names)
     return LexiconBuild(entries, alias_rows, pairs, plan, review, stats, evidence, model)
 
