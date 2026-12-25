@@ -58,7 +58,9 @@ class AksharLicensingComplianceTest {
         assertTrue(combined.contains("NOTICE (Apache License 2.0 Section 4(d))"))
         assertTrue(combined.contains("FlorisBoard"))
         assertTrue(combined.contains("Madan Puraskar Pustakalaya"))
-        assertTrue(combined.contains("University of Leipzig"))
+        // The lexicon section of NOTICE is written from the record of the lexicon build by
+        // tools/provenance/sync.py, which also checks every source's credit; this is a spot check.
+        assertTrue(combined.contains("Leipzig Corpora Collection"))
         assertTrue(combined.contains("SCOWL"))
         assertTrue(combined.contains("Apache License"))
         assertTrue(combined.contains("Version 2.0, January 2004"))
@@ -109,6 +111,7 @@ class AksharLicensingComplianceTest {
             "unicode-cldr-v48",
             "nepali-hunspell-mpp",
             "leipzig-nepali-corpora",
+            "akshar-nepali-lexicon-sources",
             "scowl-en-us",
             "rust-jni-rs",
         )

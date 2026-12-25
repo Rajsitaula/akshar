@@ -7,13 +7,19 @@ Every number in the report is read from ``work/vocab-pipeline/runs/<id>/stats/<s
 (the same numbers are in ``MANIFEST.json``). A figure that no stage measured is printed as
 ``NOT_MEASURED``. Text that is a judgement and not a count is read from ``report-notes.md`` in
 the run's work folder, when the person or model that made the run wrote one.
+
+With ``--compare <run id>`` every table gets the numbers of that earlier run beside its own: the
+report is built a second time from the statistics of the earlier run and the tables are joined by
+their first column. A figure the earlier run did not measure is printed as ``NOT_MEASURED``.
 """
 
 from __future__ import annotations
 
-from typing import Dict, List, Sequence
+import json
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import vp_common as vc
+import vp_registry as vr
 
 NM = "NOT_MEASURED"
 
@@ -32,11 +38,78 @@ def pct(value: object) -> str:
     return f"{100 * value:.2f}%" if isinstance(value, (int, float)) else NM
 
 
-def table(headers: Sequence[str], rows: Sequence[Sequence[object]], right: Sequence[int] = ()) -> List[str]:
+class Table:
+    def __init__(self, headers: Sequence[str], rows: Sequence[Sequence[object]], right: Sequence[int], keys: int,
+                 compare: bool) -> None:
+        self.headers = list(headers)
+        self.rows = [list(r) for r in rows]
+        self.right = tuple(right)
+        self.keys = keys
+        self.compare = compare
+
+
+_TABLES: List[Table] = []
+MARK = "\x00table:"
+WIDE = 4     # a table with more columns than this gets the earlier run as a second row, not as more columns
+
+
+def cell(c: object) -> str:
+    return c if isinstance(c, str) else n(c)
+
+
+def table(headers: Sequence[str], rows: Sequence[Sequence[object]], right: Sequence[int] = (), keys: int = 1,
+          compare: bool = True) -> List[str]:
+    """Registers a table and returns the one line that stands for it until the report is rendered.
+
+    ``keys`` is the number of leading columns that name a row; ``compare`` says whether an earlier
+    run's numbers belong beside this table (not for tables of fixed text)."""
+    _TABLES.append(Table(headers, rows, right, keys, compare))
+    return [MARK + str(len(_TABLES) - 1)]
+
+
+def render(t: Table, old: Optional[Table], old_name: str) -> List[str]:
+    headers, right, rows = list(t.headers), set(t.right), []
+    if old is None or not t.compare:
+        rows = [[cell(c) for c in r] for r in t.rows]
+    else:
+        k = t.keys
+        before = {tuple(cell(c) for c in r[:k]): r for r in old.rows}
+        seen = set()
+        wide = len(headers) > WIDE
+        if not wide:
+            headers = headers[:k]
+            right = {i for i in t.right if i < k}
+            for i in range(k, len(t.headers)):
+                headers += [t.headers[i], old_name]
+                if i in t.right:
+                    right |= {len(headers) - 2, len(headers) - 1}
+        for r in t.rows:
+            key = tuple(cell(c) for c in r[:k])
+            seen.add(key)
+            o = before.get(key)
+            if wide:
+                rows.append([cell(c) for c in r])
+                rows.append([f"({old_name})"] + [""] * (k - 1) + ([cell(c) for c in o[k:]] if o else [NM] * (len(r) - k)))
+            else:
+                line = [cell(c) for c in r[:k]]
+                for i in range(k, len(r)):
+                    line += [cell(r[i]), cell(o[i]) if o and i < len(o) else NM]
+                rows.append(line)
+        for key, o in before.items():          # rows only the earlier run has
+            if key in seen:
+                continue
+            if wide:
+                rows.append(list(key) + ["not in this run"] * (len(o) - k))
+                rows.append([f"({old_name})"] + [""] * (k - 1) + [cell(c) for c in o[k:]])
+            else:
+                line = list(key)
+                for i in range(k, len(o)):
+                    line += ["not in this run", cell(o[i])]
+                rows.append(line)
     out = ["| " + " | ".join(headers) + " |",
            "|" + "|".join("---:" if i in right else "---" for i in range(len(headers))) + "|"]
     for r in rows:
-        out.append("| " + " | ".join(n(c) if not isinstance(c, str) else c for c in r) + " |")
+        out.append("| " + " | ".join(r) + " |")
     out.append("")
     return out
 
@@ -57,10 +130,57 @@ def get(d: object, *path: str) -> object:
     return d
 
 
-def run_stage(run: vc.Run) -> Dict[str, object]:
-    st = {name: run.read_stats(name) for name in (
-        "registry", "normalize", "attest", "morph", "variants", "neighbours", "rules", "context", "categories",
-        "frequency", "fit", "properties", "outputs", "evaluate", "negatives", "sample", "coverage")}
+STAT_NAMES = ("registry", "normalize", "attest", "morph", "variants", "neighbours", "rules", "ocr", "context",
+              "categories", "frequency", "fit", "properties", "outputs", "evaluate", "negatives", "sample", "overlap",
+              "coverage", "delta")
+
+
+def build(run: vc.Run) -> Tuple[List[str], List[Table]]:
+    """The lines of the report of one run, tables as marks, and the tables."""
+    del _TABLES[:]
+    lines = body(run)
+    return lines, list(_TABLES)
+
+
+def run_stage(run: vc.Run, compare: Optional[str] = None) -> Dict[str, object]:
+    old_tables: Dict[Tuple[Tuple[str, ...], int], Table] = {}
+    if compare:
+        seen: Dict[Tuple[str, ...], int] = {}
+        for t in build(vc.Run(run.root, compare))[1]:
+            h = tuple(t.headers)
+            seen[h] = seen.get(h, 0) + 1
+            old_tables[(h, seen[h])] = t
+    lines, tables = build(run)
+    L: List[str] = []
+    seen = {}
+    for line in lines:
+        if not line.startswith(MARK):
+            L.append(line)
+            continue
+        t = tables[int(line[len(MARK):])]
+        h = tuple(t.headers)
+        seen[h] = seen.get(h, 0) + 1
+        L.extend(render(t, old_tables.get((h, seen[h])) if compare else None, compare or ""))
+    if compare:
+        L.insert(4, f"Beside each number of this run stands the number of run `{compare}`, read from that run's "
+                    "statistics in the same way. `NOT_MEASURED` in that column means the earlier run did not measure "
+                    "the figure, not that it was zero.")
+        L.insert(5, "")
+    notes = run.work / "report-notes.md"
+    if notes.exists():
+        L.append(notes.read_text(encoding="utf-8").rstrip("\n"))
+        L.append("")
+    text = "\n".join(L)
+    if "\u2014" in text:
+        raise RuntimeError("the report must not contain an em dash")
+    path = run.root / "vocab" / "reports" / f"consolidation-{run.id}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return {"report": str(path), "lines": len(L), "compared_with": compare or "-"}
+
+
+def body(run: vc.Run) -> List[str]:
+    st = {name: run.read_stats(name) for name in STAT_NAMES}
     L: List[str] = []
     add = L.append
     add(f"# Vocabulary consolidation, run `{run.id}`")
@@ -68,7 +188,8 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     add(f"Code commit `{vc.git_commit()}` (code fingerprint `{vc.code_fingerprint()}`). Files: "
         f"`{run.out}`. Every number below is read from the stage statistics of this run, which are also in "
         "`MANIFEST.json`. Anything not measured is written `NOT_MEASURED`. Labels and reviews named here are "
-        "judgements of language models unless a judge is called `human`; none is a linguist's verification.")
+        "judgements of language models unless a judge is called `human`; none is a linguist's verification. "
+        "The machine is a Raspberry Pi 5: its wall times and memory figures say nothing about a phone.")
     add("")
 
     # 1 inputs
@@ -247,7 +368,8 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
                     for r in (get(rules, "rules") or [])], right=(2, 3)))
     add("Rules of the skill that are not encoded, and why:")
     add("")
-    L.extend(table(["rule", "skill section", "why not"], [(r["rule"], r["cite"], r["why"]) for r in (get(rules, "not_encoded") or [])]))
+    L.extend(table(["rule", "skill section", "why not"], [(r["rule"], r["cite"], r["why"]) for r in (get(rules, "not_encoded") or [])],
+                   compare=False))
 
     # 8 validity on labelled rows
     add("## 8. Validity checked on labelled words")
@@ -277,7 +399,8 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         f"the fit part reaches precision {n(get(model, 'parameters', 'precision_wanted_valid'))} and "
         f"{n(get(model, 'parameters', 'precision_wanted_high'))}; chosen on {n(model.get('thresholds_chosen_on'))}).")
     add("")
-    L.extend(table(["evidence", "weight", "what it measures"], [(f, w, what.get(f, "")) for f, w in zip(feats, weights)], right=(1,)))
+    L.extend(table(["evidence", "weight", "what it measures"], [(f, w, what.get(f, "")) for f, w in zip(feats, weights)], right=(1,),
+                   compare=False))
     add("The score alone, on the two parts (precision and recall with 95% Wilson intervals):")
     add("")
     srows = []
@@ -286,7 +409,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
             m = get(fit, part, t) or {}
             srows.append((part.replace("_", " "), t, m.get("threshold"), rate(m.get("precision")), rate(m.get("recall")),
                           rate(m.get("specificity"))))
-    L.extend(table(["part", "threshold", "score", "precision", "recall", "invalid words left out"], srows))
+    L.extend(table(["part", "threshold", "score", "precision", "recall", "invalid words left out"], srows, keys=2))
     ev = get(st["evaluate"], "by_part_and_judge") or {}
     add("The finished gates on the labelled words. A labelled word that no source attests counts as left out. "
         "For the correct-word and high-confidence gates a labelled misspelling is a negative.")
@@ -297,7 +420,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         for gate in ("validated_gate", "correct_word_gate", "high_confidence_gate"):
             g = e.get(gate) or {}
             grows.append((name, gate.replace("_", " "), rate(g.get("precision")), rate(g.get("recall")), rate(g.get("negatives_left_out"))))
-    L.extend(table(["labelled words", "gate", "precision", "recall", "negatives left out"], grows))
+    L.extend(table(["labelled words", "gate", "precision", "recall", "negatives left out"], grows, keys=2))
     add("The spelling column on the labelled words:")
     add("")
     L.extend(table(["labelled words", "labelled misspellings flagged", "valid words flagged"],
@@ -436,14 +559,184 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     add(f"The queue holds the {n(q.get('rows'))} most frequent cases (cap {n(q.get('cap'))}).")
     add("")
 
-    notes = run.work / "report-notes.md"
-    if notes.exists():
-        L.append(notes.read_text(encoding="utf-8").rstrip("\n"))
-        L.append("")
-    text = "\n".join(L)
-    if "\u2014" in text:
-        raise RuntimeError("the report must not contain an em dash")
-    path = run.root / "vocab" / "reports" / f"consolidation-{run.id}.md"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    return {"report": str(path), "lines": len(L)}
+    more(run, st, L)
+    return L
+
+
+TIMED = ("registry", "normalize", "attest", "morph", "variants", "neighbours", "rules", "ocr", "context", "categories",
+         "frequency", "fit", "properties", "outputs", "manifest", "evaluate", "sample", "negatives", "overlap",
+         "coverage", "delta")
+OVERLAP_ROWS = 60
+
+
+def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
+    """Sections added with run r3: register evidence, scanned text, overlaps of sources, the routes of
+    labelled wrong words, the size sweep, timing, and the difference to a base run."""
+    add = L.append
+    att, prop, out = st["attest"], st["properties"], st["outputs"]
+
+    add("## 14. Registers: evidence carried to the production list")
+    add("")
+    add("`research.tsv.gz` and `production-cleared.tsv.gz` carry, per word, the count and the number of documents "
+        "in each register below, over all sources and over cleared sources (`detail_counts_all`, "
+        "`detail_counts_cleared`, `detail_docs_all`, `detail_docs_cleared`, comma separated in this order), and the "
+        "column `everyday`. Only running text has a register. The weights and tiers are computed as before from the "
+        "registers of the weight formula; these columns decide nothing in this run.")
+    add("")
+    names = get(prop, "detail_registers") or list(vc.DETAIL_REGISTERS)
+    ta, tc = get(att, "detail_register_tokens_all") or {}, get(att, "detail_register_tokens_cleared") or {}
+    ya, yc = get(att, "detail_register_types_all") or {}, get(att, "detail_register_types_cleared") or {}
+    L.extend(table(["register", "tokens, all sources", "tokens, cleared sources", "words, all sources",
+                    "words, cleared sources"],
+                   [(r, ta.get(r), tc.get(r), ya.get(r), yc.get(r)) for r in names] if ta else [], right=(1, 2, 3, 4)))
+    add("`conversational-written-discussion` is talk-page text and `conversational-scripted-instruction` is "
+        "tutorial subtitles: written discussion and scripted instruction, not speech. `conversational` is what is left.")
+    add("")
+
+    add("## 15. Words of scanned text")
+    add("")
+    ocr = st["ocr"]
+    L.extend(table(["measure", "words"], [
+        ("words with at least one scanned source", get(ocr, "words_with_an_ocr_source")),
+        ("words that only scanned sources show", get(ocr, "words_attested_by_ocr_sources_only")),
+        ("of these, with a far more frequent supported word one slip away", get(ocr, "ocr_only_with_a_far_more_frequent_twin")),
+        ("of these twins, the edit is in the confusion table", get(ocr, "ocr_only_twin_edits_in_the_confusion_table")),
+        ("edits in the confusion table", get(ocr, "confusion_table_size")),
+        ("twin pairs of other sources used as the baseline", get(ocr, "twin_pairs_of_other_sources_used_as_the_baseline")),
+    ], right=(1,)))
+    L.extend(table(["words only scanned sources show, by documents", "words", "with a twin"],
+                   [(k, v, (get(ocr, "ocr_only_with_a_twin_by_documents") or {}).get(k, 0))
+                    for k, v in sorted((get(ocr, "ocr_only_by_documents") or {}).items())], right=(1, 2)))
+    L.extend(table(["words only scanned sources show, by rule check", "words"],
+                   sorted((get(ocr, "ocr_only_by_rule_check") or {}).items()), right=(1,)))
+    add("The rule checks see a broken conjunct or a form the engine names as a mistake. They cannot see a misread "
+        "letter that yields another plausible string, so the share they flag is a lower bound, not a measure of "
+        "reading errors. The reviewed sample of these words is in section 9 (bands `scanned-only` and "
+        "`scanned-confusion`), judged by a language model.")
+    add("")
+    top = get(ocr, "confusion_table_top") or {}
+    if top:
+        add(f"The confusion table, derived from the data (parameters {n(get(ocr, 'parameters'))}): an edit is in it "
+            "when its share among the twins of scanned-only words is several times its share among the suspected "
+            "words of other sources. The most frequent entries (`x>y`: the scanned word has x where the frequent "
+            "word has y; `x>`: a letter too many; `>y`: a letter missing):")
+        add("")
+        L.extend(table(["edit", "pairs in scanned text", "share there", "pairs elsewhere", "share elsewhere"],
+                       [(e, t["ocr_pairs"], pct(t["share_ocr"]), t["other_pairs"], pct(t["share_other"]))
+                        for e, t in sorted(top.items(), key=lambda kv: (-kv[1]["ocr_pairs"], kv[0]))],
+                       right=(1, 2, 3, 4), compare=False))
+
+    add("## 16. Overlap of text sources")
+    add("")
+    ov = st["overlap"]
+    pairs = get(ov, "share_of_rare_long_words_found_in") or {}
+    if pairs:
+        registry = run.work / "registry.tsv"
+        group = {s.id: s.group for s in vr.read(registry)} if registry.exists() else {}
+        add(f"For every text source with enough words a sample of its rare long words was taken (parameters "
+            f"{n(get(ov, 'parameters'))}) and looked up in every other such source ({n(len(pairs))} sources). "
+            "`found` is the share of the sample the other source holds at all; `rare in both` is the share it holds "
+            "as a rare word too. A common word is in every large source; a word that is rare on both sides points to "
+            "the same documents. The pairs with the highest `rare in both`:")
+        add("")
+        flat = [(a, b, v[0], v[1]) for a, row in pairs.items() for b, v in row.items()]
+        flat.sort(key=lambda x: (-x[3], x[0], x[1]))
+        L.extend(table(["sample of", "looked up in", "found", "rare in both", "same origin group in this run"],
+                       [(a, b, pct(f), pct(r), "yes" if group.get(a) and group.get(a) == group.get(b) else "no")
+                        for a, b, f, r in flat[:OVERLAP_ROWS]], right=(2, 3), keys=2, compare=False))
+        same = sorted(r for a, b, f, r in flat if group.get(a) and group.get(a) == group.get(b))
+        apart = sorted(r for a, b, f, r in flat if not (group.get(a) and group.get(a) == group.get(b)))
+
+        def spread(xs: List[float]) -> Tuple[object, ...]:
+            if not xs:
+                return (0, NM, NM, NM)
+            return (len(xs), pct(xs[0]), pct(xs[len(xs) // 2]), pct(xs[-1]))
+
+        L.extend(table(["pairs", "number", "lowest rare in both", "median", "highest"],
+                       [("in one origin group",) + spread(same), ("in different origin groups",) + spread(apart)],
+                       right=(1, 2, 3, 4), compare=False))
+        add("All pairs are in `overlap.tsv` in the run's work folder.")
+        add("")
+    else:
+        add("Overlap of sources: " + NM + ".")
+        add("")
+
+    add("## 17. Labelled wrong words: how many reach the production list, and by which route")
+    add("")
+    routes = get(st["negatives"], "labelled_wrong_words_by_route") or {}
+    names = sorted(k for k in routes if k != "parts")
+    add("The labelled words are agreements of language models, not a linguist's list. `not-looked-at` is the part "
+        "of them that was never printed while the mechanisms of this run were written (the list of the words that "
+        "were is kept with the data). No rule names a labelled word.")
+    add("")
+    L.extend(table(["label / part", "candidates", "in the larger production list", "in the cleared production list",
+                    "offered as a suggestion"],
+                   [(k, routes[k]["candidates"], routes[k]["in_the_larger_production_list"],
+                     routes[k]["in_the_cleared_production_list"], routes[k]["offered_as_a_suggestion"]) for k in names],
+                   right=(1, 2, 3, 4)))
+    L.extend(table(["label / part: basis of validity / spelling level / tier", "words in the production list"],
+                   [(f"{k}: {route}", c) for k in names for route, c in routes[k]["by_route"].items()], right=(1,)))
+    L.extend(table(["label / part: band / spelling level", "words kept out of the production list"],
+                   [(f"{k}: {why}", c) for k in names for why, c in routes[k]["kept_out_by_spelling_level"].items()],
+                   right=(1,)))
+    decided = get(prop, "list_words_whose_spelling_the_cluster_decided") or {}
+    L.extend(table(["words a list or the engine supports, whose cluster decided the spelling level", "words"],
+                   sorted(decided.items()), right=(1,)))
+
+    add("## 18. Development-text coverage at fixed list sizes")
+    add("")
+    sweep = get(st["coverage"], "size_sweep") or {}
+    add("The share of development-text word tokens that are words of the N highest-weighted rows of a list. "
+        f"Order: {get(sweep, 'order') or NM}. The cleared list uses the weight and count over cleared sources, the "
+        "larger list (cleared, plus words only sources with unresolved bulk terms attest) those over all sources. "
+        f"Suggestion vocabulary: tiers {n(get(sweep, 'offered_tiers'))}. This is coverage of a word list measured on "
+        "text the list has partly seen. It is not typing accuracy and it is not voice accuracy.")
+    add("")
+    for name in ("cleared/recognition", "cleared/suggestion", "larger/recognition", "larger/suggestion"):
+        t = get(sweep, name) or {}
+        L.extend(table([f"size ({name})", "rows", "share of development tokens", "development words found"],
+                       [(str(k), t[str(k)].get("rows"), pct(t[str(k)].get("token_coverage")), t[str(k)].get("dev_types"))
+                        for k in (get(sweep, "sizes") or []) if isinstance(t.get(str(k)), dict)], right=(1, 2, 3)))
+
+    add("## 19. Wall time and peak memory per stage (Raspberry Pi 5, shared with other jobs)")
+    add("")
+    rows = []
+    for stage in TIMED:
+        p = run.work / "timing" / f"{stage}.json"
+        if p.exists():
+            t = json.loads(p.read_text(encoding="utf-8"))
+            rows.append((stage, t.get("wall_seconds"), t.get("peak_rss_mb_python"), t.get("peak_rss_mb_largest_child")))
+    L.extend(table(["stage", "wall seconds", "peak memory of the stage, MB", "peak memory of its largest child, MB"],
+                   rows, right=(1, 2, 3)))
+    add("A stage that reused a cache shows the time of the reuse. A child is `sort`, `gzip` or the JVM. A stage "
+        "missing from the table was not timed in this run.")
+    add("")
+
+    delta = st["delta"]
+    if delta:
+        add(f"## 20. Difference to run `{get(delta, 'base')}` after adding one source")
+        add("")
+        add(f"Added source: `{get(delta, 'added_source')}`. This run reused the normalized lists and the morphology "
+            "cache of the base run and merged the new source into the base attestation table; every later stage ran "
+            "again. Counts only: no word of the added source is printed here.")
+        add("")
+        L.extend(table(["measure", "words"], sorted((get(delta, "words") or {}).items()), right=(1,), compare=False))
+        ch, rest = get(delta, "changed") or {}, get(delta, "changed_among_words_the_added_source_does_not_attest") or {}
+        L.extend(table(["what changed for a word of the base run", "words", "of these, not attested by the added source"],
+                       [(k, v, rest.get(k, 0)) for k, v in sorted(ch.items())], right=(1, 2), compare=False))
+        for key, title in (("band_transitions", "validity band, base -> this run"),
+                           ("spelling_transitions", "spelling level, base -> this run"),
+                           ("tier_transitions", "tier, base -> this run")):
+            L.extend(table([title, "words"], sorted((get(delta, key) or {}).items()), right=(1,), compare=False))
+        size = get(delta, "weight_change_size") or {}
+        L.extend(table(["size of the weight change", "w_all", "w_cleared"],
+                       [(k, (size.get("w_all") or {}).get(k, 0), (size.get("w_cleared") or {}).get(k, 0))
+                        for k in ("1", "2 to 9", "10 and more")], right=(1, 2), compare=False))
+        pr = get(delta, "production") or {}
+        L.extend(table(["production list", "rows in the base run", "rows in this run", "entered", "left"],
+                       [(k, v.get("base"), v.get("this_run"), v.get("entered"), v.get("left")) for k, v in sorted(pr.items())],
+                       right=(1, 2, 3, 4), compare=False))
+        L.extend(table(["new words (not in the base run), by validity band", "words"],
+                       sorted((get(delta, "new_words_by_band") or {}).items()), right=(1,), compare=False))
+        add(f"The changed words are in `{get(delta, 'delta_file')}` ({n(get(delta, 'delta_rows'))} rows).")
+        add("")

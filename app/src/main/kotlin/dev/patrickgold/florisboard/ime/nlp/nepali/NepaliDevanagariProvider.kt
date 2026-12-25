@@ -37,7 +37,7 @@ import org.akshar.linguistics.TransliterationCandidate
  * Conservative Devanagari word completion, spelling-suggestion, and next-word prediction provider
  * for Traditional Nepali Bakaman (बकमान) and Direct Nepali Alphabet typing.
  *
- * Backed by the shared 50,000-word Nepali dictionary (LibreOffice/MPP LGPL-2.1) and the user's
+ * Backed by the shared Nepali lexicon (size, sources and licences: `docs/LEXICON_PROVENANCE.md`) and the user's
  * personal dictionary overlay. Always remains suggestion-only (`isEligibleForAutoCommit = false`)
  * to preserve traditional typist accuracy, literary forms, and proper nouns.
  */

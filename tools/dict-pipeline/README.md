@@ -18,6 +18,11 @@ python3 -B -m unittest tools/dict-pipeline/test_pipeline.py
 
 # Check that every pack manifest matches its folder
 python3 -B tools/dict-pipeline/pack_manifests.py --check
+
+# After a rebuild: bring every notice, manifest and document that states a fact about the
+# Nepali lexicon in step with ne_NP/PROVENANCE.json, then prove it (see tools/provenance/README.md)
+python3 tools/provenance/sync.py
+python3 tools/provenance/sync.py --check
 ```
 
 Raw upstream `.dic`/`.aff`/license files are downloaded into `--cache-dir` (default: `/tmp/akshar-dict-cache`) and verified against pinned SHA-256 checksums in `tools/dict-pipeline/sources.json`, so temporary upstream files are never left untracked inside the repository.
@@ -175,3 +180,5 @@ python3 tools/dict-pipeline/akd_compiler.py \
 
 ### `PROVENANCE.json` (in `ne_NP/` and `en_US/`)
 Records upstream URLs, raw input SHA-256 hashes, output SHA-256 hashes (including `akshar_ne_v1.akd` CRC-32, byte sizes, and component counts), license metadata, attribution notices, and separate project-owner integration decision records.
+
+`ne_NP/PROVENANCE.json` also holds `lexicon_manifest` (written by `lexicon_manifest.py`): entry counts in total, by origin and by pack; each pack with its licence, manifest checksum and sources with their licence and attribution; the licence expression of the parts with the questions left to the owner; the quarantined files no step reads; and fingerprints of the pipeline code and of the inputs. It is the one source of truth for every statement about the Nepali lexicon in the repository: `tools/provenance/sync.py` writes the notices, manifests and documents from it and `--check` fails when one of them differs.

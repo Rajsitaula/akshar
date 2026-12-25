@@ -1,0 +1,209 @@
+{
+  "schema": "akshar-lexicon-known-mentions-v1",
+  "note": "Places that may state an entry count of an earlier Nepali lexicon. 'records' are files that are dated records as a whole. 'lines' are single lines elsewhere: the line must contain the text, and an entry that matches no line any more fails the check, so the list cannot rot. Everything else that states a superseded count fails python3 tools/provenance/sync.py --check.",
+  "records": [
+    {
+      "path": "CHANGELOG.md",
+      "why": "Dated change log; each entry states what was true when it was written."
+    },
+    {
+      "path": ".github/release-notes/*",
+      "why": "Notes of published releases."
+    },
+    {
+      "path": "fastlane/metadata/android/*/changelogs/*",
+      "why": "Store change logs of published versions."
+    },
+    {
+      "path": "website/src/routes/changelog/*",
+      "why": "The website's copy of the release history."
+    },
+    {
+      "path": "benchmarks/reports/*",
+      "why": "Dated measurement reports; each names the lexicon it measured."
+    },
+    {
+      "path": "docs/linguistics/*",
+      "why": "Measurement and audit records of the vocabulary work; each names the list it measured."
+    },
+    {
+      "path": "docs/research/*",
+      "why": "Dated research notes."
+    },
+    {
+      "path": "tools/vocab-pipeline/*",
+      "why": "The vocabulary pipeline pins the 50,000-row open list of commit fe17ca60 as its root list and names it so."
+    },
+    {
+      "path": "scripts/project/config.json",
+      "why": "Texts of project board items as they were filed."
+    }
+  ],
+  "lines": [
+    {
+      "path": "ROADMAP.md",
+      "contains": "generating **50,000-word Nepali**",
+      "why": "Completed milestone of v0.2.0."
+    },
+    {
+      "path": "ROADMAP.md",
+      "contains": "Integrate expanded **136,940-word**",
+      "why": "Completed milestone of v0.5.0; the item after it records the quarantine."
+    },
+    {
+      "path": "ROADMAP.md",
+      "contains": "Append **61,010** normalized inflected word forms",
+      "why": "Completed milestone of v0.8.0; the item after it records the quarantine."
+    },
+    {
+      "path": "wiki/Roadmap.md",
+      "contains": "generating 50,000-word Nepali (MPP `ne_NP`, LGPL-2.1)",
+      "why": "Completed milestone of v0.2.0."
+    },
+    {
+      "path": "docs/PROJECT_MANAGEMENT.md",
+      "contains": "**Milestone 2 - Language Intelligence & Dictionaries (v0.2.0):**",
+      "why": "Milestone text of v0.2.0."
+    },
+    {
+      "path": "docs/FDROID.md",
+      "contains": "(at the pinned tag: 50,000 MPP",
+      "why": "States the open build of tag v0.8.0-alpha.1, to which the recipe is pinned."
+    },
+    {
+      "path": "docs/FDROID.md",
+      "contains": "(50,000 words at the pinned tag)",
+      "why": "States the open build of tag v0.8.0-alpha.1, to which the recipe is pinned."
+    },
+    {
+      "path": "fdroid/metadata/org.projectakshar.keyboard.yml",
+      "contains": "50,000 words at the pinned tag",
+      "why": "States the open build of tag v0.8.0-alpha.1, to which the recipe is pinned."
+    },
+    {
+      "path": "docs/LANGUAGE_ENGINE.md",
+      "contains": "| **Baseline `AKD1` (50k MPP, LGPL-2.1)** |",
+      "why": "Row of a dated benchmark table."
+    },
+    {
+      "path": "docs/LANGUAGE_ENGINE.md",
+      "contains": "| **Benchmarked `AKD1` (`v0.5.0-alpha.1`:",
+      "why": "Row of a dated benchmark table."
+    },
+    {
+      "path": "docs/LANGUAGE_ENGINE.md",
+      "contains": "| **`v0.8.0-alpha.1` `AKD1` (`193,423` words:",
+      "why": "Row of a dated benchmark table, labelled with its release."
+    },
+    {
+      "path": "docs/LANGUAGE_ENGINE.md",
+      "contains": "*(On the 490-item disjoint `0.2.0-expanded` suite,",
+      "why": "Note of a dated benchmark table."
+    },
+    {
+      "path": "wiki/Akshar-Engine.md",
+      "contains": "`v0.5.0-alpha.1` benchmark snapshot",
+      "why": "Names the lexicon that the quoted measurements were taken with."
+    },
+    {
+      "path": "docs/CORPUS_GOVERNANCE.md",
+      "contains": "`50k` sentence pairs",
+      "why": "Collection target for sentence pairs, not a lexicon count."
+    },
+    {
+      "path": "corpus/README.md",
+      "contains": "| **Nepali & Code-Mixed Sentence Pairs** | `50,000` |",
+      "why": "Collection target for sentence pairs, not a lexicon count."
+    },
+    {
+      "path": "corpus/manifests/catalog.json",
+      "contains": "\"target\": 50000,",
+      "why": "Collection target for sentence pairs, not a lexicon count."
+    },
+    {
+      "path": "corpus/manifests/catalog.json",
+      "contains": "\"last_record_count\": 50000,",
+      "why": "Record of the retired dataset mpp-ne-np-v1."
+    },
+    {
+      "path": "corpus/manifests/catalog.json",
+      "contains": "as a 50,000-row import of the Madan Puraskar Pustakalaya",
+      "why": "Reason recorded for the retired dataset mpp-ne-np-v1."
+    },
+    {
+      "path": "corpus/manifests/community-sentences-v0.manifest.json",
+      "contains": "Collection target: 50,000",
+      "why": "Collection target for sentence pairs, not a lexicon count."
+    },
+    {
+      "path": "wiki/Akshar-Corpus.md",
+      "contains": "`50k` sentences",
+      "why": "Collection target for sentence pairs, not a lexicon count."
+    },
+    {
+      "path": "wiki/Akshar-Corpus.md",
+      "contains": "| Sentence Pairs | 50,000 |",
+      "why": "Collection target for sentence pairs, not a lexicon count."
+    },
+    {
+      "path": "tools/dict-pipeline/build_dictionaries.py",
+      "contains": "DEFAULT_MAX_NEPALI = 50000",
+      "why": "A build parameter (cap of the Hunspell expansion), not the size of the lexicon."
+    },
+    {
+      "path": "tools/dict-pipeline/build_dictionaries.py",
+      "contains": "(default: 50000)",
+      "why": "Help text of that build parameter."
+    },
+    {
+      "path": "tools/dict-pipeline/test_lexicon_build.py",
+      "contains": "(\"अध्यन\", 50000, 4000)",
+      "why": "A count in a test table."
+    },
+    {
+      "path": "tools/corpus/test_corpus.py",
+      "contains": "नेपालमा ५०,००० शब्द छन्",
+      "why": "A sentence of a personal-data test."
+    },
+    {
+      "path": "ios/README.md",
+      "contains": "| **Large Lexicon Scaling (50k+ words)** |",
+      "why": "A scale, not a count of the shipped lexicon."
+    },
+    {
+      "path": "core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/AksharDictionaryLoader.kt",
+      "contains": "logarithmic for 50,000+ words",
+      "why": "A scale, not a count of the shipped lexicon."
+    },
+    {
+      "path": "core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliAutocorrectEngine.kt",
+      "contains": "(50k-146k word",
+      "why": "A scale, not a count of the shipped lexicon."
+    },
+    {
+      "path": "core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliCoreLexicon.kt",
+      "contains": "built to hold 50,000+ words",
+      "why": "A scale, not a count of the shipped lexicon."
+    },
+    {
+      "path": "core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliWordPredictor.kt",
+      "contains": "even for a 50,000+ word lexicon",
+      "why": "A scale, not a count of the shipped lexicon."
+    },
+    {
+      "path": "docs/architecture/VOICE_TYPING.md",
+      "contains": "`ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS` (50,000)",
+      "why": "A threshold of the voice decoder, not a lexicon count."
+    },
+    {
+      "path": "docs/architecture/VOICE_TEXT_PROCESSING.md",
+      "contains": "with the 193,423 entries loaded",
+      "why": "A dated memory measurement that names the lexicon it used."
+    },
+    {
+      "path": "benchmarks/voice/README.md",
+      "contains": "193,530-line export of the keyboard's lexicon",
+      "why": "Describes a cached benchmark input made from the lexicon of v0.8.0-alpha.1."
+    }
+  ]
+}

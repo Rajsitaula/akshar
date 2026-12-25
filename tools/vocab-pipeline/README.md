@@ -12,15 +12,23 @@ Python standard library only, plus the morphology engine's command line tool
 ## Running
 
 ```
-. /home/blackkspydo/data/raj-projects/akshar-data/env.sh
+export AKSHAR_LING_DATA=<data root>              # or pass --data-root
+export AKSHAR_KTOOLS=<folder of the Kotlin tools>  # needed by the stages morph and outputs
 python3 -B tools/vocab-pipeline/vocab_pipeline.py <stage> --run-id <id>
 python3 -B tools/vocab-pipeline/vocab_pipeline.py all --run-id <id> [--from <stage>] [--to <stage>]
 ```
 
-`AKSHAR_LING_DATA` (or `--data-root`) is the data root. A run writes
+Both folders are outside the repository and differ per machine, so no path of either is written in
+a tracked file. `AKSHAR_LING_DATA` is the data root. `AKSHAR_KTOOLS` holds a JDK
+(`jdk-17.0.21.1+2/bin/java`), the Kotlin standard library (`kotlinc/lib/kotlin-stdlib.jar`) and the
+engine jar built from `core/nepali-linguistics` (`agents/vocab-pipeline/out/core.jar`); `--jar` and
+`--java` replace the last and the first, the standard library is always taken from that folder.
+A run writes
 
 - `vocab/consolidated/<id>/`: the delivered files and `MANIFEST.json`;
-- `work/vocab-pipeline/runs/<id>/`: the intermediate tables and `stats/<stage>.json`;
+- `work/vocab-pipeline/runs/<id>/`: the intermediate tables, `stats/<stage>.json` and
+  `timing/<stage>.json` (wall time and peak memory of the stage; `all` starts one process per
+  stage so that the peak is the stage's own);
 - `work/vocab-pipeline/cache/`: per-source normalization, engine analyses and corpus context,
   each keyed by the checksum of its input and of the code, so a later run only does new work.
 
@@ -37,21 +45,42 @@ The same inputs and code give byte-identical outputs (no time stamps, `gzip -n`)
 | `variants` | `vp_variants.py` | `attest.tsv`, `morph.tsv` | `variants.tsv` |
 | `neighbours` | `vp_neighbours.py` | `attest.tsv`, `morph.tsv` | `neighbours.tsv` |
 | `rules` | `vp_rules.py` | `morph.tsv` | `rules.tsv` |
+| `ocr` | `vp_ocr.py` | the tables above | `ocr.tsv` (words only scanned sources show that sit one slip from a far more frequent word), `ocr-confusions.tsv` (the confusion table, derived from the data) |
 | `context` | `vp_context.py` | `corpus/*/{train,dev}.txt` | `context.tsv` (cached) |
 | `categories` | `vp_categories.py` | the tables above | `categories.tsv` |
 | `frequency` | `vp_frequency.py` | `attest.tsv` | `freq.tsv` |
 | `fit` | `vp_calibrate.py` | labelled words, the tables above | `validity-model.json` (diagnostic score only; no band depends on it), `labels.tsv` |
 | `properties` | `vp_properties.py` | everything above | `research.tsv.gz` (validity by evidence bands; `uncurated_groups` of `sources_policy.json` says which origins are not curated) |
-| `outputs` | `vp_outputs.py` | `research.tsv.gz`, the engine | the band files, `production-cleared.tsv.gz`, `aliases.tsv`, `ambiguous-queue.tsv` |
+| `outputs` | `vp_outputs.py` | `research.tsv.gz`, the engine | the band files, `production-cleared.tsv.gz` (with the per-register evidence columns), `aliases.tsv`, `ambiguous-queue.tsv` |
 | `manifest` | `vp_manifest.py` | the stage statistics | `MANIFEST.json` |
 
 After a run: `evaluate` (the gates against the labelled words, held-out part apart),
 `negatives` (the gates against larger sets of known or believed mistakes: forms the engine names
 as mistakes, the inputs of the shipped alias table, the labelled words; none of them is used as
-a filter),
-`sample` (a fresh stratified sample per band; run again after the review file is written to
-count it), `coverage` (development text only), `report` (the Markdown report under
-`vocab/reports/`).
+a filter; for the labelled wrong words also the route by which each reaches the production list,
+for all of them and for the part outside `work/vocab-pipeline/inputs/labelled-negatives-seen.txt`),
+`sample` (a fresh stratified sample per band, with bands of their own for the far weaker spelling
+of a cluster and for words only scanned text shows; run again after the review file is written to
+count it), `overlap` (for every pair of large text sources, the share of one source's rare long
+words that the other holds: the measurement behind the origin groups), `coverage` (development
+text only, also for the N highest-weighted rows of the production list at fixed sizes),
+`report` (the Markdown report under `vocab/reports/`; `--compare <run id>` prints an earlier
+run's numbers beside each table).
+
+Adding one source to a finished run:
+
+```
+python3 -B tools/vocab-pipeline/vocab_pipeline.py all --run-id <new id> --base <finished id> --add-source <source id>
+python3 -B tools/vocab-pipeline/vocab_pipeline.py delta --run-id <new id>
+```
+
+The new run keeps the source numbering of the base run, reads only the new source (the other
+normalized lists come from the cache), merges it into the base attestation table in one pass,
+sends only words the morphology cache does not hold to the engine, and runs the later stages
+again. `delta` writes `delta-vs-<finished id>.tsv.gz`: the new words, and the words whose validity
+band or basis, spelling level, tier, weights, origin-group count or distribution eligibility
+changed. The base run is not touched. If a source of the base run changed since, the command
+refuses and a full run is needed.
 
 Options: `--roots` names the list of known roots for the engine (default: the pinned open list
 `work/vocab-pipeline/inputs/open-list-50k.fe17ca60.tsv`, which is
@@ -65,8 +94,8 @@ machine); the large sorts are meant to be started under `akshar-corpus`.
 
 ## What is never read
 
-`vp_common.guard` refuses any path with a part named `quarantine`, `_excluded`, `excluded` or
-`v3_heldout`, and any file named `test.txt`, `test.txt.gz` or `heldout.bin`. The registry skips
+`vp_common.guard` refuses any path with a part named `quarantine`, `_excluded`, `excluded`,
+`isolated`, `access-pending` or `v3_heldout`, and any file named `test.txt`, `test.txt.gz` or `heldout.bin`. The registry skips
 sources of class `quarantined` or `rejected`, sources made from a test split
 (`sources_policy.json: held_out`), and machine-generated text. A quarantined compilation is
 never a source, a filter or a proof.
@@ -85,7 +114,7 @@ Each data file is `word<TAB>...`, sorted, with a header line.
 | `proper-nouns.tsv.gz` | names, with the kind their source gives |
 | `generated-forms.tsv.gz` | forms the engine generates, with stem and rule, attested or not |
 | `unverified.tsv.gz` | not enough evidence either way; other-language marks |
-| `production-cleared.tsv.gz` | validated, acceptable spelling, eligible; root or form, storage mark, `w_cleared`, tier, flags |
+| `production-cleared.tsv.gz` | validated, acceptable spelling, eligible; root or form, storage mark, `w_cleared`, tier, flags; `distribution` separates the cleared list (`eligible`) from the larger one (`eligible:unresolved-only` too); counts and document counts per register (`detail_*`, in the order of `vp_common.DETAIL_REGISTERS`) and `everyday` |
 | `rejected-malformed.tsv.gz` | mechanical rejects with reason codes |
 | `ambiguous-queue.tsv` | cases worth a review, the most frequent first, at most 20,000 |
 | `aliases.tsv` | `# akshar-aliases-v1`: `input<TAB>preferred<TAB>kind` |
@@ -109,5 +138,6 @@ written as verified anywhere; the `label_judge` column of the research table say
 python3 -B -m unittest tools/vocab-pipeline/test_vocab_pipeline.py
 ```
 
-The tests build a small data root in a temporary folder, run every stage but the JVM one, and
-run it twice to compare checksums.
+The tests build a small data root in a temporary folder, run every stage but the JVM one, run
+it twice to compare checksums, and add one source to the finished small run to compare the
+result with a full run.

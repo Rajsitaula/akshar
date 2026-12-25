@@ -31,13 +31,15 @@ import vp_calibrate  # noqa: E402
 import vp_categories  # noqa: E402
 import vp_common as vc  # noqa: E402
 import vp_coverage  # noqa: E402
+import vp_delta  # noqa: E402
 import vp_evaluate  # noqa: E402
-import vp_negatives
+import vp_negatives  # noqa: E402
 import vp_frequency  # noqa: E402
 import vp_manifest  # noqa: E402
 import vp_morph  # noqa: E402
 import vp_neighbours  # noqa: E402
 import vp_normalize as vn  # noqa: E402
+import vp_ocr  # noqa: E402
 import vp_outputs  # noqa: E402
 import vp_properties as vp  # noqa: E402
 import vp_registry as vr  # noqa: E402
@@ -60,6 +62,33 @@ class Guard(unittest.TestCase):
     def test_ordinary_places_pass(self) -> None:
         for good in ("/d/corpus/wiki/dev.txt", "/d/corpus/wiki/train.txt", "/d/vocab/sources/a/types.tsv.gz"):
             self.assertEqual(str(vc.guard(good)), good)
+
+    def test_no_tracked_file_of_the_pipeline_names_a_folder_of_one_machine(self) -> None:
+        here = Path(__file__).resolve().parent
+        for path in sorted(here.iterdir()):
+            if path.suffix in (".py", ".md", ".json"):
+                text = path.read_text(encoding="utf-8")
+                for part in ("/" + "home" + "/", "/" + "Users" + "/", "/" + "mnt" + "/"):
+                    self.assertNotIn(part, text, path.name)
+
+    def test_the_kotlin_tools_are_named_by_the_environment_only(self) -> None:
+        old = os.environ.pop(vp_morph.KTOOLS_VARIABLE, None)
+        try:
+            with self.assertRaises(SystemExit):
+                vp_morph.default_jar()
+            os.environ[vp_morph.KTOOLS_VARIABLE] = "/tools"
+            self.assertEqual(str(vp_morph.stdlib()), "/tools/kotlinc/lib/kotlin-stdlib.jar")
+        finally:
+            os.environ.pop(vp_morph.KTOOLS_VARIABLE, None)
+            if old is not None:
+                os.environ[vp_morph.KTOOLS_VARIABLE] = old
+
+    def test_every_delivered_column_has_a_note(self) -> None:
+        columns = (set(vp.COLUMNS) | set(vp_outputs.PRODUCTION_COLUMNS) | set(vp_outputs.BAND_COLUMNS)
+                   | set(vp_outputs.PROPER_COLUMNS) | set(vp_outputs.UNVERIFIED_COLUMNS))
+        self.assertEqual(sorted(c for c in columns if c not in vp_manifest.COLUMN_NOTES), [])
+        self.assertEqual(sorted(c for c in vp_outputs.QUEUE_COLUMNS if c not in vp_manifest.COLUMN_NOTES
+                                and c not in vp_manifest.FILE_NOTES["ambiguous-queue.tsv"]), [])
 
     def test_wilson_interval(self) -> None:
         lo, hi = vc.wilson(90, 100)
@@ -217,11 +246,20 @@ class Variants(unittest.TestCase):
 
 
 def attest_row(word: str, n_sources: int = 2, n_groups: int = 2, count: int = 20, docs: int = 10, text: int = 2,
-               lists: int = 0, lexical: int = 0, strings: int = 0, names: int = 0, bulk: str = "c") -> List[str]:
+               lists: int = 0, lexical: int = 0, strings: int = 0, names: int = 0, bulk: str = "c",
+               ocr: int = 0) -> List[str]:
     reg = ",".join(["0"] * len(vc.REGISTERS))
+    det = ",".join(["0"] * len(vc.DETAIL_REGISTERS))
     return [word, str(n_sources), str(n_groups), ",".join(str(i) for i in range(n_sources)),
             ",".join(str(i) for i in range(n_groups)), str(count), str(count), str(docs), str(docs), str(text),
-            str(lists), str(lexical), str(strings), str(names), "0", "-", "ne", bulk, str(n_groups), reg, reg]
+            str(lists), str(lexical), str(strings), str(names), "0", "-", "ne", bulk, str(n_groups), reg, reg,
+            det, det, det, det, str(ocr), str(0 if ocr and ocr >= n_sources else n_groups)]
+
+
+def variant_row(word: str, status: str, target: str, kinds: str, anchor: str, anchor_docs: int = 0,
+                anchor_text_groups: int = 0, runner_up_docs: int = 0, rule: str = "-") -> List[str]:
+    return [word, status, target, kinds, rule, "2", anchor, "k", str(anchor_docs), "1", str(runner_up_docs),
+            str(anchor_text_groups), str(anchor_docs), "1", str(runner_up_docs), "0"]
 
 
 def morph_row(word: str, stem: str = "-", rule: str = "-", status: str = "unanalysed", listed: bool = False,
@@ -229,8 +267,9 @@ def morph_row(word: str, stem: str = "-", rule: str = "-", status: str = "unanal
     return [word, stem, rule, status, "1" if listed else "0", str(stem_groups), "0", "-", "0"]
 
 
-def rec(word: str, a: Sequence[str] = (), m: Sequence[str] = (), v=None, nb=None, ru=None, cat=None, ctx=None) -> vp.Rec:
-    return vp.Rec(list(a) or attest_row(word), list(m) or morph_row(word), v, nb, ru, cat, ctx)
+def rec(word: str, a: Sequence[str] = (), m: Sequence[str] = (), v=None, nb=None, ru=None, cat=None, ctx=None,
+        ocr=None) -> vp.Rec:
+    return vp.Rec(list(a) or attest_row(word), list(m) or morph_row(word), v, nb, ru, cat, ctx, ocr)
 
 
 MODEL = vp.Model(-2.0, tuple(2.0 * s for s in vp.FEATURE_SIGNS), 0.5, 0.9)
@@ -308,12 +347,90 @@ class Properties(unittest.TestCase):
         self.assertEqual(vp.spelling(twin)[0], vp.S_SUSPECT)
         self.assertEqual(vp.spelling(twin)[2], "-", "a suspicion is not an alias")
         self.assertEqual(vp.spelling(rec("टिकटक"))[0], vp.S_UNCHALLENGED)
-        v = ["सहर", "undecided", "-", "sibilant", "-", "2", "शहर", "k", "500", "0", "400"]
-        self.assertEqual(vp.spelling(rec("सहर", a=attest_row("सहर", count=400), v=v))[0], vp.S_UNDECIDED)
-        v = ["बिकास", "undecided", "-", "ba-va", "-", "2", "विकास", "k", "90000", "1", "30"]
-        self.assertEqual(vp.spelling(rec("बिकास", a=attest_row("बिकास", count=30), v=v))[0], vp.S_SUSPECT)
-        v = ["संसद", "accepted-variant", "संसद्", "final-halanta", "rule halanta-listed", "2", "संसद", "k", "9", "1", "5"]
+        v = variant_row("संसद", "accepted-variant", "संसद्", "final-halanta", "संसद", 9, 3, 5, rule="rule halanta-listed")
         self.assertEqual(vp.spelling(rec("संसद", v=v))[:1] + vp.spelling(rec("संसद", v=v))[2:], (vp.S_SECONDARY, "संसद्"))
+
+    def test_the_spread_of_a_cluster_decides_where_no_rule_does(self) -> None:
+        # close in documents: undecided, whoever is listed
+        v = variant_row("सहर", "undecided", "-", "sibilant", "शहर", anchor_docs=500, anchor_text_groups=5)
+        self.assertEqual(vp.spelling(rec("सहर", a=attest_row("सहर", docs=400), v=v))[0], vp.S_UNDECIDED)
+        listed = morph_row("सहर", "सहर", "LISTED", "root-known", True)
+        self.assertEqual(vp.spelling(rec("सहर", a=attest_row("सहर", docs=400), m=listed, v=v))[0], vp.S_CONTESTED,
+                         "a list entry is evidence that the word exists, not of its spelling")
+        import tiers
+        tier, _, _ = vp.tier_for("सहर", vp.BAND_HIGH, vp.S_CONTESTED, vp.K_ROOT, "-", None, True, 1, 500, 3)
+        self.assertEqual(tier, tiers.TIER_COMMON, "flagged and queued, but nothing is taken from it")
+        self.assertIn(vp.S_CONTESTED, vp.CORRECT_LEVELS)
+        self.assertNotIn(vp.S_CONTESTED, vp.FIRM_LEVELS)
+        # far less used than the widest spelling: a weaker variant with an alias to it, listed or not
+        v = variant_row("बिकास", "undecided", "-", "ba-va", "विकास", anchor_docs=90000, anchor_text_groups=6)
+        for m in (morph_row("बिकास"), morph_row("बिकास", "बिकास", "LISTED", "root-known", True)):
+            level, _, target = vp.spelling(rec("बिकास", a=attest_row("बिकास", docs=30), m=m, v=v))
+            self.assertEqual((level, target), (vp.S_WEAKER, "विकास"))
+        # ... unless the widest spelling is not spread over independent text origins
+        thin = variant_row("बिकास", "undecided", "-", "ba-va", "विकास", anchor_docs=90000, anchor_text_groups=1)
+        self.assertEqual(vp.spelling(rec("बिकास", a=attest_row("बिकास", docs=30), v=thin))[0], vp.S_UNDECIDED)
+        # ... or two independent lists compiled by people hold the rare spelling: it may be a word of its own
+        v = variant_row("दीन", "undecided", "-", "i-ii", "दिन", anchor_docs=90000, anchor_text_groups=6)
+        level, _, target = vp.spelling(rec("दीन", a=attest_row("दीन", docs=30, lexical=2), v=v))
+        self.assertEqual((level, target), (vp.S_CONTESTED, "-"), "a rare word is not thereby a wrong spelling")
+        # the widest spelling is not declared correct by its spread; it keeps the support it has
+        v = variant_row("विकास", "undecided", "-", "ba-va", "विकास", 90000, 6, runner_up_docs=30)
+        self.assertEqual(vp.spelling(rec("विकास", a=attest_row("विकास", docs=90000), v=v))[0], vp.S_UNCHALLENGED)
+        close = variant_row("शहर", "undecided", "-", "sibilant", "शहर", 500, 5, runner_up_docs=400)
+        self.assertEqual(vp.spelling(rec("शहर", a=attest_row("शहर", docs=500), v=close))[0], vp.S_UNDECIDED)
+        listed = morph_row("शहर", "शहर", "LISTED", "root-known", True)
+        self.assertEqual(vp.spelling(rec("शहर", a=attest_row("शहर", docs=500), m=listed, v=close))[0], vp.S_SUPPORTED)
+
+    def test_a_weaker_variant_is_kept_out_of_the_bands_a_dictionary_is_built_from(self) -> None:
+        v = variant_row("बिकास", "undecided", "-", "ba-va", "विकास", anchor_docs=90000, anchor_text_groups=6)
+        r = rec("बिकास", a=attest_row("बिकास", 1, 1, 30, 30), v=v)
+        self.assertEqual(self.band(r)[0], vp.BAND_UNVERIFIED, "kept, not deleted and not called invalid")
+        self.assertIn(vp.S_WEAKER, vp.UNCLEAN_LEVELS)
+        self.assertNotIn(vp.S_WEAKER, vp.CORRECT_LEVELS)
+
+    def test_scanned_text_alone_is_no_evidence_for_a_spelling(self) -> None:
+        only = attest_row("कखग", 1, 1, 1, 1, ocr=1)
+        self.assertEqual(vp.spelling(rec("कखग", a=only))[0], vp.S_OCR)
+        self.assertEqual(self.band(rec("कखग", a=only)), (vp.BAND_UNVERIFIED, "rule:ocr-text-only"))
+        many = attest_row("कखग", 2, 2, 500, 90, ocr=2)
+        self.assertEqual(self.band(rec("कखग", a=many)), (vp.BAND_UNVERIFIED, "rule:ocr-text-only"),
+                         "two scanned books are still scanned text")
+        twin = ["कखग", "कखघ", "90000", "1", "ग>घ", "1"]
+        level, evidence, target = vp.spelling(rec("कखग", a=only, ocr=twin))
+        self.assertEqual((level, target), (vp.S_SUSPECT, "-"), "a suspicion is not an alias")
+        self.assertIn("confusion table", evidence)
+        # a word the engine knows is not made doubtful by where it was seen
+        known = rec("घर", a=attest_row("घर", 1, 1, 1, 1, ocr=1), m=morph_row("घर", "घर", "LISTED", "root-known", True))
+        self.assertEqual(vp.spelling(known)[0], vp.S_SUPPORTED)
+        self.assertEqual(self.band(known), (vp.BAND_HIGH, "evidence:known-root"))
+        # seen in scanned text and elsewhere: the other source carries it
+        both = attest_row("कखग", 2, 2, 2, 2, ocr=1)
+        self.assertEqual(self.band(rec("कखग", a=both)), (vp.BAND_HIGH, "evidence:curated-origins"))
+
+    def test_the_web_crawls_are_not_a_second_origin(self) -> None:
+        mixed = attest_row("कखग", 2, 2, 2, 1)
+        mixed[4] = "0,7"
+        band = lambda a, web: vp.validity(rec("कखग", a=a), MODEL, vp.S_UNCHALLENGED, self.CURATED, web)[1:3]
+        self.assertEqual(band(mixed, 9), (vp.BAND_VALID, "evidence:curated-and-another"))
+        self.assertEqual(band(mixed, 7)[0], vp.BAND_UNVERIFIED, "a crawl holds copies of text published elsewhere")
+        mixed[7] = "3"
+        self.assertEqual(band(mixed, 7), (vp.BAND_VALID, "evidence:curated-documents"))
+
+    def test_a_regular_form_stands_or_falls_with_its_stem(self) -> None:
+        m = morph_row("बिकासको", "बिकास", "NOUN.GEN:को", "form-of-known-root")
+        self.assertTrue(vp.wants_stem(m, "बिकासको", vp.BAND_HIGH, "evidence:regular-form", vp.S_SUPPORTED))
+        vrow = ["बिकासको", "0.9", vp.BAND_HIGH, "evidence:regular-form", vp.S_SUPPORTED, "form-of-listed-root", "-"]
+        band, basis, level, evidence = vp.with_stem(m, vrow, ["बिकासको", "-", vp.S_WEAKER])
+        self.assertEqual(level, vp.S_WEAKER)
+        self.assertIn("बिकास", evidence)
+        self.assertEqual(vp.with_stem(m, vrow, ["बिकासको", vp.BAND_HIGH, vp.S_SUPPORTED])[2], vp.S_SUPPORTED)
+        self.assertEqual(vp.with_stem(m, vrow, None)[2], vp.S_SUPPORTED)
+        # the rare form of a validated stem outside the list is still legitimate
+        m = morph_row("टिकटकमा", "टिकटक", "NOUN.LOC:मा", "form-of-unknown-root")
+        vrow = ["टिकटकमा", "0.2", vp.BAND_UNVERIFIED, "no-positive-evidence-yet", vp.S_UNCHALLENGED, "-", "-"]
+        self.assertEqual(vp.with_stem(m, vrow, ["टिकटकमा", vp.BAND_VALID, vp.S_UNCHALLENGED])[:2],
+                         (vp.BAND_VALID, "evidence:form-of-validated-stem"))
 
     def test_a_supported_word_is_never_suspected(self) -> None:
         r = rec("कमल", m=morph_row("कमल", "कमल", "LISTED", "root-known", True), nb=["कमल", "कमला", "900", "2", "one-edit"])
@@ -353,6 +470,26 @@ class Properties(unittest.TestCase):
         self.assertEqual(tier, tiers.TIER_INFLECTED)
         tier, _, _ = vp.tier_for("घरमा", vp.BAND_VALID, vp.S_SUPPORTED, vp.K_FORM, "घर", None, False, 0, 500, 3)
         self.assertEqual(tier, tiers.TIER_RARE, "below the stricter band a word is recognized, not suggested")
+
+
+class AddSource(unittest.TestCase):
+    def test_one_more_source_gives_the_row_of_a_full_merge(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            write_source(root, "news-a", {"class": "internal", "kind": "running-text", "register": "news"}, [("घर", 1, 1)])
+            write_source(root, "talk-b", {"class": "production", "kind": "transcripts", "register": "conversational"},
+                         [("घर", 1, 1)])
+            write_source(root, "scan-c", {"class": "internal", "kind": "books-ocr", "register": "literary", "ocr": True},
+                         [("घर", 1, 1)])
+            sources = vr.used(vr.build(root / "vocab" / "sources"))
+            hits = [("घर", 0, 5, 2), ("घर", 1, 7, 3), ("घर", 2, 4, 1)]
+            full = [str(x) for x in vp_attest.aggregate("घर", hits, sources)]
+            part = [str(x) for x in vp_attest.aggregate("घर", hits[:2], sources)]
+            self.assertEqual([str(x) for x in vp_attest.add_hit(part, 2, 4, 1, sources)], full)
+            self.assertEqual([s.id for s in sources], ["news-a", "scan-c", "talk-b"])
+            self.assertEqual(full[25], "1")
+            only = [str(x) for x in vp_attest.aggregate("घर", hits[1:2], sources)]
+            self.assertEqual((only[25], only[26]), ("1", "0"))
 
 
 class Calibration(unittest.TestCase):
@@ -401,6 +538,7 @@ class Outputs(unittest.TestCase):
         self.assertEqual(vp_outputs.alias_kind("गर्यो", eyelash, vp.S_MISSPELLING), "eyelash")
         self.assertEqual(vp_outputs.alias_kind("घरहरु", "घरहरू", vp.S_MISSPELLING), "misspelling")
         self.assertEqual(vp_outputs.alias_kind("संसद", "संसद्", vp.S_SECONDARY), "variant")
+        self.assertEqual(vp_outputs.alias_kind("बिकास", "विकास", vp.S_WEAKER), "variant")
         self.assertEqual(vp_outputs.alias_kind("थिग्य्रान", "थिग्र्यान", vp.S_SUSPECT), "conjunct-order")
 
     def test_queue_keeps_the_most_frequent(self) -> None:
@@ -420,6 +558,29 @@ class Outputs(unittest.TestCase):
         self.assertTrue(vp_neighbours.keys_of("राष्ट्रिय") & vp_neighbours.keys_of("राष्टिय"))
         self.assertTrue(vp_neighbours.neighbours("अध्यन", "अध्ययन", "अध्यन"))
         self.assertFalse(vp_neighbours.neighbours("काम", "नाम", "ाम"))
+
+    def test_edit_between_a_word_and_its_twin(self) -> None:
+        self.assertEqual(vp_ocr.edit_of("कखग", "कखघ"), "ग>घ")
+        self.assertEqual(vp_ocr.edit_of("कखगघ", "कखघ"), "ग>")
+        self.assertEqual(vp_ocr.edit_of("कघ", "कखघ"), ">ख")
+        self.assertEqual(vp_ocr.edit_of("कखग", "गखक"), "other")
+        self.assertEqual(vp_ocr.edit_of("क", "कखग"), "other")
+
+    def test_the_confusion_table_comes_from_the_data(self) -> None:
+        ocr = {"ब>व": 40, "म>भ": 60, "ा>": 3, "other": 50}
+        other = {"ब>व": 400, "म>भ": 2, "other": 598}
+        table = vp_ocr.confusion_table(ocr, other)
+        self.assertIn("म>भ", table, "far more common among scanned words than elsewhere")
+        self.assertNotIn("ब>व", table, "as common elsewhere: a spelling variation, not a reading error")
+        self.assertNotIn("ा>", table, "too few pairs")
+        self.assertNotIn("other", table)
+
+    def test_size_cut_keeps_the_highest_weighted_rows(self) -> None:
+        keys = sorted((vp_coverage.sweep_key(w, c) for w, c in ((5, 1), (5, 1), (5, 1), (4, 9), (3, 0))), reverse=True)
+        self.assertEqual(vp_coverage.cut_of(keys, 2), (vp_coverage.sweep_key(5, 1), 2))
+        self.assertEqual(vp_coverage.cut_of(keys, 4), (vp_coverage.sweep_key(4, 9), 1))
+        self.assertEqual(vp_coverage.cut_of(keys, 9), (-1, 0), "a list shorter than the size is inside as a whole")
+        self.assertGreater(vp_coverage.sweep_key(2, 0), vp_coverage.sweep_key(1, 10 ** 15))
 
     def test_sample_strata(self) -> None:
         self.assertEqual(vp_sample.frequency_class(1), "count 1 to 9")
@@ -453,6 +614,7 @@ class SmallRun(unittest.TestCase):
     WORDS_B = [("घर", 90, 60), ("घरमा", 30, 20), ("घरहरू", 20, 15), ("नेपाल", 80, 40), ("राष्ट्रिय", 70, 30),
                ("र", 500, 90), ("छ", 400, 90), ("टिकटक", 5, 2), ("घरहरु", 4, 3), ("गर्दैछ", 6, 4)]
     NAMES = [("काठमाडौँ", 1, 1), ("नेपाल", 1, 1)]
+    SCANNED = [("घर", 3, 1), ("कखगघ", 2, 1), ("राष्ट्रिथ", 1, 1)]
     LISTED = ("घर", "नेपाल", "राष्ट्रिय", "र", "छ")
     KNOWN = {
         "घर": ("घर", "LISTED", "root-known"), "नेपाल": ("नेपाल", "LISTED", "root-known"),
@@ -468,6 +630,8 @@ class SmallRun(unittest.TestCase):
         write_source(root, "talk-b", {"class": "production", "kind": "transcripts", "register": "conversational"},
                      self.WORDS_B)
         write_source(root, "places", {"class": "production", "kind": "names", "register": "names"}, self.NAMES)
+        write_source(root, "scan-c", {"class": "internal", "kind": "books-ocr", "register": "literary", "ocr": True},
+                     self.SCANNED)
         write_source(root, "quarantined-list", {"class": "quarantined", "kind": "dictionary"}, [("गोप्य", 1, 1)])
         verify = root / "reports" / "verify"
         verify.mkdir(parents=True)
@@ -485,6 +649,10 @@ class SmallRun(unittest.TestCase):
         (corpus / "test.txt").write_text("never read\n", encoding="utf-8")
         run = vc.Run(root, "t1")
         run.ensure()
+        self.stages(run, root)
+        return run
+
+    def stages(self, run: vc.Run, root: Path) -> None:
         vr.run_stage(run)
         vn.run_stage(run)
         vp_attest.run_stage(run)
@@ -492,6 +660,7 @@ class SmallRun(unittest.TestCase):
         vv.run_stage(run)
         vp_neighbours.run_stage(run)
         vp_rules.run_stage(run)
+        vp_ocr.run_stage(run)
         vp_categories.run_stage(run)
         vp_frequency.run_stage(run)
         vp_calibrate.run_stage(run)
@@ -504,7 +673,54 @@ class SmallRun(unittest.TestCase):
         vp_coverage.run_stage(run)
         vp_manifest.run_stage(run)
         vp_report.run_stage(run)
-        return run
+
+    def test_one_source_added_to_a_finished_run(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self.build(root)
+            write_source(root, "lit-d", {"class": "internal", "kind": "running-text", "register": "literary",
+                                         "bulk_distribution": "restricted"},
+                         [("घर", 7, 3), ("टिकटक", 2, 2), ("अक्षर", 5, 4)])
+            added = vc.Run(root, "t1b")
+            added.ensure()
+            vc.write_json(added.work / "base.json", {"base": "t1", "add_source": "lit-d"})
+            self.stages(added, root)
+            full = vc.Run(root, "t2")
+            full.ensure()
+            self.stages(full, root)
+            # the base indices are kept; a full run numbers the sources by name
+            ids = {s.id: s.index for s in vr.read(added.work / "registry.tsv") if s.used}
+            base_ids = {s.id: s.index for s in vr.read(vc.Run(root, "t1").work / "registry.tsv") if s.used}
+            self.assertEqual({k: v for k, v in ids.items() if k != "lit-d"}, base_ids)
+            self.assertEqual(ids["lit-d"], max(base_ids.values()) + 1)
+            # apart from the numbering, the merged table is the table of a full run
+            keep = [0, 1, 2] + list(range(5, 27))
+            a = [[r[i] for i in keep] for r in vc.rows(added.work / "attest.tsv")]
+            b = [[r[i] for i in keep] for r in vc.rows(full.work / "attest.tsv")]
+            self.assertEqual(a, b)
+            ra, rf = self.table(added.out / "research.tsv.gz"), self.table(full.out / "research.tsv.gz")
+            C = vp.COL
+            for col in ("validity_band", "validity_basis", "spelling", "tier", "w_all", "w_cleared", "distribution"):
+                self.assertEqual({w: r[C[col]] for w, r in ra.items()}, {w: r[C[col]] for w, r in rf.items()}, col)
+            stats = vp_delta.run_stage(added)
+            self.assertEqual(stats["added_source"], "lit-d")
+            self.assertEqual(stats["words"]["new_words"], 1)
+            self.assertEqual(stats["words"]["attested_by_the_added_source"], 3)
+            self.assertEqual(stats["words"]["words_of_the_base_run_missing_in_this_run"], 0)
+            delta = self.table(added.out / "delta-vs-t1.tsv.gz")
+            self.assertEqual(delta["अक्षर"][2], "new")
+            self.assertEqual(ra["अक्षर"][C["distribution"]], vp.D_RESTRICTED, "one restricted source alone clears nothing")
+            vp_report.run_stage(added, compare="t1")
+            report = (root / "vocab" / "reports" / "consolidation-t1b.md").read_text(encoding="utf-8")
+            self.assertIn("Difference to run `t1`", report)
+            self.assertIn("| t1 |", report)
+            self.assertNotIn("अक्षर", report, "the report of an added source holds counts, not its words")
+            # a source of the base run cannot be added to it a second time
+            again = vc.Run(root, "t1c")
+            again.ensure()
+            vc.write_json(again.work / "base.json", {"base": "t1", "add_source": "news-a"})
+            with self.assertRaises(ValueError):
+                vr.run_stage(again)
 
     def table(self, path: Path) -> Dict[str, List[str]]:
         return {r[0]: r for r in vc.rows(path, skip_header=True)}
@@ -532,6 +748,13 @@ class SmallRun(unittest.TestCase):
             self.assertEqual(research["घर"][C["label_judge"]], "ai-agreement")
             self.assertEqual(research["घरमा"][C["kind"]] if research["घरमा"][C["kind"]] != "-" else vp.K_FORM, vp.K_FORM)
             self.assertEqual(research["काठमाडौँ"][C["category"]], "proper-noun")
+            # a word only scanned text shows: kept as unverified, never called invalid, not in production
+            self.assertEqual(research["कखगघ"][C["spelling"]], vp.S_OCR)
+            self.assertEqual(research["कखगघ"][C["validity_basis"]], "rule:ocr-text-only")
+            self.assertEqual(research["कखगघ"][C["validity_band"]], vp.BAND_UNVERIFIED)
+            self.assertIn("कखगघ", self.table(run.out / "unverified.tsv.gz"))
+            self.assertEqual(research["घर"][C["n_ocr_sources"]], "1")
+            self.assertNotEqual(research["घर"][C["n_groups_without_ocr"]], "0")
             self.assertEqual(research["टिकटक"][C["distribution"]], vp.D_ELIGIBLE)
             self.assertEqual(research["है"][C["distribution"]], vp.D_UNRESOLVED)
             self.assertEqual(research["है"][C["sole_source"]], "news-a")
@@ -542,8 +765,15 @@ class SmallRun(unittest.TestCase):
                 self.assertIn("घरहरु\tघरहरू\tmisspelling", aliases)
             self.assertFalse([a for a in aliases if a.startswith("राष्टिय\t")])
             production = self.table(run.out / "production-cleared.tsv.gz")
-            for bad in ("घरहरु", "गर्दैछ", "राष्टिय", "abc"):
+            for bad in ("घरहरु", "गर्दैछ", "राष्टिय", "abc", "कखगघ", "राष्ट्रिथ"):
                 self.assertNotIn(bad, production)
+            header = next(vc.rows(run.out / "production-cleared.tsv.gz"))
+            for col in ("everyday", "detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared"):
+                self.assertIn(col, header)
+            det = production["घर"][header.index("detail_counts_all")].split(",")
+            self.assertEqual(len(det), len(vc.DETAIL_REGISTERS))
+            self.assertEqual(int(det[vc.DETAIL_REGISTERS.index("news")]), 900)
+            self.assertEqual(int(det[vc.DETAIL_REGISTERS.index("conversational")]), 90)
             for name in ("validated.tsv.gz", "high-confidence.tsv.gz", "common-everyday.tsv.gz", "rare-literary.tsv.gz",
                          "proper-nouns.tsv.gz", "unverified.tsv.gz", "generated-forms.tsv.gz", "ambiguous-queue.tsv",
                          "MANIFEST.json", "registry.tsv", "origin-groups.json"):
@@ -555,6 +785,17 @@ class SmallRun(unittest.TestCase):
             self.assertIn("quarantined-list", manifest["inputs"]["sources"])
             self.assertEqual(manifest["inputs"]["sources"]["quarantined-list"]["status"], "skipped:class-quarantined")
             self.assertNotIn("time", json.dumps(manifest).lower().replace("run-time", "").replace("run_time", ""))
+            self.assertEqual(manifest["files"]["production-cleared.tsv.gz"]["columns"],
+                             list(vp_outputs.PRODUCTION_COLUMNS))
+            self.assertEqual(manifest["files"]["research.tsv.gz"]["columns"], list(vp.COLUMNS))
+            self.assertNotIn("columns", manifest["files"]["aliases.tsv"])
+            self.assertNotIn("NOT_DOCUMENTED", json.dumps(manifest["columns"]))
+            self.assertIn("index", manifest["columns"]["in_one_file_only"]["registry.tsv"])
+            registers = manifest["registers"]
+            self.assertEqual(registers["detail_registers"], list(vc.DETAIL_REGISTERS))
+            self.assertEqual(sorted(registers["sources_by_register"]), sorted(vc.DETAIL_REGISTERS))
+            for name in registers["columns"]:
+                self.assertIn("in the order of registers.detail_registers", manifest["columns"]["general"][name])
             report = (Path(d1) / "vocab" / "reports" / "consolidation-t1.md").read_text(encoding="utf-8")
             self.assertIn("NOT_MEASURED", report)
             self.assertNotIn("\u2014", report)

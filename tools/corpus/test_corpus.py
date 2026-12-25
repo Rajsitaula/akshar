@@ -634,11 +634,32 @@ class TestRepositoryCorpusIntegrity(unittest.TestCase):
         catalog = json.loads((REPO_ROOT / "corpus" / "manifests" / "catalog.json").read_text(encoding="utf-8"))
         by_id = {d["dataset_id"]: d for d in catalog["datasets"]}
 
-        # Imported third-party datasets honestly marked imported with provisional frequencies
-        self.assertEqual(by_id["mpp-ne-np-v1"]["verification_tier"], "imported")
-        self.assertEqual(by_id["mpp-ne-np-v1"]["license"], "LGPL-2.1-only")
-        self.assertEqual(by_id["mpp-ne-np-v1"]["record_count"], 50000)
-        self.assertTrue(by_id["mpp-ne-np-v1"]["provisional_frequencies"])
+        # The shipped Nepali lexicon is a compiled file, so it is marked generated, never imported or
+        # human-verified. Its numbers are not written here: they must equal the record of the lexicon
+        # (lexicon_manifest in PROVENANCE.json), which tools/provenance/sync.py copies into the catalog.
+        prov = json.loads(
+            (REPO_ROOT / "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json").read_text(encoding="utf-8")
+        )
+        record = prov["lexicon_manifest"]
+        lexicon = by_id["akshar-ne-lexicon-v1"]
+        self.assertEqual(lexicon["verification_tier"], "generated")
+        self.assertEqual(lexicon["verification_status"], "provisional-generated")
+        self.assertEqual(lexicon["record_count"], record["entries"]["total"])
+        self.assertEqual(lexicon["sha256"], prov["outputs"]["akshar_ne_v1.tsv"]["sha256"])
+        self.assertEqual(lexicon["license_spdx"], record["licence"]["spdx_expression_of_the_parts"])
+        self.assertIn(lexicon["license"], lexicon["license_spdx"].split(" AND "))
+        self.assertEqual(lexicon["provisional_frequencies"], prov["provisional_frequencies"])
+        # No share-alike pack may be in the file without a recorded owner decision.
+        self.assertEqual(record["licence"]["share_alike_packs_in_the_file"], [])
+
+        # The manifest that described the file as a plain MPP import is retired with a recorded reason,
+        # and a retired id is never listed as a current dataset.
+        retired = {d["dataset_id"]: d for d in catalog.get("retired_datasets", [])}
+        self.assertIn("mpp-ne-np-v1", retired)
+        self.assertEqual(retired["mpp-ne-np-v1"]["replaced_by"], "akshar-ne-lexicon-v1")
+        self.assertTrue(retired["mpp-ne-np-v1"]["reason"])
+        self.assertFalse(set(retired) & set(by_id))
+        self.assertFalse((REPO_ROOT / "corpus/manifests/mpp-ne-np-v1.manifest.json").exists())
 
         self.assertEqual(by_id["scowl-en-us-v1"]["verification_tier"], "imported")
         self.assertEqual(by_id["scowl-en-us-v1"]["record_count"], 58000)

@@ -13,6 +13,9 @@
 > 3. Stale `app/src/main/config/{libraries,licenses}/icu4c.json` entries were **removed**; in-app acknowledgements now cover FlorisBoard, AOSP, Google/Pictogrammers Material Icons, CLDR v48 emoji + Nepali annotations, MPP `LGPL-2.1`, Leipzig `CC-BY-4.0`, SCOWL `en_US`, Rust `Cargo.lock` crates, and transparent unknown-data-license provenance for the owner-authorized headword-only vocabulary, plus bundled Apache-2.0 `NOTICE` (`app/src/main/assets/license/notice.txt`) surfaced in `ProjectLicenseScreen`.
 > 4. Deterministic **CycloneDX 1.5 JSON SBOMs** (`tools/sbom/generate_sbom.py`, verified by `tools/sbom/validate_compliance.py` and `docs/ASSET_PROVENANCE.json`) are generated separately for Strict Offline APK, Full APK, Rust Cargo, and Website npm in both `android.yml` CI and `release.yml`. See [docs/DATA_SOURCES.md](./DATA_SOURCES.md), [docs/CORPUS_GOVERNANCE.md](./CORPUS_GOVERNANCE.md), and [sdk/LICENSING.md](../sdk/LICENSING.md).
 
+> [!NOTE]
+> **Later change (source tree after `v0.8.0-alpha.1`):** point 3 above and the Issue #35 line of the checklist in section 8 record the state when Issue #35 was closed. Since then the headword lists that have no stated licence were quarantined: they are not in the source tree, no build step reads them, and the app no longer carries an acknowledgement for them. Released APKs that contained them were not changed. The Nepali lexicon of the source tree, its sources, the licence and attribution of each part and the licence questions that are open for the owner are written from the record of the dictionary build to [docs/LEXICON_PROVENANCE.md](./LEXICON_PROVENANCE.md); `python3 tools/provenance/sync.py --check` fails when a statement about the lexicon is out of step with that record.
+
 ## Epistemic Status Legend
 
 Every statement in this document separates **verified codebase/primary-source facts** from **planned actions and compliance targets**:

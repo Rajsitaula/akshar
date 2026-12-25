@@ -6,8 +6,8 @@ Akshar Corpus provides clean schemas, cryptographic provenance manifests, strict
 
 > [!IMPORTANT]
 > **Truth & Provenance Disclosure:**
-> - Akshar's compiled `akshar_ne_v1.akd` (`193,423` Nepali words + `8,324` MWE/bigram heads) merges the verified 50,000-word `ne_NP` base (LibreOffice / Madan Puraskar Pustakalaya, `LGPL-2.1-only`) with normalized, deduplicated word-only entries (`113,403` single headwords + `14` compounds + `9,966` MWEs integrated on `2026-12-19`, plus `61,010` inflected single word forms appearing in definition text integrated on `2026-12-22`; word forms only, zero definitions/editorial content) derived from `bikashpadhikari/nepali-brihat-sabdakosh-json` (underlying: Nepal Academy's *Nepali Brihat Sabdakosh*, extracted from a third-party Android app; repository MIT covers code only, dictionary data license is unknown, no redistribution permission obtained, tracked as an owner-approved compliance exception separately from verified licensing facts, and excluded from official F-Droid pure-FOSS builds).
-> - Independent empirical Nepali word frequencies (`20,493` attested entries) and adjacent bigrams (`12,000` pairs) are calibrated from **University of Leipzig Corpora Collection (`nep_news_2020_100K`, `CC-BY-4.0`)** (aggregate statistics only, zero raw sentences). The 58,000-word `en_US` lexicon uses SCOWL Size 60 (`SCOWL-Permissive`).
+> - The Nepali lexicon in this source tree (`akshar_ne_v1.akd`) holds <!--lex:entries-->165,474<!--/lex--> entries: <!--lex:from-hunspell-->49,931<!--/lex--> from the Madan Puraskar Pustakalaya (MPP) Hunspell dictionary (its roots and the forms its affix rules make, `LGPL-2.1-only`), <!--lex:from-own-lists-->303<!--/lex--> from the project's own lists (`Apache-2.0`) and <!--lex:from-admitted-->115,240<!--/lex--> words admitted by the project's pipeline on the evidence of open sources; weights and word pairs are computed from aggregate counts of open corpora (zero raw sentences). The Academy-derived word lists (a third-party dump of the *Nepali Brihat Sabdakosh*; no licence was found for the data) are quarantined: no build of this source tree reads them. The released <!--lex:released-tag-->v0.8.0-alpha.1<!--/lex--> APKs still carry the older lexicon of <!--lex:released-entries-->193,423<!--/lex--> entries that contained them. Sources, licences and attribution: [`docs/LEXICON_PROVENANCE.md`](../docs/LEXICON_PROVENANCE.md).
+> - The corpora whose aggregate counts give the weights and word pairs are listed with their licences in [`docs/LEXICON_PROVENANCE.md`](../docs/LEXICON_PROVENANCE.md). The 58,000-word `en_US` lexicon uses SCOWL Size 60 (`SCOWL-Permissive`).
 > - Every count listed below distinguishes **verified current inventory** from **future collection targets**.
 
 ---
@@ -19,7 +19,7 @@ Akshar Corpus enforces strict license boundaries so downstream keyboards, NLP li
 | License Tier | Applies To | License | Redistribution Rule |
 | :--- | :--- | :--- | :--- |
 | **Original Community Contributions** | Vocabularies, Romanized pairs, natural/code-mixed sentences, spelling corrections, normalization tests authored for Akshar Corpus | **`CC0-1.0`** (Public Domain Dedication) | Unrestricted reuse across Akshar data packs and the wider Nepali NLP ecosystem. |
-| **Imported Permissive Third-Party** | SCOWL `en_US`, IndicCorp aggregate statistics (`MIT`), Leipzig Corpora (`CC-BY-4.0`), Unicode CLDR (`Unicode-3.0`) | Upstream license preserved (`MIT`, `CC-BY-4.0`, `Unicode-3.0`) | Attribution and upstream license metadata retained in manifests and `THIRD_PARTY_NOTICES.md`. |
+| **Imported Permissive Third-Party** | SCOWL `en_US`, Leipzig Corpora (`CC-BY-4.0`), Unicode CLDR (`Unicode-3.0`) | Upstream license preserved (`MIT`, `CC-BY-4.0`, `Unicode-3.0`) | Attribution and upstream license metadata retained in manifests and `THIRD_PARTY_NOTICES.md`. |
 | **Imported Weak-Copyleft / ShareAlike** | MPP / LibreOffice `ne_NP` Hunspell (`LGPL-2.1-only`), Wikipedia / Wiktionary dumps (`CC-BY-SA-4.0`) | Upstream license preserved (`LGPL-2.1-only`, `CC-BY-SA-4.0`) | Shipped strictly as **separable linguistic data packs** with full license text and source recipe; NEVER pasted into `Apache-2.0` code. |
 | **Prohibited / Rejected** | Non-commercial (`CC-BY-NC`), proprietary freeware (`Preeti.ttf`), raw scraped Nepali web pages, undocumented datasets | Rejected by `akshar_corpus.py validate` | **Never ingested, never hosted, never redistributed.** Public Nepali web pages are NOT assumed to be freely redistributable. |
 
@@ -44,7 +44,7 @@ Every dataset and every record carries an explicit `verification_tier` enforced 
 
 | Dataset Category | Long-Term Collection Target | Current `human-verified` | Current `imported` | Current `generated` (Provisional) | Tracking Manifest(s) |
 | :--- | ---: | ---: | ---: | ---: | :--- |
-| **Unique Nepali Words** | `100,000` | `0` | `50,000` *(provisional freq.)* | `1,575` *(starter fallback)* | `mpp-ne-np-v1`, `akshar-starter-lexicon-v1` |
+| **Unique Nepali Words** | `100,000` | `0` | <!--lex:from-hunspell-->49,931<!--/lex--> *(MPP Hunspell vocabulary in the shipped lexicon)* | <!--lex:generated-entries-->115,543<!--/lex--> *(admitted words and own lists in the shipped lexicon)* | `akshar-ne-lexicon-v1`, `akshar-starter-lexicon-v1` |
 | **Romanized ↔ Devanagari Pairs** | `200,000` | `0` | `0` | `0` | `community-romanized-v0` *(empty CC0 seed)* |
 | **Nepali & Code-Mixed Sentence Pairs** | `50,000` | `0` | `0` | `0` | `community-sentences-v0` *(empty CC0 seed)* |
 | **Contextual N-gram Sequences** | `1,000,000` | `0` | `0` | `110` *(starter bigrams)* | `akshar-starter-lexicon-v1` *(bigrams)* |
@@ -71,7 +71,7 @@ corpus/
 │   └── dictionary_package.schema.json    # Exported offline dictionary package & bundle manifest
 ├── manifests/
 │   ├── catalog.json                      # Master honest catalog of all current corpus datasets
-│   ├── mpp-ne-np-v1.manifest.json        # Imported MPP ne_NP (LGPL-2.1-only, 50,000 words)
+│   ├── akshar-ne-lexicon-v1.manifest.json # The shipped Nepali lexicon (written by tools/provenance/sync.py)
 │   ├── scowl-en-us-v1.manifest.json      # Imported SCOWL en_US (SCOWL-Permissive / MIT, 58,000 words)
 │   ├── akshar-starter-lexicon-v1.manifest.json  # Provisional generated starter lexicon (1,575 words)
 │   ├── unicode-normalization-seed-v1.manifest.json # Human-verified CC0 seed_v1 (20 vectors)

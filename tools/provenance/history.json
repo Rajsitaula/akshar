@@ -1,0 +1,29 @@
+{
+  "schema": "akshar-lexicon-history-v1",
+  "note": "Entry counts of the Nepali lexicon. 'current' is written by tools/provenance/sync.py from PROVENANCE.json; when a rebuild changes the count, the old one moves to 'superseded_entry_counts'. The check fails when a tracked file outside the historical records of known_mentions.json still states a superseded count.",
+  "current": {
+    "entries": 165474,
+    "built": "2026-12-25",
+    "configuration": "base",
+    "tsv_sha256": "f46230baa9795d239fff14ebd70394b0f16f1ed244222ca2798bfbde5f03a568"
+  },
+  "superseded_entry_counts": [
+    {
+      "entries": 50000,
+      "what": "lexicon text file of v0.2.0-alpha.1 to v0.8.0-alpha.1: MPP Hunspell roots, affix forms and 68 living essentials"
+    },
+    {
+      "entries": 136940,
+      "what": "binary lexicon after the headword lists were merged on 2026-12-19 (lists quarantined on 2026-12-24)"
+    },
+    {
+      "entries": 193423,
+      "what": "binary lexicon of v0.8.0-alpha.1 (commit de72ea7c), with the word lists quarantined on 2026-12-24"
+    }
+  ],
+  "last_release_with_quarantined_lists": {
+    "first_tag": "v0.5.0-alpha.1",
+    "tag": "v0.8.0-alpha.1",
+    "entries": 193423
+  }
+}

@@ -26,16 +26,36 @@ from typing import Dict, Iterator, List, Optional, Tuple
 import vp_common as vc
 import vp_normalize as vn
 
-KTOOLS = Path(os.environ.get("AKSHAR_KTOOLS", "/home/blackkspydo/data/.ktools"))
-DEFAULT_JAR = KTOOLS / "agents" / "vocab-pipeline" / "out" / "core.jar"
-DEFAULT_JAVA = KTOOLS / "jdk-17.0.21.1+2" / "bin" / "java"
-STDLIB = KTOOLS / "kotlinc" / "lib" / "kotlin-stdlib.jar"
+KTOOLS_VARIABLE = "AKSHAR_KTOOLS"
 OPEN_LIST = vc.repo_root() / "app" / "src" / "main" / "assets" / "ime" / "dict" / "ne_NP" / "akshar_ne_v1.tsv"
 CLI = "org.akshar.linguistics.benchmark.MorphologyAnalyseCli"
 CHUNK = 1500000
 
 STATUSES = ("root-known", "form-of-known-root", "form-of-unknown-root", "unanalysed")
 COLUMNS = ("word", "stem", "rule", "status", "listed", "stem_groups", "stem_count", "generated_rule", "n_forms")
+
+
+def ktools() -> Path:
+    """The folder of the Kotlin tools (a JDK, the Kotlin standard library, the built engine jar).
+
+    It is outside the repository and differs per machine, so only the environment names it.
+    """
+    root = os.environ.get(KTOOLS_VARIABLE)
+    if not root:
+        raise SystemExit(f"set {KTOOLS_VARIABLE} to the folder of the Kotlin tools (see README.md of this folder)")
+    return Path(root)
+
+
+def default_jar() -> Path:
+    return ktools() / "agents" / "vocab-pipeline" / "out" / "core.jar"
+
+
+def default_java() -> Path:
+    return ktools() / "jdk-17.0.21.1+2" / "bin" / "java"
+
+
+def stdlib() -> Path:
+    return ktools() / "kotlinc" / "lib" / "kotlin-stdlib.jar"
 
 
 def open_list_words(path: Path = OPEN_LIST) -> set:
@@ -66,7 +86,7 @@ def analyse_file(words_path: Path, out_path: Path, jar: Path, java: Path, roots:
     for needed in (java, jar):
         if not Path(needed).is_file():  # checked before queueing for the slot, which may be held for minutes
             raise FileNotFoundError(f"MorphologyAnalyseCli cannot run: {needed} is missing")
-    cmd = [str(java), "-Xmx" + heap, "-cp", f"{jar}:{STDLIB}", CLI, "--roots", str(roots)]
+    cmd = [str(java), "-Xmx" + heap, "-cp", f"{jar}:{stdlib()}", CLI, "--roots", str(roots)]
     if shutil.which("akshar-heavy"):
         cmd = ["akshar-heavy"] + cmd
     part = out_path.with_name(out_path.name + ".part")
@@ -164,8 +184,8 @@ def roots_file(run: vc.Run, explicit: Optional[str] = None) -> Path:
 
 def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None,
               roots: Optional[str] = None) -> Dict[str, object]:
-    jar_path = Path(jar) if jar else DEFAULT_JAR
-    java_path = Path(java) if java else DEFAULT_JAVA
+    jar_path = Path(jar) if jar else default_jar()
+    java_path = Path(java) if java else default_java()
     roots = roots_file(run, roots)
     attest = run.work / "attest.tsv"
     words = (r[0] for r in vc.rows(attest))

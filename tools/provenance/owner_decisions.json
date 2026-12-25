@@ -1,0 +1,6 @@
+{
+  "schema": "akshar-lexicon-owner-decisions-v1",
+  "note": "Licence decisions only the project owner can take. tools/provenance/sync.py prints a recorded decision in every notice and stops listing the question as open. Nothing is recorded here without the owner's written decision. An entry: {\"date\": \"YYYY-MM-DD\", \"decided_by\": \"...\", \"statement\": \"the sentence to print\"}; for share_alike_in_one_file also \"packs\": the share-alike packs merged into the shipped file.",
+  "combined_file_licence": null,
+  "share_alike_in_one_file": []
+}
