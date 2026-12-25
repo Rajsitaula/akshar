@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Vocabulary validation and consolidation pipeline: one command per stage.
 
-    . /home/blackkspydo/data/raj-projects/akshar-data/env.sh
+    export AKSHAR_LING_DATA=<data root>  AKSHAR_KTOOLS=<folder of the Kotlin tools>
     python3 -B tools/vocab-pipeline/vocab_pipeline.py <stage> --run-id <id>
 
 Stages, in order: registry, normalize, attest, morph, variants, neighbours, rules, ocr, context,

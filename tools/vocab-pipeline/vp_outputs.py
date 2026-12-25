@@ -281,7 +281,7 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     for _, _, r in queue.heap:
         queue_reasons[r[1]] = queue_reasons.get(r[1], 0) + 1
 
-    storage = _production(run, sources, Path(jar) if jar else vm.DEFAULT_JAR, Path(java) if java else vm.DEFAULT_JAVA)
+    storage = _production(run, sources, Path(jar) if jar else vm.default_jar(), Path(java) if java else vm.default_java())
 
     stats: Dict[str, object] = {
         "rows": {k: counts.get(k, 0) for k in (

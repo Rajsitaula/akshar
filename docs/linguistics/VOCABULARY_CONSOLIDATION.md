@@ -251,7 +251,15 @@ accuracy of the three choices are not measured by this pipeline.
   cleared sources. Only running text has a register. Talk pages and tutorial subtitles are
   written discussion and scripted instruction, not speech, and have registers of their own. The
   column `everyday` is beside them. These columns are evidence for the ranking work; the weights
-  and tiers of this pipeline are computed as before and do not read them.
+  and tiers of this pipeline are computed as before and do not read them. A source belongs to
+  one register, so the registers do not overlap. "Cleared" means the sources of class
+  `production` or `pack`. A document count is summed over the sources of a register, and sources
+  of one origin can repeat a document, so it is an upper bound of distinct documents.
+- **The manifest says how to read the files**: `MANIFEST.json` of a run gives the header of
+  every delivered file (`files.<name>.columns`), a note for every column (`columns`), and under
+  `registers` the order of the registers, the sources that feed each, their token and word
+  totals, and what the column `everyday` is computed from. A consumer reads a file by its
+  header, never by the position of a column.
 - **Two production lists in one file**: rows with `distribution` `eligible` are the cleared
   list; rows with `eligible:unresolved-only` are attested only by sources whose bulk terms are
   unresolved and belong to the larger list alone.

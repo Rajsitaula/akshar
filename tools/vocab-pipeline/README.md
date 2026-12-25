@@ -12,12 +12,18 @@ Python standard library only, plus the morphology engine's command line tool
 ## Running
 
 ```
-. /home/blackkspydo/data/raj-projects/akshar-data/env.sh
+export AKSHAR_LING_DATA=<data root>              # or pass --data-root
+export AKSHAR_KTOOLS=<folder of the Kotlin tools>  # needed by the stages morph and outputs
 python3 -B tools/vocab-pipeline/vocab_pipeline.py <stage> --run-id <id>
 python3 -B tools/vocab-pipeline/vocab_pipeline.py all --run-id <id> [--from <stage>] [--to <stage>]
 ```
 
-`AKSHAR_LING_DATA` (or `--data-root`) is the data root. A run writes
+Both folders are outside the repository and differ per machine, so no path of either is written in
+a tracked file. `AKSHAR_LING_DATA` is the data root. `AKSHAR_KTOOLS` holds a JDK
+(`jdk-17.0.21.1+2/bin/java`), the Kotlin standard library (`kotlinc/lib/kotlin-stdlib.jar`) and the
+engine jar built from `core/nepali-linguistics` (`agents/vocab-pipeline/out/core.jar`); `--jar` and
+`--java` replace the last and the first, the standard library is always taken from that folder.
+A run writes
 
 - `vocab/consolidated/<id>/`: the delivered files and `MANIFEST.json`;
 - `work/vocab-pipeline/runs/<id>/`: the intermediate tables, `stats/<stage>.json` and

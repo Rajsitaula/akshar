@@ -63,6 +63,33 @@ class Guard(unittest.TestCase):
         for good in ("/d/corpus/wiki/dev.txt", "/d/corpus/wiki/train.txt", "/d/vocab/sources/a/types.tsv.gz"):
             self.assertEqual(str(vc.guard(good)), good)
 
+    def test_no_tracked_file_of_the_pipeline_names_a_folder_of_one_machine(self) -> None:
+        here = Path(__file__).resolve().parent
+        for path in sorted(here.iterdir()):
+            if path.suffix in (".py", ".md", ".json"):
+                text = path.read_text(encoding="utf-8")
+                for part in ("/" + "home" + "/", "/" + "Users" + "/", "/" + "mnt" + "/"):
+                    self.assertNotIn(part, text, path.name)
+
+    def test_the_kotlin_tools_are_named_by_the_environment_only(self) -> None:
+        old = os.environ.pop(vp_morph.KTOOLS_VARIABLE, None)
+        try:
+            with self.assertRaises(SystemExit):
+                vp_morph.default_jar()
+            os.environ[vp_morph.KTOOLS_VARIABLE] = "/tools"
+            self.assertEqual(str(vp_morph.stdlib()), "/tools/kotlinc/lib/kotlin-stdlib.jar")
+        finally:
+            os.environ.pop(vp_morph.KTOOLS_VARIABLE, None)
+            if old is not None:
+                os.environ[vp_morph.KTOOLS_VARIABLE] = old
+
+    def test_every_delivered_column_has_a_note(self) -> None:
+        columns = (set(vp.COLUMNS) | set(vp_outputs.PRODUCTION_COLUMNS) | set(vp_outputs.BAND_COLUMNS)
+                   | set(vp_outputs.PROPER_COLUMNS) | set(vp_outputs.UNVERIFIED_COLUMNS))
+        self.assertEqual(sorted(c for c in columns if c not in vp_manifest.COLUMN_NOTES), [])
+        self.assertEqual(sorted(c for c in vp_outputs.QUEUE_COLUMNS if c not in vp_manifest.COLUMN_NOTES
+                                and c not in vp_manifest.FILE_NOTES["ambiguous-queue.tsv"]), [])
+
     def test_wilson_interval(self) -> None:
         lo, hi = vc.wilson(90, 100)
         self.assertAlmostEqual(lo, 0.8256, places=3)
@@ -758,6 +785,17 @@ class SmallRun(unittest.TestCase):
             self.assertIn("quarantined-list", manifest["inputs"]["sources"])
             self.assertEqual(manifest["inputs"]["sources"]["quarantined-list"]["status"], "skipped:class-quarantined")
             self.assertNotIn("time", json.dumps(manifest).lower().replace("run-time", "").replace("run_time", ""))
+            self.assertEqual(manifest["files"]["production-cleared.tsv.gz"]["columns"],
+                             list(vp_outputs.PRODUCTION_COLUMNS))
+            self.assertEqual(manifest["files"]["research.tsv.gz"]["columns"], list(vp.COLUMNS))
+            self.assertNotIn("columns", manifest["files"]["aliases.tsv"])
+            self.assertNotIn("NOT_DOCUMENTED", json.dumps(manifest["columns"]))
+            self.assertIn("index", manifest["columns"]["in_one_file_only"]["registry.tsv"])
+            registers = manifest["registers"]
+            self.assertEqual(registers["detail_registers"], list(vc.DETAIL_REGISTERS))
+            self.assertEqual(sorted(registers["sources_by_register"]), sorted(vc.DETAIL_REGISTERS))
+            for name in registers["columns"]:
+                self.assertIn("in the order of registers.detail_registers", manifest["columns"]["general"][name])
             report = (Path(d1) / "vocab" / "reports" / "consolidation-t1.md").read_text(encoding="utf-8")
             self.assertIn("NOT_MEASURED", report)
             self.assertNotIn("\u2014", report)

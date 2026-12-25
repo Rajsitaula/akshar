@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Sequence, Tuple
 
 import vp_common as vc
 import vp_registry as vr
@@ -20,6 +20,177 @@ import vp_registry as vr
 STAGE_ORDER = ("registry", "normalize", "attest", "morph", "variants", "neighbours", "rules", "ocr", "context",
                "categories", "frequency", "fit", "properties", "outputs", "evaluate", "sample", "negatives", "overlap",
                "coverage")
+
+
+# What each column of the delivered files holds. A consumer reads a file by its header, never by
+# position; the manifest prints the header of every file and these notes beside it.
+_REGISTER_LIST = ("comma-separated integers, one per register in the order of registers.detail_registers of this "
+                  "manifest; only running-text sources have a register")
+COLUMN_NOTES: Dict[str, str] = {
+    "word": "the word after normalization (NFC, joiners kept only where they change the shape)",
+    "validity": "diagnostic score of a fit on labelled words, 0 to 1; no band and no list depends on it",
+    "validity_band": "high, valid, unverified, not-vocabulary or other-language; decided by validity_basis",
+    "validity_basis": "the evidence route (evidence:...) or the rule (rule:...) that decided the band",
+    "spelling": "spelling level: rule-preferred, supported, accepted-both, secondary-variant, unchallenged, "
+                "undecided, contested, weaker-variant, ocr-only, suspect, misspelling, joined",
+    "spelling_evidence": "what the spelling level rests on, in words",
+    "spelling_target": "the spelling a mistake or variant points to when one is known, else -",
+    "freq_confidence": "how well the frequency is known: high (count at least 100 in two or more text groups), medium "
+                       "(count at least 5), low, none",
+    "freq_rse": "relative standard error of the count, the figure behind freq_confidence",
+    "w_all": "weight 1 to 1000 from all running-text sources (experimental until statistics of internal sources "
+             "are cleared)",
+    "w_cleared": "weight 1 to 1000 from cleared sources (class production or pack): the weight for a shipped "
+                 "dictionary",
+    "everyday": "log2 of the word's rate in the formula register conversational over its rate in news and web "
+                "pooled, - without any of the three; see registers.everyday of this manifest for what that "
+                "register is made of",
+    "n_sources": "sources that attest the word",
+    "n_groups": "independent origin groups among them (sources of one origin count once)",
+    "sources": "indices of the attesting sources in registry.tsv, comma-separated",
+    "groups": "indices of the attesting origin groups (group_index of registry.tsv), comma-separated",
+    "count_all": "occurrences summed over all sources that carry counts",
+    "count_cleared": "occurrences summed over cleared sources (class production or pack)",
+    "docs": "documents summed over the sources that count documents; sources of one origin can repeat a "
+            "document, so this is an upper bound of distinct documents",
+    "text_groups": "independent origin groups that show the word in running text",
+    "registers_all": "comma-separated counts over all sources, one per register in the order of "
+                     "registers.formula_registers of this manifest (the parts of the weight formula)",
+    "detail_counts_all": "occurrences per register over all sources; " + _REGISTER_LIST,
+    "detail_counts_cleared": "occurrences per register over cleared sources (class production or pack); "
+                             + _REGISTER_LIST,
+    "detail_docs_all": "documents per register over all sources (summed over sources, see docs); " + _REGISTER_LIST,
+    "detail_docs_cleared": "documents per register over cleared sources (class production or pack); " + _REGISTER_LIST,
+    "n_ocr_sources": "attesting sources whose text a program read from page images",
+    "n_groups_without_ocr": "independent origin groups left when those sources are set aside",
+    "distribution": "eligible (the cleared production list), eligible:unresolved-only (attested only by sources "
+                    "with unresolved bulk terms: the larger list alone) or not-eligible:restricted-only",
+    "sole_source": "id of the only attesting source, - when there are several",
+    "kind": "root, observed-form or unanalysed",
+    "stored": "how the production list keeps the word: root, entry:unanalysed, form:stored-frequent, "
+              "form:stored-not-recognised or form:recognised-at-run-time",
+    "stem": "the stem the engine reads the word from, - without a reading",
+    "rule": "the engine's rule id of that reading (a suffix after @ names a variant or a known mistake)",
+    "morph_status": "root-known, form-of-known-root, form-of-unknown-root or unanalysed",
+    "listed": "1 when the word is in the pinned open list",
+    "stem_groups": "independent origin groups that attest the word when other words are regular forms of it, else 0",
+    "n_forms": "attested regular forms that have this word as their stem",
+    "generated_rule": "rule id under which a generator produced the form, - when none did",
+    "category": "loanword, proper-noun, other-language, number, unit or bound-marker; - when none",
+    "marks": "every mark of that kind the word has (a word has one category and can have several marks)",
+    "name_kinds": "place, person, organisation, other: kinds of name lists that hold the word",
+    "language": "code of another language (hi, dty, mai, sa) when there is positive evidence that the word is used as "
+                "that language only; - otherwise",
+    "ctx_n": "occurrences in the context sample of running text",
+    "ctx_nepali": "of those, occurrences in sentences called Nepali by their function words",
+    "ctx_left": "distinct left neighbours in the context sample",
+    "ctx_right": "distinct right neighbours in the context sample",
+    "ctx_chunks": "corpus chunks of the context sample that show the word",
+    "ctx_function": "occurrences next to a Nepali function word",
+    "rules": "spelling rules the word breaks or that decide its cluster, comma-separated",
+    "variant_status": "what the rules say inside the variant cluster: preferred, accepted-both, accepted-variant, misspelling, "
+                      "undecided; - outside a cluster",
+    "variant_kinds": "the variations that join the cluster (vowel length, nasal, sibilant, ba/va, ...)",
+    "cluster_anchor": "the most widely used spelling of the cluster; a fact about use, not a judgement",
+    "twin": "the far more frequent word one slip away, - when there is none",
+    "tier": "tier name of the dictionary build (COMMON, INFLECTED, PROPER_NOUN, RARE, UNVERIFIED, BOUND_MARKER), "
+            "- when the word is not in the production list",
+    "flags": "the flags byte of the dictionary build for this word",
+    "tier_rule": "the statement that decided the tier",
+    "label": "label of an earlier review round (valid, invalid, misspelling), - when none",
+    "label_judge": "who gave it: rule, ai:<reader>, ai-agreement or human",
+    "why": "rare, literary or both: why the word is in rare-literary.tsv.gz",
+}
+# Columns of the tables that are not word tables, and columns whose name means something else there.
+FILE_NOTES: Dict[str, Dict[str, str]] = {
+    "ambiguous-queue.tsv": {
+        "rank": "position in the review queue, by reach",
+        "reason": "why the case is in the review queue",
+        "question": "what a reviewer is asked to decide",
+        "candidate": "the other spelling the question is about",
+        "evidence": "the evidence of the queued word, in words",
+    },
+    "generated-forms.tsv.gz": {
+        "form": "a form a generator produced",
+        "rule": "rule id under which the generator produced it",
+        "generator": "which generator produced it",
+        "attested": "1 when a source also shows the form",
+    },
+    "rejected-malformed.tsv.gz": {
+        "token": "a raw token that normalization rejected",
+        "normalized": "what normalization made of it",
+        "reasons": "why it was rejected, comma-separated",
+        "sources": "ids of the sources that show it, comma-separated",
+        "count": "its occurrences",
+    },
+    "registry.tsv": {
+        "index": "position among the used sources (the numbers of the column sources), -1 when skipped",
+        "id": "source id (the folder name)",
+        "status": "used, or skipped with the reason",
+        "class": "production, pack or internal; production and pack are the cleared sources",
+        "kind": "what the source is (running text, word list, dictionary, ...)",
+        "register": "register of the source in the weight formula (registers.formula_registers)",
+        "evidence": "text, text-derived-list, lexical, fragments, strings or names: what an entry is evidence of",
+        "language": "ne, or the code of another variety",
+        "names_kind": "kind of name list, empty for other sources",
+        "bulk_distribution": "cleared, unresolved or restricted: the terms for redistributing the source's list",
+        "bulk_reason": "where that statement comes from",
+        "origin_group": "sources of one origin share a group and count as one attestation",
+        "group_index": "index of the origin group (the numbers of the column groups)",
+        "tokens": "word tokens of the source when it carries counts",
+        "types_declared": "distinct words the source declares",
+        "types_sha256": "checksum of the source's word table",
+        "licence": "the licence as the source states it",
+        "register_detail": "register of the source in the evidence columns (registers.detail_registers)",
+        "ocr": "1 when a program read the text from page images",
+    },
+}
+HEADER_STARTS = ("word", "rank", "form", "token", "index")
+
+
+def header_of(first_line: str) -> List[str]:
+    """The header of a delivered table from its first line that is not a comment; empty when it has none."""
+    cells = first_line.rstrip("\n").split("\t")
+    return cells if cells[0] in HEADER_STARTS else []
+
+
+def registers(sources: Sequence[vr.Source], attest: Dict[str, object]) -> Dict[str, object]:
+    """Which registers the evidence columns have, in which order, and which sources feed each."""
+    by_register: Dict[str, Dict[str, List[str]]] = {
+        name: {"sources": [], "cleared_sources": []} for name in vc.DETAIL_REGISTERS}
+    for s in sources:
+        if s.used and s.evidence == "text":
+            by_register[s.detail]["sources"].append(s.id)
+            if s.cleared:
+                by_register[s.detail]["cleared_sources"].append(s.id)
+    formula_conversational = sorted(s.id for s in sources if s.used and s.evidence == "text"
+                                    and s.register == "conversational")
+    return {
+        "detail_registers": list(vc.DETAIL_REGISTERS),
+        "columns": ["detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared"],
+        "files": ["production-cleared.tsv.gz", "research.tsv.gz"],
+        "how_to_read": "each of the four columns is a comma-separated list of integers, one per entry of "
+                       "detail_registers in that order; counts are occurrences, docs are documents summed over the "
+                       "sources of the register; all is every running-text source, cleared only the sources of class "
+                       "production or pack; a word list, a dictionary or a list of names has no register",
+        "registers_are_exclusive": "a source belongs to one register; conversational-written-discussion (talk "
+                                   "pages) and conversational-scripted-instruction (tutorial subtitles) are not "
+                                   "part of conversational; mixed is running text of no single register",
+        "sources_by_register": by_register,
+        "tokens_all": attest.get("detail_register_tokens_all", "NOT_MEASURED"),
+        "tokens_cleared": attest.get("detail_register_tokens_cleared", "NOT_MEASURED"),
+        "words_all": attest.get("detail_register_types_all", "NOT_MEASURED"),
+        "words_cleared": attest.get("detail_register_types_cleared", "NOT_MEASURED"),
+        "formula_registers": list(vc.REGISTERS),
+        "formula_note": "the weights (w_all, w_cleared), the tiers and the column everyday are computed from the "
+                        "formula registers (column register of registry.tsv), not from the detail registers; the "
+                        "detail columns are evidence for the ranking work and decide nothing here",
+        "everyday": {
+            "definition": "log2( rate in the formula register conversational / pooled rate in news and web ), "
+                          "rates smoothed as in the weight formula",
+            "sources_of_the_formula_register_conversational": formula_conversational,
+        },
+    }
 
 
 def _dirty() -> List[str]:
@@ -31,12 +202,31 @@ def _dirty() -> List[str]:
         return ["unknown"]
 
 
-def _gz_rows(path: Path) -> int:
+def _rows_and_header(path: Path) -> Tuple[int, List[str]]:
     n = 0
+    first = ""
+    header: List[str] = []
     with vc.open_read(path) as f:
-        for _ in f:
+        for line in f:
+            if n == 0 or (n == 1 and first.startswith("#")):
+                first, header = line, header_of(line)
             n += 1
-    return n
+    return n, header
+
+
+def column_notes(headers: Dict[str, List[str]]) -> Dict[str, object]:
+    """The notes of every column that a delivered file has: the general ones, then those of single files."""
+    general: Dict[str, str] = {}
+    by_file: Dict[str, Dict[str, str]] = {}
+    for name, header in sorted(headers.items()):
+        own = FILE_NOTES.get(name, {})
+        for column in header:
+            if column in own:
+                by_file.setdefault(name, {})[column] = own[column]
+            else:
+                general[column] = COLUMN_NOTES.get(column, "NOT_DOCUMENTED")
+    return {"read_by": "the header of the file, never the position of a column",
+            "general": dict(sorted(general.items())), "in_one_file_only": by_file}
 
 
 def run_stage(run: vc.Run) -> Dict[str, object]:
@@ -52,17 +242,23 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     inputs["label_files"] = run.read_stats("fit").get("label_files", {})
     inputs["context_corpora"] = run.read_stats("context").get("files", "see stages.context")
     files: Dict[str, object] = {}
+    headers: Dict[str, List[str]] = {}
     for p in sorted(run.out.iterdir()):
         if p.is_file() and p.name != "MANIFEST.json" and not p.name.endswith(".part"):
-            rows = _gz_rows(p) if p.suffix in (".gz", ".tsv") else None
+            rows, header = _rows_and_header(p) if p.suffix in (".gz", ".tsv") else (None, [])
             files[p.name] = {"sha256": vc.sha256_file(p), "bytes": p.stat().st_size,
                              "data_rows": (rows - 1 if rows else rows)}
+            if header:
+                files[p.name]["columns"] = header  # type: ignore[index]
+                headers[p.name] = header
     manifest: Dict[str, object] = {
         "run_id": run.id, "pipeline_version": vc.PIPELINE_VERSION,
         "code": {"commit": vc.git_commit(), "uncommitted_changes": _dirty(), "fingerprint": vc.code_fingerprint()},
         "inputs": inputs,
         "stages": {name: run.read_stats(name) for name in STAGE_ORDER if run.stats_path(name).exists()},
         "files": files,
+        "columns": column_notes(headers),
+        "registers": registers(sources, run.read_stats("attest")),
         "rules": {
             "never_read": list(vc.FORBIDDEN_PARTS) + list(vc.FORBIDDEN_NAMES),
             "labels": "judgements of language models unless the judge column says human; none is stored as verified",
