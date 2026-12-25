@@ -92,16 +92,22 @@ def cut_of(keys: Sequence[int], size: int) -> Tuple[int, int]:
     return cut, size - above
 
 
-def production_rows(research: Path) -> Iterator[List[str]]:
-    """The rows of the research table that are the production list: a tier is assigned and the word is eligible."""
+STRICT_BAND = "validity_band_strict"
+
+
+def production_rows(research: Path, strict: bool = False) -> Iterator[List[str]]:
+    """The rows of the research table that are the production list: a tier is assigned and the word is eligible.
+
+    With ``strict`` only the rows that the strict reading of the validity keeps."""
     header = next(vc.rows(research))
     tier, dist = header.index("tier"), header.index("distribution")
+    band = header.index(STRICT_BAND) if strict else -1
     for row in vc.rows(research, skip_header=True):
-        if row[tier] != "-" and row[dist] in vp.ELIGIBLE:
+        if row[tier] != "-" and row[dist] in vp.ELIGIBLE and (band < 0 or row[band] in vp.VALIDATED_BANDS):
             yield row
 
 
-def size_sweep(research: Path, counts: Dict[str, List[int]], total: int) -> Dict[str, object]:
+def size_sweep(research: Path, counts: Dict[str, List[int]], total: int, strict: bool = False) -> Dict[str, object]:
     """Development-token coverage of the N highest-weighted rows of each list and vocabulary."""
     header = next(vc.rows(research))
     col = {name: i for i, name in enumerate(header)}
@@ -128,7 +134,7 @@ def size_sweep(research: Path, counts: Dict[str, List[int]], total: int) -> Dict
     if with_cleared_evidence:
         names += ["cleared/" + v for v in CLEARED_EVIDENCE]
     keys: Dict[str, array] = {n: array("q") for n in names}
-    for row in production_rows(research):
+    for row in production_rows(research, strict):
         for n, k in keys_of(row).items():
             if k is not None:
                 keys[n].append(k)
@@ -143,7 +149,7 @@ def size_sweep(research: Path, counts: Dict[str, List[int]], total: int) -> Dict
     ties = {n: [0] * len(SIZES) for n in names}
     covered = {n: [0] * (len(SIZES) + 1) for n in names}
     found = {n: [0] * (len(SIZES) + 1) for n in names}
-    for row in production_rows(research):
+    for row in production_rows(research, strict):
         c = counts.get(row[0])
         tokens = sum(c) if c is not None else 0
         for n, k in keys_of(row).items():
@@ -224,12 +230,22 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     listed = vm.open_list_words(vm.roots_file(run))
     covered = {s: [0] * len(files) for s in SETS}
     types = {s: 0 for s in SETS}
+    with_strict = STRICT_BAND in C
+    # the same sets when only the rows that the strict reading of the validity keeps are counted
+    covered_s = {s: [0] * len(files) for s in SETS}
+    types_s = {s: 0 for s in SETS}
+    in_strict = False
 
     def add(name: str, c: List[int]) -> None:
         types[name] += 1
         row = covered[name]
         for i, n in enumerate(c):
             row[i] += n
+        if in_strict:
+            types_s[name] += 1
+            row = covered_s[name]
+            for i, n in enumerate(c):
+                row[i] += n
 
     for w, c in counts.items():
         if w in listed:
@@ -246,16 +262,20 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         c = counts.get(row[0])
         if c is None:
             continue
+        in_strict = False
         add("research", c)
         band, level = row[C["validity_band"]], row[C["spelling"]]
         if band not in vp.VALIDATED_BANDS:
             continue
+        in_strict = with_strict and row[C[STRICT_BAND]] in vp.VALIDATED_BANDS
         add("validated", c)
         if level not in vp.CORRECT_LEVELS:
             continue
         add("validated_correct", c)
         if band == vp.BAND_HIGH and (level in vp.FIRM_LEVELS or level == vp.S_SECONDARY):
+            keep, in_strict = in_strict, in_strict and row[C[STRICT_BAND]] == vp.BAND_HIGH
             add("high_confidence", c)
+            in_strict = keep
         if row[C["distribution"]] in vp.ELIGIBLE:
             add("production_cleared", c)
             for policy, offered in offered_by(row, C).items():
@@ -275,15 +295,18 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
             elif how == "form:stored-frequent":
                 add("production_c_entries_alone", c)
 
-    def table(name: str) -> Dict[str, object]:
-        out: Dict[str, object] = {"types_found_in_dev_text": types[name]}
+    def table(name: str, strict: bool = False) -> Dict[str, object]:
+        cov, typ = (covered_s, types_s) if strict else (covered, types)
+        out: Dict[str, object] = {"types_found_in_dev_text": typ[name]}
         for i, corpus in enumerate(names):
-            out[corpus] = round(covered[name][i] / totals[i], 6) if totals[i] else "NOT_MEASURED"
+            out[corpus] = round(cov[name][i] / totals[i], 6) if totals[i] else "NOT_MEASURED"
         total = sum(totals)
-        out["all_dev_text"] = round(sum(covered[name]) / total, 6) if total else "NOT_MEASURED"
+        out["all_dev_text"] = round(sum(cov[name]) / total, 6) if total else "NOT_MEASURED"
         return out
 
     sweep = size_sweep(run.out / "research.tsv.gz", counts, sum(totals))
+    by_band = [s for s in SETS if s not in ("open_list_50k", "research")
+               and ("tier_cleared" in C or not s.endswith("_by_cleared_evidence"))]
     stats: Dict[str, object] = {
         "dev_files": names,
         "word_tokens": dict(zip(names, totals)), "tokens_left_out_as_not_nepali_words": dict(zip(names, rejected)),
@@ -291,6 +314,13 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         "token_coverage": {s: table(s) for s in SETS
                            if "tier_cleared" in C or not s.endswith("_by_cleared_evidence")},
         "size_sweep": sweep,
+        "strict_reading": {
+            "what": "the same sets and the same size sweep when only the rows whose validity_band_strict is high or "
+                    "valid are counted (high_confidence: high in both readings); the tiers, the weights and the "
+                    "order are those of the first reading",
+            "token_coverage": {s: table(s, True) for s in by_band},
+            "size_sweep": size_sweep(run.out / "research.tsv.gz", counts, sum(totals), True),
+        } if with_strict else "NOT_MEASURED: the table has no strict reading",
         "notes": {
             "storage": "production_cleared is choice (a), all forms stored. Under (b) and (c) the engine recognises "
                        "the forms that are not stored (each was seen to be recognised from a stored root), so with "

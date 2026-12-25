@@ -73,6 +73,11 @@ benchmarks/shrota/run.sh --dataset fleurs:<root>:dev --no-live --cache <cache di
 
 # compare speech detector settings on quiet and noisy versions: only allowed on a dev split
 benchmarks/shrota/run.sh --dataset fleurs:<root>:dev --stride 5 --tune-vad
+
+# a set cut from IndicVoices Nepali (recorded in India, in the training data: never an independent
+# result, DATASETS.md section 4), whole clips, acoustic output cached for the run with a model
+benchmarks/shrota/run.sh --dataset indicvoices:<root>/iv-valid:<split> --no-live --cache <cache dir> \
+  --hyp-out <out>/iv-valid.jsonl --run-info <out>/iv-valid.run.json
 ```
 
 `--tune-vad` prints, for each detector setting, WER, how often the end of speech was found and the
