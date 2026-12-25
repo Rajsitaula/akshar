@@ -298,4 +298,97 @@ class RomanContextRuleTest {
         // After a number the two followers swap among their own places; the other word stays.
         assertEquals(listOf("किताब", classifier, later), next("एक"))
     }
+
+    // A pair table: rows for a word after one previous word.
+
+    private fun pairs(vararg rows: Pair<Pair<String, String>, Double>): RomanContextClassTable =
+        RomanContextClassTable.load(RomanContextClassTable.writePairs(mapOf(*rows)))
+
+    private fun pairRule(table: RomanContextClassTable, weight: Double = 0.2, cap: Double = 2.0) = RomanContextRule(
+        table = null,
+        config = RomanContextConfig(numberFollowerBoost = 0.0, pairWeight = weight, pairCap = cap),
+        pairTable = table,
+    )
+
+    @Test
+    fun aPairTableGivesBackItsRowsAndNothingForAnotherPair() {
+        val table = pairs(("पोखरा" to verbForm) to 1.5, ("<num>" to classifier) to 2.0)
+        assertEquals(RomanContextClassTable.Rows.WORD_AFTER_WORD, table.rows)
+        assertEquals(2, table.size)
+        assertEquals(12 + 2 * 5 + 4, table.sizeBytes)
+        assertEquals(1.5, table.pairPreference("पोखरा", verbForm), 1e-9)
+        assertEquals(2.0, table.pairPreference("<num>", classifier), 1e-9)
+        assertEquals(0.0, table.pairPreference(verbForm, "पोखरा"))
+        assertEquals(0.0, table.pairPreference("पोखरा", classifier))
+        // The two kinds of table do not answer for each other.
+        assertEquals(0.0, table.preference(verbForm, PreviousWordKind.OTHER))
+        assertFalse(verbForm in table)
+        assertEquals(RomanContextClassTable.Rows.WORD_BY_KIND, counting().rows)
+        assertEquals(0.0, counting().pairPreference("पोखरा", verbForm))
+    }
+
+    @Test
+    fun aPairFileWithAnUnknownKindOfRowsIsRefused() {
+        val bytes = RomanContextClassTable.writePairs(mapOf(("पोखरा" to verbForm) to 1.0))
+        assertEquals(1, bytes[7].toInt())
+        assertNull(RomanContextClassTable.loadOrNull(bytes.copyOf().also { it[7] = 2 }))
+    }
+
+    @Test
+    fun thePreviousWordOfAPairIsTheNumberTokenForDigitsAndTheLookupFormOfAWord() {
+        assertEquals("<num>", PreviousWordKinds.contextToken("५"))
+        assertEquals("<num>", PreviousWordKinds.contextToken("1,500"))
+        assertEquals("<num>", PreviousWordKinds.contextToken("<num>"))
+        assertEquals("मा", PreviousWordKinds.contextToken("१०मा"))
+        assertEquals("श्री", PreviousWordKinds.contextToken(" श\u094D\u200Dरी "))
+        for (none in listOf("office", "", "  ", "<foreign>")) assertNull(PreviousWordKinds.contextToken(none), none)
+    }
+
+    @Test
+    fun aPairRowRaisesItsWordAfterItsPreviousWordOnlyAndByWeightTimesCapAtMost() {
+        val rule = pairRule(pairs(("पोखरा" to classifier) to 5.0, ("<num>" to verbForm) to 1.0))
+        val after = scores().also { rule.apply(it, "पोखरा", lexicon) }
+        assertEquals(4.0 + 0.2 * 2.0, after.getValue(classifier), 1e-9)
+        assertEquals(4.2, after.getValue(verbForm), 1e-9)
+        assertEquals(3.0, after.getValue("jana"), 1e-9)
+        val afterNumber = scores().also { rule.apply(it, "७", lexicon) }
+        assertEquals(4.0, afterNumber.getValue(classifier), 1e-9)
+        assertEquals(4.2 + 0.2 * 1.0, afterNumber.getValue(verbForm), 1e-9)
+        for (previous in listOf(null, "घर", "office")) {
+            assertEquals(scores(), scores().also { rule.apply(it, previous, lexicon) }, previous.toString())
+        }
+    }
+
+    @Test
+    fun aPairTableIsNotAskedInTheShippedConfigurationOrInAFieldWithoutSuggestions() {
+        val table = pairs(("पोखरा" to classifier) to 5.0)
+        val shipped = RomanContextRule(null, RomanContextConfig.DEFAULT, table)
+        assertEquals(scores(), scores().also { shipped.apply(it, "पोखरा", lexicon) })
+        val rule = pairRule(table)
+        assertTrue(rule.forField(suggestionsAllowed = true) === rule)
+        val silent = rule.forField(suggestionsAllowed = false)
+        assertNull(silent.table)
+        assertNull(silent.pairTable)
+        assertEquals(scores(), scores().also { silent.apply(it, "पोखरा", lexicon) })
+        // What the shipped rule does without a table stays: a follower after a number.
+        assertEquals(
+            scores().also { RomanContextRule.DEFAULT.apply(it, "७", lexicon) },
+            scores().also { silent.apply(it, "७", lexicon) },
+        )
+    }
+
+    @Test
+    fun theTransliteratorRanksByAPairRowOnlyAfterItsPreviousWord() {
+        val transliterator = RomanizedNepaliTransliterator(lexicon)
+        fun typed(previous: String?, with: RomanContextRule?) =
+            transliterator.transliterate("jana", previous, maxCandidates = 8, contextRule = with).map { it.text }
+        val plain = typed("घर", null)
+        assertTrue(classifier in plain && verbForm in plain, plain.toString())
+        val (ahead, behind) = listOf(classifier, verbForm).sortedBy { plain.indexOf(it) }
+        val rule = pairRule(pairs(("घर" to behind) to 5.0), weight = 1.0, cap = 5.0)
+        val moved = typed("घर", rule)
+        assertTrue(moved.indexOf(behind) < moved.indexOf(ahead), moved.toString())
+        assertEquals(typed("पोखरा", null), typed("पोखरा", rule))
+        assertEquals(typed(null, null), typed(null, rule))
+    }
 }

@@ -17,6 +17,7 @@
 package org.akshar.linguistics
 
 import kotlin.math.exp
+import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import org.akshar.linguistics.morph.NepaliMorphology
 import org.akshar.linguistics.morph.Spelling
 import org.akshar.linguistics.numbers.NepaliNumberEngine
@@ -54,6 +55,16 @@ import org.akshar.linguistics.numbers.NepaliNumberEngine
  *   [LexiconEligibilityConfig.correctionMargin];
  * - a typed word that the alias table lists as a correction goes to its preferred form;
  * - a word the user has taught the keyboard is an ordinary candidate whatever its tier.
+ *
+ * **Two confidences, kept apart.** [spellingConfidence] says how sure the lexicon and the rules
+ * are that the word as typed is a spelling. It reads the properties the lexicon already holds and
+ * decides whether corrections are looked for at all. [Correction.confidence] says how sure the
+ * corrector is of one replacement: the distance, the kind of confusion, the weight of the word, a
+ * close runner-up, the alias table. Given a [NepaliTypingLanguageModel], [suggest] also asks the
+ * words before the cursor about that one replacement
+ * ([NepaliTypingLanguageModel.replacementStands]). The second confidence never overrules the
+ * first: a recognized word is not corrected however likely a neighbour is in the sentence, and
+ * the context can only withhold a replacement, never cause one.
  */
 class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCoreLexicon.default()) {
 
@@ -64,7 +75,27 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         val confidence: Double,
         val frequency: Int,
         val isPersonal: Boolean = false,
+        /** The alias table records the typed word as a misspelling of this word. */
+        val isRecorded: Boolean = false,
     )
+
+    /** How sure the lexicon and the rules are that a word, as typed, is a spelling. */
+    enum class SpellingConfidence {
+        /** Not a word the lexicon or a rule knows: corrections are looked for, and one may replace it. */
+        UNRECOGNISED,
+
+        /**
+         * A word with little behind it (rare, regional, unverified, a form of a weak root): it is
+         * kept, and only a much more common close neighbour is shown next to it.
+         */
+        WEAK,
+
+        /** A word: no correction is looked for. */
+        RECOGNISED,
+    }
+
+    /** What [suggest] needs to know of the word as typed. */
+    private class TypedWord(val valid: Boolean, val weak: Boolean, val weight: Int)
 
     /** Lexicon words bucketed by length (in UTF-16 code units), built on first use. */
     private val wordsByLength: Map<Int, List<NepaliCoreLexicon.Entry>> by lazy {
@@ -290,7 +321,9 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         val bestScore = score(ranked[0])
         val secondScore = ranked.getOrNull(1)?.let { score(it) }
         return ranked.take(maxCandidates).mapIndexed { i, h ->
-            if (h.alias) return@mapIndexed Correction(h.word, h.cost, ALIAS_CONFIDENCE, h.freq, h.personal)
+            if (h.alias) {
+                return@mapIndexed Correction(h.word, h.cost, ALIAS_CONFIDENCE, h.freq, h.personal, isRecorded = true)
+            }
             var conf = exp(-0.3 * h.cost) * (0.85 + 0.15 * frequencyNorm(h.freq))
             if (h.personal) conf = minOf(1.0, conf + 0.05)
             // Ambiguity: a close runner-up lowers the confidence of the leader (and vice versa).
@@ -301,36 +334,21 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
     }
 
     /**
-     * Suggestions for the Devanagari word being typed: the shortcut expansion (if any), the typed
-     * word, spelling corrections and prefix completions. With the default arguments nothing is ever
-     * auto-committed; see the class documentation for the opt-in gates.
+     * How sure the lexicon and the rules are that [typed], a Devanagari word, is a spelling. This
+     * is the judgement [suggest] makes before it looks for any correction; it knows nothing of the
+     * sentence and of what the word could be corrected to.
      */
-    fun suggest(
-        typed: String,
-        previousWord: String? = null,
-        maxCandidates: Int = 5,
-        conservativeAutocorrectOptIn: Boolean = false,
-        autoCommitThreshold: Double = DEFAULT_AUTO_COMMIT_THRESHOLD,
-        allowPossiblyOffensive: Boolean = false,
-        overlay: UserLexiconOverlay? = null,
-        isLikelyProperNoun: Boolean = false,
-        previousPreviousWord: String? = null,
-    ): List<TransliterationCandidate> {
-        if (maxCandidates <= 0) return emptyList()
+    fun spellingConfidence(typed: String, overlay: UserLexiconOverlay? = null): SpellingConfidence {
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
-        val word = DevanagariUnicodeComposer.normalizeDevanagari(typed.trim())
-        if (word.isEmpty()) return emptyList()
-        val previous = previousWord?.trim()?.takeIf { it.isNotEmpty() }?.let { DevanagariUnicodeComposer.normalizeDevanagari(it) }
-        val prevPrev = previousPreviousWord?.trim()?.takeIf { it.isNotEmpty() }
-            ?.let { DevanagariUnicodeComposer.normalizeDevanagari(it) }
-
-        val head = ArrayList<TransliterationCandidate>()
-        activeOverlay?.expansionFor(word)?.let { head.add(TransliterationCandidate(it, 1.0, isAutoCommit = false)) }
-        if (!DevanagariUnicodeComposer.containsDevanagari(word)) {
-            head.add(TransliterationCandidate(word, 1.0, isAutoCommit = false, isVerbatim = true))
-            return head.take(maxCandidates)
+        val known = typedWord(DevanagariUnicodeComposer.normalizeDevanagari(typed.trim()), activeOverlay)
+        return when {
+            known.weak -> SpellingConfidence.WEAK
+            known.valid -> SpellingConfidence.RECOGNISED
+            else -> SpellingConfidence.UNRECOGNISED
         }
+    }
 
+    private fun typedWord(word: String, activeOverlay: UserLexiconOverlay?): TypedWord {
         val policy = lexicon.eligibility
         val exactEntry = lexicon.entry(word)
         // The typed word is judged as typed: the offensive rule limits suggestions, not input.
@@ -350,9 +368,57 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         } else {
             null
         }
-        val typedWeight = exactEntry?.frequency ?: typedForm?.weight ?: 0
-        val isWeakTyped = isWeakTypedWord || typedForm != null
-        val valid = isValidWord(word, activeOverlay)
+        return TypedWord(
+            valid = isValidWord(word, activeOverlay),
+            weak = isWeakTypedWord || typedForm != null,
+            weight = exactEntry?.frequency ?: typedForm?.weight ?: 0,
+        )
+    }
+
+    /**
+     * Suggestions for the Devanagari word being typed: the shortcut expansion (if any), the typed
+     * word, spelling corrections and prefix completions. With the default arguments nothing is ever
+     * auto-committed; see the class documentation for the opt-in gates.
+     *
+     * With a [languageModel], a replacement that every gate lets through is also put to the words
+     * before the cursor, and is made only if it stands there
+     * ([NepaliTypingLanguageModel.replacementStands]). A replacement that does not stand keeps
+     * its place as the first suggestion, so the list is the same and only the commit is left to
+     * the user. A correction the alias table records is dictionary evidence and is not put to the
+     * model. Without a model, and without the opt-in, nothing changes.
+     */
+    fun suggest(
+        typed: String,
+        previousWord: String? = null,
+        maxCandidates: Int = 5,
+        conservativeAutocorrectOptIn: Boolean = false,
+        autoCommitThreshold: Double = DEFAULT_AUTO_COMMIT_THRESHOLD,
+        allowPossiblyOffensive: Boolean = false,
+        overlay: UserLexiconOverlay? = null,
+        isLikelyProperNoun: Boolean = false,
+        previousPreviousWord: String? = null,
+        languageModel: NepaliTypingLanguageModel? = null,
+    ): List<TransliterationCandidate> {
+        if (maxCandidates <= 0) return emptyList()
+        val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
+        val word = DevanagariUnicodeComposer.normalizeDevanagari(typed.trim())
+        if (word.isEmpty()) return emptyList()
+        val previous = previousWord?.trim()?.takeIf { it.isNotEmpty() }?.let { DevanagariUnicodeComposer.normalizeDevanagari(it) }
+        val prevPrev = previousPreviousWord?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { DevanagariUnicodeComposer.normalizeDevanagari(it) }
+
+        val head = ArrayList<TransliterationCandidate>()
+        activeOverlay?.expansionFor(word)?.let { head.add(TransliterationCandidate(it, 1.0, isAutoCommit = false)) }
+        if (!DevanagariUnicodeComposer.containsDevanagari(word)) {
+            head.add(TransliterationCandidate(word, 1.0, isAutoCommit = false, isVerbatim = true))
+            return head.take(maxCandidates)
+        }
+
+        val policy = lexicon.eligibility
+        val typedWord = typedWord(word, activeOverlay)
+        val typedWeight = typedWord.weight
+        val isWeakTyped = typedWord.weak
+        val valid = typedWord.valid
         val rawCorrections = if (valid && !isWeakTyped) {
             emptyList()
         } else {
@@ -441,13 +507,16 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             word.length >= MIN_AUTOCORRECT_CODE_UNITS &&
             activeOverlay?.isCorrectionSuppressed(word, best.word) != true
         ) best.word else null
+        // The words before the cursor can keep a replacement from being made, never cause one.
+        val withheld = autoTarget != null && best != null && !best.isRecorded && languageModel != null &&
+            !languageModel.replacementStands(word, autoTarget, previous, prevPrev)
 
         val ranked = scores.entries.sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
             .map { it.key to it.value }
         val verbatimScore = if (valid) 5.0 else 2.0
         val ordered = ArrayList<Triple<String, Double, Int>>() // text, score, kind (0 normal, 1 verbatim, 2 auto)
         if (autoTarget != null) {
-            ordered.add(Triple(autoTarget, (ranked.firstOrNull()?.second ?: 3.0) + 1.0, 2))
+            ordered.add(Triple(autoTarget, (ranked.firstOrNull()?.second ?: 3.0) + 1.0, if (withheld) 0 else 2))
             ordered.add(Triple(word, verbatimScore, 1))
             for ((w, s) in ranked) if (w != autoTarget) ordered.add(Triple(w, s, 0))
         } else if (valid && corrections.isEmpty()) {
