@@ -42,8 +42,8 @@
 			badge: pickText(prefs.locale, 'Android Alpha · 40% Focus', 'एन्ड्रोइड अल्फा · ४०% प्राथमिकता'),
 			desc: pickText(
 				prefs.locale,
-				'Traditional Bakaman, Preeti-style mode, Direct Unicode Phonetic, Alphabet, smart Romanized Nepali, offline CLDR Nepali emoji search, swipe typing, and consistent keyboard height - Strict Offline & Full editions.',
-				'परम्परागत बकमान, प्रीति शैली, प्रत्यक्ष युनिकोड ध्वन्यात्मक, वर्णमाला, स्मार्ट रोमनाइज्ड, अफलाइन नेपाली इमोजी खोज र स्थिर उचाइ - पूर्ण अफलाइन र पूर्ण संस्करणसहित।'
+				'Traditional Bakaman, Preeti-style mode, Direct Unicode Phonetic, Alphabet, smart Romanized Nepali, offline CLDR Nepali emoji search, swipe typing, and consistent keyboard height - Strict Offline, Offline Complete & Full editions.',
+				'परम्परागत बकमान, प्रीति शैली, प्रत्यक्ष युनिकोड ध्वन्यात्मक, वर्णमाला, स्मार्ट रोमनाइज्ड, अफलाइन नेपाली इमोजी खोज र स्थिर उचाइ - पूर्ण अफलाइन, Offline Complete र पूर्ण संस्करणसहित।'
 			)
 		},
 		{

@@ -27,7 +27,7 @@
 <section class="container stack-lg">
 	<article class="card stack-sm">
 		<div class="row-wrap" style="justify-content: space-between;">
-			<h2 style="margin: 0;">{CURRENT_RELEASE_TAG} - Nepali Calendar &amp; Date Widget, Swipe Typing, WhatsApp Stickers, Bigger Dictionary &amp; On-Device Personalization</h2>
+			<h2 style="margin: 0;">{CURRENT_RELEASE_TAG} - Three Editions, On-Device Nepali Voice Typing, Neural Transliteration, Emoji Studio &amp; a Dictionary From Open Sources</h2>
 			<div class="row-wrap">
 				<span class="badge badge-forest">Latest Pre-Release</span>
 				<a
@@ -39,6 +39,22 @@
 					GitHub Release ↗
 				</a>
 			</div>
+		</div>
+		<ul class="clean-list">
+			<li><strong>Not yet tested on a phone by the project.</strong> Everything in this release (<code>versionCode 10</code>) was built and checked by automated tests; nothing in it has been tested on a physical Android device by the project. Voice typing, neural transliteration and Emoji Studio are <strong>experimental</strong>.</li>
+			<li>Akshar now comes in <strong>three editions</strong>, none with the <code>INTERNET</code> permission: <strong>Strict Offline</strong> (no microphone), <strong>Offline Complete</strong> (new: adds on-device Nepali voice typing; the Google Play edition from this release) and <strong>Full</strong> (adds voice typing through Android's speech service). The APK names changed to <code>-offline.apk</code>, <code>-offline-complete.apk</code> and <code>-full.apk</code>.</li>
+			<li>Added <strong>on-device Nepali voice typing</strong> (Offline Complete and Full): tap the microphone key and speak; the bundled Shrota Tiny v9 model recognizes speech on the phone and a rule-based stage writes it as standard Nepali. The microphone opens only after your tap, audio is never saved, and voice typing is refused in password and payment fields.</li>
+			<li>Added <strong>neural Romanized Nepali transliteration</strong> in all three editions, on by default: the rule-based suggestions appear at once, then a ranked row with the spellings of the bundled TransliterationLM <code>v8_compact</code> model. It runs on the device with no network code. The Strict Offline Edition therefore now contains an inference runtime (ONNX Runtime) and this model, and still no speech model and no microphone access.</li>
+			<li>Added <strong>Emoji Studio</strong> in all three editions: a third tab in the emoji panel blends two emoji into one sticker on the phone, with recents, favourites, search in English and Nepali and a tab of Nepali blends. No finished blend is bundled and no service is used.</li>
+			<li>Rebuilt the <strong>Nepali dictionary from open sources only</strong>: word lists without a data licence were removed, so it now holds 165,474 entries (the previous release held 193,423 with those lists). Every part keeps the licence of its source; no single licence is claimed for the whole.</li>
+			<li>Typing details: the Romanized full stop key types <strong>।</strong>, a number word offers its digits, <code>हरु</code> is accepted while <code>हरू</code> is preferred, and the Nepali calendar has a year picker.</li>
+		</ul>
+	</article>
+
+	<article class="card stack-sm">
+		<div class="row-wrap" style="justify-content: space-between;">
+			<h2 style="margin: 0;">v0.8.0-alpha.1 - Nepali Calendar &amp; Date Widget, Swipe Typing, WhatsApp Stickers, Bigger Dictionary &amp; On-Device Personalization</h2>
+			<span class="badge">Published Pre-Release</span>
 		</div>
 		<ul class="clean-list">
 			<li>Added a <strong>Nepali calendar month view</strong> to the keyboard's मिति / Date tool (<code>versionCode 9</code>): every day shows its BS and AD date, today is highlighted, <strong>Saturday and Sunday are red</strong>, and tapping a day inserts it in the chosen format. The same view opens full screen as the in-app <strong>नेपाली पात्रो</strong> (issue #76).</li>

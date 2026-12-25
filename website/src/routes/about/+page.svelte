@@ -68,7 +68,7 @@
 		<div class="grid-3">
 			<div class="card-subtle">
 				<strong>1. Akshar Keyboard</strong>
-				<p style="margin: 0.35rem 0 0; font-size: 0.9rem;">Android Alpha today (Strict Offline &amp; Full, 40% active focus); native iOS deferred until Android daily-driver maturity.</p>
+				<p style="margin: 0.35rem 0 0; font-size: 0.9rem;">Android Alpha today (Strict Offline, Offline Complete &amp; Full, 40% active focus); native iOS deferred until Android daily-driver maturity.</p>
 			</div>
 			<div class="card-subtle">
 				<strong>2. Akshar Engine</strong>

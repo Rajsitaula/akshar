@@ -22,7 +22,7 @@ Every release distributed through GitHub Releases, Akshar's self-hosted F-Droid 
 
 | Channel | Tag Pattern | Status Today | Recommended For |
 | :--- | :--- | :--- | :--- |
-| **Alpha** | `v0.x.y-alpha.N` | **Active (`v0.8.0-alpha.1`)** | Early testers willing to report bugs and typing edge cases |
+| **Alpha** | `v0.x.y-alpha.N` | **Active (`v0.9.0-alpha.1`)** | Early testers willing to report bugs and typing edge cases |
 | **Beta** | `v0.x.y-beta.N` / `v1.0.0-rc.N` | **Upcoming** | Broader community testing ahead of v1.0 |
 | **Stable** | `v1.x.y` | **Upcoming** | Daily-driver production installs (default in `fastlane/obtainium/stable.json`) |
 

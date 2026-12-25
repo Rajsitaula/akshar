@@ -73,8 +73,8 @@
 		<p class="lead">
 			{pickText(
 				prefs.locale,
-				'Join Google Play Closed Testing (Strict Offline Edition) or download signed GitHub Release APKs without any account - Strict Offline (zero INTERNET permission) or Full Edition (adds optional Voice Typing). Always verify SHA-256 checksums for direct APKs.',
-				'गुगल प्ले क्लोज्ड टेस्टिङ (पूर्ण अफलाइन संस्करण) मा सहभागी हुनुहोस् वा कुनै खाता बिना सिधै हस्ताक्षरित GitHub APK डाउनलोड गर्नुहोस् - पूर्ण अफलाइन (शून्य इन्टरनेट अनुमति) वा पूर्ण संस्करण (ऐच्छिक भ्वाइस टाइपिङ)। प्रत्यक्ष APK का लागि SHA-256 चेकसम अवश्य रुजु गर्नुहोस्।'
+				'Join Google Play Closed Testing (Offline Complete Edition from this release on) or download signed GitHub Release APKs without any account: Strict Offline (no microphone), Offline Complete (adds on-device Nepali voice typing) or Full (adds voice typing through Android speech). No edition has the INTERNET permission. Always verify SHA-256 checksums for direct APKs.',
+				'गुगल प्ले क्लोज्ड टेस्टिङ (यस रिलिजदेखि Offline Complete संस्करण) मा सहभागी हुनुहोस् वा कुनै खाता बिना सिधै हस्ताक्षरित GitHub APK डाउनलोड गर्नुहोस्: पूर्ण अफलाइन (माइक्रोफोन छैन), Offline Complete (फोनमै नेपाली भ्वाइस टाइपिङ थपिएको) वा पूर्ण संस्करण (Android को स्पिच सेवाबाट भ्वाइस टाइपिङ थपिएको)। कुनै पनि संस्करणमा INTERNET अनुमति छैन। प्रत्यक्ष APK का लागि SHA-256 चेकसम अवश्य रुजु गर्नुहोस्।'
 			)}
 		</p>
 	</div>
@@ -83,9 +83,12 @@
 <section class="container stack-lg">
 	<div class="callout callout-amber">
 		<strong>Alpha Release Notice:</strong> <code>{CURRENT_RELEASE_TAG}</code> provides permanently signed
-		release APKs directly from GitHub Releases and is live in Google Play Closed Testing on Android 8.0+
-		(API 26+). The official package ID (<code>{PLAY_CLOSED_TESTING.packageId}</code>, Strict Offline Edition
-		on Google Play) installs cleanly side-by-side without replacing your existing keyboard.
+		release APKs directly from GitHub Releases for Android 8.0+ (API 26+). Nothing in this release has been
+		tested on a physical device by the project yet. Google Play Closed Testing is open under the official
+		package ID (<code>{PLAY_CLOSED_TESTING.packageId}</code>); from this release the Play build is the Offline
+		Complete Edition, and its upload follows the GitHub release, so Play testers may still have the
+		previous release (Strict Offline Edition) for a while. Akshar does not replace your existing
+		keyboard; you choose it yourself in the Android settings.
 	</div>
 
 	<article id="google-play-testing" class="card stack-md play-testing-card">
@@ -101,8 +104,8 @@
 				<span class="badge">
 					{pickText(
 						prefs.locale,
-						`Strict Offline Edition · ${PLAY_CLOSED_TESTING.packageId}`,
-						`पूर्ण अफलाइन संस्करण · ${PLAY_CLOSED_TESTING.packageId}`
+						`Offline Complete Edition · ${PLAY_CLOSED_TESTING.packageId}`,
+						`Offline Complete संस्करण · ${PLAY_CLOSED_TESTING.packageId}`
 					)}
 				</span>
 			</div>
@@ -120,8 +123,8 @@
 			<p style="margin: 0; color: var(--text-muted);">
 				{pickText(
 					prefs.locale,
-					'Akshar Alpha is now available through Google Play Closed Testing (Strict Offline Edition, zero INTERNET and zero RECORD_AUDIO). Prefer zero Google account or form signup? Use the direct signed GitHub APKs below.',
-					'अक्षरको अल्फा संस्करण अहिले गुगल प्ले क्लोज्ड टेस्टिङमा उपलब्ध छ (पूर्ण अफलाइन संस्करण, शून्य INTERNET र शून्य RECORD_AUDIO)। गुगल खाता बिना इन्स्टल गर्न तलका प्रत्यक्ष हस्ताक्षरित GitHub APK डाउनलोड गर्न सक्नुहुन्छ।'
+					'Akshar Alpha is available through Google Play Closed Testing. From this release on the Play build is the Offline Complete Edition: zero INTERNET permission, and RECORD_AUDIO only for on-device Nepali voice typing after you tap the microphone key (earlier Play builds were the Strict Offline Edition). Prefer zero Google account or form signup, or no microphone permission at all? Use the direct signed GitHub APKs below.',
+					'अक्षरको अल्फा संस्करण गुगल प्ले क्लोज्ड टेस्टिङमा उपलब्ध छ। यस रिलिजदेखि Play मा Offline Complete संस्करण जान्छ: INTERNET अनुमति छैन, र RECORD_AUDIO चाहिँ माइक्रोफोन कुञ्जी थिचेपछि फोनमै हुने नेपाली भ्वाइस टाइपिङका लागि मात्र हो (यसअघि Play मा पूर्ण अफलाइन संस्करण थियो)। गुगल खाता बिना, वा माइक्रोफोन अनुमति नै नभएको संस्करण इन्स्टल गर्न तलका प्रत्यक्ष हस्ताक्षरित GitHub APK डाउनलोड गर्न सक्नुहुन्छ।'
 				)}
 			</p>
 		</div>
@@ -448,7 +451,7 @@
 				<tbody>
 					<tr>
 						<td><strong>GitHub Releases</strong></td>
-						<td>Strict Offline &amp; Full</td>
+						<td>Strict Offline, Offline Complete &amp; Full</td>
 						<td>Akshar Release Key (<code>98:98:BF:...</code>)</td>
 						<td>Akshar F-Droid Repo &amp; Obtainium</td>
 					</tr>
@@ -460,7 +463,7 @@
 					</tr>
 					<tr>
 						<td><strong>Google Play Closed Testing</strong></td>
-						<td>Strict Offline only</td>
+						<td>Offline Complete <em>(Strict Offline before this release)</em></td>
 						<td>Google Play App Signing</td>
 						<td>Google Play only <em>(back up, uninstall, reinstall to switch)</em></td>
 					</tr>
