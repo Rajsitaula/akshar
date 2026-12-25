@@ -1,0 +1,201 @@
+{
+  "schema_version": "3.0",
+  "description": "Text sources of the Akshar language model pipeline. Paths are relative to <data-dir>/raw. Every entry is a resource the resource survey (reports/resources/resources.json in the data directory) lists as approved or approved-with-conditions; the pipeline refuses a source the survey quarantines. 'resource' is the survey id when it differs from the source id. 'class' and 'pack' follow the project's data policy: a shipped model is built from the sources of exactly one pack, and packs are combined only at run time.",
+  "packs": {
+    "base": {
+      "class": "production",
+      "licence_spdx": "CC-BY-4.0",
+      "meaning": "Sources whose licence allows redistribution and derived data with attribution at most (CC0, CC BY). A model of these can ship in the default build."
+    },
+    "open-sa": {
+      "class": "pack",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "meaning": "CC BY-SA 4.0 sources (Wikipedia, Wikibooks, OpenSLR 54 transcripts). A model of these is CC BY-SA 4.0 data and ships only as its own pack with a manifest, attribution and the licence text."
+    },
+    "internal": {
+      "class": "internal",
+      "licence_spdx": "NONE",
+      "meaning": "Web-crawl text approved for internal aggregate research only (IndicCorp v2). Models that counted it are experiments: they stay under lm/internal/ in the data directory and are never part of a build."
+    }
+  },
+  "registers": {
+    "conversational": "everyday written sentences",
+    "spoken": "short phrases read aloud for speech corpora",
+    "news": "news and citizen journalism",
+    "news-web": "news crawl and general web text",
+    "encyclopedic": "encyclopedia prose",
+    "literary": "verse, scripture retellings, essays and textbook prose of Nepali Wikibooks: the only licensed text near a literary register that the survey found"
+  },
+  "unavailable": [
+    {
+      "id": "leipzig-nep",
+      "reason": "The Leipzig Corpora Collection (CC BY) could not be downloaded from this machine: the download servers time out. Nothing of it is used."
+    }
+  ],
+  "sources": [
+    {
+      "id": "common-voice-sentences-ne",
+      "reader": "text",
+      "path": "common-voice-sentences-ne/sentence-collector.txt",
+      "class": "production",
+      "pack": "base",
+      "register": "conversational",
+      "held_out_percent": 10,
+      "licence": "CC0 1.0",
+      "licence_spdx": "CC0-1.0",
+      "url": "https://raw.githubusercontent.com/common-voice/common-voice/main/server/data/ne-NP/sentence-collector.txt",
+      "conditions": "",
+      "attribution": "Mozilla Common Voice, Nepali sentence collection (CC0 1.0)."
+    },
+    {
+      "id": "tatoeba-npi",
+      "reader": "text",
+      "column": 2,
+      "path": "tatoeba-npi/npi_sentences.tsv.bz2",
+      "class": "production",
+      "pack": "base",
+      "register": "conversational",
+      "held_out_percent": 10,
+      "licence": "CC BY 2.0 FR",
+      "licence_spdx": "CC-BY-2.0-FR",
+      "url": "https://downloads.tatoeba.org/exports/per_language/npi/",
+      "conditions": "Attribution to Tatoeba contributors.",
+      "attribution": "Tatoeba contributors, https://tatoeba.org (CC BY 2.0 FR)."
+    },
+    {
+      "id": "opus-globalvoices-ne",
+      "reader": "text",
+      "path": "opus-globalvoices-ne/ne.txt.gz",
+      "class": "production",
+      "pack": "base",
+      "register": "news",
+      "held_out_percent": 10,
+      "licence": "CC BY 3.0",
+      "licence_spdx": "CC-BY-3.0",
+      "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/mono/ne.txt.gz",
+      "conditions": "Attribute Global Voices and OPUS.",
+      "attribution": "Global Voices, https://globalvoices.org (CC BY 3.0), from the OPUS collection (J. Tiedemann: Parallel Data, Tools and Interfaces in OPUS. LREC 2012)."
+    },
+    {
+      "id": "indiccorp-v2-ne.p0",
+      "resource": "indiccorp-v2-ne",
+      "reader": "text-slice",
+      "slice": [
+        0,
+        4
+      ],
+      "path": "indiccorp-v2-ne/ne.sample12x100MB.txt",
+      "class": "internal",
+      "pack": "internal",
+      "register": "news-web",
+      "held_out_percent": 2,
+      "licence": "CC0 1.0 (dataset card)",
+      "licence_spdx": "CC0-1.0",
+      "url": "https://huggingface.co/datasets/ai4bharat/IndicCorpV2/resolve/main/data/ne.txt",
+      "conditions": "Class internal: approved by the owner for internal aggregate research only. Models that counted it stay in the data directory (lm/internal/) and are never shipped. The dataset card says CC0 1.0; the publisher does not own the underlying news, Wikipedia and Common Crawl text.",
+      "attribution": "IndicCorp v2, AI4Bharat (Doddapaneni et al. 2023, Towards Leaving No Indic Language Behind), https://huggingface.co/datasets/ai4bharat/IndicCorpV2. CC0 1.0 on the dataset card; the publisher does not own the underlying web text. A sample of 12 byte ranges of 100 MB of ne.txt."
+    },
+    {
+      "id": "indiccorp-v2-ne.p1",
+      "resource": "indiccorp-v2-ne",
+      "reader": "text-slice",
+      "slice": [
+        1,
+        4
+      ],
+      "path": "indiccorp-v2-ne/ne.sample12x100MB.txt",
+      "class": "internal",
+      "pack": "internal",
+      "register": "news-web",
+      "held_out_percent": 2,
+      "licence": "CC0 1.0 (dataset card)",
+      "licence_spdx": "CC0-1.0",
+      "url": "https://huggingface.co/datasets/ai4bharat/IndicCorpV2/resolve/main/data/ne.txt",
+      "conditions": "Class internal: approved by the owner for internal aggregate research only. Models that counted it stay in the data directory (lm/internal/) and are never shipped. The dataset card says CC0 1.0; the publisher does not own the underlying news, Wikipedia and Common Crawl text.",
+      "attribution": "IndicCorp v2, AI4Bharat (Doddapaneni et al. 2023, Towards Leaving No Indic Language Behind), https://huggingface.co/datasets/ai4bharat/IndicCorpV2. CC0 1.0 on the dataset card; the publisher does not own the underlying web text. A sample of 12 byte ranges of 100 MB of ne.txt."
+    },
+    {
+      "id": "indiccorp-v2-ne.p2",
+      "resource": "indiccorp-v2-ne",
+      "reader": "text-slice",
+      "slice": [
+        2,
+        4
+      ],
+      "path": "indiccorp-v2-ne/ne.sample12x100MB.txt",
+      "class": "internal",
+      "pack": "internal",
+      "register": "news-web",
+      "held_out_percent": 2,
+      "licence": "CC0 1.0 (dataset card)",
+      "licence_spdx": "CC0-1.0",
+      "url": "https://huggingface.co/datasets/ai4bharat/IndicCorpV2/resolve/main/data/ne.txt",
+      "conditions": "Class internal: approved by the owner for internal aggregate research only. Models that counted it stay in the data directory (lm/internal/) and are never shipped. The dataset card says CC0 1.0; the publisher does not own the underlying news, Wikipedia and Common Crawl text.",
+      "attribution": "IndicCorp v2, AI4Bharat (Doddapaneni et al. 2023, Towards Leaving No Indic Language Behind), https://huggingface.co/datasets/ai4bharat/IndicCorpV2. CC0 1.0 on the dataset card; the publisher does not own the underlying web text. A sample of 12 byte ranges of 100 MB of ne.txt."
+    },
+    {
+      "id": "indiccorp-v2-ne.p3",
+      "resource": "indiccorp-v2-ne",
+      "reader": "text-slice",
+      "slice": [
+        3,
+        4
+      ],
+      "path": "indiccorp-v2-ne/ne.sample12x100MB.txt",
+      "class": "internal",
+      "pack": "internal",
+      "register": "news-web",
+      "held_out_percent": 2,
+      "licence": "CC0 1.0 (dataset card)",
+      "licence_spdx": "CC0-1.0",
+      "url": "https://huggingface.co/datasets/ai4bharat/IndicCorpV2/resolve/main/data/ne.txt",
+      "conditions": "Class internal: approved by the owner for internal aggregate research only. Models that counted it stay in the data directory (lm/internal/) and are never shipped. The dataset card says CC0 1.0; the publisher does not own the underlying news, Wikipedia and Common Crawl text.",
+      "attribution": "IndicCorp v2, AI4Bharat (Doddapaneni et al. 2023, Towards Leaving No Indic Language Behind), https://huggingface.co/datasets/ai4bharat/IndicCorpV2. CC0 1.0 on the dataset card; the publisher does not own the underlying web text. A sample of 12 byte ranges of 100 MB of ne.txt."
+    },
+    {
+      "id": "wikimedia-newiki",
+      "documents": "page",
+      "reader": "wikimedia",
+      "path": "wikimedia-newiki/newiki-20261201-pages-articles.xml.bz2",
+      "class": "pack",
+      "pack": "open-sa",
+      "register": "encyclopedic",
+      "held_out_percent": 2,
+      "licence": "CC BY-SA 4.0",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "url": "https://dumps.wikimedia.org/newiki/20261201/newiki-20261201-pages-articles.xml.bz2",
+      "conditions": "Attribution; derived counts ship as a separable CC BY-SA 4.0 data pack with a licence file.",
+      "attribution": "Nepali Wikipedia contributors, dump of 2026-12-01, https://ne.wikipedia.org/ (CC BY-SA 4.0)."
+    },
+    {
+      "id": "wikimedia-newikibooks",
+      "documents": "page",
+      "reader": "wikimedia",
+      "path": "wikimedia-newikibooks/newikibooks-20261201-pages-articles.xml.bz2",
+      "class": "pack",
+      "pack": "open-sa",
+      "register": "literary",
+      "held_out_percent": 10,
+      "licence": "CC BY-SA 4.0",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "url": "https://dumps.wikimedia.org/newikibooks/20261201/newikibooks-20261201-pages-articles.xml.bz2",
+      "conditions": "Attribution; derived counts ship as a separable CC BY-SA 4.0 data pack with a licence file.",
+      "attribution": "Nepali Wikibooks contributors, dump of 2026-12-01, https://ne.wikibooks.org/ (CC BY-SA 4.0)."
+    },
+    {
+      "id": "openslr54-transcripts",
+      "reader": "text",
+      "column": 2,
+      "path": "openslr54-transcripts/utt_spk_text.tsv",
+      "class": "pack",
+      "pack": "open-sa",
+      "register": "spoken",
+      "held_out_percent": 10,
+      "licence": "CC BY-SA 4.0",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "url": "https://www.openslr.org/54/",
+      "conditions": "Attribution; derived counts ship as a separable CC BY-SA 4.0 data pack with a licence file.",
+      "attribution": "Large Nepali ASR training data set, OpenSLR 54, copyright Google (O. Kjartansson et al.: Crowd-Sourced Speech Corpora for Javanese, Sundanese, Sinhala, Nepali, and Bangladeshi Bengali. SLTU 2018). CC BY-SA 4.0. Transcripts only."
+    }
+  ]
+}

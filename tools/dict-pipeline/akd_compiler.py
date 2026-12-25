@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Akshar Compact Binary Lexicon (AKD1 v1) compiler, reader, and verifier.
 
-Compiles Devanagari dictionaries (optionally merged with extended headword lists,
-hyphenated compounds, and multi-word expressions) into the AKD1 v1 compact binary
-format shared byte-for-byte with Kotlin's AksharBinaryLexicon.kt.
+Compiles a Devanagari dictionary TSV (optionally with word-pair and multi-word
+continuation tables) into the AKD1 v1 compact binary format shared byte-for-byte
+with Kotlin's AksharBinaryLexicon.kt. Weights and flags are taken from the TSV as
+they are; the flags byte carries the tier in its high nibble (see tiers.py).
 
 Uses only the Python 3 standard library (zero external dependencies).
 """
@@ -34,19 +35,22 @@ HEADER_FLAG_ROMAN_INDEX = 1 << 0         # bit 0 (1): Section 2 Roman loose-key 
 HEADER_FLAG_SKELETON_INDEX = 1 << 1      # bit 1 (2): Section 3 Consonant skeleton index
 HEADER_FLAG_MWE_TABLE = 1 << 2           # bit 2 (4): Section 4 MWE continuation table
 HEADER_FLAG_DEVA_SKELETON_INDEX = 1 << 3  # bit 3 (8): Section 5 Devanagari skeleton index
+HEADER_FLAG_RECOGNITION_TAIL = 1 << 4     # bit 4 (16): Section 6 recognition tail (words without records)
+# What a reader answers for a word of the recognition tail: tier UNVERIFIED with the EXTENDED bit,
+# and the lowest weight. The section stores neither; AksharBinaryLexicon.kt has the same constants.
+RECOGNITION_TAIL_FLAGS = (7 << 4) | 4
 
 # Word entry flags (uint8)
 FLAG_NONE = 0
 FLAG_OFFENSIVE = 1 << 0            # bit 0 (1): possibly offensive / nosuggest
 FLAG_SECONDARY_VARIANT = 1 << 1    # bit 1 (2): secondary living orthographic variant
-FLAG_EXTENDED_VOCABULARY = 1 << 2  # bit 2 (4): unranked extended headword
+FLAG_EXTENDED_VOCABULARY = 1 << 2  # bit 2 (4): held back in ranking (set by the tier rules, see tiers.py)
 FLAG_COMPOUND = 1 << 3             # bit 3 (8): hyphenated compound word
 
 # Frequency and posting-list limits
 AKSHAR_DICT_V1_HEADER = "# akshar-dict-v1"
 AKSHAR_DICT_V1_SCALE_MAX = 255
 MAX_FREQUENCY = 1000
-EXTENDED_BASE_FREQUENCY = 35  # Conservative fixed low frequency for unranked headwords (no invented ranks)
 
 MAX_ROMAN_POSTINGS = 128
 MAX_SKELETON_POSTINGS = 96
@@ -562,12 +566,12 @@ def load_base_tsv(path: Path) -> Dict[str, Tuple[int, int]]:
                     raw_max = raw_freq
             else:
                 raw_freq = 100
-            flags = max(0, int(cols[2])) if (len(cols) >= 3 and cols[2]) else FLAG_NONE
-            # Base frequency-ranked words always clear FLAG_EXTENDED_VOCABULARY
-            flags &= ~FLAG_EXTENDED_VOCABULARY
+            # The flags byte is stored as written: its low bits and its tier nibble are set by the
+            # build that wrote the TSV (contract C1), not here.
+            flags = max(0, int(cols[2])) & 0xFF if (len(cols) >= 3 and cols[2]) else FLAG_NONE
             if word in entries:
                 old_freq, old_flags = entries[word]
-                entries[word] = (max(old_freq, raw_freq), (old_flags | flags) & ~FLAG_EXTENDED_VOCABULARY)
+                entries[word] = (max(old_freq, raw_freq), old_flags | flags)
             else:
                 entries[word] = (raw_freq, flags)
 
@@ -611,69 +615,6 @@ def load_word_list(paths: Sequence[Path]) -> List[str]:
                 if w and is_bmp_string(w):
                     words.append(w)
     return words
-
-
-def load_corpus_frequencies(paths: Sequence[Path]) -> Dict[str, int]:
-    """Loads aggregate independent corpus frequency tables (word\\tcount)."""
-    counts: Dict[str, int] = {}
-    for p in paths:
-        with _open_text_auto(p) as f:
-            for raw in f:
-                s = raw.replace("\ufeff", "").strip()
-                if not s or s.startswith("#"):
-                    continue
-                cols = s.split("\t")
-                if len(cols) < 2:
-                    continue
-                w = normalize_devanagari(cols[0].strip())
-                c_raw = cols[1].strip()
-                if not (w and is_bmp_string(w) and c_raw.isdigit()):
-                    continue
-                cnt = int(c_raw)
-                if cnt > 0:
-                    counts[w] = counts.get(w, 0) + cnt
-    return counts
-
-
-def apply_corpus_frequencies(
-    entries: Dict[str, Tuple[int, int]],
-    corpus_counts: Dict[str, int],
-    min_ext_count: int = 5,
-    min_short_ext_count: int = 20,
-) -> Tuple[int, int]:
-    """Calibrates lexicon weights using independent empirical corpus counts.
-
-    - Core (non-extended) entries keep high conversational tiers while lifting
-      corpus-attested everyday words up to 780.
-    - Extended headwords observed at or above attestation threshold (`min_ext_count`,
-      or `min_short_ext_count` for <=2 code-unit tokens) receive empirical weights
-      in 60..760 and clear FLAG_EXTENDED_VOCABULARY.
-    - Rare/unattested extended headwords keep EXTENDED_BASE_FREQUENCY (35) and
-      retain FLAG_EXTENDED_VOCABULARY so they improve recognition without outranking
-      everyday vocabulary.
-    """
-    if not corpus_counts:
-        return 0, 0
-    max_c = max(corpus_counts.values())
-    if max_c <= 0:
-        return 0, 0
-    log_max = math.log10(1.0 + max_c)
-    calibrated_core = 0
-    calibrated_ext = 0
-    for w, (freq, flags) in list(entries.items()):
-        c = corpus_counts.get(w, 0)
-        if c <= 0:
-            continue
-        emp = int(round(60.0 + 700.0 * (math.log10(1.0 + c) / log_max)))
-        if flags & FLAG_EXTENDED_VOCABULARY:
-            threshold = min_short_ext_count if len(w) <= 2 else min_ext_count
-            if c >= threshold:
-                entries[w] = (min(760, emp), flags & ~FLAG_EXTENDED_VOCABULARY)
-                calibrated_ext += 1
-        else:
-            entries[w] = (max(freq, min(780, emp)), flags)
-            calibrated_core += 1
-    return calibrated_core, calibrated_ext
 
 
 def load_mwes(paths: Sequence[Path]) -> Dict[str, Dict[str, int]]:
@@ -906,6 +847,85 @@ def _encode_mwe_section(
 # ---------------------------------------------------------------------------
 
 
+TAIL_FINAL = 1 << 23           # a word ends on this transition
+TAIL_LAST = 1 << 22            # the last transition of its state
+TAIL_TARGET_MASK = (1 << 22) - 1
+TAIL_SECTION_HEADER = 12       # word count, transition count, index of the start state
+TAIL_LABEL_ZWNJ = 0x80
+TAIL_LABEL_ZWJ = 0x81
+
+
+def tail_labels(word: str) -> Optional[bytes]:
+    """The word as the labels of the recognition tail, one byte a character: the Devanagari block
+    U+0900..U+097F as its low seven bits, the two joiners as 0x80 and 0x81. ``None`` when the word
+    holds a character the tail has no label for."""
+    out = bytearray()
+    for ch in word:
+        code = ord(ch)
+        if 0x0900 <= code <= 0x097F:
+            out.append(code - 0x0900)
+        elif code == 0x200C:
+            out.append(TAIL_LABEL_ZWNJ)
+        elif code == 0x200D:
+            out.append(TAIL_LABEL_ZWJ)
+        else:
+            return None
+    return bytes(out)
+
+
+def tail_word(labels: bytes) -> str:
+    """The word of a label string (:func:`tail_labels` reversed)."""
+    return "".join(
+        "\u200c" if b == TAIL_LABEL_ZWNJ else "\u200d" if b == TAIL_LABEL_ZWJ else chr(0x0900 + b) for b in labels
+    )
+
+
+def _encode_tail_section(sorted_labels: Sequence[bytes]) -> bytes:
+    """Encodes Section 6 (recognition tail): word_count, transition_count, root index, then the
+    transitions of a minimal acyclic automaton that accepts exactly the given words.
+
+    A state is a run of transitions, four bytes each: label << 24, TAIL_FINAL when a word ends on the
+    transition, TAIL_LAST on the last one of the state, and in the low 22 bits the index of the first
+    transition of the next state (0: none; transition 0 is an unused entry). Equal states are stored
+    once, which is what makes the automaton minimal: the endings that many words share take the room
+    of one. ``AksharBinaryLexicon.withRecognitionTail`` writes the same bytes for the same words.
+    """
+    transitions: List[int] = [0]
+    known: Dict[Tuple[int, ...], int] = {}
+
+    def state(lo: int, hi: int, depth: int) -> int:
+        # The state that reads what is left of sorted_labels[lo:hi] after ``depth`` labels they share.
+        if lo < hi and len(sorted_labels[lo]) == depth:
+            lo += 1
+        if lo >= hi:
+            return 0
+        out: List[int] = []
+        i = lo
+        while i < hi:
+            label = sorted_labels[i][depth]
+            j = i + 1
+            while j < hi and sorted_labels[j][depth] == label:
+                j += 1
+            ends = TAIL_FINAL if len(sorted_labels[i]) == depth + 1 else 0
+            out.append((label << 24) | ends | state(i, j, depth + 1))
+            i = j
+        out[-1] |= TAIL_LAST
+        key = tuple(out)
+        at = known.get(key)
+        if at is None:
+            at = len(transitions)
+            known[key] = at
+            transitions.extend(out)
+        return at
+
+    root = state(0, len(sorted_labels), 0)
+    if len(transitions) > TAIL_TARGET_MASK:
+        raise ValueError(f"Recognition tail too large: {len(transitions)} transitions")
+    return struct.pack(">III", len(sorted_labels), len(transitions), root) + struct.pack(
+        f">{len(transitions)}I", *transitions
+    )
+
+
 def compile_akd_bytes(
     entries: Dict[str, Tuple[int, int]],
     mwe_transitions: Optional[Dict[str, Dict[str, int]]] = None,
@@ -914,6 +934,7 @@ def compile_akd_bytes(
     include_roman: bool = True,
     include_skeleton: bool = True,
     include_deva_skeleton: bool = True,
+    recognition_tail: Iterable[str] = (),
 ) -> Tuple[bytes, Dict[str, Any]]:
     """Compiles a word lexicon and optional MWE table into AKD1 v1 binary bytes."""
     if block_size <= 0 or block_size > 65535:
@@ -1045,6 +1066,21 @@ def compile_akd_bytes(
         prov_bytes = struct.pack(">H", len(prov_utf8)) + prov_utf8
         payload.extend(prov_bytes)
 
+    # Section 6: words that are recognized and nothing more. A word with a record is left out.
+    tail_section_offset = 0
+    tail_candidates = {
+        w for w in (normalize_devanagari(raw) for raw in recognition_tail) if w and w not in normalized_entries
+    }
+    tail_labelled = {labels for labels in (tail_labels(w) for w in tail_candidates) if labels}
+    tail_skipped = len(tail_candidates) - len(tail_labelled)
+    tail_sorted = sorted(tail_labelled)
+    tail_section_bytes = b""
+    if tail_sorted:
+        tail_section_offset = AKD_HEADER_SIZE + len(payload)
+        tail_section_bytes = _encode_tail_section(tail_sorted)
+        payload.extend(tail_section_bytes)
+        header_flags |= HEADER_FLAG_RECOGNITION_TAIL
+
     payload_bytes = bytes(payload)
     payload_crc32 = zlib.crc32(payload_bytes) & 0xFFFFFFFF
 
@@ -1061,7 +1097,7 @@ def compile_akd_bytes(
         deva_skeleton_section_offset,
         provenance_offset,
         payload_crc32,
-        0,  # reserved
+        tail_section_offset,
     )
     assert len(header_bytes) == AKD_HEADER_SIZE
 
@@ -1080,6 +1116,9 @@ def compile_akd_bytes(
         "deva_skeleton_key_count": deva_skeleton_key_count,
         "deva_skeleton_section_bytes": len(deva_skeleton_section_bytes),
         "provenance_bytes": len(prov_bytes),
+        "recognition_tail_words": len(tail_sorted),
+        "recognition_tail_bytes": len(tail_section_bytes),
+        "recognition_tail_skipped": tail_skipped,
         "payload_crc32": payload_crc32,
     }
     return full_bytes, stats
@@ -1088,49 +1127,27 @@ def compile_akd_bytes(
 def compile_akd_from_files(
     output_path: Path,
     base_tsv: Optional[Path] = None,
-    extended_words: Sequence[Path] = (),
-    extended_compounds: Sequence[Path] = (),
-    extended_mwes: Sequence[Path] = (),
+    mwes: Sequence[Path] = (),
     bigrams_tsvs: Sequence[Path] = (),
-    corpus_freq_tsvs: Sequence[Path] = (),
     provenance_tag: str = "",
     block_size: int = AKD_DEFAULT_BLOCK_SIZE,
+    recognition_tail: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Merges base TSV + optional extended vocabularies + independent corpus frequencies and writes .akd."""
+    """Compiles a dictionary TSV, with optional continuation tables, into an .akd file.
+
+    ``recognition_tail`` is a word list (one word a line, plain or gzip): words the keyboard knows
+    and never offers. They get no weight, no flags and no Roman key.
+
+    Every weight and every flag comes from the TSV. This tool adds no word and sets no weight of
+    its own: the Nepali lexicon is weighted and classified in ``nepali_lexicon.py``.
+    """
     entries: Dict[str, Tuple[int, int]] = {}
-    base_count = 0
     if base_tsv is not None:
         entries = load_base_tsv(base_tsv)
-        base_count = len(entries)
-
-    extended_words_added = 0
-    for w in load_word_list(extended_words):
-        if w in entries:
-            # Base ranked word keeps its base frequency and clears FLAG_EXTENDED_VOCABULARY
-            continue
-        flags = FLAG_EXTENDED_VOCABULARY | (FLAG_COMPOUND if "-" in w else FLAG_NONE)
-        entries[w] = (EXTENDED_BASE_FREQUENCY, flags)
-        extended_words_added += 1
-
-    extended_compounds_added = 0
-    for w in load_word_list(extended_compounds):
-        if w in entries:
-            # Preserve existing base frequency; mark compound bit if applicable
-            bf, bfl = entries[w]
-            entries[w] = (bf, bfl | FLAG_COMPOUND)
-            continue
-        entries[w] = (EXTENDED_BASE_FREQUENCY, FLAG_EXTENDED_VOCABULARY | FLAG_COMPOUND)
-        extended_compounds_added += 1
-
-    calibrated_core = 0
-    calibrated_ext = 0
-    if corpus_freq_tsvs:
-        corpus_counts = load_corpus_frequencies(corpus_freq_tsvs)
-        calibrated_core, calibrated_ext = apply_corpus_frequencies(entries, corpus_counts)
 
     mwe_transitions: Dict[str, Dict[str, int]] = {}
-    if extended_mwes:
-        mwe_transitions = load_mwes(extended_mwes)
+    if mwes:
+        mwe_transitions = load_mwes(mwes)
     if bigrams_tsvs:
         load_bigrams_tsv(bigrams_tsvs, mwe_transitions)
 
@@ -1139,17 +1156,14 @@ def compile_akd_from_files(
         mwe_transitions=mwe_transitions,
         provenance_tag=provenance_tag,
         block_size=block_size,
+        recognition_tail=load_word_list([recognition_tail]) if recognition_tail is not None else (),
     )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(akd_bytes)
 
-    stats["base_word_count"] = base_count
-    stats["extended_words_added"] = extended_words_added
-    stats["extended_compounds_added"] = extended_compounds_added
-    stats["corpus_calibrated_core"] = calibrated_core
-    stats["corpus_calibrated_extended"] = calibrated_ext
-    stats["gzip_bytes"] = len(gzip.compress(akd_bytes, compresslevel=9))
+    stats["base_word_count"] = len(entries)
+    stats["gzip_bytes"] = len(gzip.compress(akd_bytes, compresslevel=9, mtime=0))
     return stats
 
 
@@ -1177,7 +1191,7 @@ class AkdReader:
             deva_skeleton_section_offset,
             provenance_offset,
             payload_crc32,
-            reserved,
+            tail_section_offset,
         ) = AKD_HEADER_STRUCT.unpack_from(data, 0)
 
         if magic != AKD_MAGIC:
@@ -1186,8 +1200,8 @@ class AkdReader:
             raise ValueError(f"Unsupported AKD version: {version}")
         if block_size <= 0:
             raise ValueError(f"Invalid block_size: {block_size}")
-        if reserved != 0:
-            raise ValueError(f"Non-zero reserved header field: {reserved}")
+        if bool(header_flags & HEADER_FLAG_RECOGNITION_TAIL) != (tail_section_offset > 0):
+            raise ValueError("HEADER_FLAG_RECOGNITION_TAIL inconsistent with the recognition tail offset")
 
         actual_crc32 = zlib.crc32(data[AKD_HEADER_SIZE:]) & 0xFFFFFFFF
         if actual_crc32 != payload_crc32:
@@ -1208,6 +1222,7 @@ class AkdReader:
         self.deva_skeleton_section_offset = deva_skeleton_section_offset
         self.provenance_offset = provenance_offset
         self.payload_crc32 = payload_crc32
+        self.tail_section_offset = tail_section_offset
 
         self.word_block_count = struct.unpack_from(">I", data, word_section_offset)[0]
         self.word_block_offsets_start = word_section_offset + 4
@@ -1218,6 +1233,50 @@ class AkdReader:
     @classmethod
     def from_path(cls, path: Path) -> "AkdReader":
         return cls(path.read_bytes())
+
+    def tail_words(self) -> List[str]:
+        """Every word of the recognition tail, in label order; checks the section while reading."""
+        if self.tail_section_offset == 0:
+            return []
+        off = self.tail_section_offset
+        if off < AKD_HEADER_SIZE or off + TAIL_SECTION_HEADER > len(self.data):
+            raise ValueError("Recognition tail offset outside the file")
+        count, transition_count, root = struct.unpack_from(">III", self.data, off)
+        start = off + TAIL_SECTION_HEADER
+        if transition_count > TAIL_TARGET_MASK or start + 4 * transition_count > len(self.data):
+            raise ValueError("Recognition tail exceeds the file")
+        if count <= 0 or not 0 < root < transition_count:
+            raise ValueError(f"Recognition tail: {count} words, root {root} of {transition_count} transitions")
+        transitions = struct.unpack_from(f">{transition_count}I", self.data, start)
+        found: List[bytes] = []
+        # Depth first: a word that ends on a transition, then the words below it, then the next
+        # transition of the same state. The compiler stores a state after the states it leads to,
+        # so a target lies before the transition that names it and the walk cannot loop.
+        stack: List[Tuple[int, bytes]] = [(root, b"")]
+        while stack:
+            at, prefix = stack.pop()
+            if at >= transition_count:
+                raise ValueError("Recognition tail: a state runs past the last transition")
+            transition = transitions[at]
+            text = prefix + bytes((transition >> 24,))
+            if not transition & TAIL_LAST:
+                stack.append((at + 1, prefix))
+            if transition & TAIL_FINAL:
+                found.append(text)
+            target = transition & TAIL_TARGET_MASK
+            if target:
+                if target >= at:
+                    raise ValueError("Recognition tail: a transition points forward")
+                stack.append((target, text))
+            elif not transition & TAIL_FINAL:
+                raise ValueError("Recognition tail: a path ends without a word")
+            if len(found) > count:
+                break
+        if len(found) != count:
+            raise ValueError(f"Recognition tail holds another number of words than its header says ({count})")
+        if any(found[k] >= found[k + 1] for k in range(len(found) - 1)):
+            raise ValueError("Recognition tail: words are not in strictly ascending label order")
+        return [tail_word(labels) for labels in found]
 
     def _read_provenance(self) -> str:
         plen = struct.unpack_from(">H", self.data, self.provenance_offset)[0]
@@ -1654,8 +1713,15 @@ def verify_akd(path: Path) -> Dict[str, Any]:
         if not reader.lookup_mwe(sample_mwe_key):
             raise ValueError("Section 4 MWE spot-check lookup returned empty")
 
+    # 5. Verify Section 6 (recognition tail): sorted, decodable, and no word that has a record.
+    tail = reader.tail_words()
+    for word in tail:
+        if reader.lookup_word(word) is not None:
+            raise ValueError(f"Recognition tail repeats a word of the word table: {word!r}")
+
     return {
         "valid": True,
+        "recognition_tail_words": len(tail),
         "version": reader.version,
         "block_size": reader.block_size,
         "header_flags": reader.header_flags,
@@ -1687,25 +1753,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="Path to frequency-ranked base Akshar TSV dictionary (e.g. akshar_ne_v1.tsv).",
     )
     parser.add_argument(
-        "--extended-words",
+        "--mwes",
         type=Path,
         action="append",
         default=[],
-        help="Repeatable path to unranked extended single-word list (.txt); gets fixed freq=35 and bit 2.",
-    )
-    parser.add_argument(
-        "--extended-compounds",
-        type=Path,
-        action="append",
-        default=[],
-        help="Repeatable path to unranked extended hyphenated compound list (.txt); gets fixed freq=35 and bits 2+3.",
-    )
-    parser.add_argument(
-        "--extended-mwes",
-        type=Path,
-        action="append",
-        default=[],
-        help="Repeatable path to multi-word expression list (.txt) for Section 4 MWE table.",
+        help="Repeatable path to a multi-word expression list (.txt) for the Section 4 continuation table.",
     )
     parser.add_argument(
         "--bigrams",
@@ -1719,6 +1771,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         type=str,
         default="",
         help="Short UTF-8 provenance identifier written into the AKD1 provenance footer.",
+    )
+    parser.add_argument(
+        "--recognition-tail",
+        type=Path,
+        default=None,
+        help="Word list (plain or gzip) of words that are recognized and never offered (Section 6).",
     )
     parser.add_argument(
         "--block-size",
@@ -1749,6 +1807,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             f"[AKD VERIFY OK] {args.verify}: {info['word_count']:,} words, "
             f"roman={info['roman_key_count']:,}, skel={info['skeleton_key_count']:,}, "
             f"mwe={info['mwe_key_count']:,}, deva_skel={info['deva_skeleton_key_count']:,}, "
+            f"tail={info['recognition_tail_words']:,}, "
             f"raw={info['bytes']:,} B, gzip={info['gzip_bytes']:,} B, "
             f"crc32={info['payload_crc32']}, provenance={info['provenance']!r}"
         )
@@ -1757,27 +1816,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.output is None:
         print("[ERROR] Either --output or --verify must be specified.", file=sys.stderr)
         return 1
-    if args.base_tsv is None and not args.extended_words and not args.extended_compounds:
-        print("[ERROR] Provide at least one of --base-tsv, --extended-words, or --extended-compounds.", file=sys.stderr)
+    if args.base_tsv is None:
+        print("[ERROR] --base-tsv is required to compile.", file=sys.stderr)
         return 1
 
     stats = compile_akd_from_files(
         output_path=args.output,
         base_tsv=args.base_tsv,
-        extended_words=args.extended_words,
-        extended_compounds=args.extended_compounds,
-        extended_mwes=args.extended_mwes,
+        mwes=args.mwes,
         bigrams_tsvs=args.bigrams,
         provenance_tag=args.provenance_tag,
         block_size=args.block_size,
+        recognition_tail=args.recognition_tail,
     )
     info = verify_akd(args.output)
     print(
-        f"[AKD COMPILE OK] {args.output}: {stats['word_count']:,} words "
-        f"(base={stats['base_word_count']:,}, +ext_words={stats['extended_words_added']:,}, "
-        f"+ext_compounds={stats['extended_compounds_added']:,}), "
+        f"[AKD COMPILE OK] {args.output}: {stats['word_count']:,} words, "
         f"roman={stats['roman_key_count']:,}, skel={stats['skeleton_key_count']:,}, "
         f"mwe={stats['mwe_key_count']:,}, deva_skel={stats['deva_skeleton_key_count']:,}, "
+        f"tail={stats['recognition_tail_words']:,} ({stats['recognition_tail_bytes']:,} B), "
         f"raw={stats['total_bytes']:,} B ({stats['total_bytes']/1024:.1f} KB), "
         f"gzip={stats['gzip_bytes']:,} B ({stats['gzip_bytes']/1024:.1f} KB), "
         f"crc32={info['payload_crc32']}"

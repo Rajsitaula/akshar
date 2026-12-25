@@ -24,11 +24,11 @@ Welcome to the official wiki of **Akshar (अक्षर)** - an independent, c
 | **Application ID** | `org.projectakshar.keyboard` (`.debug` suffix on debug builds) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **Android Support** | Android 8.0+ (`minSdk` `26`, `targetSdk` `36`, `compileSdk` `36`) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **Strict Offline Permissions** | Zero `INTERNET`, zero `RECORD_AUDIO` (`2` manifest permissions) | [`app/src/main/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/AndroidManifest.xml) |
-| **Bundled Offline Dictionaries** | 193,423 Nepali words (50,000 MPP LGPL-2.1 base + extended headwords & word forms, Leipzig CC-BY-4.0 frequencies) + 58,000 English words (SCOWL Permissive) | [`PROVENANCE.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json) |
-| **Shared KMP Engine API** | 33 public declarations (`JVM` + `NepaliLinguisticsKit` XCFramework) | [`core/nepali-linguistics/build.gradle.kts`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/build.gradle.kts) |
+| **Bundled Offline Dictionaries** | <!--lex:entries-->165,474<!--/lex--> Nepali entries (<!--lex:from-hunspell-->49,931<!--/lex--> from the MPP Hunspell dictionary, LGPL-2.1-only; <!--lex:from-own-lists-->303<!--/lex--> from the project's own lists; <!--lex:from-admitted-->115,240<!--/lex--> admitted on the evidence of open sources; sources and licences of the parts: [Lexicon provenance](https://github.com/Rajsitaula/akshar/blob/main/docs/LEXICON_PROVENANCE.md)) + 58,000 English words (SCOWL Permissive) | [`PROVENANCE.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json) |
+| **Shared KMP Engine API** | 50 public declarations (`JVM` + `NepaliLinguisticsKit` XCFramework) | [`core/nepali-linguistics/build.gradle.kts`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/build.gradle.kts) |
 | **Benchmark Seed Suite** | 215 provisional seed items (target: 5,000) | [`benchmarks/datasets/MANIFEST.json`](https://github.com/Rajsitaula/akshar/blob/main/benchmarks/datasets/MANIFEST.json) |
-| **Automated Test Suites** | 78 test files (665 test cases across KMP, Android, Python, Website) | [`Akshar CI`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/android.yml) |
-| **Source Snapshot** | Commit `f192c345` (2026-12-22) | [f192c345](https://github.com/Rajsitaula/akshar/commit/f192c345912100b4d93c7e73bd241627d89f38ac) |
+| **Automated Test Suites** | 131 test files (1,358 test cases across KMP, Android, Python, Website) | [`Akshar CI`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/android.yml) |
+| **Source Snapshot** | Commit `9bb77ae4` (2026-12-25) | [9bb77ae4](https://github.com/Rajsitaula/akshar/commit/9bb77ae4cb83f6de651f7fc4af2b1ab9eb068977) |
 <!-- AKSHAR:GENERATED:END id="home-status" -->
 
 ---

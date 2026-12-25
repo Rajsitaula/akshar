@@ -58,7 +58,9 @@ class AksharLicensingComplianceTest {
         assertTrue(combined.contains("NOTICE (Apache License 2.0 Section 4(d))"))
         assertTrue(combined.contains("FlorisBoard"))
         assertTrue(combined.contains("Madan Puraskar Pustakalaya"))
-        assertTrue(combined.contains("University of Leipzig"))
+        // The lexicon section of NOTICE is written from the record of the lexicon build by
+        // tools/provenance/sync.py, which also checks every source's credit; this is a spot check.
+        assertTrue(combined.contains("Leipzig Corpora Collection"))
         assertTrue(combined.contains("SCOWL"))
         assertTrue(combined.contains("Apache License"))
         assertTrue(combined.contains("Version 2.0, January 2004"))
@@ -109,7 +111,7 @@ class AksharLicensingComplianceTest {
             "unicode-cldr-v48",
             "nepali-hunspell-mpp",
             "leipzig-nepali-corpora",
-            "nepali-extended-headwords",
+            "akshar-nepali-lexicon-sources",
             "scowl-en-us",
             "rust-jni-rs",
         )
@@ -118,10 +120,12 @@ class AksharLicensingComplianceTest {
         }
         assertFalse("icu4c" in libIds, "Stale unused icu4c entry must not appear in AboutLibraries")
 
-        val headwordLicenses = libIds.getValue("nepali-extended-headwords")
-        assertEquals(listOf("unknown-data-license"), headwordLicenses)
-        assertFalse("MIT" in headwordLicenses, "sabdakosh headwords must never claim MIT data license")
-        assertFalse("lgpl-2.1" in headwordLicenses, "sabdakosh headwords must never claim LGPL license")
+        // The word lists without a licence were quarantined on 2026-12-24 and are not in this build
+        // (docs/DATA_SOURCES.md), so their entry must not come back under any licence label.
+        assertFalse(
+            "nepali-extended-headwords" in libIds,
+            "Quarantined word lists must not be listed in AboutLibraries",
+        )
     }
 
     @Test

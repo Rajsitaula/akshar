@@ -37,6 +37,12 @@ import org.akshar.linguistics.DevanagariScript.VIRAMA
  * edits are only tried on words of at least [MIN_NEAR_SOUND_LETTERS] letters.
  *
  * There is no table of word pairs here: every decision is an edit class plus a lexicon lookup.
+ *
+ * Which lexicon entries may be written is asked of [NepaliCoreLexicon.eligibilityOf] for
+ * [LexiconFeature.AUTOCORRECTION]: an ordinary candidate is "ranked", a penalized one (rare,
+ * regional) is accepted only when it is long, and an entry that may never be produced (unverified,
+ * bound marker, fragment, misspelling, offensive by default) is never the answer. A word that the
+ * correction alias table lists goes to its preferred form.
  */
 object NepaliConservativeCorrector {
 
@@ -69,49 +75,76 @@ object NepaliConservativeCorrector {
         next: String?,
         lexicon: NepaliCoreLexicon,
         overlay: UserLexiconOverlay? = null,
+        allowOffensive: Boolean = false,
     ): Correction? {
         if (word.length > MAX_WORD_LENGTH || !NepaliWordForms.isDevanagariWord(word)) return null
         if (word.indexOf(DevanagariScript.NUKTA) >= 0) return null
+        // An entry that is listed only so that it can be corrected is not a known word.
+        val correctable = overlay?.isPersonalWord(word) != true &&
+            lexicon.eligibilityOf(word, LexiconFeature.AUTOCORRECTION, allowOffensive = true)?.correctable == true
+        if (!lexicon.aliases.isEmpty && (correctable || !lexicon.isRecognized(word, overlay))) {
+            val preferred = lexicon.preferredFormOf(word, overlay)
+            if (preferred != null && candidateUse(preferred, lexicon, overlay, allowOffensive) != CandidateUse.NEVER) {
+                return Correction(preferred, Compound.NONE)
+            }
+        }
         val letters = NepaliWordForms.baseLetters(word)
         if (letters < MIN_SAME_SOUND_LETTERS) return null
-        if (NepaliWordForms.isKnown(word, lexicon, overlay)) return null
+        if (!correctable && NepaliWordForms.isKnown(word, lexicon, overlay)) return null
 
         val seen = HashSet<String>()
         seen.add(word)
         val same = ArrayList<String>()
-        sameSoundEdits(word) { if (seen.add(it) && isAcceptable(it, lexicon, overlay)) same.add(it) }
+        sameSoundEdits(word) { if (seen.add(it) && isAcceptable(it, lexicon, overlay, allowOffensive)) same.add(it) }
         // महान, अर्थात: a final halant was not written. Only a headword may be reached this way,
         // and never from a final conjunct.
         val n = word.length
         if (n >= 2 && DevanagariScript.isConsonant(word[n - 1]) && word[n - 2] != VIRAMA) {
             val halanta = word + VIRAMA
-            val entry = lexicon.entry(halanta)
-            val ranked = entry != null && (!entry.isExtendedVocabulary || letters >= MIN_NEAR_SOUND_LETTERS)
-            if (seen.add(halanta) && (ranked || overlay?.isPersonalWord(halanta) == true)) same.add(halanta)
+            val use = candidateUse(halanta, lexicon, overlay, allowOffensive)
+            val ranked = use == CandidateUse.NORMAL ||
+                (use == CandidateUse.PENALIZED && letters >= MIN_NEAR_SOUND_LETTERS)
+            if (seen.add(halanta) && ranked) same.add(halanta)
         }
-        if (same.isNotEmpty()) return choose(same, emptyList(), previous, next, lexicon, overlay)
+        if (same.isNotEmpty()) return choose(same, emptyList(), previous, next, lexicon, overlay, allowOffensive)
 
         if (letters < MIN_NEAR_SOUND_LETTERS) return null
         val strong = ArrayList<String>()
         val weak = ArrayList<String>()
         nearSoundEdits(word) {
-            if (seen.add(it) && isAcceptable(it, lexicon, overlay)) {
-                if (isLongEnoughForNearSound(it, lexicon, overlay)) strong.add(it) else weak.add(it)
+            if (seen.add(it) && isAcceptable(it, lexicon, overlay, allowOffensive)) {
+                if (isLongEnoughForNearSound(it, lexicon, overlay, allowOffensive)) strong.add(it) else weak.add(it)
             }
         }
         if (strong.isEmpty() && weak.isEmpty()) return null
         // A neighbour that makes a lexicon compound is stronger evidence than a lost case marker.
-        val compound = compoundChoice(strong, weak, previous, next, lexicon)
+        val compound = compoundChoice(strong, weak, previous, next, lexicon, allowOffensive)
         if (compound != null) return if (compound === AMBIGUOUS) null else compound
         caseMarkerChoice(word, strong, weak, next, lexicon, overlay)?.let { return Correction(it, Compound.NONE) }
-        return choose(strong, weak, previous, next, lexicon, overlay)
+        return choose(strong, weak, previous, next, lexicon, overlay, allowOffensive)
+    }
+
+    /**
+     * How [candidate] may be written as a correction: [CandidateUse.NORMAL] for an ordinary lexicon
+     * candidate or a personal word, [CandidateUse.PENALIZED] for a rare or regional entry, and
+     * [CandidateUse.NEVER] for anything else, including a word the lexicon does not list.
+     */
+    private fun candidateUse(
+        candidate: String,
+        lexicon: NepaliCoreLexicon,
+        overlay: UserLexiconOverlay?,
+        allowOffensive: Boolean,
+    ): CandidateUse {
+        if (overlay?.isPersonalWord(candidate) == true) return CandidateUse.NORMAL
+        val use = lexicon.eligibilityOf(candidate, LexiconFeature.AUTOCORRECTION, allowOffensive)?.use
+        return if (use == null || use < CandidateUse.PENALIZED) CandidateUse.NEVER else use
     }
 
     /** Marks "more than one candidate makes a compound": nothing may be chosen then. */
     private val AMBIGUOUS = Correction("", Compound.NONE)
 
     /**
-     * The candidate that makes a ranked lexicon compound with a neighbouring word, [AMBIGUOUS] when
+     * The candidate that makes a listed lexicon compound with a neighbouring word, [AMBIGUOUS] when
      * several do, `null` when none does.
      */
     private fun compoundChoice(
@@ -120,15 +153,16 @@ object NepaliConservativeCorrector {
         previous: String?,
         next: String?,
         lexicon: NepaliCoreLexicon,
+        allowOffensive: Boolean,
     ): Correction? {
         var compound: Correction? = null
         var compounds = 0
         for (pass in 0..1) {
             for (c in if (pass == 0) strong else weak) {
-                if (previous != null && isCompoundHeadword(previous + c, lexicon)) {
+                if (previous != null && isCompoundHeadword(previous + c, lexicon, allowOffensive)) {
                     compounds++
                     compound = Correction(c, Compound.WITH_PREVIOUS)
-                } else if (next != null && isCompoundHeadword(c + next, lexicon)) {
+                } else if (next != null && isCompoundHeadword(c + next, lexicon, allowOffensive)) {
                     compounds++
                     compound = Correction(c, Compound.WITH_NEXT)
                 }
@@ -142,20 +176,28 @@ object NepaliConservativeCorrector {
      * a headword of the ranked core vocabulary. Inflections of the unranked extended headword list
      * are not accepted: that list is large enough to make almost any string "one edit from a word".
      */
-    private fun isAcceptable(candidate: String, lexicon: NepaliCoreLexicon, overlay: UserLexiconOverlay?): Boolean {
+    private fun isAcceptable(
+        candidate: String,
+        lexicon: NepaliCoreLexicon,
+        overlay: UserLexiconOverlay?,
+        allowOffensive: Boolean,
+    ): Boolean {
         if (candidate.isEmpty()) return false
         if (overlay != null && overlay.isBlocked(candidate)) return false
         if (overlay?.isPersonalWord(candidate) == true) return true
-        val own = lexicon.entry(candidate)
+        val own = lexicon.eligibilityOf(candidate, LexiconFeature.AUTOCORRECTION, allowOffensive)
         if (own != null) {
             // A short word is too close to too many strings: only ranked headwords may replace it.
-            return !own.isExtendedVocabulary || NepaliWordForms.baseLetters(candidate) >= MIN_NEAR_SOUND_LETTERS
+            return when (own.use) {
+                CandidateUse.NORMAL -> true
+                CandidateUse.PENALIZED -> NepaliWordForms.baseLetters(candidate) >= MIN_NEAR_SOUND_LETTERS
+                else -> false
+            }
         }
         val info = NepaliWordForms.describe(candidate, lexicon, overlay)
         val lemma = info.lemma ?: return false
         if (!info.isKnown) return false
-        val entry = lexicon.entry(lemma)
-        return overlay?.isPersonalWord(lemma) == true || (entry != null && !entry.isExtendedVocabulary)
+        return candidateUse(lemma, lexicon, overlay, allowOffensive) == CandidateUse.NORMAL
     }
 
     /**
@@ -166,12 +208,15 @@ object NepaliConservativeCorrector {
         candidate: String,
         lexicon: NepaliCoreLexicon,
         overlay: UserLexiconOverlay?,
+        allowOffensive: Boolean,
     ): Boolean {
         if (overlay?.isPersonalWord(candidate) == true) return true
-        val own = lexicon.entry(candidate)
         val letters = NepaliWordForms.baseLetters(candidate)
-        if (own != null && !own.isExtendedVocabulary) return letters >= MIN_NEAR_SOUND_LEMMA_LETTERS
-        if (own != null) return letters >= MIN_UNRANKED_HEADWORD_LETTERS
+        val own = lexicon.eligibilityOf(candidate, LexiconFeature.AUTOCORRECTION, allowOffensive)
+        if (own != null) {
+            val ordinary = own.use == CandidateUse.NORMAL
+            return letters >= if (ordinary) MIN_NEAR_SOUND_LEMMA_LETTERS else MIN_UNRANKED_HEADWORD_LETTERS
+        }
         val lemma = NepaliWordForms.describe(candidate, lexicon, overlay).lemma ?: return false
         val stem = if (lemma.endsWith("नु")) lemma.substring(0, lemma.length - 2) else lemma
         return NepaliWordForms.baseLetters(stem) >= MIN_NEAR_SOUND_LEMMA_LETTERS
@@ -188,9 +233,10 @@ object NepaliConservativeCorrector {
         next: String?,
         lexicon: NepaliCoreLexicon,
         overlay: UserLexiconOverlay?,
+        allowOffensive: Boolean,
     ): Correction? {
         // 1. A neighbour makes a lexicon compound with exactly one candidate.
-        val compound = compoundChoice(strong, weak, previous, next, lexicon)
+        val compound = compoundChoice(strong, weak, previous, next, lexicon, allowOffensive)
         if (compound != null) return if (compound === AMBIGUOUS) null else compound
         if (strong.isEmpty()) return null
 
@@ -262,9 +308,14 @@ object NepaliConservativeCorrector {
         return wanted
     }
 
-    private fun isCompoundHeadword(joined: String, lexicon: NepaliCoreLexicon): Boolean {
-        val entry = lexicon.entry(joined) ?: return false
-        return !entry.isExtendedVocabulary
+    /**
+     * The two words written as one are a listed word that may be a candidate at all. A rare compound
+     * counts too: it only confirms a candidate that is acceptable on its own, and most compounds
+     * of the lexicon are in the RARE tier.
+     */
+    private fun isCompoundHeadword(joined: String, lexicon: NepaliCoreLexicon, allowOffensive: Boolean): Boolean {
+        val use = candidateUse(joined, lexicon, null, allowOffensive)
+        return use == CandidateUse.NORMAL || use == CandidateUse.PENALIZED
     }
 
     // ---------------------------------------------------------------------------------------------

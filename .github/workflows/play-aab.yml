@@ -83,6 +83,8 @@ jobs:
           fi
           aab=$(find "app/build/outputs/bundle/${EDITION}Release" -type f -name '*.aab' -print -quit)
           test -n "$aab"
+          # Private corpus guard & packaging rules over every file inside the bundle, before it is kept.
+          python3 -B scripts/ci/check_private_corpus.py --archives "$aab"
           jarsigner -verify "$aab" | tee "$RUNNER_TEMP/aab-verification"
           grep -q 'jar verified' "$RUNNER_TEMP/aab-verification"
           mkdir -p play-artifacts

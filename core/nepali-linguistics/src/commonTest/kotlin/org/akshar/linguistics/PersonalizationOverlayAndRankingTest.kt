@@ -177,12 +177,12 @@ class PersonalizationOverlayAndRankingTest {
     @Test
     fun sahityaPersonalPrefixCompletionPreservesAutoCommitForExplicitAndLearned() {
         val explicitOverlay = UserLexiconOverlay().apply {
-            addWord("साहित्यपोस्ट", frequency = 400, localeTag = "ne")
+            addWord("साहित्यपोको", frequency = 400, localeTag = "ne")
         }
         val learnedOverlay = UserLexiconOverlay().apply {
             repeat(3) {
                 recordConfirmedWord(
-                    word = "साहित्यपोस्ट",
+                    word = "साहित्यपोको",
                     isExplicitTap = false,
                     knownInStaticLexicon = false,
                     epochDay = 20_000L,
@@ -190,7 +190,7 @@ class PersonalizationOverlayAndRankingTest {
                 )
             }
         }
-        assertTrue(learnedOverlay.personalWord("साहित्यपोस्ट")?.isExplicit == false)
+        assertTrue(learnedOverlay.personalWord("साहित्यपोको")?.isExplicit == false)
 
         val engines = listOf(transliterator, archATransliterator)
         val overlays = listOf("explicit" to explicitOverlay, "learned" to learnedOverlay)
@@ -202,8 +202,8 @@ class PersonalizationOverlayAndRankingTest {
                 assertEquals("साहित्य", sahitya.first().text, "[$label] sahitya first=${sahitya.texts()}")
                 assertTrue(sahitya.first().isAutoCommit, "[$label] sahitya first must stay auto-commit")
                 val top3 = sahitya.take(3)
-                val postCand = top3.firstOrNull { it.text == "साहित्यपोस्ट" }
-                assertNotNull(postCand, "[$label] साहित्यपोस्ट must be in top 3 for sahitya: ${sahitya.texts()}")
+                val postCand = top3.firstOrNull { it.text == "साहित्यपोको" }
+                assertNotNull(postCand, "[$label] साहित्यपोको must be in top 3 for sahitya: ${sahitya.texts()}")
                 assertFalse(postCand.isAutoCommit, "[$label] personal prefix must never auto-commit")
                 assertEquals(1, sahitya.count { it.isAutoCommit })
 
@@ -215,9 +215,9 @@ class PersonalizationOverlayAndRankingTest {
                         withOverlay.autoCommitText(),
                         "[$label] auto-commit changed for prefix '$p': baseline=${baseline.texts()}, with=${withOverlay.texts()}",
                     )
-                    val offered = withOverlay.firstOrNull { it.text == "साहित्यपोस्ट" }
-                    assertNotNull(offered, "[$label] साहित्यपोस्ट must be offered for '$p': ${withOverlay.texts()}")
-                    assertFalse(offered.isAutoCommit, "[$label] साहित्यपोस्ट must not auto-commit for '$p'")
+                    val offered = withOverlay.firstOrNull { it.text == "साहित्यपोको" }
+                    assertNotNull(offered, "[$label] साहित्यपोको must be offered for '$p': ${withOverlay.texts()}")
+                    assertFalse(offered.isAutoCommit, "[$label] साहित्यपोको must not auto-commit for '$p'")
                     // Confidence ordering invariant across non-verbatim candidates stays valid.
                     for (i in 1 until withOverlay.size) {
                         if (!withOverlay[i].isVerbatim && !withOverlay[i - 1].isVerbatim) {
@@ -229,16 +229,16 @@ class PersonalizationOverlayAndRankingTest {
                     }
                 }
 
-                // Full word match (`sahityapost`) promotes साहित्यपोस्ट to rank 1 and auto-commits.
-                val full = engine.transliterate("sahityapost", overlay = overlay)
-                assertEquals("साहित्यपोस्ट", full.first().text, "[$label] full word=${full.texts()}")
+                // Full word match (`sahityapoko`) promotes साहित्यपोको to rank 1 and auto-commits.
+                val full = engine.transliterate("sahityapoko", overlay = overlay)
+                assertEquals("साहित्यपोको", full.first().text, "[$label] full word=${full.texts()}")
                 assertTrue(full.first().isAutoCommit, "[$label] full personal word should auto-commit")
             }
         }
 
         // Minimum query length for personalWordsWithRomanPrefix is 3.
         assertTrue(explicitOverlay.personalWordsWithRomanPrefix("sa", limit = 4).isEmpty())
-        assertTrue(explicitOverlay.personalWordsWithRomanPrefix("sah", limit = 4).any { it.word == "साहित्यपोस्ट" })
+        assertTrue(explicitOverlay.personalWordsWithRomanPrefix("sah", limit = 4).any { it.word == "साहित्यपोको" })
     }
 
     // ------------------------------------------------------------------ B5: Bounded usage boost
@@ -425,16 +425,16 @@ class PersonalizationOverlayAndRankingTest {
 
         // Blocked words never surface via prefix completion, whole-word match, or preference injection.
         val blockOverlay = UserLexiconOverlay()
-        blockOverlay.addWord("साहित्यपोस्ट", frequency = 500)
+        blockOverlay.addWord("साहित्यपोको", frequency = 500)
         repeat(3) {
-            blockOverlay.recordRomanizedPreference("sahityapost", "साहित्यपोस्ट", isVerbatim = false, epochDay = 20_000L)
+            blockOverlay.recordRomanizedPreference("sahityapoko", "साहित्यपोको", isVerbatim = false, epochDay = 20_000L)
         }
-        blockOverlay.blockWord("साहित्यपोस्ट")
-        assertTrue(blockOverlay.isBlocked("साहित्यपोस्ट"))
-        assertFalse("साहित्यपोस्ट" in blockOverlay.personalWordsWithRomanPrefix("sahitya", limit = 4).map { it.word })
-        assertFalse("साहित्यपोस्ट" in transliterator.transliterate("sahitya", overlay = blockOverlay).texts())
-        assertFalse("साहित्यपोस्ट" in transliterator.transliterate("sahityapost", overlay = blockOverlay).texts())
-        assertEquals(0.0, blockOverlay.romanizedPreferenceBoost("sahityapost", "साहित्यपोस्ट"))
+        blockOverlay.blockWord("साहित्यपोको")
+        assertTrue(blockOverlay.isBlocked("साहित्यपोको"))
+        assertFalse("साहित्यपोको" in blockOverlay.personalWordsWithRomanPrefix("sahitya", limit = 4).map { it.word })
+        assertFalse("साहित्यपोको" in transliterator.transliterate("sahitya", overlay = blockOverlay).texts())
+        assertFalse("साहित्यपोको" in transliterator.transliterate("sahityapoko", overlay = blockOverlay).texts())
+        assertEquals(0.0, blockOverlay.romanizedPreferenceBoost("sahityapoko", "साहित्यपोको"))
     }
 
     // ------------------------------------------------------------------ B5: Whole-word thresholds (0.78 vs 0.60)
@@ -591,7 +591,7 @@ class PersonalizationOverlayAndRankingTest {
         val latin = "bcdfghjklmnpqrstvwxz"
         val sb = StringBuilder()
         sb.append(UserLexiconOverlay.TSV_HEADER).append('\n')
-        sb.append("word\tसाहित्यपोस्ट\t500\tne\n")
+        sb.append("word\tसाहित्यपोको\t500\tne\n")
         sb.append("word\tAksharManual\t500\ten\n")
         for (i in 0 until 2_010) {
             val w = "अ" + cons[i / 400] + cons[(i / 20) % 20] + cons[i % 20]
@@ -612,9 +612,9 @@ class PersonalizationOverlayAndRankingTest {
         assertEquals(UserLexiconOverlay.MAX_LEARNED_NEPALI_WORDS, snapFull.learnedWords.count { it.localeTag == "ne" })
         assertEquals(UserLexiconOverlay.MAX_LEARNED_ENGLISH_WORDS, snapFull.learnedWords.count { it.localeTag == "en" })
         assertEquals(UserLexiconOverlay.MAX_ROMAN_PREFERENCES, snapFull.romanPreferenceList.size)
-        assertTrue(fullOverlay.isPersonalWord("साहित्यपोस्ट"))
+        assertTrue(fullOverlay.isPersonalWord("साहित्यपोको"))
         assertTrue(fullOverlay.isPersonalWord("AksharManual"))
-        assertTrue(fullOverlay.personalWordsWithRomanPrefix("sahitya", limit = 4).any { it.word == "साहित्यपोस्ट" })
+        assertTrue(fullOverlay.personalWordsWithRomanPrefix("sahitya", limit = 4).any { it.word == "साहित्यपोको" })
     }
 
     // ------------------------------------------------------------------ B5: Monotonic version
@@ -637,7 +637,7 @@ class PersonalizationOverlayAndRankingTest {
         assertVersionIncreased("removeWord")
         overlay.addWord("नेपाल")
         assertVersionIncreased("re-add same count")
-        overlay.addLearnedWord("साहित्यपोस्ट", lastUsedEpochDay = 10L)
+        overlay.addLearnedWord("साहित्यपोको", lastUsedEpochDay = 10L)
         assertVersionIncreased("addLearnedWord")
         overlay.addShortcut("नम", "नमस्ते")
         assertVersionIncreased("addShortcut")
@@ -714,7 +714,7 @@ class PersonalizationOverlayAndRankingTest {
         val overlay = UserLexiconOverlay()
         overlay.addWord("सितौला", frequency = 500, localeTag = "ne")
         overlay.addWord("Akshar", frequency = 350, localeTag = "en")
-        overlay.addLearnedWord("साहित्यपोस्ट", frequency = 180, localeTag = "ne", confirmCount = 5, lastUsedEpochDay = 20_100L)
+        overlay.addLearnedWord("साहित्यपोको", frequency = 180, localeTag = "ne", confirmCount = 5, lastUsedEpochDay = 20_100L)
         overlay.addLearnedWord("pokhareli", frequency = 140, localeTag = "en", confirmCount = 3, lastUsedEpochDay = 20_105L)
         overlay.addShortcut("नम", "नमस्ते, आरामै हुनुहुन्छ?")
         overlay.blockWord("निषेधित")
@@ -741,7 +741,7 @@ class PersonalizationOverlayAndRankingTest {
         assertNotNull(restoredExplicit)
         assertTrue(restoredExplicit.isExplicit)
 
-        val restoredLearned = restored.personalWord("साहित्यपोस्ट")
+        val restoredLearned = restored.personalWord("साहित्यपोको")
         assertNotNull(restoredLearned)
         assertFalse(restoredLearned.isExplicit)
         assertEquals(180, restoredLearned.frequency)

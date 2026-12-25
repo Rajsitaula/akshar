@@ -1,0 +1,73 @@
+Akshar (अक्षर)
+"Your language. Your keyboard. Your privacy."
+https://github.com/Rajsitaula/akshar
+
+Copyright 2026 The Akshar Contributors
+
+This product is an independent derivative work based on FlorisBoard
+(https://github.com/florisboard/florisboard, https://florisboard.org),
+licensed under the Apache License, Version 2.0:
+
+  Copyright 2020-2026 The FlorisBoard Contributors
+
+Akshar is independently maintained and is not affiliated with, sponsored by,
+or endorsed by the FlorisBoard project or its maintainers.
+
+================================================================================
+Additional Attribution Notices
+================================================================================
+
+1. Android Open Source Project (AOSP)
+   Certain drawable resources, icon paths, and MIME-type comparison utilities
+   inherited from FlorisBoard originate from the Android Open Source Project:
+     Copyright (C) 2020-2025 The Android Open Source Project
+     Licensed under the Apache License, Version 2.0.
+
+2. Unicode Common Locale Data Repository (CLDR v48)
+   Bundled emoji metadata files under app/src/main/assets/ime/media/emoji/
+   and Nepali emoji annotations under app/src/main/assets/ime/emoji/ are
+   derived from Unicode CLDR v48:
+     Copyright (C) 1991-2026 Unicode, Inc. All rights reserved.
+     Distributed under the Unicode License v3 (https://www.unicode.org/license.txt).
+
+3. Nepali Lexicon (sources, licenses and attribution)
+@@NEPALI_LEXICON_NOTICE@@
+
+4. SCOWL English Word List (en_US, Size 60)
+   The bundled English dictionary under app/src/main/assets/ime/dict/en_US/
+   and app/src/main/assets/ime/dict/data.json is derived from SCOWL
+   (Copyright 2000-2018 Kevin Atkinson and contributors) under permissive
+   MIT/BSD-style terms. Full notice is bundled in README_en_US.txt.
+
+5. Google Material Icons & Pictogrammers Material Design Icons
+   UI icons used in the application are licensed under the Apache License,
+   Version 2.0.
+
+6. NikitHamal/transliteration (MIT)
+   Opt-in, default-disabled Romanized Nepali rules in :core:nepali-linguistics
+   (NikitInspiredEnhancements.kt, NepaliGrammarPostProcessor.kt and the curated
+   alias table in DirectNepaliAliasesData.kt) adapt code concepts and a filtered
+   subset of desktop data from https://github.com/NikitHamal/transliteration
+   (commit a555f6d3eb253aa35449f85121d07bf9aeda4722), Copyright (c) 2026 Nikit
+   Hamal, under the MIT License. The full MIT license text is reproduced in
+   THIRD_PARTY_NOTICES.md. No model weights (s2s.tlmw / ONNX) are bundled.
+
+7. Devanagari Artistic Display Fonts (SIL Open Font License 1.1)
+   Three unmodified open-source Devanagari display fonts from Google Fonts
+   (https://github.com/google/fonts) are bundled under app/src/main/res/font/
+   for offline artistic Nepali text stickers under SIL OFL 1.1:
+     - Yatra One (akshar_art_yatra_one.ttf): Copyright 2014 The Yatra Project Authors.
+     - Kalam Bold (akshar_art_kalam_bold.ttf): Copyright (c) 2014, Indian Type Foundry.
+     - Rozha One (akshar_art_rozha_one.ttf): Copyright (c) 2014, Indian Type Foundry.
+   Full SIL OFL 1.1 text is included in Settings -> About -> Third-party licenses
+   and THIRD_PARTY_NOTICES.md.
+
+8. Shrota ASR On-Device Nepali Voice Typing (Offline Voice and Full Editions)
+@@VOICE_MODEL_NOTICE@@
+
+9. Third-Party Dependencies, Native Crates & Dataset Provenance
+   For the complete inventory of third-party software libraries, Rust Cargo
+   crates, bundled datasets and CycloneDX SBOM artifacts, see Settings ->
+   About -> Third-party licenses, THIRD_PARTY_NOTICES.md, docs/LICENSING.md,
+   docs/DATA_SOURCES.md, docs/LEXICON_PROVENANCE.md, and
+   app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json.

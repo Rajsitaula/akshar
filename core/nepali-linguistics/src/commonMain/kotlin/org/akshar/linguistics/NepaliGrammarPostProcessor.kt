@@ -23,6 +23,8 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.morph.NepaliMorphology
+
 /**
  * Pure Kotlin Multiplatform Nepali sentence-level grammar (Byakaran) and optional Padayog
  * postposition joining post-processor.
@@ -358,7 +360,7 @@ object NepaliGrammarPostProcessor {
             } else if ((subj == "1s" || nextWordSrcLower(segs, i) == "ma") &&
                 !beforeConcessivePani &&
                 t.length >= 3 && t.endsWith("े") && t != "ले" &&
-                (t + "ँ") in lexicon
+                NepaliMorphology.isRecognised(t + "ँ", lexicon)
             ) {
                 val okNe = if (t.endsWith("ने")) {
                     t[t.length - 3] != DevanagariScript.VIRAMA && lexicon.frequencyOf(t) < 50
@@ -372,7 +374,7 @@ object NepaliGrammarPostProcessor {
                 segs[i] = segs[i].copy(output = t + "ँ")
             } else if (subj == "1s" && !beforeConcessivePani && t.endsWith("ये")) {
                 val cand = t.removeSuffix("ये") + "एँ"
-                if (cand in lexicon) {
+                if (NepaliMorphology.isRecognised(cand, lexicon)) {
                     segs[i] = segs[i].copy(output = cand)
                 }
             }
@@ -400,7 +402,8 @@ object NepaliGrammarPostProcessor {
      */
     private fun isAttestedSimplePastVerb(t: String, lexicon: NepaliCoreLexicon): Boolean {
         if (t.length < 2) return false
-        return (t + "ँ") in lexicon || lexicon.frequencyOf(t + "को") >= MIN_PARTICIPLE_FREQ
+        if (lexicon.isRecognized(t + "ँ")) return true
+        return NepaliMorphology.recognise(t + "को", lexicon).weight >= MIN_PARTICIPLE_FREQ
     }
 
     private const val MIN_PARTICIPLE_FREQ: Int = 20

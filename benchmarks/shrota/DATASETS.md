@@ -106,8 +106,54 @@ scales a clip. Both are synthetic: white noise is not traffic, a fan or other pe
 scaling a recording is not the same as speaking quietly or standing far away. Results from these
 switches are always labelled SYNTHETIC and only show whether the pipeline breaks.
 
-## 4. What is missing
+## 4. IndicVoices, Nepali (recorded in India, not independent)
+
+| | |
+| --- | --- |
+| Source | <https://huggingface.co/datasets/ai4bharat/IndicVoices>, folder `nepali` only, revision `c96f9088` |
+| License | CC BY 4.0 (AI4Bharat; Javed et al., "IndicVoices: Towards building an Inclusive Multilingual Speech Dataset for Indian Languages", Findings of ACL 2024, arXiv 2403.01926). Access needs a Hugging Face account that has accepted the dataset's gate. |
+| Contents | 249,422 clips, 467 hours, 1,076 speakers: extempore, conversational and read speech, 16 kHz mono FLAC |
+| Where recorded | India only: West Bengal (990 speakers), Assam (83), Sikkim (3). No speaker from Nepal |
+| Harness name | `--dataset indicvoices:<root>:<split>` (the FLEURS table layout, see below) |
+
+Two facts decide how a number from this set may be used:
+
+- **The recognizer was trained on IndicVoices.** The model's own notice lists OpenSLR 54, FLEURS and
+  IndicVoices as training data and names no splits. Upstream reports its scores on the `valid` split,
+  so the `train` split is the likely training material.
+- **The published `valid` split is not speaker-disjoint.** All 310 speakers of `valid` also occur in
+  `train`, and 602 of its 2,829 clips have a transcript that occurs in `train` as well.
+
+So every result on this set is labelled "not independent: IndicVoices is in the recognizer's
+training data and every speaker occurs in the train split". It is never evidence for speakers from
+Nepal, who are measured on FLEURS and OpenSLR only. Tables show "recorded in India" and
+"recorded in Nepal: none" as separate rows.
+
+Two sets are cut from it, both outside the repository:
+
+| Set | Clips | Hours | What it is |
+| --- | --- | --- | --- |
+| `iv-valid` | 2,824 | 4.74 | every clip of `valid` that has at least one reference word (5 have none) |
+| `iv-seen` | 649 | 0.97 | whole recordings from the `train` rows of the same 310 speakers, weighted toward Assam and Sikkim; in the train split, so probably seen in training: a contrast set, not a test |
+
+The 310 speakers of `valid` are the test speakers. None of their clips, from either split, is used
+for vocabulary or language-model text. The reference is the dataset's `text` column (the same as
+its `normalized` column: standard spelling, numbers written as words, no punctuation) with the tag
+`<unintelligible>` removed. The `verbatim` column, which keeps colloquial pronunciations such as
+`चैँ` for `चाहिँ`, is scored as a second reference. The transcribers write the eyelash ra with the
+letter `ऱ` (`पऱ्यो`); the reference keeps that spelling, and a second score folds it.
+
+Layout the loader expects, the same as FLEURS: `<root>/<split>.tsv` with the clip id, the WAV file
+name, the reference twice, an empty column, the sample count and the gender; audio under
+`<root>/audio/<split>/<split>/`. The clips are fetched as FLAC by HTTP range requests on the audio
+column's data pages (only the pages of the chosen rows), checked against the MD5 the encoder
+stored, and written as 16 kHz mono 16-bit WAV. Do not redistribute the audio.
+
+Results: `benchmarks/reports/shrota-indicvoices.md`.
+
+## 5. What is missing
 
 There is no recording made on a phone with the keyboard's own microphone path, and no
-conversational Nepali. Until such a set exists, the effect of a phone microphone, room echo and
-natural speech on accuracy is `NOT_MEASURED`.
+conversational Nepali from speakers in Nepal. Until such a set exists, the effect of a phone
+microphone, room echo and natural speech on accuracy is `NOT_MEASURED`. The conversational speech
+of section 4 was recorded in India and is part of the recognizer's training data.

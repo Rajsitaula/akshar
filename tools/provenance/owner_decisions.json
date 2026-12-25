@@ -1,0 +1,25 @@
+{
+  "schema": "akshar-lexicon-owner-decisions-v1",
+  "note": "Licence decisions only the project owner can take. tools/provenance/sync.py prints a recorded decision in every notice and stops listing the question as open. Nothing is recorded here without the owner's written decision. An entry: {\"date\": \"YYYY-MM-DD\", \"decided_by\": \"...\", \"statement\": \"the sentence to print\"}; for share_alike_in_one_file also \"packs\": the share-alike packs merged into the shipped file. own_part_licence answers the question about what the project adds itself (the choice of the admitted words, the weights).",
+  "combined_file_licence": {
+    "date": "2026-12-25",
+    "decided_by": "project owner",
+    "owner_words": [
+      "Do not falsely label the entire combined dictionary LGPL-only.",
+      "Separate source-specific licensing obligations from the ordinary linguistic facts represented by individual words.",
+      "Do not invent a blanket licence for a mixed-source dictionary."
+    ],
+    "statement": "The combined file is offered under no single licence. Every part keeps the licence and the attribution of its source, and the record names them source by source; a word list or a count table carries the terms of the source it was taken from, and no label on the file replaces them."
+  },
+  "own_part_licence": {
+    "date": "2026-12-25",
+    "decided_by": "project owner",
+    "licence": "Apache-2.0",
+    "owner_words": [
+      "Approve Apache-2.0 for Akshar's own original contributions, including independently created selection mechanisms, ranking weights and project-authored resources, to the extent we hold the relevant rights.",
+      "Preserve all applicable third-party licence obligations."
+    ],
+    "statement": "What the project adds itself (the mechanisms that choose the admitted words, the ranking weights and the resources the project wrote) is offered under Apache-2.0, to the extent the project holds the relevant rights. Nothing changes for a third-party part: every source keeps its own licence and attribution, as the record names them."
+  },
+  "share_alike_in_one_file": []
+}

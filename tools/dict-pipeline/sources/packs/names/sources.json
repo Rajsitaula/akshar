@@ -1,0 +1,63 @@
+{
+  "generated_date_utc": "2026-12-25",
+  "schema": "akshar-name-words-v1",
+  "sources": {
+    "canonical-places": {
+      "duty": "Attribution.",
+      "inputs_sha256": {
+        "repo.tar.gz": "2d99a73a244114fd80a3f6fe45d9d82f6cdc89a09cdf5f4d5c103072ea0a338d"
+      },
+      "licence_spdx": "CC-BY-4.0",
+      "licence_url": "https://github.com/ritushishir/nepali-canonical/blob/HEAD/LICENSE",
+      "title": "nepali-canonical: standardised local level names",
+      "url": "https://github.com/ritushishir/nepali-canonical",
+      "words": 849
+    },
+    "geonames": {
+      "duty": "Attribution to GeoNames.",
+      "inputs_sha256": {
+        "alternatenames-NP.zip": "4ff1d49e5b8d04b79e7258e44fcb938a720078595ce2f978f07e9ea620d38f2a"
+      },
+      "licence_spdx": "CC-BY-4.0",
+      "licence_url": "https://download.geonames.org/export/dump/readme.txt",
+      "title": "GeoNames Nepal gazetteer, alternate names in Nepali",
+      "url": "https://download.geonames.org/export/dump/",
+      "words": 95
+    },
+    "local-states": {
+      "duty": "Keep the MIT notice (Copyright (c) Sagar Gautam).",
+      "inputs_sha256": {
+        "repo.tar.gz": "785b9b7dd1226bf5bdaced308c365a77382f64b33ad1c4f97e0985146a56b1f5"
+      },
+      "licence_spdx": "MIT",
+      "licence_url": "https://github.com/sagautam5/local-states-nepal/blob/master/LICENSE",
+      "title": "local-states-nepal: provinces, districts and local levels",
+      "url": "https://github.com/sagautam5/local-states-nepal",
+      "words": 886
+    },
+    "wikidata": {
+      "duty": "None (public domain dedication).",
+      "inputs_sha256": {
+        "countries.tsv": "f51837be5b5611af334d19ce50bf416b93d9ce7aec1935db883e50df09e4693d",
+        "given_names_of_nepali_people.tsv": "001e7f36e25ac269914f37d073ea4bd6c0dc6333f2d3079c73c39b3aa00e0309",
+        "nepal_entities.tsv": "44bb44a8469e89289fe0afb75ac7722068da39e97520a407fabe56aefd6a5648",
+        "nepal_entities_aliases.tsv": "9ddb5716251deaee07d20c5a1937a20a1ced43ccb153fdd1b6e32d29ffb4d67b",
+        "nepal_people.tsv": "a22358a843bb1c0fee38654cc3f1f7b8fb95c65304a7ef96dc16fbcd311f7400",
+        "nepal_people_aliases.tsv": "66de25042cad2d506125c286e38f887e6a2a5b341f3ec7efdb83c80c79d3824e",
+        "surnames_of_nepali_people.tsv": "ea5adb5966ef3c326f84a728438ecdb52c95916280099878a02730c3708bded4"
+      },
+      "licence_spdx": "CC0-1.0",
+      "licence_url": "https://dumps.wikimedia.org/legal.html",
+      "title": "Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries)",
+      "url": "https://query.wikidata.org/sparql",
+      "words": 9074
+    }
+  },
+  "strong_words": 7011,
+  "table": {
+    "bytes": 52122,
+    "file": "names.tsv.gz",
+    "sha256": "9a26d0a493619891ca762bce024396c7280e9748282454ea36d10be634e42bfb",
+    "words": 9271
+  }
+}

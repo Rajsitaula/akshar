@@ -1,0 +1,30 @@
+# akshar-offensive-words-v1 locale=ne-NP
+# Words that get flag bit 1 (OFFENSIVE): they are not offered as an unsolicited suggestion.
+# They stay in the lexicon and can always be typed; nothing is censored.
+#
+# Provenance: written for this project on 2026-12-24 from general knowledge of the language.
+# No external list was copied. Licence: Apache-2.0, as the rest of the project's own files.
+# Scope: plainly vulgar terms and slurs only. Words with an ordinary everyday sense (kin terms,
+# animals, vegetables, medical or legal vocabulary) are deliberately left out.
+# A form with a joined case or plural ending on a listed word is flagged by rule in the build.
+# Review: a Nepali speaker should read this list; additions and removals are welcome.
+मुजी
+माचिक्ने
+चिक्नु
+चिक्ने
+रन्डी
+रण्डी
+रन्डीबाज
+लाँडो
+लाडो
+पुती
+गाँड
+गाँडु
+चुतिया
+मादरचोद
+बहिनचोद
+भोसडी
+हरामी
+हरामजादा
+हरामजादी
+खाते

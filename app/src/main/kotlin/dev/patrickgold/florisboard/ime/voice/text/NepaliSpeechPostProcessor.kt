@@ -24,6 +24,8 @@ import org.akshar.linguistics.NepaliPadayog
 import org.akshar.linguistics.NepaliSentenceBoundary
 import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.numbers.NepaliNumberEngine
+import org.akshar.linguistics.numbers.NumberOptions
 
 /**
  * Turns the raw text of a Nepali speech recogniser into written Nepali, one segment at a time.
@@ -35,7 +37,10 @@ import org.akshar.linguistics.UserLexiconOverlay
  * 2. joining and splitting of words ([NepaliPadayog]);
  * 3. conservative, lexicon-backed repair of words that are not words ([NepaliConservativeCorrector]),
  *    including a word boundary the recogniser put one syllable group too early or too late;
- * 4. subject-verb agreement ([NepaliGrammarPostProcessor.agreeSpokenClause]).
+ * 4. subject-verb agreement ([NepaliGrammarPostProcessor.agreeSpokenClause]);
+ * 5. numbers ([NepaliNumberEngine]): with [numbers] set, number words become digits where the engine's
+ *    rules are sure (`पाँच सय रुपैयाँ` to `५०० रुपैयाँ`); with `null` they stay as spoken. Either way a
+ *    number word is never "corrected" into a neighbouring word by step 3.
  *
  * Punctuation is not added here: [boundary] answers which mark belongs between two segments, and
  * [VoiceCommitComposer] asks it at the right moment.
@@ -50,6 +55,7 @@ class NepaliSpeechPostProcessor(
     private val overlay: UserLexiconOverlay? = null,
     private val boundaryConfig: NepaliSentenceBoundary.Config = NepaliSentenceBoundary.DEFAULT_CONFIG,
     private val rules: Rules = Rules(),
+    private val numbers: NumberOptions? = null,
 ) {
 
     /**
@@ -77,6 +83,12 @@ class NepaliSpeechPostProcessor(
          * verb after it. Off: it stays in force to the end of the segment, as before this switch.
          */
         val firstPersonOwnClause: Boolean = true,
+        /**
+         * A number word in any accepted spelling (`उनन्तीस`, `सत्ताइस`) and a token with a digit are not
+         * repaired into other words; a number word may only get the dictionary's spelling of the same
+         * number (`पच्चिस` to `पच्चीस`). Off: they are treated like any other word, as before this switch.
+         */
+        val protectNumbers: Boolean = true,
     )
 
     /** Processes a whole utterance and returns it as one string without punctuation. */
@@ -98,7 +110,21 @@ class NepaliSpeechPostProcessor(
             NepaliPadayog.apply(words, context, lexicon, overlay)
         }
         if (rules.agreement) agree(words, context)
+        if (numbers != null) writeNumbers(words, numbers)
         return words
+    }
+
+    /**
+     * Number words to digits inside one segment. The engine decides number by number and leaves the
+     * segment untouched when it holds no number or when it is not sure. A number that the recogniser
+     * split over two segments is not joined: each segment is committed before the next one exists.
+     */
+    private fun writeNumbers(words: MutableList<String>, options: NumberOptions) {
+        val spoken = words.joinToString(" ")
+        val written = NepaliNumberEngine.normalize(spoken, options)
+        if (written == spoken) return
+        words.clear()
+        splitWords(written, words)
     }
 
     /** The context-free spelling conventions of [NepaliOrthography.normalizeWord], family by family. */
@@ -131,8 +157,7 @@ class NepaliSpeechPostProcessor(
         if (!NepaliWordForms.isDevanagariWord(a) || !NepaliWordForms.isDevanagariWord(b)) return false
         if (NepaliWordForms.isKnown(a, lexicon, overlay) && NepaliWordForms.isKnown(b, lexicon, overlay)) return false
         val joined = previousLast + nextFirst
-        return joined in lexicon || overlay?.isPersonalWord(joined) == true ||
-            NepaliWordForms.isCoreWord(joined, lexicon, overlay)
+        return lexicon.isRecognized(joined, overlay) || NepaliWordForms.isCoreWord(joined, lexicon, overlay)
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -168,6 +193,16 @@ class NepaliSpeechPostProcessor(
             } else {
                 null
             }
+            if (rules.protectNumbers && NepaliNumberEngine.isProtected(word)) {
+                // A number may get the dictionary's spelling of the same number and nothing else.
+                val alone = fix != null && fix.compound == NepaliConservativeCorrector.Compound.NONE
+                if (fix != null && alone && sameNumber(word, fix.word)) {
+                    words[i] = fix.word
+                    changed = true
+                }
+                i++
+                continue
+            }
             if (fix != null) {
                 changed = true
                 when (fix.compound) {
@@ -190,6 +225,11 @@ class NepaliSpeechPostProcessor(
             i++
         }
         return changed
+    }
+
+    private fun sameNumber(word: String, fix: String): Boolean {
+        val value = NepaliNumberEngine.valueOf(word) ?: return false
+        return NepaliNumberEngine.valueOf(fix) == value
     }
 
     /**

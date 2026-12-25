@@ -139,6 +139,16 @@ fun AboutScreen() = FlorisScreen {
             summary = stringRes(R.string.about__project_license__summary, "license_name" to "Apache 2.0"),
             onClick = { navController.navigate(Routes.Settings.ProjectLicense) },
         )
+        if (BuildConfig.HAS_ONDEVICE_VOICE) {
+            // The credit the voice model's licence (CC BY 4.0) asks for. It is here and in the
+            // third-party list, and not in the voice panel.
+            Preference(
+                icon = Icons.Outlined.Info,
+                title = stringRes(R.string.about__voice_model_credit__title),
+                summary = stringRes(R.string.about__voice_model_credit__summary),
+                onClick = { navController.navigate(Routes.Settings.ThirdPartyLicenses) },
+            )
+        }
         Preference(
             icon = Icons.Outlined.Description,
             title = stringRes(id = R.string.about__third_party_licenses__title),

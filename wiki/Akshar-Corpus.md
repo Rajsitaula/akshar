@@ -6,7 +6,7 @@ It exists to solve a core problem in Nepali language technology: growing high-qu
 
 > [!IMPORTANT]
 > **Provenance & Data Boundary Summary:**
-> - **Bundled Offline Lexicon (`akshar_ne_v1.akd`, `193,423` Nepali words + `8,324` MWE/bigram heads):** combines the `50,000`-word Madan Puraskar Pustakalaya (`LGPL-2.1-only`) base (`akshar_ne_v1.tsv`), normalized word-only Nepali vocabulary (`113,403` single headwords + `14` compounds + `9,966` MWEs integrated on `2026-12-19`, plus `61,010` inflected single word forms appearing in definition text integrated on `2026-12-22`; word forms only, zero definitions) from `bikashpadhikari/nepali-brihat-sabdakosh-json` (underlying work: Nepal Academy's *Nepali Brihat Sabdakosh* extracted from a third-party Android app; MIT covers code only, dictionary data license unknown, no redistribution permission obtained, tracked as an owner-approved compliance exception separately in [`PROVENANCE.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json), and excluded from official F-Droid pure-FOSS builds), and empirical frequencies + `12,000` adjacent bigrams from University of Leipzig `nep_news_2020_100K` (`CC-BY-4.0`, aggregate counts only).
+> - **Bundled Offline Lexicon (`akshar_ne_v1.akd`):** The Nepali lexicon in the source tree (`akshar_ne_v1.akd`) holds <!--lex:entries-->165,474<!--/lex--> entries: <!--lex:from-hunspell-->49,931<!--/lex--> from the Madan Puraskar Pustakalaya (MPP) Hunspell dictionary (its roots and the forms its affix rules make, `LGPL-2.1-only`), <!--lex:from-own-lists-->303<!--/lex--> from the project's own lists (`Apache-2.0`) and <!--lex:from-admitted-->115,240<!--/lex--> words admitted by the project's pipeline on the evidence of open sources; weights and word pairs are computed from aggregate counts of open corpora (zero raw sentences). The Academy-derived word lists (a third-party dump of the *Nepali Brihat Sabdakosh*; no licence was found for the data) are quarantined: no build of this source tree reads them. The released <!--lex:released-tag-->v0.8.0-alpha.1<!--/lex--> APKs still carry the older lexicon of <!--lex:released-entries-->193,423<!--/lex--> entries that contained them. Sources, licences and attribution: [Lexicon provenance](https://github.com/Rajsitaula/akshar/blob/main/docs/LEXICON_PROVENANCE.md).
 > - **English & Starter Fallback:** bundled `58,000`-word English dictionary (`en_US/akshar_en_v1.tsv`, SCOWL Size 60, permissive) and the Phase 1 starter fallback (`1,575` Nepali words + `110` bigrams, `generated` / provisional).
 > - Long-term community targets (`100k` human-verified Nepali words, `200k` Romanized pairs, `50k` sentences, `1M` n-grams, `5k` benchmarks) are **adjustable collection goals**, not completed counts.
 
@@ -34,13 +34,13 @@ Key automated invariants:
 ## Current Dataset Catalog & Collection Targets
 
 <!-- AKSHAR:GENERATED:START id="corpus-catalog" -->
-> This catalog reports exact, verifiable counts and provenance separately from project-owner integration decisions. Akshar's compiled akshar_ne_v1.akd (193,423 words + 8,324 MWE/bigram heads) merges the 50,000-word Madan Puraskar Pustakalaya ne_NP base (LGPL-2.1) with 113,403 normalized headwords, 61,010 inflected word forms appearing in definition text, 14 compounds, and 9,966 MWEs (word forms only; zero definitions/editorial content) derived from bikashpadhikari/nepali-brihat-sabdakosh-json (underlying: Nepal Academy's Nepali Brihat Sabdakosh from a third-party Android app; MIT covers code only, dictionary data license unknown, no redistribution permission obtained; integrated by explicit project-owner decisions on 2026-12-19 and 2026-12-22 and excluded from official F-Droid pure-FOSS builds), calibrated with independent empirical frequencies and 12,000 bigrams from University of Leipzig nep_news_2020_100K (CC-BY-4.0).
+> This catalog reports exact, verifiable counts and provenance. The record of the shipped Nepali lexicon (akshar-ne-lexicon-v1) is written by tools/provenance/sync.py from app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json; its sources, licences and attribution are listed in docs/LEXICON_PROVENANCE.md. The Academy-derived word lists are quarantined and are in no dataset of this catalog.
 
 ### Collection Targets vs. Verified Counts
 
 | Metric | Long-Term Target | Human-Verified | Imported | Provisional Generated |
 | :--- | ---: | ---: | ---: | ---: |
-| Unique Nepali Words | 100,000 | 0 | 50,000 | 1,575 |
+| Unique Nepali Words | 100,000 | 0 | <!--lex:from-hunspell-->49,931<!--/lex--> | <!--lex:generated-entries-->115,543<!--/lex--> |
 | Romanized Pairs | 200,000 | 0 | 0 | 0 |
 | Sentence Pairs | 50,000 | 0 | 0 | 0 |
 | Contextual Ngram Sequences | 1,000,000 | 0 | 0 | 110 |
@@ -50,7 +50,7 @@ Key automated invariants:
 
 | Dataset ID | Locale | Tier | License | Records | Manifest |
 | :--- | :--- | :--- | :--- | ---: | :--- |
-| `mpp-ne-np-v1` | `ne-NP` | `imported` | `LGPL-2.1-only` | 50,000 | [`mpp-ne-np-v1.manifest.json`](https://github.com/Rajsitaula/akshar/blob/main/corpus/manifests/mpp-ne-np-v1.manifest.json) |
+| `akshar-ne-lexicon-v1` | `ne-NP` | `generated` | parts: <!--lex:licence-parts-->LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT<!--/lex--> | <!--lex:entries-->165,474<!--/lex--> | [`akshar-ne-lexicon-v1.manifest.json`](https://github.com/Rajsitaula/akshar/blob/main/corpus/manifests/akshar-ne-lexicon-v1.manifest.json) |
 | `scowl-en-us-v1` | `en-US` | `imported` | `SCOWL-Permissive` | 58,000 | [`scowl-en-us-v1.manifest.json`](https://github.com/Rajsitaula/akshar/blob/main/corpus/manifests/scowl-en-us-v1.manifest.json) |
 | `akshar-starter-lexicon-v1` | `ne-NP` | `generated` | `Apache-2.0` | 1,575 | [`akshar-starter-lexicon-v1.manifest.json`](https://github.com/Rajsitaula/akshar/blob/main/corpus/manifests/akshar-starter-lexicon-v1.manifest.json) |
 | `unicode-normalization-seed-v1` | `ne-NP` | `human-verified` | `CC0-1.0` | 20 | [`unicode-normalization-seed-v1.manifest.json`](https://github.com/Rajsitaula/akshar/blob/main/corpus/manifests/unicode-normalization-seed-v1.manifest.json) |
@@ -63,7 +63,7 @@ Key automated invariants:
 | Locale | Dictionary Version | Words | License | Provisional Frequencies | Provenance |
 | :--- | :--- | ---: | :--- | :--- | :--- |
 | `en-US` | `akshar_en_v1` | 58,000 | `MIT` | Yes | [`PROVENANCE.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/en_US/PROVENANCE.json) |
-| `ne-NP` | `akshar_ne_v1` | 193,423 (`AKD1`; 50,000 MPP TSV) | `LGPL-2.1-only` | No (Leipzig CC-BY-4.0) | [`PROVENANCE.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json) |
+| `ne-NP` | `akshar_ne_v1` | <!--lex:entries-->165,474<!--/lex--> | parts: <!--lex:licence-parts-->LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT<!--/lex--> | No (counts of open corpora) | [`PROVENANCE.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json) |
 
 *Catalog source: [`corpus/manifests/catalog.json`](https://github.com/Rajsitaula/akshar/blob/main/corpus/manifests/catalog.json)*
 <!-- AKSHAR:GENERATED:END id="corpus-catalog" -->

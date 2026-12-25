@@ -117,12 +117,12 @@ export class ContributionService {
 			comment?: string | null;
 		}
 	): Promise<ServiceResult<{ contribution: ContributionRecord; vote: ContributionVoteRecord }>> {
-		if (!['verify', 'reject', 'correction'].includes(params.voteType)) {
+		if (!['verify', 'reject', 'correction', 'unsure'].includes(params.voteType)) {
 			return {
 				ok: false,
 				status: 400,
 				code: 'invalid_vote_type',
-				errors: ['Vote type must be verify, reject, or correction.']
+				errors: ['Vote type must be verify, reject, correction, or unsure.']
 			};
 		}
 
@@ -213,7 +213,8 @@ export class ContributionService {
 		let transitionAction: string | null = null;
 		let transitionReason: string | null = null;
 
-		if (contribution.status === 'pending') {
+		// "I do not know" is recorded so it is not asked again, and changes nothing.
+		if (contribution.status === 'pending' && params.voteType !== 'unsure') {
 			if (params.voteType === 'correction') {
 				nextStatus = 'disputed';
 				transitionAction = 'marked_disputed';

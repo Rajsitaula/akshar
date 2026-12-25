@@ -98,6 +98,35 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             self.assertEqual(full_props["akshar:voice_typing_included"], "true")
             self.assertNotEqual(off_bom["serialNumber"], full_bom["serialNumber"])
 
+            # The voice model travels with its own licence, credit and checksums, and only in voice editions.
+            asset_prov = json.loads((REPO_ROOT / "docs" / "ASSET_PROVENANCE.json").read_text(encoding="utf-8"))
+            model_record = next(
+                g["model_record"] for g in asset_prov["bundled_asset_groups"] if g["id"] == "shrota-tiny-v9-model"
+            )
+            self.assertFalse(
+                [c for c in off_bom["components"] if c["bom-ref"].startswith("data:shrota-")],
+                "the Strict Offline SBOM must not list Shrota files",
+            )
+            model_comp = next(c for c in full_bom["components"] if c["bom-ref"].startswith("data:shrota-tiny-v9-model@"))
+            self.assertEqual(model_comp["licenses"], [{"license": {"id": "CC-BY-4.0"}}])
+            self.assertEqual(model_comp["copyright"], "Copyright (c) 2026 Nikit Hamal")
+            model_props = val.props_to_dict(model_comp)
+            self.assertEqual(model_props["akshar:license_status"], "verified-open")
+            self.assertEqual(model_props["akshar:changes"], "none")
+            self.assertEqual(model_props["akshar:attribution"], model_record["attribution"])
+            self.assertEqual(
+                model_props["akshar:upstream:model_revision"],
+                model_record["verified_against"]["model_repository_revision"],
+            )
+            self.assertEqual(
+                {f["name"]: f["hashes"][0]["content"] for f in model_comp["components"]},
+                {f["name"]: f["sha256"] for f in model_record["files"]},
+            )
+            rules_comp = next(c for c in full_bom["components"] if c["bom-ref"].startswith("data:shrota-boundary-rules@"))
+            self.assertEqual(rules_comp["licenses"], [{"license": {"id": "MIT"}}])
+            root_licences = full_bom["metadata"]["component"].get("licenses", [])
+            self.assertIn({"license": {"id": "Apache-2.0"}}, root_licences, "the app itself stays Apache-2.0")
+
     def test_gradle_resolved_graph_and_aboutlibraries_integration(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
@@ -233,7 +262,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             st = next(c for c in off_bom["components"] if c["name"] == "stately-common-jvm")
             self.assertEqual(st["licenses"], [{"license": {"id": "Apache-2.0"}}])
 
-    def test_validator_rejects_mislabeled_sabdakosh_and_forbidden_offline_permissions(self) -> None:
+    def test_validator_rejects_quarantined_data_and_forbidden_offline_permissions(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
             off_bom = gen.generate_android_sbom(REPO_ROOT, "offline", "debug", "0.4.0-alpha.1", "2026-12-19T12:00:00Z")
@@ -244,14 +273,90 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                 if prop["name"] == "akshar:manifest_permissions":
                     prop["value"] += ",android.permission.INTERNET"
 
-            # Tamper 2: falsely label sabdakosh headwords as MIT
+            # Tamper 2: bring a quarantined dictionary list back as a component under an open label
+            self.assertFalse(
+                any(c["bom-ref"].startswith(val.QUARANTINED_COMPONENT_PREFIXES) for c in off_bom["components"]),
+                "The clean build must not list the quarantined word lists",
+            )
+            off_bom["components"].append(
+                {
+                    "type": "data",
+                    "bom-ref": "data:nepali-extended-headwords@akshar_ne_v1",
+                    "name": "Extended headwords",
+                    "version": "akshar_ne_v1",
+                    "licenses": [{"license": {"id": "MIT"}}],
+                }
+            )
+            # Tamper 3: strip the licence of a corpus that stands behind the lexicon weights
             for comp in off_bom["components"]:
-                if comp["bom-ref"].startswith("data:nepali-extended-headwords@"):
-                    comp["licenses"] = [{"license": {"id": "MIT"}}]
+                if comp["bom-ref"].startswith("data:tatoeba-npi@"):
+                    comp["licenses"] = []
 
             errs = val.validate_android_sbom_pair(off_bom, full_bom)
             self.assertTrue(any("INTERNET" in e for e in errs), f"Expected INTERNET error, got {errs}")
-            self.assertTrue(any("MUST NOT falsely assign" in e for e in errs), f"Expected MIT fraud error, got {errs}")
+            self.assertTrue(any("quarantined data component" in e for e in errs), f"Expected quarantine error, got {errs}")
+            self.assertTrue(any("lexicon input without a licence" in e for e in errs), f"Expected licence error, got {errs}")
+
+    def test_lexicon_packs_and_sources_come_from_the_record_of_the_build(self) -> None:
+        """The SBOM carries every pack the lexicon build read, with the licence of the pack manifest."""
+        prov = json.loads(
+            (REPO_ROOT / "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json").read_text(encoding="utf-8")
+        )
+        record = prov["lexicon_manifest"]
+        read_packs = {name: pack for name, pack in record["packs"].items() if pack["read_by_this_build"]}
+        self.assertTrue(read_packs)
+        off_bom = gen.generate_android_sbom(REPO_ROOT, "offline", "debug", "0.4.0-alpha.1", "2026-12-19T12:00:00Z")
+        full_bom = gen.generate_android_sbom(REPO_ROOT, "full", "debug", "0.4.0-alpha.1", "2026-12-19T12:00:00Z")
+        by_ref = {c["bom-ref"]: c for c in off_bom["components"]}
+        version = prov["dictionary_version"]
+
+        packs = {
+            val.props_to_dict(c)["akshar:lexicon_pack:id"]: c
+            for c in off_bom["components"]
+            if val.props_to_dict(c).get("akshar:asset_category") == "lexicon-pack"
+        }
+        self.assertEqual(set(packs), set(read_packs))
+        for name, pack in read_packs.items():
+            comp = packs[name]
+            self.assertEqual(comp["bom-ref"], f"data:akshar-lexicon-pack-{name}@{version}")
+            self.assertEqual(comp["licenses"], gen.make_license_list(pack["licence_spdx"]))
+            self.assertEqual(comp["hashes"][0]["content"], pack["pack_manifest"]["sha256"])
+            self.assertEqual(
+                val.props_to_dict(comp)["akshar:lexicon_pack:entries"], str(pack["entries"]["total"])
+            )
+        # A pack the build did not read is not part of the file and is not listed.
+        for name, pack in record["packs"].items():
+            if not pack["read_by_this_build"]:
+                self.assertNotIn(f"data:akshar-lexicon-pack-{name}@{version}", by_ref)
+
+        # Every source of a read pack is a component with a licence.
+        source_count = sum(
+            len(pack["vocabulary_sources"]) + len(pack["sources"]) + len(pack["word_evidence_sources"])
+            for pack in read_packs.values()
+        )
+        inputs = [
+            c for c in off_bom["components"]
+            if val.props_to_dict(c).get("akshar:asset_category") == "compiled-lexicon-input"
+        ]
+        self.assertEqual(len(inputs), source_count)
+        self.assertTrue(all(c.get("licenses") for c in inputs))
+        for stable_ref in ("data:nepali-hunspell-mpp-component@", "data:leipzig-nep-news-2020-100k@"):
+            self.assertTrue(any(ref.startswith(stable_ref) for ref in by_ref), stable_ref)
+
+        # The lexicon itself lists the licences of its parts and its entry count from the same record.
+        lexicon = by_ref[f"data:nepali-compiled-akd1-lexicon@{version}"]
+        self.assertEqual(lexicon["licenses"], [{"expression": record["licence"]["spdx_expression_of_the_parts"]}])
+        self.assertEqual(val.props_to_dict(lexicon)["akshar:akd1_word_count"], str(record["entries"]["total"]))
+        self.assertEqual(val.validate_android_sbom_pair(off_bom, full_bom), [])
+
+        # Tamper: a pack loses its licence, and another pack disappears.
+        first, *rest = sorted(packs)
+        packs[first]["licenses"] = []
+        errs = val.validate_android_sbom_pair(off_bom, full_bom)
+        self.assertTrue(any("lexicon pack without a licence" in e for e in errs), errs)
+        off_bom["components"] = [c for c in off_bom["components"] if c is not packs[first]]
+        errs = val.validate_android_sbom_pair(off_bom, full_bom)
+        self.assertTrue(any("is read by the build but is not a component" in e for e in errs), errs)
 
     def test_validator_rejects_gpl_only_and_dangling_dependency_ref(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -276,7 +381,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                     "libraries": [
                         {
                             "uniqueId": uid,
-                            "licenses": ["unknown-data-license"] if uid == "nepali-extended-headwords" else ["Apache-2.0"],
+                            "licenses": ["Apache-2.0"],
                         }
                         for uid in prov["required_aboutlibraries_ids"]
                     ],
@@ -297,7 +402,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                         "libraries": [
                             {
                                 "uniqueId": u,
-                                "licenses": ["unknown-data-license"] if u == "nepali-extended-headwords" else ["Apache-2.0"],
+                                "licenses": ["Apache-2.0"],
                             }
                             for u in ab_ids
                         ],
@@ -313,6 +418,8 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                         "ime/dict/ne_NP/PROVENANCE.json",
                         "ime/dict/ne_NP/akshar_ne_v1.akd",
                         "ime/dict/ne_NP/akshar_ne_v1.tsv",
+                        "ime/dict/ne_NP/akshar_ne_bigrams_v1.tsv",
+                        "ime/dict/ne_NP/akshar_ne_aliases_v1.tsv",
                         "ime/dict/en_US/README_en_US.txt",
                         "ime/dict/en_US/PROVENANCE.json",
                         "ime/dict/en_US/akshar_en_v1.tsv",

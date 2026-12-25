@@ -13,6 +13,9 @@
 > 3. Stale `app/src/main/config/{libraries,licenses}/icu4c.json` entries were **removed**; in-app acknowledgements now cover FlorisBoard, AOSP, Google/Pictogrammers Material Icons, CLDR v48 emoji + Nepali annotations, MPP `LGPL-2.1`, Leipzig `CC-BY-4.0`, SCOWL `en_US`, Rust `Cargo.lock` crates, and transparent unknown-data-license provenance for the owner-authorized headword-only vocabulary, plus bundled Apache-2.0 `NOTICE` (`app/src/main/assets/license/notice.txt`) surfaced in `ProjectLicenseScreen`.
 > 4. Deterministic **CycloneDX 1.5 JSON SBOMs** (`tools/sbom/generate_sbom.py`, verified by `tools/sbom/validate_compliance.py` and `docs/ASSET_PROVENANCE.json`) are generated separately for Strict Offline APK, Full APK, Rust Cargo, and Website npm in both `android.yml` CI and `release.yml`. See [docs/DATA_SOURCES.md](./DATA_SOURCES.md), [docs/CORPUS_GOVERNANCE.md](./CORPUS_GOVERNANCE.md), and [sdk/LICENSING.md](../sdk/LICENSING.md).
 
+> [!NOTE]
+> **Later change (source tree after `v0.8.0-alpha.1`):** point 3 above and the Issue #35 line of the checklist in section 8 record the state when Issue #35 was closed. Since then the headword lists that have no stated licence were quarantined: they are not in the source tree, no build step reads them, and the app no longer carries an acknowledgement for them. Released APKs that contained them were not changed. The Nepali lexicon of the source tree, its sources, the licence and attribution of each part and the licence questions that are open for the owner are written from the record of the dictionary build to [docs/LEXICON_PROVENANCE.md](./LEXICON_PROVENANCE.md); `python3 tools/provenance/sync.py --check` fails when a statement about the lexicon is out of step with that record.
+
 ## Epistemic Status Legend
 
 Every statement in this document separates **verified codebase/primary-source facts** from **planned actions and compliance targets**:
@@ -49,6 +52,26 @@ Every statement in this document separates **verified codebase/primary-source fa
 
 > [!IMPORTANT]
 > **Upstream AI Policy Boundary**: Akshar is an independent downstream derivative hosted at `https://github.com/Rajsitaula/akshar`. Akshar does **not** submit AI-assisted patches back to `florisboard/florisboard`, thereby respecting upstream's `AI_POLICY.md`. If Akshar retains or references upstream `AI_POLICY.md`, CC-BY-4.0 attribution is preserved; Akshar's own contributor guidelines govern `Rajsitaula/akshar` independently.
+
+### 1.3 Akshar's Code and the Shrota Voice Model Files **[VERIFIED]**
+
+The Offline Voice and Full Editions carry two kinds of material from the Shrota ASR project, under different
+licences. The table is written from the record of the model in [`ASSET_PROVENANCE.json`](ASSET_PROVENANCE.json)
+by `tools/provenance/voice_model.py`; details are in
+[`architecture/VOICE_MODEL_DISTRIBUTION.md`](architecture/VOICE_MODEL_DISTRIBUTION.md).
+
+<!-- AKSHAR:VOICE-MODEL:START id="separation" -->
+| Part | Where | Holder | Licence |
+| --- | --- | --- | --- |
+| Akshar's code, including the Kotlin port of Shrota's feature extraction, decoding and word-boundary post-processing | `app/`, `core/`, `sdk/`, `tools/` | The Akshar Contributors (FlorisBoard Contributors in derived files; the ported algorithms are Copyright (c) 2026 Nikit Hamal, MIT) | **Apache-2.0** (ported parts keep their MIT notice) |
+| Shrota Tiny v9 model files: `model.int8.onnx`, `tokenizer.json` and `cmvn.json` | `app/src/shrota/assets/voice/shrota/` | Copyright (c) 2026 Nikit Hamal | **CC BY 4.0** (`CC-BY-4.0`) |
+| Word-boundary rules `boundary-rules.v1.json` | `app/src/shrota/assets/voice/shrota/` | Copyright (c) 2026 Nikit Hamal | **MIT** |
+| ONNX Runtime | Maven dependency of the voice editions | Microsoft Corporation | **MIT** |
+
+The model files are data that the app loads at run time. They are a separate work: the Apache-2.0 licence of the code does not apply to them, and their licence does not apply to the code. Anyone who redistributes an Akshar voice APK passes on both, each under its own licence, and must keep the credit for the model files: "Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: none."
+<!-- AKSHAR:VOICE-MODEL:END id="separation" -->
+
+The Strict Offline Edition contains neither the model files nor the voice code.
 
 ---
 

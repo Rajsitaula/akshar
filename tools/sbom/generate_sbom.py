@@ -209,6 +209,104 @@ def make_license_list(license_str: Optional[str], fallback_name: Optional[str] =
     return []
 
 
+# Ids that earlier SBOMs gave to two inputs of the Nepali lexicon; kept so that references stay stable.
+LEXICON_INPUT_REF_IDS = {
+    "mpp-ne-np": "nepali-hunspell-mpp-component",
+    "leipzig-nep_news_2020_100K": "leipzig-nep-news-2020-100k",
+}
+LEXICON_INPUT_ABOUTLIBRARIES_IDS = {
+    "mpp-ne-np": "nepali-hunspell-mpp",
+    "leipzig-nep_news_2020_100K": "leipzig-nepali-corpora",
+}
+LEXICON_SOURCES_ABOUTLIBRARIES_ID = "akshar-nepali-lexicon-sources"
+
+
+def lexicon_inputs_from_manifest(ne_prov: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
+    """The packs and sources of the shipped Nepali lexicon as its build recorded them.
+
+    Read from ``lexicon_manifest`` in the Nepali PROVENANCE.json, the one record every statement about the
+    lexicon is written from (tools/provenance/sync.py). One entry per pack the build read and one per source
+    of such a pack, each with the licence the pack manifest gives it. A pack the build did not read is not
+    part of the file and gets no entry. Returns None when the record has no manifest.
+    """
+    manifest = ne_prov.get("lexicon_manifest")
+    if not isinstance(manifest, dict):
+        return None
+    counts = ne_prov.get("corpora_used_for_weights_tiers_and_pairs", {})
+    legacy = ne_prov.get("extended_akd_sources", {}).get("independent_corpus_calibration", {}).get("files", {})
+    out: List[Dict[str, Any]] = []
+    seen: Set[str] = set()
+    for pack_id, pack in manifest.get("packs", {}).items():
+        if not pack.get("read_by_this_build"):
+            continue
+        open_class = pack.get("source_class") == "production"
+        out.append({
+            "id": f"akshar-lexicon-pack-{pack_id}",
+            "name": f"{pack.get('title', pack_id)} (pack '{pack_id}' of the Nepali lexicon)",
+            "category": "lexicon-pack",
+            "license_spdx": pack.get("licence_spdx"),
+            "license_status": "verified-open" if open_class else f"not-production:{pack.get('source_class', '')}",
+            "source_url": "",
+            "aboutlibraries_id": LEXICON_SOURCES_ABOUTLIBRARIES_ID,
+            "hash": pack.get("pack_manifest", {}).get("sha256", ""),
+            "properties": {
+                "akshar:lexicon_pack:id": pack_id,
+                "akshar:lexicon_pack:role": str(pack.get("role", "")),
+                "akshar:lexicon_pack:entries": str(pack.get("entries", {}).get("total", 0)),
+                "akshar:lexicon_pack:source_class": str(pack.get("source_class", "")),
+                "akshar:lexicon_pack:manifest": str(pack.get("pack_manifest", {}).get("file", "")),
+            },
+        })
+        groups = (
+            ("vocabulary", pack.get("vocabulary_sources", [])),
+            ("weights-word-pairs-or-name-marks", pack.get("sources", [])),
+            ("evidence-for-admitted-words", pack.get("word_evidence_sources", [])),
+        )
+        for role, sources in groups:
+            for source in sources:
+                source_id = str(source.get("id", ""))
+                ref_id = LEXICON_INPUT_REF_IDS.get(source_id, source_id)
+                if ref_id in seen:
+                    ref_id = f"{ref_id}-{pack_id}"
+                seen.add(ref_id)
+                spdx = source.get("licence_spdx")
+                source_class = source.get("class", pack.get("source_class"))
+                used = counts.get(source_id, {})
+                digest = used.get("unigram_table_sha256", "")
+                if not digest and ref_id == "leipzig-nep-news-2020-100k":
+                    digest = legacy.get("leipzig_freq", {}).get("sha256", "")
+                if not digest and source_id == "mpp-ne-np":
+                    digest = ne_prov.get("outputs", {}).get("akshar_ne_v1.tsv", {}).get("sha256", "")
+                properties = {
+                    "akshar:provenance:pack": pack_id,
+                    "akshar:provenance:role": role,
+                    "akshar:provenance:licence_basis": (
+                        "SPDX id in the pack manifest" if spdx else "licence as the source states it (pack manifest)"
+                    ),
+                }
+                if role != "vocabulary":
+                    properties["akshar:provenance:contents"] = (
+                        "single-words-only" if role == "evidence-for-admitted-words" else "aggregate-counts-or-single-name-words-only"
+                    )
+                if source.get("attribution") or used.get("attribution"):
+                    properties["akshar:provenance:attribution"] = str(source.get("attribution") or used.get("attribution"))
+                out.append({
+                    "id": ref_id,
+                    "name": str(source.get("title", source_id)),
+                    "category": "compiled-lexicon-input",
+                    "license_spdx": spdx,
+                    "license_name": None if spdx else source.get("licence_as_stated"),
+                    "license_status": (
+                        "verified-open" if source_class == "production" else f"not-production:{source_class}"
+                    ),
+                    "source_url": source.get("url", ""),
+                    "aboutlibraries_id": LEXICON_INPUT_ABOUTLIBRARIES_IDS.get(source_id, LEXICON_SOURCES_ABOUTLIBRARIES_ID),
+                    "hash": digest,
+                    "properties": properties,
+                })
+    return out
+
+
 def finalize_bom(bom: Dict[str, Any]) -> Dict[str, Any]:
     """Sorts lists deterministically and computes a reproducible UUIDv5 serialNumber."""
     bom["components"] = sorted(
@@ -1155,10 +1253,48 @@ def generate_android_sbom(
             "externalReferences": [{"type": "website", "url": grp["source_url"]}] if grp.get("source_url") else [],
             "properties": props_list,
         }
+        model_record = grp.get("model_record")
+        if isinstance(model_record, dict):
+            # A bundled model with a record of its own: the credit, the upstream revision and the
+            # evidence of its licence travel with the component (tools/provenance/voice_model.py).
+            comp["copyright"] = model_record["copyright_notice"]
+            comp["externalReferences"] = [
+                {"type": "vcs", "url": model_record["code_repository"]},
+                {"type": "distribution", "url": model_record["model_repository"]},
+                {"type": "license", "url": model_record["licence"]["url"]},
+            ]
+            props_list.extend([
+                {"name": "akshar:attribution", "value": model_record["attribution"]},
+                {"name": "akshar:changes", "value": model_record["changes"]},
+                {"name": "akshar:upstream:bundled_from_commit", "value": model_record["bundled_from"]["commit"]},
+                {"name": "akshar:upstream:model_revision", "value": model_record["verified_against"]["model_repository_revision"]},
+                {"name": "akshar:upstream:model_revision_date_utc", "value": model_record["verified_against"]["model_repository_revision_date_utc"]},
+                {"name": "akshar:licence:relicensing_commit", "value": model_record["relicensing"]["code_repository_commit"]},
+                {"name": "akshar:licence:relicensing_date_utc", "value": model_record["relicensing"]["code_repository_commit_date_utc"]},
+                {"name": "akshar:licence:notice_sha256", "value": next(f["sha256"] for f in model_record["files"] if f["role"] == "licence-notice")},
+            ])
+            comp["components"] = [
+                {
+                    "type": "file",
+                    "bom-ref": f"file:{gid}/{entry['name']}@{version}",
+                    "name": entry["name"],
+                    "hashes": [{"alg": "SHA-256", "content": entry["sha256"]}],
+                    "licenses": lic_list,
+                    "properties": [
+                        {"name": "akshar:role", "value": entry["role"]},
+                        {"name": "akshar:changes", "value": entry["changes"]},
+                    ],
+                }
+                for entry in model_record["files"]
+            ]
         # Attach cryptographic SHA-256 directly from built APK bytes when available (else PROVENANCE.json)
         apk_assets = apk_info["asset_hashes"] if apk_info is not None else {}
         if gid == "nepali-hunspell-mpp-base":
             comp["hashes"] = [{"alg": "SHA-256", "content": apk_assets.get("ime/dict/ne_NP/akshar_ne_v1.tsv", ne_prov["outputs"]["akshar_ne_v1.tsv"]["sha256"])}]
+            if isinstance(ne_prov.get("lexicon_manifest"), dict):
+                # The text form holds the same entries as the binary: the same parts, the same licences.
+                comp["licenses"] = make_license_list(ne_prov["lexicon_manifest"]["licence"]["spdx_expression_of_the_parts"])
+                props_list.append({"name": "akshar:lexicon:entries", "value": str(ne_prov["lexicon_manifest"]["entries"]["total"])})
         elif gid == "nepali-compiled-akd1-lexicon":
             comp["hashes"] = [{"alg": "SHA-256", "content": apk_assets.get("ime/dict/ne_NP/akshar_ne_v1.akd", ne_prov["outputs"]["akshar_ne_v1.akd"]["sha256"])}]
             props_list.append({"name": "akshar:akd1_word_count", "value": str(ne_prov["outputs"]["akshar_ne_v1.akd"]["entries"])})
@@ -1172,53 +1308,50 @@ def generate_android_sbom(
         dep_map[root_ref].add(bom_ref)
         dep_map.setdefault(bom_ref, set())
 
-        # Expand composite sub-datasets inside akshar_ne_v1.akd (MPP, Leipzig CC-BY-4.0, Extended Headwords)
-        for sub in grp.get("component_datasets", []):
+        # Expand the packs and sources inside the Nepali lexicon. They come from the record of the build
+        # (lexicon_manifest); the list in ASSET_PROVENANCE.json is only read when a record has no manifest.
+        sub_datasets = grp.get("component_datasets", [])
+        if gid == "nepali-compiled-akd1-lexicon":
+            from_manifest = lexicon_inputs_from_manifest(ne_prov)
+            if from_manifest is not None:
+                sub_datasets = from_manifest
+                manifest = ne_prov["lexicon_manifest"]
+                comp["licenses"] = make_license_list(manifest["licence"]["spdx_expression_of_the_parts"])
+                comp["description"] = str(manifest["licence"]["meaning_of_the_expression"])
+                props_list.append({"name": "akshar:lexicon:configuration", "value": str(manifest.get("configuration", ""))})
+                props_list.append({"name": "akshar:lexicon:packs_in_file", "value": ",".join(manifest.get("packs_in_this_build", []))})
+                props_list.append({
+                    "name": "akshar:lexicon:packs_read_for_marks_only",
+                    "value": ",".join(manifest.get("packs_read_for_marks_only", [])),
+                })
+                props_list.append({
+                    "name": "akshar:lexicon:share_alike_packs_in_file",
+                    "value": ",".join(manifest["licence"].get("share_alike_packs_in_the_file", [])),
+                })
+        for sub in sub_datasets:
             sub_id = sub["id"]
             sub_ref = f"data:{sub_id}@{ne_prov['dictionary_version']}"
             sub_props = [
-                {"name": "akshar:asset_category", "value": "compiled-lexicon-input"},
+                {"name": "akshar:asset_category", "value": sub.get("category", "compiled-lexicon-input")},
                 {"name": "akshar:provenance:status", "value": sub["license_status"]},
                 {"name": "akshar:aboutlibraries_id", "value": sub.get("aboutlibraries_id", "")},
             ]
+            sub_props.extend({"name": key, "value": value} for key, value in sub.get("properties", {}).items())
             sub_hashes: List[Dict[str, str]] = []
-            if sub_id == "leipzig-nep-news-2020-100k":
+            if sub.get("hash"):
+                sub_hashes.append({"alg": "SHA-256", "content": sub["hash"]})
+            elif "hash" in sub:
+                pass
+            elif sub_id == "leipzig-nep-news-2020-100k":
                 leipzig_files = ne_prov["extended_akd_sources"]["independent_corpus_calibration"]["files"]
                 sub_hashes.append({"alg": "SHA-256", "content": leipzig_files["leipzig_freq"]["sha256"]})
                 sub_props.append({"name": "akshar:provenance:contents", "value": "aggregate-word-frequencies-and-bigrams-only"})
-            elif sub_id == "nepali-extended-headwords":
-                hw_info = ne_prov["extended_akd_sources"]["headword_only_vocabulary"]
-                sub_hashes.append({"alg": "SHA-256", "content": hw_info["files"]["headwords"]["sha256"]})
-                sub_props.extend(
-                    [
-                        {"name": "akshar:provenance:upstream_repo", "value": hw_info["upstream_repository"]},
-                        {"name": "akshar:provenance:underlying_work", "value": hw_info["underlying_work"]},
-                        {"name": "akshar:provenance:fields_extracted", "value": ",".join(hw_info["fields_extracted"])},
-                        {"name": "akshar:provenance:definitions_included", "value": "false"},
-                        {"name": "akshar:provenance:redistribution_permission_obtained", "value": "false"},
-                        {"name": "akshar:provenance:legal_clearance_obtained", "value": "false"},
-                        {"name": "akshar:provenance:is_open_source_license", "value": "false"},
-                        {"name": "akshar:provenance:owner_override_date", "value": str(sub.get("owner_override_date", "2026-12-19"))},
-                    ]
-                )
-            elif sub_id == "nepali-extended-definition-words":
-                hw_info = ne_prov["extended_akd_sources"]["headword_only_vocabulary"]
-                def_file = hw_info["files"].get("definition_words")
-                if def_file:
-                    sub_hashes.append({"alg": "SHA-256", "content": def_file["sha256"]})
-                    sub_props.append({"name": "akshar:provenance:source_file", "value": def_file["path"]})
-                sub_props.extend(
-                    [
-                        {"name": "akshar:provenance:upstream_repo", "value": hw_info["upstream_repository"]},
-                        {"name": "akshar:provenance:underlying_work", "value": hw_info["underlying_work"]},
-                        {"name": "akshar:provenance:fields_extracted", "value": ",".join(hw_info["fields_extracted"])},
-                        {"name": "akshar:provenance:definitions_included", "value": "false"},
-                        {"name": "akshar:provenance:redistribution_permission_obtained", "value": "false"},
-                        {"name": "akshar:provenance:legal_clearance_obtained", "value": "false"},
-                        {"name": "akshar:provenance:is_open_source_license", "value": "false"},
-                        {"name": "akshar:provenance:owner_override_date", "value": str(sub.get("owner_override_date", "2026-12-22"))},
-                    ]
-                )
+            elif sub.get("count_table_corpus_id"):
+                # A corpus that enters the lexicon only as aggregate counts: pin the committed count table.
+                used = ne_prov["corpora_used_for_weights_tiers_and_pairs"][sub["count_table_corpus_id"]]
+                sub_hashes.append({"alg": "SHA-256", "content": used["unigram_table_sha256"]})
+                sub_props.append({"name": "akshar:provenance:contents", "value": "aggregate-word-and-word-pair-counts-only"})
+                sub_props.append({"name": "akshar:provenance:attribution", "value": str(used.get("attribution", ""))})
             elif sub_id == "nepali-hunspell-mpp-component":
                 sub_hashes.append({"alg": "SHA-256", "content": ne_prov["outputs"]["akshar_ne_v1.tsv"]["sha256"]})
 

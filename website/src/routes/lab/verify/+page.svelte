@@ -444,6 +444,13 @@
 									<button
 										type="button"
 										class="btn btn-sm btn-ghost"
+										onclick={() => castVote(item.id, 'unsure')}
+									>
+										? I do not know (थाहा छैन)
+									</button>
+									<button
+										type="button"
+										class="btn btn-sm btn-ghost"
 										onclick={() => openRejectOrFlag(item, 'reject')}
 									>
 										✕ Reject / Flag (अस्वीकार)

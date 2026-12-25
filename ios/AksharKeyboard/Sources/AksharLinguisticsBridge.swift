@@ -379,7 +379,9 @@ public final class KmpAksharLinguisticsBridge: AksharLinguisticsEngine {
             overlay: userOverlay,
             allowPossiblyOffensive: allowPossiblyOffensive,
             englishEngine: englishEngine,
-            previousPreviousNepaliWord: nil
+            previousPreviousNepaliWord: nil,
+            languageModel: nil,
+            contextRule: nil
         ).map(Self.mapCandidate)
     }
 
@@ -395,7 +397,8 @@ public final class KmpAksharLinguisticsBridge: AksharLinguisticsEngine {
             maxCandidates: Int32(max(0, maxCandidates)),
             overlay: userOverlay,
             allowPossiblyOffensive: allowPossiblyOffensive,
-            previousPreviousNepaliWord: nil
+            previousPreviousNepaliWord: nil,
+            languageModel: nil
         ).map(Self.mapCandidate)
     }
 
@@ -409,7 +412,8 @@ public final class KmpAksharLinguisticsBridge: AksharLinguisticsEngine {
             maxCandidates: Int32(max(0, maxCandidates)),
             overlay: userOverlay,
             allowPossiblyOffensive: allowPossiblyOffensive,
-            previousPreviousNepaliWord: nil
+            previousPreviousNepaliWord: nil,
+            languageModel: nil
         ).map(Self.mapCandidate)
     }
 
@@ -429,7 +433,8 @@ public final class KmpAksharLinguisticsBridge: AksharLinguisticsEngine {
             allowPossiblyOffensive: allowPossiblyOffensive,
             overlay: userOverlay,
             isLikelyProperNoun: false,
-            previousPreviousWord: nil
+            previousPreviousWord: nil,
+            languageModel: nil
         ).map(Self.mapCandidate)
     }
 

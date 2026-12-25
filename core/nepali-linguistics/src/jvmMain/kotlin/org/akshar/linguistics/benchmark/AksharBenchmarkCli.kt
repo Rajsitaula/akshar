@@ -33,9 +33,15 @@ import org.akshar.linguistics.EnglishWordEngine
 import org.akshar.linguistics.NepaliAutocorrectEngine
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliGrammarPostProcessor
+import org.akshar.linguistics.NepaliMorphologyEngine
+import org.akshar.linguistics.NepaliVerbForms
+import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.NepaliWordPredictor
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.TransliterationEnhancementConfig
+import org.akshar.linguistics.context.PreviousWordKinds
+import org.akshar.linguistics.context.RomanContextRule
+import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -45,6 +51,21 @@ import kotlin.math.roundToLong
  * Reproducible JVM benchmark CLI executing the shared `:core:nepali-linguistics` engine directly
  * against `benchmarks/datasets/` and emitting JSONL predictions + hardware/runtime metadata for
  * `benchmarks/tools/evaluate.py`.
+ *
+ * The `word-coverage` subcommand does not run a benchmark: it says, for every word of a list,
+ * whether the keyboard knows it and why (see [describeWord]). `tools/dict-pipeline/coverage_report.py`
+ * calls it.
+ *
+ * Language model (optional): `--lm a.aklm[,b.aklm]` maps the files and gives the model to next-word
+ * prediction and to the Romanized candidates, as the keyboard does when a pack is installed;
+ * `--lm-next-rule`, `--lm-roman-weight` and `--lm-roman-cap` set an operating point other than the
+ * shipped one, and `--next-word-out` writes one line per next-word probe so two runs can be
+ * compared record by record. Without `--lm` every output is what it was before the option
+ * existed. The `lm-typing` subcommand is [LanguageModelTypingCli].
+ *
+ * Correction aliases (optional): `--ne-aliases akshar_ne_aliases_v1.tsv` attaches the alias table
+ * to the Nepali lexicon, as the keyboard does when the asset is present. Without the option no
+ * alias is known, so a run measures the lexicon alone.
  */
 object AksharBenchmarkCli {
 
@@ -54,6 +75,22 @@ object AksharBenchmarkCli {
 
     @JvmStatic
     fun main(args: Array<String>) {
+        if (args.firstOrNull() == WORD_COVERAGE_COMMAND) {
+            runWordCoverage(parseArgs(args.copyOfRange(1, args.size)))
+            return
+        }
+        if (args.firstOrNull() == LanguageModelTypingCli.COMMAND) {
+            LanguageModelTypingCli.run(parseArgs(args.copyOfRange(1, args.size)))
+            return
+        }
+        if (args.firstOrNull() == TypingContextCli.COMMAND) {
+            TypingContextCli.run(parseArgs(args.copyOfRange(1, args.size)))
+            return
+        }
+        if (args.firstOrNull() == SpellingStudyCli.COMMAND) {
+            SpellingStudyCli.run(parseArgs(args.copyOfRange(1, args.size)))
+            return
+        }
         val opts = parseArgs(args)
         val datasetsDir = File(opts["suite-dir"] ?: opts["datasets-dir"] ?: "benchmarks/datasets")
         val predictionsOut = File(opts["predictions-out"] ?: "build/benchmark/predictions.jsonl")
@@ -82,15 +119,28 @@ object AksharBenchmarkCli {
 
         var dictBytes = 0L
         val dictionaryFormat: String
-        val lexicon = when {
+        val loadedLexicon = when {
             neAkdFile != null -> {
                 dictionaryFormat = "akd1"
                 val akdBytes = neAkdFile.readBytes()
                 dictBytes += akdBytes.size.toLong()
-                AksharDictionaryLoader.loadNepaliBinaryLexicon(
+                val loaded = AksharDictionaryLoader.loadNepaliBinaryLexicon(
                     bytes = akdBytes,
                     base = NepaliCoreLexicon.default(),
                 )
+                // An operating point other than the shipped one, for the trade-off runs.
+                val weak = opts["weak-form-max-weight"]?.toIntOrNull()
+                val tailRoots = opts["tail-roots"]?.toBooleanStrictOrNull()
+                val tailCost = opts["tail-neighbour-cost"]?.toDoubleOrNull()
+                val tailConjunct = opts["tail-missing-conjunct"]?.toBooleanStrictOrNull()
+                val before = loaded.eligibility
+                val config = before.copy(
+                    weakFormMaxWeight = weak ?: before.weakFormMaxWeight,
+                    recognitionTailRoots = tailRoots ?: before.recognitionTailRoots,
+                    recognitionOnlyNeighbourMaxEditCost = tailCost ?: before.recognitionOnlyNeighbourMaxEditCost,
+                    recognitionOnlyMissingConjunctMember = tailConjunct ?: before.recognitionOnlyMissingConjunctMember,
+                )
+                if (config == loaded.eligibility) loaded else loaded.withEligibility(config)
             }
             neDictFile != null -> {
                 dictionaryFormat = "tsv"
@@ -104,6 +154,14 @@ object AksharBenchmarkCli {
                 dictionaryFormat = "tsv"
                 NepaliCoreLexicon.default()
             }
+        }
+        // The correction alias table, as the keyboard attaches it when the asset is present.
+        val aliasFile = opts["ne-aliases"]?.let { File(it) }?.takeIf { it.isFile }
+        val lexicon = if (aliasFile == null) {
+            loadedLexicon
+        } else {
+            dictBytes += aliasFile.length()
+            AksharDictionaryLoader.attachAliases(loadedLexicon, aliasFile.readText(StandardCharsets.UTF_8))
         }
 
         val englishEngine = if (enDictFile != null) {
@@ -120,6 +178,10 @@ object AksharBenchmarkCli {
         )
         val autocorrect = NepaliAutocorrectEngine(lexicon = lexicon)
         val predictor = NepaliWordPredictor(lexicon = lexicon)
+        // Null without --lm: every call below then takes the path it took before the option existed.
+        val typingModel = LanguageModelTypingCli.typingModelOf(opts)
+        val contextRule = TypingContextCli.ruleOf(opts)
+        val nextWordLines = if (opts["next-word-out"] != null) ArrayList<String>(256) else null
 
         // Trigger lazy Romanized index build and autocorrect length buckets inside cold-start window.
         transliterator.transliterate("namaste", maxCandidates = 5)
@@ -148,7 +210,7 @@ object AksharBenchmarkCli {
                 val id = rec.str("id")
                 val input = rec.str("input")
                 val t0 = System.nanoTime()
-                val candidates = transliterator.transliterate(input, maxCandidates = 5)
+                val candidates = transliterator.transliterate(input, maxCandidates = 5, languageModel = typingModel)
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000.0
                 val autoCommit = candidates.firstOrNull { it.isAutoCommit }?.text
                 predictionLines.add(
@@ -177,6 +239,8 @@ object AksharBenchmarkCli {
                     transliterator = transliterator,
                     sentence = input,
                     lexicon = if (applyGrammar) lexicon else null,
+                    languageModel = typingModel,
+                    contextRule = contextRule,
                 )
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000.0
                 predictionLines.add(
@@ -204,7 +268,12 @@ object AksharBenchmarkCli {
                             previousNepaliWord = prev,
                             maxCandidates = 3,
                             previousPreviousNepaliWord = prevPrev,
+                            languageModel = typingModel,
                         ).map { it.text }
+                        nextWordLines?.add(
+                            listOf("$id#$i", prevPrev.orEmpty(), prev, target, preds.joinToString(" "))
+                                .joinToString("\t"),
+                        )
                         nextWordTotal++
                         if (preds.firstOrNull() == target) nextWordTop1++
                         if (target in preds.take(3)) nextWordTop3++
@@ -265,7 +334,7 @@ object AksharBenchmarkCli {
         }
         for (prev in BENCHMARK_NEXT_WORD_CONTEXTS) {
             val t0 = System.nanoTime()
-            predictor.predictNextWords(prev, maxCandidates = 5)
+            predictor.predictNextWords(prev, maxCandidates = 5, languageModel = typingModel)
             suggestionLatenciesMs.add((System.nanoTime() - t0) / 1_000_000.0)
         }
 
@@ -305,6 +374,7 @@ object AksharBenchmarkCli {
                     previousNepaliWord = prev,
                     maxCandidates = 5,
                     previousPreviousNepaliWord = prevPrev,
+                    languageModel = typingModel,
                 )
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000.0
                 predictionLines.add(
@@ -320,6 +390,10 @@ object AksharBenchmarkCli {
 
         predictionsOut.parentFile?.mkdirs()
         predictionsOut.writeText(predictionLines.joinToString("\n") + "\n", StandardCharsets.UTF_8)
+        if (nextWordLines != null) {
+            File(opts.getValue("next-word-out"))
+                .writeText(nextWordLines.joinToString("\n") + "\n", StandardCharsets.UTF_8)
+        }
 
         val deviceInfo = buildJsonObject {
             put("engine_name", "Akshar Engine (KMP JVM)")
@@ -369,10 +443,12 @@ object AksharBenchmarkCli {
         )
     }
 
-    private fun transliterateSentence(
+    internal fun transliterateSentence(
         transliterator: RomanizedNepaliTransliterator,
         sentence: String,
         lexicon: NepaliCoreLexicon? = null,
+        languageModel: NepaliTypingLanguageModel? = null,
+        contextRule: RomanContextRule? = null,
     ): List<String> {
         val rawTokens = sentence.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (rawTokens.isEmpty()) return listOf("")
@@ -403,6 +479,8 @@ object AksharBenchmarkCli {
                 previousNepaliWord = prevNepali,
                 maxCandidates = 5,
                 previousPreviousNepaliWord = prevPrevNepali,
+                languageModel = languageModel,
+                contextRule = contextRule,
             )
             val wrapped = if (cands.isEmpty()) {
                 listOf(rawToken)
@@ -414,6 +492,11 @@ object AksharBenchmarkCli {
             perTokenAlts.add(wrapped)
             if (DevanagariUnicodeComposer.containsDevanagari(topText)) {
                 prevPrevNepali = prevNepali
+                prevNepali = topText
+            } else if (PreviousWordKinds.isNumber(topText)) {
+                // A number stays the previous word, as the keyboard passes the token before the
+                // cursor whatever it is: the follower term needs it.
+                prevPrevNepali = null
                 prevNepali = topText
             } else if (topText.isNotEmpty() && topText.all { it in 'a'..'z' || it in 'A'..'Z' }) {
                 prevPrevNepali = null
@@ -508,16 +591,16 @@ object AksharBenchmarkCli {
         return obj.toString()
     }
 
-    private fun readJsonl(file: File): List<JsonObject> =
+    internal fun readJsonl(file: File): List<JsonObject> =
         file.readLines(StandardCharsets.UTF_8)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .map { json.parseToJsonElement(it).jsonObject }
 
-    private fun JsonObject.str(key: String): String =
+    internal fun JsonObject.str(key: String): String =
         this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
 
-    private fun measureUsedHeapMb(): Double {
+    internal fun measureUsedHeapMb(): Double {
         System.gc()
         val rt = Runtime.getRuntime()
         return (rt.totalMemory() - rt.freeMemory()).toDouble() / (1024.0 * 1024.0)
@@ -527,7 +610,7 @@ object AksharBenchmarkCli {
     private fun round4(v: Double): Double = (v * 10_000.0).roundToLong() / 10_000.0
     private fun round6(v: Double): Double = (v * 1_000_000.0).roundToLong() / 1_000_000.0
 
-    private fun percentile(samples: List<Double>, p: Double): Double {
+    internal fun percentile(samples: List<Double>, p: Double): Double {
         if (samples.isEmpty()) return 0.0
         val sorted = samples.sorted()
         val idx = (((p / 100.0) * (sorted.size - 1)).toInt()).coerceIn(0, sorted.lastIndex)
@@ -561,7 +644,165 @@ object AksharBenchmarkCli {
         "प्रसासन", "सम्बिधान",
     )
 
-    private fun parseArgs(args: Array<String>): Map<String, String> {
+    private const val WORD_COVERAGE_COMMAND = "word-coverage"
+
+    /** Same limit as `ShrotaCoreLexicon`: the voice decoder accepts no shorter inflected form. */
+    private const val MIN_INFLECTED_LENGTH = 3
+
+    private const val DEFAULT_NE_AKD = "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd"
+
+    /** Column names of the `word-coverage` output, in order. */
+    const val WORD_COVERAGE_HEADER: String =
+        "word\tknown\thow\tflags\tfrequency\ttier\troot\tsuffix\ttyping_known\tranked"
+
+    /**
+     * What the keyboard knows about one word.
+     *
+     * [known] is the voice decoder's test (`ShrotaCoreLexicon.contains` in the app, mirrored here
+     * because the core module cannot depend on app sources): a lexicon entry that is not flagged
+     * as possibly offensive, or else a form of at least three characters that
+     * [NepaliMorphologyEngine] accepts. [how] is `lexicon`, `morphology`, `offensive` (listed, but
+     * the decoder treats it as unknown) or `unknown`.
+     *
+     * [typingKnown] and [ranked] are the two tests the text stage and the conservative corrector
+     * use ([NepaliWordForms.isKnown] and [NepaliWordForms.isCoreWord]), the same calls as the
+     * voice harness option `--word-info`. They accept more inflections than [known] does.
+     */
+    class WordCoverage(
+        val word: String,
+        val known: Boolean,
+        val how: String,
+        val flags: List<String>,
+        val frequency: Int,
+        val tier: String,
+        val root: String,
+        val suffix: String,
+        val typingKnown: Boolean,
+        val ranked: Boolean,
+    ) {
+        fun toTsv(): String = listOf(
+            word,
+            if (known) "1" else "0",
+            how,
+            flags.joinToString(","),
+            frequency.toString(),
+            tier,
+            root,
+            suffix,
+            if (typingKnown) "1" else "0",
+            if (ranked) "1" else "0",
+        ).joinToString("\t")
+    }
+
+    /**
+     * Describes one token against [lexicon]; see [WordCoverage]. The token is judged in the
+     * canonical Devanagari form the composer writes; [WordCoverage.word] keeps it as given.
+     */
+    fun describeWord(word: String, lexicon: NepaliCoreLexicon): WordCoverage {
+        // The word is looked up as written, as ShrotaCoreLexicon does: no reordering of marks here.
+        val entry = lexicon.entry(word)
+        val inflected = entry == null && word.length >= MIN_INFLECTED_LENGTH &&
+            NepaliMorphologyEngine.isValidInflectedDevanagari(word, lexicon)
+        val info = NepaliWordForms.describe(word, lexicon, null)
+
+        var root = ""
+        var suffix = ""
+        if (inflected) {
+            val split = NepaliMorphologyEngine.decomposeDevanagari(word, lexicon)
+            if (split != null) {
+                root = split.first
+                suffix = split.second
+            } else {
+                root = NepaliVerbForms.analyze(word, lexicon)?.infinitive.orEmpty()
+                suffix = endingAfter(word, root)
+            }
+        } else if (entry == null && info.isKnown) {
+            root = info.lemma.orEmpty()
+            suffix = endingAfter(word, root)
+        }
+
+        val flags = ArrayList<String>(4)
+        if (entry != null) {
+            if (entry.isPossiblyOffensive) flags.add("offensive")
+            if (entry.isSecondaryVariant) flags.add("variant")
+            if (entry.isExtendedVocabulary) flags.add("extended")
+            if (entry.isCompound) flags.add("compound")
+        }
+        val tier = when {
+            entry == null -> ""
+            entry.isExtendedVocabulary -> "unranked"
+            entry.frequency >= 700 -> "high"
+            entry.frequency >= 500 -> "mid"
+            else -> "low"
+        }
+        val how = when {
+            entry != null && entry.isPossiblyOffensive -> "offensive"
+            entry != null -> "lexicon"
+            inflected -> "morphology"
+            else -> "unknown"
+        }
+        return WordCoverage(
+            word = word,
+            known = how == "lexicon" || how == "morphology",
+            how = how,
+            flags = flags,
+            frequency = entry?.frequency ?: 0,
+            tier = tier,
+            root = root,
+            suffix = suffix,
+            typingKnown = info.isKnown,
+            ranked = NepaliWordForms.isCoreWord(word, lexicon, null),
+        )
+    }
+
+    /** What [word] adds to [root] once their common beginning is removed (`गर्` + `्छु`). */
+    private fun endingAfter(word: String, root: String): String {
+        if (root.isEmpty()) return ""
+        val stem = if (root.endsWith("नु") && !word.startsWith(root)) root.removeSuffix("नु") else root
+        return word.substring(word.commonPrefixWith(stem).length)
+    }
+
+    /**
+     * `word-coverage [--ne-akd <akd>] [--words <file>|-] [--out <tsv>|-]`: one word per input line,
+     * one [WordCoverage] line per word. The lexicon is loaded as the app loads it: the compact
+     * binary dictionary, checksum verified, on top of the built-in starter lexicon.
+     */
+    private fun runWordCoverage(opts: Map<String, String>) {
+        val akd = File(opts["ne-akd"] ?: DEFAULT_NE_AKD)
+        require(akd.isFile) { "Dictionary not found: ${akd.absolutePath}" }
+        val lexicon = AksharDictionaryLoader.loadNepaliBinaryLexicon(
+            bytes = akd.readBytes(),
+            base = NepaliCoreLexicon.default(),
+            verifyChecksum = true,
+        )
+        val wordsPath = opts["words"] ?: "-"
+        val outPath = opts["out"] ?: "-"
+        val input = if (wordsPath == "-") {
+            System.`in`.bufferedReader(StandardCharsets.UTF_8)
+        } else {
+            File(wordsPath).bufferedReader(StandardCharsets.UTF_8)
+        }
+        val out = if (outPath == "-") {
+            System.out.bufferedWriter(StandardCharsets.UTF_8)
+        } else {
+            File(outPath).also { it.absoluteFile.parentFile?.mkdirs() }.bufferedWriter(StandardCharsets.UTF_8)
+        }
+        var words = 0
+        input.use { reader ->
+            out.use { writer ->
+                writer.write(WORD_COVERAGE_HEADER + "\n")
+                for (line in reader.lineSequence()) {
+                    val word = line.trim()
+                    if (word.isEmpty()) continue
+                    writer.write(describeWord(word, lexicon).toTsv() + "\n")
+                    words++
+                }
+            }
+        }
+        System.err.println("word-coverage: $words words, ${lexicon.size} dictionary words (${akd.name})")
+    }
+
+    internal fun parseArgs(args: Array<String>): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         var i = 0
         while (i < args.size) {

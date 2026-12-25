@@ -16,6 +16,9 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.morph.Spelling
+
 /**
  * Rule-driven Nepali morphological decomposition and inflection engine for both Devanagari and
  * Romanized input.
@@ -199,7 +202,8 @@ object NepaliMorphologyEngine {
 
     /**
      * Returns `true` when [word] is a valid morphologically inflected Devanagari form (noun/proper
-     * noun + vibhakti or known verb stem + inflectional suffix) backed by [lexicon] or [overlay].
+     * noun + vibhakti or known verb stem + inflectional suffix) backed by [lexicon] or [overlay], or
+     * a ranked headword.
      */
     fun isValidInflectedDevanagari(
         word: String,
@@ -208,11 +212,22 @@ object NepaliMorphologyEngine {
     ): Boolean {
         val w = DevanagariUnicodeComposer.normalizeDevanagari(word.trim())
         if (w.isEmpty() || !DevanagariUnicodeComposer.containsDevanagari(w)) return false
-        if (overlay != null && overlay.isBlocked(w)) return false
-        if (decomposeDevanagariInternal(w, lexicon, overlay) != null) return true
-        // The full verb paradigm (negatives, habitual past, optative, compound verbs, honorific
-        // and obligation forms) is recognised by NepaliVerbForms.
-        return NepaliVerbForms.analyze(w, lexicon) != null
+        val known = NepaliMorphology.recognise(w, lexicon, overlay, weakRoots = true, analyseListed = true)
+        if (known.isPersonal) return true
+        if (known.isListed) {
+            // A fragment or a confirmed misspelling is not valid, whatever it looks like.
+            if (!known.isKnown()) return false
+            // A ranked headword needs no root: भेटौंला is valid even in a lexicon without भेट्नु. Words
+            // of the extended list still have to be regular forms, which is what callers use this for.
+            if ((known.flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) == 0) return true
+        }
+        // Two words written as one (गर्दैछ) are accepted: this answer keeps callers from "correcting"
+        // what was typed into some other word. Confirmed mistakes (गर्यो) and accepted alternatives
+        // (हरु) are not: the speech decoder asks this, and what it writes is the standard form. The
+        // corrector asks NepaliAutocorrectEngine.isValidWord, which leaves हरु alone. A caller that wants
+        // to reward good words rather than spare them should use NepaliMorphology.isRecognised.
+        val reading = known.analysis ?: known.weakAnalysis
+        return reading != null && reading.spelling <= Spelling.JOINED
     }
 
     /**
@@ -235,6 +250,19 @@ object NepaliMorphologyEngine {
         overlay: UserLexiconOverlay? = null,
     ): List<Pair<String, Double>> {
         val lower = lowerLatin.trim().lowercase()
+        val direct = decomposeRomanized(lower, lexicon, overlay)
+        if (direct.isNotEmpty()) return direct
+        // Endings typed with every long vowel doubled (`gharaharuulaaii`): the endings are listed
+        // with single vowels, and the stem is found through the Romanized index either way.
+        val single = NepaliPhonetics.singleVowelRoman(lower)
+        return if (single == lower) direct else decomposeRomanized(single, lexicon, overlay)
+    }
+
+    private fun decomposeRomanized(
+        lower: String,
+        lexicon: NepaliCoreLexicon,
+        overlay: UserLexiconOverlay?,
+    ): List<Pair<String, Double>> {
         if (lower.length < 4) return emptyList()
 
         val best = LinkedHashMap<String, Double>()
@@ -252,7 +280,7 @@ object NepaliMorphologyEngine {
             if (stemLatin.length < minLen) continue
 
             val loanStem = LOANWORD_NOMINAL_STEMS[stemLatin]
-            if (loanStem != null && loanStem in lexicon) {
+            if (loanStem != null && lexicon.isRecognized(loanStem)) {
                 val freq = lexicon.frequencyOf(loanStem).coerceAtLeast(350)
                 offer(loanStem + suf.devanagari, scoreCandidate(1.0, freq, exactStem = true, romanSuf.length))
             }
@@ -583,7 +611,8 @@ object NepaliMorphologyEngine {
     ): Boolean {
         if (!isValidNominalStem(stem, suf)) return false
         if (overlay != null && overlay.isBlocked(stem)) return false
-        return stem in lexicon || overlay?.isPersonalWord(stem) == true
+        if (!lexicon.isRecognized(stem, overlay)) return false
+        return overlay?.isPersonalWord(stem) == true || lexicon.mayBeRoot(stem, lexicon.flagsOf(stem))
     }
 
     private fun isValidNominalStem(stem: String, suf: NominalSuffix): Boolean {

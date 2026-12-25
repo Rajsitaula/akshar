@@ -20,6 +20,7 @@ package dev.patrickgold.florisboard.ime.voice.shrota
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import dev.patrickgold.florisboard.ime.nlp.AksharLanguageModels
 import dev.patrickgold.florisboard.ime.nlp.nepali.AksharLinguisticsStore
 import dev.patrickgold.florisboard.ime.voice.VoiceState
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +42,11 @@ import kotlinx.coroutines.runBlocking
  *   one. [cancel] discards buffered audio without decoding it.
  * - Audio lives only in memory. It is never written to disk, logged, or sent anywhere.
  *   Recognized text is never logged.
+ * - When a language model pack is installed in the APK's assets, its model is mapped once per
+ *   process and dictations are decoded with it. The model belongs to the whole keyboard
+ *   ([AksharLanguageModels]): typing uses the same object, so it is not loaded a second time.
+ *   Without a pack, or when a pack cannot be read, dictation works exactly as it does without a
+ *   language model. Nothing is downloaded in either case.
  */
 class ShrotaVoiceController(
     context: Context,
@@ -77,10 +83,14 @@ class ShrotaVoiceController(
         }
 
         /**
-         * Frees the cached voice model now, or as soon as the running dictation ends. Safe to call
-         * from any thread and when voice typing was never used.
+         * Frees the cached voice model now, or as soon as the running dictation ends, and lets go
+         * of the language model; both are loaded again by the next dictation. Safe to call from
+         * any thread and when voice typing was never used.
          */
-        fun trimMemory() = engines.trim()
+        fun trimMemory() {
+            engines.trim()
+            AksharLanguageModels.release()
+        }
     }
 
     /**
@@ -126,7 +136,16 @@ class ShrotaVoiceController(
             // decoder can tell Nepali words from non-words. A failure only costs that knowledge.
             runCatching { runBlocking { AksharLinguisticsStore.ensureLoaded(appContext) } }
             val lexicon = ShrotaCoreLexicon { AksharLinguisticsStore.nepaliLexicon }
-            return ShrotaEngine(model, cmvnJson, tokenizer, rules, lexicon)
+            // Optional: a pack that is missing or unreadable leaves the decoder as it is without one.
+            // The same holder serves typing; whichever asks first maps the files.
+            AksharLanguageModels.ensureLoaded(appContext)
+            // The look-ahead index is heap, so it is built per engine and freed with it.
+            val lookAhead = ShrotaVocabularyBound.forDictation(AksharLanguageModels.current)
+            return ShrotaEngine(
+                model, cmvnJson, tokenizer, rules, lexicon,
+                languageModel = { AksharLanguageModels.current },
+                lookAhead = lookAhead,
+            )
         }
 
         override fun openMicrophone(): ShrotaAudioSource = runtime.openMicrophone(appContext)
@@ -172,7 +191,10 @@ class ShrotaVoiceController(
     fun clearError() = core.clearError()
 
     /** Same as the companion [Companion.trimMemory], for callers that hold a controller. */
-    fun trimMemory() = core.trimMemory()
+    fun trimMemory() {
+        core.trimMemory()
+        AksharLanguageModels.release()
+    }
 
     private fun readAsset(entry: ShrotaModelPack.Entry): String =
         appContext.assets.open(entry.assetPath).use { it.readBytes().toString(Charsets.UTF_8) }

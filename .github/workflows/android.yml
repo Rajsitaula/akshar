@@ -124,7 +124,20 @@ jobs:
       - name: Verify bundled open dictionaries & dictionary pipeline unit tests
         run: |
           python3 tools/dict-pipeline/build_dictionaries.py --verify-only
-          python3 -B -m unittest -v tools/dict-pipeline/test_pipeline.py
+          python3 -B -m unittest discover -v -s tools/dict-pipeline -p 'test_*.py'
+
+      - name: Language model tools & vocabulary pipeline unit tests (synthetic text only, no corpus needed)
+        run: |
+          python3 -B -m unittest -v tools/lm/test_lm.py
+          python3 -B -m unittest discover -v -s tools/vocab-pipeline -p 'test_*.py'
+
+      - name: Verify every lexicon notice, manifest and document against the record of the dictionary build
+        run: |
+          python3 -B tools/provenance/sync.py --check
+          python3 -B -m unittest -v tools/provenance/test_sync.py
+          # The voice model: licence, credit, upstream revisions and checksums, from its one record.
+          python3 -B tools/provenance/voice_model.py --check
+          python3 -B -m unittest -v tools/provenance/test_voice_model.py
 
       - name: Verify CycloneDX 1.5 SBOM tooling, asset provenance & notice compliance
         run: |
@@ -143,6 +156,12 @@ jobs:
       - name: Verify Akshar Nepali character sticker VectorDrawables & generator tests
         run: |
           python3 -B tools/stickers/test_sticker_vectors.py
+
+      - name: Private corpus guard & packaging rules (no private corpus material in the repository, no undeclared asset)
+        run: |
+          python3 -B scripts/ci/check_private_corpus.py
+          python3 -B -m unittest -v scripts/ci/test_check_private_corpus.py
+          python3 -B -m unittest -v scripts/ci/test_packaged_assets.py
 
       - name: Verify Akshar Corpus schemas, manifests & CLI unit tests
         run: |
@@ -288,6 +307,13 @@ jobs:
 
       - name: Build Strict Offline, Offline Voice & Full Debug APKs
         run: bash scripts/ci/gradlew-retry.sh --log-file build/ci-logs/apk-build.log -- assembleOfflineDebug assembleVoiceDebug assembleFullDebug --stacktrace
+
+      - name: Private corpus guard & packaging rules over every file inside the built APKs
+        run: |
+          python3 -B scripts/ci/check_private_corpus.py --archives \
+            app/build/outputs/apk/offline/debug/app-offline-debug.apk \
+            app/build/outputs/apk/voice/debug/app-voice-debug.apk \
+            app/build/outputs/apk/full/debug/app-full-debug.apk
 
       - name: Run Android App Unit Tests (Offline, Offline Voice & Full)
         run: bash scripts/ci/gradlew-retry.sh --log-file build/ci-logs/unit-tests.log -- :app:testOfflineDebugUnitTest :app:testVoiceDebugUnitTest :app:testFullDebugUnitTest --stacktrace

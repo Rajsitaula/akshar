@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "project": "Akshar (अक्षर)",
   "project_license_spdx": "Apache-2.0",
-  "audit_date_utc": "2026-12-22",
+  "audit_date_utc": "2026-12-25",
   "description": "Canonical machine-readable provenance inventory covering 100% of bundled Android assets under app/src/main/assets/, required in-app AboutLibraries entries, fonts/stickers status, and forbidden asset checks.",
   "required_aboutlibraries_ids": [
     "florisboard-upstream",
@@ -12,14 +12,15 @@
     "unicode-cldr-v48",
     "nepali-hunspell-mpp",
     "leipzig-nepali-corpora",
-    "nepali-extended-headwords",
+    "akshar-nepali-lexicon-sources",
     "scowl-en-us",
     "rust-jni-rs",
     "shrota-asr",
     "shrota-tiny-v9-model"
   ],
   "forbidden_aboutlibraries_ids": [
-    "icu4c"
+    "icu4c",
+    "nepali-extended-headwords"
   ],
   "forbidden_asset_globs": [
     "**/han.sqlite3",
@@ -30,8 +31,65 @@
     "**/*.woff2",
     "**/sabdakosh.json",
     "**/*.jks",
-    "**/*.keystore"
+    "**/*.keystore",
+    "**/private-corpora/**",
+    "**/private-corpus/**",
+    "**/*.wxr",
+    "**/*.wxr.*",
+    "**/normalized-documents*",
+    "**/cleaned-documents*",
+    "**/private-identifiers.txt",
+    "**/private-provenance.json"
   ],
+  "raw_export_file_globs": [
+    "**/*.xml",
+    "**/*.xml.gz",
+    "**/*.rss",
+    "**/*.sql",
+    "**/*.sql.gz",
+    "**/*.dump",
+    "**/*.warc",
+    "**/*.warc.gz",
+    "**/*.mbox",
+    "**/*.jsonl",
+    "**/*.jsonl.gz",
+    "**/*.csv",
+    "**/*.csv.gz"
+  ],
+  "raw_resource_files": [
+    "keep.xml",
+    "voicebench_prompts.jsonl",
+    "aboutlibraries.json"
+  ],
+  "data_file_globs": [
+    "**/*.akd",
+    "**/*.aklm",
+    "**/*.tsv",
+    "**/*.tsv.gz",
+    "**/*.onnx",
+    "**/*.tflite",
+    "**/*.bin",
+    "**/*.arpa",
+    "**/*.arpa.gz",
+    "**/*.fst",
+    "**/*.npy",
+    "**/*.npz",
+    "**/*.pt",
+    "**/*.safetensors",
+    "**/*.gguf",
+    "**/*.sqlite",
+    "**/*.sqlite3",
+    "**/*.db",
+    "**/*.counts",
+    "**/*.counts.gz",
+    "**/*.ngrams",
+    "**/*.ngrams.gz"
+  ],
+  "shippable_distribution_classes": [
+    "production",
+    "pack"
+  ],
+  "packaging_rules": "scripts/ci/packaged_assets.py reads this record as an exclusion list (docs/CORPUS_GOVERNANCE.md, section 8): an asset that no group declares is not packaged; a file type of raw_export_file_globs is never an asset, and never a raw resource unless raw_resource_files names it; a file of data_file_globs (a model, count or table file) needs its own entry in a group that states a distribution_class from shippable_distribution_classes and names its manifest (provenance_file or manifest_file), the manifest may declare no other class, and where it states a checksum the packaged bytes must match. A group that describes its own files (model_record.files, file_record) needs no separate manifest: the record is the manifest, it must state a checksum for every model, count or table file of the group, every file it records is compared byte for byte (the voice model, its tokenizer, its statistics, its licence notice, the boundary rules), and where one of its files is present all of them must be (rule recorded-file). The check runs over the tree, over every built APK and AAB in CI, and (declared and forbidden patterns only) in the Gradle build.",
   "fonts_audit": {
     "bundled_in_apk": true,
     "status": "verified-open-ofl-1.1",
@@ -102,86 +160,51 @@
       "copyright": "Copyright (C) 1991-2026 Unicode, Inc.; Romanized aliases Copyright 2026 The Akshar Contributors (Apache-2.0)",
       "source_url": "https://github.com/unicode-org/cldr/blob/release-48/common/annotations/ne.xml",
       "provenance_file": "app/src/main/assets/ime/emoji/PROVENANCE.json",
+      "distribution_class": "production",
       "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "unicode-cldr-v48"
     },
     {
       "id": "nepali-hunspell-mpp-base",
-      "name": "Nepali Hunspell Base Dictionary (Madan Puraskar Pustakalaya ne_NP, 50,000 words)",
+      "name": "Akshar Nepali Lexicon, text form (akshar_ne_v1.tsv), with the licence text and README of its Hunspell vocabulary",
       "asset_globs": [
         "ime/dict/ne_NP/akshar_ne_v1.tsv",
         "ime/dict/ne_NP/LICENSE_LGPL-2.1.txt",
         "ime/dict/ne_NP/README_ne_NP.txt",
         "ime/dict/ne_NP/PROVENANCE.json"
       ],
-      "license_spdx": "LGPL-2.1-only",
-      "license_status": "verified-open-separable",
-      "copyright": "Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal",
+      "license_spdx": null,
+      "license_name": "Each part keeps its own licence; the Hunspell vocabulary is LGPL-2.1-only. The parts and their licences are recorded in lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json and are carried as components of the SBOM",
+      "license_status": "verified-open-composite",
+      "copyright": "Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal (Hunspell vocabulary); every other source and its attribution: lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
       "source_url": "https://github.com/LibreOffice/dictionaries/tree/master/ne_NP",
       "provenance_file": "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
+      "distribution_class": "production",
       "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "nepali-hunspell-mpp"
     },
     {
       "id": "nepali-compiled-akd1-lexicon",
-      "name": "Compiled Akshar Nepali Binary Lexicon (akshar_ne_v1.akd, 193,423 words)",
+      "name": "Compiled Akshar Nepali Binary Lexicon (akshar_ne_v1.akd) with its word-pair and alias tables",
       "asset_globs": [
-        "ime/dict/ne_NP/akshar_ne_v1.akd"
+        "ime/dict/ne_NP/akshar_ne_v1.akd",
+        "ime/dict/ne_NP/akshar_ne_bigrams_v1.tsv",
+        "ime/dict/ne_NP/akshar_ne_aliases_v1.tsv"
       ],
       "license_spdx": null,
-      "license_name": "Composite: LGPL-2.1-only (MPP base) + CC-BY-4.0 (Leipzig frequencies/bigrams) + Unknown Data License (unresolved exception; owner overrides 2026-12-19 and 2026-12-22 are not an open-source license or legal clearance; excluded from official F-Droid builds)",
-      "license_status": "composite-with-owner-override",
-      "copyright": "Madan Puraskar Pustakalaya (LGPL-2.1); University of Leipzig (CC-BY-4.0); Nepal Academy / bikashpadhikari headwords and definition-derived word forms (unknown data license, owner overrides 2026-12-19 and 2026-12-22)",
+      "license_name": "Each part keeps its own licence. The parts and their licences are recorded in lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json and are carried as components of the SBOM; no single licence has been chosen for the combined file",
+      "license_status": "verified-open-composite",
+      "copyright": "Every source and its attribution: lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json (readable form: docs/LEXICON_PROVENANCE.md)",
       "source_url": "https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
       "provenance_file": "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
+      "distribution_class": "production",
       "editions": ["offline", "voice", "full"],
-      "aboutlibraries_id": "nepali-extended-headwords",
-      "component_datasets": [
-        {
-          "id": "nepali-hunspell-mpp-component",
-          "name": "Madan Puraskar Pustakalaya Nepali Hunspell Base (50,000 words)",
-          "license_spdx": "LGPL-2.1-only",
-          "license_status": "verified-open-separable",
-          "source_url": "https://github.com/LibreOffice/dictionaries/tree/master/ne_NP",
-          "aboutlibraries_id": "nepali-hunspell-mpp"
-        },
-        {
-          "id": "leipzig-nep-news-2020-100k",
-          "name": "University of Leipzig Nepali News 2020 100K (20,493 word frequencies + 12,000 bigrams)",
-          "license_spdx": "CC-BY-4.0",
-          "license_status": "verified-open",
-          "source_url": "https://downloads.wortschatz-leipzig.de/corpora/nep_news_2020_100K.tar.gz",
-          "aboutlibraries_id": "leipzig-nepali-corpora"
-        },
-        {
-          "id": "nepali-extended-headwords",
-          "name": "Extended Nepali Headword Vocabulary (sabdakosh.json word field only; zero definitions)",
-          "license_spdx": null,
-          "license_name": "Unknown Data License (unresolved exception: repo MIT covers code only; no written permission or legal clearance; owner override 2026-12-19 is not an open-source license)",
-          "license_status": "unknown-owner-override",
-          "source_url": "https://github.com/bikashpadhikari/nepali-brihat-sabdakosh-json",
-          "underlying_work": "Nepal Academy Nepali Brihat Sabdakosh (extracted from a third-party Android app)",
-          "fields_extracted": ["word"],
-          "definitions_included": false,
-          "redistribution_permission_obtained": false,
-          "owner_override_date": "2026-12-19",
-          "aboutlibraries_id": "nepali-extended-headwords"
-        },
-        {
-          "id": "nepali-extended-definition-words",
-          "name": "Extended Nepali Definition-Derived Word Forms (61,010 single word forms; zero definitions)",
-          "license_spdx": null,
-          "license_name": "Unknown Data License (unresolved exception: word forms appearing in Nepal Academy dictionary definitions only; zero definitions; no written permission or legal clearance; owner override 2026-12-22 is not an open-source license; excluded from official F-Droid builds)",
-          "license_status": "unknown-owner-override",
-          "source_url": "https://github.com/bikashpadhikari/nepali-brihat-sabdakosh-json",
-          "underlying_work": "Nepal Academy Nepali Brihat Sabdakosh (extracted from a third-party Android app)",
-          "fields_extracted": ["word"],
-          "definitions_included": false,
-          "redistribution_permission_obtained": false,
-          "owner_override_date": "2026-12-22",
-          "aboutlibraries_id": "nepali-extended-headwords"
-        }
-      ]
+      "aboutlibraries_id": "akshar-nepali-lexicon-sources",
+      "component_datasets_from": "lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json: tools/sbom/generate_sbom.py writes one component per pack the build read and one per source of such a pack",
+      "quarantined_sources_not_included": {
+        "note": "Word lists taken from a third-party dump of the Pragya Nepali Brihat Shabdakosh (Nepal Academy), for whose data no licence was found, were quarantined by the owner on 2026-12-24. They are not in the repository at this commit and no build step reads them. Releases made before that date contain them and were not changed.",
+        "former_component_ids": ["nepali-extended-headwords", "nepali-extended-definition-words"]
+      }
     },
     {
       "id": "scowl-en-us-dictionary",
@@ -197,6 +220,7 @@
       "copyright": "Copyright 2000-2018 Kevin Atkinson (SCOWL), Alan Beale (12Dicts/ENABLE), Geoff Kuenning (Ispell BSD)",
       "source_url": "https://github.com/LibreOffice/dictionaries/tree/master/en",
       "provenance_file": "app/src/main/assets/ime/dict/en_US/PROVENANCE.json",
+      "distribution_class": "production",
       "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "scowl-en-us"
     },
@@ -209,7 +233,17 @@
       "copyright": "Copyright (c) 2026 Nikit Hamal (NikitHamal/asr @ 53151b0284a223083e7c70c63807cb37c5250645, data/boundary-rules.v1.json, unmodified, SHA-256 b7b3fb417eb064d38f1cdb62b755d9f547faace429a67a5ad18a1ee9c38abd7e)",
       "source_url": "https://github.com/NikitHamal/asr",
       "editions": ["voice", "full"],
-      "aboutlibraries_id": "shrota-asr"
+      "aboutlibraries_id": "shrota-asr",
+      "file_record": {
+        "name": "boundary-rules.v1.json",
+        "bytes": 145921,
+        "sha256": "b7b3fb417eb064d38f1cdb62b755d9f547faace429a67a5ad18a1ee9c38abd7e",
+        "changes": "none",
+        "repository": "https://github.com/NikitHamal/asr",
+        "commit": "53151b0284a223083e7c70c63807cb37c5250645",
+        "path": "data/boundary-rules.v1.json",
+        "licence_note": "The file is part of the code repository, which is under the MIT License. Its header says upstream derived it from the Shrota Nepali 3-gram language model (lm.bin.gz), which upstream licenses under CC BY 4.0. The credit Akshar gives for the model files names the same author and repository and states that nothing was changed, so the terms of both licences are met."
+      }
     },
     {
       "id": "shrota-tiny-v9-model",
@@ -220,12 +254,127 @@
         "voice/shrota/cmvn.json",
         "voice/shrota/LICENSE-MODELS.md"
       ],
-      "license_name": "Shrota Model License 1.0",
-      "license_status": "source-available-redistributable-unmodified",
-      "copyright": "Copyright (c) 2026 Nikit Hamal (NikitHamal/asr @ 53151b0284a223083e7c70c63807cb37c5250645, model_tiny_v8/ and LICENSE-MODELS.md, all unmodified. SHA-256: model.int8.onnx 5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201, tokenizer.json 7315937d74e8b56b093c341907a2280f6088a7028d364d28365430b6e58b15de, cmvn.json 3f012f6f932cdd9c3c4a259e239ae7002c4584d0352e7924656d4454c572e04c, LICENSE-MODELS.md 6d3224bf3120abf782dffa789b7f6e36acf7776cddb991d73af520aeeb54edab)",
+      "license_spdx": "CC-BY-4.0",
+      "license_status": "verified-open",
+      "copyright": "Copyright (c) 2026 Nikit Hamal. Shrota Tiny v9 model files, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bundled unmodified (Changes: none). Source: https://github.com/NikitHamal/asr. The upstream revision, the checksums and the licence evidence are in model_record of docs/ASSET_PROVENANCE.json.",
       "source_url": "https://github.com/NikitHamal/asr",
+      "distribution_class": "production",
       "editions": ["voice", "full"],
-      "aboutlibraries_id": "shrota-tiny-v9-model"
+      "aboutlibraries_id": "shrota-tiny-v9-model",
+      "model_record": {
+        "schema": "akshar-voice-model-record-v1",
+        "display_name": "Shrota Tiny v9",
+        "author": "Nikit Hamal",
+        "copyright_notice": "Copyright (c) 2026 Nikit Hamal",
+        "code_repository": "https://github.com/NikitHamal/asr",
+        "model_repository": "https://huggingface.co/NikitHamal/shrota-tiny-v9",
+        "asset_dir": "app/src/shrota/assets/voice/shrota",
+        "bundled_from": {
+          "repository": "https://github.com/NikitHamal/asr",
+          "commit": "53151b0284a223083e7c70c63807cb37c5250645",
+          "path": "model_tiny_v8/"
+        },
+        "verified_against": {
+          "model_repository_revision": "2aedf7a838cb6a9c8d33944a6df924af78ae92b4",
+          "model_repository_revision_date_utc": "2026-12-23T19:16:15Z",
+          "code_repository_head": "bd5f69effbadafcee5eabaf19df82636d4533f13",
+          "code_repository_head_date_utc": "2026-12-23T19:29:49Z",
+          "checksums_file": "SHA256SUMS.txt",
+          "checksums_file_sha256": "776a88870e1b3b2361ba54e1eaa32de64cc41896024e387a0a5479892f059dae",
+          "verified_date_utc": "2026-12-25",
+          "result": "model.int8.onnx, tokenizer.json and cmvn.json in the tree are byte-identical to the files of the model repository at this revision, at the relicensing commit and at the first publication (same SHA-256 or git blob id at all three). LICENSE-MODELS.md in the tree is the file of this revision, identical in the code repository."
+        },
+        "licence": {
+          "spdx": "CC-BY-4.0",
+          "name": "Creative Commons Attribution 4.0 International License",
+          "short_name": "CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/",
+          "legal_code_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+          "upstream_notice_file": "LICENSE-MODELS.md",
+          "upstream_notice_url": "https://github.com/NikitHamal/asr/blob/main/LICENSE-MODELS.md",
+          "upstream_notice_pinned_url": "https://github.com/NikitHamal/asr/blob/60cd2c611d51a2655e4c7453c0ab95d7183f0a68/LICENSE-MODELS.md",
+          "upstream_scope_statement": "Shrota Swara (including its rescorer), Shrota Tiny v9, Shrota Tiny v8.5 and the Shrota Nepali 3-gram LM, in every format they are published in: ONNX, GGUF, the language model files, and the tokenizer, CMVN and metadata files that ship with them."
+        },
+        "relicensing": {
+          "previous_licence_name": "Shrota Model License 1.0",
+          "previous_notice_sha256": "6d3224bf3120abf782dffa789b7f6e36acf7776cddb991d73af520aeeb54edab",
+          "previous_notice_bytes": 2042,
+          "previous_notice_copy": "tools/provenance/evidence/shrota-tiny-v9/LICENSE-MODELS.previous.md",
+          "code_repository_commit": "60cd2c611d51a2655e4c7453c0ab95d7183f0a68",
+          "code_repository_commit_date_utc": "2026-12-23T16:43:11Z",
+          "model_repository_commit": "c91d7a7b70f05058adefa0d6a47df8bd2cf3f97e",
+          "model_repository_commit_date_utc": "2026-12-23T16:43:39Z",
+          "model_card_licence_tag_commit": "f7fa62d295f00c65f2fb58adaedbd96329ad3b62",
+          "model_card_licence_tag_commit_date_utc": "2026-12-23T16:45:01Z",
+          "statement_on_earlier_copies": "The same files were first published under the Shrota Model License 1.0. You may use those copies under CC BY 4.0 instead.",
+          "evidence_dir": "tools/provenance/evidence/shrota-tiny-v9",
+          "owner_approval_date_utc": "2026-12-25"
+        },
+        "files": [
+          {
+            "name": "model.int8.onnx",
+            "role": "model",
+            "label": "Model",
+            "bytes": 31131292,
+            "sha256": "5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201",
+            "changes": "none"
+          },
+          {
+            "name": "tokenizer.json",
+            "role": "tokenizer",
+            "label": "Tokenizer",
+            "bytes": 7774,
+            "sha256": "7315937d74e8b56b093c341907a2280f6088a7028d364d28365430b6e58b15de",
+            "changes": "none"
+          },
+          {
+            "name": "cmvn.json",
+            "role": "cmvn",
+            "label": "CMVN",
+            "bytes": 3235,
+            "sha256": "3f012f6f932cdd9c3c4a259e239ae7002c4584d0352e7924656d4454c572e04c",
+            "changes": "none"
+          },
+          {
+            "name": "LICENSE-MODELS.md",
+            "role": "licence-notice",
+            "label": "Upstream licence notice",
+            "bytes": 2426,
+            "sha256": "165d43a5a1946cecf78395be688d6b2632b66ff8ba1681fc3decac6d6d6b44c2",
+            "changes": "none"
+          }
+        ],
+        "upstream_files_not_bundled": [
+          {"name": "meta.json", "reason": "Settings of upstream's browser demo (decoder weights, download addresses, streaming cache sizes). Akshar reads none of it; the app holds its own constants. Upstream changed this file after the relicensing, so no checksum of it is pinned here."},
+          {"name": "lm.bin.gz", "reason": "Upstream's 29.6 MB 3-gram language model. Not used by Akshar."},
+          {"name": "model.stream.int8.onnx", "reason": "Streaming variant of the model. Not used by Akshar."},
+          {"name": "model.q8_0.gguf", "reason": "GGUF variant of the model, added by upstream on 2026-12-23. Not used by Akshar."}
+        ],
+        "changes": "none",
+        "attribution": "Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: none.",
+        "weights_policy": "The weights stay byte-identical to upstream for this release. No fine-tuned, re-quantised or converted model is built or distributed.",
+        "training_data_stated_by_upstream": [
+          {
+            "name": "OpenSLR 54 (Large Nepali ASR training data set)",
+            "url": "https://www.openslr.org/54/",
+            "licence": "CC BY-SA 4.0",
+            "credit": "Copyright 2016, 2017, 2018 Google, Inc."
+          },
+          {
+            "name": "FLEURS",
+            "url": "https://huggingface.co/datasets/google/fleurs",
+            "licence": "CC BY 4.0",
+            "credit": "Google"
+          },
+          {
+            "name": "IndicVoices",
+            "url": "https://huggingface.co/datasets/ai4bharat/IndicVoices",
+            "licence": "CC BY 4.0",
+            "credit": "AI4Bharat"
+          }
+        ],
+        "training_data_analysis": "docs/research/SHROTA_TRAINING_DATA_LICENCES.md"
+      }
     }
   ],
   "non_asset_bundled_attributions": [

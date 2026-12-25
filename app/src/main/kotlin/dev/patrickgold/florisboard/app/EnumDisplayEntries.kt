@@ -42,6 +42,7 @@ import dev.patrickgold.florisboard.ime.text.gestures.SwipeAction
 import dev.patrickgold.florisboard.ime.text.key.KeyHintMode
 import dev.patrickgold.florisboard.ime.text.key.UtilityKeyAction
 import dev.patrickgold.florisboard.ime.theme.ThemeMode
+import dev.patrickgold.florisboard.ime.voice.text.VoiceNumberStyle
 import dev.patrickgold.florisboard.ime.window.ImeWindowMode
 import dev.patrickgold.jetpref.datastore.ui.ListPreferenceEntry
 import dev.patrickgold.jetpref.datastore.ui.listPrefEntries
@@ -534,6 +535,28 @@ private val ENUM_DISPLAY_ENTRIES = mapOf<Pair<KClass<*>, String>, @Composable ()
             entry(
                 key = SpaceBarMode.SPACE_BAR_KEY,
                 label = stringRes(R.string.enum__space_bar_mode__space_bar_key),
+            )
+        }
+    },
+    VoiceNumberStyle::class to DEFAULT to {
+        listPrefEntries {
+            entry(
+                key = VoiceNumberStyle.WORDS,
+                label = stringRes(R.string.enum__voice_number_style__words),
+                description = stringRes(R.string.enum__voice_number_style__words__description),
+                showDescriptionOnlyIfSelected = true,
+            )
+            entry(
+                key = VoiceNumberStyle.SMART,
+                label = stringRes(R.string.enum__voice_number_style__smart),
+                description = stringRes(R.string.enum__voice_number_style__smart__description),
+                showDescriptionOnlyIfSelected = true,
+            )
+            entry(
+                key = VoiceNumberStyle.DIGITS,
+                label = stringRes(R.string.enum__voice_number_style__digits),
+                description = stringRes(R.string.enum__voice_number_style__digits__description),
+                showDescriptionOnlyIfSelected = true,
             )
         }
     },

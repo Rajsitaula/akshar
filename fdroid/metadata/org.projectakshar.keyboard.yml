@@ -1,20 +1,52 @@
 # Official F-Droid (fdroiddata) Build Metadata Recipe for Akshar Keyboard
 #
-# STATUS: READY FOR OFFICIAL F-DROID SUBMISSION ONCE TAG v0.8.0-alpha.1 IS
-# PUBLISHED ON GITHUB, CI + COMPLIANCE CHECKS PASS, AND THE PROJECT OWNER
-# APPROVES THE SUBMISSION.
+# STATUS: ON HOLD, NOT SUBMITTED. Akshar is not in the official F-Droid
+# repository. Nothing is prepared or submitted, and a new
+# submission needs the project owner's decision. This recipe is kept as a
+# record and stays pinned to tag v0.8.0-alpha.1; only the self-hosted
+# repository distributes Akshar to F-Droid clients.
 #
 # Target file in fdroiddata MR: metadata/org.projectakshar.keyboard.yml
 #
 # Notes on pure-FOSS dataset compliance:
 #   - Builds strictly the Strict Offline flavor (`gradle: [offline]`), which
 #     declares zero INTERNET and zero RECORD_AUDIO permissions.
-#   - Strips the owner-authorized unknown-license extended headword and
-#     definition-derived word-form archives and prebuilt AKD1 blob before
-#     scanning, then deterministically recompiles `akshar_ne_v1.akd` purely
-#     from verified open-licensed datasets:
-#       * Madan Puraskar Pustakalaya ne_NP Hunspell base (50,000 words, LGPL-2.1-only)
+#   - At the pinned tag the `rm:` lines below strip the unknown-license
+#     extended headword and definition-derived word-form archives and the
+#     prebuilt AKD1 blob before scanning, and the prebuild step recompiles
+#     `akshar_ne_v1.akd` from the open sources of that tag:
+#       * Madan Puraskar Pustakalaya ne_NP Hunspell base (LGPL-2.1-only; 50,000 words at the pinned tag)
 #       * University of Leipzig nep_news_2020_100K aggregate frequencies/bigrams (CC-BY-4.0)
+#   - After that tag the archives were quarantined (2026-12-24): they are not in
+#     the source tree, and its default build is the open build.
+#
+# AKSHAR:LEXICON:START id="fdroid-notes"
+# State of the lexicon in the source tree (written by tools/provenance/sync.py):
+#   The Nepali lexicon in this source tree (akshar_ne_v1, configuration base, built
+#   2026-12-25) holds 165,474 entries, 489 word pairs and 488 aliases.
+#   Origin of the entries: 49,931 from the Madan Puraskar Pustakalaya Hunspell dictionary
+#   (its roots and the forms its affix rules make, LGPL-2.1-only); 303 from the project's
+#   own lists (Apache-2.0); 115,240 words admitted by the project's pipeline on the
+#   evidence of the open sources listed for the pack.
+#   Weights and word pairs are computed from aggregate counts of the corpora of the same
+#   pack; no sentence of any source is shipped.
+#   Packs in the file: base (LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND
+#   LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0). Read for name marks only, adding
+#   no entry: names (CC0-1.0 AND CC-BY-4.0 AND MIT). Not read by this build: open-sa
+#   (CC-BY-SA-4.0).
+#   No share-alike source (CC BY-SA, ODbL) is in the file.
+#   Licence of the combined file (owner decision of 2026-12-25): The combined file is
+#   offered under no single licence. Every part keeps the licence and the attribution of
+#   its source, and the record names them source by source; a word list or a count table
+#   carries the terms of the source it was taken from, and no label on the file replaces
+#   them.
+#   The Academy-derived word lists (a third-party dump of the Nepali Brihat Shabdakosh, no
+#   licence found for the data) are quarantined: they are not in the source tree and no
+#   build step reads them. Releases v0.5.0-alpha.1 to v0.8.0-alpha.1 shipped older
+#   lexicons that contained them (v0.8.0-alpha.1: 193,423 entries); those releases were
+#   not changed.
+# AKSHAR:LEXICON:END id="fdroid-notes"
+#
 #   - Also builds the English SCOWL wordlist (MIT/Permissive) and Unicode CLDR v48
 #     emoji annotations (Unicode-3.0).
 #   - Uses pinned Rust 1.93.0 via rustup (allowed by F-Droid Inclusion Policy)

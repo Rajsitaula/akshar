@@ -35,7 +35,7 @@ Every Android release ships two clearly named APKs from the same source tree:
 
 1. **`akshar-<tag>-offline-debug.apk` (Recommended - Strict Offline Edition):**
    - CI-verified **zero `INTERNET`** and **zero `RECORD_AUDIO`** permissions in the merged `AndroidManifest.xml`.
-   - Includes 100% offline Bakaman, Romanized Nepali, Direct Unicode Phonetic, Direct Alphabet, English QWERTY, 193,423-word Nepali + 58,000-word English dictionaries, personal dictionary, offline handwriting, text editing panel, and Nepali utilities.
+   - Includes 100% offline Bakaman, Romanized Nepali, Direct Unicode Phonetic, Direct Alphabet, English QWERTY, Nepali + English dictionaries, personal dictionary, offline handwriting, text editing panel, and Nepali utilities.
 2. **`akshar-<tag>-full-debug.apk` (Full Edition):**
    - Same 100% offline core typing, dictionaries, handwriting, and Nepali utilities.
    - Adds optional in-IME **Voice Typing** (`RECORD_AUDIO` declared exclusively in `app/src/full/AndroidManifest.xml`, blocked in password fields) and serves as the home for future opt-in connected features.

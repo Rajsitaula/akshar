@@ -24,11 +24,14 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * The Shrota Tiny v9 voice model bundled in the Full Edition APK.
+ * The Shrota Tiny v9 voice model bundled in the Offline Voice and Full Edition APKs.
  *
- * The files are the unmodified upstream release by Nikit Hamal, shipped with the Shrota Model
- * License next to them under `assets/voice/shrota/`. The digests below are the upstream ones;
- * `tools/sbom/validate_compliance.py` fails the build if a Full APK ships different bytes.
+ * The files are the unmodified upstream release by Nikit Hamal, licensed under CC BY 4.0 and
+ * shipped with upstream's licence notice next to them under `assets/voice/shrota/`. They are a
+ * separate work from this Apache-2.0 code. The digests below are the upstream ones. The record of
+ * the model is in `docs/ASSET_PROVENANCE.json`: `tools/provenance/voice_model.py --check` fails
+ * when a constant here differs from it, and `tools/sbom/validate_compliance.py` fails the build
+ * if a voice APK ships different bytes.
  */
 object ShrotaModelPack {
     const val PACK_ID = "shrota-tiny-v9"
@@ -36,9 +39,10 @@ object ShrotaModelPack {
     const val AUTHOR = "Nikit Hamal"
     const val UPSTREAM_URL = "https://github.com/NikitHamal/asr"
     const val UPSTREAM_COMMIT = "53151b0284a223083e7c70c63807cb37c5250645"
+    const val LICENSE_NAME = "CC BY 4.0"
     const val LICENSE_URL = "https://github.com/NikitHamal/asr/blob/main/LICENSE-MODELS.md"
 
-    /** Asset directory of the Full Edition that holds the model, its license and the rules. */
+    /** Asset directory of the voice editions that holds the model, its licence notice and the rules. */
     const val ASSET_DIR = "voice/shrota"
 
     enum class Role { MODEL, TOKENIZER, CMVN }

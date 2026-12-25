@@ -22,12 +22,15 @@ import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliDevanagariProvider
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliRomanizedProvider
 import dev.patrickgold.florisboard.ime.smartbar.AksharCandidatePresentation
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
+import org.akshar.linguistics.CandidateUse
 import org.akshar.linguistics.DevanagariScript
 import org.akshar.linguistics.EnglishWordEngine
+import org.akshar.linguistics.LexiconFeature
 import org.akshar.linguistics.NepaliCoreLexicon
-import org.akshar.linguistics.NepaliMorphologyEngine
 import org.akshar.linguistics.RomanizedNepaliTransliterator
+import org.akshar.linguistics.TransliterationCandidate
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.morph.NepaliMorphology
 
 /**
  * Routing decision for Akshar's swipe/glide typing subsystem.
@@ -159,6 +162,12 @@ object AksharSwipeTypingPolicy {
         "welcome", "bye", "later", "nepal", "kathmandu", "pokhara", "lalitpur", "bhaktapur",
     )
 
+    /**
+     * Memory bound on the dictionary entries of the Romanized glide vocabulary. It is kept above
+     * the number of entries [NepaliCoreLexicon.swipeEntries] selects from the bundled dictionary.
+     */
+    const val DEFAULT_MAX_GLIDE_LEXICON_ENTRIES: Int = 32_000
+
     private val NON_VERB_INFINITIVES: Set<String> = setOf(
         "प्रश्न", "साउन", "रत्न", "यत्न", "प्रयत्न", "विघ्न", "मग्न", "लग्न",
     )
@@ -238,10 +247,16 @@ object AksharSwipeTypingPolicy {
      * Nepali chat aliases, natural Romanized swipe spellings (single vowels, `ph->f`, `chh->ch/x`,
      * `bh->v`, `w->v/b`, `sh->s`, silent final/medial schwa deletion, candrabindu nasal omission),
      * bilingual English code-switch words, and the user's personal dictionary overlay.
+     *
+     * Which dictionary entries are in the vocabulary is decided by [NepaliCoreLexicon.swipeEntries]:
+     * every entry glide typing may produce, ordinary or penalized, that running text has shown.
+     * [maxLexiconEntries] only bounds memory and is meant to stay above the number of such entries
+     * (the regression suite checks that for the bundled dictionary), so that being in the
+     * vocabulary depends on the word itself and not on how many other words the dictionary holds.
      */
     fun buildRomanizedGlideVocabulary(
         lexicon: NepaliCoreLexicon,
-        maxLexiconEntries: Int = 28_000,
+        maxLexiconEntries: Int = DEFAULT_MAX_GLIDE_LEXICON_ENTRIES,
         englishEngine: EnglishWordEngine? = null,
         maxEnglishWords: Int = 4_000,
         overlay: UserLexiconOverlay? = null,
@@ -266,58 +281,8 @@ object AksharSwipeTypingPolicy {
             baseWeight: Double,
             devanagariWord: String,
             richVariants: Boolean,
-        ) {
-            val single = collapseLongVowels(roman)
-            val endsWithAaMatra = devanagariWord.endsWith(DevanagariScript.VOWEL_SIGN_AA)
-
-            fun emitForm(form: String, weight: Double) {
-                putIfBetter(form, weight)
-                if (form.length >= 3 && form.endsWith('a') && !endsWithAaMatra) {
-                    putIfBetter(form.dropLast(1), weight * 0.98)
-                }
-            }
-
-            emitForm(single, baseWeight)
-
-            if (single.contains("ph")) {
-                emitForm(single.replace("ph", "f"), baseWeight * 0.98)
-            }
-            if (richVariants) {
-                if (single.contains("chh")) {
-                    emitForm(single.replace("chh", "x"), baseWeight * 0.94)
-                    emitForm(single.replace("chh", "ch"), baseWeight * 0.95)
-                }
-                if (single.startsWith("bh") && single.length >= 4) {
-                    emitForm("v" + single.substring(2), baseWeight * 0.93)
-                }
-                if (single.contains('w')) {
-                    emitForm(single.replace('w', 'v'), baseWeight * 0.95)
-                    emitForm(single.replace('w', 'b'), baseWeight * 0.93)
-                }
-                if (single.contains("sh")) {
-                    emitForm(single.replace("sh", "s"), baseWeight * 0.90)
-                }
-                val syncopated = medialSchwaDeletedRoman(devanagariWord)
-                if (syncopated != null && syncopated != single) {
-                    emitForm(syncopated, baseWeight * 0.96)
-                    if (syncopated.contains("ph")) {
-                        emitForm(syncopated.replace("ph", "f"), baseWeight * 0.96)
-                    }
-                    if (syncopated.contains('w')) {
-                        emitForm(syncopated.replace('w', 'v'), baseWeight * 0.92)
-                    }
-                }
-            } else if (single.contains('w')) {
-                emitForm(single.replace('w', 'v'), baseWeight * 0.94)
-            }
-
-            if (devanagariWord.contains(DevanagariScript.CANDRABINDU)) {
-                val stripped = devanagariWord.replace(DevanagariScript.CANDRABINDU.toString(), "")
-                val noNasalRoman = RomanizedNepaliTransliterator.romanizeDevanagari(stripped)
-                if (noNasalRoman.isNotEmpty()) {
-                    emitForm(collapseLongVowels(noNasalRoman), baseWeight * 0.94)
-                }
-            }
+        ) = forEachSwipeSpelling(roman, baseWeight, devanagariWord, richVariants) { form, weight ->
+            putIfBetter(form, weight)
         }
 
         // 1. Always include every curated starter lexicon entry first so everyday Nepali words
@@ -377,9 +342,11 @@ object AksharSwipeTypingPolicy {
             }
         }
 
-        // 2. Include top entries from the full binary + core lexicon.
+        // 2. Include the swipe vocabulary of the full binary + core lexicon: attested entries by
+        //    weight, whatever their tier (a rare word with evidence is not displaced by forms
+        //    that no text has shown).
         val limit = maxLexiconEntries.coerceAtLeast(0)
-        val topEntries = if (limit > 0) lexicon.topEntries(limit) else emptyList()
+        val topEntries = if (limit > 0) lexicon.swipeEntries(limit) else emptyList()
         for (entry in topEntries) {
             if (entry.isPossiblyOffensive) continue
             val isStarter = entry.word in starterWords
@@ -751,6 +718,9 @@ object AksharSwipeTypingPolicy {
                 ?.confidence
                 ?.coerceAtLeast(1e-6) ?: 1.0
 
+            // The reading of this token that only a penalized entry spells, if there is one.
+            val exactReading = exactPenalizedReading(hyp.word, transliterated, lexicon, overlay)
+
             var devaRank = 0
             for (cand in transliterated) {
                 val conf = cand.confidence.coerceIn(0.05, 1.0)
@@ -788,22 +758,28 @@ object AksharSwipeTypingPolicy {
                 // Combine geometric proximity, within-hypothesis relative rank, attestation
                 // (core lexicon, curated aliases, valid Nepali inflections, personal words),
                 // and bigram/trigram context.
-                val rankInHyp = devaRank++
-                val relConf = (conf / topDevaConf).coerceIn(0.05, 1.0)
+                // The exact reading of the path leads its hypothesis; the others follow in the
+                // transliterator's order, one place lower.
+                val isExactReading = exactReading != null && cand.text == exactReading
+                val rankInHyp = if (isExactReading) 0 else devaRank++ + (if (exactReading != null) 1 else 0)
+                val relConf = if (isExactReading) 1.0 else (conf / topDevaConf).coerceIn(0.05, 1.0)
                 val rankDecay = 1.0 - (rankInHyp * 0.10).coerceAtMost(0.35)
-                val lexEntry = lexicon.entry(cand.text)
+                // The one answer every feature gets: a stored word or a regular form of a stored root,
+                // and what glide typing may do with it.
+                val known = NepaliMorphology.recognise(cand.text, lexicon, overlay)
+                val glideUse = known.eligibility(LexiconFeature.GLIDE_TYPING, allowOffensive = true)?.use
                 val directAliases = RomanizedNepaliTransliterator.directAliasCandidates(hyp.word.lowercase())
                 val isDirectAlias = directAliases != null && cand.text in directAliases
                 val isPersonal = overlay?.isPersonalWord(cand.text) == true
                 val attestationBonus = when {
                     isPersonal -> 0.25
                     isDirectAlias -> 0.23
-                    lexEntry != null && !lexEntry.isExtendedVocabulary -> {
-                        val freqExcess = (lexEntry.frequency.coerceIn(1, 1000) - 500).coerceAtLeast(0) / 500.0
+                    known.isListed && (glideUse == CandidateUse.NORMAL || isExactReading) -> {
+                        val freqExcess = (known.weight.coerceIn(1, 1000) - 500).coerceAtLeast(0) / 500.0
                         0.18 + 0.05 * freqExcess
                     }
-                    NepaliMorphologyEngine.isValidInflectedDevanagari(cand.text, lexicon, overlay) -> 0.17
-                    lexEntry != null -> 0.08
+                    known.isForm && glideUse == CandidateUse.NORMAL -> 0.17
+                    glideUse == CandidateUse.PENALIZED -> 0.08
                     else -> 0.0
                 }
                 val contextBonus = if (!previousNepaliWord.isNullOrBlank()) {
@@ -874,6 +850,148 @@ object AksharSwipeTypingPolicy {
             rawSourceText = winningSourceRaw,
             candidates = finalCandidates,
         )
+    }
+
+    /**
+     * Calls [emit] with every Romanized spelling under which [devanagariWord] (plain romanization
+     * [roman]) enters the glide vocabulary, and the weight of that spelling for an entry of
+     * [baseWeight]: the single-vowel spelling, the same without a final inherent `a`, `ph->f`,
+     * `w->v` and the spelling without candrabindu for every word, and for [richVariants] also
+     * `chh->x/ch`, `bh->v`, `w->b`, `sh->s` and medial schwa deletion.
+     *
+     * The vocabulary builder and [swipeSpellings] both go through here, so what counts as a
+     * word's own swipe spelling cannot drift from what the vocabulary holds.
+     */
+    private fun forEachSwipeSpelling(
+        roman: String,
+        baseWeight: Double,
+        devanagariWord: String,
+        richVariants: Boolean,
+        emit: (String, Double) -> Unit,
+    ) {
+        val single = collapseLongVowels(roman)
+        val endsWithAaMatra = devanagariWord.endsWith(DevanagariScript.VOWEL_SIGN_AA)
+
+        fun emitForm(form: String, weight: Double) {
+            emit(form, weight)
+            if (form.length >= 3 && form.endsWith('a') && !endsWithAaMatra) {
+                emit(form.dropLast(1), weight * 0.98)
+            }
+        }
+
+        emitForm(single, baseWeight)
+
+        if (single.contains("ph")) {
+            emitForm(single.replace("ph", "f"), baseWeight * 0.98)
+        }
+        if (richVariants) {
+            if (single.contains("chh")) {
+                emitForm(single.replace("chh", "x"), baseWeight * 0.94)
+                emitForm(single.replace("chh", "ch"), baseWeight * 0.95)
+            }
+            if (single.startsWith("bh") && single.length >= 4) {
+                emitForm("v" + single.substring(2), baseWeight * 0.93)
+            }
+            if (single.contains('w')) {
+                emitForm(single.replace('w', 'v'), baseWeight * 0.95)
+                emitForm(single.replace('w', 'b'), baseWeight * 0.93)
+            }
+            if (single.contains("sh")) {
+                emitForm(single.replace("sh", "s"), baseWeight * 0.90)
+            }
+            val syncopated = medialSchwaDeletedRoman(devanagariWord)
+            if (syncopated != null && syncopated != single) {
+                emitForm(syncopated, baseWeight * 0.96)
+                if (syncopated.contains("ph")) {
+                    emitForm(syncopated.replace("ph", "f"), baseWeight * 0.96)
+                }
+                if (syncopated.contains('w')) {
+                    emitForm(syncopated.replace('w', 'v'), baseWeight * 0.92)
+                }
+            }
+        } else if (single.contains('w')) {
+            emitForm(single.replace('w', 'v'), baseWeight * 0.94)
+        }
+
+        if (devanagariWord.contains(DevanagariScript.CANDRABINDU)) {
+            val stripped = devanagariWord.replace(DevanagariScript.CANDRABINDU.toString(), "")
+            val noNasalRoman = RomanizedNepaliTransliterator.romanizeDevanagari(stripped)
+            if (noNasalRoman.isNotEmpty()) {
+                emitForm(collapseLongVowels(noNasalRoman), baseWeight * 0.94)
+            }
+        }
+    }
+
+    /**
+     * The Romanized spellings under which [devanagariWord] is in the glide vocabulary as a
+     * dictionary entry: the basic ones every entry gets, or with [richVariants] also the informal
+     * ones of starter and frequent words.
+     */
+    internal fun swipeSpellings(
+        devanagariWord: String,
+        lexicon: NepaliCoreLexicon,
+        richVariants: Boolean,
+    ): Set<String> {
+        val roman = lexicon.romanizationOf(devanagariWord)
+            ?: RomanizedNepaliTransliterator.romanizeDevanagari(devanagariWord)
+        if (roman.isEmpty()) return emptySet()
+        val out = HashSet<String>(8)
+        forEachSwipeSpelling(roman, 1.0, devanagariWord, richVariants) { form, _ ->
+            val token = form.trim().lowercase()
+            if (token.length in 2..20 && token.all { it in 'a'..'z' }) out.add(token)
+        }
+        return out
+    }
+
+    /**
+     * The reading of a swiped [token] that only a penalized dictionary entry spells, or `null`.
+     *
+     * A penalized entry (rare, regional, bound marker) ranks below an ordinary candidate of
+     * similar fit. That is right when an ordinary word spells the same token. It is not right when
+     * the token is in the vocabulary only because of the penalized entry: then the path the user
+     * drew is that word's spelling, and every ordinary candidate the transliterator lists beside
+     * it is a neighbour that would have been swiped along a different path (`jhol` ends on `l`,
+     * `jhola` goes on to `a`). In that case the penalized entry is the exact reading of the path.
+     *
+     * Nothing is returned when any ordinary source could have put the token in the vocabulary:
+     * a personal word, a curated alias, or an ordinary candidate that spells the token (informal
+     * spellings included) or lists it as an alias.
+     */
+    private fun exactPenalizedReading(
+        token: String,
+        candidates: List<TransliterationCandidate>,
+        lexicon: NepaliCoreLexicon,
+        overlay: UserLexiconOverlay?,
+    ): String? {
+        val key = token.lowercase()
+        fun glideUse(word: String): Pair<Boolean, CandidateUse?> {
+            val known = NepaliMorphology.recognise(word, lexicon, overlay)
+            return known.isListed to known.eligibility(LexiconFeature.GLIDE_TYPING, allowOffensive = true)?.use
+        }
+        var exact: String? = null
+        for (cand in candidates) {
+            if (cand.isVerbatim || overlay?.isPersonalWord(cand.text) == true) continue
+            val (listed, use) = glideUse(cand.text)
+            if (!listed || use != CandidateUse.PENALIZED) continue
+            if (key in swipeSpellings(cand.text, lexicon, richVariants = false)) {
+                exact = cand.text
+                break
+            }
+        }
+        if (exact == null) return null
+        val directAliases = RomanizedNepaliTransliterator.directAliasCandidates(key)
+        for (cand in candidates) {
+            if (cand.isVerbatim || cand.text == exact) continue
+            if (overlay?.isPersonalWord(cand.text) == true) return null
+            if (directAliases != null && cand.text in directAliases) return null
+            if (glideUse(cand.text).second != CandidateUse.NORMAL) continue
+            if (key in swipeSpellings(cand.text, lexicon, richVariants = true)) return null
+            val aliases = lexicon.entry(cand.text)?.aliases ?: continue
+            if (aliases.any { it.equals(key, ignoreCase = true) || collapseLongVowels(it.lowercase()) == key }) {
+                return null
+            }
+        }
+        return exact
     }
 
     private fun calibrateLexiconWeight(frequency: Int, isStarterCore: Boolean): Double {

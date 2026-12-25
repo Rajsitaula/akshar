@@ -58,6 +58,12 @@ HASH_HEX_LENGTHS: Dict[str, int] = {
     "SHA-512": 128,
 }
 
+# Components of the word lists quarantined on 2026-12-24 (see docs/DATA_SOURCES.md).
+QUARANTINED_COMPONENT_PREFIXES: Tuple[str, ...] = (
+    "data:nepali-extended-headwords@",
+    "data:nepali-extended-definition-words@",
+)
+
 FORBIDDEN_LICENSE_IDS: Set[str] = {
     "GPL-2.0",
     "GPL-2.0-only",
@@ -282,8 +288,6 @@ def validate_android_sbom_pair(
             "data:nepali-hunspell-mpp-base@",
             "data:nepali-compiled-akd1-lexicon@",
             "data:leipzig-nep-news-2020-100k@",
-            "data:nepali-extended-headwords@",
-            "data:nepali-extended-definition-words@",
             "data:scowl-en-us-dictionary@",
             "data:unicode-cldr-emoji-data@",
             "data:unicode-cldr-nepali-emoji-annotations@",
@@ -298,26 +302,53 @@ def validate_android_sbom_pair(
             if ref.startswith("rust:windows") or ref.startswith("rust:winapi-util"):
                 errors.append(f"Android {expected_edition} SBOM should not include Windows-only Rust crate {ref}")
 
-        # Verify sabdakosh headword-only and definition-word-form components NEVER claim MIT or LGPL-2.1
+        # The quarantined dictionary lists (no licence found for the data; owner decision of
+        # 2026-12-24) must not come back as a component, under any licence label.
+        for ref in comps_by_ref:
+            if ref.startswith(QUARANTINED_COMPONENT_PREFIXES):
+                errors.append(f"Android {expected_edition} SBOM lists quarantined data component {ref}")
+
+        # Every dataset compiled into the Nepali lexicon must carry a licence and an open status.
         for ref, comp in comps_by_ref.items():
-            if ref.startswith(("data:nepali-extended-headwords@", "data:nepali-extended-definition-words@")):
-                cprops = props_to_dict(comp)
-                if cprops.get("akshar:provenance:status") != "unknown-owner-override":
-                    errors.append(f"{ref}: must declare akshar:provenance:status=unknown-owner-override")
-                if cprops.get("akshar:provenance:definitions_included") != "false":
-                    errors.append(f"{ref}: must declare definitions_included=false")
-                if cprops.get("akshar:provenance:redistribution_permission_obtained") != "false":
-                    errors.append(f"{ref}: must declare redistribution_permission_obtained=false")
-                if cprops.get("akshar:provenance:legal_clearance_obtained") != "false":
-                    errors.append(f"{ref}: must declare legal_clearance_obtained=false")
-                if cprops.get("akshar:provenance:is_open_source_license") != "false":
-                    errors.append(f"{ref}: must declare is_open_source_license=false")
-                for lic_obj in comp.get("licenses", []):
-                    lic = lic_obj.get("license", {})
-                    if lic.get("id") in ("MIT", "LGPL-2.1-only", "Apache-2.0"):
-                        errors.append(f"{ref}: MUST NOT falsely assign open-source SPDX id {lic.get('id')!r}")
-                    if not lic.get("name") or "unknown" not in lic["name"].lower():
-                        errors.append(f"{ref}: license name must explicitly state unknown data license")
+            cprops = props_to_dict(comp)
+            if cprops.get("akshar:asset_category") != "compiled-lexicon-input":
+                continue
+            if not comp.get("licenses"):
+                errors.append(f"{ref}: lexicon input without a licence")
+            if not str(cprops.get("akshar:provenance:status", "")).startswith("verified-open"):
+                errors.append(f"{ref}: lexicon input must have a verified open licence status")
+
+        # The lexicon names the packs its build read (from lexicon_manifest in PROVENANCE.json). Each of
+        # them must be a component with its own licence and an open status, and no pack component may
+        # stand in the SBOM that the lexicon does not name.
+        pack_refs = {
+            ref: comp for ref, comp in comps_by_ref.items()
+            if props_to_dict(comp).get("akshar:asset_category") == "lexicon-pack"
+        }
+        for ref, comp in pack_refs.items():
+            cprops = props_to_dict(comp)
+            if not comp.get("licenses"):
+                errors.append(f"{ref}: lexicon pack without a licence")
+            if not str(cprops.get("akshar:provenance:status", "")).startswith("verified-open"):
+                errors.append(f"{ref}: lexicon pack must have a verified open licence status")
+        for ref, comp in comps_by_ref.items():
+            if not ref.startswith("data:nepali-compiled-akd1-lexicon@"):
+                continue
+            cprops = props_to_dict(comp)
+            if "akshar:lexicon:packs_in_file" not in cprops:
+                continue
+            named = {
+                pack
+                for key in ("akshar:lexicon:packs_in_file", "akshar:lexicon:packs_read_for_marks_only")
+                for pack in cprops.get(key, "").split(",") if pack
+            }
+            listed = {props_to_dict(c).get("akshar:lexicon_pack:id", "") for c in pack_refs.values()}
+            for pack in sorted(named - listed):
+                errors.append(f"{ref}: lexicon pack '{pack}' is read by the build but is not a component")
+            for pack in sorted(listed - named):
+                errors.append(f"{ref}: lexicon pack '{pack}' is a component but the build did not read it")
+            if not comp.get("licenses"):
+                errors.append(f"{ref}: the Nepali lexicon must list the licences of its parts")
 
     serials = [bom["serialNumber"] for _, bom in boms]
     if len(set(serials)) != len(serials):
@@ -342,28 +373,42 @@ def match_any_glob(rel_posix: str, globs: Sequence[str]) -> bool:
     return False
 
 
-# Shrota voice model files bundled unmodified in the Offline Voice and Full Editions
-# (assets/voice/shrota/).
-SHROTA_MODEL_SHA256: Dict[str, str] = {
-    "model.int8.onnx": "5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201",
-    "tokenizer.json": "7315937d74e8b56b093c341907a2280f6088a7028d364d28365430b6e58b15de",
-    "cmvn.json": "3f012f6f932cdd9c3c4a259e239ae7002c4584d0352e7924656d4454c572e04c",
-    "boundary-rules.v1.json": "b7b3fb417eb064d38f1cdb62b755d9f547faace429a67a5ad18a1ee9c38abd7e",
-    "LICENSE-MODELS.md": "6d3224bf3120abf782dffa789b7f6e36acf7776cddb991d73af520aeeb54edab",
-}
+def shrota_pinned_sha256(prov: Dict[str, Any]) -> Dict[str, str]:
+    """SHA-256 of every Shrota file under assets/voice/shrota/, from docs/ASSET_PROVENANCE.json.
+
+    The record is the only place that states them (``model_record.files`` of the model group and
+    ``file_record`` of the word-boundary rules); ``tools/provenance/voice_model.py`` keeps every other
+    statement in step with it.
+    """
+    pinned: Dict[str, str] = {}
+    for grp in prov.get("bundled_asset_groups", []):
+        for entry in (grp.get("model_record") or {}).get("files", []):
+            pinned[entry["name"]] = entry["sha256"]
+        if grp.get("id") == "shrota-boundary-rules" and isinstance(grp.get("file_record"), dict):
+            pinned[grp["file_record"]["name"]] = grp["file_record"]["sha256"]
+    return pinned
 
 
 def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
     errors: List[str] = []
 
-    # The model license only allows shipping the unmodified upstream files, so pin every byte.
+    # The Shrota files are credited as unchanged ("Changes: none", CC BY 4.0 and MIT), so every byte
+    # is pinned to the record. Changing a file means changing the record and the credit with it.
+    asset_prov_file = repo_root / "docs" / "ASSET_PROVENANCE.json"
+    if not asset_prov_file.is_file():
+        return ["Missing docs/ASSET_PROVENANCE.json"]
+    shrota_pinned = shrota_pinned_sha256(json.loads(asset_prov_file.read_text(encoding="utf-8")))
     shrota_dir = repo_root / "app" / "src" / "shrota" / "assets" / "voice" / "shrota"
-    for fname, expected in SHROTA_MODEL_SHA256.items():
+    if len(shrota_pinned) < 5:
+        errors.append("docs/ASSET_PROVENANCE.json does not pin all five Shrota voice files")
+    for fname, expected in shrota_pinned.items():
         fpath = shrota_dir / fname
         if not fpath.is_file():
             errors.append(f"Missing bundled Shrota voice asset: app/src/shrota/assets/voice/shrota/{fname}")
         elif sha256_file(fpath) != expected:
             errors.append(f"Bundled Shrota voice asset {fname} does not match the pinned upstream SHA-256")
+    for extra in sorted(p.name for p in shrota_dir.glob("*") if p.is_file() and p.name not in shrota_pinned):
+        errors.append(f"Shrota voice asset without a pinned SHA-256 in docs/ASSET_PROVENANCE.json: {extra}")
 
     # Edition permission guarantees, checked on the source manifests so a mistake fails before a build.
     main_manifest = repo_root / "app" / "src" / "main" / "AndroidManifest.xml"
@@ -407,7 +452,7 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
                 errors.append(f"NOTICE missing required attribution for {token!r}")
     if tpn_file.is_file():
         ttext = tpn_file.read_text(encoding="utf-8")
-        for token in ("FlorisBoard", "LGPL-2.1", "Leipzig", "CC-BY-4.0", "SCOWL", "Unicode-3.0", "Unknown Data License", "jni"):
+        for token in ("FlorisBoard", "LGPL-2.1", "Leipzig", "CC-BY-4.0", "SCOWL", "Unicode-3.0", "jni"):
             if token not in ttext:
                 errors.append(f"THIRD_PARTY_NOTICES.md missing required section/token {token!r}")
 
@@ -479,11 +524,6 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
         for lref in lic_refs:
             if lref not in custom_license_hashes and lref not in STANDARD_ABOUTLIBRARIES_LICENSES:
                 errors.append(f"AboutLibraries library {uid} references unknown license {lref!r}")
-        if uid == "nepali-extended-headwords":
-            if any(bad in lic_refs for bad in ("MIT", "LGPL-2.1", "lgpl-2.1", "Apache-2.0")):
-                errors.append("AboutLibraries nepali-extended-headwords must NOT claim MIT/LGPL/Apache license")
-            if "unknown-data-license" not in lic_refs:
-                errors.append("AboutLibraries nepali-extended-headwords must reference unknown-data-license")
 
     for req_id in prov.get("required_aboutlibraries_ids", []):
         if req_id not in found_lib_ids:
@@ -630,7 +670,7 @@ def validate_apk_packaging(
             if voice_assets:
                 errors.append(f"offline APK must not contain voice assets: {voice_assets[:5]}")
         else:
-            for fname, expected in SHROTA_MODEL_SHA256.items():
+            for fname, expected in shrota_pinned_sha256(prov).items():
                 entry = f"assets/voice/shrota/{fname}"
                 if entry not in names:
                     errors.append(f"{edition} APK missing bundled Shrota voice asset: {entry}")
@@ -718,11 +758,6 @@ def validate_apk_packaging(
             for forb_id in prov.get("forbidden_aboutlibraries_ids", []):
                 if forb_id in libs_by_id:
                     errors.append(f"{edition} APK in-app AboutLibraries JSON still contains stale entry: {forb_id}")
-            hw_lib = libs_by_id.get("nepali-extended-headwords")
-            if hw_lib is not None:
-                hw_lics = hw_lib.get("licenses", [])
-                if any(bad in hw_lics for bad in ("MIT", "LGPL-2.1", "lgpl-2.1", "Apache-2.0")):
-                    errors.append(f"{edition} APK AboutLibraries mislabels nepali-extended-headwords with {hw_lics}")
 
     return errors
 

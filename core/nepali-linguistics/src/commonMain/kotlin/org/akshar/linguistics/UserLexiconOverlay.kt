@@ -346,6 +346,9 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         update { s -> if (key in s.words) s.copy(words = s.words - key) else s }
     }
 
+    /** `true` when the user has taught the keyboard at least one word. */
+    val hasPersonalWords: Boolean get() = snapshot.words.isNotEmpty()
+
     fun personalWord(word: String): PersonalWord? {
         val s = snapshot
         if (s.words.isEmpty()) return null

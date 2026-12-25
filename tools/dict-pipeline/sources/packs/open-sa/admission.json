@@ -1,0 +1,784 @@
+{
+  "schema": "akshar-admission-v1",
+  "pack": "open-sa",
+  "list": "words.tsv.gz",
+  "classes_read": [
+    "production",
+    "pack"
+  ],
+  "command": "python3 tools/dict-pipeline/vocabulary_admission.py --vocab-dir <data>/vocab/sources --cache-dir <cache> --work-dir <work>/admission",
+  "thresholds": {
+    "min_count": 5,
+    "min_documents": 3,
+    "any_attestation_for_a_grammar_form": 1,
+    "open_list_min_groups": 2,
+    "second_group_min_groups": 2,
+    "neighbour_ratio": 20,
+    "max_length": 40
+  },
+  "admitted": {
+    "affix-grammar": 10128,
+    "joined-ending-on-entry": 8460,
+    "name-list": 954,
+    "open-word-list": 1899,
+    "second-corpus-group": 11778,
+    "total": 33219
+  },
+  "shown_by_mined_lists_only": null,
+  "sources": [
+    {
+      "id": "wikimedia-newiki",
+      "title": "Nepali Wikipedia, pages-articles dump of 2026-12-01",
+      "class": "pack",
+      "licence": "CC-BY-SA-4.0",
+      "licence_url": "",
+      "url": "",
+      "date": "",
+      "kind": "running-text",
+      "independence_group": "wikipedia-web",
+      "mined_list": false,
+      "origin": "count table",
+      "table_sha256": "b6c0633a300812a373d1b213ff2a51ff35149a0271387117f57cc6cf129a0c5e",
+      "rows": 153689,
+      "uncertain": []
+    },
+    {
+      "id": "opus-globalvoices-ne",
+      "title": "Global Voices, Nepali monolingual text (OPUS v2018q4)",
+      "class": "production",
+      "licence": "CC-BY-3.0",
+      "licence_url": "",
+      "url": "",
+      "date": "",
+      "kind": "running-text",
+      "independence_group": "globalvoices",
+      "mined_list": false,
+      "origin": "count table",
+      "table_sha256": "dfa8adbf2fd5aa3518f6e5cf8b9916aa7175058c08376265aee0426007d31c08",
+      "rows": 19481,
+      "uncertain": []
+    },
+    {
+      "id": "wikimedia-newikibooks",
+      "title": "Nepali Wikibooks, pages-articles dump of 2026-12-01",
+      "class": "pack",
+      "licence": "CC-BY-SA-4.0",
+      "licence_url": "",
+      "url": "",
+      "date": "",
+      "kind": "running-text",
+      "independence_group": "wikibooks",
+      "mined_list": false,
+      "origin": "count table",
+      "table_sha256": "996f16450b74177796543c718153d7578d943da57f6c2e7538751e879b8bede8",
+      "rows": 62940,
+      "uncertain": []
+    },
+    {
+      "id": "tatoeba-npi",
+      "title": "Tatoeba, Nepali sentences",
+      "class": "production",
+      "licence": "LicenseRef-CC-BY-2.0-FR",
+      "licence_url": "",
+      "url": "",
+      "date": "",
+      "kind": "running-text",
+      "independence_group": "tatoeba",
+      "mined_list": false,
+      "origin": "count table",
+      "table_sha256": "e544c169afa482fdb4f7a79d5f9201dda25c3b995611472020330598b5e2d5d8",
+      "rows": 4564,
+      "uncertain": []
+    },
+    {
+      "id": "common-voice-sentences-ne",
+      "title": "Mozilla Common Voice, Nepali sentence prompts",
+      "class": "production",
+      "licence": "CC0-1.0",
+      "licence_url": "",
+      "url": "",
+      "date": "",
+      "kind": "running-text",
+      "independence_group": "common-voice",
+      "mined_list": false,
+      "origin": "count table",
+      "table_sha256": "4cf363c09010176bf18914c22559b9354d219f93a675090d7e5fb0c03bc74783",
+      "rows": 2705,
+      "uncertain": []
+    },
+    {
+      "id": "openslr54-transcripts",
+      "title": "OpenSLR 54, Large Nepali ASR training set, transcripts only",
+      "class": "pack",
+      "licence": "CC-BY-SA-4.0",
+      "licence_url": "",
+      "url": "",
+      "date": "",
+      "kind": "running-text",
+      "independence_group": "wikipedia-web",
+      "mined_list": false,
+      "origin": "count table",
+      "table_sha256": "57bf17d5b10cbff72ce9ae47c44a0f1235fd296ab07f8fd3b37113af8019b04a",
+      "rows": 46606,
+      "uncertain": []
+    },
+    {
+      "id": "aksharantar-nep",
+      "title": "Aksharantar Nepali, Devanagari side of train and valid",
+      "class": "production",
+      "licence": "CC BY 4.0 (manual) and CC0 1.0 (mined)",
+      "licence_url": "https://huggingface.co/datasets/ai4bharat/Aksharantar/blob/main/README.md",
+      "url": [
+        "https://huggingface.co/datasets/ai4bharat/Aksharantar"
+      ],
+      "date": "2026-12-24",
+      "kind": "word-list",
+      "independence_group": "wikipedia-web",
+      "mined_list": true,
+      "origin": "research vocabulary",
+      "table_sha256": "d37b6f8654c33a3454f9e36e254b1034f0484d530d7735a70dfd6ae7f7d5bb98",
+      "rows": 2395022,
+      "uncertain": [
+        "Most words were mined from IndicCorp and Samanantar web text; AI4Bharat says it does not own that text.",
+        "Test file not opened."
+      ]
+    },
+    {
+      "id": "bible-npiulb",
+      "title": "Nepali Unlocked Literal Bible (eBible.org npiulb)",
+      "class": "pack",
+      "licence": "CC BY-SA 4.0, copyright 2019 Door43 World Missions Community",
+      "licence_url": "https://ebible.org/find/show.php?id=npiulb",
+      "url": [
+        "https://ebible.org/Scriptures/npiulb_readaloud.zip"
+      ],
+      "date": "2026-12-24",
+      "kind": "running-text",
+      "independence_group": "bible-npiulb",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "509e523ceeeb9482b471546ca3887f2a58de9d41bef818160f39731f85b688f3",
+      "rows": 48617,
+      "uncertain": [
+        "Religious register; many transliterated biblical names."
+      ]
+    },
+    {
+      "id": "cldr-ne",
+      "title": "Unicode CLDR, Nepali locale data and emoji annotations (ne, ne_IN)",
+      "class": "production",
+      "licence": "Unicode License v3",
+      "licence_url": "https://raw.githubusercontent.com/unicode-org/cldr/main/LICENSE",
+      "url": [
+        "https://github.com/unicode-org/cldr"
+      ],
+      "date": "2026-12-24",
+      "kind": "terminology",
+      "independence_group": "cldr-ne",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "646eedefd6cd38430f1abb23e13992615cf6cbb552ee48f52e6985d492808a4c",
+      "rows": 6780,
+      "uncertain": [
+        "Draft/unconfirmed CLDR values are included."
+      ]
+    },
+    {
+      "id": "conceptnet-5.7-ne",
+      "title": "ConceptNet 5.7 assertions: Nepali (/c/ne/) terms",
+      "class": "pack",
+      "licence": "CC BY-SA 4.0",
+      "licence_url": "https://github.com/commonsense/conceptnet5/wiki/Copying-and-sharing-ConceptNet",
+      "url": [
+        "https://s3.amazonaws.com/conceptnet/downloads/2019/edges/conceptnet-assertions-5.7.0.csv.gz"
+      ],
+      "date": "2026-12-24",
+      "kind": "dictionary",
+      "independence_group": "wiktionary-en",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "aa3f5931db9fddb7afe4d3fdc62c8b66df352fa8c422115569ff9bc987918c26",
+      "rows": 6670,
+      "uncertain": [
+        "Terms come mainly from Wiktionary translation tables.",
+        "Licence page not re-opened today."
+      ]
+    },
+    {
+      "id": "geonames-np",
+      "title": "GeoNames Nepal: alternate names tagged ne or dty",
+      "class": "production",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://download.geonames.org/export/dump/readme.txt",
+      "url": [
+        "https://download.geonames.org/export/dump/"
+      ],
+      "date": "2026-12-24",
+      "kind": "names",
+      "independence_group": "geonames-np",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "f6634fcce8c7cdc0132c9d8f668faae28b140a1c89812ded8601a6525edcbd0f",
+      "rows": 97,
+      "uncertain": []
+    },
+    {
+      "id": "gh-nepali-transliteration",
+      "title": "nepali_transliteration package: dictionary, domain, name, place and surname words",
+      "class": "production",
+      "licence": "MIT",
+      "licence_url": "https://github.com/pratt778/nepali_transliteration/blob/HEAD/LICENSE",
+      "url": [
+        "https://github.com/pratt778/nepali_transliteration"
+      ],
+      "date": "2026-12-24",
+      "kind": "word-list",
+      "independence_group": "gh-nepali-transliteration",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "8020d7b11669064163dbbcf9e5585776e67db02bd4e99ef7ca4bee3cf843acca",
+      "rows": 1255,
+      "uncertain": [
+        "Origin of the word and name lists is not documented."
+      ]
+    },
+    {
+      "id": "gh-nepalikit",
+      "title": "NepaliKit data files (lemma, POS, NER, spelling and stop-word lists)",
+      "class": "production",
+      "licence": "MIT",
+      "licence_url": "https://github.com/prabhashj07/nepalikit/blob/HEAD/LICENSE",
+      "url": [
+        "https://github.com/prabhashj07/nepalikit"
+      ],
+      "date": "2026-12-24",
+      "kind": "word-list",
+      "independence_group": "gh-nepalikit",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "e30bb4f0785e6922cd63a504c6eb18fb362ec88b45c799e71d14dde50bde199e",
+      "rows": 1135,
+      "uncertain": [
+        "Origin of the small hand-made lists is not documented."
+      ]
+    },
+    {
+      "id": "gh-np-l10n-glossary",
+      "title": "foss-np localization glossary (English-Nepali): Nepali words",
+      "class": "production",
+      "licence": "The Unlicense (public domain dedication)",
+      "licence_url": "https://github.com/foss-np/np-l10n-glossary/blob/HEAD/LICENSE",
+      "url": [
+        "https://github.com/foss-np/np-l10n-glossary"
+      ],
+      "date": "2026-12-24",
+      "kind": "terminology",
+      "independence_group": "gh-np-l10n-glossary",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "5779b140143a2410678928975b3c11b4bf74c293d30fee68082700363e88e489",
+      "rows": 9382,
+      "uncertain": [
+        "Entries read like a general English-Nepali glossary; whether parts were adapted from a published dictionary is not documented.",
+        "Nepali words sit on the target side of the glossary; the English headwords, pronunciations in Latin script and all structure were dropped."
+      ]
+    },
+    {
+      "id": "google-lexicon-ne",
+      "title": "Google Nepali pronunciation lexicon (language-resources ne/data/lexicon.tsv)",
+      "class": "production",
+      "licence": "CC BY 4.0 (stated in the file header; repository code Apache 2.0)",
+      "licence_url": "https://github.com/google/language-resources/blob/master/ne/data/lexicon.tsv",
+      "url": [
+        "https://github.com/google/language-resources/blob/master/ne/data/lexicon.tsv"
+      ],
+      "date": "2026-12-24",
+      "kind": "dictionary",
+      "independence_group": "google-lexicon-ne",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "3668b3f6e3e419c61da91b1c8d49f0fb3283b4d210be17cc21ce587cb2d997a0",
+      "rows": 48576,
+      "uncertain": []
+    },
+    {
+      "id": "kaikki-enwiktionary-ne",
+      "title": "Nepali entries of English Wiktionary (kaikki.org / wiktextract extract): headwords and listed forms",
+      "class": "pack",
+      "licence": "CC BY-SA 4.0 and GFDL (Wiktionary text)",
+      "licence_url": "https://en.wiktionary.org/wiki/Wiktionary:Copyrights",
+      "url": [
+        "https://kaikki.org/dictionary/Nepali/"
+      ],
+      "date": "2026-12-24",
+      "kind": "dictionary",
+      "independence_group": "wiktionary-en",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "2f2135c50d734ec091496338a71209844e7ca1968dd6af3a28a78751faf80127",
+      "rows": 55082,
+      "uncertain": [
+        "Licence page is Wiktionary's standard copyright page (not re-opened today).",
+        "Inflected forms are mostly generated by Wiktionary's declension and conjugation templates, so a form listed here is not proof of use."
+      ]
+    },
+    {
+      "id": "l10n-android-aosp",
+      "title": "Android Open Source Project Nepali resource strings (framework and apps)",
+      "class": "production",
+      "licence": "Apache 2.0",
+      "licence_url": "https://source.android.com/docs/setup/about/licenses",
+      "url": [
+        "https://android.googlesource.com/platform/",
+        "https://github.com/aosp-mirror/"
+      ],
+      "date": "2026-12-24",
+      "kind": "terminology",
+      "independence_group": "l10n-android-aosp",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "c0b225ce5ab6c069d8b5bbb4e5d55c3233ad3c2e7aaa204f82a153da098b6d6d",
+      "rows": 7601,
+      "uncertain": [
+        "Commit ids of every cloned repository are in raw/l10n-android-aosp/heads.txt.",
+        "Licence page not re-opened today.",
+        "Translation quality and spelling vary; software register."
+      ]
+    },
+    {
+      "id": "l10n-chromium",
+      "title": "Chromium Nepali translation bundles",
+      "class": "production",
+      "licence": "BSD 3-Clause (Chromium LICENSE)",
+      "licence_url": "https://github.com/chromium/chromium/blob/main/LICENSE",
+      "url": [
+        "https://github.com/chromium/chromium"
+      ],
+      "date": "2026-12-24",
+      "kind": "terminology",
+      "independence_group": "l10n-chromium",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "745b88331fa6b4b4363a51e37827ed83b87a57e57fad67be4530eed05c343bdc",
+      "rows": 7532,
+      "uncertain": [
+        "Translation bundles carry no own header; taken as covered by the repository licence.",
+        "Licence page not re-opened today.",
+        "Translation quality and spelling vary; software register."
+      ]
+    },
+    {
+      "id": "l10n-flutter",
+      "title": "Flutter framework Nepali localizations",
+      "class": "production",
+      "licence": "BSD 3-Clause",
+      "licence_url": "https://github.com/flutter/flutter/blob/master/LICENSE",
+      "url": [
+        "https://github.com/flutter/flutter"
+      ],
+      "date": "2026-12-24",
+      "kind": "terminology",
+      "independence_group": "l10n-flutter",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "fd75d957398bc948af83140255dcdaf9c8da6dc7b5db839e570bd1339e54eb45",
+      "rows": 129,
+      "uncertain": [
+        "Translation quality and spelling vary; software register."
+      ]
+    },
+    {
+      "id": "l10n-iso-codes",
+      "title": "iso-codes Nepali names of countries (ISO 3166-1 and 3166-3)",
+      "class": "production",
+      "licence": "LGPL 2.1 or later",
+      "licence_url": "https://salsa.debian.org/iso-codes-team/iso-codes/-/blob/main/COPYING",
+      "url": [
+        "https://salsa.debian.org/iso-codes-team/iso-codes"
+      ],
+      "date": "2026-12-24",
+      "kind": "terminology",
+      "independence_group": "l10n-iso-codes",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "b4ff57a46634b21573dedcb32e4600909e4f3c86e504260d3fe611a156b68669",
+      "rows": 526,
+      "uncertain": [
+        "LGPL, the same licence family as the MPP base list; licence file not re-opened today.",
+        "Translation quality and spelling vary; software register."
+      ]
+    },
+    {
+      "id": "l10n-wikipedia-android",
+      "title": "Wikipedia Android app Nepali strings",
+      "class": "production",
+      "licence": "Apache 2.0",
+      "licence_url": "https://github.com/wikimedia/apps-android-wikipedia/blob/main/COPYING",
+      "url": [
+        "https://github.com/wikimedia/apps-android-wikipedia"
+      ],
+      "date": "2026-12-24",
+      "kind": "terminology",
+      "independence_group": "l10n-wikimedia",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "9087ee981ab5c9c0d3dc6f51ee1dc31110b9ec177c4e85dea7342c8395a5a90b",
+      "rows": 975,
+      "uncertain": [
+        "Translations come through translatewiki.net; taken as covered by the app's licence.",
+        "Translation quality and spelling vary; software register."
+      ]
+    },
+    {
+      "id": "local-states-nepal",
+      "title": "Nepal provinces, districts and local levels (Nepali names)",
+      "class": "production",
+      "licence": "MIT",
+      "licence_url": "https://github.com/sagautam5/local-states-nepal/blob/master/LICENSE",
+      "url": [
+        "https://github.com/sagautam5/local-states-nepal"
+      ],
+      "date": "2026-12-24",
+      "kind": "names",
+      "independence_group": "local-states-nepal",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "f75c0673228fa1a4ce0b300b7b803ac973f14552231bed652b6bb0f5f02bab1e",
+      "rows": 895,
+      "uncertain": [
+        "Some spelling variants."
+      ]
+    },
+    {
+      "id": "mpp-thesaurus-ne",
+      "title": "Nepali Thesaurus th_ne_NP_v2 (Madan Puraskar Pustakalaya): headwords and one-word synonyms",
+      "class": "production",
+      "licence": "LGPL 2.1",
+      "licence_url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/ne_NP/README_th_ne_NP_v2.txt",
+      "url": [
+        "https://github.com/LibreOffice/dictionaries/tree/master/ne_NP"
+      ],
+      "date": "2026-12-24",
+      "kind": "dictionary",
+      "independence_group": "mpp",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "e09d63c645277e923a95d097bc6f097e509dd8d73af817e3431020d457bfd795",
+      "rows": 9354,
+      "uncertain": [
+        "The thesaurus entries carry definition phrases whose wording may follow existing Nepali dictionaries; only headwords and one-word synonym fields were kept.",
+        "Same publisher and licence as the MPP Hunspell list the project already ships."
+      ]
+    },
+    {
+      "id": "nepali-canonical-places",
+      "title": "nepali-canonical: standardised local level names",
+      "class": "production",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://github.com/ritushishir/nepali-canonical/blob/HEAD/LICENSE",
+      "url": [
+        "https://github.com/ritushishir/nepali-canonical"
+      ],
+      "date": "2026-12-24",
+      "kind": "names",
+      "independence_group": "nepali-canonical-places",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "bec11e82289789ab6088aa550c5466434ad55c2961ee2974f4251bb34fe7037d",
+      "rows": 849,
+      "uncertain": []
+    },
+    {
+      "id": "openslr43-transcripts",
+      "title": "OpenSLR 43 Nepali TTS prompts (line_index.tsv only)",
+      "class": "pack",
+      "licence": "CC BY-SA 4.0",
+      "licence_url": "https://www.openslr.org/43/",
+      "url": [
+        "https://openslr.elda.org/resources/43/ne_np_female.zip",
+        "https://www.openslr.org/43/"
+      ],
+      "date": "2026-12-24",
+      "kind": "transcripts",
+      "independence_group": "openslr43-transcripts",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "28d1aed2a308dbb9249182223c225247bf380ef5a45676fd5604b6e359869201",
+      "rows": 6820,
+      "uncertain": [
+        "Origin of the prompt sentences is not documented."
+      ]
+    },
+    {
+      "id": "opus-tico19-ne",
+      "title": "TICO-19 Nepali (COVID-19 translations)",
+      "class": "production",
+      "licence": "CC0 1.0 (TICO-19 release)",
+      "licence_url": "https://tico-19.github.io/LICENSE.md",
+      "url": [
+        "https://object.pouta.csc.fi/OPUS-tico-19/v2020-10-28/mono/ne.txt.gz"
+      ],
+      "date": "2026-12-24",
+      "kind": "running-text",
+      "independence_group": "opus-tico19-ne",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "7a6bde1ffabbf82dfd95b6645b1fa7c1caa98bd38bc0cc4ebe81b37871b813d7",
+      "rows": 10970,
+      "uncertain": [
+        "Licence page https://tico-19.github.io/LICENSE.md opened 2026-12-24: CC0 1.0 Universal."
+      ]
+    },
+    {
+      "id": "opus-tldr-ne",
+      "title": "tldr-pages Nepali (command help, OPUS)",
+      "class": "production",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://github.com/tldr-pages/tldr/blob/main/LICENSE.md",
+      "url": [
+        "https://object.pouta.csc.fi/OPUS-tldr-pages/v2023-08-29/mono/ne.txt.gz"
+      ],
+      "date": "2026-12-24",
+      "kind": "running-text",
+      "independence_group": "opus-tldr-ne",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "c2325ad1bb471944899c0cdceb9c1aaf563bfcca61374526ed9cee4ccc8323ed",
+      "rows": 245,
+      "uncertain": [
+        "Very small; possibly machine translated."
+      ]
+    },
+    {
+      "id": "panlex-npi",
+      "title": "PanLex expressions, variety npi-000 (20240301 dump, per-language file)",
+      "class": "production",
+      "licence": "CC0 1.0",
+      "licence_url": "https://huggingface.co/datasets/cointegrated/panlex-meanings (card, citing https://panlex.org/license)",
+      "url": [
+        "https://huggingface.co/datasets/cointegrated/panlex-meanings/blob/main/data/npi.tsv"
+      ],
+      "date": "2026-12-24",
+      "kind": "dictionary",
+      "independence_group": "panlex",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "f00a3ba0ec95778923dac87580f59e10a07ec04f45c09e52098ef35acdf93b98",
+      "rows": 20656,
+      "uncertain": [
+        "PanLex compiles many third-party dictionaries and word lists; its CC0 dedication cannot clear rights those sources' owners may have. The contributing sources for Nepali were not listed here (api.panlex.org did not resolve).",
+        "Some expressions are explanatory phrases rather than lexical items; they were split into words.",
+        "panlex.org/license itself was not opened; the licence is as the dataset card states it."
+      ]
+    },
+    {
+      "id": "snowball-nepali",
+      "title": "Snowball stemmer Nepali test vocabulary (nepali/voc.txt)",
+      "class": "production",
+      "licence": "BSD 3-Clause (repository COPYING)",
+      "licence_url": "https://raw.githubusercontent.com/snowballstem/snowball-data/main/COPYING",
+      "url": [
+        "https://github.com/snowballstem/snowball-data/tree/main/nepali"
+      ],
+      "date": "2026-12-24",
+      "kind": "word-list",
+      "independence_group": "snowball-nepali",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "57195503907ba9c9b85d9f4d351068a3732d89525adac9172fce320a567266da",
+      "rows": 4000,
+      "uncertain": [
+        "The repository says files are BSD unless a subdirectory says otherwise; nepali/ has no own notice. The origin of the words (which text they were drawn from) is not documented."
+      ]
+    },
+    {
+      "id": "stopwords-mit",
+      "title": "Nepali stop words and number words (spaCy lang/ne; Nepali_nlp)",
+      "class": "production",
+      "licence": "MIT",
+      "licence_url": "https://github.com/explosion/spaCy/blob/master/LICENSE",
+      "url": [
+        "https://github.com/explosion/spaCy/tree/master/spacy/lang/ne",
+        "https://github.com/sushil79g/Nepali_nlp"
+      ],
+      "date": "2026-12-24",
+      "kind": "word-list",
+      "independence_group": "stopwords-mit",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "a183d794253f7b794c4883a4203c021fe52ccd39d779058e77e620c21caa394a",
+      "rows": 833,
+      "uncertain": [
+        "Nepali_nlp's stop-word file has no documented origin."
+      ]
+    },
+    {
+      "id": "tesseract-langdata-nep",
+      "title": "Tesseract OCR training word lists, nep (langdata and langdata_lstm)",
+      "class": "production",
+      "licence": "Apache 2.0",
+      "licence_url": "https://github.com/tesseract-ocr/langdata_lstm/blob/main/LICENSE",
+      "url": [
+        "https://github.com/tesseract-ocr/langdata",
+        "https://github.com/tesseract-ocr/langdata_lstm"
+      ],
+      "date": "2026-12-24",
+      "kind": "word-list",
+      "independence_group": "wikipedia-web",
+      "mined_list": true,
+      "origin": "research vocabulary",
+      "table_sha256": "bf4eeaf562b65128df99c76736e7ff667ee57e18ee8c565318c11f14332a4d21",
+      "rows": 69388,
+      "uncertain": [
+        "The lists appear to be frequency-cut words from web text Google crawled; the collection of that text is not documented.",
+        "Contains noise and misspellings."
+      ]
+    },
+    {
+      "id": "ud-nepali-bk",
+      "title": "Universal Dependencies Nepali-BK treebank: word forms and lemmas",
+      "class": "pack",
+      "licence": "CC BY-SA 4.0",
+      "licence_url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Nepali-BK/master/LICENSE.txt",
+      "url": [
+        "https://github.com/UniversalDependencies/UD_Nepali-BK"
+      ],
+      "date": "2026-12-24",
+      "kind": "word-list",
+      "independence_group": "ud-nepali-bk",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "a07bdc2ccbff7129b97528d133d6af580fb3c9c1bf82c0c22b9f228eac708e3f",
+      "rows": 412,
+      "uncertain": [
+        "Source text includes a school textbook essay whose rights the annotators probably do not hold; only single words are kept here.",
+        "Very small (one test file)."
+      ]
+    },
+    {
+      "id": "wikibooks-ne-titles",
+      "title": "Nepali Wikibooks page titles (ns0, 20261201)",
+      "class": "pack",
+      "licence": "CC BY-SA 4.0 and GFDL",
+      "licence_url": "https://dumps.wikimedia.org/legal.html",
+      "url": [
+        "https://dumps.wikimedia.org/newikibooks/20261201/"
+      ],
+      "date": "2026-12-24",
+      "kind": "names",
+      "independence_group": "wikibooks",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "6a20c18dc7bb6df037d63b08f92b04faf2ddc87be0463a890632d83dbcf04567",
+      "rows": 319,
+      "uncertain": [
+        "Titles only; article text is not counted here."
+      ]
+    },
+    {
+      "id": "wikidata-labels-ne",
+      "title": "Wikidata: every label and alias in language ne",
+      "class": "production",
+      "licence": "CC0 1.0",
+      "licence_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "url": [
+        "https://qlever.dev/api/wikidata",
+        "https://query.wikidata.org/sparql"
+      ],
+      "date": "2026-12-24",
+      "kind": "names",
+      "independence_group": "wikidata",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "3cb69e92fcf84a216bad7575b939f7af6a58ef0885001ca1c49fb99dfa6d2db4",
+      "rows": 40028,
+      "uncertain": [
+        "Many ne labels are bot-added transliterations of foreign names (not all are how Nepali writes them). Includes titles of articles and works, so ordinary words are mixed with names."
+      ]
+    },
+    {
+      "id": "wikidata-lexemes-ne",
+      "title": "Wikidata lexemes, Nepali (Q33823): lemmas and forms",
+      "class": "production",
+      "licence": "CC0 1.0",
+      "licence_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "url": [
+        "https://qlever.dev/api/wikidata"
+      ],
+      "date": "2026-12-24",
+      "kind": "dictionary",
+      "independence_group": "wikidata",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "cd3d87aa764a700c987b959203cb1046354bb8dfb69af1713186dd6ae493f984",
+      "rows": 27,
+      "uncertain": [
+        "Queried from the public QLever endpoint, whose Wikidata copy may lag the live site."
+      ]
+    },
+    {
+      "id": "wikipedia-ne-titles",
+      "title": "Nepali Wikipedia article titles (ns0, 20261201)",
+      "class": "pack",
+      "licence": "CC BY-SA 4.0 and GFDL",
+      "licence_url": "https://dumps.wikimedia.org/legal.html",
+      "url": [
+        "https://dumps.wikimedia.org/newiki/20261201/"
+      ],
+      "date": "2026-12-24",
+      "kind": "names",
+      "independence_group": "wikipedia-web",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "1e277eb60e5aeb0c09fecc65a020fcae66a60f29f108e52e155336504d3ceae8",
+      "rows": 31359,
+      "uncertain": [
+        "Titles only; article text is not counted here."
+      ]
+    },
+    {
+      "id": "wikipron-nep",
+      "title": "WikiPron Nepali: headwords with pronunciations",
+      "class": "pack",
+      "licence": "CC BY-SA 4.0 (Wiktionary data)",
+      "licence_url": "https://github.com/CUNY-CL/wikipron/blob/master/README.md",
+      "url": [
+        "https://github.com/CUNY-CL/wikipron"
+      ],
+      "date": "2026-12-24",
+      "kind": "word-list",
+      "independence_group": "wiktionary-en",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "d4484088155447794fa9fcc89c1379647ba822b3fcbe64527246963ab89a7985",
+      "rows": 2081,
+      "uncertain": []
+    },
+    {
+      "id": "wikisource-nepali",
+      "title": "Nepali works in the multilingual Wikisource (wikisource.org)",
+      "class": "pack",
+      "licence": "CC BY-SA 4.0 and GFDL (site text licence)",
+      "licence_url": "https://dumps.wikimedia.org/legal.html",
+      "url": [
+        "https://dumps.wikimedia.org/sourceswiki/20261201/"
+      ],
+      "date": "2026-12-24",
+      "kind": "running-text",
+      "independence_group": "wikisource-nepali",
+      "mined_list": false,
+      "origin": "research vocabulary",
+      "table_sha256": "94b20fcb0d39fff0831f62a3571f7be403177c63a982cf9d91633a3b940075c6",
+      "rows": 24185,
+      "uncertain": [
+        "Language selection is automatic: a few Hindi, Sanskrit, Maithili or Nepal Bhasa lines can be inside, and short Nepali pages can be missed.",
+        "Some works on Wikisource may still be in copyright in Nepal; the site licence cannot clear them.",
+        "Old spellings: do not treat literary forms as current standard spelling."
+      ]
+    }
+  ],
+  "withdrawn_after_the_run": {
+    "name-list": 21
+  },
+  "withdrawn_note": "Words admitted on the ground name-list whose only name evidence was a source since taken out of the names pack. Removed by vocabulary_admission.py --drop-unsupported-names; the other rows are as the run wrote them."
+}

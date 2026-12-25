@@ -22,6 +22,7 @@ import dev.patrickgold.florisboard.ime.core.Subtype
 import dev.patrickgold.florisboard.ime.editor.EditorContent
 import dev.patrickgold.florisboard.ime.editor.EditorRange
 import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
+import dev.patrickgold.florisboard.ime.nlp.AksharLanguageModels
 import dev.patrickgold.florisboard.ime.nlp.BreakIteratorGroup
 import dev.patrickgold.florisboard.ime.nlp.SpellingProvider
 import dev.patrickgold.florisboard.ime.nlp.SpellingResult
@@ -36,7 +37,7 @@ import org.akshar.linguistics.TransliterationCandidate
  * Conservative Devanagari word completion, spelling-suggestion, and next-word prediction provider
  * for Traditional Nepali Bakaman (बकमान) and Direct Nepali Alphabet typing.
  *
- * Backed by the shared 50,000-word Nepali dictionary (LibreOffice/MPP LGPL-2.1) and the user's
+ * Backed by the shared Nepali lexicon (size, sources and licences: `docs/LEXICON_PROVENANCE.md`) and the user's
  * personal dictionary overlay. Always remains suggestion-only (`isEligibleForAutoCommit = false`)
  * to preserve traditional typist accuracy, literary forms, and proper nouns.
  */
@@ -113,6 +114,14 @@ class NepaliDevanagariProvider(
             return emptyList()
         }
         AksharLinguisticsStore.ensureLoaded(context)
+        // Optional word language model: looked for once, off the typing path; null until it is
+        // loaded, when no pack is installed, and in every field that takes no suggestions.
+        AksharLanguageModels.ensureLoadedInBackground(context)
+        val languageModel = AksharLanguageModels.typingModelFor(
+            keyVariation = keyboardManager.activeState.keyVariation,
+            inputVariation = editorInstance.activeInfo.inputAttributes.variation,
+            inputType = editorInstance.activeInfo.inputAttributes.type,
+        )
         val limit = maxCandidateCount.coerceIn(1, 8)
         val composing = content.composingText
         val overlay = if (canUsePersonalData) AksharLinguisticsStore.syncedOverlay(subtype.primaryLocale) else null
@@ -162,6 +171,7 @@ class NepaliDevanagariProvider(
                         overlay = overlay,
                         allowPossiblyOffensive = allowPossiblyOffensive,
                         previousPreviousNepaliWord = prevPrevWord,
+                        languageModel = languageModel,
                     )
                 } else {
                     emptyList()

@@ -14,7 +14,15 @@ python3 tools/dict-pipeline/build_dictionaries.py
 python3 tools/dict-pipeline/build_dictionaries.py --verify-only
 
 # Run the automated pipeline & asset verification test suite
-python3 -m unittest tools/dict-pipeline/test_pipeline.py
+python3 -B -m unittest tools/dict-pipeline/test_pipeline.py
+
+# Check that every pack manifest matches its folder
+python3 -B tools/dict-pipeline/pack_manifests.py --check
+
+# After a rebuild: bring every notice, manifest and document that states a fact about the
+# Nepali lexicon in step with ne_NP/PROVENANCE.json, then prove it (see tools/provenance/README.md)
+python3 tools/provenance/sync.py
+python3 tools/provenance/sync.py --check
 ```
 
 Raw upstream `.dic`/`.aff`/license files are downloaded into `--cache-dir` (default: `/tmp/akshar-dict-cache`) and verified against pinned SHA-256 checksums in `tools/dict-pipeline/sources.json`, so temporary upstream files are never left untracked inside the repository.
@@ -25,46 +33,65 @@ For offline rebuilds using an already-populated cache:
 python3 tools/dict-pipeline/build_dictionaries.py --cache-dir /tmp/akshar-dict-cache --no-download
 ```
 
-## 2. Importing Curated Nepali Wordlists, Bigrams & Blocklists
+## 2. How the Nepali lexicon is built
 
-The pipeline supports clean, repeatable overlays for owner-curated or community-reviewed Nepali wordlists without modifying upstream Hunspell files:
+Method, formulas, tier rules and every parameter with its origin are in
+[`docs/linguistics/VOCABULARY_PIPELINE.md`](../../docs/linguistics/VOCABULARY_PIPELINE.md). In short:
 
-### Custom Nepali Unigram Wordlist (`--extra-nepali`)
-Pass `--extra-nepali` one or more times with either:
-- **TSV format (`word<TAB>freq[<TAB>flags]`)** - sets/overrides the entry's quantized frequency (`1..255`) and ORs any optional flags bitmask:
-  ```tsv
-  # Comment lines starting with # are ignored
-  मुस्ताङ	225	0
-  राराताल	215	0
-  अक्षर	250	0
-  ```
-- **Plain text format (`.txt`, one word per line)** - inserts new words at frequency `210` or boosts existing words to at least `210`:
-  ```text
-  मुस्ताङ
-  राराताल
-  ```
+| Step | Module | What it does |
+| :--- | :--- | :--- |
+| vocabulary | `build_dictionaries.py`, `morphology.py` | roots and affix forms of the pinned Hunspell files, with three affix rules corrected; the project's own word lists; the words of the engine's Kotlin lists |
+| admission | `vocabulary_admission.py` | adds words that independent open sources show, per licence scope; writes `sources/packs/<pack>/admitted_words.tsv.gz` or `words.tsv.gz` |
+| counts | `prepare_open_corpora.py`, `corpus_counts.py` | prepares open corpora and reduces them to count tables per licence group under `sources/packs/` |
+| names | `prepare_name_lists.py` | name words from open name lists, for the PROPER_NOUN tier |
+| repairs | `orthography_repairs.py` | eyelash, joiner and conjunct-order rules; the alias table |
+| tiers | `tiers.py` | one eligibility tier per entry, stored in the high four bits of the flags |
+| engine forms | `engine_forms.py` | the engine's reading of little-attested entries as regular forms (`sources/akshar/engine_forms.tsv.gz`), so that a stored form of a common word is not ranked below an unstored one |
+| weights | `weighting.py` | one weight scale from corpus counts; no value is set by hand |
+| uses after a number | `number_context.py` | a word the keyboard supplies after a number (a classifier, a unit) is weighed by its uses that do not stand directly after a number; reads `sources/packs/<pack>/number_context/<corpus>.tsv.gz`, counted by the engine's own tool so that build and keyboard share one definition of "after a number" |
+| assembly | `nepali_lexicon.py` | calls the steps above and builds the pair table |
+| packs | `pack_manifests.py` | `PACK.json` and `ATTRIBUTION.md` per pack; `--check` in CI style |
+| measurement | `measure_lexicon.py` | tiers, weights, pair checks, coverage of development text, sizes |
 
-Example command:
+The default build is the clean build: it reads `production`-class sources only. `--foss-only` is
+still accepted and does nothing. Other configurations are for measurement and write outside the
+repository:
 
 ```bash
-python3 tools/dict-pipeline/build_dictionaries.py \
-  --extra-nepali /path/to/my_words.tsv \
-  --extra-nepali /path/to/regional_terms.txt
+python3 tools/dict-pipeline/build_dictionaries.py --configuration base+open-sa --nepali-only \
+  --output-dir <work>/build/open-sa/dict --report-dir <work>/build/open-sa/report
 ```
 
-All imported words undergo strict **Unicode NFC normalization**, legacy fake-vowel canonicalization (`अा→आ`, `अो→ओ`, `अौ→औ`), and Devanagari orthographic validation before merge.
+`--report-dir` writes the per-entry provenance table (`entries.tsv.gz`) and the review lists
+(repairs, fragments, glued forms, unverified entries, variant pairs for a linguist, entries
+beside a far more frequent spelling neighbour, followers of numbers with both weights). They are
+never shipped.
 
-### Optional Nepali Bigrams (`--extra-bigrams`)
-Pass `--extra-bigrams <path>` (repeatable) with UTF-8 TSV rows `word1<TAB>word2<TAB>freq` (`1..255`). When provided, the pipeline writes `app/src/main/assets/ime/dict/ne_NP/akshar_ne_bigrams_v1.tsv` sorted by `(-freq, word1, word2)` and records its SHA-256 in `ne_NP/PROVENANCE.json`.
+The number-context tables are remade when a corpus is recounted or the engine's follower list or
+number kinds change, in two steps (the engine is Kotlin, the build Python), then the pack
+manifests are regenerated:
 
-### Optional Nepali Trigrams (`--extra-trigrams`)
-Pass `--extra-trigrams <path>` (repeatable) with UTF-8 TSV rows `prev_prev<TAB>prev<TAB>next<TAB>weight` (`1..255`, directly compatible with `akshar_trigrams_v1.tsv` from `akshar_corpus.py compile-bundle`). When provided, the pipeline writes `app/src/main/assets/ime/dict/ne_NP/akshar_ne_trigrams_v1.tsv` sorted by `(-weight, prev_prev, prev, next)` and records its SHA-256 in `ne_NP/PROVENANCE.json`.
+```bash
+java -cp <core jar and its libraries> org.akshar.linguistics.benchmark.AksharBenchmarkCli typing-context \
+  --mode number-context --train <prepared>/<corpus>/train.txt --out <work>/<corpus>.tsv
+python3 tools/dict-pipeline/number_context.py table <work>/<corpus>.tsv <corpus> \
+  --pack-dir tools/dict-pipeline/sources/packs/<pack>
+python3 -B tools/dict-pipeline/pack_manifests.py
+```
 
-### Optional Nepali Romanized Aliases (`--extra-romanized`)
-Pass `--extra-romanized <path>` (repeatable) with UTF-8 TSV rows `nepali_word<TAB>frequency<TAB>alias1,alias2,...` (directly compatible with `akshar_romanized_v1.tsv` from `akshar_corpus.py compile-bundle`) or 2-column `nepali_word<TAB>alias1|alias2`. When provided, the pipeline writes `app/src/main/assets/ime/dict/ne_NP/akshar_ne_romanized_v1.tsv` sorted by `(-frequency, nepali_word)` and records its SHA-256 in `ne_NP/PROVENANCE.json`.
+`table` refuses counts made on a text other than the one the pack's word counts were made from.
 
-### Optional Offensive / Unsolicited-Filter Blocklist (`--blocklist`)
-Pass `--blocklist <path>` (repeatable, one word per line) to tag matching Nepali or English words with **bit 0 (`flags |= 1`, `FLAG_OFFENSIVE`)**.
+### Optional overlays
+
+- `--extra-nepali <path>` (repeatable): a `.txt` word list or a TSV `word<TAB>freq[<TAB>flags]`.
+  The words enter the vocabulary after NFC normalization and the Devanagari checks; flags are
+  ORed in. The `freq` column is ignored: every weight comes from corpus counts.
+- `--extra-bigrams <path>` (repeatable): TSV `word1<TAB>word2<TAB>freq` (`1..255`), merged into
+  `akshar_ne_bigrams_v1.tsv`.
+- `--extra-trigrams <path>` and `--extra-romanized <path>`: written to
+  `akshar_ne_trigrams_v1.tsv` and `akshar_ne_romanized_v1.tsv` when given.
+- `--blocklist <path>` (repeatable, one word per line): sets bit 0 (`FLAG_OFFENSIVE`). The
+  project's own list is `sources/akshar/offensive_ne.txt`.
 
 > **Non-Censorship Policy:** Flagged entries are **never deleted** from the dictionary. Runtime NLP suppresses bit-`1` entries from unsolicited next-word/autocorrect predictions when offensive filtering is enabled, while never blocking a word the user explicitly types.
 
@@ -74,7 +101,7 @@ Akshar maintains strict license boundary separation between application source c
 
 | Asset Directory / File | Upstream Source | License | Separation Rule |
 | :--- | :--- | :--- | :--- |
-| `app/src/main/assets/ime/dict/ne_NP/*` | Madan Puraskar Pustakalaya (MPP) Nepali Hunspell `ne_NP` (Release 1.1, 2006-10-17) via LibreOffice dictionaries | **LGPL-2.1** (`LGPL-2.1-only`) | Shipped strictly as a separable linguistic data pack accompanied by `README_ne_NP.txt`, full verbatim `LICENSE_LGPL-2.1.txt`, `PROVENANCE.json`, and AboutLibraries entries (`nepali-hunspell-mpp.json`, `lgpl-2.1.json`). **Never** copy LGPL-2.1 lexicon rows into `Apache-2.0` Kotlin/Swift source files. |
+| `app/src/main/assets/ime/dict/ne_NP/*` | Several sources, each named in `PROVENANCE.json` (`lexicon_manifest`): the vocabulary of the Madan Puraskar Pustakalaya (MPP) Nepali Hunspell `ne_NP` (Release 1.1, 2006-10-17, via LibreOffice dictionaries, `LGPL-2.1-only`), the project's own lists (`Apache-2.0`), words admitted on the evidence of open sources, and weights and word pairs computed from aggregate counts of open corpora | **No single licence for the combined file.** Each part keeps the licence and attribution of its source (owner decision of 2026-12-25); the file headers say `license=per-source record=PROVENANCE.json` | Shipped as a separable linguistic data pack with `README_ne_NP.txt`, the verbatim `LICENSE_LGPL-2.1.txt` for the MPP part, `PROVENANCE.json`, the generated `NOTICE` section and the AboutLibraries entries. The statements about sources and licences are written by `tools/provenance/sync.py` from the record of the build, never by hand. **Never** copy lexicon rows into `Apache-2.0` Kotlin/Swift source files. |
 | `app/src/main/assets/ime/dict/en_US/*` & `app/src/main/assets/ime/dict/data.json` | SCOWL `en_US` Size 60 (Version 2020.12.07, Kevin Atkinson) + Ispell BSD `en_US.aff` via LibreOffice dictionaries | **SCOWL Permissive (MIT/BSD-style)** | Replaces upstream FlorisBoard's unattributed `data.json` with a 100% SCOWL-derived, license-audited English lexicon accompanied by `README_en_US.txt`, `PROVENANCE.json`, and AboutLibraries entry (`scowl-en-us.json`). |
 | `tools/dict-pipeline/*` & Kotlin/Swift code | Akshar Contributors | **Apache-2.0** | Build scripts and runtime engine code remain `Apache-2.0`, loading data packs cleanly at runtime from assets. |
 
@@ -84,15 +111,22 @@ Akshar maintains strict license boundary separation between application source c
 - Encoding: UTF-8 (no BOM), Unix `\n` line endings, Unicode **NFC**.
 - Line 1 header:
   ```text
-  # akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data
+  # akshar-dict-v1 locale=ne-NP license=per-source record=PROVENANCE.json
   ```
 - Data rows (`word<TAB>freq<TAB>flags`), deterministically sorted by `(-freq, word)`:
-  - `word`: Strictly valid NFC Devanagari (`U+0900..U+097F` plus valid medial `U+200C`/`U+200D` such as eyelash-ra `र्‍`). Zero Latin characters, zero HTML/ASCII punctuation, zero fake vowels or double matras.
-  - `freq`: Integer `1..255` quantized log-frequency tier. Currently `"provisional_frequencies": true` pending future open-corpus calibration (IndicCorp / Leipzig).
-  - `flags`: Integer bitmask:
-    - `0` - standard dictionary entry
-    - `1` (`1 << 0`) - `OFFENSIVE_OR_NOSUGGEST` (suppress from unsolicited predictions)
-    - `2` (`1 << 1`) - `LIVING_VARIANT` (secondary living orthographic variant retained alongside standard Nepal Academy form)
+  - `word`: valid NFC Devanagari (`U+0900..U+097F` plus a medial `U+200D` in the eyelash `र्‍`).
+  - `freq`: integer `1..255`, the weight of `weighting.py` on 255 levels. The engine reads it as `1..1000`.
+  - `flags`: `(tier << 4) | bits`.
+    - bits: `1` OFFENSIVE, `2` SECONDARY_VARIANT, `4` EXTENDED_VOCABULARY, `8` COMPOUND
+    - tier: `1` COMMON, `2` RARE, `3` INFLECTED, `4` REGIONAL, `5` PROPER_NOUN, `6` BOUND_MARKER, `7` UNVERIFIED, `8` FRAGMENT, `9` MISSPELLING (`0` is not used by this build)
+    - EXTENDED is set for tiers 7, 8 and 9 and for RARE entries that no corpus shows.
+
+### `app/src/main/assets/ime/dict/ne_NP/akshar_ne_aliases_v1.tsv`
+- Header `# akshar-aliases-v1`, rows `input<TAB>preferred<TAB>kind`, kind one of `misspelling`, `joiner`, `conjunct-order`, `eyelash`, `variant`.
+- `preferred` is a lexicon entry. An `input` is not an entry and is not offered as output.
+
+### `app/src/main/assets/ime/dict/ne_NP/akshar_ne_bigrams_v1.tsv`
+- Rows `word1<TAB>word2<TAB>freq`, built from the pair counts of the `base` pack and filtered by rule.
 
 ### `app/src/main/assets/ime/dict/en_US/akshar_en_v1.tsv`
 - Encoding: UTF-8 (no BOM), Unix `\n` line endings.
@@ -125,30 +159,26 @@ python3 tools/dict-pipeline/process_vocabulary.py \
   - `single_words.txt`, `compounds.txt`, `multi_word_expressions.txt`, `rejected.tsv`, `processing_report.json`, `processing_report.md`, and `PROVENANCE_TEMPLATE.json` (`"redistribution_confirmed": false` by default).
 
 ### Compiling & Verifying Compact `AKD1` v1 Binary Lexicons (`.akd`)
-`build_dictionaries.py` compiles `app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd` (`193,423` Nepali words, `8,324` MWE/bigram heads) by merging the `50,000`-word MPP `LGPL-2.1` base (`akshar_ne_v1.tsv`) with the normalized word-only extended sources (`extended_headwords.txt.gz`, `extended_definition_words.txt.gz`, `extended_compounds.txt.gz`, `extended_mwe.txt.gz`) and Leipzig `nep_news_2020_100K` (`CC-BY-4.0`) aggregate frequency/bigram tables under `tools/dict-pipeline/sources/nepali_extended/` (see `sources/nepali_extended/README.md` for concise provenance). To rebuild only `akshar_ne_v1.akd` offline from committed sources:
+`build_dictionaries.py` compiles `app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd` from `akshar_ne_v1.tsv` and `akshar_ne_bigrams_v1.tsv` alone. The entry and pair counts, the CRC-32 and the sizes are recorded in `ne_NP/PROVENANCE.json`. The binary layout is unchanged (`freq` uint16, `flags` uint8), so an engine that knows only the four low flag bits reads the file as before.
 
 ```bash
+# Recompile the .akd from the committed TSV files; gives the same bytes as the full build
 python3 tools/dict-pipeline/build_dictionaries.py --rebuild-akd-only
-
-# Official F-Droid pure-FOSS build (excludes all four unknown-license extended_*.txt.gz files -> 50,000 words)
-python3 tools/dict-pipeline/build_dictionaries.py --rebuild-akd-only --foss-only
 ```
 
 To compile or verify a standalone local `.akd` overlay:
 
 ```bash
 python3 tools/dict-pipeline/akd_compiler.py \
-  --base-tsv app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv \
-  --extra-words local-datasets/my-dataset/single_words.txt \
-  --extra-compounds local-datasets/my-dataset/compounds.txt \
-  --extra-mwes local-datasets/my-dataset/multi_word_expressions.txt \
-  --corpus-freq tools/dict-pipeline/sources/nepali_extended/leipzig_nep_news_2020_100k_freq.tsv.gz \
+  --base-tsv local-datasets/my-dataset/my_words.tsv \
+  --bigrams app/src/main/assets/ime/dict/ne_NP/akshar_ne_bigrams_v1.tsv \
   --output local-datasets/my-dataset/akshar_ne_local.akd \
   --verify
 ```
 
-- **Empirical calibration with conservative fallback:** Words attested at threshold in Leipzig `nep_news_2020_100K` (`count >= 5`, or `>= 20` for 1-2 character extended headwords) receive empirical log-scaled frequencies (`1..1000`); unattested extended headwords keep a uniform neutral baseline weight (`35`) with `FLAG_EXTENDED_VOCABULARY` (`bit 2 = 4`) and optional `FLAG_COMPOUND` (`bit 3 = 8`).
 - **Local-only Android build overlay (optional):** Pass `-Pakshar.localNepaliAkd=/abs/path/to/local.akd` to Gradle to bundle a private local overlay (`ime/dict/ne_NP/akshar_ne_local.akd`) without modifying `src/main/assets/`.
 
 ### `PROVENANCE.json` (in `ne_NP/` and `en_US/`)
 Records upstream URLs, raw input SHA-256 hashes, output SHA-256 hashes (including `akshar_ne_v1.akd` CRC-32, byte sizes, and component counts), license metadata, attribution notices, and separate project-owner integration decision records.
+
+`ne_NP/PROVENANCE.json` also holds `lexicon_manifest` (written by `lexicon_manifest.py`): entry counts in total, by origin and by pack; each pack with its licence, manifest checksum and sources with their licence and attribution; the licence expression of the parts with the questions left to the owner; the quarantined files no step reads; and fingerprints of the pipeline code and of the inputs. It is the one source of truth for every statement about the Nepali lexicon in the repository: `tools/provenance/sync.py` writes the notices, manifests and documents from it and `--check` fails when one of them differs.

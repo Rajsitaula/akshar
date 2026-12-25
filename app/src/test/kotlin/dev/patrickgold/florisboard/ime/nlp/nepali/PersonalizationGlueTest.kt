@@ -44,7 +44,7 @@ class PersonalizationGlueTest {
     @Test
     fun `manual dictionary hydration keeps Nepali English and all-language entries without cross-locale eviction`() {
         val overlay = UserLexiconOverlay()
-        overlay.addLearnedWord("साहित्यपोस्ट", frequency = 160, localeTag = "ne", confirmCount = 3, lastUsedEpochDay = 100L)
+        overlay.addLearnedWord("साहित्यपोको", frequency = 160, localeTag = "ne", confirmCount = 3, lastUsedEpochDay = 100L)
 
         val initialEntries = listOf(
             UserDictionaryEntry(id = 1, word = "सितौला", freq = 200, locale = "ne_NP", shortcut = "सिन"),
@@ -69,7 +69,7 @@ class PersonalizationGlueTest {
         assertEquals("सितौला", overlay.expansionFor("सिन"))
         assertEquals("Akshar", overlay.expansionFor("aks"))
         // Auto-learned word stays untouched.
-        assertTrue(overlay.personalWord("साहित्यपोस्ट")?.isExplicit == false)
+        assertTrue(overlay.personalWord("साहित्यपोको")?.isExplicit == false)
 
         // Deleting only one manual English word removes only that word and its shortcut.
         val afterDelete = initialEntries.filterNot { it.word == "Akshar" }
@@ -85,7 +85,7 @@ class PersonalizationGlueTest {
         assertTrue(overlay.isPersonalWord("सितौला"))
         assertTrue(overlay.isPersonalWord("नमस्कारम्"))
         assertTrue(overlay.isPersonalWord("PokharaLab"))
-        assertTrue(overlay.isPersonalWord("साहित्यपोस्ट"))
+        assertTrue(overlay.isPersonalWord("साहित्यपोको"))
     }
 
     @Test

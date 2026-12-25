@@ -44,6 +44,7 @@ import dev.patrickgold.florisboard.app.enumDisplayEntriesOf
 import dev.patrickgold.florisboard.ime.keyboard.IncognitoMode
 import dev.patrickgold.florisboard.ime.nlp.SpellingLanguageMode
 import dev.patrickgold.florisboard.ime.smartbar.IncognitoDisplayMode
+import dev.patrickgold.florisboard.ime.voice.text.VoiceNumberStyle
 import dev.patrickgold.florisboard.lib.compose.FlorisHyperlinkText
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
 import dev.patrickgold.jetpref.datastore.model.collectAsState
@@ -137,6 +138,26 @@ fun TypingScreen() = FlorisScreen {
                 prefs.correction.doubleSpacePeriod,
                 title = stringRes(R.string.pref__correction__double_space_period__label),
                 summary = stringRes(R.string.pref__correction__double_space_period__summary),
+            )
+        }
+
+        PreferenceGroup(title = stringRes(R.string.akshar__numbers__group_title)) {
+            if (BuildConfig.HAS_ONDEVICE_VOICE) {
+                ListPreference(
+                    prefs.voice.numberStyle,
+                    title = stringRes(R.string.akshar__numbers__voice_style__label),
+                    entries = enumDisplayEntriesOf(VoiceNumberStyle::class),
+                )
+                SwitchPreference(
+                    prefs.voice.numberInternationalDigits,
+                    title = stringRes(R.string.akshar__numbers__voice_international_digits__label),
+                    summary = stringRes(R.string.akshar__numbers__voice_international_digits__summary),
+                )
+            }
+            SwitchPreference(
+                prefs.suggestion.devanagariDigitCandidate,
+                title = stringRes(R.string.akshar__numbers__devanagari_digit_candidate__label),
+                summary = stringRes(R.string.akshar__numbers__devanagari_digit_candidate__summary),
             )
         }
 
