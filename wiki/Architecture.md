@@ -77,7 +77,7 @@ sequenceDiagram
     Core-->>KM: ComposeAction (deleteCharsBeforeCursor, insertText)
     KM->>EI: commitText / setComposingText (batch edit)
     EI-->>NLP: Content changed event (async coroutine)
-    NLP->>Core: Query 50k Nepali + 58k English + UserLexiconOverlay
+    NLP->>Core: Query Nepali + English lexicons + UserLexiconOverlay
     Core-->>NLP: Ranked candidates (respecting isPrivateSession)
     NLP-->>Bar: StateFlow update (suggestions + undo tracking)
 ```

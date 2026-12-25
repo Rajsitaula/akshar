@@ -414,10 +414,16 @@ RULE_FILES = (
     "RomanizedNepaliTransliterator", "PhoneticSyllableLattice", "NepaliPhonetics", "BikramSambatCalendar",
 )
 
-SABDAKOSH_LICENCE = "unknown data licence (owner-approved exception, left out of F-Droid builds)"
+SABDAKOSH_LICENCE = "no licence found for the data (lists quarantined on 2026-12-24)"
+QUARANTINED_NOTE = "quarantined on 2026-12-24: not in the source tree, read as empty"
+PARTS_LICENCE = "each part keeps its own licence; see lexicon_manifest in PROVENANCE.json"
 LEIPZIG_LICENCE = "CC-BY-4.0 (Leipzig Corpora Collection, nep_news_2020_100K)"
-MPP_LICENCE = "LGPL-2.1-only (Madan Puraskar Pustakalaya Hunspell ne_NP, plus Akshar additions)"
+MPP_LICENCE = "LGPL-2.1-only for the Hunspell vocabulary; other rows: " + PARTS_LICENCE
 APACHE = "Apache-2.0 (written for Akshar)"
+
+# The frequency the lexicon builds up to 2026-12-22 gave to a word of the quarantined lists that no corpus
+# attested. The build no longer has such a floor; the audit keeps the figure to stay comparable with its reports.
+LEGACY_FLOOR_FREQUENCY = 35
 
 # Frequencies the build script gives to the affix-expansion tiers of the MPP base.
 MPP_AFFIX_TIERS = frozenset({116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 128, 164, 176, 184})
@@ -431,7 +437,7 @@ def load_sources(root: Path) -> Dict[str, Source]:
 
     akd = Source(
         "akd_shipped", "lexicon", "shipped runtime lexicon; typing, glide, prediction, autocorrect, voice bonus",
-        "mixed: LGPL-2.1 base, CC-BY-4.0 counts, unknown-licence extended words",
+        PARTS_LICENCE,
         [f"{DICT_DIR}/akshar_ne_v1.akd"],
     )
     reader = akd_compiler.AkdReader.from_path(root / akd.files[0])
@@ -456,8 +462,14 @@ def load_sources(root: Path) -> Dict[str, Source]:
         ("ext_compounds", "extended_compounds.txt.gz", "lexicon", "hyphenated headwords, AKD build input"),
         ("ext_mwe", "extended_mwe.txt.gz", "phrases", "multi-word headwords, AKD next-word table only"),
     ):
-        src = Source(name, kind, role, SABDAKOSH_LICENCE, [f"{EXT_DIR}/{file_name}"])
-        src.entries = [Entry(c[0]) for c in data_rows(root / src.files[0])]
+        # These four lists were quarantined on 2026-12-24 and are no longer in the source tree. The audit keeps
+        # their columns, so that reports stay comparable, and reads an absent list as empty.
+        present = (root / EXT_DIR / file_name).is_file()
+        src = Source(
+            name, kind, role if present else f"{role} ({QUARANTINED_NOTE})", SABDAKOSH_LICENCE,
+            [f"{EXT_DIR}/{file_name}"] if present else [],
+        )
+        src.entries = [Entry(c[0]) for c in data_rows(root / src.files[0])] if present else []
         add(src)
 
     freq = Source(
@@ -1385,7 +1397,7 @@ def run_audit(root: Path, out_dir: Path, sample_size: int = DEFAULT_SAMPLE_SIZE,
     no_evidence = [(w, akd[w].freq, akd[w].flags, sources_of(w)) for w in sorted(akd) if w not in counts]
     write_tsv(out_dir / "no_evidence.tsv", ("word", "akd_freq", "akd_flags", "sources"), no_evidence)
     attested = [e for w, e in akd.items() if w in counts]
-    floor = akd_compiler.EXTENDED_BASE_FREQUENCY
+    floor = LEGACY_FLOOR_FREQUENCY
     unattested_high = [w for w, f, _, _ in no_evidence if f >= 400]
     report["frequency"] = {
         "shipped_words": len(akd),
@@ -1418,7 +1430,7 @@ def run_audit(root: Path, out_dir: Path, sample_size: int = DEFAULT_SAMPLE_SIZE,
                               ";".join(f"{g}={f}" for f, g in seen), ""))
         if word not in akd:
             conflicts.append(("starter_word_not_in_shipped_akd", word, max(freqs), ""))
-        elif akd[word].freq == akd_compiler.EXTENDED_BASE_FREQUENCY:
+        elif akd[word].freq == LEGACY_FLOOR_FREQUENCY:
             conflicts.append(("starter_word_at_akd_floor", word, max(freqs), akd[word].freq))
         elif abs(max(freqs) - akd[word].freq) >= 300:
             conflicts.append(("starter_and_akd_frequency_differ_by_300", word, max(freqs), akd[word].freq))

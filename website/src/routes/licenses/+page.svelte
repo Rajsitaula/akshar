@@ -1,12 +1,21 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { githubBlobUrl } from '$lib/releases';
+	import lexiconFacts from '$lib/lexiconFacts.json';
 
 	interface Props {
 		data: PageData;
 	}
 
 	let { data }: Props = $props();
+
+	// The sources of the Nepali lexicon, written by tools/provenance/sync.py from PROVENANCE.json.
+	const lexiconRows = lexiconFacts.sources.map((source) => ({
+		component: `Nepali lexicon source: ${source.title}`,
+		license: source.licence,
+		attribution: source.attribution,
+		notes: `Pack ${source.pack}; used for ${source.role}.`
+	}));
 
 	const licenseRows = [
 		{
@@ -21,12 +30,7 @@
 			attribution: 'Copyright 2020–2026 The FlorisBoard Contributors',
 			notes: 'Full upstream Git history and NOTICE file preserved from commit 2a44855c.'
 		},
-		{
-			component: 'LibreOffice / Madan Puraskar Pustakalaya (MPP) ne_NP Hunspell',
-			license: 'LGPL-2.1',
-			attribution: 'Madan Puraskar Pustakalaya / LibreOffice ne_NP Dictionary',
-			notes: 'Maintained as a cleanly separated external dictionary data module (~50k words).'
-		},
+		...lexiconRows,
 		{
 			component: 'SCOWL English Wordlist (en_US)',
 			license: 'MIT-like / Permissive BSD',
@@ -40,16 +44,10 @@
 			notes: 'Powers emoji metadata and Nepali emoji annotations.'
 		},
 		{
-			component: 'University of Leipzig Nepali Corpus (nep_news_2020_100K)',
-			license: 'CC-BY-4.0',
-			attribution: 'University of Leipzig Corpora Collection',
-			notes: 'Aggregate word frequencies (20,493) and adjacent word-pair bigrams (12,000) only; zero raw sentences bundled.'
-		},
-		{
-			component: 'Extended Nepali Headword & Word-Form Vocabulary (AKD1 Offline Supplement)',
-			license: 'Unknown Data License (Owner-Authorized)',
+			component: `Extended Nepali Headword & Word-Form Vocabulary (quarantined; only in the APKs up to ${lexiconFacts.lastReleaseWithQuarantinedLists?.tag ?? 'an earlier release'})`,
+			license: 'Unknown Data License',
 			attribution: 'bikashpadhikari/nepali-brihat-sabdakosh-json (headwords and definition-derived word forms only)',
-			notes: 'Word forms only (113,403 headwords + 61,010 definition-derived word forms + 14 compounds + 9,966 MWEs; zero definitions/editorial text; owner decisions 2026-12-19 and 2026-12-22); explicitly excluded from the pure-FOSS Official F-Droid.org build recipe.'
+			notes: lexiconFacts.quarantineText
 		},
 		{
 			component: 'Devanagari Display Fonts for Artistic Stickers (Yatra One, Kalam Bold, Rozha One)',

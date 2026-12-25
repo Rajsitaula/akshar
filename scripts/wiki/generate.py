@@ -378,6 +378,43 @@ def extract_dict_provenances(repo_root: Path) -> list[dict[str, Any]]:
     return entries
 
 
+LEXICON_DATASET_ID = "akshar-ne-lexicon-v1"
+LEXICON_PAGE = "docs/LEXICON_PROVENANCE.md"
+
+
+def lexicon_marks(repo_root: Path) -> dict[str, str]:
+    """Facts of the shipped Nepali lexicon, each inside the marker ``tools/provenance/sync.py`` keeps in step.
+
+    The numbers come from ``lexicon_manifest`` in the Nepali ``PROVENANCE.json``. Because every value is
+    written inside its marker, ``python3 tools/provenance/sync.py`` refreshes the committed wiki pages after
+    a rebuild of the lexicon without running this generator. Empty when the record has no manifest.
+    """
+    tool = repo_root / "tools" / "provenance" / "sync.py"
+    if not tool.is_file():
+        return {}
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("akshar_provenance_sync", tool)
+    if spec is None or spec.loader is None:
+        return {}
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("akshar_provenance_sync", module)
+    try:
+        spec.loader.exec_module(module)
+        return dict(module.marked_values(repo_root))
+    except SystemExit:
+        return {}
+
+
+def _lex(facts: dict[str, Any], key: str, plain: Any) -> str:
+    """The marked value when it states the same number as [plain], else [plain] itself."""
+    marked = facts.get("lexicon_marks", {}).get(key)
+    shown = plain if isinstance(plain, str) else _fmt_int(plain)
+    if marked and re.sub(r"<!--.*?-->", "", marked) == shown:
+        return marked
+    return shown
+
+
 def count_tests_in_file(path: Path) -> int:
     text = read_text(path)
     if path.suffix == ".kt":
@@ -840,6 +877,7 @@ def collect_repo_facts(
         "kmp_apis": kmp_apis,
         "corpus_catalog": corpus_catalog,
         "dict_provenances": dict_provenances,
+        "lexicon_marks": lexicon_marks(repo_root),
         "bench_manifest": bench_manifest,
         "test_suites": test_suites,
         "local_releases": local_releases,
@@ -861,6 +899,37 @@ def _fmt_bytes(size: int) -> str:
     if size >= 1024:
         return f"{size / 1024:.1f} KB"
     return f"{size} B"
+
+
+def _nepali_origins(facts: dict[str, Any]) -> tuple[int, int, int]:
+    """Entries by origin as the build recorded them: Hunspell vocabulary, own lists, admitted words."""
+    for prov in facts["dict_provenances"]:
+        if str(prov.get("locale", "")).startswith("ne"):
+            per_origin = prov.get("lexicon_manifest", {}).get("entries", {}).get("per_origin", {})
+            return (
+                int(per_origin.get("mpp-hunspell", 0)),
+                int(per_origin.get("akshar-own-lists", 0)),
+                int(per_origin.get("admitted-words", 0)),
+            )
+    return 0, 0, 0
+
+
+def _nepali_lexicon_cell(facts: dict[str, Any], ne_words: int, nepali: bool, link: Any) -> str:
+    hunspell, own, admitted = _nepali_origins(facts)
+    total = _lex(facts, "entries", ne_words)
+    page = link(LEXICON_PAGE, "नेपाली शब्दभण्डारको स्रोत" if nepali else "Lexicon provenance")
+    if not (hunspell or own or admitted):
+        return f"{total} नेपाली ({page})" if nepali else f"{total} Nepali entries ({page})"
+    h, o, a = _lex(facts, "from-hunspell", hunspell), _lex(facts, "from-own-lists", own), _lex(facts, "from-admitted", admitted)
+    if nepali:
+        return (
+            f"{total} नेपाली ({h} MPP Hunspell शब्दकोशबाट, LGPL-2.1-only; {o} परियोजनाका आफ्नै सूचीबाट; "
+            f"{a} खुला स्रोतको प्रमाणका आधारमा थपिएका; स्रोत र लाइसेन्स: {page})"
+        )
+    return (
+        f"{total} Nepali entries ({h} from the MPP Hunspell dictionary, LGPL-2.1-only; {o} from the project's own "
+        f"lists; {a} admitted on the evidence of open sources; sources and licences of the parts: {page})"
+    )
 
 
 def _dict_word_counts(facts: dict[str, Any]) -> tuple[int, int, int]:
@@ -940,7 +1009,7 @@ def render_blocks(facts: dict[str, Any], repo_root: Path) -> dict[str, str]:
             f"| **Application ID** | `{app_id}` (`.debug` suffix on debug builds) | {link('gradle.properties')} |",
             f"| **Android Support** | Android 8.0+ (`minSdk` `{min_sdk}`, `targetSdk` `{target_sdk}`, `compileSdk` `{compile_sdk}`) | {link('gradle.properties')} |",
             f"| **Strict Offline Permissions** | {offline_perm_note} (`{len(base_perms)}` manifest permissions) | {link('app/src/main/AndroidManifest.xml')} |",
-            f"| **Bundled Offline Dictionaries** | {_fmt_int(ne_words)} Nepali words ({_fmt_int(ne_base_words)} MPP LGPL-2.1 base + extended headwords & word forms, Leipzig CC-BY-4.0 frequencies) + {_fmt_int(en_words)} English words (SCOWL Permissive) | {link('app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json', '`PROVENANCE.json`')} |",
+            f"| **Bundled Offline Dictionaries** | {_nepali_lexicon_cell(facts, ne_words, False, link)} + {_fmt_int(en_words)} English words (SCOWL Permissive) | {link('app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json', '`PROVENANCE.json`')} |",
             f"| **Shared KMP Engine API** | {kmp_api_count} public declarations (`JVM` + `{facts['kmp_targets']['xcframework_name']}` XCFramework) | {link('core/nepali-linguistics/build.gradle.kts')} |",
             f"| **Benchmark Seed Suite** | {_fmt_int(bench_total)} provisional seed items (target: {_fmt_int(bench_target)}) | {link('benchmarks/datasets/MANIFEST.json')} |",
             f"| **Automated Test Suites** | {total_test_files} test files ({_fmt_int(total_test_cases)} test cases across KMP, Android, Python, Website) | {link('.github/workflows/android.yml', '`Akshar CI`')} |",
@@ -960,7 +1029,7 @@ def render_blocks(facts: dict[str, Any], repo_root: Path) -> dict[str, str]:
             f"| **एप्लिकेसन आईडी** | `{app_id}` (डिबग बिल्डमा `.debug`) | {link('gradle.properties')} |",
             f"| **एन्ड्रोइड समर्थन** | Android 8.0+ (`minSdk` `{min_sdk}`, `targetSdk` `{target_sdk}`) | {link('gradle.properties')} |",
             f"| **कठोर अफलाइन अनुमति** | `INTERNET` र `RECORD_AUDIO` शून्य ({len(base_perms)} अनुमति मात्र) | {link('app/src/main/AndroidManifest.xml')} |",
-            f"| **अफलाइन शब्दकोश** | {_fmt_int(ne_words)} नेपाली ({_fmt_int(ne_base_words)} MPP LGPL-2.1 आधार + विस्तारित शब्द, Leipzig CC-BY-4.0 आवृत्ति) + {_fmt_int(en_words)} अंग्रेजी (SCOWL) | {link('app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json', '`PROVENANCE.json`')} |",
+            f"| **अफलाइन शब्दकोश** | {_nepali_lexicon_cell(facts, ne_words, True, link)} + {_fmt_int(en_words)} अंग्रेजी (SCOWL) | {link('app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json', '`PROVENANCE.json`')} |",
             f"| **साझा KMP इन्जिन** | {kmp_api_count} सार्वजनिक API (`JVM` + `{facts['kmp_targets']['xcframework_name']}`) | {link('core/nepali-linguistics/build.gradle.kts')} |",
             f"| **बेन्चमार्क बीज सेट** | {_fmt_int(bench_total)} बीज परीक्षण उदाहरण (लक्ष्य: {_fmt_int(bench_target)}) | {link('benchmarks/datasets/MANIFEST.json')} |",
             f"| **स्वचालित परीक्षणहरू** | {total_test_files} परीक्षण फाइलहरू ({_fmt_int(total_test_cases)} परीक्षण केसहरू) | {link('.github/workflows/android.yml', '`Akshar CI`')} |",
@@ -1146,8 +1215,8 @@ def render_blocks(facts: dict[str, Any], repo_root: Path) -> dict[str, str]:
         f"| **App Version & Editions** | `{version}` (`offline` Strict Offline + `full` Full Edition, `minSdk` `{min_sdk}`) | {link('gradle.properties')} |",
         f"| **Default Keyboard Modes** | {len(facts['subtypes'])} default subtypes ({subtype_chars_md}) | {link('app/src/main/kotlin/dev/patrickgold/florisboard/ime/core/AksharDefaultSubtypes.kt', '`AksharDefaultSubtypes.kt`')} |",
         f"| **Shared KMP Engine** | {kmp_api_count} public APIs (`JVM` + `{kmp['xcframework_name']}` Apple XCFramework) | {link('core/nepali-linguistics/build.gradle.kts')} |",
-        f"| **Bundled Dictionaries** | {_fmt_int(ne_words)} Nepali ({_fmt_int(ne_base_words)} MPP LGPL-2.1 base + extended headwords & word forms, Leipzig CC-BY-4.0 frequencies) + {_fmt_int(en_words)} English (SCOWL) | {link('app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json', '`PROVENANCE.json`')} |",
-        f"| **Corpus Human-Verified Nepali Words** | {_fmt_int(unique_ne.get('current_human_verified', 0))} / {_fmt_int(unique_ne.get('target', 100000))} target (imported: {_fmt_int(unique_ne.get('current_imported', 0))}) | {link('corpus/manifests/catalog.json')} |",
+        f"| **Bundled Dictionaries** | {_nepali_lexicon_cell(facts, ne_words, False, link)} + {_fmt_int(en_words)} English (SCOWL) | {link('app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json', '`PROVENANCE.json`')} |",
+        f"| **Corpus Human-Verified Nepali Words** | {_fmt_int(unique_ne.get('current_human_verified', 0))} / {_fmt_int(unique_ne.get('target', 100000))} target (imported: {_lex(facts, 'from-hunspell', unique_ne.get('current_imported', 0))}) | {link('corpus/manifests/catalog.json')} |",
         f"| **Benchmark Seed Dataset** | {_fmt_int(bench_total)} / {_fmt_int(bench_target)} target (`{facts['bench_manifest'].get('seed_label', 'seed-v1')}`, provisional awaiting linguist review) | {link('benchmarks/datasets/MANIFEST.json')} |",
         f"| **Automated Tests** | {total_test_files} test files ({_fmt_int(total_test_cases)} test cases) | {link('.github/workflows/android.yml', '`Akshar CI`')} |",
     ]
@@ -1401,8 +1470,13 @@ def _render_corpus_catalog(facts: dict[str, Any], repo_root: Path) -> str:
         )
         for key, item in targets.items():
             label = key.replace("_", " ").title()
+            imported: Any = _fmt_int(item.get("current_imported", 0))
+            generated: Any = _fmt_int(item.get("current_generated_provisional", 0))
+            if key == "unique_nepali_words":
+                imported = _lex(facts, "from-hunspell", imported)
+                generated = _lex(facts, "generated-entries", generated)
             lines.append(
-                f"| {label} | {_fmt_int(item.get('target', 0))} | {_fmt_int(item.get('current_human_verified', 0))} | {_fmt_int(item.get('current_imported', 0))} | {_fmt_int(item.get('current_generated_provisional', 0))} |"
+                f"| {label} | {_fmt_int(item.get('target', 0))} | {_fmt_int(item.get('current_human_verified', 0))} | {imported} | {generated} |"
             )
         lines.append("")
 
@@ -1419,8 +1493,13 @@ def _render_corpus_catalog(facts: dict[str, Any], repo_root: Path) -> str:
         for ds in datasets:
             manifest_rel = str(ds.get("manifest_path") or "")
             manifest_cell = link(manifest_rel, f"`{Path(manifest_rel).name}`") if manifest_rel else " - "
+            records: Any = _fmt_int(ds.get("record_count", 0))
+            licence_cell = f"`{ds.get('license', '')}`"
+            if ds.get("dataset_id") == LEXICON_DATASET_ID:
+                records = _lex(facts, "entries", records)
+                licence_cell = "parts: " + _lex(facts, "licence-parts", str(ds.get("license_spdx") or ds.get("license", "")))
             lines.append(
-                f"| `{ds.get('dataset_id', '')}` | `{ds.get('locale', '')}` | `{ds.get('verification_tier', '')}` | `{ds.get('license', '')}` | {_fmt_int(ds.get('record_count', 0))} | {manifest_cell} |"
+                f"| `{ds.get('dataset_id', '')}` | `{ds.get('locale', '')}` | `{ds.get('verification_tier', '')}` | {licence_cell} | {records} | {manifest_cell} |"
             )
         lines.append("")
 
@@ -1436,14 +1515,19 @@ def _render_corpus_catalog(facts: dict[str, Any], repo_root: Path) -> str:
         for prov in facts["dict_provenances"]:
             base_words = prov.get("counts", {}).get("total_words", 0)
             akd_entries = prov.get("outputs", {}).get("akshar_ne_v1.akd", {}).get("entries", 0)
-            words_cell = (
-                f"{_fmt_int(akd_entries)} (`AKD1`; {_fmt_int(base_words)} MPP TSV)"
+            is_nepali = str(prov.get("locale", "")).startswith("ne")
+            words_cell: Any = (
+                f"{_fmt_int(akd_entries)} (`AKD1`; {_fmt_int(base_words)} rows in the TSV)"
                 if akd_entries and akd_entries != base_words
                 else _fmt_int(base_words)
             )
-            provisional = "Yes" if prov.get("provisional_frequencies", True) else "No (Leipzig CC-BY-4.0)"
+            licence_cell = f"`{prov.get('license_spdx') or prov.get('license', '')}`"
+            if is_nepali and prov.get("lexicon_manifest"):
+                words_cell = _lex(facts, "entries", words_cell)
+                licence_cell = "parts: " + _lex(facts, "licence-parts", str(prov.get("license_spdx") or ""))
+            provisional = "Yes" if prov.get("provisional_frequencies", True) else "No (counts of open corpora)"
             lines.append(
-                f"| `{prov.get('locale', '')}` | `{prov.get('dictionary_version', '')}` | {words_cell} | `{prov.get('license_spdx') or prov.get('license', '')}` | {provisional} | {link(prov['_rel_path'], '`PROVENANCE.json`')} |"
+                f"| `{prov.get('locale', '')}` | `{prov.get('dictionary_version', '')}` | {words_cell} | {licence_cell} | {provisional} | {link(prov['_rel_path'], '`PROVENANCE.json`')} |"
             )
         lines.append("")
 

@@ -42,8 +42,8 @@ import org.akshar.linguistics.numbers.NepaliNumberEngine
 
 /**
  * Offline Romanized Nepali transliteration and suggestion provider powered by the
- * shared Kotlin Multiplatform `:core:nepali-linguistics` engine, backed by the verified
- * 50,000-word Nepali dictionary (LibreOffice/MPP LGPL-2.1), 58,000-word English SCOWL
+ * shared Kotlin Multiplatform `:core:nepali-linguistics` engine, backed by the shared
+ * Nepali lexicon (size, sources and licences: `docs/LEXICON_PROVENANCE.md`), 58,000-word English SCOWL
  * dictionary for natural bilingual code-switching, and the user's personal dictionary overlay.
  *
  * Always forces the suggestion strip active ([forcesSuggestionOn] = true) so Latin

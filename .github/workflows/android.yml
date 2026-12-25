@@ -126,6 +126,11 @@ jobs:
           python3 tools/dict-pipeline/build_dictionaries.py --verify-only
           python3 -B -m unittest -v tools/dict-pipeline/test_pipeline.py
 
+      - name: Verify every lexicon notice, manifest and document against the record of the dictionary build
+        run: |
+          python3 -B tools/provenance/sync.py --check
+          python3 -B -m unittest -v tools/provenance/test_sync.py
+
       - name: Verify CycloneDX 1.5 SBOM tooling, asset provenance & notice compliance
         run: |
           python3 -B -m unittest -v tools/sbom/test_sbom.py
