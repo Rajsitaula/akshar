@@ -428,9 +428,19 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             // Never auto-commit (0% FAR), but still surface a strongly higher-frequency ordinary
             // neighbour (e.g. निर्नय -> निर्णय) as a suggestion.
             val minNeighbourFreq = maxOf(policy.weakTypedWordMinNeighbourFrequency, typedWeight * 10)
+            // A word known only through the recognition tail has no evidence of its own beyond
+            // being listed, so it must not hide a far stronger neighbour that an ordinary weak
+            // word would be too far from. Both rules are off unless the configuration sets them.
+            val widerCost = policy.recognitionOnlyNeighbourMaxEditCost
+            val conjunctClass = policy.recognitionOnlyMissingConjunctMember
+            val recognitionOnly = (widerCost > 0.0 || conjunctClass) && lexicon.isRecognitionOnly(word)
             rawCorrections.filter { c ->
                 val ce = lexicon.entry(c.word)
-                c.cost <= policy.weakTypedWordMaxEditCost &&
+                val near = c.cost <= policy.weakTypedWordMaxEditCost || (
+                    recognitionOnly &&
+                        (c.cost <= widerCost || (conjunctClass && lacksOneConjunctMember(word, c.word)))
+                    )
+                near &&
                     ce != null &&
                     lexicon.eligibilityOf(ce, LexiconFeature.AUTOCORRECTION, allowPossiblyOffensive).use ==
                     CandidateUse.NORMAL &&
@@ -614,6 +624,35 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             "\u0917\u094D\u092F" to "\u091C\u094D\u091E", // ग्य -> ज्ञ
             "\u091C\u094D\u091E" to "\u0917\u094D\u092F", // ज्ञ -> ग्य
         )
+
+        /**
+         * Whether [shorter] is [longer] without one member of a conjunct: [longer] has one consonant
+         * with its halanta more, next to a consonant (`ष्ट्र` for `ष्ट`, `त्त` for `त`, `र्म` for `म`),
+         * and nothing else differs. This is the slip of leaving out a half letter or a rakar.
+         */
+        fun lacksOneConjunctMember(shorter: String, longer: String): Boolean {
+            if (longer.length != shorter.length + 2) return false
+            var prefix = 0
+            while (prefix < shorter.length && shorter[prefix] == longer[prefix]) prefix++
+            var suffix = 0
+            while (suffix < shorter.length - prefix &&
+                shorter[shorter.length - 1 - suffix] == longer[longer.length - 1 - suffix]
+            ) {
+                suffix++
+            }
+            if (prefix + suffix != shorter.length) return false
+            val first = longer[prefix]
+            val second = longer[prefix + 1]
+            val before = if (prefix > 0) longer[prefix - 1] else null
+            val after = if (prefix + 2 < longer.length) longer[prefix + 2] else null
+            return when {
+                first == DevanagariScript.VIRAMA && DevanagariScript.isConsonant(second) ->
+                    before != null && DevanagariScript.isConsonant(before)
+                DevanagariScript.isConsonant(first) && second == DevanagariScript.VIRAMA ->
+                    after != null && DevanagariScript.isConsonant(after)
+                else -> false
+            }
+        }
 
         private fun insertDeleteCost(c: Char): Double = when (c) {
             DevanagariScript.VIRAMA -> VIRAMA_EDIT_COST

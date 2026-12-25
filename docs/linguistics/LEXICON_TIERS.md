@@ -67,6 +67,54 @@ storing one costs a fraction of a record.
 - The membership is exact. A filter that can answer yes for a word it does not hold is not used
   for recognition.
 
+#### A tail word and a far stronger neighbour
+
+A tail word is a weak typed word. It is never replaced unasked, and like every weak word it may be
+shown a much more common neighbour before itself (`weakTypedWordMaxEditCost` 0.60, a neighbour of
+weight 350 or more). A list of recognition words also holds misspellings that the sources repeat,
+and that bound is too near for some of them: `राष्टिय` is 1.45 from `राष्ट्रिय` (a halanta and a
+consonant), so once the first is listed the second is no longer shown. The owner's rule is that a
+recognition-only word must not "suppress a stronger correction suggestion or become an
+autocorrection target". Two settings of `LexiconEligibilityConfig`, both off by default, let a
+recognition-only word be shown a far stronger neighbour that an ordinary weak word is too far
+from. The weight terms are those of every weak word. Neither setting replaces a word, and neither
+reads a word that has a record of its own.
+
+| setting | what it admits |
+| --- | --- |
+| `recognitionOnlyMissingConjunctMember` | a neighbour that is the typed word with one member of a conjunct more (`NepaliAutocorrectEngine.lacksOneConjunctMember`): the slip of leaving out a half letter or a rakar |
+| `recognitionOnlyNeighbourMaxEditCost` | any neighbour up to this edit cost |
+
+Measured on a development build that is not shipped: the base tail of the r3c list with engine
+marks, 381,729 tail words (Raspberry Pi 5, desktop JVM 17; Android NOT_MEASURED). The labelled
+words are the 645 valid, 41 misspelt and 37 invalid words of the vocabulary work; 103, 6 and 11 of
+them are tail words in that build. "Shown first" is the first entry of the suggestion row with
+nothing opted in.
+
+| | bound of every weak word | missing conjunct member | one member more or less | wider bound 1.0 | wider bound 1.5 |
+| --- | --- | --- | --- | --- | --- |
+| seed record `sc-004` (`राष्टिय`): correction shown first | no | yes | yes | no | yes |
+| seed corrections shown first, of 20 | 18 | 19 | 19 | 18 | 19 |
+| `v2_realworld` corrections shown first, of 60 | 60 | 60 | 60 | 60 | 60 |
+| false corrections of valid words, of 20 and 50 | 0 | 0 | 0 | 0 | 0 |
+| valid tail words that see another word first, of 103 | 11 | 11 | 12 | 30 | 30 |
+| misspelt tail words that see another word first, of 6 | 5 | 5 | 5 | 5 | 5 |
+| invalid tail words that see another word first, of 11 | 0 | 0 | 0 | 4 | 4 |
+
+- The class with a direction restores the record and costs no labelled valid word. Read in both
+  directions it showed `सिर्जन` another word first, because `सिजन` is that word with a member
+  less; that form was measured and is not in the code.
+- The wider bound costs 19 valid tail words more (`नागरी`, `बीउ`, `रुपियाँ` among them), and the
+  valid term `नेवाः` (seed `sc-033`) is shown `नेपाल` first again.
+- No setting brings back an automatic replacement, and none is meant to. With the opt-in, the
+  lexicon without a tail replaces 11 of the 20 seed misspellings and 44 of the 60 of `v2_realworld`
+  unasked; with the tail it replaces 5 and 40, because ten of the typed misspellings are tail words
+  (seed `sc-002`, `003`, `006`, `010`, `016`, `020`; `v2_realworld` `sc2-004`, `008`, `009`, `050`).
+  Their correction is still shown first.
+- Wrong words offered for Romanized input (26 first, 42 in the first three of the 78 labelled
+  wrong words) are the same at every setting: the settings act on Devanagari that was typed.
+- On a lexicon without a tail the settings change nothing: 0 of 705 development records differ.
+
 The lexicon in the source tree has no tail yet: no pack holds a recognition list, so the build
 compiles none and the binary is unchanged. The measurements, and why the first list was not
 shipped, are in `docs/linguistics/VOCABULARY_PIPELINE.md`, section 2.3.
@@ -231,6 +279,10 @@ global state: an engine reads the configuration of the lexicon it was built on.
 | `weakTypedWordMaxFrequency` | 50 | a recognized typed word that is not an ordinary candidate and has at most this weight may be shown a much more common neighbour (never replaced) |
 | `weakTypedWordMinNeighbourFrequency` | 350 | least weight of such a neighbour |
 | `weakTypedWordMaxEditCost` | 0.60 | greatest edit cost of such a neighbour |
+| `weakFormMaxWeight` | 0 | a form that is not stored and whose derived weight is at most this is read as an unverified word; 0 turns the rule off (`MORPHOLOGY.md`, section 9) |
+| `recognitionTailRoots` | `false` | `true`: the analysers also read regular forms of a word of the recognition tail |
+| `recognitionOnlyMissingConjunctMember` | `false` | `true`: a typed word known only through the recognition tail may be shown a much more common neighbour that is the same word with one member of a conjunct more ("The recognition tail" above) |
+| `recognitionOnlyNeighbourMaxEditCost` | 0 | above 0: such a word may be shown a much more common neighbour up to this edit cost |
 
 The margins are the values the engine used for extended vocabulary before tiers, so a lexicon file
 without tier codes behaves as it did. With such a file the switch changes one thing only:

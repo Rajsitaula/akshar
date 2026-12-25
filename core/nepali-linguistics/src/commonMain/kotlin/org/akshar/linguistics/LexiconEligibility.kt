@@ -348,6 +348,15 @@ object LexiconEligibilityPolicy {
  *   ([NepaliCoreLexicon.isRecognitionOnly]) is known as itself and is the root of no form, so the
  *   tail adds exactly its own words. `true`: the analysers also read regular forms of a tail word.
  *   A file without a tail behaves the same either way.
+ * @property recognitionOnlyNeighbourMaxEditCost a typed word that is known only through the
+ *   recognition tail is a weak typed word: it is never replaced unasked. With a value above 0 it
+ *   may be shown a much more common neighbour up to this edit cost, where another weak word stops
+ *   at [weakTypedWordMaxEditCost]. The weight terms are the same
+ *   ([weakTypedWordMinNeighbourFrequency]). 0 leaves the rule off.
+ * @property recognitionOnlyMissingConjunctMember `true`: such a word may be shown a much more
+ *   common neighbour that is the same word with one member of a conjunct more
+ *   ([NepaliAutocorrectEngine.lacksOneConjunctMember]), whatever that edit costs. The same weight
+ *   terms apply. `false` leaves the rule off.
  */
 data class LexiconEligibilityConfig(
     val tierEligibility: Boolean = true,
@@ -364,6 +373,8 @@ data class LexiconEligibilityConfig(
     val weakTypedWordMaxEditCost: Double = 0.60,
     val weakFormMaxWeight: Int = 0,
     val recognitionTailRoots: Boolean = false,
+    val recognitionOnlyNeighbourMaxEditCost: Double = 0.0,
+    val recognitionOnlyMissingConjunctMember: Boolean = false,
 ) {
     private val rankClasses: IntArray = IntArray(FLAG_VALUES) { flags ->
         if (tierEligibility) {

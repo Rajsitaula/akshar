@@ -53,6 +53,40 @@ class RecognitionTailTest {
             image(),
             NepaliCoreLexicon(emptyList(), emptyList(), emptyList(), null, LexiconEligibilityConfig.DEFAULT),
         )
+
+        // A common word and the same letters with one member of a conjunct less.
+        const val STRONG_CONJUNCT = "झपाल्सीक"
+        const val LESS_ONE_MEMBER = "झपालीक"
+
+        // A common word and the same letters with one consonant changed.
+        const val STRONG_FAR = "ढबोरेसट"
+        const val ONE_LETTER_OFF = "ढबोरेमट"
+
+        // The same pair once more, where the weaker word has a record of its own.
+        const val STRONG_OTHER = "ठिगाम्नेर"
+        const val WEAK_RECORD = "ठिगानेर"
+
+        // A common word and the same letters with one member of a conjunct more.
+        const val STRONG_PLAIN = "खुबेतोरम"
+        const val ONE_MEMBER_MORE = "खुबेत्योरम"
+
+        /** The strong words are also in the starter list, where the corrector looks for longer words. */
+        fun neighbourLexicon(config: LexiconEligibilityConfig = LexiconEligibilityConfig.DEFAULT): NepaliCoreLexicon {
+            val strong = listOf(STRONG_CONJUNCT, STRONG_FAR, STRONG_OTHER, STRONG_PLAIN)
+                .map { row(it, LexiconTier.COMMON, 500) }
+            val image = AksharBinaryLexicon.withRecognitionTail(
+                AksharBinaryLexicon.encode(strong + row(WEAK_RECORD, LexiconTier.UNVERIFIED, 1)),
+                filler + listOf(LESS_ONE_MEMBER, ONE_LETTER_OFF, ONE_MEMBER_MORE),
+            )
+            val starter = strong.map { NepaliCoreLexicon.Entry(it.word, it.frequency, emptyList(), it.flags) }
+            return AksharDictionaryLoader.loadNepaliBinaryLexicon(
+                image,
+                NepaliCoreLexicon(starter, emptyList(), emptyList(), null, config),
+            ).withEligibility(config)
+        }
+
+        fun shown(lexicon: NepaliCoreLexicon, typed: String): List<TransliterationCandidate> =
+            NepaliAutocorrectEngine(lexicon = lexicon).suggest(typed, conservativeAutocorrectOptIn = true)
     }
 
     @Test
@@ -136,5 +170,69 @@ class RecognitionTailTest {
         // Known, and still offered by no feature: a form of an unverified root is unverified.
         val recognition = NepaliMorphology.recognise(formOfTail, withRoots)
         assertEquals(CandidateUse.NEVER, recognition.eligibility(LexiconFeature.WORD_COMPLETION)?.use)
+    }
+
+    @Test
+    fun aMissingConjunctMemberIsOneConsonantWithItsHalantaNextToAConsonant() {
+        fun lacks(shorter: String, longer: String) = NepaliAutocorrectEngine.lacksOneConjunctMember(shorter, longer)
+        val pairs = listOf(
+            "राष्टिय" to "राष्ट्रिय",
+            "पता" to "पत्ता",
+            "कम" to "कर्म",
+            LESS_ONE_MEMBER to STRONG_CONJUNCT,
+            STRONG_PLAIN to ONE_MEMBER_MORE,
+        )
+        for ((shorter, longer) in pairs) {
+            assertTrue(lacks(shorter, longer), "$shorter $longer")
+            // The class has a direction: the word with the member more does not lack one.
+            assertFalse(lacks(longer, shorter), "$longer $shorter")
+        }
+        for ((a, b) in listOf("कम" to "कमल", "घर" to "घरमा", "काम" to "कम", "पत" to "पत्", "कम" to "कम", "" to "र्")) {
+            assertFalse(lacks(a, b), "$a $b")
+            assertFalse(lacks(b, a), "$b $a")
+        }
+        assertFalse(lacks(ONE_LETTER_OFF, STRONG_FAR))
+    }
+
+    @Test
+    fun aTailWordHidesAFarNeighbourByDefaultAndIsNeverReplacedUnderEitherRule() {
+        val plain = neighbourLexicon()
+        assertEquals(0.0, plain.eligibility.recognitionOnlyNeighbourMaxEditCost)
+        assertFalse(plain.eligibility.recognitionOnlyMissingConjunctMember)
+        val corrector = NepaliAutocorrectEngine(lexicon = plain)
+        // The neighbours are there to be found, and too far for the rule of every weak word.
+        for ((typed, strong) in listOf(LESS_ONE_MEMBER to STRONG_CONJUNCT, ONE_LETTER_OFF to STRONG_FAR)) {
+            val found = assertNotNull(corrector.corrections(typed).firstOrNull { it.word == strong }, typed)
+            assertTrue(found.cost > plain.eligibility.weakTypedWordMaxEditCost, typed)
+            assertEquals(NepaliAutocorrectEngine.SpellingConfidence.WEAK, corrector.spellingConfidence(typed))
+            assertEquals(typed, shown(plain, typed).first().text)
+            assertTrue(shown(plain, typed).none { it.text == strong }, typed)
+        }
+
+        val conjunct = neighbourLexicon(LexiconEligibilityConfig(recognitionOnlyMissingConjunctMember = true))
+        val wider = neighbourLexicon(LexiconEligibilityConfig(recognitionOnlyNeighbourMaxEditCost = 1.5))
+        // The class shows only the neighbour of its kind; the wider bound shows both.
+        assertEquals(listOf(STRONG_CONJUNCT, LESS_ONE_MEMBER), shown(conjunct, LESS_ONE_MEMBER).take(2).map { it.text })
+        assertEquals(ONE_LETTER_OFF, shown(conjunct, ONE_LETTER_OFF).first().text)
+        // A tail word with a member more than a common word is not read as that word with a slip.
+        assertEquals(ONE_MEMBER_MORE, shown(conjunct, ONE_MEMBER_MORE).first().text)
+        assertEquals(listOf(STRONG_PLAIN, ONE_MEMBER_MORE), shown(wider, ONE_MEMBER_MORE).take(2).map { it.text })
+        assertEquals(listOf(STRONG_CONJUNCT, LESS_ONE_MEMBER), shown(wider, LESS_ONE_MEMBER).take(2).map { it.text })
+        assertEquals(listOf(STRONG_FAR, ONE_LETTER_OFF), shown(wider, ONE_LETTER_OFF).take(2).map { it.text })
+        for (lexicon in listOf(plain, conjunct, wider)) {
+            for (typed in listOf(LESS_ONE_MEMBER, ONE_LETTER_OFF, ONE_MEMBER_MORE, WEAK_RECORD)) {
+                val row = shown(lexicon, typed)
+                // Shown, never made: the typed word stays, one tap from the suggestion.
+                assertTrue(row.none { it.isAutoCommit }, typed)
+                assertTrue(row.any { it.text == typed && it.isVerbatim }, typed)
+            }
+            // A weak word with a record of its own is not a recognition-only word: neither rule reads it.
+            assertFalse(lexicon.isRecognitionOnly(WEAK_RECORD))
+            assertEquals(WEAK_RECORD, shown(lexicon, WEAK_RECORD).first().text)
+            // And a tail word is a correction of nothing, whatever the rules say.
+            val engine = NepaliAutocorrectEngine(lexicon = lexicon)
+            assertTrue(engine.corrections(STRONG_CONJUNCT).none { it.word == LESS_ONE_MEMBER })
+            assertTrue(engine.corrections(LESS_ONE_MEMBER.dropLast(1) + "ब").none { it.word == LESS_ONE_MEMBER })
+        }
     }
 }

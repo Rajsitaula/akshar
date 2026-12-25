@@ -131,9 +131,14 @@ object AksharBenchmarkCli {
                 // An operating point other than the shipped one, for the trade-off runs.
                 val weak = opts["weak-form-max-weight"]?.toIntOrNull()
                 val tailRoots = opts["tail-roots"]?.toBooleanStrictOrNull()
-                val config = loaded.eligibility.copy(
-                    weakFormMaxWeight = weak ?: loaded.eligibility.weakFormMaxWeight,
-                    recognitionTailRoots = tailRoots ?: loaded.eligibility.recognitionTailRoots,
+                val tailCost = opts["tail-neighbour-cost"]?.toDoubleOrNull()
+                val tailConjunct = opts["tail-missing-conjunct"]?.toBooleanStrictOrNull()
+                val before = loaded.eligibility
+                val config = before.copy(
+                    weakFormMaxWeight = weak ?: before.weakFormMaxWeight,
+                    recognitionTailRoots = tailRoots ?: before.recognitionTailRoots,
+                    recognitionOnlyNeighbourMaxEditCost = tailCost ?: before.recognitionOnlyNeighbourMaxEditCost,
+                    recognitionOnlyMissingConjunctMember = tailConjunct ?: before.recognitionOnlyMissingConjunctMember,
                 )
                 if (config == loaded.eligibility) loaded else loaded.withEligibility(config)
             }

@@ -58,6 +58,8 @@ object MorphologyStorageCli {
     fun main(args: Array<String>) {
         val opts = args.drop(1).chunked(2).groupBy({ it[0].removePrefix("--") }, { it[1] })
         tailRoots = opts["tail-roots"]?.get(0)?.toBooleanStrictOrNull()
+        tailNeighbourCost = opts["tail-neighbour-cost"]?.get(0)?.toDoubleOrNull()
+        tailMissingConjunct = opts["tail-missing-conjunct"]?.get(0)?.toBooleanStrictOrNull()
         when (args[0]) {
             "split" -> split(
                 File(opts.getValue("lexicon")[0]),
@@ -85,12 +87,23 @@ object MorphologyStorageCli {
         } else {
             MorphologyAnalyseCli.loadLexicon(file)
         }
-        val roots = tailRoots ?: return lexicon
-        return lexicon.withEligibility(lexicon.eligibility.copy(recognitionTailRoots = roots))
+        val before = lexicon.eligibility
+        val config = before.copy(
+            recognitionTailRoots = tailRoots ?: before.recognitionTailRoots,
+            recognitionOnlyNeighbourMaxEditCost = tailNeighbourCost ?: before.recognitionOnlyNeighbourMaxEditCost,
+            recognitionOnlyMissingConjunctMember = tailMissingConjunct ?: before.recognitionOnlyMissingConjunctMember,
+        )
+        return if (config == before) lexicon else lexicon.withEligibility(config)
     }
 
     /** `--tail-roots true|false`: an operating point other than the shipped one, for the sweep. */
     private var tailRoots: Boolean? = null
+
+    /** `--tail-neighbour-cost 1.5`: [LexiconEligibilityConfig.recognitionOnlyNeighbourMaxEditCost]. */
+    private var tailNeighbourCost: Double? = null
+
+    /** `--tail-missing-conjunct true`: [LexiconEligibilityConfig.recognitionOnlyMissingConjunctMember]. */
+    private var tailMissingConjunct: Boolean? = null
 
     /** Prints and writes the words of a list that [NepaliMorphology.isRecognised] refuses. */
     /**
@@ -127,8 +140,10 @@ object MorphologyStorageCli {
      * Labelled words against one lexicon. Input rows are `word<TAB>label`. For each word: whether
      * autocorrection takes it for a word (`accepted`), its tier, the place of the word among the
      * five candidates when it is typed in its own romanization with single vowels (`offered` is a
-     * place from 1 to 3), and whether autocorrection would replace it on its own (`corrected`).
-     * One summary row per label.
+     * place from 1 to 3), whether autocorrection would replace it on its own (`corrected`), and the
+     * word the suggestion row shows before the typed word when nothing is opted in (`shown_first`,
+     * empty when the typed word comes first). One summary row per label; `accepted_other_first`
+     * counts accepted words that see another word first, `in_tail_other_first` the tail words.
      */
     private fun labels(opts: Map<String, List<String>>) {
         val loaded = load(File(opts.getValue("lexicon")[0]), opts["base"]?.get(0) == "default")
@@ -139,7 +154,7 @@ object MorphologyStorageCli {
         val rows = File(opts.getValue("words")[0]).readLines().filter { it.isNotEmpty() }.map { it.split('\t') }
         val totals = sortedMapOf<String, IntArray>()
         File(opts.getValue("out")[0]).bufferedWriter().use { out ->
-            out.write("word\tlabel\taccepted\ttier\tlisted\tin_tail\tplace\tfirst\tcorrected_to\n")
+            out.write("word\tlabel\taccepted\ttier\tlisted\tin_tail\tplace\tfirst\tcorrected_to\tshown_first\n")
             for (row in rows) {
                 val word = row[0]
                 val label = row.getOrElse(1) { "-" }
@@ -151,24 +166,30 @@ object MorphologyStorageCli {
                 val commit = autocorrect.suggest(typed = word, maxCandidates = 5, conservativeAutocorrectOptIn = true)
                     .firstOrNull { it.isAutoCommit }?.text?.takeIf { it != word }.orEmpty()
                 val inTail = lexicon.binaryIndex?.inRecognitionTail(word) == true
-                val t = totals.getOrPut(label) { IntArray(6) }
+                // What the suggestion row shows before the typed word, with nothing opted in.
+                val shownFirst = autocorrect.suggest(typed = word, maxCandidates = 5).firstOrNull()
+                    ?.takeIf { !it.isVerbatim && it.text != word }?.text.orEmpty()
+                val t = totals.getOrPut(label) { IntArray(8) }
                 t[0]++
                 if (accepted) t[1]++
                 if (place == 1) t[2]++
                 if (place in 1..3) t[3]++
                 if (commit.isNotEmpty()) t[4]++
                 if (inTail) t[5]++
+                if (accepted && shownFirst.isNotEmpty()) t[6]++
+                if (inTail && shownFirst.isNotEmpty()) t[7]++
                 out.write(
                     "$word\t$label\t${if (accepted) 1 else 0}\t${recognition.tier?.name ?: "-"}\t" +
                         "${if (recognition.isListed) 1 else 0}\t${if (inTail) 1 else 0}\t$place\t" +
-                        "${candidates.firstOrNull()?.text.orEmpty()}\t$commit\n",
+                        "${candidates.firstOrNull()?.text.orEmpty()}\t$commit\t$shownFirst\n",
                 )
             }
         }
         for ((label, t) in totals) {
             println(
                 "$name\tlabel\t$label\twords\t${t[0]}\taccepted\t${t[1]}\toffered_first\t${t[2]}" +
-                    "\toffered_top3\t${t[3]}\tcorrected_away\t${t[4]}\tin_tail\t${t[5]}",
+                    "\toffered_top3\t${t[3]}\tcorrected_away\t${t[4]}\tin_tail\t${t[5]}" +
+                    "\taccepted_other_first\t${t[6]}\tin_tail_other_first\t${t[7]}",
             )
         }
     }
