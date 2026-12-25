@@ -119,7 +119,14 @@ each, and `uncurated_sources` names single sources inside a curated group that a
 text (talk pages of a wiki, for example). The registry stage stops when a used group is in
 neither list: until run r3c a group that nobody had looked at counted as curated, and one
 occurrence in such a group validated words. `curation_undecided` names the curated groups whose
-status was taken from the source's own description and that no reader has confirmed. A key
+status was taken from the source's own description and that no reader has confirmed; it is empty
+since 2026-12-25, when the coordinator of the work called the ten groups that stood there, by
+one question: is the group edited or reviewed running text? Five are curated (the wiki library of
+literary works, the wiki textbooks, the tutorial scripts, the sentence collection of a speech
+project, the speech prompts of one company) and five are uncurated (sentences nobody reviews,
+item descriptions written by templates, two groups of word lists without a documented origin,
+templated command sentences). The reason of each says that this is the coordinator's call for the
+strict reading and not a linguist's; the first reading counts all ten as curated, as before. A key
 written `sha256:` and 16 hex digits stands for the group whose name has that SHA-256 prefix; it
 is used where the private-corpus guard does not let a tracked file hold the name of a public
 source because the name coincides with an entry of a local identifier list.
@@ -414,7 +421,8 @@ accuracy of the three choices are not measured by this pipeline.
 - A list has no documents. A word whose one curated origin is a list derived by a program
   from edited text can reach the route `curated-documents` only through the documents of other
   sources in the first reading, and not at all in the strict one.
-- The curated status of a group is read from the description its collector wrote. For the groups
-  under `curation_undecided` nobody has compared that description with the text.
+- The curated status of a group is read from the description its collector wrote. The ten groups
+  that stood under `curation_undecided` were called by the coordinator of the work on 2026-12-25,
+  not by a linguist, and nobody has compared the descriptions with the text.
 - Development text is part of the text some type lists were counted from, so coverage of
   development text is measured on text the vocabulary has seen.
