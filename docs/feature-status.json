@@ -252,6 +252,16 @@
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/utilities/NepaliStickerRenderer.kt"
     },
     {
+      "id": "emoji_studio",
+      "name": "Emoji Studio (Offline Blending of Two Emoji Into One Sticker)",
+      "android_status": "experimental",
+      "ios_status": "deferred",
+      "editions": ["offline", "voice", "full"],
+      "offline": true,
+      "drift_keywords": ["Emoji Studio"],
+      "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/media/studio/StudioComposer.kt"
+    },
+    {
       "id": "smartbar_selection_actions",
       "name": "Smartbar 1-Tap Selection Actions (Sticker, Style, Translate, Convert)",
       "android_status": "available_alpha",
