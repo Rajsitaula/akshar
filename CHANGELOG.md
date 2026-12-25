@@ -256,6 +256,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Spoken-number benchmark (`benchmarks/numbers/`):** scorer with exact numerical accuracy separate from word error rate, error classes and per-magnitude rows; split by recording take so every augmented copy and sequence stays with its recording; the audio stays outside the repository and the app.
 - **More tests:** core suite 403 tests (number integration in typing, autocorrection and prediction), 105 recognizer tests with `ShrotaNumberDecoderTest`, and `VoiceNumberTextTest` for the text stage.
 
+### Voice Benchmark Harness: a Loader for Sets Cut From IndicVoices Nepali (No Data in the Repository)
+- **Added:** `benchmarks/shrota/run.sh --dataset indicvoices:<root>:<split>` reads a set in the FLEURS table layout under its own name, so no output file calls it FLEURS. Nothing in the app changes; no audio and no transcript is committed.
+- **What the set is, and is not:** `benchmarks/shrota/DATASETS.md` section 4 describes the Nepali part of IndicVoices (CC BY 4.0, AI4Bharat) as read from its metadata: 249,422 clips, 467 hours, 1,076 speakers, all recorded in India (West Bengal, Assam, Sikkim), none in Nepal. The recognizer was trained on IndicVoices, and all 310 speakers of its `valid` split also occur in `train`, so every result on it is labelled "not independent" and none stands for speakers from Nepal.
+- **Results:** `benchmarks/reports/shrota-indicvoices.md` (Raspberry Pi 5, desktop JVM; Android `NOT_MEASURED`).
+
 ---
 
 ## [0.8.0-alpha.1] - 2026-12-22
