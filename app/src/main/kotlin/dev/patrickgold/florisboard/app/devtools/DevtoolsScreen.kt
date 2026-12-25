@@ -198,6 +198,11 @@ fun DevtoolsScreen() = FlorisScreen {
                 onClick = { setNeuralStatus(NeuralTransliteration.statusText()) },
             )
             SwitchPreference(
+                prefs.devtools.neuralSoftProperNouns,
+                title = stringRes(R.string.devtools__neural__soft_proper_nouns__label),
+                summary = stringRes(R.string.devtools__neural__soft_proper_nouns__summary),
+            )
+            SwitchPreference(
                 prefs.devtools.transliterationDiagnostics,
                 title = stringRes(R.string.devtools__neural__diagnostics__label),
                 summary = stringRes(R.string.devtools__neural__diagnostics__summary),

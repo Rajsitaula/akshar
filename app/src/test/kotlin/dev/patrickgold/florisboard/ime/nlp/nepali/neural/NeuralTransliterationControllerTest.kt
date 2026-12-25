@@ -432,6 +432,168 @@ class NeuralTransliterationControllerTest {
         }
     }
 
+    /** Rows of a ranker that are not there: counts what the controller tells it. */
+    private class FakeRows : NeuralRowMemory {
+        @Volatile
+        var stored = 0
+
+        @Volatile
+        var sessionsEnded = 0
+
+        override val rankerName: String get() = "fake"
+
+        override fun endSession() {
+            sessionsEnded++
+            stored = 0
+        }
+
+        override fun clear() {
+            stored = 0
+        }
+
+        override fun size(): Int = stored
+    }
+
+    @Test
+    fun `work for a ranker runs on the model's thread with the model, and is timed as one word`() {
+        val f = Fixture()
+        try {
+            val token = f.controller.newRequest()
+            val engine = f.controller.rankingEngine
+            val answer = runBlocking {
+                f.controller.refine(token, mayRecord = true) {
+                    check(engine.ensureLoaded())
+                    val beam = engine.beamSearch("namaste", 5, 5, token)
+                    engine.scoreCandidates("namaste", beam.map { it.first }, token).size
+                }
+            }
+            assertFalse(answer.cancelled)
+            assertNull(answer.unavailable)
+            assertEquals(answer.beam.size, answer.value)
+            assertEquals(FakeSeq2SeqRuntime.bestSpelling("namaste"), answer.beam.first().text)
+            val status = f.controller.status()
+            assertEquals(1L, status.inferences)
+            assertEquals(1, status.inferenceTimes.samples)
+            assertEquals(1, status.waitTimes.samples)
+            assertEquals(1, f.loadCalls.get())
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun `stale work for a ranker is not run at all`() {
+        val f = Fixture()
+        try {
+            val old = f.controller.newRequest()
+            f.controller.newRequest()
+            var ran = false
+            val answer = runBlocking { f.controller.refine(old, mayRecord = true) { ran = true } }
+            assertTrue(answer.cancelled)
+            assertNull(answer.value)
+            assertFalse(ran)
+            assertEquals(0, f.loadCalls.get())
+            assertEquals(1L, f.controller.status().cancelled)
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun `work for a ranker that throws is a failed inference, not a crash`() {
+        val f = Fixture()
+        try {
+            f.ask("ghar")
+            val answer = runBlocking {
+                f.controller.refine<String>(f.controller.newRequest(), mayRecord = true) {
+                    throw IllegalStateException("made for the test")
+                }
+            }
+            assertNull(answer.value)
+            assertFalse(answer.cancelled)
+            assertNotNull(answer.unavailable)
+            // As after any failed inference: the model is closed and comes back with the next word.
+            assertTrue(f.runtimes.single().closed)
+            assertEquals(FakeSeq2SeqRuntime.bestSpelling("pani"), f.ask("pani").words().first())
+            assertEquals(2, f.loadCalls.get())
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun `work for a ranker in a private session leaves no duration behind`() {
+        val f = Fixture()
+        try {
+            val token = f.controller.newRequest()
+            val engine = f.controller.rankingEngine
+            val answer = runBlocking {
+                f.controller.refine(token, mayRecord = false) {
+                    check(engine.ensureLoaded())
+                    engine.beamSearch("gopya", 5, 5, token).size
+                }
+            }
+            assertTrue(assertNotNull(answer.value) > 0)
+            val status = f.controller.status()
+            assertEquals(0, status.inferenceTimes.samples)
+            assertEquals(0, status.waitTimes.samples)
+            assertEquals(0.0, status.lastInferenceMillis)
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun `the controller forgets the ranker's rows whenever it forgets its own`() {
+        val f = Fixture()
+        val rows = FakeRows()
+        f.controller.rowMemory = rows
+        try {
+            rows.stored = 3
+            assertEquals(3, f.controller.status().cachedWords)
+            assertEquals("fake", f.controller.status().ranker)
+
+            f.controller.endSession()
+            assertEquals(1, rows.sessionsEnded)
+            assertEquals(0, rows.stored)
+
+            rows.stored = 2
+            f.controller.trimMemory(NeuralTransliterationController.TRIM_MEMORY_RUNNING_LOW)
+            assertEquals(0, rows.stored)
+
+            rows.stored = 2
+            f.controller.release("test")
+            assertEquals(0, rows.stored)
+            assertEquals(2, rows.sessionsEnded, "a release stops the ranker's work in flight as well")
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun `a row stored by work that was running while the session ended is forgotten again`() {
+        val f = Fixture()
+        val rows = FakeRows()
+        f.controller.rowMemory = rows
+        try {
+            val token = f.controller.newRequest()
+            val answer = runBlocking {
+                f.controller.refine(token, mayRecord = true) {
+                    // The session ends while the work runs, and the work stores its row after that:
+                    // the order in which a ranker that checks first and stores later can be caught.
+                    f.controller.endSession()
+                    rows.stored = 1
+                    "row"
+                }
+            }
+            assertTrue(answer.cancelled)
+            assertNull(answer.value)
+            assertEquals(0, rows.stored, "nothing derived from the text of an ended session may stay")
+        } finally {
+            f.close()
+        }
+    }
+
     private companion object {
         // android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
         const val TRIM_MEMORY_UI_HIDDEN = 20

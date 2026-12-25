@@ -1,9 +1,12 @@
 # Neural-primary ranking of Romanized Nepali (experimental)
 
-**Status: experimental, off by default.** Nothing in the keyboard uses this code unless the platform
-constructs `NeuralPrimaryCoordinator` in place of `HybridTransliterationCoordinator`. No model file is
-in the repository. The numbers below come from a Raspberry Pi 5 (desktop JVM); nothing here has been
-measured on an Android device.
+**Status: experimental.** The Android keyboard constructs `NeuralPrimaryCoordinator` for Romanized
+typing when neural transliteration is switched on and its model is usable; how it is called there, and
+what the platform adds around it, is section 5 of
+[NEURAL_TRANSLITERATION_RUNTIME.md](NEURAL_TRANSLITERATION_RUNTIME.md). The experiment
+`softProperNouns` stays off unless it is switched on in the developer tools. The model files are those
+of that document, not of this one. The numbers below come from a Raspberry Pi 5 (desktop JVM); nothing
+here has been measured on an Android device.
 
 Code: `core/nepali-linguistics`, `org.akshar.linguistics.NeuralPrimaryCoordinator`
 (`NeuralPrimaryTransliterator.kt`) and `org.akshar.linguistics.neural.NeuralPrimaryRanker`

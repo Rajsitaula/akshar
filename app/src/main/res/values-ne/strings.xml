@@ -780,6 +780,8 @@
     <string name="devtools__neural__enabled__label">न्युरल लिप्यन्तरण</string>
     <string name="devtools__neural__enabled__summary">रोमन नेपाली: यन्त्रभित्रै चल्ने मोडेलका हिज्जे सुझावमा थप्छ। मोडेल समावेश भएको बिल्डमा मात्र काम गर्छ। नेटवर्क कहिल्यै प्रयोग गर्दैन।</string>
     <string name="devtools__neural__status__label">मोडेलको अवस्था (ताजा गर्न थिच्नुहोस्)</string>
+    <string name="devtools__neural__soft_proper_nouns__label">प्रयोग: अङ्ग्रेजी नामको लिप्यन्तरण</string>
+    <string name="devtools__neural__soft_proper_nouns__summary">सुरुमा बन्द हुन्छ। खोल्दा, नामका रूपमा मात्र अङ्ग्रेजी हुने सानो अक्षरको शब्द (boston) पनि मोडेललाई दिइन्छ, र मोडेल ढुक्क भए त्यसको देवनागरी हिज्जे पहिलो हुन्छ। अरू अङ्ग्रेजी शब्द अङ्ग्रेजीमै रहन्छन्।</string>
     <string name="devtools__neural__diagnostics__label">लिप्यन्तरणको निदान अभिलेख राख्ने</string>
     <string name="devtools__neural__diagnostics__summary">टाइप गरिएका रोमन शब्द, तिनका सुझाव र लागेको समय यही यन्त्रको सानो फाइलमा राख्छ। पासवर्ड, इन्कग्निटो वा अन्य संवेदनशील फिल्डमा कहिल्यै अभिलेख राख्दैन। कतै पठाइँदैन।</string>
     <string name="devtools__neural__export__label">निदान अभिलेख निर्यात गर्ने</string>

@@ -136,6 +136,7 @@ object NeuralDeviceReport {
                 if (status.detail.isNotEmpty()) append(" (").append(status.detail).append(')')
             }
             append('\n')
+            if (status.ranker.isNotEmpty()) append("ranker: ").append(status.ranker).append('\n')
             append("loads ").append(status.loads)
             append(", releases ").append(status.releases)
             append(", sessions ended ").append(status.sessionsEnded).append('\n')

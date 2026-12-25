@@ -15,11 +15,14 @@ from the Raspberry Pi is a desktop number and says nothing about a phone.
 Romanized Nepali typing has a rule-based engine (`RomanizedNepaliTransliterator` in
 `core/nepali-linguistics`). It answers at once and stays the immediate candidate generator and the
 fallback in every build. A build made with neural transliteration also carries TransliterationLM
-`v8_compact`, a character-level encoder and decoder by Nikit Hamal (MIT). Its beam of spellings is merged
-into the suggestion row after the rule row is shown.
+`v8_compact`, a character-level encoder and decoder by Nikit Hamal (MIT). After the rule row is shown, the
+core's neural-primary ranker (`NeuralPrimaryCoordinator`; design, weights and accuracy in
+[NEURAL_PRIMARY_RANKING.md](NEURAL_PRIMARY_RANKING.md)) builds the row from the model's spellings, the
+model's scores of the rule engine's candidates and the lexicon, and that row replaces the rule row. The
+rule row stays whenever the model is not asked, is absent, fails or is overtaken by the next key.
 
 The model is asked one Romanized word at a time (2 to 32 letters `a` to `z`). It never sees the sentence,
-the field or anything else. It runs on the device, in the keyboard's own process. No build of any edition
+the field or anything else: the previous words are evidence for the ranker, not input of the model. It runs on the device, in the keyboard's own process. No build of any edition
 has the `INTERNET` permission, and the model path contains no network code.
 
 ## 2. Decision record
@@ -137,18 +140,21 @@ is no Gradle and no Android SDK on the development machine.
 tests drive it with a fake runtime (tested here; see section 12).
 
 - **One worker thread** (`akshar-neural`, a daemon just below normal priority) loads the model, runs every
-  beam search and releases the model. Nothing of this runs on the main thread or on the coroutine pool.
+  beam search and every scoring pass, runs the ranker's second stage around them and releases the model. Nothing of this runs on the main thread or on the coroutine pool.
 - **Lazy**: nothing is opened until the first Romanized Nepali word that qualifies, or until warm-up.
 - **Warm-up**: when the Romanized provider is preloaded and the switch is on, the worker loads the model
   and runs one short word so that the first real word does not pay for session creation.
 - **One session pair**, created once and reused. ONNX Runtime is configured with one intra-op and one
   inter-op thread, so it never competes with Shrota's recognition threads for more than one core.
 - **Verification before load**: section 3.
-- **Bounded memory**: an LRU of 256 beams keyed by the Romanized word; no other cache. It is in memory
-  only and is emptied when the input session ends (section 7).
+- **Bounded memory**: the ranker remembers at most 512 finished rows (the core's default,
+  `NeuralRankingConfig.maxCacheEntries`), keyed by the word, the two words before it, the row length and
+  the mode. It is in memory only, is never used in a private session or while the user's own words could
+  change the row, and is emptied when the input session ends (section 7). The controller's older memory
+  of 256 plain beams belongs to `beam()`, which is no longer on the typing path.
 - **Cancellation**: each new suggestion request takes a new generation. A queued request of an older
-  generation is dropped before it starts; a running beam search checks the generation at every decoder
-  step and stops.
+  generation is dropped before it starts; a running beam search or scoring pass checks the generation at
+  every decoder step and stops, and the ranker checks it again between its steps.
 - **Release**: after 120 s without a request; on `onTrimMemory` at `RUNNING_CRITICAL` and from
   `BACKGROUND` upwards; on `onLowMemory`; when the switch is turned off. `RUNNING_LOW` clears the beam cache
   only. `UI_HIDDEN` does nothing, so hiding the keyboard does not cost a reload.
@@ -156,12 +162,72 @@ tests drive it with a fake runtime (tested here; see section 12).
   once; a verification failure or a missing runtime is permanent for the process; three failed inferences
   in a row disable the model for the process. In each of these cases typing continues on the rule row.
 
+### Typing flow and the ranker
+
+`NepaliRomanizedProvider.suggestStaged`, for a Romanized word while the switch is on and the model has not
+been given up:
+
+1. **Stage 1, at once**, on the suggestion coroutine: `NeuralPrimaryCoordinator.stage1Immediate`. It
+   returns the rule row, or the row the ranker remembers for exactly this word and context, and says
+   whether the model is to be asked. This row is shown.
+2. **Stage 2, on the worker thread**, only when stage 1 asks for it, the word is something the model
+   reads (`NeuralWordPolicy`) and the request has a token: `NeuralPrimaryCoordinator.stage2Refine` inside
+   `NeuralTransliterationController.refine`, with the request's generation as `cancelGen`. The ranker
+   asks the model for five spellings, runs the rule engine once more and deeper, lets the model score the
+   rule engine's candidates, and ranks.
+3. The ranked row replaces the shown one only through the guard of section 6.
+
+Whether the model is asked for a word is the ranker's decision alone: the provider follows
+`Stage1Result.shouldRunNeural` and has no list of its own of words to keep from the model. The ranker
+keeps a token the rule engine passes through unchanged, a shortcut of the user's dictionary and a word
+of one letter. The keyboard adds two limits of its own: no row at all in a password, e-mail or non-text
+field (section 7), and nothing is given to the model that is not 2 to 32 letters `a` to `z`
+(`NeuralWordPolicy`).
+
+**English words.** A word the rule engine reads as English keeps the typed word in the first cell; that
+is the rule engine's decision and the ranker does not change it. With the ranker's default
+(`refineEnglishRows = true`) the model is asked for such a word as well, and its best Devanagari
+candidates fill the cells behind the typed word, so every English word costs one model call too. The
+keyboard holds the first cell on its own account as well (`NeuralPrimaryRows.verdict`): a ranked row
+whose first cell differs from a typed word that stage 1 put first is not shown, whatever the ranker
+returned, and the diagnostics record it with the outcome `refused-first-cell`. The one exception is the
+experiment with proper names below, whose purpose is to let the Devanagari spelling lead.
+
+With the **switch off**, or once the model was given up for the process, the provider calls
+`RomanizedNepaliTransliterator.transliterate` exactly as it did before the model existed. The ranker is
+not asked at all.
+
+What the Android side adds around the core's ranker (`NeuralPrimaryRows`, `controller.rankingEngine`):
+
+- **The model behind the controller.** The ranker receives a `NeuralFallbackEngine` whose calls go to the
+  controller's one model: loading with verification and retry, the failure count, the timings of the
+  device report. An exception of the runtime never reaches the ranker: it gets an empty answer, keeps the
+  rule row, and the controller closes the model as after any failed inference.
+- **One call ends a session for both.** `NeuralTransliterationController.endSession` (section 7) calls
+  `NeuralPrimaryCoordinator.endSession()`; a memory signal and a release clear the ranker's rows together
+  with the model.
+- **A row stored late is forgotten again.** The ranker checks that its request is current and stores its
+  row afterwards, in two steps. If the session ends between them, the controller notices that it ended
+  while the work ran and clears the ranker's rows once more before it returns
+  (`NeuralTransliterationControllerTest`: "a row stored by work that was running while the session ended
+  is forgotten again").
+- **Space** (`resolveAutoCommitCandidateSync`, used when Space arrives before a row exists) asks stage 1
+  only, with the row length of the last suggestion request, and never runs the model.
+
+**Ranking settings.** The core's defaults (`NeuralRankingConfig.DEFAULT`), unchanged; none is a user
+setting. One experiment is exposed in the developer tools, **off by default**: "Experiment: transliterate
+English proper names" (`NeuralRankingConfig.softProperNouns`, owner-approved as an experiment). With it a
+lower-case word that is English only as a name (`boston` because of `Boston`) is also given to the model
+and its Devanagari spelling leads when the model is confident; every other English word stays English.
+Switching it builds a new ranker with an empty memory. The diagnostics and the status line name the
+ranker (`neural-primary`, or `neural-primary+soft-proper-nouns` with the experiment).
+
 ## 6. A late result never overwrites anything newer
 
 Owner requirement of 2026-12-25: "Ensure asynchronous neural results cannot overwrite newer input,
 committed text or manually selected candidates."
 
-The rule row is published first. The merged row may replace it only while **all** of these hold, checked
+The rule row is published first. The ranked row may replace it only while **all** of these hold, checked
 under one lock at the moment of replacing (`NeuralRowGuard.replaceIfCurrent` inside `NlpManager`):
 
 1. no newer suggestion request was started (any key, deletion, cursor move or field change starts one or
@@ -175,23 +241,29 @@ under one lock at the moment of replacing (`NeuralRowGuard.replaceIfCurrent` ins
 commit while it runs and after it finished, cursor move, field change, cleared row, picked candidate,
 glide row, and a clean next word.
 
+The first cell of an English row never changes after it was shown (section 5, "English words"), so for
+those words a late answer can only change the cells behind the typed word.
+
 One consequence is deliberate and is the owner's to judge on a device: Space commits what the row shows
-at that moment, so a fast typist gets the rule engine's first candidate and a slower one the merged first
-candidate. How often the first candidate changes is recorded by the diagnostics (`topChanged`).
+at that moment, so a fast typist gets the rule engine's first candidate and a slower one the ranker's
+first candidate. How often the first candidate changes is recorded by the diagnostics (`topChanged`).
 
 ## 7. Privacy
 
-The owner's requirements for private sessions (2026-12-25), and where each is enforced:
+The owner's requirements for private sessions (2026-12-25), and where each is enforced. The core's ranker
+states the same contract for its callers (private session: the model is asked, the row memory is neither
+read nor written; password field: the model is never asked; the platform must call `endSession()` when an
+input session ends), and the keyboard maps onto it as the table says:
 
 | Requirement | How |
 | --- | --- |
-| "No neural inference in password fields." | The provider returns before the model is considered (`AksharInputPolicy.isPasswordField`). The same early return covers e-mail fields and fields that are not text (numbers, phone numbers, dates): no row and no model there either. |
+| "No neural inference in password fields." | The provider returns before the ranker is asked at all (`AksharInputPolicy.isPasswordField`), so the core's `isSensitiveField` is never needed; `NeuralPrimaryRowsTest` shows that the core refuses the model there as well. The same early return covers e-mail fields and fields that are not text (numbers, phone numbers, dates): no row and no model there either. |
 | Neural inference in incognito and no-learning fields | The model runs, on the same thread and with the same limits. |
-| "No persistent caching." | Nothing of the model is ever written to storage, in any session. In a private session the in-memory beam cache is neither read nor written (`mayRemember = false`). |
+| "No persistent caching." | Nothing of the model is ever written to storage, in any session. In a private session the ranker's row memory is neither read nor written (`isPrivateSession = true` in both stages; `NeuralPrimaryRowsTest`: "a private session asks the model and neither stores a row nor reads a stored one"). |
 | "No personalization or learning." | The model does not learn; it has fixed weights. The personal overlay and the learning of the rule engine stay under `PersonalizationPrivacyGate`, unchanged. |
 | "No diagnostic logging." | `TransliterationDiagnostics.mayRecord` refuses a private session whatever the switch says. A private request does not even add a duration to the device report (section 8). |
 | "No storage of user input." | The only place typed letters ever go is the diagnostics log, and that is refused as above. |
-| "Clear temporary input-derived state when the session ends." | `NlpManager.onInputSessionEnded`, called when the field is left (`onFinishInput`), when the keyboard is hidden (`onFinishInputView`, `onWindowHidden`) and when incognito is switched on or off: the pending request is stopped, a late answer can no longer replace a row, and the beam cache is emptied, in one step under the lock of the cache, so a request that finishes afterwards stores nothing. This applies to every session, private or not. The loaded weights stay: they hold no input. |
+| "Clear temporary input-derived state when the session ends." | `NlpManager.onInputSessionEnded`, called when the field is left (`onFinishInput`), when the keyboard is hidden (`onFinishInputView`, `onWindowHidden`) and when incognito is switched on or off: the row guard is closed (a late answer can no longer replace a row), and `NeuralTransliteration.endSession` reaches `NeuralTransliterationController.endSession`, which stops the pending request and calls `NeuralPrimaryCoordinator.endSession()`: the ranker's rows are gone. A request that was running stores nothing that stays (section 5, "A row stored late is forgotten again"). This applies to every session, private or not. The loaded weights stay: they hold no input. `NeuralPrimaryRowsTest`: "the end of the input session reaches the ranker and its rows are gone" and "a word that is being ranked when the session ends is stopped and leaves no row". |
 
 - **Nothing leaves the device**: no network code, no permission that would allow it.
 - The model is given the Romanized letters of the word being typed and nothing else.
@@ -199,8 +271,8 @@ The owner's requirements for private sessions (2026-12-25), and where each is en
 ## 8. Diagnostics
 
 Akshar settings, Other, Devtools (debug builds), group "Neural transliteration (experimental)": a switch
-for the model, a status line, a switch for the log, "Export diagnostics", "Run the parity self-test" and
-"Clear diagnostics".
+for the model, a status line, the experiment with English proper names (off by default, section 5), a
+switch for the log, "Export diagnostics", "Run the parity self-test" and "Clear diagnostics".
 
 Two different things are kept apart:
 
@@ -210,8 +282,10 @@ looks for them in the report):
 
 - the build (edition, build type, neural or not), the device, Android version, ABIs, cores, RAM;
 - memory of the keyboard process at that moment: native heap, Java heap, PSS;
+- the ranker that builds the row (`ranker: neural-primary`), once a word was typed;
 - loads, releases, ended sessions; load time of the first load, the last and the longest;
-- words decoded, requests stopped, rows replaced by the model, late answers dropped;
+- words ranked with the model (one per word, however often the model was called for it), requests
+  stopped, rows remembered now, rows replaced by the model, late answers dropped;
 - model time per word and waiting time before the model started, each as p50, p90, p95, p99, maximum and
   mean over the newest 512 words;
 - size of the model files, and by how much the native heap grew across the load and after the warm-up
@@ -242,8 +316,10 @@ model files are refused, not compared.
 **The log: typed text, off by default.**
 
 - One JSON line per finished model request and per commit: time, typed letters, what the model was asked,
-  outcome, cache hit, waiting and inference milliseconds, whether the first candidate changed, the rule
-  row, the beam and the shown row. Model events (load, release, failure) are recorded as well.
+  outcome (`ranked`, `remembered` for a row from the ranker's memory, or `refused-first-cell` for a ranked
+  row that was not shown because it would have moved a typed English word), which ranker produced the row
+  (`ranker`), cache hit, waiting and model milliseconds, whether the first candidate changed, the rule
+  row, the model's beam and the shown row. A remembered row comes without the rule row and the beam. Model events (load, release, failure) are recorded as well.
 - Stored in the app's private files (`files/diagnostics/transliteration.jsonl`), at most 256 KiB plus one
   rotated file of the same size.
 - Nothing is recorded in a password field, in a private session, or for text the personalization gate
@@ -272,8 +348,9 @@ Before the property can be removed and the model becomes part of every build:
 6. Release packaging: the same checks on release APKs and on the Play bundle, the edition statements in
    the store listing, and the owner's approval. Nothing here may be merged into `main`, published or
    released before that.
-7. The fusion (`HybridTransliterationCoordinator.fuseWithNeural`) is provisional and is replaced by the
-   ranking that the linguistic work delivers.
+7. Done: the provisional merge of the first build is replaced by the core's neural-primary ranker
+   (section 5). What is open about the ranking itself is in
+   [NEURAL_PRIMARY_RANKING.md](NEURAL_PRIMARY_RANKING.md).
 
 **One profile, and what a change of profile touches.** An APK holds one profile. Today the profile name is
 part of the asset folder (`ime/translit/tlm-v8-compact`), of the record's group id and of the pinned
@@ -462,14 +539,14 @@ compare `v8_compact` with `v7_ultra_tiny` the same protocol is run on a build of
 | --- | --- |
 | Provenance record, notices, library and licence entries, pinned constants | checked here by the Python tools and their tests |
 | Model files in the tree | byte-identical to the pinned revision (SHA-256, LFS digests, git blob ids); checked here |
-| Core changes (`neuralQueryFor`, `fuseWithNeural`) and `NeuralFusionTest` | compiled and tested here with `kotlinc` outside Gradle: the whole core suite passes, 561 tests, the 9 of `NeuralFusionTest` among them. Not yet compiled by Gradle: CI |
-| Controller, model lookup, word policy, diagnostics, device report, parity self-test, row guard (`ime/nlp/nepali/neural`) and their JVM tests | compiled here with `kotlinc` against stand-ins for the rest of the app; the 75 tests pass (`NeuralTransliterationControllerTest` 20, `NeuralParitySelfTestTest` 14, `NeuralLateResultTest` 12, `NeuralModelFilesTest` 10, `NeuralMeasurementsTest` 9, `TransliterationDiagnosticsTest` 8, `NeuralWordPolicyTest` 2). Compiled by Gradle: see the CI run of the pull request |
+| Core: the ranker (`NeuralPrimaryCoordinator`, `NeuralPrimaryRanker`; the ranking work's code) and the removal of the provisional merge (`fuseWithNeural`, `neuralQueryFor`, `NeuralFusionTest`) | compiled and tested here with `kotlinc` outside Gradle: the whole core suite passes, 584 tests. Not yet compiled by Gradle: CI |
+| Controller, ranker rows (`NeuralPrimaryRows`), model lookup, word policy, diagnostics, device report, parity self-test, row guard (`ime/nlp/nepali/neural`) and their JVM tests | compiled here with `kotlinc` against stand-ins for the rest of the app; the 96 tests pass (`NeuralTransliterationControllerTest` 26, `NeuralPrimaryRowsTest` 15, `NeuralParitySelfTestTest` 14, `NeuralLateResultTest` 12, `NeuralModelFilesTest` 10, `NeuralMeasurementsTest` 9, `TransliterationDiagnosticsTest` 8, `NeuralWordPolicyTest` 2). `NeuralPrimaryRowsTest` runs the real ranker on the real built-in lexicon with a model without weights. Compiled by Gradle: see the CI run of the pull request |
 | Parity self-test (`NeuralParitySelfTest`) with the bundled model | run here on the desktop ONNX Runtime 1.22.0 through the production loader and runtime class: identical to the reference, 40 of 40 (section 10). The Android side of it (reading the asset, the action in the developer tools) is compiled by CI only and has not run on a device |
-| Reference answers of the self-test: record, bytes, packaging rule | checked here by `translit_model.py --check`, the packaging guard over the tree and the tests of the tools (`test_translit_model.py` 49, `test_sbom.py` 8). That a debug APK of the neural build holds the file and no other build does: CI only |
+| Reference answers of the self-test: record, bytes, packaging rule | checked here by `translit_model.py --check`, the packaging guard over the tree and the tests of the tools (`test_translit_model.py` 49, `test_sbom.py` 8). That a debug APK of the neural build holds the file and no other build does: CI only, green at `999e6de12` |
 | `OrtSeq2SeqRuntime` and `NeuralRuntimePlatform` (`neuralOrt` source set) | compiled here against the desktop ONNX Runtime 1.22.0 jar; run here by the parity check of `tools/translit-parity` with the bundled files: identical to upstream on the same runtime version in 284 of 284 inputs, largest score difference 5.0e-7 (section 10). Against the Android AAR: CI only |
 | `NeuralRuntimePlatform` of the `neuralNone` source set (Strict Offline without the property) | CI only |
-| `NepaliRomanizedProvider`, `NlpManager`, `KeyboardManager`, `FlorisImeService`, `AppPrefs`, `AksharLinguisticsStore`, developer tools and About screen | cannot be compiled outside Gradle. CI only: with the session-end calls and the device report (`303df9861`) they compiled under Gradle and every job of Android CI on the pull request was green (run 51777123860). The self-test action of the developer tools came after it: its first compile is the CI run of its commit |
-| Gradle wiring: property, source sets, resource folders, application ID, `offlineImplementation` | CI only: at `303df9861` both neural debug APKs (Offline Voice and Strict Offline) were built in that run. The debug-only asset folder of the self-test came after it |
+| `NepaliRomanizedProvider`, `NlpManager`, `KeyboardManager`, `FlorisImeService`, `AppPrefs`, `AksharLinguisticsStore`, developer tools and About screen | cannot be compiled outside Gradle. CI only: with the session-end calls and the device report (`303df9861`) they compiled under Gradle and every job of Android CI on the pull request was green (run 51777123860). The self-test action of the developer tools compiled under Gradle with its commit (`999e6de12`, every job green). The ranker integration came after it: the new code of `NepaliRomanizedProvider` and `AksharLinguisticsStore` was type-checked here, copied word for word into a harness that compiles against the real core and the real neural package with stand-ins for the settings; the files themselves, the new developer switch and its preference are first compiled by the CI run of that commit |
+| Gradle wiring: property, source sets, resource folders, application ID, `offlineImplementation` | CI only: at `303df9861` both neural debug APKs (Offline Voice and Strict Offline) were built in that run, and at `999e6de12` both again, with the debug-only asset folder of the self-test (every job of the pull request's run green) |
 | Packaging and permission checks on APKs | CI only: at `303df9861` both neural APKs passed them (permissions, application ID, name, model files, `validate_compliance.py`) in that run |
 | Behaviour on a device | not run |
 

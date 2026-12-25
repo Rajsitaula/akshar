@@ -132,12 +132,14 @@ class TransliterationDiagnosticsTest {
         val row = listOf(rules[0], TransliterationCandidate("नमस्ति", 0.4, isAutoCommit = false), rules[1])
         val record = TransliterationDiagnostics.wordRecord(
             typed = "namaste", query = "namaste", rules = rules, beam = beam, row = row,
-            outcome = "merged", waitMillis = 1.23456, inferenceMillis = 17.5, servedFromCache = false,
+            outcome = "ranked", waitMillis = 1.23456, inferenceMillis = 17.5, servedFromCache = false,
+            ranker = NeuralPrimaryRows.RANKER,
         )
         val parsed = Json.parseToJsonElement(record.toString()).jsonObject
         assertEquals("word", parsed.getValue("e").jsonPrimitive.content)
         assertEquals(TransliterationModelPack.PACK_ID, parsed.getValue("model").jsonPrimitive.content)
         assertEquals("namaste", parsed.getValue("typed").jsonPrimitive.content)
+        assertEquals("neural-primary", parsed.getValue("ranker").jsonPrimitive.content)
         assertEquals("1.235", parsed.getValue("waitMs").jsonPrimitive.content)
         assertEquals("17.5", parsed.getValue("inferMs").jsonPrimitive.content)
         assertFalse(parsed.getValue("topChanged").jsonPrimitive.boolean)
