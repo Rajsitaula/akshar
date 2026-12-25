@@ -46,6 +46,7 @@ import vp_registry as vr  # noqa: E402
 import vp_report  # noqa: E402
 import vp_rules  # noqa: E402
 import vp_sample  # noqa: E402
+import vp_tiers as vt  # noqa: E402
 import vp_variants as vv  # noqa: E402
 
 ZWJ = "\u200d"
@@ -275,6 +276,14 @@ def rec(word: str, a: Sequence[str] = (), m: Sequence[str] = (), v=None, nb=None
 MODEL = vp.Model(-2.0, tuple(2.0 * s for s in vp.FEATURE_SIGNS), 0.5, 0.9)
 
 
+def word_facts(word: str, **kw: object) -> "vt.tiers.WordFacts":
+    """The facts of a word in common use (500 occurrences, three origins, 12 per million) unless said otherwise."""
+    args = dict(listed=False, count=500, groups=3, per_million=12.0, bound_marker=False, strong_name=False,
+                engine_root="", engine_variant=False, starter=False)
+    args.update(kw)
+    return vt.facts(word, **args)
+
+
 class Properties(unittest.TestCase):
     def test_features_are_in_range_and_named(self) -> None:
         ctx = ["घर", "500", "200", "180", "40", "300", "480", "5", "0", "0", "15"]
@@ -358,8 +367,9 @@ class Properties(unittest.TestCase):
         self.assertEqual(vp.spelling(rec("सहर", a=attest_row("सहर", docs=400), m=listed, v=v))[0], vp.S_CONTESTED,
                          "a list entry is evidence that the word exists, not of its spelling")
         import tiers
-        tier, _, _ = vp.tier_for("सहर", vp.BAND_HIGH, vp.S_CONTESTED, vp.K_ROOT, "-", None, True, 1, 500, 3)
+        tier, _, _, held, _ = vp.tier_for(word_facts("सहर", listed=True), vp.S_CONTESTED, False)
         self.assertEqual(tier, tiers.TIER_COMMON, "flagged and queued, but nothing is taken from it")
+        self.assertEqual(held, tiers.TIER_UNVERIFIED, "the strict column is what a build that holds it back stores")
         self.assertIn(vp.S_CONTESTED, vp.CORRECT_LEVELS)
         self.assertNotIn(vp.S_CONTESTED, vp.FIRM_LEVELS)
         # far less used than the widest spelling: a weaker variant with an alias to it, listed or not
@@ -456,20 +466,104 @@ class Properties(unittest.TestCase):
 
     def test_tiers_follow_contract_c1(self) -> None:
         import tiers
-        tier, flags, _ = vp.tier_for("घर", vp.BAND_HIGH, vp.S_SUPPORTED, vp.K_ROOT, "घर", None, True, 1, 500, 3)
+        tier, flags, rule, held, held_flags = vp.tier_for(word_facts("घर", listed=True), vp.S_SUPPORTED, False)
         self.assertEqual((tier, flags), (tiers.TIER_COMMON, tiers.TIER_COMMON << 4))
-        tier, flags, _ = vp.tier_for("घर", vp.BAND_VALID, vp.S_SUPPORTED, vp.K_ROOT, "घर", None, True, 1, 500, 3)
-        self.assertEqual(tier, tiers.TIER_RARE)
-        tier, flags, _ = vp.tier_for("सहर", vp.BAND_HIGH, vp.S_UNDECIDED, vp.K_ROOT, "-", None, False, 0, 500, 3)
-        self.assertEqual(tier, tiers.TIER_UNVERIFIED)
-        self.assertTrue(flags & tiers.FLAG_EXTENDED)
-        self.assertIsNone(tiers.check_flags(flags))
-        tier, flags, _ = vp.tier_for("संसद", vp.BAND_HIGH, vp.S_SECONDARY, vp.K_ROOT, "-", None, True, 0, 500, 3)
+        self.assertEqual(rule, "attested-in-independent-groups")
+        self.assertEqual((held, held_flags), (tier, flags), "a firm spelling is the same under both policies")
+        tier, flags, _, _, _ = vp.tier_for(word_facts("संसद", listed=True), vp.S_SECONDARY, False)
         self.assertTrue(flags & tiers.FLAG_SECONDARY_VARIANT)
-        tier, _, _ = vp.tier_for("घरमा", vp.BAND_HIGH, vp.S_SUPPORTED, vp.K_FORM, "घर", None, False, 0, 500, 3)
-        self.assertEqual(tier, tiers.TIER_INFLECTED)
-        tier, _, _ = vp.tier_for("घरमा", vp.BAND_VALID, vp.S_SUPPORTED, vp.K_FORM, "घर", None, False, 0, 500, 3)
-        self.assertEqual(tier, tiers.TIER_RARE, "below the stricter band a word is recognized, not suggested")
+        self.assertIsNone(tiers.check_flags(flags))
+
+    def test_the_tier_is_the_decision_of_the_dictionary_build(self) -> None:
+        import tiers
+        cases = [
+            word_facts("घर", listed=True), word_facts("घर", listed=True, per_million=0.4),
+            word_facts("घर", per_million=0.4, groups=1), word_facts("घर", listed=True, count=0, groups=0),
+            word_facts("घर", listed=True, per_million=0.4, starter=True),
+            word_facts("घरमा", per_million=0.4, engine_root="घर"), word_facts("घरमा", engine_root="घर"),
+            word_facts("काठमाडौँ", strong_name=True), word_facts("ले", listed=True, bound_marker=True),
+        ]
+        for f in cases:
+            for root_is_common in (False, True):
+                own = tiers.assign_tier(f)
+                want = tiers.form_of_common_entry(own, f, root_is_common)
+                tier, _, rule, _, _ = vp.tier_for(f, vp.S_SUPPORTED, root_is_common)
+                self.assertEqual((tier, rule), want, f)
+
+    def test_a_doubted_spelling_keeps_the_tier_its_evidence_earns(self) -> None:
+        import tiers
+        for level in vp.DOUBTED_LEVELS:
+            tier, flags, _, held, held_flags = vp.tier_for(word_facts("सहर"), level, False)
+            self.assertEqual(tier, tiers.TIER_COMMON, level)
+            self.assertFalse(flags & tiers.FLAG_EXTENDED)
+            self.assertEqual(held, tiers.TIER_UNVERIFIED, level)
+            self.assertTrue(held_flags & tiers.FLAG_EXTENDED)
+            self.assertIsNone(tiers.check_flags(held_flags))
+        # a closed-class marker is not a spelling to hold back
+        tier, _, _, held, _ = vp.tier_for(word_facts("ले", listed=True, bound_marker=True), vp.S_UNDECIDED, False)
+        self.assertEqual((tier, held), (tiers.TIER_BOUND_MARKER, tiers.TIER_BOUND_MARKER))
+        self.assertEqual(sorted(vp.DOUBTED_LEVELS), sorted(set(vp.CORRECT_LEVELS) - set(vp.FIRM_LEVELS)
+                                                         - {vp.S_SECONDARY}))
+
+    def test_rate_and_spread_decide_whatever_the_validity_band(self) -> None:
+        import inspect
+        import tiers
+        # neither the validity band nor the spelling level is a fact the rule reads
+        self.assertEqual(list(inspect.signature(vt.facts).parameters),
+                         ["word", "listed", "count", "groups", "per_million", "bound_marker", "strong_name",
+                          "engine_root", "engine_variant", "starter"])
+        self.assertEqual(vp.tier_for(word_facts("गर्छौं"), vp.S_UNCHALLENGED, False)[0], tiers.TIER_COMMON)
+        # below the rate: a lexeme with little evidence, whatever the count
+        low = word_facts("अदृश्य", count=40000, per_million=tiers.COMMON_MIN_PER_MILLION - 0.01)
+        self.assertEqual(vp.tier_for(low, vp.S_SUPPORTED, False)[0], tiers.TIER_RARE)
+        # one independent group is not spread
+        one = word_facts("अदृश्य", groups=1, per_million=900.0)
+        self.assertEqual(vp.tier_for(one, vp.S_SUPPORTED, False)[0], tiers.TIER_RARE)
+        # a word that no text of the scope shows has no rate, whatever the table says
+        self.assertEqual(word_facts("घर", listed=True, count=0, per_million=50.0).per_million, 0.0)
+
+    def test_a_form_is_stored_as_a_form_when_its_root_is_in_common_use(self) -> None:
+        import tiers
+        form = word_facts("घरमा", per_million=0.3, engine_root="घर")
+        self.assertEqual(form.analysis_root, "", "every form reading of this pipeline is the engine's")
+        self.assertEqual(vp.tier_for(form, vp.S_SUPPORTED, True)[::2][:2], (tiers.TIER_INFLECTED, tiers.FORM_OF_COMMON_RULE))
+        self.assertEqual(vp.tier_for(form, vp.S_SUPPORTED, False)[0], tiers.TIER_RARE)
+        # a form in common use by its own rate is an entry in common use
+        frequent = word_facts("घरमा", engine_root="घर")
+        self.assertEqual(vp.tier_for(frequent, vp.S_SUPPORTED, True)[0], tiers.TIER_COMMON)
+        # the word itself is not its own root
+        self.assertEqual(word_facts("घर", engine_root="घर").engine_root, "")
+        self.assertEqual(word_facts("घर", engine_root="-").engine_root, "")
+        # an accepted variant spelling of a form is offered after the standard one
+        variant = word_facts("घरहरु", per_million=0.3, engine_root="घर", engine_variant=True)
+        self.assertTrue(vp.tier_for(variant, vp.S_SUPPORTED, True)[1] & tiers.FLAG_SECONDARY_VARIANT)
+        # which roots are in common use is the build's question too
+        root = word_facts("घर", listed=True)
+        self.assertTrue(vt.is_common_root(vt.first(root), root))
+        rare = word_facts("घर", listed=True, per_million=0.2)
+        self.assertFalse(vt.is_common_root(vt.first(rare), rare))
+
+    def test_starter_words_are_the_ones_the_dictionary_build_reads(self) -> None:
+        import nepali_lexicon
+        import tiers
+        words = vt.starter_words()
+        found = nepali_lexicon.read_kotlin_word_lists(vt.ENGINE_LISTS_DIR)
+        want = {vn.normalize(w)[0] for w, lists in found.items()
+                if any(name not in nepali_lexicon.KOTLIN_PAIR_LISTS for name in lists)}
+        self.assertEqual(set(words), want)
+        self.assertGreater(len(words), 1000)
+        self.assertEqual(vt.starter_words(Path("/nowhere/at/all")), frozenset())
+        starter = word_facts("घर", listed=True, per_million=0.1, starter=True)
+        self.assertEqual(vp.tier_for(starter, vp.S_SUPPORTED, False)[::2][:2], (tiers.TIER_COMMON, "engine-starter-list"))
+
+    def test_the_cleared_scope_counts_cleared_text_origins_only(self) -> None:
+        counter = vp.ClearedGroups.__new__(vp.ClearedGroups)
+        counter.of = {0: ("text", 0), 1: ("text", 0), 2: ("text-derived-list", 1)}
+        row = attest_row("घर")
+        row[3], row[6] = "0,1,2,5", "9"
+        self.assertEqual(counter.count(row), 2, "two sources of one origin are one group; source 5 is not cleared")
+        row[6] = "0"
+        self.assertEqual(counter.count(row), 0)
 
 
 class AddSource(unittest.TestCase):
@@ -490,6 +584,58 @@ class AddSource(unittest.TestCase):
             self.assertEqual(full[25], "1")
             only = [str(x) for x in vp_attest.aggregate("घर", hits[1:2], sources)]
             self.assertEqual((only[25], only[26]), ("1", "0"))
+
+
+TALK_PAGES = "conversational-written-discussion"
+
+
+class Frequency(unittest.TestCase):
+    """The rates of the frequency stage are the ones the dictionary build's weight model gives."""
+
+    def model(self) -> Tuple[vp_frequency.PartModel, Dict[str, Tuple[int, ...]]]:
+        parts = vc.DETAIL_REGISTERS
+        at = {name: parts.index(name) for name in ("news", "conversational", TALK_PAGES, "literary")}
+        sample: Dict[str, Tuple[int, ...]] = {}
+        spec = {"र": (90000, 900, 300, 60), "छ": (60000, 1200, 200, 40), "घर": (3000, 90, 10, 9),
+                "हजुर": (40, 300, 2, 1), "सम्पादन": (20, 0, 250, 0), "अदृश्य": (3, 0, 0, 2), "सरकार": (9000, 4, 1, 0)}
+        for word, (news, talk, pages, lit) in spec.items():
+            counts = [0] * len(parts)
+            counts[at["news"]], counts[at["conversational"]] = news, talk
+            counts[at[TALK_PAGES]], counts[at["literary"]] = pages, lit
+            sample[word] = tuple(counts)
+        tokens = [0] * len(parts)
+        tokens[at["news"]], tokens[at["conversational"]] = 2_000_000, 30_000
+        tokens[at[TALK_PAGES]], tokens[at["literary"]] = 20_000, 9_000
+        coc: List[Dict[int, int]] = [{} for _ in parts]
+        for i in at.values():
+            for counts in sample.values():
+                if counts[i]:
+                    coc[i][counts[i]] = coc[i].get(counts[i], 0) + 1
+            coc[i][1] = coc[i].get(1, 0) + 400
+            coc[i][2] = coc[i].get(2, 0) + 150
+        return vp_frequency.PartModel(tokens, coc, sample), sample
+
+    def test_the_rate_the_tier_reads_is_the_common_rate_of_the_weight_model(self) -> None:
+        model, sample = self.model()
+        self.assertEqual(model.describe()["parts_with_text"], 4)
+        for word, counts in sample.items():
+            weight, pooled, balanced = model.figures(counts)
+            self.assertAlmostEqual(max(pooled, balanced), model.model.common_rate(word), places=15, msg=word)
+            self.assertAlmostEqual(pooled, model.model.pooled(word, None)[0], places=15, msg=word)
+            self.assertEqual(weight, model.model.weight(word), word)
+        self.assertEqual(model.figures(tuple([0] * len(vc.DETAIL_REGISTERS))), (1, 0.0, 0.0),
+                         "a word that no text shows has no rate")
+
+    def test_a_small_register_has_a_say_and_talk_pages_are_not_conversation(self) -> None:
+        model, sample = self.model()
+        _, pooled, balanced = model.figures(sample["हजुर"])
+        self.assertGreater(balanced, pooled, "a word of conversation is more common once every register has the same say")
+        _, pooled, balanced = model.figures(sample["सरकार"])
+        self.assertGreater(pooled, balanced, "a word of one large register is less common in the balanced view")
+        self.assertIn(TALK_PAGES, vp_frequency.PARTS)
+        self.assertIn("conversational-scripted-instruction", vp_frequency.PARTS)
+        self.assertNotIn("everyday", " ".join(vp_frequency.COLUMNS + vp.COLUMNS + vp_outputs.PRODUCTION_COLUMNS))
+        self.assertEqual(vp_frequency.per_million(2.5e-6), "2.5")
 
 
 class Calibration(unittest.TestCase):
@@ -722,6 +868,52 @@ class SmallRun(unittest.TestCase):
             with self.assertRaises(ValueError):
                 vr.run_stage(again)
 
+    def test_the_later_stages_computed_again_from_a_finished_run(self) -> None:
+        import vocab_pipeline
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            base = self.build(root)
+            again = vc.Run(root, "t1r")
+            again.ensure()
+            with vc.Writer(base.out / "generated-forms.tsv.gz") as out:   # the JVM stage writes it; the test has none
+                out.row(("form", "stem", "rule"))
+            taken = vocab_pipeline.adopt(again, base, "frequency")
+            self.assertEqual(taken[0], "registry")
+            self.assertEqual(taken[-1], "categories")
+            self.assertNotIn("context", taken, "the small run has no context stage, so there is nothing to take")
+            self.assertTrue((again.work / "attest.tsv").is_symlink())
+            vc.write_json(again.work / "base.json", {"base": "t1", "from": "frequency"})
+            self.assertIsNone(vc.base_of(again), "no source is added, so no table is merged")
+            self.assertEqual(vc.recomputed_from(again), {"base": "t1", "from": "frequency"})
+            vp_frequency.run_stage(again)
+            vp_calibrate.run_stage(again)
+            vp.run_stage(again)
+            vp_outputs.run_stage(again, jar=str(root / "no.jar"), java=str(root / "no-java"))
+            vp_evaluate.run_stage(again)
+            vp_negatives.run_stage(again)
+            vp_coverage.run_stage(again)
+            vp_manifest.run_stage(again)
+            # the same code over the same tables writes the same bytes, and the base is not touched
+            self.assertFalse((base.work / "attest.tsv").is_symlink())
+            for name in sorted(p.name for p in base.out.iterdir() if p.is_file() and p.name != "MANIFEST.json"):
+                self.assertEqual(vc.sha256_file(base.out / name), vc.sha256_file(again.out / name), name)
+            manifest = json.loads((again.out / "MANIFEST.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["started_from"]["base"], "t1")
+            stats = vp_delta.run_stage(again)
+            self.assertEqual((stats["recomputed_from_stage"], stats["added_source"]), ("frequency", "-"))
+            self.assertEqual(stats["words"]["words_of_the_base_run_with_any_change"], 0)
+            self.assertEqual(stats["words"]["new_words"], 0)
+            by_rule = stats["tier_by_tier_rule_of_the_base_run"]["production_words"]
+            self.assertEqual(sum(by_rule.values()), stats["production"]["larger"]["base"])
+            for key in by_rule:
+                rule, _, move = key.partition(": ")
+                before, _, after = move.partition(" -> ")
+                self.assertEqual(before, after, key)
+            vp_report.run_stage(again, compare="t1")
+            report = (root / "vocab" / "reports" / "consolidation-t1r.md").read_text(encoding="utf-8")
+            self.assertIn("frequency", report)
+            self.assertNotIn("\u2014", report)
+
     def table(self, path: Path) -> Dict[str, List[str]]:
         return {r[0]: r for r in vc.rows(path, skip_header=True)}
 
@@ -768,8 +960,35 @@ class SmallRun(unittest.TestCase):
             for bad in ("घरहरु", "गर्दैछ", "राष्टिय", "abc", "कखगघ", "राष्ट्रिथ"):
                 self.assertNotIn(bad, production)
             header = next(vc.rows(run.out / "production-cleared.tsv.gz"))
-            for col in ("everyday", "detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared"):
+            for col in ("detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared",
+                        "pm_pooled_all", "pm_balanced_all", "tier", "tier_strict", "tier_cleared", "tier_cleared_strict",
+                        "tier_rule", "spelling", "kind", "stem", "starter"):
                 self.assertIn(col, header)
+            H = {name: i for i, name in enumerate(header)}
+            import tiers
+            for word, row in production.items():
+                # the delivered tier is the rule of the dictionary build over the columns of the row
+                for scope, count, groups in (("", "count_all", "text_groups"),
+                                             ("_cleared", "count_cleared", "text_groups_cleared")):
+                    what = "all" if not scope else "cleared"
+                    rate = max(float(row[H[f"pm_pooled_{what}"]]), float(row[H[f"pm_balanced_{what}"]]))
+                    f = vt.facts(word, listed=research[word][C["listed"]] == "1", count=int(row[H[count]]),
+                                 groups=int(row[H[groups]]), per_million=rate, bound_marker=False,
+                                 strong_name=row[H["category"]] == "proper-noun",
+                                 engine_root=row[H["stem"]] if row[H["kind"]] == vp.K_FORM else "",
+                                 engine_variant=False, starter=row[H["starter"]] == "1")
+                    own = tiers.assign_tier(f)
+                    self.assertIn(row[H["tier" + scope]], (tiers.TIER_NAMES[own[0]], "INFLECTED"), word)
+                    if row[H["tier" + scope]] != tiers.TIER_NAMES[own[0]]:
+                        self.assertEqual(row[H["tier_rule" + scope]], tiers.FORM_OF_COMMON_RULE, word)
+                        self.assertIn(own[1], tiers.LIFTED_RULES, word)
+                    self.assertEqual(int(row[H["flags" + scope]]) >> 4,
+                                     {v: k for k, v in tiers.TIER_NAMES.items()}[row[H["tier" + scope]]], word)
+            self.assertEqual(production["घर"][H["starter"]], "1")
+            self.assertEqual(production["घरहरू"][H["tier_cleared"]], "INFLECTED",
+                             "one cleared text origin is no spread, but the root is a starter word")
+            self.assertEqual(production["टिकटक"][H["tier_cleared"]], "RARE")
+            self.assertEqual(production["टिकटक"][H["tier"]], "COMMON")
             det = production["घर"][header.index("detail_counts_all")].split(",")
             self.assertEqual(len(det), len(vc.DETAIL_REGISTERS))
             self.assertEqual(int(det[vc.DETAIL_REGISTERS.index("news")]), 900)
@@ -796,6 +1015,18 @@ class SmallRun(unittest.TestCase):
             self.assertEqual(sorted(registers["sources_by_register"]), sorted(vc.DETAIL_REGISTERS))
             for name in registers["columns"]:
                 self.assertIn("in the order of registers.detail_registers", manifest["columns"]["general"][name])
+            self.assertEqual(sorted(manifest["tiers"]["columns"]),
+                             sorted(", ".join(c for c in vp.COLUMNS if c in group) for group in (
+                                 ("tier", "flags", "tier_rule"), ("tier_strict", "flags_strict"),
+                                 ("tier_cleared", "flags_cleared", "tier_rule_cleared"),
+                                 ("tier_cleared_strict", "flags_cleared_strict"))))
+            self.assertIn("tools/dict-pipeline/tiers.py", manifest["tiers"]["one_rule"])
+            for key in ("file", "root_or_form", "tier", "weights", "spelling", "validity", "cleared_list"):
+                self.assertIn(key, manifest["production_list"])
+            self.assertIn("talk pages", registers["weighting"]["sub_registers"])
+            self.assertNotIn("everyday", manifest["columns"]["general"])
+            self.assertNotIn("registers_all", manifest["columns"]["general"])
+            self.assertEqual(manifest["started_from"], "nothing: a full run")
             report = (Path(d1) / "vocab" / "reports" / "consolidation-t1.md").read_text(encoding="utf-8")
             self.assertIn("NOT_MEASURED", report)
             self.assertNotIn("\u2014", report)

@@ -42,9 +42,12 @@ COLUMN_NOTES: Dict[str, str] = {
              "are cleared)",
     "w_cleared": "weight 1 to 1000 from cleared sources (class production or pack): the weight for a shipped "
                  "dictionary",
-    "everyday": "log2 of the word's rate in the formula register conversational over its rate in news and web "
-                "pooled, - without any of the three; see registers.everyday of this manifest for what that "
-                "register is made of",
+    "pm_pooled_all": "occurrences per million words over all sources, every register counted by its tokens "
+                     "(smoothed; 0 for a word that no text shows)",
+    "pm_balanced_all": "occurrences per million words over all sources with every register given the same share "
+                       "(registers.weighting of this manifest)",
+    "pm_pooled_cleared": "the pooled rate over cleared sources only",
+    "pm_balanced_cleared": "the register-balanced rate over cleared sources only",
     "n_sources": "sources that attest the word",
     "n_groups": "independent origin groups among them (sources of one origin count once)",
     "sources": "indices of the attesting sources in registry.tsv, comma-separated",
@@ -54,8 +57,7 @@ COLUMN_NOTES: Dict[str, str] = {
     "docs": "documents summed over the sources that count documents; sources of one origin can repeat a "
             "document, so this is an upper bound of distinct documents",
     "text_groups": "independent origin groups that show the word in running text",
-    "registers_all": "comma-separated counts over all sources, one per register in the order of "
-                     "registers.formula_registers of this manifest (the parts of the weight formula)",
+    "text_groups_cleared": "the same among cleared sources (class production or pack)",
     "detail_counts_all": "occurrences per register over all sources; " + _REGISTER_LIST,
     "detail_counts_cleared": "occurrences per register over cleared sources (class production or pack); "
                              + _REGISTER_LIST,
@@ -93,10 +95,20 @@ COLUMN_NOTES: Dict[str, str] = {
     "variant_kinds": "the variations that join the cluster (vowel length, nasal, sibilant, ba/va, ...)",
     "cluster_anchor": "the most widely used spelling of the cluster; a fact about use, not a judgement",
     "twin": "the far more frequent word one slip away, - when there is none",
-    "tier": "tier name of the dictionary build (COMMON, INFLECTED, PROPER_NOUN, RARE, UNVERIFIED, BOUND_MARKER), "
-            "- when the word is not in the production list",
-    "flags": "the flags byte of the dictionary build for this word",
-    "tier_rule": "the statement that decided the tier",
+    "starter": "1 when the word is in a starter word list of the engine",
+    "tier": "tier name by the rules of the dictionary build (COMMON, INFLECTED, PROPER_NOUN, RARE, UNVERIFIED, "
+            "BOUND_MARKER) from the evidence of all sources; - for a word that is not validated or whose spelling "
+            "level keeps it out; the validity band and the spelling level do not change it (tiers of this manifest)",
+    "flags": "the flags byte of the dictionary build for tier (tier in the high four bits)",
+    "tier_rule": "the statement of the tier rules that decided tier",
+    "tier_strict": "tier, with a contested or undecided spelling stored as UNVERIFIED (recognized, never offered)",
+    "flags_strict": "the flags byte for tier_strict",
+    "tier_cleared": "the tier by the same rules from the evidence of cleared sources only (count_cleared, "
+                    "text_groups_cleared, the cleared rates)",
+    "flags_cleared": "the flags byte for tier_cleared",
+    "tier_rule_cleared": "the statement that decided tier_cleared",
+    "tier_cleared_strict": "tier_cleared, with a contested or undecided spelling stored as UNVERIFIED",
+    "flags_cleared_strict": "the flags byte for tier_cleared_strict",
     "label": "label of an earlier review round (valid, invalid, misspelling), - when none",
     "label_judge": "who gave it: rule, ai:<reader>, ai-agreement or human",
     "why": "rare, literary or both: why the word is in rare-literary.tsv.gz",
@@ -129,7 +141,7 @@ FILE_NOTES: Dict[str, Dict[str, str]] = {
         "status": "used, or skipped with the reason",
         "class": "production, pack or internal; production and pack are the cleared sources",
         "kind": "what the source is (running text, word list, dictionary, ...)",
-        "register": "register of the source in the weight formula (registers.formula_registers)",
+        "register": "an older, coarser register of the source; read by nothing since the weights use register_detail",
         "evidence": "text, text-derived-list, lexical, fragments, strings or names: what an entry is evidence of",
         "language": "ne, or the code of another variety",
         "names_kind": "kind of name list, empty for other sources",
@@ -141,7 +153,8 @@ FILE_NOTES: Dict[str, Dict[str, str]] = {
         "types_declared": "distinct words the source declares",
         "types_sha256": "checksum of the source's word table",
         "licence": "the licence as the source states it",
-        "register_detail": "register of the source in the evidence columns (registers.detail_registers)",
+        "register_detail": "register of the source (registers.detail_registers): the evidence columns and the "
+                           "parts of the weights and rates",
         "ocr": "1 when a program read the text from page images",
     },
 }
@@ -163,8 +176,6 @@ def registers(sources: Sequence[vr.Source], attest: Dict[str, object]) -> Dict[s
             by_register[s.detail]["sources"].append(s.id)
             if s.cleared:
                 by_register[s.detail]["cleared_sources"].append(s.id)
-    formula_conversational = sorted(s.id for s in sources if s.used and s.evidence == "text"
-                                    and s.register == "conversational")
     return {
         "detail_registers": list(vc.DETAIL_REGISTERS),
         "columns": ["detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared"],
@@ -181,16 +192,64 @@ def registers(sources: Sequence[vr.Source], attest: Dict[str, object]) -> Dict[s
         "tokens_cleared": attest.get("detail_register_tokens_cleared", "NOT_MEASURED"),
         "words_all": attest.get("detail_register_types_all", "NOT_MEASURED"),
         "words_cleared": attest.get("detail_register_types_cleared", "NOT_MEASURED"),
-        "formula_registers": list(vc.REGISTERS),
-        "formula_note": "the weights (w_all, w_cleared), the tiers and the column everyday are computed from the "
-                        "formula registers (column register of registry.tsv), not from the detail registers; the "
-                        "detail columns are evidence for the ranking work and decide nothing here",
-        "everyday": {
-            "definition": "log2( rate in the formula register conversational / pooled rate in news and web ), "
-                          "rates smoothed as in the weight formula",
-            "sources_of_the_formula_register_conversational": formula_conversational,
+        "weighting": {
+            "parts": "every register of detail_registers that has text is one part of the weight model "
+                     "(tools/dict-pipeline/weighting.py); the constants of each part are in stages.frequency",
+            "pooled_rate": "pm_pooled_*: the smoothed rates of the parts averaged by their tokens, so the largest "
+                           "registers (news, web, mixed) decide it",
+            "balanced_rate": "pm_balanced_*: Rosengren's adjusted frequency over the parts with equal shares, after "
+                             "each part's count was shrunk towards the pooled rate (gamma-Poisson, shape fitted on "
+                             "the data); a part has one share in the number of parts with text, whatever its size, "
+                             "and a small part cannot move a word far on a few occurrences",
+            "weights": "w_all and w_cleared are the balanced rate on a log scale from 1 to 1000",
+            "tier_rate": "the tier rule reads the larger of the pooled and the balanced rate",
+            "sub_registers": "talk pages and scripted tutorial subtitles are parts of their own, so neither speaks "
+                             "for conversation; no column compares one register with another",
+            "to_recompute": "the counts per part of a word are detail_counts_all and detail_counts_cleared; the "
+                            "tokens per part are tokens_all and tokens_cleared",
         },
     }
+
+
+def tiers_section(properties: Dict[str, object], outputs: Dict[str, object]) -> Dict[str, object]:
+    """How the tier columns were decided and how a build chooses among them."""
+    production = outputs.get("production", {}) if isinstance(outputs.get("production"), dict) else {}
+    return {
+        "rule": properties.get("tier_rule", "NOT_MEASURED"),
+        "one_rule": "the tier is decided by tools/dict-pipeline/tiers.py and by nothing else; vp_tiers.py of this "
+                    "pipeline says which of its facts fills which field of that rule",
+        "not_inputs": "validity_band and spelling are columns of their own and change no tier",
+        "columns": {
+            "tier, flags, tier_rule": "evidence of all sources; a doubted spelling keeps its tier",
+            "tier_strict, flags_strict": "the same; spelling contested or undecided stored as UNVERIFIED",
+            "tier_cleared, flags_cleared, tier_rule_cleared": "evidence of cleared sources only",
+            "tier_cleared_strict, flags_cleared_strict": "the same; a doubted spelling stored as UNVERIFIED",
+        },
+        "choosing": "a build picks one pair of columns; nothing has to be computed again. A third policy, holding "
+                    "back undecided spellings only (what run r3 delivered), is tier_strict where spelling is "
+                    "undecided and tier elsewhere. Which policy serves typing best is NOT_MEASURED",
+        "offered_tiers": "COMMON, INFLECTED, PROPER_NOUN; RARE is offered with a penalty and never predicted; "
+                         "UNVERIFIED is recognized and never offered",
+        "rows_by_tier": production.get("by_tier_variant", "NOT_MEASURED"),
+        "doubted_spellings_by_tier": properties.get("doubted_spellings_by_tier", "NOT_MEASURED"),
+    }
+
+
+PRODUCTION_GUIDE: Dict[str, str] = {
+    "file": "production-cleared.tsv.gz: one row per validated word with an acceptable spelling that may be distributed",
+    "cleared_list": "the rows whose distribution is eligible; the rows with eligible:unresolved-only belong to the "
+                    "larger list alone and wait for the owner's ruling",
+    "root_or_form": "kind (root, observed-form, unanalysed), stem and rule (the engine's reading), stored (whether "
+                    "the engine recognises the form from its root on the device)",
+    "tier": "four pairs of tier and flags columns, see tiers of this manifest",
+    "weights": "w_cleared and w_all; their inputs per register are detail_counts_cleared and detail_counts_all with "
+               "registers.tokens_cleared and registers.tokens_all; the rates are the pm_ columns",
+    "spelling": "the spelling level; contested and undecided are the doubted levels that the strict tier holds back",
+    "validity": "validity_band (high or valid) and validity_basis (the evidence route)",
+    "not_in_the_file": "words whose spelling level is weaker-variant, ocr-only, suspect, misspelling or joined, and "
+                       "words that are not validated; they are in research.tsv.gz, and aliases.tsv points from a "
+                       "mistake or a weaker spelling to its target",
+}
 
 
 def _dirty() -> List[str]:
@@ -259,6 +318,9 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         "files": files,
         "columns": column_notes(headers),
         "registers": registers(sources, run.read_stats("attest")),
+        "tiers": tiers_section(run.read_stats("properties"), run.read_stats("outputs")),
+        "production_list": PRODUCTION_GUIDE,
+        "started_from": vc.compared_base(run) or "nothing: a full run",
         "rules": {
             "never_read": list(vc.FORBIDDEN_PARTS) + list(vc.FORBIDDEN_NAMES),
             "labels": "judgements of language models unless the judge column says human; none is stored as verified",

@@ -5,13 +5,20 @@
 
 1. Linguistic validity   ``validity`` (0..1), ``validity_band``, ``validity_basis``.
 2. Spelling confidence   ``spelling``, ``spelling_evidence``, ``spelling_target``.
-3. Frequency confidence  ``freq_confidence``, ``freq_rse`` (next to ``w_all``, ``w_cleared``).
+3. Frequency confidence  ``freq_confidence``, ``freq_rse`` (next to the weights and the rates).
 4. Source provenance     ``n_sources``, ``n_groups``, ``sources``, ``groups``: a record, not a gate.
 5. Distribution          ``distribution``: about source terms, not about the word.
 
 None is computed from another. The only places where two meet are stated here: a word that a
 rule names as a known mistake is not vocabulary (its band says which rule), and the files of
 stage 11 combine the columns by rules written in ``vp_outputs.py``.
+
+The tier is written beside them and is none of them. It is asked only for a validated word whose
+spelling level a keyboard may treat as a word, and it is decided by the rules of the dictionary
+build from counts, rates and the engine's readings (``vp_tiers``). The validity band and the
+spelling level do not change it: a doubted spelling keeps the tier its evidence earns and carries
+its marking, and the columns ``tier_strict`` give the tier of a build that wants such a word
+recognized and never offered.
 
 The validity band is decided by named evidence, not by a fitted threshold (``evidence_band``):
 a word is validated only when something positive speaks for it, and everything else that is
@@ -35,6 +42,7 @@ import vp_common as vc
 import vp_morph as vm
 import vp_registry as vr
 import vp_rules as vrules
+import vp_tiers as vt
 import vp_variants as vv
 
 _DICT_PIPELINE = Path(__file__).resolve().parents[1] / "dict-pipeline"
@@ -42,7 +50,6 @@ if str(_DICT_PIPELINE) not in sys.path:
     sys.path.insert(0, str(_DICT_PIPELINE))
 
 import orthography_repairs as repairs  # noqa: E402
-import tiers  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------
 # The joined view of the stage tables
@@ -438,34 +445,71 @@ def kind_of(m: Sequence[str], stem_band: str) -> str:
     return K_UNANALYSED
 
 
-def tier_for(word: str, band: str, level: str, kind: str, stem: str, cat: Optional[Sequence[str]],
-             listed: bool, n_lexical: int, count: int, text_groups: int) -> Tuple[int, int, str]:
-    """(tier, flags byte, rule) by contract C1, for a validated word with an acceptable spelling.
+# Spelling levels that a strict build holds back: recognized, never offered.
+DOUBTED_LEVELS = (S_CONTESTED, S_UNDECIDED)
 
-    The base decision is ``tiers.assign_tier`` of the dictionary build. Two statements are added
-    here because this pipeline knows more than that build did: a word below the stricter evidence
-    band is RARE at most (recognized, never predicted), and a spelling that is still undecided is
-    UNVERIFIED.
-    """
-    marks = cat[2].split(",") if cat is not None else []
-    sources = set()
-    if listed or n_lexical > 0:
-        sources.add("open-word-list")
-    if count > 0:
-        sources.add("corpus")
-    facts = tiers.WordFacts(
-        word=word, sources=frozenset(sources), count=count, groups=text_groups,
-        is_bound_marker="bound-marker" in marks,
-        strong_name=cat is not None and cat[1] == "proper-noun",
-        analysis_root=stem if kind == K_FORM else "",
+
+class Scope(NamedTuple):
+    """The evidence of one scope (all sources, or cleared sources) that the tier rule reads."""
+
+    count: int
+    groups: int
+    per_million: float
+
+
+def scopes_of(a: Sequence[str], f: Sequence[str], cleared_text_groups: int) -> Tuple[Scope, Scope]:
+    """(all sources, cleared sources) from a row of ``attest.tsv`` and its row of ``freq.tsv``."""
+    return (
+        Scope(int(a[5]), int(a[9]) + int(a[10]), max(float(f[3]), float(f[4]))),
+        Scope(int(a[6]), cleared_text_groups, max(float(f[5]), float(f[6]))),
     )
-    tier, rule = tiers.assign_tier(facts)
-    if level == S_UNDECIDED and tier != tiers.TIER_BOUND_MARKER:
-        tier, rule = tiers.TIER_UNVERIFIED, "spelling-undecided"
-    elif band != BAND_HIGH and tier in (tiers.TIER_COMMON, tiers.TIER_INFLECTED, tiers.TIER_PROPER_NOUN):
-        tier, rule = tiers.TIER_RARE, "below-the-stricter-evidence-band"
-    bits = tiers.FLAG_SECONDARY_VARIANT if level == S_SECONDARY else 0
-    return tier, tiers.pack_flags(tier, bits, count), rule
+
+
+class ClearedGroups:
+    """Independent text origins among the cleared sources that show a word, counted like the
+    ``n_text_groups`` and ``n_list_groups`` of the attestation stage."""
+
+    def __init__(self, sources: Sequence[vr.Source]) -> None:
+        self.of = {s.index: (s.evidence, s.group_index) for s in sources
+                   if s.used and s.cleared and s.evidence in ("text", "text-derived-list")}
+
+    def count(self, a: Sequence[str]) -> int:
+        if a[6] == "0":
+            return 0
+        seen = set()
+        for s in a[3].split(","):
+            hit = self.of.get(int(s))
+            if hit is not None:
+                seen.add(hit)
+        return len(seen)
+
+
+def tier_facts(word: str, m: Sequence[str], cat: Optional[Sequence[str]], n_lexical: int, scope: Scope,
+               kind: str, starter: bool) -> "vt.tiers.WordFacts":
+    """The facts of one word in one scope, as ``vp_tiers`` describes them. ``kind`` may be empty
+    when only the word's own evidence is asked for (the first seven rules do not read the root)."""
+    marks = cat[2].split(",") if cat is not None else []
+    return vt.facts(
+        word, listed=m[4] == "1" or n_lexical > 0, count=scope.count, groups=scope.groups,
+        per_million=scope.per_million, bound_marker="bound-marker" in marks,
+        strong_name=cat is not None and cat[1] == "proper-noun",
+        engine_root=m[1] if kind == K_FORM else "", engine_variant=vm.spelling_flag(m[2]) == "VARIANT",
+        starter=starter,
+    )
+
+
+def tier_for(facts: "vt.tiers.WordFacts", level: str, root_is_common: bool) -> Tuple[int, int, str, int, int]:
+    """(tier, flags, rule, strict tier, strict flags) by contract C1.
+
+    The decision is the dictionary build's (``vp_tiers``). Nothing is added to it here: the
+    validity band and the spelling level are columns of their own. The strict pair is what a
+    build stores when it holds back a doubted spelling (``DOUBTED_LEVELS``).
+    """
+    decision = vt.final(vt.first(facts), facts, root_is_common)
+    tier, rule = decision
+    bits = vt.low_bits(decision, facts, level == S_SECONDARY)
+    held = vt.strict(tier) if level in DOUBTED_LEVELS else tier
+    return tier, vt.flags(tier, bits, facts.count), rule, held, vt.flags(held, bits, facts.count)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -476,9 +520,10 @@ COLUMNS = (
     "word",
     "validity", "validity_band", "validity_basis",
     "spelling", "spelling_evidence", "spelling_target",
-    "freq_confidence", "freq_rse", "w_all", "w_cleared", "everyday",
+    "freq_confidence", "freq_rse", "w_all", "w_cleared",
+    "pm_pooled_all", "pm_balanced_all", "pm_pooled_cleared", "pm_balanced_cleared",
     "n_sources", "n_groups", "sources", "groups", "count_all", "count_cleared", "docs", "text_groups",
-    "registers_all",
+    "text_groups_cleared",
     "detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared",
     "n_ocr_sources", "n_groups_without_ocr",
     "distribution", "sole_source",
@@ -486,9 +531,16 @@ COLUMNS = (
     "category", "marks", "name_kinds", "language",
     "ctx_n", "ctx_nepali", "ctx_left", "ctx_right", "ctx_chunks", "ctx_function",
     "rules", "variant_status", "variant_kinds", "cluster_anchor", "twin",
-    "tier", "flags", "tier_rule",
+    "starter",
+    "tier", "flags", "tier_rule", "tier_strict", "flags_strict",
+    "tier_cleared", "flags_cleared", "tier_rule_cleared", "tier_cleared_strict", "flags_cleared_strict",
     "label", "label_judge",
 )
+# The four tiers of a word: the scope of the evidence, and whether a doubted spelling is held back.
+TIER_VARIANTS = {
+    "all": ("tier", "flags"), "all/strict": ("tier_strict", "flags_strict"),
+    "cleared": ("tier_cleared", "flags_cleared"), "cleared/strict": ("tier_cleared_strict", "flags_cleared_strict"),
+}
 COL = {name: i for i, name in enumerate(COLUMNS)}
 
 
@@ -527,15 +579,23 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
 
     curated = curated_groups(run)
     web = web_group_index(run)
+    starters = vt.starter_words()
+    cleared_groups = ClearedGroups(sources)
 
     # Pass 1: spelling and validity of every word; (stem, word) for forms of stems outside the list
-    # that have no evidence of their own yet.
+    # that have no evidence of their own yet; and the words whose own evidence makes them an entry
+    # in common use, which the tier of their regular forms asks for (rule 8 of the tier rules).
     stem_sink = vc.SortSink(run.tmp, memory="300M")
+    freq1 = vc.rows(run.work / "freq.tsv")
     mistakes: Dict[str, int] = {}
     cluster_decided: Dict[str, int] = {}
     web_route = {"outside_the_context_sample": 0, "in_the_sample_but_not_in_enough_nepali_sentences": 0}
-    with vc.Writer(run.work / "validity.tsv") as out, vc.Writer(run.work / "bands.tsv") as bands:
+    with vc.Writer(run.work / "validity.tsv") as out, vc.Writer(run.work / "bands.tsv") as bands, \
+            vc.Writer(run.work / "common-root-candidates.tsv") as roots_out:
         for rec in joined(run):
+            f = next(freq1)
+            if f[0] != rec.a[0]:
+                raise RuntimeError("freq.tsv is not aligned with attest.tsv; run 'frequency' again")
             level, evidence, target = spelling(rec)
             if rec.v is not None and level in (S_WEAKER, S_CONTESTED) \
                     and vv.is_supported(rec.m[3], rec.m[2], rec.m[4] == "1", int(rec.a[11])):
@@ -553,8 +613,20 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                 mistakes[key] = mistakes.get(key, 0) + 1
             if band in VALIDATED_BANDS or level in WEAK_STEM_LEVELS:
                 bands.row((rec.a[0], band if band in VALIDATED_BANDS else "-", level))
-            if wants_stem(rec.m, rec.a[0], band, basis, level):
+            looks_up_stem = wants_stem(rec.m, rec.a[0], band, basis, level)
+            if looks_up_stem:
                 stem_sink.row((rec.m[1], rec.a[0]))
+            if level in CORRECT_LEVELS and (band in VALIDATED_BANDS or looks_up_stem):
+                # band and level can still change with the stem (pass 2); the candidates are settled after it
+                word = rec.a[0]
+                starter = word in starters
+                common = ""
+                for name, scope in zip(vt.SCOPES, scopes_of(rec.a, f, cleared_groups.count(rec.a))):
+                    own_facts = tier_facts(word, rec.m, rec.cat, int(rec.a[11]), scope, "", starter)
+                    if vt.is_common_root(vt.first(own_facts), own_facts):
+                        common += name[0]
+                if common:
+                    roots_out.row((word, common, band, basis, level, rec.m[3]))
 
     # Pass 2: the band of each such stem.
     back = vc.SortSink(run.tmp, memory="300M")
@@ -567,6 +639,18 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     with vc.Writer(run.work / "stem-bands.tsv") as out:
         for r in back.sorted_rows():
             out.row(r)
+    # The entries in common use: a candidate of pass 1 that is still a validated word with an
+    # acceptable spelling once its stem is known. Held in memory: a word at the common rate takes
+    # 2.5 of a million occurrences, so the pooled rate alone allows at most 400,000 of them.
+    common_roots: Dict[str, set] = {name: set() for name in vt.SCOPES}
+    stem_side = vc.Side(run.work / "stem-bands.tsv")
+    for word, common, band, basis, level, status in vc.rows(run.work / "common-root-candidates.tsv"):
+        band, _, level, _ = with_stem(("", "", "", status), (word, "", band, basis, level, ""), stem_side.get(word))
+        if band in VALIDATED_BANDS and level in CORRECT_LEVELS:
+            for name in vt.SCOPES:
+                if name[0] in common:
+                    common_roots[name].add(word)
+    (run.work / "common-root-candidates.tsv").unlink()
 
     # Pass 3: the research table.
     val = vc.rows(run.work / "validity.tsv")
@@ -578,7 +662,9 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     by_level: Dict[str, int] = {}
     by_dist: Dict[str, int] = {}
     by_kind: Dict[str, int] = {}
-    by_tier: Dict[str, int] = {}
+    by_tier: Dict[str, Dict[str, int]] = {v: {} for v in TIER_VARIANTS}
+    by_rule: Dict[str, Dict[str, int]] = {name: {} for name in vt.SCOPES}
+    doubted: Dict[str, int] = {}
     cross: Dict[str, int] = {}
     kind_band: Dict[str, int] = {}
     words = 0
@@ -596,21 +682,30 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             validated = band in VALIDATED_BANDS
             kind = kind_of(m, sb[1] if sb else "") if validated else "-"
             dist = distribution(a)
-            tier_text, flags, tier_rule = "-", "-", "-"
+            n_cleared_groups = cleared_groups.count(a)
+            starter = word in starters
+            tier_cols = ["-"] * 10
             if validated and level in CORRECT_LEVELS:
-                tier, fl, tier_rule = tier_for(word, band, level, kind, m[1], cat, m[4] == "1", int(a[11]), int(a[5]),
-                                               int(a[9]) + int(a[10]))
-                tier_text, flags = tiers.TIER_NAMES[tier], str(fl)
-                by_tier[tier_text] = by_tier.get(tier_text, 0) + 1
+                for i, (name, scope) in enumerate(zip(vt.SCOPES, scopes_of(a, f, n_cleared_groups))):
+                    facts = tier_facts(word, m, cat, int(a[11]), scope, kind, starter)
+                    tier, fl, rule, held, held_fl = tier_for(facts, level, bool(facts.engine_root)
+                                                             and facts.engine_root in common_roots[name])
+                    tier_cols[5 * i: 5 * i + 5] = [vt.name(tier), str(fl), rule, vt.name(held), str(held_fl)]
+                    for variant, text in ((name, vt.name(tier)), (name + "/strict", vt.name(held))):
+                        by_tier[variant][text] = by_tier[variant].get(text, 0) + 1
+                    by_rule[name][rule] = by_rule[name].get(rule, 0) + 1
+                if level in DOUBTED_LEVELS:
+                    key = level + " / " + tier_cols[0]
+                    doubted[key] = doubted.get(key, 0) + 1
             lab = labels.get(word)
             src = a[3].split(",")
             out.row((
                 word,
                 vrow[1], band, basis,
                 level, level_evidence, vrow[6],
-                f[4], f[5], f[1], f[2], f[3],
+                f[7], f[8], f[1], f[2], f[3], f[4], f[5], f[6],
                 a[1], a[2], a[3], a[4], a[5], a[6], a[7], int(a[9]) + int(a[10]),
-                a[19],
+                n_cleared_groups,
                 a[21], a[22], a[23], a[24], a[25], a[26],
                 dist, source_ids[int(src[0])] if len(src) == 1 else "-",
                 kind, m[1], m[2], m[3], m[4], m[5], m[8], m[7],
@@ -619,7 +714,9 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                 ctx[4] if ctx else 0, ctx[5] if ctx else 0,
                 rec.ru[1] if rec.ru else "-", v[1] if v else "-", v[3] if v else "-", v[6] if v else "-",
                 nb[1] if nb else (rec.ocr[1] if rec.ocr else "-"),
-                tier_text, flags, tier_rule,
+                1 if starter else 0,
+                tier_cols[0], tier_cols[1], tier_cols[2], tier_cols[3], tier_cols[4],
+                tier_cols[5], tier_cols[6], tier_cols[7], tier_cols[8], tier_cols[9],
                 lab[1] if lab else "-", lab[2] if lab else "-",
             ))
             words += 1
@@ -649,14 +746,27 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
         "words_by_spelling_level": dict(sorted(by_level.items())),
         "words_by_distribution": dict(sorted(by_dist.items())),
         "validated_words_by_kind": dict(sorted(by_kind.items())),
-        "words_by_tier": dict(sorted(by_tier.items())),
+        "words_by_tier": dict(sorted(by_tier["all"].items())),
+        "words_by_tier_variant": {v: dict(sorted(c.items())) for v, c in by_tier.items()},
+        "words_by_tier_rule": {name: dict(sorted(c.items())) for name, c in by_rule.items()},
+        "doubted_spellings_by_tier": dict(sorted(doubted.items())),
+        "tier_rule": {
+            "decided_by": "tools/dict-pipeline/tiers.py (assign_tier, is_common_root, form_of_common_entry)",
+            "common_min_per_million": vt.tiers.COMMON_MIN_PER_MILLION, "common_min_groups": vt.tiers.COMMON_MIN_GROUPS,
+            "rate_read": "the larger of the pooled and the register-balanced rate of the frequency stage",
+            "scopes": {"all": "every source", "cleared": "sources whose class is production or pack"},
+            "strict": "a spelling at one of the doubted levels is stored as UNVERIFIED",
+            "doubted_levels": list(DOUBTED_LEVELS),
+            "starter_words": len(starters),
+            "entries_in_common_use": {name: len(common_roots[name]) for name in vt.SCOPES},
+        },
         "words_by_band_and_spelling": dict(sorted(cross.items())),
         "suspect_ratio": SUSPECT_RATIO,
         "uncurated_words_with_enough_documents_stopped_at_the_context_check": web_route,
         "list_words_whose_spelling_the_cluster_decided": dict(sorted(cluster_decided.items())),
         "weaker_variant": {"ratio_in_documents": WEAKER_RATIO, "min_text_origins_of_the_widest": WEAKER_MIN_TEXT_ORIGINS,
                            "lists_that_keep_a_spelling": LISTS_THAT_KEEP_A_SPELLING},
-        "detail_registers": list(vc.DETAIL_REGISTERS), "formula_registers": list(vc.REGISTERS),
+        "detail_registers": list(vc.DETAIL_REGISTERS),
         "correct_levels": list(CORRECT_LEVELS), "firm_levels": list(FIRM_LEVELS),
     }
     run.write_stats("properties", stats)

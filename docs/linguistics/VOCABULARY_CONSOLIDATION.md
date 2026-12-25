@@ -47,7 +47,7 @@ model's, the files say so.
 | 7b | ocr | words only scanned sources show: a twin one slip away, and a confusion table derived from the data |
 | 8 | categories | proper noun, loanword shape, number, unit, bound marker, other language |
 | 9 | fit, properties | five separate properties per word |
-| 10 | frequency, context | weights on the 1..1000 scale, everyday-ness, neighbours in running text |
+| 10 | frequency, context | weights on the 1..1000 scale, the pooled and the register-balanced rate per million, neighbours in running text |
 | 11 | outputs | the delivered files |
 
 ### Origin groups
@@ -154,8 +154,8 @@ stored or reported as verified).
 | `accepted-both` | the skill accepts both spellings | yes |
 | `secondary-variant` | accepted, but a rule prefers the other spelling (alias kind `variant`) | yes, flagged |
 | `unchallenged` | nothing speaks against it, nothing but counts speaks for it | yes |
-| `undecided` | in a variant cluster with no rule, and not far behind the most widely used spelling of the cluster | recognized only |
-| `contested` | a list or the engine supports it, but another spelling of its cluster is more widely used (not far ahead) and no rule decides | yes, flagged and queued for review |
+| `undecided` | in a variant cluster with no rule, and not far behind the most widely used spelling of the cluster | a doubted level: marked, and the consumer's policy decides |
+| `contested` | a list or the engine supports it, but another spelling of its cluster is more widely used (not far ahead) and no rule decides | a doubted level: marked, queued for review, and the consumer's policy decides |
 | `weaker-variant` | in a variant cluster with no rule; another spelling is used in at least twenty times as many documents, over at least three independent text origins (alias kind `variant`) | no |
 | `ocr-only` | only scanned text shows it: nothing vouches for the spelling | no |
 | `suspect` | one slip away from a supported word at least twenty times more frequent | no |
@@ -175,13 +175,21 @@ A spelling that is behind, but not far, cannot be judged by its spread. Such a p
 misspelling that lists repeat (रुपमा beside रूपमा), or two different words (हुन् beside हुन,
 की beside कि), or a standard spelling beside a more common variant (विपरीत beside विपरित),
 and the counts look the same in all three cases. A word without list or engine support in this
-position is `undecided` and recognized only. A word that a list or the engine supports is
-`contested`: it keeps its tier, it is not in `high-confidence.tsv.gz`, and it is in the review
-queue with the more widely used spelling beside it. The same holds for a rare spelling that two
-independent lists compiled by people hold (दीन beside दिन). Demoting contested words instead
-was measured in the third run: it takes frequent correct words out of the suggestion set, and
-the share of development-text tokens the suggestion set covers falls by more than two points.
-Only a rule or a reader can decide these pairs.
+position is `undecided`. A word that a list or the engine supports is `contested`: it is not in
+`high-confidence.tsv.gz`, and it is in the review queue with the more widely used spelling
+beside it. The same holds for a rare spelling that two independent lists compiled by people
+hold (दीन beside दिन). Only a rule or a reader can decide these pairs.
+
+Spelling confidence is not validity and is not use. A doubted spelling (`undecided` or
+`contested`) therefore keeps the tier its rate and spread earn, and the spelling level stands
+beside the tier. What a feature does with a doubted spelling (offer it, offer it with a penalty,
+recognize it only) is a policy of the consumer, and the production list carries both ends of it:
+the columns `tier` and `flags` hold nothing back, the columns `tier_strict` and `flags_strict`
+store every doubted spelling as UNVERIFIED. A policy between the two (hold back `undecided`
+only, which is what the third run delivered) is `tier_strict` where `spelling` is `undecided`
+and `tier` elsewhere. Each run measures every policy on the same sets: labelled wrong words
+offered, labelled valid words offered, and the share of development-text tokens the offered
+words cover. The pipeline does not choose between them.
 
 A frequent misspelling passes every attestation test. Once it is a dictionary entry the keyboard
 stops correcting it, so the spelling column, not the count, decides what counts as a correct
@@ -238,33 +246,50 @@ accuracy of the three choices are not measured by this pipeline.
 
 ## 6. Contracts for code that consumes the files
 
-- **Tier and flags** (contract C1): `production-cleared.tsv.gz` gives `tier` and the `flags`
-  byte. The base decision is `tools/dict-pipeline/tiers.assign_tier`; two statements are added:
-  a word whose evidence band is not `high` is never COMMON, INFLECTED or PROPER_NOUN (it is RARE), and a word whose spelling is
-  `undecided` is UNVERIFIED. FRAGMENT, MISSPELLING and REGIONAL are not assigned here: known
-  mistakes are not in the production list at all, and no source marks regional words. This
-  pipeline passes that function counts and no rate, so COMMON here is its test on the raw count
-  in independent text groups. The rate rule (pooled or register-balanced rate per million), the
-  engine's starter words and the rule that stores regular forms of common entries as INFLECTED
-  belong to the dictionary build and are not applied here: the `tier` column is this pipeline's
-  reading from counts, not that build's final tier.
-- **Registers**: `production-cleared.tsv.gz` and `research.tsv.gz` carry four columns of
-  comma-separated numbers in the order of `vp_common.DETAIL_REGISTERS` (news, web, encyclopedic,
-  literary, legal, government, academic, conversational, conversational-written-discussion,
-  conversational-scripted-instruction, technical, children, names, mixed): `detail_counts_all`
-  and `detail_docs_all` over all sources, `detail_counts_cleared` and `detail_docs_cleared` over
-  cleared sources. Only running text has a register. Talk pages and tutorial subtitles are
-  written discussion and scripted instruction, not speech, and have registers of their own. The
-  column `everyday` is beside them. These columns are evidence for the ranking work; the weights
-  and tiers of this pipeline are computed as before and do not read them. A source belongs to
-  one register, so the registers do not overlap. "Cleared" means the sources of class
-  `production` or `pack`. A document count is summed over the sources of a register, and sources
-  of one origin can repeat a document, so it is an upper bound of distinct documents.
+- **Tier and flags** (contract C1): there is one tier rule in the project,
+  `tools/dict-pipeline/tiers.py`, and this pipeline calls it (`assign_tier`, `is_common_root`,
+  `form_of_common_entry`); `vp_tiers.py` only says which fact of this pipeline fills which field
+  of that rule. COMMON needs two independent text origins and the rate of
+  `tiers.COMMON_MIN_PER_MILLION`, read from the larger of the pooled and the register-balanced
+  rate, or a place in the engine's starter word lists. A regular form of an entry in common use
+  that has little evidence of its own is INFLECTED; a form with the rate of its own is COMMON;
+  a form of an entry that is not in common use is judged like any other word. Every form reading
+  here is the engine's, so no form is INFLECTED merely for being a form. The validity band and
+  the spelling level are not inputs of the tier: band `valid` caps nothing, and a doubted
+  spelling keeps its tier (the strict columns are for a build that holds it back). FRAGMENT,
+  MISSPELLING and REGIONAL are not assigned here: known mistakes are not in the production list
+  at all, and no source marks regional words.
+- **Four tiers per row**: `tier`, `flags`, `tier_rule` from the evidence of all sources;
+  `tier_cleared`, `flags_cleared`, `tier_rule_cleared` from cleared sources only (counts, text
+  origins and rates of the sources of class `production` or `pack`), for a build that may ship
+  only statistics derived from those; and for each the strict pair (`tier_strict`,
+  `flags_strict`, `tier_cleared_strict`, `flags_cleared_strict`). A build picks one pair and
+  computes nothing again.
+- **Registers and how each is weighted**: `production-cleared.tsv.gz` and `research.tsv.gz`
+  carry four columns of comma-separated numbers in the order of `vp_common.DETAIL_REGISTERS`
+  (news, web, encyclopedic, literary, legal, government, academic, conversational,
+  conversational-written-discussion, conversational-scripted-instruction, technical, children,
+  names, mixed): `detail_counts_all` and `detail_docs_all` over all sources,
+  `detail_counts_cleared` and `detail_docs_cleared` over cleared sources. Only running text has
+  a register. Every register that has text is one part of the weight model. In the pooled rate
+  (`pm_pooled_*`) a register counts by its tokens, so the largest ones decide it. In the
+  register-balanced rate (`pm_balanced_*`) every register with text has the same share, after
+  the count of each register was pulled towards the pooled rate by the model's shrinkage, so a
+  small register cannot move a word far on a few occurrences. The weights are the balanced rate
+  on the log scale; the tier reads the larger of the two rates. Talk pages (written discussion)
+  and tutorial subtitles (scripted instruction) are registers of their own, so neither speaks
+  for conversation. No column compares one register with the others, and nothing is derived
+  from such a comparison. A source belongs to one register, so the registers do not overlap.
+  "Cleared" means the sources of class `production` or `pack`. A document count is summed over
+  the sources of a register, and sources of one origin can repeat a document, so it is an upper
+  bound of distinct documents.
 - **The manifest says how to read the files**: `MANIFEST.json` of a run gives the header of
-  every delivered file (`files.<name>.columns`), a note for every column (`columns`), and under
+  every delivered file (`files.<name>.columns`), a note for every column (`columns`), under
   `registers` the order of the registers, the sources that feed each, their token and word
-  totals, and what the column `everyday` is computed from. A consumer reads a file by its
-  header, never by the position of a column.
+  totals and how they are weighted, under `tiers` the rule, the four pairs of tier columns and
+  the rows of each tier under each, and under `production_list` where a row says whether it is
+  a root or a form, its tier, the inputs of its weight per register and its spelling level. A
+  consumer reads a file by its header, never by the position of a column.
 - **Two production lists in one file**: rows with `distribution` `eligible` are the cleared
   list; rows with `eligible:unresolved-only` are attested only by sources whose bulk terms are
   unresolved and belong to the larger list alone.
@@ -275,8 +300,9 @@ accuracy of the three choices are not measured by this pipeline.
 - **Aliases** (contract C3): as above. A consumer must not add an alias for a `suspect` word.
 - **Recognition and suggestion** are different sets: every row of the production list may be
   recognized; only COMMON, INFLECTED and PROPER_NOUN are offered freely, RARE with a penalty,
-  UNVERIFIED and BOUND_MARKER never. The report gives the size of both sets, and of the smaller
-  set of COMMON words alone.
+  UNVERIFIED and BOUND_MARKER never. Which tier column a build reads, and whether it holds back
+  doubted spellings, decides the suggestion set; the report gives the size of each and what
+  each covers.
 - **Production-eligible** means: validated band, spelling not suspect or worse, not marked as
   another language only, not attested solely in restricted sources, and a storage mark (`root`,
   `entry:unanalysed`, `form:stored-*` or `form:recognised-at-run-time`).
@@ -293,13 +319,24 @@ accuracy of the three choices are not measured by this pipeline.
   other-language marks come from spelling and endings.
 - The loanword mark is a shape heuristic. Person and organisation names cannot be told apart
   from other names: no source in the registry marks them.
-- Everyday-ness rests on conversational sources that are mostly written discussion and scripted
-  instruction, not speech.
+- Little of the text is speech. The register-balanced rate gives the conversational register
+  the same share as news, but a word that only speech uses and that the conversational sources
+  do not show cannot be found by any rate.
+- The rate of the tier rule is a rate of this corpus mix. With the web and news registers at
+  billions of tokens, the pooled rate asks for tens of thousands of occurrences; the balanced
+  rate is what lets a word of a small register in, and it depends on which registers have text.
 - The context sample is the prepared running text under `corpus/` only. Type lists carry no
   sentences, so the web route cannot validate a word outside that sample.
-- A `contested` word keeps its tier, so a misspelling that several lists repeat and that is
-  widely written is still offered until a rule or a reader decides its cluster.
+- A doubted spelling keeps its tier in the columns that hold nothing back, so a misspelling
+  that several lists repeat and that is widely written is offered by a build that reads those
+  columns, until a rule or a reader decides its cluster. The strict columns keep it out and
+  keep out the correct words of such clusters with it.
+- The tier computed from cleared sources alone rests on far less text than the other, so fewer
+  words reach the rate in two independent origins there.
 - Adding one source to a finished run keeps the base run's source numbering; apart from that
   numbering its tables equal those of a full run over the same folders.
+- A run can also take the tables of the earlier stages of a finished run as they are and compute
+  the later stages again (`--base <run> --from <stage>`). It is as good as its base: a change in
+  a source or in an earlier stage needs a full run.
 - Development text is part of the text some type lists were counted from, so coverage of
   development text is measured on text the vocabulary has seen.

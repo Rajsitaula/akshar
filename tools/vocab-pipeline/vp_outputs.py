@@ -6,8 +6,9 @@
     validated            validity band ``valid`` or ``high`` (property 1 only; the spelling column
                          is beside it, so a suspected spelling is visible, not hidden)
     high-confidence      band ``high`` and a spelling nothing speaks against
-    common-everyday      high-confidence, frequent, seen in several text groups, and not rarer in
-                         conversation and speech than in news and web by more than the stated factor
+    common-everyday      high-confidence words that the tier rule calls COMMON: in two independent
+                         text origins at the common rate, by the larger of the pooled and the
+                         register-balanced rate, or a starter word of the engine
     rare-literary        validated with an acceptable spelling, and rare or mostly literary
     proper-nouns         every word whose category is a name, with the kind its source gives
     unverified           not enough evidence either way, and words marked as another language
@@ -18,9 +19,10 @@
                          the validated spelling a rule or the cluster's widest member points to
     ambiguous-queue      the undecided cases, the most frequent first
 
-The production list carries the evidence the ranking work needs and decides nothing with it: the
-count and the document count of every register of ``vp_common.DETAIL_REGISTERS`` (all sources and
-cleared sources), and the everyday-ness column.
+The production list carries the evidence the ranking work needs: the count and the document count
+of every register of ``vp_common.DETAIL_REGISTERS`` (all sources and cleared sources), the pooled
+and the register-balanced rate, and four tiers per word: by the evidence of all sources or of
+cleared sources only, each with a doubted spelling left as it is or held back (``vp_tiers``).
 
 A word a rule names as a mistake (band ``not-vocabulary``) is in ``research.tsv.gz`` and, when the
 right spelling is validated, in ``aliases.tsv``. Nothing is deleted.
@@ -42,6 +44,7 @@ import vp_common as vc
 import vp_morph as vm
 import vp_properties as vp
 import vp_registry as vr
+import vp_tiers as vt
 
 _DICT_PIPELINE = Path(__file__).resolve().parents[1] / "dict-pipeline"
 if str(_DICT_PIPELINE) not in sys.path:
@@ -52,10 +55,7 @@ import orthography_repairs as repairs  # noqa: E402
 C = vp.COL
 
 # Parameters of the cuts. Each is reported in the manifest; none is fitted on held-out data.
-COMMON_MIN_WEIGHT = 400        # w_all on the 1..1000 scale
-COMMON_MIN_TEXT_GROUPS = 3
-EVERYDAY_MIN = -2.0            # log2: at most four times rarer in conversation than in news and web
-RARE_MAX_WEIGHT = 150
+RARE_MAX_WEIGHT = 150          # w_all on the 1..1000 scale
 LITERARY_SHARE = 0.5
 KEEP_FORM_MIN_WEIGHT = 400     # a form at or above this w_cleared keeps its own entry and weight
 QUEUE_CAP = 20000
@@ -63,7 +63,8 @@ STORAGE_LEVELS = (300, 400, 500, 600)
 
 BAND_COLUMNS = (
     "word", "validity", "validity_band", "validity_basis", "spelling", "kind", "stem", "rule", "category", "w_all",
-    "w_cleared", "everyday", "freq_confidence", "n_sources", "n_groups", "count_all", "distribution", "tier", "flags",
+    "w_cleared", "pm_pooled_all", "pm_balanced_all", "freq_confidence", "n_sources", "n_groups", "count_all",
+    "distribution", "tier", "flags",
 )
 PROPER_COLUMNS = (
     "word", "name_kinds", "validity", "validity_band", "spelling", "n_sources", "n_groups", "count_all", "w_all",
@@ -74,9 +75,13 @@ UNVERIFIED_COLUMNS = (
     "morph_status", "stem", "n_sources", "n_groups", "count_all", "docs", "w_all", "distribution",
 )
 PRODUCTION_COLUMNS = (
-    "word", "kind", "stored", "stem", "rule", "w_cleared", "w_all", "tier", "flags", "tier_rule", "validity",
-    "validity_band", "validity_basis", "spelling", "category", "distribution", "n_sources", "n_groups", "sole_source",
-    "count_all", "count_cleared", "docs", "text_groups", "everyday", "freq_confidence",
+    "word", "kind", "stored", "stem", "rule", "w_cleared", "w_all",
+    "tier", "flags", "tier_rule", "tier_strict", "flags_strict",
+    "tier_cleared", "flags_cleared", "tier_rule_cleared", "tier_cleared_strict", "flags_cleared_strict",
+    "validity", "validity_band", "validity_basis", "spelling", "category", "starter", "distribution",
+    "n_sources", "n_groups", "sole_source",
+    "count_all", "count_cleared", "docs", "text_groups", "text_groups_cleared", "freq_confidence",
+    "pm_pooled_all", "pm_balanced_all", "pm_pooled_cleared", "pm_balanced_cleared",
     "detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared",
 )
 QUEUE_COLUMNS = (
@@ -84,7 +89,7 @@ QUEUE_COLUMNS = (
     "spelling", "w_all", "evidence",
 )
 
-LIT = vc.REGISTERS.index("literary")
+LIT = vc.DETAIL_REGISTERS.index("literary")
 
 
 def pick(row: Sequence[str], columns: Sequence[str]) -> List[str]:
@@ -92,7 +97,7 @@ def pick(row: Sequence[str], columns: Sequence[str]) -> List[str]:
 
 
 def literary_share(row: Sequence[str]) -> float:
-    counts = [int(x) for x in row[C["registers_all"]].split(",")]
+    counts = [int(x) for x in row[C["detail_counts_all"]].split(",")]
     total = sum(counts)
     return counts[LIT] / total if total else 0.0
 
@@ -202,11 +207,7 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
             if band == vp.BAND_HIGH and (firm or level == vp.S_SECONDARY):
                 writers["high-confidence"][0].row(pick(row, BAND_COLUMNS))
                 bump("high-confidence")
-                everyday = row[C["everyday"]]
-                if firm and category not in ("proper-noun", "other-language") \
-                        and int(row[C["w_all"]]) >= COMMON_MIN_WEIGHT \
-                        and int(row[C["text_groups"]]) >= COMMON_MIN_TEXT_GROUPS \
-                        and everyday != "-" and float(everyday) >= EVERYDAY_MIN:
+                if firm and category not in ("proper-noun", "other-language") and row[C["tier"]] == "COMMON":
                     writers["common-everyday"][0].row(pick(row, BAND_COLUMNS))
                     bump("common-everyday")
             if correct:
@@ -295,8 +296,8 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
                   "rows_by_reason": dict(sorted(queue_reasons.items()))},
         "production": storage,
         "parameters": {
-            "common_min_weight": COMMON_MIN_WEIGHT, "common_min_text_groups": COMMON_MIN_TEXT_GROUPS,
-            "everyday_min_log2": EVERYDAY_MIN, "rare_max_weight": RARE_MAX_WEIGHT, "literary_share": LITERARY_SHARE,
+            "common_everyday": "high-confidence, a firm spelling, not a name, tier COMMON by the evidence of all sources",
+            "rare_max_weight": RARE_MAX_WEIGHT, "literary_share": LITERARY_SHARE,
             "keep_form_min_weight": KEEP_FORM_MIN_WEIGHT, "queue_cap": QUEUE_CAP,
         },
         "not_assigned": "regional and archaic words: no source in the registry marks them",
@@ -331,6 +332,8 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
     group_names = {s.group_index: s.group for s in sources}
     bulk_of = {s.id: s.bulk for s in sources}
     by_tier: Dict[str, int] = {}
+    variants: Dict[str, Dict[str, Dict[str, int]]] = {
+        lst: {v: {} for v in vp.TIER_VARIANTS} for lst in ("larger", "cleared")}
     by_stored: Dict[str, int] = {}
     by_dist: Dict[str, int] = {}
     sole_source: Dict[str, int] = {}
@@ -380,6 +383,10 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
             by_stored[stored] = by_stored.get(stored, 0) + 1
             dist = row[C["distribution"]]
             by_dist[dist] = by_dist.get(dist, 0) + 1
+            for lst in ("larger", "cleared") if dist == vp.D_ELIGIBLE else ("larger",):
+                for v, (tier_column, _) in vp.TIER_VARIANTS.items():
+                    seen = variants[lst][v]
+                    seen[row[C[tier_column]]] = seen.get(row[C[tier_column]], 0) + 1
             if int(row[C["flags"]]) & 4:
                 extended += 1
             if row[C["sole_source"]] != "-":
@@ -391,12 +398,23 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
     def share(n: int) -> float:
         return round(n / total, 6) if total else 0.0
 
-    offered = sum(by_tier.get(t, 0) for t in ("COMMON", "INFLECTED", "PROPER_NOUN"))
+    offered = sum(by_tier.get(t, 0) for t in vt.OFFERED_NAMES)
     penalized = by_tier.get("RARE", 0) + by_tier.get("REGIONAL", 0)
     n_forms = total - n_roots
     result: Dict[str, object] = {
         "rows": total, "by_tier": dict(sorted(by_tier.items())), "rows_with_the_extended_bit": extended,
         "by_distribution": dict(sorted(by_dist.items())),
+        "by_tier_variant": {
+            lst: {v: {"by_tier": dict(sorted(c.items())), "offered": sum(c.get(t, 0) for t in vt.OFFERED_NAMES)}
+                  for v, c in per.items()} for lst, per in variants.items()},
+        "tier_variants": {
+            "all": "evidence of every source; a doubted spelling keeps its tier (columns tier, flags)",
+            "all/strict": "the same, a contested or undecided spelling stored as UNVERIFIED (tier_strict, flags_strict)",
+            "cleared": "evidence of cleared sources only (tier_cleared, flags_cleared)",
+            "cleared/strict": "the same, a doubted spelling stored as UNVERIFIED (tier_cleared_strict, "
+                              "flags_cleared_strict)",
+            "lists": "larger: every row; cleared: the rows whose distribution is eligible",
+        },
         "recognition_set": total,
         "suggestion_set_trusted_everywhere": offered,
         "suggestion_set_common_only": by_tier.get("COMMON", 0),
