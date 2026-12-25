@@ -214,6 +214,7 @@ object AksharDictionaryLoader {
             base.binaryIndex,
             base.eligibility,
             base.aliases,
+            derivedFrom = base,
         )
     }
 

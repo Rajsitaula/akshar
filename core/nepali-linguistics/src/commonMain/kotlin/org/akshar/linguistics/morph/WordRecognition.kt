@@ -188,6 +188,13 @@ internal class RecognitionCache(slots: Int = DEFAULT_SLOTS) {
         for (slot in 0..mask) table.storeAt(slot, null)
     }
 
+    /** The number of slots that hold an answer now. */
+    fun size(): Int {
+        var filled = 0
+        for (slot in 0..mask) if (table.loadAt(slot) != null) filled++
+        return filled
+    }
+
     private fun slotOf(word: String): Int {
         val h = word.hashCode()
         return (h xor (h ushr 15)) and mask

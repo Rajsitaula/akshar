@@ -117,7 +117,7 @@ class NeuralPrimaryCoordinator(
     fun endSession() {
         neuralEngine?.cancelInFlight()
         clearCache()
-        lexicon.recognitionCache.clear()
+        lexicon.clearRecognitionCache()
     }
 
     /** Drops the result memory and the model's weights, when the keyboard has been idle. */
@@ -271,7 +271,7 @@ class NeuralPrimaryCoordinator(
             // The session ended while this request ran: the rule engine and the ranking may have
             // written analyses of its candidate words into the lexicon's table after endSession
             // emptied it. Empty it once more, whichever way the request ends.
-            if (memory.load().session != session) lexicon.recognitionCache.clear()
+            if (memory.load().session != session) lexicon.clearRecognitionCache()
         }
     }
 

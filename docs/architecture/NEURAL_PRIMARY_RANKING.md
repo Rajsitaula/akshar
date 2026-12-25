@@ -123,6 +123,15 @@ The model runs on the device and stores nothing.
   stops work in flight, clears the result memory and empties the lexicon's table of word analyses
   (`RecognitionCache`, in RAM, shared by every feature that reads the lexicon), which holds the
   candidate words of the session.
+- **The table of word analyses can be emptied without the coordinator**:
+  `NepaliCoreLexicon.clearRecognitionCache()` (and `recognitionCacheSize()`, a count for tests). The
+  rule engine, prediction and autocorrection fill that table whether the model is on or off, so a
+  platform calls it at every session end. Every lexicon object has a table of its own; a lexicon made
+  from another one (alias table attached, binary index or merged dictionary over a base, another
+  eligibility) starts empty and neither shares nor copies the earlier table. The call therefore
+  empties the table of the lexicon it is called on and of every lexicon that one was made from, so
+  that words typed before the dictionary had loaded (on the starter lexicon) go too. It does not
+  reach a lexicon made from it later: call it on the object the engines hold.
 - **A request that outlives its session stores nothing.** The result memory carries a session
   number that every clearing raises. A request notes the number when it begins, and its row is stored
   only if the number is unchanged, in the same atomic step as the store. If the number changed while

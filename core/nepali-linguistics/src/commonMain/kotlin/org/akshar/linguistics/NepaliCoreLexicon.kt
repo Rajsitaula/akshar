@@ -61,6 +61,8 @@ class NepaliCoreLexicon private constructor(
     val eligibility: LexiconEligibilityConfig,
     /** Correction aliases that ship next to the lexicon. Set with [withAliases]. */
     val aliases: LexiconAliasTable,
+    /** The lexicon this one was made from, see [clearRecognitionCache]. `null` for a lexicon made from text. */
+    private val derivedFrom: NepaliCoreLexicon?,
 ) {
 
     internal constructor(
@@ -70,12 +72,14 @@ class NepaliCoreLexicon private constructor(
         binaryIndex: AksharBinaryLexicon? = null,
         eligibility: LexiconEligibilityConfig = LexiconEligibilityConfig.DEFAULT,
         aliases: LexiconAliasTable = LexiconAliasTable.EMPTY,
+        derivedFrom: NepaliCoreLexicon? = null,
     ) : this(
         prepared = prepare(rawEntries, rawBigrams, rawTrigrams, eligibility),
         binaryIndex = binaryIndex?.withEligibility(eligibility),
         sharedRomanIndex = null,
         eligibility = eligibility,
         aliases = aliases,
+        derivedFrom = derivedFrom,
     )
 
     private constructor(
@@ -84,6 +88,7 @@ class NepaliCoreLexicon private constructor(
         sharedRomanIndex: Lazy<RomanIndex>?,
         eligibility: LexiconEligibilityConfig,
         aliases: LexiconAliasTable,
+        derivedFrom: NepaliCoreLexicon?,
     ) : this(
         byWord = prepared.byWord,
         entries = prepared.entries,
@@ -94,6 +99,7 @@ class NepaliCoreLexicon private constructor(
         sharedRomanIndex = sharedRomanIndex,
         eligibility = eligibility,
         aliases = aliases,
+        derivedFrom = derivedFrom,
     )
 
     private class Prepared(
@@ -158,6 +164,47 @@ class NepaliCoreLexicon private constructor(
      */
     internal var recognitionCache: RecognitionCache = RecognitionCache()
 
+    /**
+     * Forgets every remembered word analysis of this lexicon. The table holds the words that were
+     * asked about, among them the candidate words of what the user typed, so a keyboard calls this
+     * when an input session ends, whichever engines ran in it.
+     *
+     * Every lexicon object has a table of its own: a lexicon made from another one
+     * ([withAliases], [withEligibility], a binary index or a merged dictionary laid over a base)
+     * starts with an empty table and neither shares nor copies the table of the lexicon it was
+     * made from. Engines built on the earlier object, for example on [default] before the
+     * dictionary was loaded, filled that earlier table. So this call empties the table of this
+     * lexicon and of every lexicon it was made from, back to the first. It does not reach a
+     * lexicon that was made from this one later: call it on the object the engines hold.
+     *
+     * Safe from any thread at any time, also while other threads read or fill the table: a slot
+     * holds one immutable answer and is replaced whole. A lookup that is in progress during the
+     * call may store its answer just afterwards, so call this after the last request of the
+     * session (as [NeuralPrimaryCoordinator.endSession] does for its own requests).
+     */
+    fun clearRecognitionCache() {
+        var lexicon: NepaliCoreLexicon? = this
+        while (lexicon != null) {
+            lexicon.recognitionCache.clear()
+            lexicon = lexicon.derivedFrom
+        }
+    }
+
+    /**
+     * How many word analyses are remembered now in the tables [clearRecognitionCache] empties:
+     * this lexicon's and those of the lexicons it was made from. A count, no text. 0 after
+     * [clearRecognitionCache] when nothing reads the lexicon meanwhile.
+     */
+    fun recognitionCacheSize(): Int {
+        var total = 0
+        var lexicon: NepaliCoreLexicon? = this
+        while (lexicon != null) {
+            total += lexicon.recognitionCache.size()
+            lexicon = lexicon.derivedFrom
+        }
+        return total
+    }
+
     private val romanIndex: RomanIndex get() = romanIndexLazy.value
 
     /** Pool order of this lexicon: rank class, then weight, then the word. */
@@ -174,6 +221,7 @@ class NepaliCoreLexicon private constructor(
             sharedRomanIndex = romanIndexLazy,
             eligibility = eligibility,
             aliases = aliases,
+            derivedFrom = this,
         )
 
     /**
@@ -200,6 +248,7 @@ class NepaliCoreLexicon private constructor(
             sharedRomanIndex = if (sameOrder) romanIndexLazy else null,
             eligibility = config,
             aliases = aliases,
+            derivedFrom = this,
         )
     }
 
@@ -216,6 +265,7 @@ class NepaliCoreLexicon private constructor(
             sharedRomanIndex = romanIndexLazy,
             eligibility = eligibility,
             aliases = table,
+            derivedFrom = this,
         )
     }
 
