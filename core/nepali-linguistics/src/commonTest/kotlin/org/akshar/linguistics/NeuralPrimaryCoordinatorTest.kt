@@ -82,7 +82,9 @@ class NeuralPrimaryCoordinatorTest {
 
     private val lexicon = NepaliCoreLexicon.default()
     private val english = EnglishWordEngine.builtIn()
-    private val modelLed = NeuralRankingConfig(ruleMarginWeight = 0.0, modelDeficitCap = 6.0, gateSlope = 0.0)
+    private val modelLed = NeuralRankingConfig(
+        ruleMarginWeight = 0.0, modelDeficitCap = 6.0, gateSlope = 0.0, refineEnglishRows = false,
+    )
     private val place = "सगरमाथाक्षेत्र"
     private val beams = mapOf(
         "sagarmathaksetra" to listOf(place to -0.25, "सागरमाथाक्षेत्र" to -1.8),
@@ -220,6 +222,22 @@ class NeuralPrimaryCoordinatorTest {
         assertEquals(GateSkipReason.INTENTIONAL_ENGLISH, meeting.skipReason)
         assertEquals("meeting", meeting.candidates.first().text)
         assertEquals(0, engine.beamCalls)
+    }
+
+    @Test
+    fun anEnglishWordStaysFirstAndTheModelFillsThePlacesBehindIt() {
+        val word = "मिटिङ"
+        val engine = TableEngine(mapOf("meeting" to listOf(word to -0.3, "मीटिङ" to -1.4)))
+        val coordinator = coordinator(engine, modelLed.copy(refineEnglishRows = true))
+        val stage1 = coordinator.stage1Immediate("meeting")
+        assertTrue(stage1.shouldRunNeural)
+        assertNull(stage1.skipReason)
+        assertEquals("meeting", stage1.candidates.first().text)
+        val row = coordinator.stage2Refine("meeting", stage1).candidates
+        assertEquals("meeting", row[0].text)
+        assertTrue(row[0].isVerbatim)
+        assertTrue(row.drop(1).any { it.text == word })
+        assertEquals(1, engine.beamCalls)
     }
 
     @Test

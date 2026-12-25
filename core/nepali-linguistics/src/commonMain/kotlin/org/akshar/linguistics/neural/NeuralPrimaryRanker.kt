@@ -71,6 +71,11 @@ import org.akshar.linguistics.softmax
  *   is a capitalised entry of the English list no longer puts the typed word first if the model's
  *   best Devanagari candidate reaches [softProperNounLogProbability]; the typed word is then second.
  * @property maxCacheEntries results remembered for words typed again (never in a private session).
+ * @property refineEnglishRows in mixed-language typing the typed word stays first whenever the rule
+ *   engine reads it as English. With this on (the default) the model is still asked, so that the
+ *   Devanagari places behind the typed word hold its best candidates; the first place does not change.
+ *   With it off such a row is left as the rule engine made it and the model is not asked, which saves
+ *   one inference for every English word.
  */
 data class NeuralRankingConfig(
     val beamWidth: Int = 5,
@@ -96,6 +101,7 @@ data class NeuralRankingConfig(
     val softProperNouns: Boolean = false,
     val softProperNounLogProbability: Double = -1.0,
     val maxCacheEntries: Int = 512,
+    val refineEnglishRows: Boolean = true,
 ) {
     companion object {
         val DEFAULT: NeuralRankingConfig = NeuralRankingConfig()

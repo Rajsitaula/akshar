@@ -241,8 +241,10 @@ class NeuralPrimaryCoordinator(
         if (overlay?.expansionFor(token) != null) return GateSkipReason.USER_SHORTCUT_OR_PERSONAL
         val first = row.firstOrNull() ?: return null
         if (first.isVerbatim && enhancementConfig.mode == TransliterationMode.BILINGUAL_MIXED) {
-            // Intended English keeps its row as it is. The one exception is the experimental handling
-            // of a lower-case input that is English only as a proper noun.
+            // Intended English keeps the typed word first. The model is asked all the same, for the
+            // Devanagari places behind it, unless that is switched off; then only the experimental
+            // handling of a lower-case input that is English only as a proper noun asks it.
+            if (config.refineEnglishRows) return null
             val soft = config.softProperNouns && onlyProperNounEvidence(token, lower, overlay)
             if (!soft) return GateSkipReason.INTENTIONAL_ENGLISH
         }

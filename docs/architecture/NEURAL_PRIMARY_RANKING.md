@@ -70,6 +70,7 @@ Defaults (`NeuralRankingConfig.DEFAULT`):
 | `modelDeficitCap` | 8.0 | chosen on development words |
 | `gateSlope` | 0.0 (off) | the gate of the model's authors lowered the result on development words |
 | `softProperNouns` | false | owner decision: off until comparative results exist |
+| `refineEnglishRows` | true | measured on development words (see "The row"); first place unaffected |
 
 The development words are Akshar's two development sets (`benchmarks/datasets/romanized_words.jsonl`,
 120 words, and `v2_realworld`, 270 words) and the development split of the independent evaluation
@@ -83,9 +84,15 @@ mode pairs in the second pass), so the exact values matter little.
 At most `maxCandidates` candidates. The typed Latin word always has a place:
 
 - **last** in Nepali-only mode and whenever the rule engine did not read the input as English;
-- **first** when the rule engine reads the input as intended English (mixed-language typing). In that
-  case stage 1 already reports `INTENTIONAL_ENGLISH`, the model is not asked and the row is the rule
-  engine's, exactly as today.
+- **first** when the rule engine reads the input as intended English (mixed-language typing). The first
+  place is the rule engine's decision and this code does not change it. With `refineEnglishRows = true`
+  (the default) the model is still asked and the Devanagari places behind the typed word are ranked as
+  for any other word, so that a Nepali word wrongly read as English is one tap away. With
+  `refineEnglishRows = false` stage 1 reports `INTENTIONAL_ENGLISH`, the model is not asked and the row
+  is the rule engine's, exactly as in the older coordinator; that saves one inference for every English
+  word. Measured on the development split of the independent evaluation set, mixed mode, 1,506 words
+  with a Devanagari target: right within three 87.78 % with the model asked against 82.74 % without,
+  within five 90.37 % against 85.59 %, first place 70.85 % in both.
 
 A candidate of the rule engine's row that is not a word (a number in Devanagari digits, `sat` and
 `७`) keeps one place just before the typed word.
