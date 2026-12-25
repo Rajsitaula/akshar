@@ -3,6 +3,12 @@
 Status: implemented on `feat/shrota-nepali-voice-typing` (experimental, Full Edition only).
 Date: 2026-12-23.
 
+> **Update 2026-12-25.** This document describes the licence as it stood at the commit audited. On
+> 2026-12-23 upstream relicensed the model files to CC BY 4.0 for all copies, and Akshar's notices
+> follow that since 2026-12-25. Section 3 and the "Model license" row below are kept as the record
+> of the decisions taken then; the present state is in
+> `docs/architecture/VOICE_MODEL_DISTRIBUTION.md` and `docs/ASSET_PROVENANCE.json`.
+
 This document records what was found in the upstream Shrota ASR project, what was measured, and
 why each technical decision was taken. Every number names the machine it was measured on. Nothing
 here is an Android measurement; those are tracked in
@@ -15,7 +21,7 @@ here is an Android measurement; those are tracked in
 | Repository | <https://github.com/NikitHamal/asr> (Nikit Hamal) |
 | Commit audited | `53151b0284a223083e7c70c63807cb37c5250645` |
 | Code license | MIT |
-| Model license | Shrota Model License 1.0 (`LICENSE-MODELS.md`), not an open-source license |
+| Model license | At this commit: Shrota Model License 1.0 (`LICENSE-MODELS.md`), not an open-source license. Since 2026-12-23: CC BY 4.0 |
 | Authorization | The project owner reports having Nikit Hamal's permission to use and optimize Shrota ASR for Project Akshar. Akshar still stays inside the written model license (see section 3). |
 | Architecture | 14-layer Conformer-CTC, d_model 288, 4 heads, 27.65M parameters, 512-piece tokenizer |
 | Format | INT8 ONNX, opset 17 |
@@ -55,6 +61,8 @@ difference over 1,026 frames of a 10 s clip). Steps 5 and 6 reproduce upstream's
 transcripts on its sample clips.
 
 ## 3. Licensing consequences
+
+(As decided on 2026-12-23 under the Shrota Model License 1.0; see the update note at the top.)
 
 The model license allows shipping the unmodified model files and commercial use, requires a
 "Powered by Shrota" credit with a link and the license file when redistributing, and forbids

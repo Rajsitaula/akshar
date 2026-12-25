@@ -48,7 +48,7 @@ replaced by spaces. Hypothesis files are written without any normalization.
 
 You need JDK 17 or newer, `kotlinc` 2.x and `curl` (the script downloads the ONNX Runtime and
 kotlinx.serialization jars from Maven Central on first use). The model files are bundled in this
-repository under `app/src/shrota/assets/voice/shrota/` (Shrota Model License 1.0). Speech data is
+repository under `app/src/shrota/assets/voice/shrota/` (CC BY 4.0, credit: Shrota ASR by Nikit Hamal). Speech data is
 not in the repository: see `DATASETS.md`.
 
 ```bash

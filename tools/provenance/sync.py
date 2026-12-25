@@ -52,6 +52,10 @@ if str(PIPELINE_DIR) not in sys.path:
 
 import lexicon_manifest  # noqa: E402
 
+if str(TOOL_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOL_DIR))
+import voice_model  # noqa: E402
+
 DICT_DIR = "app/src/main/assets/ime/dict"
 PROVENANCE = DICT_DIR + "/ne_NP/PROVENANCE.json"
 EN_PROVENANCE = DICT_DIR + "/en_US/PROVENANCE.json"
@@ -506,7 +510,11 @@ def render_notice(r: Record) -> str:
     template = (r.repo_root / NOTICE_TEMPLATE).read_text(encoding="utf-8")
     if template.count(NOTICE_PLACEHOLDER) != 1:
         raise SystemExit(f"{NOTICE_TEMPLATE} must hold {NOTICE_PLACEHOLDER} exactly once")
-    return template.replace(NOTICE_PLACEHOLDER, notice_text(r))
+    text = template.replace(NOTICE_PLACEHOLDER, notice_text(r))
+    # The voice section comes from the record of the bundled voice model (tools/provenance/voice_model.py).
+    if text.count(voice_model.NOTICE_PLACEHOLDER) != 1:
+        raise SystemExit(f"{NOTICE_TEMPLATE} must hold {voice_model.NOTICE_PLACEHOLDER} exactly once")
+    return text.replace(voice_model.NOTICE_PLACEHOLDER, voice_model.notice_text(voice_model.VoiceRecord(r.repo_root)))
 
 
 def render_page(r: Record) -> str:
