@@ -90,7 +90,7 @@ export const COPY: Record<Locale, CopySet> = {
 			ctaLab: 'Contribute in Akshar Lab',
 			alphaNoticeTitle: 'Transparent Alpha Status',
 			alphaNoticeBody:
-				`${CURRENT_RELEASE_TAG} ships permanently signed Android APKs (Strict Offline and Full Editions under org.projectakshar.keyboard) with verified SHA-256 checksums, compact AKD1 binary lexicon, and 5 Nepali layouts including Unicode Phonetic. Android daily-driver polish and corpus expansion are our active focus; native iOS and public SDK stability are deferred until Android v1.0 maturity.`,
+				`${CURRENT_RELEASE_TAG} ships permanently signed Android APKs (Strict Offline, Offline Complete and Full Editions under org.projectakshar.keyboard, none with the INTERNET permission) with verified SHA-256 checksums, compact AKD1 binary lexicon, and 5 Nepali layouts including Unicode Phonetic. Android daily-driver polish and corpus expansion are our active focus; native iOS and public SDK stability are deferred until Android v1.0 maturity.`,
 			previewTitle: 'Live Romanized Nepali Preview',
 			previewSubtitle:
 				'Try everyday chat spellings (chha / cha / xa, hunchha / hunxa) or mixed Nepali-English sentences directly in your browser.',
@@ -148,7 +148,7 @@ export const COPY: Record<Locale, CopySet> = {
 			ctaLab: 'अक्षर ल्याबमा योगदान गर्नुहोस्',
 			alphaNoticeTitle: 'पारदर्शी अल्फा अवस्था',
 			alphaNoticeBody:
-				`${CURRENT_RELEASE_TAG} मा प्रमाणित SHA-256 चेकसमसहित स्थायी हस्ताक्षरित एन्ड्रोइड APK (org.projectakshar.keyboard अन्तर्गत पूर्ण अफलाइन र पूर्ण संस्करण), कम्प्याक्ट AKD1 बाइनरी शब्दकोश र युनिकोड ध्वन्यात्मकसहित ५ नेपाली लेआउट उपलब्ध छन्। हाल एन्ड्रोइड दैनिक प्रयोग सुधार र भाषा कोष विस्तार मुख्य प्राथमिकता हुन्; नेटिभ iOS र सार्वजनिक SDK एन्ड्रोइड परिपक्व भएपछि अघि बढाइनेछ।`,
+				`${CURRENT_RELEASE_TAG} मा प्रमाणित SHA-256 चेकसमसहित स्थायी हस्ताक्षरित एन्ड्रोइड APK (org.projectakshar.keyboard अन्तर्गत पूर्ण अफलाइन, Offline Complete र पूर्ण संस्करण; कुनैमा पनि INTERNET अनुमति छैन), कम्प्याक्ट AKD1 बाइनरी शब्दकोश र युनिकोड ध्वन्यात्मकसहित ५ नेपाली लेआउट उपलब्ध छन्। हाल एन्ड्रोइड दैनिक प्रयोग सुधार र भाषा कोष विस्तार मुख्य प्राथमिकता हुन्; नेटिभ iOS र सार्वजनिक SDK एन्ड्रोइड परिपक्व भएपछि अघि बढाइनेछ।`,
 			previewTitle: 'प्रत्यक्ष रोमनाइज्ड नेपाली परीक्षण',
 			previewSubtitle:
 				'दैनिक च्याट हिज्जे (chha / cha / xa, hunchha / hunxa) वा मिश्रित नेपाली-अङ्ग्रेजी वाक्य ब्राउजरमै टाइप गरेर हेर्नुहोस्।',

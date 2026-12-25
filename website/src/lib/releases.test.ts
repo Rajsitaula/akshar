@@ -67,9 +67,17 @@ describe('Release Metadata, Copy Sync & Screenshot Assets', () => {
 
 		expect(snippet).not.toContain('v0.1.0-alpha.1');
 		const offline = getReleaseArtifact('offline');
+		const complete = getReleaseArtifact('voice');
 		const full = getReleaseArtifact('full');
+		expect(DOWNLOAD_EDITIONS.map((artifact) => artifact.id)).toEqual(['offline', 'voice', 'full']);
+		expect(offline.filename).toBe(`akshar-${CURRENT_RELEASE_TAG}-offline.apk`);
+		expect(complete.filename).toBe(`akshar-${CURRENT_RELEASE_TAG}-offline-complete.apk`);
+		expect(full.filename).toBe(`akshar-${CURRENT_RELEASE_TAG}-full.apk`);
 		expect(offline.internetPermission).toBe(false);
 		expect(offline.recordAudioPermission).toBe(false);
+		expect(complete.internetPermission).toBe(false);
+		expect(complete.recordAudioPermission).toBe(true);
+		expect(complete.nameEn).toContain('Offline Complete');
 		expect(full.internetPermission).toBe(false);
 		expect(full.recordAudioPermission).toBe(true);
 		expect(releaseDownloadUrl('https://github.com/Rajsitaula/akshar', offline.filename)).toBe(
@@ -77,10 +85,10 @@ describe('Release Metadata, Copy Sync & Screenshot Assets', () => {
 		);
 	});
 
-	it('publishes verified Google Play Closed Testing links for the Strict Offline package ID', () => {
+	it('publishes verified Google Play Closed Testing links for the Offline Complete Edition', () => {
 		expect(PLAY_CLOSED_TESTING.active).toBe(true);
 		expect(PLAY_CLOSED_TESTING.packageId).toBe('org.projectakshar.keyboard');
-		expect(PLAY_CLOSED_TESTING.edition).toBe('offline');
+		expect(PLAY_CLOSED_TESTING.edition).toBe('voice');
 		expect(PLAY_CLOSED_TESTING.formUrl).toBe('https://forms.gle/YvtEwjhJ9dVjb53t5');
 		expect(PLAY_CLOSED_TESTING.optInUrl).toBe(
 			'https://play.google.com/apps/testing/org.projectakshar.keyboard'

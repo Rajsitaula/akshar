@@ -2,7 +2,7 @@
 
 # Installing Akshar (अक्षर)
 
-Akshar Keyboard is distributed through **Google Play Closed Testing** (Strict Offline Edition) and as **permanently signed Android Alpha APKs** directly through GitHub Releases (no Google account or login required).
+Akshar Keyboard is distributed through **Google Play Closed Testing** (Offline Complete Edition from `v0.9.0-alpha.1` on; Strict Offline Edition before that) and as **permanently signed Android Alpha APKs** of all three editions directly through GitHub Releases (no Google account or login required).
 
 > [!NOTE]
 > **Alpha Software Notice:** Akshar is in active early development and is **not yet production-ready**. Starting with `v0.7.0-alpha.1`, release builds use the official package ID `org.projectakshar.keyboard` (installing cleanly side-by-side with Gboard, Hamro Keyboard, and FlorisBoard). Local developer debug builds use `org.projectakshar.keyboard.debug`.
@@ -16,15 +16,15 @@ Akshar Keyboard is distributed through **Google Play Closed Testing** (Strict Of
 | **Android** | Android 8.0 Oreo or newer (`minSdk = 26`, `targetSdk = 36`) |
 | **Package ID (Signed Release & Google Play)** | `org.projectakshar.keyboard` *(coexists cleanly with Gboard and FlorisBoard)* |
 | **Package ID (Local Dev Debug)** | `org.projectakshar.keyboard.debug` |
-| **Google Play** | **Active Closed Testing** (Strict Offline Edition, `org.projectakshar.keyboard`) - see steps below |
+| **Google Play** | **Active Closed Testing** (`org.projectakshar.keyboard`; Offline Complete Edition from `v0.9.0-alpha.1` on, Strict Offline Edition up to `v0.8.0-alpha.1`) - see steps below |
 | **F-Droid (Self-Hosted &amp; Official)** | **Self-Hosted Akshar F-Droid Repo** automated on GitHub Pages (`https://rajsitaula.github.io/akshar/fdroid/repo`, QR &amp; setup at `projectakshar.org/download#fdroid`); **Official F-Droid.org** pure-FOSS recipe prepared (pending compliance check &amp; owner approval) - see [`docs/FDROID.md`](https://github.com/Rajsitaula/akshar/blob/main/docs/FDROID.md) |
 | **iOS** | **Early prototype** - not on the App Store or TestFlight yet; developers can build the app and keyboard from source in Xcode ([iOS Development](iOS-Development)) |
 
 ---
 
-## Option 1: Install via Google Play Closed Testing (Strict Offline Edition)
+## Option 1: Install via Google Play Closed Testing (Offline Complete Edition)
 
-Google Play strictly distributes Akshar's **Strict Offline Edition** (`org.projectakshar.keyboard`, zero `INTERNET` and zero `RECORD_AUDIO` permissions):
+From `v0.9.0-alpha.1` on, Google Play distributes Akshar's **Offline Complete Edition** (`org.projectakshar.keyboard`, zero `INTERNET` permission; `RECORD_AUDIO` only for on-device Nepali voice typing after you tap the microphone key). Play builds up to `v0.8.0-alpha.1` were the Strict Offline Edition. The Play update is uploaded by the maintainer after the GitHub release, so it can reach testers later than the direct APKs. If you want no microphone permission at all, install the Strict Offline APK from GitHub Releases or from the Akshar F-Droid repository instead.
 
 1. **Fill out the tester signup form first:** https://forms.gle/YvtEwjhJ9dVjb53t5
 2. **Wait briefly** while the maintainer adds your email address to the Google Play tester allowlist.
@@ -36,34 +36,42 @@ Google Play strictly distributes Akshar's **Strict Offline Edition** (`org.proje
 
 ---
 
-## Choosing Your Edition: Strict Offline vs. Full
+## Choosing Your Edition: Strict Offline, Offline Complete or Full
 
-Akshar builds two Android flavors from the same open-source codebase ([ADR-0004](https://github.com/Rajsitaula/akshar/blob/main/docs/adr/0004-distribution-variants-offline-vs-full.md)):
+Akshar builds three Android flavors from the same open-source codebase ([ADR-0004](https://github.com/Rajsitaula/akshar/blob/main/docs/adr/0004-distribution-variants-offline-vs-full.md) describes the first two; Offline Complete was added in `v0.9.0-alpha.1` and was called Offline Voice while it was being developed, and its build name is still `voice`). All three share one app ID and one signing key.
 
-| Comparison | Strict Offline Edition (`offline`) *(Recommended)* | Full Edition (`full`) |
-| :--- | :--- | :--- |
-| **`INTERNET` permission** | **ABSENT** *(CI-verified on merged manifest)* | **ABSENT today** *(reserved strictly for future opt-in connected features)* |
-| **`RECORD_AUDIO` permission** | **ABSENT** *(CI-verified on merged manifest)* | **Declared** *(opt-in runtime prompt for Voice Typing only)* |
-| **Core Nepali & English Typing** | 100% Offline | 100% Offline |
-| **Bakaman, Romanized, Alphabet, QWERTY** | Included | Included |
-| **Dictionaries, Predictions, Personal Dictionary** | Included (100% Offline) | Included (100% Offline) |
-| **Handwriting, Text Editing, BS Date, Preeti Tools** | Included (100% Offline) | Included (100% Offline) |
-| **In-IME Voice Typing (`ne-NP` / `en-US`)** | Not included *(shows strict-offline privacy notice + system voice IME handoff)* | Included *(explicit tap-to-speak; blocked in password fields)* |
-| **Ads, Telemetry, Accounts** | **Zero** | **Zero** |
+| Comparison | Strict Offline Edition (`offline`) | Offline Complete Edition (`voice`) | Full Edition (`full`) |
+| :--- | :--- | :--- | :--- |
+| **`INTERNET` permission** | **ABSENT** *(CI-verified on merged manifest)* | **ABSENT** *(CI-verified on merged manifest)* | **ABSENT today** *(reserved strictly for future opt-in connected features)* |
+| **`RECORD_AUDIO` permission** | **ABSENT** *(CI-verified on merged manifest)* | **Declared** *(runtime prompt; used for voice typing only)* | **Declared** *(runtime prompt; used for voice typing only)* |
+| **Core Nepali & English Typing** | 100% Offline | 100% Offline | 100% Offline |
+| **Bakaman, Romanized, Alphabet, QWERTY** | Included | Included | Included |
+| **Dictionaries, Predictions, Personal Dictionary** | Included (100% Offline) | Included (100% Offline) | Included (100% Offline) |
+| **Handwriting, Text Editing, BS Date, Preeti Tools** | Included (100% Offline) | Included (100% Offline) | Included (100% Offline) |
+| **Neural Romanized Nepali Transliteration** *(experimental, on by default)* | Included: ONNX Runtime and a transliteration model run on the device | Included | Included |
+| **Emoji Studio** *(experimental)* | Included | Included | Included |
+| **On-Device Nepali Voice Typing** *(experimental, bundled Shrota model)* | Not included *(no speech model; the app cannot open the microphone)* | Included *(explicit tap-to-speak; blocked in password fields)* | Included *(explicit tap-to-speak; blocked in password fields)* |
+| **Voice Typing Through the Android Speech Service** *(English, and Nepali by choice)* | Not included | Not included | Included *(the speech service is a separate app with its own privacy terms)* |
+| **Ads, Telemetry, Accounts** | **Zero** | **Zero** | **Zero** |
+| **Where to Get It** | GitHub Releases, Akshar F-Droid repository | GitHub Releases, Google Play Closed Testing | GitHub Releases |
 
 > [!TIP]
-> **Which should I pick?** Choose the **Strict Offline Edition** if you want cryptographic/manifest proof that the keyboard can never access the internet or microphone. Choose the **Full Edition** if you want built-in Voice Typing (`ne-NP` / `en-US`) - core typing remains 100% offline in both editions.
+> **Which should I pick?** Choose the **Strict Offline Edition** if you want manifest proof that the keyboard can never access the internet or the microphone. Choose the **Offline Complete Edition** if you want to dictate Nepali with recognition on the phone itself. Choose the **Full Edition** if you also want voice typing through your Android system's speech service. Core typing is 100% offline in all three editions.
+
+> [!NOTE]
+> Nothing in `v0.9.0-alpha.1` has been tested on a physical device by the project yet. Voice typing, neural transliteration and Emoji Studio are experimental.
 
 ---
 
 ## Verified Releases & Direct Downloads
 
 <!-- AKSHAR:GENERATED:START id="installation-releases" -->
-- **Minimum Android Version:** Android 8.0+ (`minSdk` `26`) · Current repository version: `0.8.0-alpha.1` *(Early Alpha - not yet production-ready)*.
+- **Minimum Android Version:** Android 8.0+ (`minSdk` `26`) · Current repository version: `0.9.0-alpha.1` *(Early Alpha - not yet production-ready)*.
 - **Official Releases Page:** [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) · Release workflow: [`.github/workflows/release.yml`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/release.yml).
 
 | Tag | Channel | Release Notes (Repository) | Releases Index |
 | :--- | :--- | :--- | :--- |
+| `v0.9.0-alpha.1` | Pre-Release | [`v0.9.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.1.md) | [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) |
 | `v0.8.0-alpha.1` | Pre-Release | [`v0.8.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.8.0-alpha.1.md) | [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) |
 | `v0.7.1-alpha.1` | Pre-Release | [`v0.7.1-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.7.1-alpha.1.md) | [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) |
 | `v0.7.0-alpha.1` | Pre-Release | [`v0.7.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.7.0-alpha.1.md) | [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) |
@@ -82,7 +90,7 @@ Akshar builds two Android flavors from the same open-source codebase ([ADR-0004]
 ## How to Install the APK on Android
 
 ### Option A: Direct Install on Your Phone
-1. Download either the **Strict Offline** or **Full** `.apk` file from the table above on your Android phone.
+1. Download the **Strict Offline**, **Offline Complete** or **Full** `.apk` file from the release page linked above on your Android phone.
 2. Open the downloaded `.apk` from your browser downloads or file manager.
 3. If Android asks for permission to install apps from your browser/file manager, allow **Install unknown apps** for that browser/file manager (you can turn it back off after installing).
 4. Tap **Install**.
@@ -92,7 +100,7 @@ Akshar builds two Android flavors from the same open-source codebase ([ADR-0004]
 If you use Android Developer Tools:
 
 ```bash
-adb install -r akshar-v0.8.0-alpha.1-offline-release.apk
+adb install -r akshar-v0.9.0-alpha.1-offline.apk
 ```
 
 ---
@@ -111,7 +119,7 @@ shasum -a 256 -c --ignore-missing SHA256SUMS.txt
 
 ### On Windows (PowerShell)
 ```powershell
-Get-FileHash .\akshar-v0.8.0-alpha.1-offline-release.apk -Algorithm SHA256
+Get-FileHash .\akshar-v0.9.0-alpha.1-offline.apk -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 Confirm that the SHA-256 hex digest matches byte-for-byte.
@@ -122,7 +130,8 @@ Confirm that the SHA-256 hex digest matches byte-for-byte.
 
 - **Upgrading within the `org.projectakshar.keyboard` series (`v0.7.0-alpha.1`+):** GitHub Release APKs, Obtainium, and Akshar's self-hosted F-Droid repository share the exact same Akshar release signing key (`SIGNING_CERT_SHA256.txt`) for seamless in-place upgrades. Google Play Closed Testing uses Google Play App Signing, and official F-Droid.org source builds use F-Droid's signing key unless Reproducible Builds matches - back up (**Settings -> Other -> Back up & Restore**), uninstall, and reinstall when switching between different signers. See the full Signing Compatibility Matrix in [`docs/FDROID.md`](https://github.com/Rajsitaula/akshar/blob/main/docs/FDROID.md).
 - **Upgrading from older `v0.1`-`v0.6` builds (`org.akshar.keyboard.debug`):** This is a clean one-time install under the official `org.projectakshar.keyboard` package ID.
-- **Switching between Strict Offline and Full:** Uninstall `org.projectakshar.keyboard` first if you want a clean permission reset (especially when moving from `full` down to `offline`), then install the desired edition.
+- **Switching between Strict Offline, Offline Complete and Full:** the three editions share one app ID and one signing key, so one installs over another. Uninstall `org.projectakshar.keyboard` first if you want a clean permission reset (especially when moving from `full` or `voice` down to `offline`), then install the desired edition.
+- **File names:** from `v0.9.0-alpha.1` the APKs are named `akshar-<tag>-offline.apk`, `akshar-<tag>-offline-complete.apk` and `akshar-<tag>-full.apk`. Releases up to `v0.8.0-alpha.1` used `akshar-<tag>-offline-release.apk` and `akshar-<tag>-full-release.apk`.
 - **Want the latest `main` features before a tagged release?** Developers can compile directly from source - see **[Build From Source](Build-From-Source)** or inspect CI build artifacts on [Akshar CI](https://github.com/Rajsitaula/akshar/actions/workflows/android.yml) (GitHub login required for CI workflow artifacts).
 
 ---

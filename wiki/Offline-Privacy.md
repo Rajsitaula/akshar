@@ -28,14 +28,14 @@ Akshar requires **no mandatory accounts**, displays **zero advertisements**, sen
 ## Android Permissions Matrix (Verified From Manifests)
 
 <!-- AKSHAR:GENERATED:START id="permissions-matrix" -->
-| Android Permission | Strict Offline Edition (`offline`) | Full Edition (`full`) | Purpose |
-| :--- | :--- | :--- | :--- |
-| `android.permission.INTERNET` | **Not declared (CI-verified)** | **Not declared** | Network / internet access |
-| `android.permission.POST_NOTIFICATIONS` | Declared | Declared | Android 13+ system notifications (e.g., crash diagnostics dialog) |
-| `android.permission.RECORD_AUDIO` | **Not declared (CI-verified)** | Declared | Opt-in in-IME voice typing microphone input (blocked in password fields) |
-| `android.permission.VIBRATE` | Declared | Declared | Optional haptic feedback on keypress |
+| Android Permission | Strict Offline Edition (`offline`) | Offline Complete Edition (`voice`) | Full Edition (`full`) | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| `android.permission.INTERNET` | **Not declared (CI-verified)** | **Not declared** | **Not declared** | Network / internet access |
+| `android.permission.POST_NOTIFICATIONS` | Declared | Declared | Declared | Android 13+ system notifications (e.g., crash diagnostics dialog) |
+| `android.permission.RECORD_AUDIO` | **Not declared (CI-verified)** | Declared | Declared | In-IME voice typing microphone input, only after a tap on the microphone key (blocked in password fields) |
+| `android.permission.VIBRATE` | Declared | Declared | Declared | Optional haptic feedback on keypress |
 
-*Sources: [`app/src/main/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/AndroidManifest.xml) (base/offline) and [`app/src/full/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/full/AndroidManifest.xml) (full edition overlay); enforced in [`Akshar CI`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/android.yml).*
+*Sources: [`app/src/main/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/AndroidManifest.xml) (base/offline), [`app/src/voice/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/voice/AndroidManifest.xml) (Offline Complete edition overlay; `voice` is its build name) and [`app/src/full/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/full/AndroidManifest.xml) (full edition overlay); enforced in [`Akshar CI`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/android.yml).*
 <!-- AKSHAR:GENERATED:END id="permissions-matrix" -->
 
 ---

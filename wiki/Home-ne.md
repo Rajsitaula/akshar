@@ -24,22 +24,24 @@
 <!-- AKSHAR:GENERATED:START id="home-status-ne" -->
 | विवरण | प्रमाणित वर्तमान अवस्था | स्रोत |
 | :--- | :--- | :--- |
-| **हालको संस्करण** | `0.8.0-alpha.1` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
+| **हालको संस्करण** | `0.9.0-alpha.1` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **एप्लिकेसन आईडी** | `org.projectakshar.keyboard` (डिबग बिल्डमा `.debug`) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **एन्ड्रोइड समर्थन** | Android 8.0+ (`minSdk` `26`, `targetSdk` `36`) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **कठोर अफलाइन अनुमति** | `INTERNET` र `RECORD_AUDIO` शून्य (2 अनुमति मात्र) | [`app/src/main/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/AndroidManifest.xml) |
 | **अफलाइन शब्दकोश** | <!--lex:entries-->165,474<!--/lex--> नेपाली (<!--lex:from-hunspell-->49,931<!--/lex--> MPP Hunspell शब्दकोशबाट, LGPL-2.1-only; <!--lex:from-own-lists-->303<!--/lex--> परियोजनाका आफ्नै सूचीबाट; <!--lex:from-admitted-->115,240<!--/lex--> खुला स्रोतको प्रमाणका आधारमा थपिएका; स्रोत र लाइसेन्स: [नेपाली शब्दभण्डारको स्रोत](https://github.com/Rajsitaula/akshar/blob/main/docs/LEXICON_PROVENANCE.md)) + 58,000 अंग्रेजी (SCOWL) | [`PROVENANCE.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json) |
-| **साझा KMP इन्जिन** | 50 सार्वजनिक API (`JVM` + `NepaliLinguisticsKit`) | [`core/nepali-linguistics/build.gradle.kts`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/build.gradle.kts) |
+| **साझा KMP इन्जिन** | 51 सार्वजनिक API (`JVM` + `NepaliLinguisticsKit`) | [`core/nepali-linguistics/build.gradle.kts`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/build.gradle.kts) |
 | **बेन्चमार्क बीज सेट** | 215 बीज परीक्षण उदाहरण (लक्ष्य: 5,000) | [`benchmarks/datasets/MANIFEST.json`](https://github.com/Rajsitaula/akshar/blob/main/benchmarks/datasets/MANIFEST.json) |
-| **स्वचालित परीक्षणहरू** | 131 परीक्षण फाइलहरू (1,358 परीक्षण केसहरू) | [`Akshar CI`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/android.yml) |
+| **स्वचालित परीक्षणहरू** | 153 परीक्षण फाइलहरू (1,653 परीक्षण केसहरू) | [`Akshar CI`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/android.yml) |
 <!-- AKSHAR:GENERATED:END id="home-status-ne" -->
 
 ---
 
-## Android Alpha डाउनलोड गर्नुहोस् (`v0.8.0-alpha.1`)
+## Android Alpha डाउनलोड गर्नुहोस् (`v0.9.0-alpha.1`)
 
-### विकल्प १: गुगल प्ले क्लोज्ड टेस्टिङ (Strict Offline संस्करण)
-अक्षरको बेटा परीक्षणमा सहभागी हुने तरिका (`org.projectakshar.keyboard`, शून्य `INTERNET` र शून्य `RECORD_AUDIO`):
+यस रिलिजदेखि अक्षर तीन Android संस्करणमा आउँछ। कुनै पनि संस्करणमा `INTERNET` अनुमति छैन, र तीनै संस्करणको एप आईडी र हस्ताक्षर एउटै भएकाले एउटामाथि अर्को इन्स्टल गर्न सकिन्छ। यस रिलिजको कुनै पनि कुरा परियोजनाले अहिलेसम्म फोनमा परीक्षण गरेको छैन; भ्वाइस टाइपिङ, न्युरल रूपान्तरण र इमोजी स्टुडियो प्रयोगात्मक हुन्।
+
+### विकल्प १: गुगल प्ले क्लोज्ड टेस्टिङ (Offline Complete संस्करण)
+अक्षर (`org.projectakshar.keyboard`) गुगल प्लेको बन्द परीक्षणमा छ। `v0.9.0-alpha.1` देखि Play मा **Offline Complete संस्करण** जान्छ (`INTERNET` छैन; `RECORD_AUDIO` चाहिँ माइक्रोफोन कुञ्जी थिचेपछि फोनमै हुने नेपाली भ्वाइस टाइपिङका लागि मात्र)। `v0.8.0-alpha.1` सम्म Play मा Strict Offline संस्करण थियो, र Play को अपडेट GitHub रिलिजपछि अपलोड हुने भएकाले परीक्षकहरूकहाँ केही ढिलो पुग्न सक्छ।
 
 १. सबैभन्दा पहिले तलको फाराम भर्नुहोस्: https://forms.gle/YvtEwjhJ9dVjb53t5  
 २. फाराम भरिसकेपछि केही समय पर्खनुहोस्। तपाईंको इमेल ठेगाना परीक्षकहरूको सूचीमा थपिनेछ।  
@@ -49,11 +51,14 @@
 **नोट:** फाराम भर्दा र गुगल प्ले स्टोरमा एउटै गुगल खाता प्रयोग गर्नुहोला। हाम्रो भाषा, हाम्रो अक्षर। 🇳🇵
 
 ### विकल्प २: प्रत्यक्ष हस्ताक्षरित APK डाउनलोड (कुनै खाता आवश्यक पर्दैन)
-स्थायी रूपमा हस्ताक्षरित `v0.8.0-alpha.1` pre-release सिधै GitHub Releases बाट डाउनलोड गर्नुहोस्:
+स्थायी रूपमा हस्ताक्षरित `v0.9.0-alpha.1` pre-release सिधै GitHub Releases बाट डाउनलोड गर्नुहोस्:
 
-- **[Strict Offline संस्करण (`akshar-v0.8.0-alpha.1-offline-release.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.8.0-alpha.1/akshar-v0.8.0-alpha.1-offline-release.apk)** - *सिफारिस गरिएको:* `INTERNET` र `RECORD_AUDIO` अनुमति पूर्णतः नभएको संस्करण।
-- **[Full संस्करण (`akshar-v0.8.0-alpha.1-full-release.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.8.0-alpha.1/akshar-v0.8.0-alpha.1-full-release.apk)** - ऐच्छिक Voice Typing सुविधासहित (`RECORD_AUDIO` केवल `full` मा सीमित; `INTERNET` शून्य)।
-- **[रिलिज नोट, SBOM र `SHA256SUMS.txt`](https://github.com/Rajsitaula/akshar/releases/tag/v0.8.0-alpha.1)** | **[सबै GitHub Releases](https://github.com/Rajsitaula/akshar/releases)**
+- **[Strict Offline संस्करण (`akshar-v0.9.0-alpha.1-offline.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.1/akshar-v0.9.0-alpha.1-offline.apk)** - `INTERNET` र `RECORD_AUDIO` दुवै अनुमति नभएको संस्करण। यसमा न्युरल रोमनाइज्ड रूपान्तरणका लागि ONNX Runtime र रूपान्तरण मोडेल छन्; बोली चिन्ने मोडेल छैन र यसले माइक्रोफोन खोल्न सक्दैन।
+- **[Offline Complete संस्करण (`akshar-v0.9.0-alpha.1-offline-complete.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.1/akshar-v0.9.0-alpha.1-offline-complete.apk)** - Strict Offline का सबै सुविधा र सँगै आउने Shrota मोडेलबाट फोनमै हुने नेपाली भ्वाइस टाइपिङ (`RECORD_AUDIO` भ्वाइस टाइपिङका लागि मात्र; `INTERNET` छैन)। विकासका बेला यसलाई Offline Voice भनिन्थ्यो।
+- **[Full संस्करण (`akshar-v0.9.0-alpha.1-full.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.1/akshar-v0.9.0-alpha.1-full.apk)** - Offline Complete का सबै सुविधा र Android को आफ्नै स्पिच सेवाबाट हुने भ्वाइस टाइपिङ (`RECORD_AUDIO`; एपमा `INTERNET` छैन)।
+- **[रिलिज नोट, SBOM, लाइसेन्स सूचना र `SHA256SUMS.txt`](https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.1)** | **[सबै GitHub Releases](https://github.com/Rajsitaula/akshar/releases)**
+
+`v0.8.0-alpha.1` सम्मका रिलिजमा फाइलको नाम `akshar-<tag>-offline-release.apk` र `akshar-<tag>-full-release.apk` थियो।
 
 चरणबद्ध मद्दतका लागि **[इन्स्टलेसन गाइड](Installation-ne)** र **[सुरुवात गाइड](Getting-Started-ne)** पढ्नुहोस्।
 
@@ -88,7 +93,7 @@
 | पृष्ठ | विवरण |
 | :--- | :--- |
 | **[सुरुवात गाइड](Getting-Started-ne)** | पहिलो पटक किबोर्ड सेटअप गर्ने र भाषा बदल्ने तरिका |
-| **[इन्स्टलेसन](Installation-ne)** | Strict Offline र Full संस्करण छान्ने र SHA-256 जाँच्ने विधि |
+| **[इन्स्टलेसन](Installation-ne)** | Strict Offline, Offline Complete र Full संस्करण छान्ने र SHA-256 जाँच्ने विधि |
 | **[किबोर्ड लेआउटहरू](Keyboard-Layouts-ne)** | बकमान, रोमनाइज्ड, सरल वर्णमाला, English QWERTY र नेपाली अङ्क/चिह्न |
 | **[रोमनाइज्ड नेपाली](Romanized-Nepali-ne)** | `chha`/`cha`/`xa` → `छ`, नेपाली-अङ्ग्रेजी मिश्रित टाइपिङ र सर्टकटहरू |
 | **[बकमान किबोर्ड](Bakaman-Keyboard-ne)** | परम्परागत MPP/LTK बकमान, प्रीति Half-Shift र देवनागरी युनिकोड नियम |
@@ -102,7 +107,7 @@
 
 ## अक्षर इकोसिस्टमका ६ स्तम्भहरू
 
-1. **[Akshar Keyboard](Akshar-Keyboard)** - Android 8.0+ किबोर्ड (Strict Offline र Full) तथा प्रारम्भिक iOS प्रोटोटाइप
+1. **[Akshar Keyboard](Akshar-Keyboard)** - Android 8.0+ किबोर्ड (Strict Offline, Offline Complete र Full) तथा प्रारम्भिक iOS प्रोटोटाइप
 2. **[Akshar Engine](Akshar-Engine)** - साझा अफलाइन Kotlin Multiplatform नेपाली भाषा इन्जिन (`:core:nepali-linguistics`)
 3. **[Akshar Corpus](Akshar-Corpus)** - खुला, संस्करणबद्ध र स्रोत-प्रमाणित नेपाली भाषिक डेटासेटहरू
 4. **[Akshar Lab](Akshar-Lab)** - नेपाली/अङ्ग्रेजी द्विभाषी सामुदायिक वेब प्लेटफर्म र ट्रान्सलिटरेसन प्लेग्राउन्ड

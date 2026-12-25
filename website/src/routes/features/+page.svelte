@@ -65,8 +65,13 @@
 		},
 		{
 			badge: 'Shipped · Optional Input',
-			title: 'Offline Handwriting, Hardware Keyboard Mapping & Opt-In Voice Typing',
-			desc: '100% offline pure-Kotlin handwriting canvas and physical keyboard mapping for Bakaman, Romanized, Unicode Phonetic & Alphabet; voice typing (ne-NP & en via system SpeechRecognizer) is isolated to Full Edition (RECORD_AUDIO only, zero INTERNET), disabled by default, and activates strictly on explicit mic tap.'
+			title: 'Offline Handwriting, Hardware Keyboard Mapping & Voice Typing by Edition',
+			desc: '100% offline pure-Kotlin handwriting canvas and physical keyboard mapping for Bakaman, Romanized, Unicode Phonetic & Alphabet. Voice typing is not in the Strict Offline Edition: the Offline Complete and Full Editions recognize Nepali speech on the device (experimental), and only the Full Edition can also use the Android speech service. The microphone opens strictly on an explicit mic tap; no edition has the INTERNET permission.'
+		},
+		{
+			badge: 'Experimental · New in v0.9.0-alpha.1',
+			title: 'Neural Romanized Transliteration & Emoji Studio in Every Edition',
+			desc: 'Romanized Nepali suggestions come from the rules at once, then from a ranked row with the spellings of the bundled TransliterationLM v8_compact model, run on the device with ONNX Runtime (on by default, no network code). Emoji Studio blends two emoji into one sticker on the phone, with a tab of Nepali blends. Neither has been tested on a physical device by the project yet.'
 		}
 	];
 
@@ -75,7 +80,7 @@
 			feature: 'Traditional Bakaman, Preeti mode, Unicode Phonetic, Romanized, Alphabet, English US',
 			status: 'Shipped',
 			badge: 'badge-forest',
-			details: `Available now in ${CURRENT_RELEASE_TAG} (Strict Offline & Full)`
+			details: `Available now in ${CURRENT_RELEASE_TAG} (Strict Offline, Offline Complete & Full)`
 		},
 		{
 			feature: 'Compact AKD1 v1 binary lexicon, conservative autocorrect & personal dictionary',
@@ -126,6 +131,24 @@
 			details: 'Everest, Chandra-Surya, Jhanda, Rastriya, Dhaka Topi, Daura + 4 classic themes; Smartbar selection actions & hardware keyboard Nepali mapping'
 		},
 		{
+			feature: 'On-device Nepali voice typing (bundled Shrota Tiny v9 model)',
+			status: 'Experimental',
+			badge: 'badge-amber',
+			details: 'Offline Complete & Full Editions; microphone only after a tap, audio never saved; not yet tested on a physical device by the project'
+		},
+		{
+			feature: 'Neural Romanized Nepali transliteration (TransliterationLM v8_compact on ONNX Runtime)',
+			status: 'Experimental',
+			badge: 'badge-amber',
+			details: 'All three editions, on by default, on the device with no network code; not yet tested on a physical device by the project'
+		},
+		{
+			feature: 'Emoji Studio: blend two emoji into one sticker, with a tab of Nepali blends',
+			status: 'Experimental',
+			badge: 'badge-amber',
+			details: 'All three editions, drawn on the phone from bundled art; no finished blend is bundled and no service is used'
+		},
+		{
 			feature: 'Ad-free GIF search provider (opt-in Full Edition only)',
 			status: 'Planned',
 			badge: 'badge-amber',
@@ -143,52 +166,80 @@
 		{
 			capability: 'android.permission.INTERNET',
 			offline: 'Absent (CI-verified in merged manifest)',
+			complete: 'Absent (CI-verified in merged manifest)',
 			full: 'Absent today (reserved only for future opt-in connected tools)'
 		},
 		{
 			capability: 'android.permission.RECORD_AUDIO',
 			offline: 'Absent (CI-verified in merged manifest)',
-			full: 'Declared strictly for optional user-tap Voice Typing'
+			complete: 'Declared for on-device voice typing only, used after you tap the microphone key',
+			full: 'Declared for voice typing only, used after you tap the microphone key'
 		},
 		{
 			capability: 'All 6 Layouts (Bakaman, Preeti, Romanized, Unicode Phonetic, Alphabet, English US)',
 			offline: '100% Included Offline',
+			complete: '100% Included Offline',
 			full: '100% Included Offline'
 		},
 		{
 			capability: 'AKD1 Binary Lexicon, Predictions, Autocorrect, Swipe Typing & 1-Tap Undo Chip',
 			offline: '100% Included Offline',
+			complete: '100% Included Offline',
 			full: '100% Included Offline'
+		},
+		{
+			capability: 'Neural Romanized Nepali Transliteration (experimental, on by default)',
+			offline: 'Included: ONNX Runtime and the TransliterationLM v8_compact model run on the device',
+			complete: 'Included, same as Strict Offline',
+			full: 'Included, same as Strict Offline'
+		},
+		{
+			capability: 'Emoji Studio (experimental)',
+			offline: 'Included, drawn on the phone',
+			complete: 'Included, drawn on the phone',
+			full: 'Included, drawn on the phone'
 		},
 		{
 			capability: 'Offline CLDR Nepali Emoji Search, Stylish Text & 146-Phrase Nepali-English Lookup',
 			offline: '100% Included Offline',
+			complete: '100% Included Offline',
 			full: '100% Included Offline'
 		},
 		{
 			capability: 'Consistent Height, Layout & Sizing Controls, Clear Learned Typing Data, Bikram Sambat & Snippets',
 			offline: '100% Included Offline',
+			complete: '100% Included Offline',
 			full: '100% Included Offline'
 		},
 		{
 			capability: 'Offline Handwriting Canvas',
 			offline: 'Pure on-device Kotlin canvas (zero proprietary SDK)',
+			complete: 'Pure on-device Kotlin canvas (zero proprietary SDK)',
 			full: 'Pure on-device Kotlin canvas (zero proprietary SDK)'
 		},
 		{
-			capability: 'Voice Typing (ne-NP / en via Android SpeechRecognizer)',
-			offline: 'Not bundled (strict zero-network guarantee)',
-			full: 'Optional, user-tap only, disabled by default'
+			capability: 'On-Device Nepali Voice Typing (experimental; bundled Shrota Tiny v9 model)',
+			offline: 'Not included: no speech model, and the app cannot open the microphone',
+			complete: 'Included; recognized on the phone, audio never saved',
+			full: 'Included; recognized on the phone, audio never saved'
+		},
+		{
+			capability: 'Voice Typing Through the Android Speech Service (English, and Nepali by choice)',
+			offline: 'Not included',
+			complete: 'Not included',
+			full: 'Optional; the speech service is a separate app with its own privacy terms'
 		},
 		{
 			capability: 'Proprietary SDKs / Ads / Trackers / Silent Telemetry',
 			offline: 'Zero (strictly forbidden)',
+			complete: 'Zero ads · Zero trackers · Zero keystroke telemetry',
 			full: 'Zero ads · Zero trackers · Zero keystroke telemetry'
 		},
 		{
-			capability: 'Distribution Target',
-			offline: 'GitHub Releases · F-Droid aligned',
-			full: 'GitHub Releases · Direct APK · Play Store (planned)'
+			capability: 'Where to Get It',
+			offline: 'GitHub Releases · Akshar F-Droid repo',
+			complete: 'GitHub Releases · Google Play Closed Testing (from v0.9.0-alpha.1)',
+			full: 'GitHub Releases'
 		}
 	];
 </script>
@@ -296,15 +347,15 @@
 			<h2>
 				{pickText(
 					prefs.locale,
-					'Strict Offline Edition vs. Full Edition',
-					'पूर्ण अफलाइन संस्करण र पूर्ण संस्करणको तुलना'
+					'Strict Offline, Offline Complete & Full Editions',
+					'पूर्ण अफलाइन, Offline Complete र पूर्ण संस्करणको तुलना'
 				)}
 			</h2>
 			<p>
 				{pickText(
 					prefs.locale,
-					'Two Android builds from one open-source codebase - so privacy-first users get an OS-enforced zero-network guarantee while mainstream users can opt into voice or handwriting tools.',
-					'एउटै खुला-स्रोत कोडबेसबाट दुई एन्ड्रोइड बिल्ड - ताकि गोपनीयता-प्रथम प्रयोगकर्ताले शून्य इन्टरनेट अनुमतिको सुनिश्चितता पाउन सकून्।'
+					'Three Android builds from one open-source codebase, none with the INTERNET permission: Strict Offline has no microphone access at all, Offline Complete adds Nepali voice typing recognized on the phone, and Full adds voice typing through the Android speech service.',
+					'एउटै खुला-स्रोत कोडबेसबाट तीन एन्ड्रोइड बिल्ड, कुनैमा पनि INTERNET अनुमति छैन: पूर्ण अफलाइनमा माइक्रोफोनको पहुँच नै छैन, Offline Complete मा फोनमै हुने नेपाली भ्वाइस टाइपिङ थपिएको छ, र पूर्ण संस्करणमा Android को स्पिच सेवाबाट हुने भ्वाइस टाइपिङ पनि छ।'
 				)}
 			</p>
 		</div>
@@ -315,6 +366,7 @@
 					<tr>
 						<th>{pickText(prefs.locale, 'Capability', 'सुविधा')}</th>
 						<th>{pickText(prefs.locale, 'Strict Offline Edition', 'पूर्ण अफलाइन संस्करण')}</th>
+						<th>{pickText(prefs.locale, 'Offline Complete Edition', 'Offline Complete संस्करण')}</th>
 						<th>{pickText(prefs.locale, 'Full Edition', 'पूर्ण संस्करण')}</th>
 					</tr>
 				</thead>
@@ -323,6 +375,7 @@
 						<tr>
 							<td><strong>{row.capability}</strong></td>
 							<td>{row.offline}</td>
+							<td>{row.complete}</td>
 							<td>{row.full}</td>
 						</tr>
 					{/each}

@@ -5,7 +5,7 @@
 
 # अक्षर (Akshar) इन्स्टलेसन गाइड
 
-अक्षर किबोर्ड **गुगल प्ले क्लोज्ड टेस्टिङ** (Strict Offline संस्करण) तथा सिधै GitHub Releases बाट **स्थायी रूपमा हस्ताक्षरित Android Alpha APK** का रूपमा वितरण गरिन्छ (GitHub APK का लागि कुनै खाता वा लगइन आवश्यक पर्दैन)।
+अक्षर किबोर्ड **गुगल प्ले क्लोज्ड टेस्टिङ** (`v0.9.0-alpha.1` देखि Offline Complete संस्करण; त्यसअघि Strict Offline संस्करण) तथा सिधै GitHub Releases बाट **स्थायी रूपमा हस्ताक्षरित Android Alpha APK** का रूपमा वितरण गरिन्छ (GitHub APK का लागि कुनै खाता वा लगइन आवश्यक पर्दैन)।
 
 > [!NOTE]
 > **Alpha सफ्टवेयर सूचना:** अक्षर अझै सक्रिय प्रारम्भिक विकास चरणमा छ र **production-ready छैन**। `v0.7.0-alpha.1` देखि आधिकारिक प्याकेज ID `org.projectakshar.keyboard` प्रयोग गरिएको छ, जसले Gboard, Hamro Keyboard र FlorisBoard सँगै बिना कुनै अवरोध इन्स्टल हुन्छ।
@@ -19,7 +19,7 @@
 | **Android** | Android 8.0 Oreo वा सोभन्दा नयाँ (`minSdk = 26`, `targetSdk = 36`) |
 | **प्याकेज ID (आधिकारिक रिलीज र Google Play)** | `org.projectakshar.keyboard` *(Gboard र FlorisBoard सँगै चल्ने)* |
 | **प्याकेज ID (स्थानीय Debug बिल्ड)** | `org.projectakshar.keyboard.debug` |
-| **Google Play** | **क्लोज्ड टेस्टिङ सक्रिय (Active)** - Strict Offline संस्करण (`org.projectakshar.keyboard`) |
+| **Google Play** | **क्लोज्ड टेस्टिङ सक्रिय (Active)** - `org.projectakshar.keyboard`; `v0.9.0-alpha.1` देखि Offline Complete संस्करण, `v0.8.0-alpha.1` सम्म Strict Offline संस्करण |
 | **F-Droid (स्वतन्त्र रिपो र आधिकारिक तयारी)** | **अक्षर आधिकारिक F-Droid रिपोजिटरी** (`https://rajsitaula.github.io/akshar/fdroid/repo`, QR र गाइड: `projectakshar.org/download#fdroid`); **आधिकारिक F-Droid.org** शुद्ध FOSS रेसिपी तयार (स्वीकृति बाँकी) - हेर्नुहोस् [`docs/FDROID.md`](https://github.com/Rajsitaula/akshar/blob/main/docs/FDROID.md) |
 | **iOS** | **प्रारम्भिक प्रोटोटाइप (Early prototype)** - App Store वा TestFlight मा अझै उपलब्ध छैन; डेभलपरहरूले Xcode मा सोर्सबाट एप र किबोर्ड बनाउन सक्छन् ([iOS Development](iOS-Development)) |
 
@@ -27,7 +27,7 @@
 
 ## विकल्प १: अक्षरको बेटा परीक्षणमा सहभागी हुने तरिका (Google Play Closed Testing)
 
-गुगल प्ले स्टोरमा अक्षरको **Strict Offline संस्करण** (`org.projectakshar.keyboard`, शून्य `INTERNET` र शून्य `RECORD_AUDIO`) उपलब्ध छ:
+`v0.9.0-alpha.1` देखि गुगल प्ले स्टोरमा अक्षरको **Offline Complete संस्करण** जान्छ (`org.projectakshar.keyboard`; `INTERNET` अनुमति छैन, र `RECORD_AUDIO` चाहिँ माइक्रोफोन कुञ्जी थिचेपछि फोनमै हुने नेपाली भ्वाइस टाइपिङका लागि मात्र हो)। `v0.8.0-alpha.1` सम्म Play मा Strict Offline संस्करण थियो। Play को अपडेट GitHub रिलिजपछि अपलोड हुने भएकाले परीक्षकहरूकहाँ केही ढिलो पुग्न सक्छ। माइक्रोफोन अनुमति नै नभएको संस्करण चाहनुहुन्छ भने GitHub Releases वा अक्षरको F-Droid रिपोजिटरीबाट Strict Offline APK इन्स्टल गर्नुहोस्।
 
 १. सबैभन्दा पहिले तलको फाराम भर्नुहोस्।  
 https://forms.gle/YvtEwjhJ9dVjb53t5
@@ -45,31 +45,39 @@ https://play.google.com/store/apps/details?id=org.projectakshar.keyboard *(न�
 
 ---
 
-## कुन संस्करण छान्ने? Strict Offline बनाम Full
+## कुन संस्करण छान्ने? Strict Offline, Offline Complete वा Full
 
-अक्षर एउटै खुला-स्रोत कोडबेसबाट दुई Android संस्करणमा तयार हुन्छ ([ADR-0004](https://github.com/Rajsitaula/akshar/blob/main/docs/adr/0004-distribution-variants-offline-vs-full.md)):
+अक्षर एउटै खुला-स्रोत कोडबेसबाट तीन Android संस्करणमा तयार हुन्छ ([ADR-0004](https://github.com/Rajsitaula/akshar/blob/main/docs/adr/0004-distribution-variants-offline-vs-full.md) ले पहिला दुई संस्करणको वर्णन गर्छ; Offline Complete `v0.9.0-alpha.1` मा थपिएको हो, विकासका बेला यसलाई Offline Voice भनिन्थ्यो र यसको बिल्ड नाम अझै `voice` नै छ)। तीनै संस्करणको एप आईडी र हस्ताक्षर एउटै हो।
 
-| तुलना | Strict Offline संस्करण (`offline`) *(सिफारिस गरिएको)* | Full संस्करण (`full`) |
-| :--- | :--- | :--- |
-| **`INTERNET` अनुमति** | **छैन (ABSENT)** *(CI द्वारा प्रमाणित)* | **हाल छैन** *(भविष्यका ऐच्छिक जडित सुविधाका लागि मात्र सुरक्षित)* |
-| **`RECORD_AUDIO` अनुमति** | **छैन (ABSENT)** *(CI द्वारा प्रमाणित)* | **घोषित** *(केवल Voice Typing का लागि ऐच्छिक अनुमति)* |
-| **नेपाली र अङ्ग्रेजी मूल टाइपिङ** | १००% अफलाइन | १००% अफलाइन |
-| **बकमान, रोमनाइज्ड, वर्णमाला, QWERTY** | समावेश | समावेश |
-| **शब्दकोश, सुझाव र व्यक्तिगत शब्दकोश** | समावेश (१००% अफलाइन) | समावेश (१००% अफलाइन) |
-| **हस्तलेखन, टेक्स्ट एडिटिङ, विक्रम संवत्, प्रीति उपकरण** | समावेश (१००% अफलाइन) | समावेश (१००% अफलाइन) |
-| **इन-किबोर्ड भ्वाइस टाइपिङ (`ne-NP` / `en-US`)** | छैन *(अफलाइन सूचना र सिस्टम भ्वाइस विकल्प देखाइन्छ)* | समावेश *(ट्याप गरेपछि मात्र; पासवर्ड फिल्डमा बन्द)* |
-| **विज्ञापन, ट्र्याकिङ र खाता** | **शून्य** | **शून्य** |
+| तुलना | Strict Offline संस्करण (`offline`) | Offline Complete संस्करण (`voice`) | Full संस्करण (`full`) |
+| :--- | :--- | :--- | :--- |
+| **`INTERNET` अनुमति** | **छैन (ABSENT)** *(CI द्वारा प्रमाणित)* | **छैन (ABSENT)** *(CI द्वारा प्रमाणित)* | **हाल छैन** *(भविष्यका ऐच्छिक जडित सुविधाका लागि मात्र सुरक्षित)* |
+| **`RECORD_AUDIO` अनुमति** | **छैन (ABSENT)** *(CI द्वारा प्रमाणित)* | **घोषित** *(भ्वाइस टाइपिङका लागि मात्र)* | **घोषित** *(भ्वाइस टाइपिङका लागि मात्र)* |
+| **नेपाली र अङ्ग्रेजी मूल टाइपिङ** | १००% अफलाइन | १००% अफलाइन | १००% अफलाइन |
+| **बकमान, रोमनाइज्ड, वर्णमाला, QWERTY** | समावेश | समावेश | समावेश |
+| **शब्दकोश, सुझाव र व्यक्तिगत शब्दकोश** | समावेश (१००% अफलाइन) | समावेश (१००% अफलाइन) | समावेश (१००% अफलाइन) |
+| **हस्तलेखन, टेक्स्ट एडिटिङ, विक्रम संवत्, प्रीति उपकरण** | समावेश (१००% अफलाइन) | समावेश (१००% अफलाइन) | समावेश (१००% अफलाइन) |
+| **न्युरल रोमनाइज्ड रूपान्तरण** *(प्रयोगात्मक, सुरुदेखि नै खुला)* | समावेश: ONNX Runtime र रूपान्तरण मोडेल फोनमै चल्छन् | समावेश | समावेश |
+| **इमोजी स्टुडियो** *(प्रयोगात्मक)* | समावेश | समावेश | समावेश |
+| **फोनमै हुने नेपाली भ्वाइस टाइपिङ** *(प्रयोगात्मक, Shrota मोडेल)* | छैन *(बोली चिन्ने मोडेल छैन; एपले माइक्रोफोन खोल्न सक्दैन)* | समावेश *(ट्याप गरेपछि मात्र; पासवर्ड फिल्डमा बन्द)* | समावेश *(ट्याप गरेपछि मात्र; पासवर्ड फिल्डमा बन्द)* |
+| **Android को स्पिच सेवाबाट भ्वाइस टाइपिङ** *(अङ्ग्रेजी, र रोजेमा नेपाली)* | छैन | छैन | समावेश *(स्पिच सेवा छुट्टै एप हो र त्यसका आफ्नै गोपनीयता सर्त हुन्छन्)* |
+| **विज्ञापन, ट्र्याकिङ र खाता** | **शून्य** | **शून्य** | **शून्य** |
+| **कहाँ पाइन्छ** | GitHub Releases, अक्षरको F-Droid रिपोजिटरी | GitHub Releases, Google Play Closed Testing | GitHub Releases |
+
+> [!NOTE]
+> `v0.9.0-alpha.1` को कुनै पनि कुरा परियोजनाले अहिलेसम्म फोनमा परीक्षण गरेको छैन। भ्वाइस टाइपिङ, न्युरल रूपान्तरण र इमोजी स्टुडियो प्रयोगात्मक हुन्।
 
 ---
 
 ## प्रमाणित रिलिज र सिधा डाउनलोड लिंकहरू
 
 <!-- AKSHAR:GENERATED:START id="installation-releases-ne" -->
-- **न्यूनतम आवश्यकता:** Android 8.0+ (API `26`+), वर्तमान स्रोत संस्करण `0.8.0-alpha.1` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन)।
+- **न्यूनतम आवश्यकता:** Android 8.0+ (API `26`+), वर्तमान स्रोत संस्करण `0.9.0-alpha.1` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन)।
 - **आधिकारिक रिलिज पृष्ठ:** [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) (रिलिज नोट्स: [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md))।
 
 | ट्याग | च्यानल | रिलिज नोट्स |
 | :--- | :--- | :--- |
+| `v0.9.0-alpha.1` | अल्फा प्रि-रिलिज | [`v0.9.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.1.md) |
 | `v0.8.0-alpha.1` | अल्फा प्रि-रिलिज | [`v0.8.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.8.0-alpha.1.md) |
 | `v0.7.1-alpha.1` | अल्फा प्रि-रिलिज | [`v0.7.1-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.7.1-alpha.1.md) |
 | `v0.7.0-alpha.1` | अल्फा प्रि-रिलिज | [`v0.7.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.7.0-alpha.1.md) |
@@ -88,7 +96,7 @@ https://play.google.com/store/apps/details?id=org.projectakshar.keyboard *(न�
 ## Android फोनमा APK इन्स्टल गर्ने विधि
 
 ### तरिका १: सिधै फोनबाट इन्स्टल गर्नुहोस्
-1. माथिको तालिकाबाट **Strict Offline** वा **Full** `.apk` फाइल डाउनलोड गर्नुहोस्।
+1. माथि दिइएको रिलिज पृष्ठबाट **Strict Offline**, **Offline Complete** वा **Full** `.apk` फाइल डाउनलोड गर्नुहोस्।
 2. ब्राउजरको Downloads वा File Manager बाट डाउनलोड भएको `.apk` खोल्नुहोस्।
 3. Android ले **Install unknown apps** अनुमति मागेमा उक्त ब्राउजर वा File Manager का लागि अनुमति दिनुहोस् (इन्स्टलपछि पुनः बन्द गर्न सकिन्छ)।
 4. **Install** मा ट्याप गर्नुहोस्।
@@ -96,7 +104,7 @@ https://play.google.com/store/apps/details?id=org.projectakshar.keyboard *(न�
 
 ### तरिका २: कम्प्युटरबाट `adb` प्रयोग गरेर
 ```bash
-adb install -r akshar-v0.8.0-alpha.1-offline-release.apk
+adb install -r akshar-v0.9.0-alpha.1-offline.apk
 ```
 
 ---
@@ -114,7 +122,7 @@ shasum -a 256 -c --ignore-missing SHA256SUMS.txt
 
 ### Windows (PowerShell) मा
 ```powershell
-Get-FileHash .\akshar-v0.8.0-alpha.1-offline-release.apk -Algorithm SHA256
+Get-FileHash .\akshar-v0.9.0-alpha.1-offline.apk -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 दुवै SHA-256 मान अक्षरशः मिल्नुपर्छ।
@@ -124,7 +132,8 @@ Get-Content .\SHA256SUMS.txt
 ## अपडेट गर्ने वा संस्करण फेर्ने तरिका
 
 - **एउटै रिलिज शृङ्खलामा अपडेट (`v0.7.0-alpha.1`+):** GitHub Release APK, Obtainium र अक्षरको आफ्नै F-Droid रिपोजिटरीले एउटै स्थायी हस्ताक्षर कुञ्जी (`org.projectakshar.keyboard`) प्रयोग गर्ने भएकाले सिधै माथिबाट अपडेट गर्न सकिन्छ। Google Play र GitHub/F-Droid बीच बदल्नुपरेमा पहिले ब्याकअप गरी पुरानो एप अनइन्स्टल गरेर नयाँ इन्स्टल गर्नुहोस् ([`docs/FDROID.md`](https://github.com/Rajsitaula/akshar/blob/main/docs/FDROID.md))।
-- **Full बाट Strict Offline मा जान:** अनुमतिहरू सफा रूपमा रिसेट गर्न पहिले पुरानो `org.projectakshar.keyboard` अनइन्स्टल गरी Strict Offline APK इन्स्टल गर्नुहोस्।
+- **Full वा Offline Complete बाट Strict Offline मा जान:** तीनै संस्करणको एप आईडी र हस्ताक्षर एउटै भएकाले एउटामाथि अर्को इन्स्टल हुन्छ; अनुमतिहरू सफा रूपमा रिसेट गर्न चाहिँ पहिले पुरानो `org.projectakshar.keyboard` अनइन्स्टल गरी Strict Offline APK इन्स्टल गर्नुहोस्।
+- **फाइलका नाम:** `v0.9.0-alpha.1` देखि APK का नाम `akshar-<tag>-offline.apk`, `akshar-<tag>-offline-complete.apk` र `akshar-<tag>-full.apk` हुन्। `v0.8.0-alpha.1` सम्मका रिलिजमा `akshar-<tag>-offline-release.apk` र `akshar-<tag>-full-release.apk` थिए।
 - **स्रोत कोडबाट आफैँ बिल्ड गर्न:** **[Build From Source](Build-From-Source)** हेर्नुहोस्।
 
 ---

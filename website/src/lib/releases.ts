@@ -1,5 +1,6 @@
 export interface ReleaseArtifact {
-	id: 'offline' | 'full';
+	// 'voice' is the build name of the Offline Complete Edition (called Offline Voice during development).
+	id: 'offline' | 'voice' | 'full';
 	nameEn: string;
 	nameNe: string;
 	badgeEn: string;
@@ -15,7 +16,7 @@ export interface ReleaseArtifact {
 export interface PlayClosedTestingConfig {
 	active: boolean;
 	packageId: string;
-	edition: 'offline';
+	edition: 'offline' | 'voice';
 	formUrl: string;
 	optInUrl: string;
 	storeUrl: string;
@@ -45,14 +46,13 @@ export interface ReleaseChannelInfo {
 	summaryNe: string;
 }
 
-// The source tree is at v0.9.0-alpha.1 (gradle.properties) while that release is being prepared.
-// CURRENT_RELEASE_TAG names the latest PUBLISHED release: it moves only when the new one is out.
-export const CURRENT_RELEASE_TAG = 'v0.8.0-alpha.1';
+export const CURRENT_RELEASE_TAG = 'v0.9.0-alpha.1';
 
 export const PLAY_CLOSED_TESTING: PlayClosedTestingConfig = {
 	active: true,
 	packageId: 'org.projectakshar.keyboard',
-	edition: 'offline',
+	// Offline Complete from v0.9.0-alpha.1 on; Play builds up to v0.8.0-alpha.1 were Strict Offline.
+	edition: 'voice',
 	formUrl: 'https://forms.gle/YvtEwjhJ9dVjb53t5',
 	optInUrl: 'https://play.google.com/apps/testing/org.projectakshar.keyboard',
 	storeUrl: 'https://play.google.com/store/apps/details?id=org.projectakshar.keyboard'
@@ -119,45 +119,68 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
 		id: 'offline',
 		nameEn: 'Strict Offline Edition (Signed Release Alpha)',
 		nameNe: 'पूर्ण अफलाइन संस्करण (हस्ताक्षरित अल्फा)',
-		badgeEn: 'Zero INTERNET permission',
-		badgeNe: 'शून्य इन्टरनेट अनुमति',
-		filename: 'akshar-v0.8.0-alpha.1-offline-release.apk',
+		badgeEn: 'Zero INTERNET permission, no microphone',
+		badgeNe: 'शून्य इन्टरनेट अनुमति, माइक्रोफोन छैन',
+		filename: 'akshar-v0.9.0-alpha.1-offline.apk',
 		sha256: null,
 		internetPermission: false,
 		recordAudioPermission: false,
 		highlightsEn: [
-			'Permanently signed org.projectakshar.keyboard APK (versionCode 9) matching Google Play & Akshar F-Droid repo with CI-verified zero INTERNET & zero RECORD_AUDIO',
-			'Nepali calendar month view in the keyboard date tool, an in-app Nepali calendar & a home screen BS date widget, with Saturday & Sunday in red',
-			'Offline swipe typing for English & Romanized Nepali (on by default), Romanized Nepali in search fields & physical keyboard support for Nepali layouts',
-			'Animated Nepali stickers, 116 artistic Devanagari text stickers, a larger emoji grid & a new setup wizard with app language choice'
+			'Permanently signed org.projectakshar.keyboard APK (versionCode 10) with CI-verified zero INTERNET & zero RECORD_AUDIO; the edition in the Akshar F-Droid repo',
+			'Neural Romanized Nepali transliteration on the device (experimental, on by default): this edition contains the ONNX Runtime inference runtime and a transliteration model, no speech model and no microphone access',
+			'Emoji Studio (experimental): blend two emoji into one sticker on the phone, with a tab of Nepali blends',
+			'Nepali dictionary rebuilt from open sources only; the Romanized full stop key types ।; the Nepali calendar has a year picker'
 		],
 		highlightsNe: [
-			'Google Play र अक्षर F-Droid रिपोजिटरीसँग मिल्ने स्थायी हस्ताक्षरित org.projectakshar.keyboard APK (versionCode 9) - शून्य INTERNET र शून्य RECORD_AUDIO',
-			'किबोर्डको मिति उपकरणमा महिनाको पात्रो, एपभित्र नेपाली पात्रो र होम स्क्रिन मिति विजेट, शनिबार र आइतबार रातो रङमा',
-			'अङ्ग्रेजी र रोमनाइज्ड नेपालीमा अफलाइन स्वाइप टाइपिङ, खोज फिल्डमा रोमनाइज्ड नेपाली र भौतिक किबोर्ड समर्थन',
-			'एनिमेटेड नेपाली स्टिकर, ११६ कलात्मक अक्षर स्टिकर, ठूलो इमोजी ग्रिड र एपको भाषा छनोटसहितको नयाँ सेटअप'
+			'स्थायी हस्ताक्षरित org.projectakshar.keyboard APK (versionCode 10) - शून्य INTERNET र शून्य RECORD_AUDIO; अक्षर F-Droid रिपोजिटरीमा रहने संस्करण',
+			'फोनमै चल्ने न्युरल रोमनाइज्ड रूपान्तरण (प्रयोगात्मक, सुरुदेखि नै खुला): यस संस्करणमा ONNX Runtime र रूपान्तरण मोडेल छन्; बोली चिन्ने मोडेल र माइक्रोफोनको पहुँच छैन',
+			'इमोजी स्टुडियो (प्रयोगात्मक): दुई इमोजी मिसाएर फोनमै एउटा स्टिकर, नेपाली मिश्रणहरूको ट्याबसहित',
+			'खुला स्रोतबाट मात्र बनेको नेपाली शब्दकोश; रोमनाइज्डको पूर्णविराम कुञ्जीमा ।; पात्रोमा साल छान्ने सुविधा'
+		]
+	},
+	{
+		id: 'voice',
+		nameEn: 'Offline Complete Edition (Signed Release Alpha)',
+		nameNe: 'Offline Complete संस्करण (हस्ताक्षरित अल्फा)',
+		badgeEn: 'Zero INTERNET · on-device Nepali voice typing (RECORD_AUDIO)',
+		badgeNe: 'शून्य इन्टरनेट अनुमति · फोनमै नेपाली भ्वाइस टाइपिङ (RECORD_AUDIO)',
+		filename: 'akshar-v0.9.0-alpha.1-offline-complete.apk',
+		sha256: null,
+		internetPermission: false,
+		recordAudioPermission: true,
+		highlightsEn: [
+			'Everything in the Strict Offline Edition (versionCode 10) plus on-device Nepali voice typing (experimental) with the bundled Shrota Tiny v9 model; zero INTERNET permission',
+			'The microphone opens only after you tap the microphone key, audio is never saved, and voice typing is refused in password and payment fields',
+			'The edition built for Google Play from v0.9.0-alpha.1 on (Play builds up to v0.8.0-alpha.1 were Strict Offline)',
+			'Not yet tested on a physical device by the project'
+		],
+		highlightsNe: [
+			'पूर्ण अफलाइन संस्करणका सबै सुविधा (versionCode 10) र फोनमै हुने नेपाली भ्वाइस टाइपिङ (प्रयोगात्मक), सँगै आउने Shrota Tiny v9 मोडेलसहित; इन्टरनेट अनुमति छैन',
+			'माइक्रोफोन कुञ्जी थिचेपछि मात्र माइक्रोफोन खुल्छ, आवाज कहिल्यै सुरक्षित गरिँदैन, र पासवर्ड तथा भुक्तानी फिल्डमा भ्वाइस टाइपिङ चल्दैन',
+			'v0.9.0-alpha.1 देखि Google Play का लागि बन्ने संस्करण (v0.8.0-alpha.1 सम्म Play मा पूर्ण अफलाइन संस्करण थियो)',
+			'परियोजनाले अहिलेसम्म फोनमा परीक्षण गरेको छैन'
 		]
 	},
 	{
 		id: 'full',
 		nameEn: 'Full Edition (Signed Release Alpha)',
 		nameNe: 'पूर्ण संस्करण (हस्ताक्षरित अल्फा)',
-		badgeEn: 'Optional Voice Typing (RECORD_AUDIO)',
-		badgeNe: 'ऐच्छिक भ्वाइस टाइपिङ (RECORD_AUDIO)',
-		filename: 'akshar-v0.8.0-alpha.1-full-release.apk',
+		badgeEn: 'Zero INTERNET · on-device and Android speech voice typing (RECORD_AUDIO)',
+		badgeNe: 'शून्य इन्टरनेट अनुमति · फोनमै र Android को स्पिच सेवाबाट भ्वाइस टाइपिङ (RECORD_AUDIO)',
+		filename: 'akshar-v0.9.0-alpha.1-full.apk',
 		sha256: null,
 		internetPermission: false,
 		recordAudioPermission: true,
 		highlightsEn: [
-			'Includes everything in Strict Offline Edition (org.projectakshar.keyboard, versionCode 9) plus optional in-IME Voice Typing (RECORD_AUDIO, blocked in password fields)',
-			'Nepali calendar month view, in-app Nepali calendar & home screen BS date widget, plus offline swipe typing for English & Romanized Nepali',
-			'Romanized Nepali in search fields, physical keyboard support, animated Nepali stickers & CycloneDX 1.5 SBOMs',
+			'Everything in the Offline Complete Edition (org.projectakshar.keyboard, versionCode 10) plus voice typing through the speech service of your Android system: English, and Nepali if you choose it',
+			'The app itself has no INTERNET permission; the Android speech service is a separate app that may use the network under its own privacy terms',
+			'Voice typing is refused in password and payment fields',
 			'Zero ads, zero trackers, zero background telemetry, zero keystroke uploads'
 		],
 		highlightsNe: [
-			'पूर्ण अफलाइन संस्करणका सबै सुविधाका साथ ऐच्छिक भ्वाइस टाइपिङ (RECORD_AUDIO, पासवर्ड फिल्डमा बन्द)',
-			'महिनाको पात्रो, एपभित्र नेपाली पात्रो, होम स्क्रिन मिति विजेट र अफलाइन स्वाइप टाइपिङ',
-			'खोज फिल्डमा रोमनाइज्ड नेपाली, भौतिक किबोर्ड समर्थन, एनिमेटेड स्टिकर र CycloneDX 1.5 SBOM',
+			'Offline Complete संस्करणका सबै सुविधा (versionCode 10) र तपाईंको Android प्रणालीको स्पिच सेवाबाट भ्वाइस टाइपिङ: अङ्ग्रेजी, र रोजेमा नेपाली',
+			'एपसँग INTERNET अनुमति छैन; Android को स्पिच सेवा छुट्टै एप हो, जसले आफ्नै गोपनीयता सर्तअनुसार नेटवर्क प्रयोग गर्न सक्छ',
+			'पासवर्ड तथा भुक्तानी फिल्डमा भ्वाइस टाइपिङ चल्दैन',
 			'शून्य विज्ञापन, शून्य ट्र्याकर, शून्य पृष्ठभूमि टेलिमेट्री'
 		]
 	}

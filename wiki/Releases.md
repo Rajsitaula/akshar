@@ -12,6 +12,7 @@ Official Android pre-release APKs and SHA-256 checksums for **Akshar (अक्�
 <!-- AKSHAR:GENERATED:START id="releases-table" -->
 | Tag | Channel | Expected Artifacts (per release notes) | Release Notes |
 | :--- | :--- | :--- | :--- |
+| `v0.9.0-alpha.1` | Pre-Release | `akshar-v0.9.0-alpha.1-full.apk`, `akshar-v0.9.0-alpha.1-offline-complete.apk`, `akshar-v0.9.0-alpha.1-offline.apk` | [`v0.9.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.1.md) |
 | `v0.8.0-alpha.1` | Pre-Release | `akshar-v0.8.0-alpha.1-full-release.apk`, `akshar-v0.8.0-alpha.1-offline-release.apk` | [`v0.8.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.8.0-alpha.1.md) |
 | `v0.7.1-alpha.1` | Pre-Release | `akshar-v0.7.1-alpha.1-full-release.apk`, `akshar-v0.7.1-alpha.1-offline-release.apk` | [`v0.7.1-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.7.1-alpha.1.md) |
 | `v0.7.0-alpha.1` | Pre-Release | `akshar-v0.7.0-alpha.1-full-release.apk`, `akshar-v0.7.0-alpha.1-offline-release.apk` | [`v0.7.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.7.0-alpha.1.md) |
@@ -30,9 +31,6 @@ Official Android pre-release APKs and SHA-256 checksums for **Akshar (अक्�
 ---
 
 ## Choosing Between the Strict Offline, Offline Complete and Full APKs
-
-> [!NOTE]
-> `v0.9.0-alpha.1` is in preparation and is not published yet. The latest published release is `v0.8.0-alpha.1`, which has two APKs (Strict Offline and Full) under their earlier file names; see the table above.
 
 From `v0.9.0-alpha.1` every Android release ships three clearly named APKs from the same source tree. None has the `INTERNET` permission, and all three share one app ID and one signing key:
 
