@@ -856,6 +856,27 @@ class SmallRun(unittest.TestCase):
             delta = self.table(added.out / "delta-vs-t1.tsv.gz")
             self.assertEqual(delta["अक्षर"][2], "new")
             self.assertEqual(ra["अक्षर"][C["distribution"]], vp.D_RESTRICTED, "one restricted source alone clears nothing")
+            # the same difference against a run recomputed from the base: no change of code is mixed in
+            import vocab_pipeline
+            again = vc.Run(root, "t1r")
+            again.ensure()
+            with vc.Writer(vc.Run(root, "t1").out / "generated-forms.tsv.gz") as out:
+                out.row(("form", "stem", "rule"))
+            vocab_pipeline.adopt(again, vc.Run(root, "t1"), "frequency")
+            vc.write_json(again.work / "base.json", {"base": "t1", "from": "frequency"})
+            vp_frequency.run_stage(again)
+            vp_calibrate.run_stage(again)
+            vp.run_stage(again)
+            against = vp_delta.run_stage(added, compare="t1r")
+            self.assertEqual((against["base"], against["started_from"]), ("t1r", "t1"))
+            self.assertEqual({k: v for k, v in against.items() if k not in ("base", "delta_file")},
+                             {k: v for k, v in stats.items() if k not in ("base", "delta_file")})
+            self.assertTrue((added.out / "delta-vs-t1r.tsv.gz").exists())
+            with self.assertRaises(SystemExit):
+                vp_delta.run_stage(added, compare="t2")
+            with self.assertRaises(SystemExit):
+                vp_delta.run_stage(again, compare="t1b")
+            stats = vp_delta.run_stage(added)
             vp_report.run_stage(added, compare="t1")
             report = (root / "vocab" / "reports" / "consolidation-t1b.md").read_text(encoding="utf-8")
             self.assertIn("Difference to run `t1`", report)

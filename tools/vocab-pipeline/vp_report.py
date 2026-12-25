@@ -788,13 +788,20 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
                 "morphology cache of the base run and merged the new source into the base attestation table; every "
                 "later stage ran again. Counts only: no word of the added source is printed here.")
             add("")
+            started = get(delta, "started_from")
+            if started and started != get(delta, "base"):
+                add(f"The run started from `{started}`. It is compared with `{get(delta, 'base')}`, which holds the "
+                    f"words and sources of `{started}` with the later stages computed again, so that the difference is "
+                    "the added source alone and not a change of code.")
+                add("")
         L.extend(table(["measure", "words"], sorted((get(delta, "words") or {}).items()), right=(1,), compare=False))
         ch, rest = get(delta, "changed") or {}, get(delta, "changed_among_words_the_added_source_does_not_attest") or {}
         L.extend(table(["what changed for a word of the base run", "words", "of these, not attested by the added source"],
                        [(k, v, rest.get(k, 0)) for k, v in sorted(ch.items())], right=(1, 2), compare=False))
         for key, title in (("band_transitions", "validity band, base -> this run"),
                            ("spelling_transitions", "spelling level, base -> this run"),
-                           ("tier_transitions", "tier, base -> this run")):
+                           ("tier_transitions", "tier, base -> this run"),
+                           ("tier_cleared_transitions", "tier from cleared sources only, base -> this run")):
             L.extend(table([title, "words"], sorted((get(delta, key) or {}).items()), right=(1,), compare=False))
         size = get(delta, "weight_change_size") or {}
         L.extend(table(["size of the weight change", "w_all", "w_cleared"],

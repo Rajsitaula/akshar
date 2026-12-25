@@ -80,7 +80,9 @@ sends only words the morphology cache does not hold to the engine, and runs the 
 again. `delta` writes `delta-vs-<finished id>.tsv.gz`: the new words, and the words whose validity
 band or basis, spelling level, tier, weights, origin-group count or distribution eligibility
 changed. The base run is not touched. If a source of the base run changed since, the command
-refuses and a full run is needed.
+refuses and a full run is needed. `delta --compare <run id>` reads the new run against a run
+recomputed from the same base (below) instead of the base, when the code of the later stages
+changed in between.
 
 Computing the later stages again from a finished run (after a change to how properties, tiers or
 outputs are computed, when no source and no earlier stage changed):
