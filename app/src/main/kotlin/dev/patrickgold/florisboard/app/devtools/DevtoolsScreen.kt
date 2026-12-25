@@ -24,12 +24,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import dev.patrickgold.florisboard.BuildConfig
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.LocalNavController
 import dev.patrickgold.florisboard.app.Routes
 import dev.patrickgold.florisboard.extensionManager
 import dev.patrickgold.florisboard.ime.dictionary.DictionaryManager
 import dev.patrickgold.florisboard.ime.dictionary.FlorisUserDictionaryDatabase
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralDeviceReport
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.TransliterationDiagnostics
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickActionArrangement
@@ -72,6 +74,10 @@ fun DevtoolsScreen() = FlorisScreen {
             scope.launch(Dispatchers.IO) {
                 val written = runCatching {
                     context.contentResolver.openOutputStream(uri)?.use { out ->
+                        // First the device report (timings and memory, no typed text), as comment
+                        // lines; then the diagnostics log, which is empty unless it was switched on.
+                        val report = NeuralTransliteration.deviceReport(context, neuralBuildLabel())
+                        out.write(NeuralDeviceReport.asExportHeader(report).toByteArray(Charsets.UTF_8))
                         TransliterationDiagnostics.log(context).exportTo(out)
                     }
                 }.getOrNull()
@@ -202,6 +208,7 @@ fun DevtoolsScreen() = FlorisScreen {
                 onClick = {
                     scope.launch(Dispatchers.IO) {
                         TransliterationDiagnostics.log(context).clear()
+                        NeuralTransliteration.resetMeasurements()
                         context.showLongToast(R.string.devtools__neural__clear__toast_success)
                     }
                 },
@@ -325,4 +332,15 @@ fun DevtoolsScreen() = FlorisScreen {
             )
         }
     }
+}
+
+/** The edition and build type of this build, for the device report of neural transliteration. */
+private fun neuralBuildLabel(): String {
+    val edition = when {
+        !BuildConfig.IS_OFFLINE_EDITION -> "full edition"
+        BuildConfig.HAS_ONDEVICE_VOICE -> "offline voice edition"
+        else -> "strict offline edition"
+    }
+    val neural = if (BuildConfig.HAS_NEURAL_TRANSLITERATION) "neural build" else "build without the model"
+    return "$edition, ${BuildConfig.BUILD_TYPE}, $neural"
 }

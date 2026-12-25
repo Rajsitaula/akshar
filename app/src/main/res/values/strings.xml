@@ -791,11 +791,11 @@
     <string name="devtools__neural__diagnostics__label" comment="Label of the transliteration diagnostics switch in Devtools">Record transliteration diagnostics</string>
     <string name="devtools__neural__diagnostics__summary" comment="Summary of the transliteration diagnostics switch in Devtools">Keeps the typed Romanized words, their candidates and timings in a small file on this device. Never records in password, incognito or other sensitive fields. Nothing is sent anywhere.</string>
     <string name="devtools__neural__export__label" comment="Label of the export diagnostics action in Devtools">Export diagnostics</string>
-    <string name="devtools__neural__export__summary" comment="Summary of the export diagnostics action in Devtools">Save the recorded diagnostics to a file you choose</string>
+    <string name="devtools__neural__export__summary" comment="Summary of the export diagnostics action in Devtools">Save the device report (model timings and memory, no typed text) and the recorded diagnostics to a file you choose</string>
     <string name="devtools__neural__export__toast_success">Diagnostics saved</string>
     <string name="devtools__neural__export__toast_failure">Could not save the diagnostics</string>
     <string name="devtools__neural__clear__label" comment="Label of the clear diagnostics action in Devtools">Clear diagnostics</string>
-    <string name="devtools__neural__clear__summary" comment="Summary of the clear diagnostics action in Devtools">Delete every recorded diagnostic from this device</string>
+    <string name="devtools__neural__clear__summary" comment="Summary of the clear diagnostics action in Devtools">Delete every recorded diagnostic from this device and reset the timings</string>
     <string name="devtools__neural__clear__toast_success">Diagnostics deleted</string>
     <string name="devtools__group_android__title" comment="Title of Android group in Devtools">Android system tools</string>
     <string name="devtools__android_settings_global__title" comment="Title of Android settings (global) screen">Global Android settings</string>

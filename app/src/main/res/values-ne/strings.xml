@@ -783,11 +783,11 @@
     <string name="devtools__neural__diagnostics__label">लिप्यन्तरणको निदान अभिलेख राख्ने</string>
     <string name="devtools__neural__diagnostics__summary">टाइप गरिएका रोमन शब्द, तिनका सुझाव र लागेको समय यही यन्त्रको सानो फाइलमा राख्छ। पासवर्ड, इन्कग्निटो वा अन्य संवेदनशील फिल्डमा कहिल्यै अभिलेख राख्दैन। कतै पठाइँदैन।</string>
     <string name="devtools__neural__export__label">निदान अभिलेख निर्यात गर्ने</string>
-    <string name="devtools__neural__export__summary">राखिएको निदान अभिलेख तपाईंले रोजेको फाइलमा बचत गर्छ</string>
+    <string name="devtools__neural__export__summary">यन्त्रको प्रतिवेदन (मोडेलको समय र मेमोरी, टाइप गरिएको पाठ बिना) र राखिएको निदान अभिलेख तपाईंले रोजेको फाइलमा बचत गर्छ</string>
     <string name="devtools__neural__export__toast_success">निदान अभिलेख बचत भयो</string>
     <string name="devtools__neural__export__toast_failure">निदान अभिलेख बचत गर्न सकिएन</string>
     <string name="devtools__neural__clear__label">निदान अभिलेख मेट्ने</string>
-    <string name="devtools__neural__clear__summary">यस यन्त्रमा राखिएका सबै निदान अभिलेख मेट्छ</string>
+    <string name="devtools__neural__clear__summary">यस यन्त्रमा राखिएका सबै निदान अभिलेख मेट्छ र समयको हिसाब नयाँ सुरु गर्छ</string>
     <string name="devtools__neural__clear__toast_success">निदान अभिलेख मेटियो</string>
     <string name="devtools__group_android__title">Android प्रणाली उपकरणहरू</string>
     <string name="devtools__android_settings_global__title">ग्लोबल Android सेटिङहरू</string>

@@ -24,6 +24,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -80,6 +82,16 @@ class NeuralLateResultTest {
         fun clear() {
             guard.wordEnded()
             controller.cancel()
+            row = ""
+        }
+
+        /**
+         * `NlpManager.onInputSessionEnded`: the field lost focus, the keyboard was hidden or the
+         * private mode was switched.
+         */
+        fun endSession() {
+            guard.wordEnded()
+            controller.endSession()
             row = ""
         }
 
@@ -175,6 +187,37 @@ class NeuralLateResultTest {
         keyboard.clear()
         assertFalse(keyboard.apply(pending, finished))
         assertEquals("", keyboard.row)
+    }
+
+    @Test
+    fun `session end - an answer still being computed is dropped and nothing of the session is kept`() {
+        val earlier = keyboard.type("ghar")
+        assertTrue(keyboard.apply(earlier, keyboard.askModel(earlier)))
+        assertNotNull(keyboard.controller.cached("ghar"))
+        val pending = keyboard.type("namaste")
+        val finish = startHeld(pending)
+        keyboard.endSession()
+        val answer = finish()
+        assertIs<NeuralBeam.Cancelled>(answer)
+        assertFalse(keyboard.apply(pending, answer))
+        assertEquals("", keyboard.row)
+        assertNull(keyboard.controller.cached("ghar"))
+        assertNull(keyboard.controller.cached("namaste"))
+        assertEquals(0, keyboard.controller.status().cachedWords)
+    }
+
+    @Test
+    fun `session end - an answer that was already finished cannot come back in the next field`() {
+        val pending = keyboard.type("namaste")
+        val finished = assertIs<NeuralBeam.Ready>(keyboard.askModel(pending))
+        keyboard.endSession()
+        // The next field starts with its own word.
+        val next = keyboard.type("pani")
+        assertFalse(keyboard.apply(pending, finished))
+        assertEquals("rules:pani", keyboard.row)
+        assertNull(keyboard.controller.cached("namaste"))
+        assertTrue(keyboard.apply(next, keyboard.askModel(next)))
+        assertEquals("neural:pani", keyboard.row)
     }
 
     @Test

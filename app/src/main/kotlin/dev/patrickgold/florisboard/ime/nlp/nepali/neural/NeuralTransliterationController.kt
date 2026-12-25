@@ -101,6 +101,13 @@ data class NeuralStatus(
     val lastInferenceMillis: Double,
     val cachedWords: Int,
     val modelBytes: Long,
+    val sessionsEnded: Long = 0L,
+    val firstLoadMillis: Double = 0.0,
+    val loadTimes: NeuralDurationSummary = NeuralDurationSummary.EMPTY,
+    val inferenceTimes: NeuralDurationSummary = NeuralDurationSummary.EMPTY,
+    val waitTimes: NeuralDurationSummary = NeuralDurationSummary.EMPTY,
+    val nativeHeapGrowthOnLoadBytes: Long = NeuralDeviceReport.UNKNOWN_BYTES,
+    val nativeHeapGrowthWarmBytes: Long = NeuralDeviceReport.UNKNOWN_BYTES,
 )
 
 /** Told about loads, releases and failures. Never receives typed text. */
@@ -121,6 +128,9 @@ fun interface NeuralLifecycleListener {
  *   and the caller decides per request whether a word may be remembered at all.
  * - **Gives memory back.** The model is closed after an idle period and on [trimMemory] or
  *   [release]; the next request loads it again.
+ * - **Keeps nothing past the input session.** [endSession] stops the running request and forgets
+ *   every remembered spelling in one step, so that nothing derived from typed text outlives the
+ *   field it was typed in. The loaded model stays: it holds weights, not input.
  * - **Fails closed.** A missing runtime, missing files or wrong bytes switch the model off for the
  *   process. Repeated load or inference failures do the same. The caller keeps its rule-based
  *   candidates in every one of these cases.
@@ -128,13 +138,22 @@ fun interface NeuralLifecycleListener {
  * The class has no Android dependency, so all of this is unit-tested on the JVM with a stand-in
  * runtime.
  *
+ * It also keeps the numbers of the device report: how long loads took, and for the newest words how
+ * long the model ran and how long a request waited. Durations and counters only, in memory only. A
+ * request of a private session (`mayRemember = false`) adds no duration: nothing is recorded there.
+ *
  * @param load opens the model. Runs on the worker thread.
+ * @param nativeHeapBytes the native heap in use in this process, or
+ *   [NeuralDeviceReport.UNKNOWN_BYTES]. Read on the worker thread before and after a load and after
+ *   the warm-up word, to say roughly what the loaded model costs. The whole process is measured, so
+ *   other work that allocates at the same moment is included.
  */
 class NeuralTransliterationController(
     private val load: () -> NeuralLoad,
-    private val config: NeuralControllerConfig = NeuralControllerConfig(),
+    val config: NeuralControllerConfig = NeuralControllerConfig(),
     private val nanoTime: () -> Long = System::nanoTime,
     private val listener: NeuralLifecycleListener? = null,
+    private val nativeHeapBytes: () -> Long = { NeuralDeviceReport.UNKNOWN_BYTES },
 ) {
     private val executor = ScheduledThreadPoolExecutor(1) { task ->
         Thread(task, "akshar-neural").apply {
@@ -151,6 +170,11 @@ class NeuralTransliterationController(
     private var inferenceFailures = 0
     private var warmedUp = false
     private var idleCheckPending = false
+    private var nativeHeapBeforeLoad = NeuralDeviceReport.UNKNOWN_BYTES
+
+    private val loadTimes = NeuralDurationWindow(LOAD_TIMES_KEPT)
+    private val inferenceTimes = NeuralDurationWindow()
+    private val waitTimes = NeuralDurationWindow()
 
     @Volatile
     var state: NeuralState = NeuralState.NOT_LOADED
@@ -182,6 +206,18 @@ class NeuralTransliterationController(
 
     @Volatile
     private var modelBytes = 0L
+
+    @Volatile
+    private var sessionsEnded = 0L
+
+    @Volatile
+    private var firstLoadMillis = 0.0
+
+    @Volatile
+    private var nativeHeapGrowthOnLoad = NeuralDeviceReport.UNKNOWN_BYTES
+
+    @Volatile
+    private var nativeHeapGrowthWarm = NeuralDeviceReport.UNKNOWN_BYTES
 
     private val cache = object : LinkedHashMap<String, List<NeuralHypothesis>>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<NeuralHypothesis>>?): Boolean =
@@ -247,10 +283,21 @@ class NeuralTransliterationController(
         // A stopped search returns nothing, and a result for a stale word is of no use to anyone.
         if (engine.currentGeneration() != token) return cancelledResult()
         val hypotheses = pairs.map { NeuralHypothesis(it.first, it.second) }
-        if (mayRemember && hypotheses.isNotEmpty()) synchronized(cache) { cache[query] = hypotheses }
+        if (mayRemember && hypotheses.isNotEmpty()) {
+            // Checked again under the lock of the cache: [endSession] and [release] make the request
+            // stale and clear the cache under the same lock, so nothing is stored after either.
+            synchronized(cache) { if (engine.currentGeneration() == token) cache[query] = hypotheses }
+        }
         inferences++
-        lastInferenceMillis = millis(started, finished)
-        return NeuralBeam.Ready(hypotheses, millis(asked, started), lastInferenceMillis)
+        val waited = millis(asked, started)
+        val took = millis(started, finished)
+        if (mayRemember) {
+            // Not in a private session: there not even a duration is kept.
+            lastInferenceMillis = took
+            inferenceTimes.add(took)
+            waitTimes.add(waited)
+        }
+        return NeuralBeam.Ready(hypotheses, waited, took)
     }
 
     private fun cancelledResult(): NeuralBeam {
@@ -270,6 +317,7 @@ class NeuralTransliterationController(
                     // The current token: a key pressed meanwhile stops the warm-up word.
                     engine.beamSearch(config.warmUpWord, config.beamWidth, 1, engine.currentGeneration())
                     warmedUp = true
+                    nativeHeapGrowthWarm = growthSince(nativeHeapBeforeLoad)
                     touchOnWorker(nanoTime())
                 } catch (t: Throwable) {
                     inferenceFailedOnWorker(t)
@@ -297,12 +345,29 @@ class NeuralTransliterationController(
     }
 
     /**
+     * The input session ended: the field lost focus, the keyboard was hidden or the private mode
+     * was switched. The running and waiting requests become stale and every remembered spelling is
+     * forgotten, in one step: a request that finishes afterwards returns [NeuralBeam.Cancelled] and
+     * stores nothing. The model itself stays loaded. Returns at once; any thread.
+     */
+    fun endSession() {
+        cancelAndForget()
+        sessionsEnded++
+    }
+
+    private fun cancelAndForget() {
+        synchronized(cache) {
+            engine.cancelInFlight()
+            cache.clear()
+        }
+    }
+
+    /**
      * Stops running work, closes the model and forgets the remembered spellings. Returns at once;
      * the model is closed on the worker thread. The next request loads it again.
      */
     fun release(reason: String) {
-        engine.cancelInFlight()
-        clearRemembered()
+        cancelAndForget()
         post { releaseOnWorker(reason) }
     }
 
@@ -320,7 +385,22 @@ class NeuralTransliterationController(
             lastInferenceMillis = lastInferenceMillis,
             cachedWords = synchronized(cache) { cache.size },
             modelBytes = modelBytes,
+            sessionsEnded = sessionsEnded,
+            firstLoadMillis = firstLoadMillis,
+            loadTimes = loadTimes.summary(),
+            inferenceTimes = inferenceTimes.summary(),
+            waitTimes = waitTimes.summary(),
+            nativeHeapGrowthOnLoadBytes = nativeHeapGrowthOnLoad,
+            nativeHeapGrowthWarmBytes = nativeHeapGrowthWarm,
         )
+    }
+
+    /** Forgets the durations of the device report. The counters and the loaded model stay. Any thread. */
+    fun resetMeasurements() {
+        inferenceTimes.clear()
+        waitTimes.clear()
+        loadTimes.clear()
+        lastInferenceMillis = 0.0
     }
 
     /** Waits until everything posted so far has run. For tests and the benchmark, never for typing. */
@@ -362,6 +442,7 @@ class NeuralTransliterationController(
         if (engine.isLoaded) return true
         if (unavailable != null) return false
         state = NeuralState.LOADING
+        val heapBefore = nativeHeapBytes()
         val started = nanoTime()
         val loaded = try {
             engine.ensureLoaded()
@@ -374,6 +455,11 @@ class NeuralTransliterationController(
             failedLoadsInARow = 0
             loads++
             lastLoadMillis = took
+            if (loads == 1) firstLoadMillis = took
+            loadTimes.add(took)
+            nativeHeapBeforeLoad = heapBefore
+            nativeHeapGrowthOnLoad = growthSince(heapBefore)
+            nativeHeapGrowthWarm = NeuralDeviceReport.UNKNOWN_BYTES
             modelBytes = engine.estimatedMemoryBytes()
             state = NeuralState.READY
             touchOnWorker(nanoTime())
@@ -451,6 +537,12 @@ class NeuralTransliterationController(
 
     private fun millis(from: Long, to: Long): Double = (to - from) / NANOS_PER_MILLI
 
+    private fun growthSince(before: Long): Long {
+        val now = nativeHeapBytes()
+        val unknown = NeuralDeviceReport.UNKNOWN_BYTES
+        return if (before == unknown || now == unknown) unknown else now - before
+    }
+
     companion object {
         // Values of android.content.ComponentCallbacks2, repeated so that this class stays plain JVM.
         const val TRIM_MEMORY_RUNNING_LOW = 10
@@ -458,6 +550,7 @@ class NeuralTransliterationController(
         const val TRIM_MEMORY_BACKGROUND = 40
 
         private const val NANOS_PER_MILLI = 1_000_000.0
+        private const val LOAD_TIMES_KEPT = 32
         private const val SHUTDOWN_WAIT_SECONDS = 5L
     }
 }

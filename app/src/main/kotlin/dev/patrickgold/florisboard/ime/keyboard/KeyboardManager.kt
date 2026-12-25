@@ -676,6 +676,9 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         prefs.suggestion.forceIncognitoModeFromDynamic.set(!prefs.suggestion.forceIncognitoModeFromDynamic.get())
         val newState = !activeState.isIncognitoMode
         activeState.isIncognitoMode = newState
+        // A private session begins or ends here: neither side inherits what the transliteration
+        // model remembered or was still computing for the other.
+        nlpManager.onInputSessionEnded()
         resetSuggestions(editorInstance.activeContent)
         lastToastReference.get()?.cancel()
         lastToastReference = WeakReference(

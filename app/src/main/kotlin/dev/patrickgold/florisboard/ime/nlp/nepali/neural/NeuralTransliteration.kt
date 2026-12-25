@@ -16,8 +16,11 @@
 
 package dev.patrickgold.florisboard.ime.nlp.nepali.neural
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.res.AssetManager
+import android.os.Build
+import android.os.Debug
 import org.akshar.linguistics.neural.LoadedNeuralModel
 import java.io.IOException
 
@@ -38,6 +41,10 @@ object NeuralTransliteration {
     @Volatile
     var lifecycleListener: NeuralLifecycleListener? = null
 
+    /** The counters of the keyboard's row guard, for the device report. Set by the keyboard. */
+    @Volatile
+    var rowCounts: (() -> NeuralRowCounts)? = null
+
     /** The controller, created on first use. Creating it loads nothing. */
     fun controller(context: Context): NeuralTransliterationController {
         instance?.let { return it }
@@ -47,6 +54,7 @@ object NeuralTransliteration {
                 NeuralTransliterationController(
                     load = { load(assets, NeuralRuntimePlatform, NeuralControllerConfig().threads) },
                     listener = { event, detail, millis -> lifecycleListener?.onEvent(event, detail, millis) },
+                    nativeHeapBytes = { Debug.getNativeHeapAllocatedSize() },
                 ).also { instance = it }
             }
         }
@@ -61,6 +69,14 @@ object NeuralTransliteration {
     /** Stops running and waiting requests, for instance when the composing word is gone. */
     fun cancel() {
         instance?.cancel()
+    }
+
+    /**
+     * The input session ended (field left, keyboard hidden, private mode switched): the pending
+     * request is stopped and every remembered spelling is forgotten. The model stays loaded.
+     */
+    fun endSession() {
+        instance?.endSession()
     }
 
     /** `android.app.Service.onTrimMemory`: see [NeuralTransliterationController.trimMemory]. */
@@ -78,27 +94,71 @@ object NeuralTransliteration {
         instance?.release("switched-off")
     }
 
-    /** One paragraph for the developer screen: what is bundled and what the model is doing. */
+    /** For the developer screen: what is bundled, what the model is doing and how long it takes. */
     fun statusText(): String {
-        val head = "${TransliterationModelPack.DISPLAY_NAME} · ${NeuralRuntimePlatform.runtimeName}"
-        val status = instance?.status() ?: return "$head\nnot used yet in this process"
-        return buildString {
-            append(head).append('\n')
-            append(status.state.name.lowercase().replace('_', ' '))
-            if (status.unavailable != null) {
-                append(": ").append(status.unavailable.name.lowercase().replace('_', ' '))
-                if (status.detail.isNotEmpty()) append(" (").append(status.detail).append(')')
-            }
-            append('\n')
-            append("loads ").append(status.loads)
-            append(", releases ").append(status.releases)
-            append(", last load ").append(status.lastLoadMillis.toLong()).append(" ms\n")
-            append("words ").append(status.inferences)
-            append(", stopped ").append(status.cancelled)
-            append(", last word ").append(status.lastInferenceMillis.toLong()).append(" ms")
-            append(", remembered ").append(status.cachedWords)
-        }
+        val controller = instance
+            ?: return "${TransliterationModelPack.DISPLAY_NAME}, ${NeuralRuntimePlatform.runtimeName}\n" +
+                "state: not used yet in this process"
+        return NeuralDeviceReport.formatStatus(
+            controller.status(),
+            controller.config,
+            NeuralRuntimePlatform.runtimeName,
+            rowCounts?.invoke(),
+        )
     }
+
+    /**
+     * The device report: the device, the build, the process memory and the model's load times,
+     * time per word and waiting time. Counters and durations only; no typed text is in it.
+     *
+     * @param build what the caller knows about the build (edition flags, build type).
+     */
+    fun deviceReport(context: Context, build: String): String {
+        val controller = instance
+        return NeuralDeviceReport.format(
+            facts = deviceFacts(context.applicationContext ?: context, build),
+            status = controller?.status(),
+            config = controller?.config ?: NeuralControllerConfig(),
+            runtimeName = NeuralRuntimePlatform.runtimeName,
+            rows = rowCounts?.invoke(),
+        )
+    }
+
+    /** Forgets the durations of the device report. */
+    fun resetMeasurements() {
+        instance?.resetMeasurements()
+    }
+
+    private fun deviceFacts(context: Context, build: String): NeuralDeviceFacts {
+        val unknown = NeuralDeviceReport.UNKNOWN_BYTES
+        val version = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        val memory = ActivityManager.MemoryInfo()
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        manager?.getMemoryInfo(memory)
+        val runtime = Runtime.getRuntime()
+        return NeuralDeviceFacts(
+            appPackage = context.packageName,
+            appVersion = version,
+            build = build,
+            device = "${Build.MANUFACTURER} ${Build.MODEL}",
+            android = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            abis = Build.SUPPORTED_ABIS.joinToString("/"),
+            cores = runtime.availableProcessors(),
+            totalRamBytes = if (manager != null) memory.totalMem else unknown,
+            lowRamDevice = manager?.isLowRamDevice == true,
+            nativeHeapBytes = Debug.getNativeHeapAllocatedSize(),
+            javaHeapUsedBytes = runtime.totalMemory() - runtime.freeMemory(),
+            // Proportional set size of the whole keyboard process, in kB. Read only when the report is
+            // asked for: it is too slow for the typing path.
+            processPssBytes = Debug.getPss() * BYTES_PER_KIB,
+        )
+    }
+
+    private const val BYTES_PER_KIB = 1024L
 
     internal fun load(assets: AssetManager, runtime: NeuralRuntimeProvider, threads: Int): NeuralLoad {
         if (!runtime.isSupported) {

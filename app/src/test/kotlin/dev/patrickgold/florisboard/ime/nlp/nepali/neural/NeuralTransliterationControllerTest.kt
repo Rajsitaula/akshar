@@ -369,6 +369,69 @@ class NeuralTransliterationControllerTest {
         }
     }
 
+    @Test
+    fun `the end of the input session forgets the remembered words and keeps the model loaded`() {
+        val f = Fixture()
+        try {
+            f.ask("namaste")
+            f.ask("ghar")
+            assertEquals(2, f.controller.status().cachedWords)
+            f.controller.endSession()
+            assertEquals(0, f.controller.status().cachedWords)
+            assertNull(f.controller.cached("namaste"))
+            assertNull(f.controller.cached("ghar"))
+            assertEquals(1L, f.controller.status().sessionsEnded)
+            // Weights are not input: the model stays, and the next session uses it without a new load.
+            f.controller.awaitIdle()
+            assertEquals(NeuralState.READY, f.controller.state)
+            assertFalse(f.runtimes.single().closed)
+            assertEquals(FakeSeq2SeqRuntime.bestSpelling("pani"), f.ask("pani").words().first())
+            assertEquals(1, f.loadCalls.get())
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun `a request that is running when the session ends is stopped and stores nothing`() {
+        val f = Fixture()
+        try {
+            f.ask("ghar")
+            val runtime = f.runtimes.single()
+            runtime.holdDecode = true
+            var answer: NeuralBeam? = null
+            val token = f.controller.newRequest()
+            val worker = thread { answer = runBlocking { f.controller.beam("namaste", token, mayRemember = true) } }
+            assertTrue(runtime.decodeEntered.await(10, TimeUnit.SECONDS), "the decoder was never called")
+            f.controller.endSession()
+            runtime.letDecodeGo.countDown()
+            worker.join(10_000)
+            assertIs<NeuralBeam.Cancelled>(answer)
+            // Neither the word of the stopped request nor the one remembered before is left.
+            assertNull(f.controller.cached("namaste"))
+            assertNull(f.controller.cached("ghar"))
+            assertEquals(0, f.controller.status().cachedWords)
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun `a request made before the session ended is dropped before anything is loaded`() {
+        val f = Fixture()
+        try {
+            val staleToken = f.controller.newRequest()
+            f.controller.endSession()
+            // The token was handed out before the session ended: nothing is loaded or decoded for it.
+            val answer = runBlocking { f.controller.beam("namaste", staleToken, mayRemember = true) }
+            assertIs<NeuralBeam.Cancelled>(answer)
+            assertEquals(0, f.loadCalls.get())
+            assertNull(f.controller.cached("namaste"))
+        } finally {
+            f.close()
+        }
+    }
+
     private companion object {
         // android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
         const val TRIM_MEMORY_UI_HIDDEN = 20

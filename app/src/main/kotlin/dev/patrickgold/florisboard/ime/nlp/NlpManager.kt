@@ -34,6 +34,7 @@ import dev.patrickgold.florisboard.ime.nlp.latin.LatinLanguageProvider
 import dev.patrickgold.florisboard.ime.nlp.nepali.AksharLinguisticsStore
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliDevanagariProvider
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliRomanizedProvider
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralRowCounts
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralRowGuard
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
@@ -125,6 +126,9 @@ class NlpManager(context: Context) {
         }
         prefs.emoji.suggestionEnabled.asFlow().collectLatestIn(scope) {
             assembleCandidates()
+        }
+        NeuralTransliteration.rowCounts = {
+            NeuralRowCounts(neuralRowGuard.replacedCount(), neuralRowGuard.droppedCount())
         }
         prefs.suggestion.neuralTransliteration.asFlow().collectLatestIn(scope) { isOn ->
             // Switched off: the model's memory goes back at once.
@@ -410,6 +414,17 @@ class NlpManager(context: Context) {
     fun onCandidateCommitted() {
         neuralRowGuard.rowUsed()
         NeuralTransliteration.cancel()
+    }
+
+    /**
+     * The input session ended: the field lost focus, the keyboard was hidden or the private mode
+     * was switched. Nothing the neural model derived from typed text is kept beyond this point: a
+     * late answer can no longer replace a row, the pending request is stopped and the remembered
+     * spellings are forgotten. The model's weights stay loaded; they hold no input.
+     */
+    fun onInputSessionEnded() {
+        neuralRowGuard.wordEnded()
+        NeuralTransliteration.endSession()
     }
 
     fun clearSuggestions() {

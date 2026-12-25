@@ -467,12 +467,15 @@ class FlorisImeService : LifecycleInputMethodService() {
         super.onFinishInputView(finishingInput)
         // The field is gone or the keyboard is closing: end any dictation and free the microphone.
         VoiceSessionRegistry.stopActive()
+        // And nothing the transliteration model derived from this field's text is kept.
+        nlpManager.onInputSessionEnded()
         editorInstance.handleFinishInputView()
     }
 
     override fun onFinishInput() {
         flogInfo { "(no args)" }
         super.onFinishInput()
+        nlpManager.onInputSessionEnded()
         editorInstance.handleFinishInput()
         NlpInlineAutofill.clearInlineSuggestions()
     }
@@ -490,6 +493,7 @@ class FlorisImeService : LifecycleInputMethodService() {
     override fun onWindowHidden() {
         super.onWindowHidden()
         VoiceSessionRegistry.stopActive()
+        nlpManager.onInputSessionEnded()
         if (windowController.onWindowHidden()) {
             flogInfo(LogTopic.IMS_EVENTS)
             activeState.batchEdit {

@@ -115,7 +115,7 @@ is no Gradle and no Android SDK on the development machine.
 ## 5. Lifecycle
 
 `NeuralTransliterationController` owns the model. It is plain Kotlin without Android types, so the JVM
-tests drive it with a fake runtime (**tested here** once the local run is through; see section 12).
+tests drive it with a fake runtime (tested here; see section 12).
 
 - **One worker thread** (`akshar-neural`, a daemon just below normal priority) loads the model, runs every
   beam search and releases the model. Nothing of this runs on the main thread or on the coroutine pool.
@@ -125,7 +125,8 @@ tests drive it with a fake runtime (**tested here** once the local run is throug
 - **One session pair**, created once and reused. ONNX Runtime is configured with one intra-op and one
   inter-op thread, so it never competes with Shrota's recognition threads for more than one core.
 - **Verification before load**: section 3.
-- **Bounded memory**: an LRU of 256 beams keyed by the Romanized word; no other cache.
+- **Bounded memory**: an LRU of 256 beams keyed by the Romanized word; no other cache. It is in memory
+  only and is emptied when the input session ends (section 7).
 - **Cancellation**: each new suggestion request takes a new generation. A queued request of an older
   generation is dropped before it starts; a running beam search checks the generation at every decoder
   step and stops.
@@ -161,16 +162,44 @@ candidate. How often the first candidate changes is recorded by the diagnostics 
 
 ## 7. Privacy
 
-- **Password fields**: the provider returns before the model is considered. The model is never asked.
-- **Incognito, "no personalized learning" fields and other private sessions**: the model may run, because
-  inference keeps nothing, but the beam cache is neither read nor written and nothing is logged.
+The owner's requirements for private sessions (2026-12-25), and where each is enforced:
+
+| Requirement | How |
+| --- | --- |
+| "No neural inference in password fields." | The provider returns before the model is considered (`AksharInputPolicy.isPasswordField`). The same early return covers e-mail fields and fields that are not text (numbers, phone numbers, dates): no row and no model there either. |
+| Neural inference in incognito and no-learning fields | The model runs, on the same thread and with the same limits. |
+| "No persistent caching." | Nothing of the model is ever written to storage, in any session. In a private session the in-memory beam cache is neither read nor written (`mayRemember = false`). |
+| "No personalization or learning." | The model does not learn; it has fixed weights. The personal overlay and the learning of the rule engine stay under `PersonalizationPrivacyGate`, unchanged. |
+| "No diagnostic logging." | `TransliterationDiagnostics.mayRecord` refuses a private session whatever the switch says. A private request does not even add a duration to the device report (section 8). |
+| "No storage of user input." | The only place typed letters ever go is the diagnostics log, and that is refused as above. |
+| "Clear temporary input-derived state when the session ends." | `NlpManager.onInputSessionEnded`, called when the field is left (`onFinishInput`), when the keyboard is hidden (`onFinishInputView`, `onWindowHidden`) and when incognito is switched on or off: the pending request is stopped, a late answer can no longer replace a row, and the beam cache is emptied, in one step under the lock of the cache, so a request that finishes afterwards stores nothing. This applies to every session, private or not. The loaded weights stay: they hold no input. |
+
 - **Nothing leaves the device**: no network code, no permission that would allow it.
 - The model is given the Romanized letters of the word being typed and nothing else.
 
 ## 8. Diagnostics
 
-Off by default. Settings, Developer tools, "Neural transliteration": a switch for the model, a status
-line, a switch for the log, "Export" and "Clear".
+Akshar settings, Other, Devtools (debug builds), group "Neural transliteration (experimental)": a switch
+for the model, a status line, a switch for the log, "Export diagnostics" and "Clear diagnostics".
+
+Two different things are kept apart:
+
+**The device report: numbers only, always available.** Tapping "Model status" shows it; the export begins
+with it. It is made of counters and durations and cannot hold typed text (a unit test types words and
+looks for them in the report):
+
+- the build (edition, build type, neural or not), the device, Android version, ABIs, cores, RAM;
+- memory of the keyboard process at that moment: native heap, Java heap, PSS;
+- loads, releases, ended sessions; load time of the first load, the last and the longest;
+- words decoded, requests stopped, rows replaced by the model, late answers dropped;
+- model time per word and waiting time before the model started, each as p50, p90, p95, p99, maximum and
+  mean over the newest 512 words;
+- size of the model files, and by how much the native heap grew across the load and after the warm-up
+  word. The whole process is measured, so other work that allocates at the same moment is included.
+
+A private session adds no duration to it. "Clear diagnostics" resets the durations.
+
+**The log: typed text, off by default.**
 
 - One JSON line per finished model request and per commit: time, typed letters, what the model was asked,
   outcome, cache hit, waiting and inference milliseconds, whether the first candidate changed, the rule
@@ -179,7 +208,8 @@ line, a switch for the log, "Export" and "Clear".
   rotated file of the same size.
 - Nothing is recorded in a password field, in a private session, or for text the personalization gate
   would not learn from (`PersonalizationPrivacyGate.isRecordableText`).
-- Export is started by the user and writes to the document the user picks. There is no upload path.
+- Export is started by the user and writes to the document the user picks: the device report as comment
+  lines (`# ...`), then the log. There is no upload path.
 - "Clear" deletes both files.
 
 ## 9. The build property, and what remains before it can go
@@ -330,17 +360,50 @@ with the neural debug build is available.
 | --- | --- | --- |
 | APK size, Akshar Debug against Akshar Debug Neural, per ABI | CI artifacts of both builds | NOT_MEASURED |
 | APK size added to Strict Offline by ONNX Runtime | CI artifacts, offline flavor with and without the property | NOT_MEASURED |
-| Cold load: verification + session creation | `load` event of the diagnostics log (milliseconds) | NOT_MEASURED |
-| Warm-up cost at keyboard start | `warm-up` event | NOT_MEASURED |
-| Per-word inference, median and p95, by word length | `inferMs` of the word records | NOT_MEASURED |
-| Wait in the queue before inference | `waitMs` | NOT_MEASURED |
+| Cold load: verification + session creation | device report, "load ms: first" after a force stop | NOT_MEASURED |
+| Reload after the idle release | device report, "load ms: last" after two idle minutes | NOT_MEASURED |
+| Per-word inference, median and p95 | device report, "model ms per word"; by word length from `inferMs` of the log, if the log is switched on | NOT_MEASURED |
+| Wait in the queue before inference | device report, "wait ms before the model started" | NOT_MEASURED |
 | How often the first candidate changes after the rule row | `topChanged` | NOT_MEASURED |
-| How often a result arrives too late and is dropped | dropped and replaced counters of `NeuralRowGuard`, status line | NOT_MEASURED |
-| Resident memory with the model loaded and after release | `dumpsys meminfo` of the keyboard process | NOT_MEASURED |
+| How often a result arrives too late and is dropped | device report, "rows replaced by the model" and "late answers dropped" | NOT_MEASURED |
+| Memory with the model loaded and after release | device report: native heap growth by load, and PSS before and after the idle release; `dumpsys meminfo` of the keyboard process for the full picture | NOT_MEASURED |
 | Typing while Shrota is recognising | both active, frame times of the keyboard and voice latency | NOT_MEASURED |
 | Recovery after `onTrimMemory` and after process death | forced trim, then the next word | NOT_MEASURED |
 | Battery over a fixed typing script | device battery statistics | NOT_MEASURED |
 | Parity with upstream on the recorded vectors, on the device | the production `OrtSeq2SeqRuntime` against the reference vectors, with the recorded decoder batches. Expected on arm64 with the same runtime: exact, as on the desktop (section 10). Accepted if a phone's kernels differ: first candidate identical in at least 99 %, beam 5 list identical in at least 95 %, largest score difference at most 0.3, and reported | NOT_MEASURED |
+
+### Device protocol for the owner
+
+What to do on the phone, and what to send back. Fifteen minutes; no computer is needed for steps 1 to 7.
+
+1. **Install both builds** from the CI run: "Akshar Debug" and "Akshar Debug Neural" (artifact
+   `akshar-debug-neural-voice-apk`). They install side by side and next to the Play version. Enable both
+   in the system's keyboard settings.
+2. **Cold start.** Force-stop "Akshar Debug Neural" (system settings, Apps). Open any note app, switch to
+   Akshar Debug Neural, Romanized Nepali, and type one word, for example `namaste`. Notice whether the
+   first row appears as fast as in Akshar Debug, and whether it changes a moment later.
+3. **Type normally for two or three minutes**: a few sentences of Romanized Nepali, with names and a few
+   English words in between. Notice: any lag while typing; the row changing under the finger; a first
+   candidate that is wrong where Akshar Debug had it right, and the other way round. Write the words down.
+4. **Read the report.** Akshar Debug Neural settings, Other, Devtools, "Neural transliteration
+   (experimental)", tap "Model status". Note "load ms: first", "model ms per word" and "native heap growth
+   by load".
+5. **Idle release.** Leave the phone alone for a little over two minutes, come back, tap "Model status"
+   ("releases" has gone up by one), type one word, tap again ("loads" has gone up; "load ms: last" is the
+   reload time).
+6. **Private field.** Type a word in a browser's private tab and in a password field. Expected: candidates
+   appear in the private tab and "remembered now" does not rise; in the password field there is no row.
+7. **Export.** Tap "Export diagnostics" and save the file. With the log switch off, the file holds the
+   device report only: numbers, no typed text. Switch "Record transliteration diagnostics" on only if the
+   typed Romanized words of the test may be in the file; it then also shows, word by word, what the rules
+   and the model offered. Send the file.
+8. **Optional, with a computer:** `adb shell dumpsys meminfo org.projectakshar.keyboard.debug.neural` after
+   step 3 and again after step 5; and the battery screen of the system after a day of ordinary use of each
+   build. Battery cannot be judged from fifteen minutes.
+
+What the file answers: cold load, reload, time per word (median, p95, worst), waiting time, how often the
+row was replaced and how often an answer came too late, and what the model costs in native memory. To
+compare `v8_compact` with `v7_ultra_tiny` the same protocol is run on a build of each.
 
 ## 12. What has been proven where
 
@@ -349,7 +412,7 @@ with the neural debug build is available.
 | Provenance record, notices, library and licence entries, pinned constants | checked here by the Python tools and their tests |
 | Model files in the tree | byte-identical to the pinned revision (SHA-256, LFS digests, git blob ids); checked here |
 | Core changes (`neuralQueryFor`, `fuseWithNeural`) and `NeuralFusionTest` | compiled and tested here with `kotlinc` outside Gradle: the whole core suite passes, 561 tests, the 9 of `NeuralFusionTest` among them. Not yet compiled by Gradle: CI |
-| Controller, model lookup, word policy, diagnostics, row guard (`ime/nlp/nepali/neural`) and their JVM tests | compiled here with `kotlinc` against stand-ins for the rest of the app; the 47 tests pass (`NeuralTransliterationControllerTest` 17, `NeuralLateResultTest` 10, `NeuralModelFilesTest` 10, `TransliterationDiagnosticsTest` 8, `NeuralWordPolicyTest` 2). Not yet compiled by Gradle: CI |
+| Controller, model lookup, word policy, diagnostics, device report, row guard (`ime/nlp/nepali/neural`) and their JVM tests | compiled here with `kotlinc` against stand-ins for the rest of the app; the 61 tests pass (`NeuralTransliterationControllerTest` 20, `NeuralLateResultTest` 12, `NeuralModelFilesTest` 10, `NeuralMeasurementsTest` 9, `TransliterationDiagnosticsTest` 8, `NeuralWordPolicyTest` 2). Compiled by Gradle: see the CI run of the pull request |
 | `OrtSeq2SeqRuntime` and `NeuralRuntimePlatform` (`neuralOrt` source set) | compiled here against the desktop ONNX Runtime 1.22.0 jar; run here by the parity check of `tools/translit-parity` with the bundled files: identical to upstream on the same runtime version in 284 of 284 inputs, largest score difference 5.0e-7 (section 10). Against the Android AAR: CI only |
 | `NeuralRuntimePlatform` of the `neuralNone` source set (Strict Offline without the property) | CI only |
 | `NepaliRomanizedProvider`, `NlpManager`, `KeyboardManager`, `FlorisImeService`, `AppPrefs`, `AksharLinguisticsStore`, developer tools and About screen | not compiled anywhere yet: these files cannot be compiled outside Gradle. CI only |
