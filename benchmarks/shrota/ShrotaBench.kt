@@ -42,11 +42,15 @@ import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaRecognizerConfig
 import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaResult
 import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaSegment
 import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaTokenizer
+import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaVocabularyBound
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import org.akshar.linguistics.AksharDictionaryLoader
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.lm.AklmFiles
+import org.akshar.linguistics.lm.AksharMixtureLanguageModel
+import org.akshar.linguistics.lm.NepaliLanguageModel
 import shrotabench.baseline.BaselineRecognizer
 import java.io.File
 import java.nio.ByteBuffer
@@ -56,7 +60,7 @@ import kotlin.math.min
 
 private const val USAGE = """usage: ShrotaBench --pack <dir> --rules <boundary-rules.json> --dataset <spec> [options]
 
-  --dataset upstream:<asr>/samples | fleurs:<root>:<dev|test>
+  --dataset upstream:<asr>/samples | fleurs:<root>:<dev|test> | numbers:<root>:<dev|test>
   --lexicon <akshar_ne_v1.akd>   enables the lexicon decoder (the app always has it)
   --threads N                    ONNX Runtime intra-op threads (app: 2)
   --limit N, --stride K          use every K-th clip, at most N clips
@@ -135,8 +139,18 @@ private class Pipeline(
     val lexicon: ShrotaLexicon?,
     val recognizerConfig: ShrotaRecognizerConfig,
     val previews: Boolean,
+    languageModel: NepaliLanguageModel? = null,
 ) {
-    val decoder = ShrotaLexiconDecoder(tokenizer, lexicon, ShrotaDecoderConfig())
+    // As ShrotaDictationCore builds it: the lexicon-only decoder, or with a model the settings and the
+    // look-ahead index the keyboard uses with one.
+    val decoder = if (languageModel == null) {
+        ShrotaLexiconDecoder(tokenizer, lexicon, ShrotaDecoderConfig())
+    } else {
+        ShrotaLexiconDecoder(
+            tokenizer, lexicon, ShrotaDecoderConfig.LANGUAGE_MODEL, languageModel, null,
+            ShrotaVocabularyBound.forDictation(languageModel),
+        )
+    }
     val previewMs = Timings()
     val finalizeMs = Timings()
 
@@ -290,9 +304,18 @@ fun main(args: Array<String>) {
         val vad = options.text("--vad")?.split(",")?.map { it.toFloat() } ?: return@let base
         base.copy(speechOnRatio = vad[0], speechOffRatio = vad[1], steadyNoiseRatio = vad[2])
     }
+    // --lm <a.aklm[+b.aklm]>: the keyboard's language model files, mixed as the app mixes packs.
+    val languageModel: NepaliLanguageModel? = options.text("--lm")?.let { spec ->
+        val models = spec.removePrefix("akshar:").split('+').map { AklmFiles.map(File(it)) }
+        val mixed = if (models.size == 1) models[0] else AksharMixtureLanguageModel.of(models, null)
+        require(mixed.vocabularySize >= ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS) {
+            "--lm: the keyboard does not use a model of ${mixed.vocabularySize} words"
+        }
+        mixed
+    }
     val pipeline = Pipeline(
         model, ShrotaModelPack.featuresFromCmvnJson(cmvnJson), tokenizer, rules, lexicon, recognizerConfig,
-        previews = !options.has("--no-previews"),
+        previews = !options.has("--no-previews"), languageModel = languageModel,
     )
 
     options.text("--mel-ref")?.let { path -> melParity(File(path), dataset, pipeline.features) }
@@ -580,6 +603,9 @@ fun main(args: Array<String>) {
             put("cmvn_sha256", Machine.sha256(File(packDir, "cmvn.json")))
             put("boundary_rules_sha256", Machine.sha256(File(rulesPath)))
             lexiconFile?.let { put("lexicon_sha256", Machine.sha256(it)) }
+            options.text("--lm")?.let { spec ->
+                put("language_model", spec.removePrefix("akshar:").split('+').joinToString("+") { File(it).name })
+            }
             put("git_commit", System.getenv("SHROTA_BENCH_GIT_COMMIT") ?: "unknown")
             put("dataset", dataset.name)
             put("split", dataset.split)

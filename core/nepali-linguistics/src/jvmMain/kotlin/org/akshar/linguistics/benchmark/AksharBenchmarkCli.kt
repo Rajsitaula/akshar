@@ -39,6 +39,8 @@ import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.NepaliWordPredictor
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.TransliterationEnhancementConfig
+import org.akshar.linguistics.context.RomanContextRule
+import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -52,6 +54,13 @@ import kotlin.math.roundToLong
  * The `word-coverage` subcommand does not run a benchmark: it says, for every word of a list,
  * whether the keyboard knows it and why (see [describeWord]). `tools/dict-pipeline/coverage_report.py`
  * calls it.
+ *
+ * Language model (optional): `--lm a.aklm[,b.aklm]` maps the files and gives the model to next-word
+ * prediction and to the Romanized candidates, as the keyboard does when a pack is installed;
+ * `--lm-next-rule`, `--lm-roman-weight` and `--lm-roman-cap` set an operating point other than the
+ * shipped one, and `--next-word-out` writes one line per next-word probe so two runs can be
+ * compared record by record. Without `--lm` every output is what it was before the option
+ * existed. The `lm-typing` subcommand is [LanguageModelTypingCli].
  */
 object AksharBenchmarkCli {
 
@@ -63,6 +72,14 @@ object AksharBenchmarkCli {
     fun main(args: Array<String>) {
         if (args.firstOrNull() == WORD_COVERAGE_COMMAND) {
             runWordCoverage(parseArgs(args.copyOfRange(1, args.size)))
+            return
+        }
+        if (args.firstOrNull() == LanguageModelTypingCli.COMMAND) {
+            LanguageModelTypingCli.run(parseArgs(args.copyOfRange(1, args.size)))
+            return
+        }
+        if (args.firstOrNull() == TypingContextCli.COMMAND) {
+            TypingContextCli.run(parseArgs(args.copyOfRange(1, args.size)))
             return
         }
         val opts = parseArgs(args)
@@ -134,6 +151,10 @@ object AksharBenchmarkCli {
         )
         val autocorrect = NepaliAutocorrectEngine(lexicon = lexicon)
         val predictor = NepaliWordPredictor(lexicon = lexicon)
+        // Null without --lm: every call below then takes the path it took before the option existed.
+        val typingModel = LanguageModelTypingCli.typingModelOf(opts)
+        val contextRule = TypingContextCli.ruleOf(opts)
+        val nextWordLines = if (opts["next-word-out"] != null) ArrayList<String>(256) else null
 
         // Trigger lazy Romanized index build and autocorrect length buckets inside cold-start window.
         transliterator.transliterate("namaste", maxCandidates = 5)
@@ -162,7 +183,7 @@ object AksharBenchmarkCli {
                 val id = rec.str("id")
                 val input = rec.str("input")
                 val t0 = System.nanoTime()
-                val candidates = transliterator.transliterate(input, maxCandidates = 5)
+                val candidates = transliterator.transliterate(input, maxCandidates = 5, languageModel = typingModel)
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000.0
                 val autoCommit = candidates.firstOrNull { it.isAutoCommit }?.text
                 predictionLines.add(
@@ -191,6 +212,8 @@ object AksharBenchmarkCli {
                     transliterator = transliterator,
                     sentence = input,
                     lexicon = if (applyGrammar) lexicon else null,
+                    languageModel = typingModel,
+                    contextRule = contextRule,
                 )
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000.0
                 predictionLines.add(
@@ -218,7 +241,12 @@ object AksharBenchmarkCli {
                             previousNepaliWord = prev,
                             maxCandidates = 3,
                             previousPreviousNepaliWord = prevPrev,
+                            languageModel = typingModel,
                         ).map { it.text }
+                        nextWordLines?.add(
+                            listOf("$id#$i", prevPrev.orEmpty(), prev, target, preds.joinToString(" "))
+                                .joinToString("\t"),
+                        )
                         nextWordTotal++
                         if (preds.firstOrNull() == target) nextWordTop1++
                         if (target in preds.take(3)) nextWordTop3++
@@ -279,7 +307,7 @@ object AksharBenchmarkCli {
         }
         for (prev in BENCHMARK_NEXT_WORD_CONTEXTS) {
             val t0 = System.nanoTime()
-            predictor.predictNextWords(prev, maxCandidates = 5)
+            predictor.predictNextWords(prev, maxCandidates = 5, languageModel = typingModel)
             suggestionLatenciesMs.add((System.nanoTime() - t0) / 1_000_000.0)
         }
 
@@ -319,6 +347,7 @@ object AksharBenchmarkCli {
                     previousNepaliWord = prev,
                     maxCandidates = 5,
                     previousPreviousNepaliWord = prevPrev,
+                    languageModel = typingModel,
                 )
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000.0
                 predictionLines.add(
@@ -334,6 +363,10 @@ object AksharBenchmarkCli {
 
         predictionsOut.parentFile?.mkdirs()
         predictionsOut.writeText(predictionLines.joinToString("\n") + "\n", StandardCharsets.UTF_8)
+        if (nextWordLines != null) {
+            File(opts.getValue("next-word-out"))
+                .writeText(nextWordLines.joinToString("\n") + "\n", StandardCharsets.UTF_8)
+        }
 
         val deviceInfo = buildJsonObject {
             put("engine_name", "Akshar Engine (KMP JVM)")
@@ -383,10 +416,12 @@ object AksharBenchmarkCli {
         )
     }
 
-    private fun transliterateSentence(
+    internal fun transliterateSentence(
         transliterator: RomanizedNepaliTransliterator,
         sentence: String,
         lexicon: NepaliCoreLexicon? = null,
+        languageModel: NepaliTypingLanguageModel? = null,
+        contextRule: RomanContextRule? = null,
     ): List<String> {
         val rawTokens = sentence.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (rawTokens.isEmpty()) return listOf("")
@@ -417,6 +452,8 @@ object AksharBenchmarkCli {
                 previousNepaliWord = prevNepali,
                 maxCandidates = 5,
                 previousPreviousNepaliWord = prevPrevNepali,
+                languageModel = languageModel,
+                contextRule = contextRule,
             )
             val wrapped = if (cands.isEmpty()) {
                 listOf(rawToken)
@@ -522,16 +559,16 @@ object AksharBenchmarkCli {
         return obj.toString()
     }
 
-    private fun readJsonl(file: File): List<JsonObject> =
+    internal fun readJsonl(file: File): List<JsonObject> =
         file.readLines(StandardCharsets.UTF_8)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .map { json.parseToJsonElement(it).jsonObject }
 
-    private fun JsonObject.str(key: String): String =
+    internal fun JsonObject.str(key: String): String =
         this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
 
-    private fun measureUsedHeapMb(): Double {
+    internal fun measureUsedHeapMb(): Double {
         System.gc()
         val rt = Runtime.getRuntime()
         return (rt.totalMemory() - rt.freeMemory()).toDouble() / (1024.0 * 1024.0)
@@ -541,7 +578,7 @@ object AksharBenchmarkCli {
     private fun round4(v: Double): Double = (v * 10_000.0).roundToLong() / 10_000.0
     private fun round6(v: Double): Double = (v * 1_000_000.0).roundToLong() / 1_000_000.0
 
-    private fun percentile(samples: List<Double>, p: Double): Double {
+    internal fun percentile(samples: List<Double>, p: Double): Double {
         if (samples.isEmpty()) return 0.0
         val sorted = samples.sorted()
         val idx = (((p / 100.0) * (sorted.size - 1)).toInt()).coerceIn(0, sorted.lastIndex)
@@ -733,7 +770,7 @@ object AksharBenchmarkCli {
         System.err.println("word-coverage: $words words, ${lexicon.size} dictionary words (${akd.name})")
     }
 
-    private fun parseArgs(args: Array<String>): Map<String, String> {
+    internal fun parseArgs(args: Array<String>): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         var i = 0
         while (i < args.size) {

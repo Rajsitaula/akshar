@@ -228,6 +228,80 @@ def confusion_keys(word: str) -> Tuple[str, str]:
     return key, (confusion_key(word.replace(CHANDRABINDU, "")) if CHANDRABINDU in word else key)
 
 
+# One letter in place of another is a slip only for letters that sound alike: the aspirated and the
+# plain letter of one row, and the dental and the retroflex letter of one column. Any other letter
+# in the same place makes another word far more often than a slip (गरिरहेको and परिरहेको are
+# forms of two verbs), so it does not make two words neighbours.
+_CLOSE_LETTERS = frozenset(
+    frozenset(pair) for pair in (
+        "कख", "गघ", "चछ", "जझ", "टठ", "डढ", "तथ", "दध", "पफ", "बभ",   # aspiration
+        "तट", "थठ", "दड", "धढ", "नण",                                  # dental and retroflex
+    )
+)
+
+
+def is_sign(ch: str) -> bool:
+    """A dependent sign: a vowel sign, the halanta, a nasal sign or the visarga."""
+    return "\u0900" <= ch <= "\u0903" or "\u093a" <= ch <= "\u094f"
+
+
+def within_one_edit(a: str, b: str) -> bool:
+    """One inserted or left-out code point, two neighbouring ones exchanged, or one changed.
+
+    A change counts when a sign is involved or the two letters sound alike (``_CLOSE_LETTERS``).
+    """
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) > len(b):
+        a, b = b, a
+    i = 0
+    while i < len(a) and a[i] == b[i]:
+        i += 1
+    if len(a) == len(b):
+        if a[i:i + 2] == b[i:i + 2][::-1] and a[i + 2:] == b[i + 2:]:
+            return True
+        if a[i + 1:] != b[i + 1:]:
+            return False
+        return is_sign(a[i]) or is_sign(b[i]) or frozenset((a[i], b[i])) in _CLOSE_LETTERS
+    return a[i:] == b[i + 1:]
+
+
+def edit_keys(word: str) -> Set[str]:
+    """The word and every string made by leaving out one code point: two words within one edit
+    share a key (the reverse does not hold, so :func:`within_one_edit` decides)."""
+    return {word} | {word[:i] + word[i + 1:] for i in range(len(word))}
+
+
+def conjunct_keys(word: str) -> Set[str]:
+    """The word with one member of a conjunct left out (a consonant with its halanta), every way."""
+    out: Set[str] = set()
+    for i, ch in enumerate(word):
+        if ch == HALANTA:
+            if i >= 1:
+                out.add(word[:i - 1] + word[i + 1:])     # the consonant before the halanta
+            if i + 1 < len(word):
+                out.add(word[:i] + word[i + 2:])         # the consonant after it
+    out.discard("")
+    return out
+
+
+def is_spelling_neighbour(a: str, b: str) -> bool:
+    """:func:`within_one_edit`, or one word is the other with one conjunct member left out
+    (two code points: a consonant and its halanta), the slip that writes three letters of a
+    cluster as two."""
+    if within_one_edit(a, b):
+        return True
+    if abs(len(a) - len(b)) != 2:
+        return False
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    return short in conjunct_keys(long_)
+
+
+def neighbour_keys(word: str) -> Set[str]:
+    """Keys under which two spelling neighbours meet (:func:`is_spelling_neighbour` decides)."""
+    return edit_keys(word) | conjunct_keys(word)
+
+
 def has_wrong_conjunct_order(word: str) -> bool:
     return _WRONG_ORDER_RE.search(word) is not None
 

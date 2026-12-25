@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-
-package dev.patrickgold.florisboard.ime.voice.shrota
+package org.akshar.linguistics.lm
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,16 +23,12 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.akshar.linguistics.lm.AksharMixtureLanguageModel
-import org.akshar.linguistics.lm.AksharNgramLanguageModel
-import org.akshar.linguistics.lm.NepaliLanguageModel
-import java.security.MessageDigest
 
 /**
  * Read access to the place language model packs are installed in. On Android this is the APK's
  * own assets; tests use a directory.
  */
-interface ShrotaPackFiles {
+interface LanguageModelPackFiles {
     /** Names of the entries directly under [dir], or an empty list when there is no such folder. */
     fun list(dir: String): List<String>
 
@@ -48,7 +43,7 @@ interface ShrotaPackFiles {
 }
 
 /** One installed pack, as its `PACK.json` describes it. For the licences screen and for tests. */
-class ShrotaLanguageModelPack(
+class LanguageModelPack(
     val id: String,
     val licence: String,
     val attribution: String,
@@ -57,9 +52,9 @@ class ShrotaLanguageModelPack(
 )
 
 /** The language model built from the installed packs, and the packs it was built from. */
-class ShrotaLoadedLanguageModel(
+class LoadedLanguageModel(
     val model: NepaliLanguageModel,
-    val packs: List<ShrotaLanguageModelPack>,
+    val packs: List<LanguageModelPack>,
 )
 
 /**
@@ -72,9 +67,12 @@ class ShrotaLoadedLanguageModel(
  *
  * Nothing is downloaded and nothing is written. A pack that is incomplete, damaged, or whose
  * manifest does not describe its file is left out; when no pack is left the answer is null and
- * dictation runs without a language model. No call here throws.
+ * every feature runs without a language model. No call here throws.
+ *
+ * Typing and voice ask one holder for the result (`LanguageModelHolder` on the JVM and Android),
+ * so the installed packs are opened once and one model object serves the whole keyboard.
  */
-object ShrotaLanguageModelPacks {
+object LanguageModelPacks {
     const val ASSET_DIR: String = "ime/lm/ne_NP"
     const val MANIFEST: String = "PACK.json"
     const val COMPONENT: String = "language-model"
@@ -83,8 +81,8 @@ object ShrotaLanguageModelPacks {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** The model of all usable packs under [dir], or null when there is none. */
-    fun load(files: ShrotaPackFiles, dir: String = ASSET_DIR): ShrotaLoadedLanguageModel? = try {
-        val packs = ArrayList<ShrotaLanguageModelPack>()
+    fun load(files: LanguageModelPackFiles, dir: String = ASSET_DIR): LoadedLanguageModel? = try {
+        val packs = ArrayList<LanguageModelPack>()
         val models = ArrayList<AksharNgramLanguageModel>()
         for (name in files.list(dir).sorted()) {
             val opened = try {
@@ -97,7 +95,7 @@ object ShrotaLanguageModelPacks {
         }
         when (models.size) {
             0 -> null
-            1 -> ShrotaLoadedLanguageModel(models[0], packs)
+            1 -> LoadedLanguageModel(models[0], packs)
             else -> mixtureOf(models, packs)
         }
     } catch (_: Throwable) {
@@ -107,21 +105,21 @@ object ShrotaLanguageModelPacks {
     /** All packs mixed; when they cannot be mixed, the one that knows the most words on its own. */
     private fun mixtureOf(
         models: List<AksharNgramLanguageModel>,
-        packs: List<ShrotaLanguageModelPack>,
-    ): ShrotaLoadedLanguageModel = try {
-        ShrotaLoadedLanguageModel(AksharMixtureLanguageModel.of(models), packs)
+        packs: List<LanguageModelPack>,
+    ): LoadedLanguageModel = try {
+        LoadedLanguageModel(AksharMixtureLanguageModel.of(models), packs)
     } catch (_: Throwable) {
         val largest = models.indices.maxByOrNull { models[it].vocabularySize }!!
-        ShrotaLoadedLanguageModel(models[largest], listOf(packs[largest]))
+        LoadedLanguageModel(models[largest], listOf(packs[largest]))
     }
 
     private fun isPlainName(name: String): Boolean =
         name.isNotEmpty() && '/' !in name && '\\' !in name && name != "." && name != ".."
 
     private fun openPack(
-        files: ShrotaPackFiles,
+        files: LanguageModelPackFiles,
         packDir: String,
-    ): Pair<ShrotaLanguageModelPack, AksharNgramLanguageModel>? {
+    ): Pair<LanguageModelPack, AksharNgramLanguageModel>? {
         val manifestBytes = files.read("$packDir/$MANIFEST") ?: return null
         val manifest = json.parseToJsonElement(manifestBytes.decodeToString()).jsonObject
         fun text(key: String): String? = manifest[key]?.jsonPrimitive?.contentOrNull
@@ -149,53 +147,11 @@ object ShrotaLanguageModelPacks {
             val words = described["vocab_size"]?.jsonPrimitive?.intOrNull
             if (size != null && size != model.sizeBytes) continue
             if (words != null && words != model.vocabularySize) continue
-            val pack = ShrotaLanguageModelPack(id, licence, text("attribution").orEmpty(), file, model.vocabularySize)
+            val pack = LanguageModelPack(id, licence, text("attribution").orEmpty(), file, model.vocabularySize)
             return pack to model
         }
         return null
     }
 
-    private fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-}
-
-/**
- * Keeps the language model of a process: loaded at most once, handed out without waiting.
- *
- * [ensureLoaded] runs on the worker thread that loads the voice engine. [current] is what the
- * engine's supplier returns; it never blocks and never loads. A load that fails is remembered, so
- * a keyboard without a pack does not look for one again before every dictation; [release] forgets
- * both the model and the failure.
- */
-class ShrotaLanguageModelHolder {
-    @Volatile
-    private var loaded: ShrotaLoadedLanguageModel? = null
-
-    @Volatile
-    private var attempted = false
-
-    /** The model, or null when none is installed, none could be loaded, or none was looked for yet. */
-    val current: NepaliLanguageModel? get() = loaded?.model
-
-    /** The packs the current model was built from. */
-    val packs: List<ShrotaLanguageModelPack> get() = loaded?.packs.orEmpty()
-
-    /** Runs [load] unless an earlier call already did. Never throws. */
-    @Synchronized
-    fun ensureLoaded(load: () -> ShrotaLoadedLanguageModel?) {
-        if (attempted) return
-        attempted = true
-        loaded = try {
-            load()
-        } catch (_: Throwable) {
-            null
-        }
-    }
-
-    /** Drops the model (a running dictation keeps its own reference) so the next load starts afresh. */
-    @Synchronized
-    fun release() {
-        loaded = null
-        attempted = false
-    }
+    private fun sha256(bytes: ByteArray): String = Sha256.hex(bytes)
 }

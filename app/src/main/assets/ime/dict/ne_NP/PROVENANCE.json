@@ -60,7 +60,8 @@
       "word_tokens_in_rows": 889291,
       "size_calibration_words": 100,
       "size_reference_corpus": "opus-globalvoices-ne",
-      "rows_used": 15191,
+      "rows_used": 16017,
+      "rows_of_listed_words": 826,
       "rows_in_table": 20493,
       "unigram_table_sha256": "9dbcad28bdf98c27e1b6031bc91417c93f37412a4e403c39bda94f8433b520f8",
       "attribution": "Leipzig Corpora Collection (Leipzig University), nep_news_2020_100K. D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012.",
@@ -71,14 +72,14 @@
     "shares": {
       "base": 1.0
     },
-    "zero_evidence_probability": 6.368306959131406e-07,
-    "top_probability": 0.01837491184863844,
+    "zero_evidence_probability": 6.392621141742746e-07,
+    "top_probability": 0.018374622253991987,
     "top_word": "छ",
     "groups": {
       "base": {
-        "shape": 1.016,
-        "zero_evidence_probability": 6.368306959131406e-07,
-        "top_probability": 0.01837491184863844,
+        "shape": 1.0316,
+        "zero_evidence_probability": 6.392621141742746e-07,
+        "top_probability": 0.018374622253991987,
         "top_word": "छ",
         "parts": {
           "general": [
@@ -105,6 +106,12 @@
       }
     },
     "shares_origin": "given"
+  },
+  "engine_forms_table": {
+    "file": "tools/dict-pipeline/sources/akshar/engine_forms.tsv.gz",
+    "sha256": "08e07b4550a61cc67ae92d5bf70afe8782ec06ae4e9c531df58e583a2b13428f",
+    "rows": 2827,
+    "note": "The engine's reading of entries as regular forms (engine_forms.py); lexicon words and rule labels only."
   },
   "extended_akd_sources": {
     "foss_only": true,
@@ -179,7 +186,7 @@
     "vocabulary_before_repairs": 165478,
     "repairs_applied": 475,
     "repairs_listed_only": 27,
-    "secondary_variant_by_rule": 18,
+    "secondary_variant_by_rule": 67,
     "flagged_offensive_words": 30,
     "pairs": {
       "rows_read": 2439,
@@ -198,15 +205,33 @@
       "heads": 257,
       "pairs_stored": 489
     },
+    "entries_per_rule": {
+      "attested-in-independent-groups": 4832,
+      "bare-verb-stem-unattested": 1581,
+      "closed-class-marker": 15,
+      "corpus-word-thin-evidence": 914,
+      "engine-starter-list": 356,
+      "form-of-common-entry": 560,
+      "form-of-entry": 126457,
+      "glued-form-unattested": 245,
+      "lexeme-with-little-evidence": 8074,
+      "lexeme-without-corpus-evidence": 22255,
+      "name-list": 33,
+      "no-lexical-or-corpus-evidence": 139,
+      "participle-and-auxiliary-written-as-one": 12,
+      "stray-final-halanta": 1
+    },
+    "entries_read_as_forms_by_the_engine": 2471,
+    "legacy_rows_of_listed_words": 826,
     "entries": 165474,
     "entries_per_tier": {
       "BOUND_MARKER": 15,
-      "COMMON": 4237,
+      "COMMON": 5188,
       "FRAGMENT": 1582,
-      "INFLECTED": 126457,
+      "INFLECTED": 127017,
       "PROPER_NOUN": 33,
-      "RARE": 31667,
-      "UNVERIFIED": 1483
+      "RARE": 30329,
+      "UNVERIFIED": 1310
     },
     "aliases": 488,
     "zero_evidence_weight": 1,
@@ -215,8 +240,8 @@
   },
   "outputs": {
     "akshar_ne_v1.tsv": {
-      "sha256": "ab49591980e0b76962a15304ad687a86bf21b04f6b25101b93bb088d13f4f489",
-      "bytes": 4981051,
+      "sha256": "f46230baa9795d239fff14ebd70394b0f16f1ed244222ca2798bfbde5f03a568",
+      "bytes": 4981391,
       "entries": 165474
     },
     "akshar_ne_bigrams_v1.tsv": {
@@ -239,13 +264,13 @@
       "bytes": 26419
     },
     "akshar_ne_v1.akd": {
-      "sha256": "c0af0d3f5212c0f6c5d7c4eb788ba0f0a493acd4f07e56b981b9a258e8a2e82d",
-      "bytes": 4659333,
-      "gzip_bytes": 2035189,
+      "sha256": "5e04c37524e56493b226fc9e55fcf3cc76eda774e67c0f476f81067fb646f45d",
+      "bytes": 4659342,
+      "gzip_bytes": 2036094,
       "entries": 165474,
       "mwe_and_bigram_heads": 257,
       "format": "AKD1-v1",
-      "payload_crc32": "0xae1db56d",
+      "payload_crc32": "0x0487c03b",
       "foss_only": true,
       "compiled_from": [
         "akshar_ne_v1.tsv",

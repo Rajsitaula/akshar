@@ -292,6 +292,25 @@ class WeightModel:
             return self._zero if prior is None or p <= self._pooled_zero() else self._spread(p, None)
         return self._spread(p, self._usable(word))
 
+    def common_rate(self, word: str) -> float:
+        """The rate the tier rule reads (``tiers.COMMON_MIN_PER_MILLION``): the larger of the pooled
+        probability of step 2 and the register-balanced value of step 4; 0.0 for a word that no
+        corpus shows.
+
+        The pool is dominated by its largest corpus, so a word of a small register (everyday
+        speech in a pool of news) has a low pooled rate however often that register uses it. Step
+        4 gives every register the same say, after the shrinkage of step 3 has pulled the count
+        of a small part towards the pool. The larger of the two is taken because the
+        tier asks whether the word is in common use in the pool or in the balanced view; how
+        evenly it is spread is what the weight is for.
+        """
+        if not self.evidence.corpora:
+            return 0.0
+        p, total = self.pooled(word, None)
+        if total == 0:
+            return 0.0
+        return max(p, self._spread(p, self._usable(word)))
+
     def weight_of(self, probability: float) -> int:
         if probability <= self._zero:
             return 1
@@ -415,6 +434,10 @@ class MixtureModel:
 
     def probability(self, word: str, prior: Optional[float] = None) -> float:
         return sum(self.shares[g] * m.dispersed_probability(word, prior) for g, m in self.models.items())
+
+    def common_rate(self, word: str) -> float:
+        """The mixture of the groups' :meth:`WeightModel.common_rate`, with the shares of the weights."""
+        return sum(self.shares[g] * m.common_rate(word) for g, m in self.models.items())
 
     def weight_of(self, probability: float) -> int:
         if probability <= self._zero:

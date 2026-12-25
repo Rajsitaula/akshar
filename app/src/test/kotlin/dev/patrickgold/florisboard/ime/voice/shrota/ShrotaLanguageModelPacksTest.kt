@@ -20,6 +20,10 @@ package dev.patrickgold.florisboard.ime.voice.shrota
 import org.akshar.linguistics.lm.AklmFiles
 import org.akshar.linguistics.lm.AksharMixtureLanguageModel
 import org.akshar.linguistics.lm.AksharNgramLanguageModel
+import org.akshar.linguistics.lm.LanguageModelHolder
+import org.akshar.linguistics.lm.LanguageModelPackFiles
+import org.akshar.linguistics.lm.LanguageModelPacks
+import org.akshar.linguistics.lm.LoadedLanguageModel
 import org.akshar.linguistics.lm.NepaliLanguageModel
 import java.io.File
 import java.nio.file.Files
@@ -56,7 +60,7 @@ class ShrotaLanguageModelPacksTest {
     }
 
     /** A directory as the pack store. Models are mapped, as the app maps them from its assets. */
-    private inner class DirectoryFiles : ShrotaPackFiles {
+    private inner class DirectoryFiles : LanguageModelPackFiles {
         var opened = 0
         override fun list(dir: String): List<String> = File(root, dir).list()?.toList().orEmpty()
         override fun read(path: String): ByteArray? = File(root, path).takeIf { it.isFile }?.readBytes()
@@ -77,17 +81,17 @@ class ShrotaLanguageModelPacksTest {
         model: ByteArray = fixture("tiny-columns.aklm"),
         licence: ByteArray? = "Licence text of pack $id".toByteArray(),
         licenceSha: String? = licence?.let { sha256(it) },
-        component: String = ShrotaLanguageModelPacks.COMPONENT,
+        component: String = LanguageModelPacks.COMPONENT,
         fileName: String = "$id.aklm",
         sizeBytes: Int = model.size,
         manifest: String? = null,
     ): File {
-        val dir = File(root, "${ShrotaLanguageModelPacks.ASSET_DIR}/$id")
+        val dir = File(root, "${LanguageModelPacks.ASSET_DIR}/$id")
         dir.mkdirs()
         if (licence != null) File(dir, "LICENSE").writeBytes(licence)
         File(dir, fileName.substringAfterLast('/')).writeBytes(model)
         val pin = licenceSha?.let { "\"licence_file_sha256\": \"$it\"," } ?: ""
-        File(dir, ShrotaLanguageModelPacks.MANIFEST).writeText(
+        File(dir, LanguageModelPacks.MANIFEST).writeText(
             manifest ?: """
             {"id": "$id", "component": "$component", "class": "pack", "licence_spdx": "CC-BY-SA-4.0",
              "licence_file": "LICENSE", $pin "attribution": "Test pack $id.",
@@ -97,12 +101,12 @@ class ShrotaLanguageModelPacksTest {
         return dir
     }
 
-    private fun load(): ShrotaLoadedLanguageModel? = ShrotaLanguageModelPacks.load(DirectoryFiles())
+    private fun load(): LoadedLanguageModel? = LanguageModelPacks.load(DirectoryFiles())
 
     @Test
     fun `without a pack folder there is no model and nothing is thrown`() {
         assertNull(load())
-        File(root, ShrotaLanguageModelPacks.ASSET_DIR).mkdirs()
+        File(root, LanguageModelPacks.ASSET_DIR).mkdirs()
         assertNull(load())
     }
 
@@ -166,18 +170,18 @@ class ShrotaLanguageModelPacksTest {
     @Test
     fun `a file that throws anything at all means no model`() {
         writePack("open-sa")
-        val failing = object : ShrotaPackFiles {
+        val failing = object : LanguageModelPackFiles {
             override fun list(dir: String): List<String> = listOf("open-sa")
             override fun read(path: String): ByteArray? = File(root, path).takeIf { it.isFile }?.readBytes()
             override fun openModel(path: String): AksharNgramLanguageModel = throw OutOfMemoryError("test")
         }
-        assertNull(ShrotaLanguageModelPacks.load(failing))
-        val broken = object : ShrotaPackFiles {
+        assertNull(LanguageModelPacks.load(failing))
+        val broken = object : LanguageModelPackFiles {
             override fun list(dir: String): List<String> = throw IllegalStateException("test")
             override fun read(path: String): ByteArray? = null
             override fun openModel(path: String): AksharNgramLanguageModel = error("test")
         }
-        assertNull(ShrotaLanguageModelPacks.load(broken))
+        assertNull(LanguageModelPacks.load(broken))
     }
 
     @Test
@@ -205,7 +209,7 @@ class ShrotaLanguageModelPacksTest {
     @Test
     fun `the holder loads once, remembers a failure and starts afresh after release`() {
         writePack("open-sa")
-        val holder = ShrotaLanguageModelHolder()
+        val holder = LanguageModelHolder()
         assertNull(holder.current)
         var calls = 0
         holder.ensureLoaded {

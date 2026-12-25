@@ -144,6 +144,8 @@ fun VoiceInputPanel(
     val activeInfo by editorInstance.activeInfoFlow.collectAsState()
     val activeSubtype by subtypeManager.activeSubtypeFlow.collectAsState()
     val nepaliProvider by prefs.voice.nepaliProvider.collectAsState()
+    val numberStyle by prefs.voice.numberStyle.collectAsState()
+    val numberInternationalDigits by prefs.voice.numberInternationalDigits.collectAsState()
     val storedConsent by prefs.voice.systemVoiceConsent.collectAsState()
     val failedLanguages by VoiceSessionRegistry.systemOnDeviceFailedLanguages.collectAsState()
     val permissionOutcome by VoicePermissionActivity.outcomeFlow.collectAsState()
@@ -196,7 +198,10 @@ fun VoiceInputPanel(
                 session.shrota.startDictation(
                     VoiceDictationWriter(
                         textBeforeCursor = { observedTextBeforeCursor(editorInstance) },
-                        newComposer = VoiceTextProcessing::newComposer,
+                        // Dictated numbers are written the way the user chose; the engine is local and keeps nothing.
+                        newComposer = { before ->
+                            VoiceTextProcessing.newComposer(before, numberStyle.options(numberInternationalDigits))
+                        },
                         commit = commit,
                     ),
                 )

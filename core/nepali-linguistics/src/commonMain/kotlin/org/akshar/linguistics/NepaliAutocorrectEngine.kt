@@ -19,6 +19,7 @@ package org.akshar.linguistics
 import kotlin.math.exp
 import org.akshar.linguistics.morph.NepaliMorphology
 import org.akshar.linguistics.morph.Spelling
+import org.akshar.linguistics.numbers.NepaliNumberEngine
 
 /**
  * Spelling correction for Devanagari typed directly (Bakaman/Traditional or a Devanagari layout).
@@ -101,6 +102,8 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
     fun isValidWord(word: String, overlay: UserLexiconOverlay? = null): Boolean {
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
         val w = DevanagariUnicodeComposer.normalizeDevanagari(word.trim())
+        // A number word in any accepted spelling and anything written with a digit is left alone.
+        if (NepaliNumberEngine.isProtected(w)) return true
         // Two words written as one (गर्दैछ) and forms of rare short roots are left alone as well.
         return NepaliMorphology.recognise(w, lexicon, activeOverlay, weakRoots = true)
             .isKnown(Spelling.JOINED, weakRoots = true)
@@ -119,6 +122,8 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
         val word = DevanagariUnicodeComposer.normalizeDevanagari(typed.trim())
         if (maxCandidates <= 0 || word.isEmpty() || !DevanagariUnicodeComposer.containsDevanagari(word)) return emptyList()
+        // Numbers are never corrected into a neighbour: `उनन्तीस` is not a misspelt `उनन्चालीस`, `२०८१` is not a word.
+        if (NepaliNumberEngine.isProtected(word)) return emptyList()
         val maxCost = if (word.length >= 6) 1.5 else 1.0
 
         class Hit(

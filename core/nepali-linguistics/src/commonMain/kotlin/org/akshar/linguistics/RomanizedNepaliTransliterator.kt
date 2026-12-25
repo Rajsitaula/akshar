@@ -16,7 +16,10 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.context.RomanContextRule
+import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import org.akshar.linguistics.morph.NepaliMorphology
+import org.akshar.linguistics.numbers.NepaliNumberEngine
 import kotlin.math.exp
 import kotlin.math.sqrt
 
@@ -33,6 +36,14 @@ import kotlin.math.sqrt
  *    with [PhoneticSyllableLattice] spellings for unseen words.
  * 4. **Context** – bigrams with `previousNepaliWord` boost likely continuations (`मेरो` -> `नाम`).
  * 5. **Verbatim fallback** – the Latin token is always offered (when `maxCandidates >= 2`).
+ * 6. **Language model (optional)** – a call that is given a [NepaliTypingLanguageModel] adds its
+ *    bounded context evidence to the candidates when there are previous words
+ *    ([NepaliTypingLanguageModel.addContextEvidence]). Without one, or without previous words,
+ *    the ranking is exactly what it was.
+ * 7. **Kind of the previous word (optional)** – a call that is given a [RomanContextRule] adds a
+ *    bounded shift to candidates that the kind of the previous word (a number, a noun with a case
+ *    marker, a verb form) makes more or less likely. Without one, or without a previous word, the
+ *    ranking is exactly what it was.
  *
  * Phase 2 additions (all optional, Phase 1 behaviour is unchanged with the defaults):
  * - an [EnglishWordEngine] (constructor or per call) recognises real English words beyond the
@@ -98,6 +109,8 @@ class RomanizedNepaliTransliterator(
         allowPossiblyOffensive: Boolean = false,
         englishEngine: EnglishWordEngine? = this.englishEngine,
         previousPreviousNepaliWord: String? = null,
+        languageModel: NepaliTypingLanguageModel? = null,
+        contextRule: RomanContextRule? = null,
     ): List<TransliterationCandidate> {
         val token = romanizedWord.trim()
         if (token.isEmpty() || maxCandidates <= 0) return emptyList()
@@ -457,6 +470,15 @@ class RomanizedNepaliTransliterator(
             }
         }
 
+        // Context evidence of the word language model, when the caller has one: a bounded shift
+        // per candidate, and none without previous words. Applied before the personal prefix
+        // completions, which are placed relative to the leading candidate.
+        languageModel?.addContextEvidence(scores, previous, prevPrev)
+
+        // The kind of the previous word (a number, a marked noun, a verb form): a bounded shift
+        // per candidate from a small table, and none without a previous word.
+        contextRule?.apply(scores, previous, lexicon)
+
         val isNepaliOnlyMode = enh.enabled && enh.mode == TransliterationMode.NEPALI_ONLY
         val confirmedVerbatimPref = !isNepaliOnlyMode && activeOverlay?.prefersVerbatimRoman(lower) == true
         val confirmedNepaliPref = activeOverlay?.prefersNepaliRoman(lower) == true
@@ -568,10 +590,43 @@ class RomanizedNepaliTransliterator(
             if (autoCommit) autoCommitAssigned = true
             TransliterationCandidate(text, confidences[i], isAutoCommit = autoCommit, isVerbatim = verbatim)
         }
-        return if (expansion != null) listOf(TransliterationCandidate(expansion, 1.0, isAutoCommit = false)) + body else body
+        val row = withDigitForm(body, bodyMax)
+        if (expansion == null) return row
+        return listOf(TransliterationCandidate(expansion, 1.0, isAutoCommit = false)) + row
+    }
+
+    /**
+     * Offers the digits of a number word below the word itself: `pachas` gives `पचास` first and `५०` lower
+     * down. The word keeps its place and its auto-commit; the digits are never auto-committed. In a full
+     * row the digits take the place of the weakest word, never of the typed letters.
+     */
+    private fun withDigitForm(body: List<TransliterationCandidate>, limit: Int): List<TransliterationCandidate> {
+        val first = body.firstOrNull() ?: return body
+        // `छ` is the verb "is" nearly every time it is typed: no `६` there.
+        if (first.isVerbatim || limit < MIN_ROW_FOR_DIGITS || first.text == COPULA_CHA) return body
+        val digits = NepaliNumberEngine.digitForm(first.text) ?: return body
+        if (body.any { it.text == digits }) return body
+        val row = ArrayList(body)
+        if (row.size >= limit) {
+            var weakest = row.size - 1
+            while (weakest > 0 && row[weakest].isVerbatim) weakest--
+            if (weakest == 0) return body
+            row.removeAt(weakest)
+        }
+        val lowest = row.minOf { it.confidence }
+        val at = if (row[row.size - 1].isVerbatim && row.size > 1) row.size - 1 else row.size
+        row.add(at, TransliterationCandidate(digits, lowest * DIGIT_FORM_CONFIDENCE, isAutoCommit = false))
+        return row
     }
 
     companion object {
+        /** A row shorter than this has no room for the digits of a number word. */
+        private const val MIN_ROW_FOR_DIGITS = 3
+
+        /** The digit form ranks under everything else in the row. */
+        private const val DIGIT_FORM_CONFIDENCE = 0.5
+        private const val COPULA_CHA = "\u091B"
+
         /**
          * Returns the plain ITRANS-like lowercase romanization of a Devanagari [word]
          * (`नमस्ते` -> `namaste`), useful for indexing personal Devanagari words in swipe typing.

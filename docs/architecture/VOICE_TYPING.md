@@ -145,7 +145,7 @@ dropped immediately, so the recognizer holds at most 20 s of audio (its buffers 
 ### Decoding
 
 `ShrotaLexiconDecoder` replaces plain greedy CTC for previews and final text. It is a CTC prefix
-beam search (8 beams, at most 5 tokens per frame) over the model's own output with two additions
+beam search (8 beams, at most 5 tokens per frame) over the model's own output with four additions
 that use only knowledge the keyboard already has:
 
 - Known-word bonus: when a hypothesis completes a word that the Akshar lexicon contains, or that
@@ -162,9 +162,35 @@ that use only knowledge the keyboard already has:
   is (a vowel sign after a vowel sign or a virama, a virama after anything but a consonant, and so
   on). The tokenizer's pieces can be concatenated into such sequences.
 
-There is no word list of corrections and no rule keyed to particular words. The two weights were
-chosen on FLEURS dev and reported on FLEURS test. Decoding costs well under 1% of real time on the
-benchmark machine.
+- Number-word bonus: a word that the shared number engine reads as a number word
+  (`NepaliNumberEngine.isNumberWord`: `पचास`, `सत्ताइस`, `सय`, in any accepted spelling) gets 0.4 per
+  character on top of the known-word bonus.
+- Digit-letter penalty: a word loses 4.0 for every place where it glues a digit to Devanagari letters
+  in a way Nepali writing does not use (`NepaliNumberEngine.digitLetterBreaks`). The model's
+  vocabulary has the ten Devanagari digits and it often writes half of a spoken number with them
+  (`ए१` for `एघार`, `पचा०` for `पचास`, `४या६` for `छयालीस`). Endings that are written after digits
+  (`५औँ`, `२०८१मा`, `१०वटा`, `१२बजे`) cost nothing.
+
+There is no word list of corrections and no rule keyed to particular words; the number words come
+from the engine's grammar of numbers, not from a list made for the recognizer. The first two weights
+were chosen on FLEURS dev and reported on FLEURS test. The two number weights were chosen on the `dev`
+takes of a spoken-number set as the largest gain there that does not raise the FLEURS dev word error
+rate on the whole split or on either half, and reported on its `test` takes
+(`benchmarks/reports/shrota-numbers.md`). Both are scores, not bans: clear audio still wins. They are
+off in `ShrotaDecoderConfig.LANGUAGE_MODEL`: measured with the final model files on the `dev` splits,
+every bonus above 0 costs words on one half of FLEURS dev, and the penalty alone gains one recording
+for two more wrong numbers. With a model pack installed the right number is written for 58.78% of the
+`dev` recordings, against 62.72% without a pack and with the two weights (section 10.1 of the report).
+Decoding costs well under 1% of real time on the benchmark machine.
+
+- Rival test for numbers (`ShrotaDecoderConfig.numberRivalMargin`, 0 = off, the default): where the
+  best alternative is a number and another alternative of the same search, within the margin of its
+  total score, reads as a different number, the segment is decoded once more without the two number
+  weights and that answer is kept. A wrong number is worse for a writer than no number, and the two
+  weights add wrong numbers (52 to 71 on the 507 `dev` recordings). At margin 1 the rule keeps 59 of
+  the 73 extra right numbers and adds 5 wrong numbers instead of 19; no margin brings wrong numbers
+  back to 52, which was the condition for turning it on, so it is off. FLEURS dev and the decode
+  time do not move at any margin (section 10.3 of the report).
 
 #### Optional word language model
 
@@ -187,16 +213,19 @@ once per dictation on the worker thread. When it returns a model that knows at l
 
 Where the model comes from: `ShrotaVoiceController.loadEngine` looks for language model packs in
 the APK's own assets, `ime/lm/ne_NP/<pack>/` with a `PACK.json`, the licence text it names and one
-`.aklm` model file (`ShrotaLanguageModelPacks`; the rules are in
-`docs/linguistics/LANGUAGE_MODEL.md`, section 6.1). **No pack is in the repository or in any
+`.aklm` model file (`LanguageModelPacks` in `core/nepali-linguistics`; the rules are in
+`docs/linguistics/LANGUAGE_MODEL.md`, section 6.1). The model belongs to the whole keyboard:
+`AksharLanguageModels` holds it for the process, and next-word prediction and Romanized
+candidates use the same object, so nothing is loaded twice. **No pack is in the repository or in any
 build today**, so dictation runs without a model exactly as before; whether a pack ships is the
 owner's decision.
 
 - The model file is mapped in place from the APK and not copied, which is why `aklm` is on the
   `noCompress` list of `app/build.gradle.kts` next to `onnx`. Several packs are mixed with the
   weights stored in their files.
-- The packs are looked for once per process, on the worker thread that loads the voice engine
-  (`ShrotaLanguageModelHolder`); "no pack" is remembered too. The look-ahead index is heap, so
+- The packs are looked for once per process, by whichever asks first: the worker thread that
+  loads the voice engine, or the background thread that typing starts
+  (`AksharLanguageModels`, a `LanguageModelHolder`); "no pack" is remembered too. The look-ahead index is heap, so
   it is built with each voice engine and freed with it (after `IDLE_RELEASE_MS`).
   `trimMemory` lets go of both.
 - A pack without its licence text, a damaged or compressed model file, a manifest that does not
@@ -480,8 +509,9 @@ asked, its buttons, and its strings in both languages.
 - Not yet verified on a physical Android device; see
   `benchmarks/reports/shrota-android-evaluation.md`.
 - The recogniser writes no punctuation. The text stage adds the full stop (।) and, in clear
-  cases, a question mark; it places no commas and does not format numerals (see
-  `VOICE_TEXT_PROCESSING.md`). No English or mixed-language recognition on device.
+  cases, a question mark; it places no commas. Numbers are written as the recognizer wrote them
+  unless the user chooses digits in "Numbers in dictation" (see `VOICE_TEXT_PROCESSING.md`). No
+  English or mixed-language recognition on device.
 - The decoder can use a word language model and a user word list, but `ShrotaVoiceController`
   passes neither yet, and the model that qualifies ships only as a separate pack. Nothing about
   it is measured on a phone.

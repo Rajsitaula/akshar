@@ -22,6 +22,7 @@ import dev.patrickgold.florisboard.ime.core.Subtype
 import dev.patrickgold.florisboard.ime.editor.EditorContent
 import dev.patrickgold.florisboard.ime.editor.EditorRange
 import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
+import dev.patrickgold.florisboard.ime.nlp.AksharLanguageModels
 import dev.patrickgold.florisboard.ime.nlp.BreakIteratorGroup
 import dev.patrickgold.florisboard.ime.nlp.SpellingProvider
 import dev.patrickgold.florisboard.ime.nlp.SpellingResult
@@ -113,6 +114,14 @@ class NepaliDevanagariProvider(
             return emptyList()
         }
         AksharLinguisticsStore.ensureLoaded(context)
+        // Optional word language model: looked for once, off the typing path; null until it is
+        // loaded, when no pack is installed, and in every field that takes no suggestions.
+        AksharLanguageModels.ensureLoadedInBackground(context)
+        val languageModel = AksharLanguageModels.typingModelFor(
+            keyVariation = keyboardManager.activeState.keyVariation,
+            inputVariation = editorInstance.activeInfo.inputAttributes.variation,
+            inputType = editorInstance.activeInfo.inputAttributes.type,
+        )
         val limit = maxCandidateCount.coerceIn(1, 8)
         val composing = content.composingText
         val overlay = if (canUsePersonalData) AksharLinguisticsStore.syncedOverlay(subtype.primaryLocale) else null
@@ -162,6 +171,7 @@ class NepaliDevanagariProvider(
                         overlay = overlay,
                         allowPossiblyOffensive = allowPossiblyOffensive,
                         previousPreviousNepaliWord = prevPrevWord,
+                        languageModel = languageModel,
                     )
                 } else {
                     emptyList()

@@ -17,12 +17,14 @@
 package dev.patrickgold.florisboard.ime.nlp.nepali
 
 import android.content.Context
+import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.core.Subtype
 import dev.patrickgold.florisboard.ime.editor.EditorContent
 import dev.patrickgold.florisboard.ime.editor.EditorRange
 import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
 import dev.patrickgold.florisboard.ime.nlp.BreakIteratorGroup
+import dev.patrickgold.florisboard.ime.nlp.AksharLanguageModels
 import dev.patrickgold.florisboard.ime.nlp.PersonalizationPrivacyGate
 import dev.patrickgold.florisboard.ime.nlp.SpellingProvider
 import dev.patrickgold.florisboard.ime.nlp.SpellingResult
@@ -36,6 +38,7 @@ import dev.patrickgold.florisboard.nlpManager
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.numbers.NepaliNumberEngine
 
 /**
  * Offline Romanized Nepali transliteration and suggestion provider powered by the
@@ -144,6 +147,7 @@ class NepaliRomanizedProvider(
     private val editorInstance by context.editorInstance()
     private val keyboardManager by context.keyboardManager()
     private val nlpManager by context.nlpManager()
+    private val prefs by FlorisPreferenceStore
     @Volatile
     private var lastContextWordForLearn: String? = null
     private val glideVocabLock = Any()
@@ -229,6 +233,10 @@ class NepaliRomanizedProvider(
             inputType = inputType,
         )
         AksharLinguisticsStore.ensureLoaded(context)
+        // Optional word language model: looked for once, off the typing path; null until it is
+        // loaded, when no pack is installed, and in every field that takes no suggestions.
+        AksharLanguageModels.ensureLoadedInBackground(context)
+        val languageModel = AksharLanguageModels.typingModelFor(keyVariation, inputVariation, inputType)
         val limit = maxCandidateCount.coerceIn(1, 8)
         val raw = content.composingText
         val overlay = if (canUsePersonalData) AksharLinguisticsStore.syncedOverlay(subtype.primaryLocale) else null
@@ -244,6 +252,7 @@ class NepaliRomanizedProvider(
                 overlay = overlay,
                 allowPossiblyOffensive = allowPossiblyOffensive,
                 previousPreviousNepaliWord = prevPrevWord,
+                languageModel = languageModel,
             )
             return nextWords.map { candidate ->
                 WordSuggestionCandidate(
@@ -266,8 +275,9 @@ class NepaliRomanizedProvider(
             allowPossiblyOffensive = allowPossiblyOffensive,
             englishEngine = AksharLinguisticsStore.englishEngine,
             previousPreviousNepaliWord = prevPrevWord,
+            languageModel = languageModel,
         )
-        return candidates.map { candidate ->
+        val row = candidates.map { candidate ->
             WordSuggestionCandidate(
                 text = candidate.text,
                 secondaryText = AksharCandidatePresentation.romanizedSecondaryText(
@@ -282,6 +292,22 @@ class NepaliRomanizedProvider(
                 rawTypedText = raw.takeIf { it.isNotBlank() && !candidate.isVerbatim },
             )
         }
+        // By setting: a number typed with the Latin number row is also offered in Devanagari digits. The
+        // typed digits stay first and are what Space commits; the offer is never auto-committed or learned.
+        val devanagari = if (prefs.suggestion.devanagariDigitCandidate.get()) {
+            NepaliNumberEngine.devanagariDigits(raw)
+        } else {
+            null
+        }
+        if (devanagari == null || row.isEmpty() || row.size >= limit) return row
+        return row + WordSuggestionCandidate(
+            text = devanagari,
+            secondaryText = null,
+            confidence = 0.0,
+            isEligibleForAutoCommit = false,
+            isEligibleForUserRemoval = false,
+            sourceProvider = this,
+        )
     }
 
     /**
@@ -318,6 +344,12 @@ class NepaliRomanizedProvider(
             allowPossiblyOffensive = allowPossiblyOffensive,
             englishEngine = AksharLinguisticsStore.englishEngine,
             previousPreviousNepaliWord = prevPrevWord,
+            // The same model as in suggest(), so that Space commits the candidate that is shown.
+            languageModel = AksharLanguageModels.typingModelFor(
+                keyVariation = keyVariation,
+                inputVariation = inputAttributes.variation,
+                inputType = inputAttributes.type,
+            ),
         ).firstOrNull { it.isAutoCommit } ?: return null
         return WordSuggestionCandidate(
             text = autoCandidate.text,

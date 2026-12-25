@@ -49,6 +49,8 @@ import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaTokenizer
 import dev.patrickgold.florisboard.ime.voice.shrota.ShrotaVocabularyBound
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -57,6 +59,7 @@ import kotlinx.serialization.json.putJsonObject
 import org.akshar.linguistics.AksharDictionaryLoader
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.lm.AklmFiles
+import org.akshar.linguistics.numbers.NepaliNumberEngine
 import org.akshar.linguistics.lm.AksharMixtureLanguageModel
 import org.akshar.linguistics.lm.NepaliLanguageModel
 import java.io.File
@@ -92,6 +95,9 @@ private const val LAB_USAGE = """usage: ShrotaDecoderLab <command> --pack <dir> 
   deletions --store <dir> --dataset <spec> --config <before> --config <after> [--lm <model>] [--top N]
           Which reference words the second configuration drops that the first one wrote, sorted by
           length, place, frequency and neighbours, and which words it inserts.
+  nbest   --store <dir> --config <spec> [--config <spec> ...] --out <dir> [--top N] [--lm <model>]
+          The N best alternatives of every segment with their scores and how the number engine reads
+          them, one file per configuration, for studying a decision rule.
   batch   --script <file> [options shared by every line]
           One command per line of the file (`# comment` lines are skipped), all in one process, so the
           store, the lexicon and the language model are loaded once.
@@ -186,6 +192,9 @@ private class LabConfig(val name: String, val spec: String) {
             endOfSentenceWeight = float("eos") ?: base.endOfSentenceWeight,
             inflectionLogProb = float("infl"),
             userWordBonus = float("user") ?: base.userWordBonus,
+            numberWordBonus = float("num") ?: base.numberWordBonus,
+            mixedDigitPenalty = float("mix") ?: base.mixedDigitPenalty,
+            numberRivalMargin = float("rival") ?: base.numberRivalMargin,
             contextMaxSilenceMs = map["ctx"]?.toInt() ?: base.contextMaxSilenceMs,
             previewBeamWidth = map["pbeam"]?.toInt() ?: base.previewBeamWidth,
             previewLanguageModel = flag("plm", base.previewLanguageModel),
@@ -197,7 +206,7 @@ private class LabConfig(val name: String, val spec: String) {
         val known = setOf(
             "beam", "tokens", "floor", "bonus", "penalty", "merge", "alpha", "beta", "partial", "lmfloor",
             "ralpha", "rbeta", "eos", "infl", "user", "ctx", "pbeam", "plm", "lex", "lm", "order", "bound", "greedy",
-            "carry", "share", "morph",
+            "carry", "share", "morph", "num", "mix", "rival",
         )
         for (key in map.keys) require(key in known) { "unknown decoder setting '$key'" }
     }
@@ -505,6 +514,7 @@ private fun run(lab: Lab, command: String, options: LabOptions) {
         "live" -> live(lab, options)
         "models" -> models(lab, options)
         "deletions" -> deletions(lab, options)
+        "nbest" -> nbest(lab, options)
         else -> System.err.println(LAB_USAGE)
     }
 }
@@ -614,6 +624,72 @@ private fun verify(lab: Lab, options: LabOptions) {
     println("replay of the shipped decoder: $same of ${clips.size} recordings give exactly the stored live text" +
         " ($segments segments, ${"%.0f".format(ms)} ms)")
     check(same == clips.size) { "replay does not reproduce the stored live stage" }
+}
+
+/**
+ * The N best alternatives of every segment with their scores, one file per configuration
+ * (`<out>/<name>.nbest.jsonl`), for studying a decision rule outside the decoder. Each alternative
+ * also says how the number engine reads it. A held-out store is refused by [Lab.store].
+ */
+private fun nbest(lab: Lab, options: LabOptions) {
+    val clips = lab.store(options)
+    // --limit is the number of recordings (Lab.store); the length of each list is --top.
+    val limit = options.int("--top", 8)
+    val dir = File(options.need("--out"))
+    dir.mkdirs()
+    for (config in options.all("--config").map { LabConfig.parse(it) }) {
+        val decoder = lab.lexiconDecoder(config)
+        File(dir, "${config.name}.nbest.jsonl").bufferedWriter().use { out ->
+            for (clip in clips) {
+                var previous = ""
+                val line = buildJsonObject {
+                    put("id", clip.id)
+                    put("audio_file", clip.audioFile)
+                    put("decoder", config.spec)
+                    putJsonArray("segments") {
+                        for (segment in clip.segments) {
+                            val context = decoder.contextOf(
+                                ShrotaDecodeRequest(
+                                    segment.logProbs, segment.frames, true, segment.continuation,
+                                    segment.silenceBeforeMs, previous, segment.endsWithPause,
+                                ),
+                            )
+                            val list = decoder
+                                .decodeNBest(segment.logProbs, 0, segment.frames, limit, context, segment.endsWithPause)
+                            add(
+                                buildJsonArray {
+                                    for (hypothesis in list) add(
+                                        buildJsonObject {
+                                            val text = lab.rules.apply(hypothesis.text)
+                                            put("text", text)
+                                            put("acoustic", hypothesis.acoustic)
+                                            put("lexical", hypothesis.lexical)
+                                            put("lm", hypothesis.lmLogProb)
+                                            put("score", hypothesis.score)
+                                            NepaliNumberEngine.valueOf(text)?.let { put("value", it) }
+                                            // Counted on the decoder's own words: the bonus is per character.
+                                            val numbers = hypothesis.text.split(' ')
+                                                .filter { NepaliNumberEngine.isNumberWord(it) }
+                                            put("number_words", numbers.size)
+                                            put("number_chars", numbers.sumOf { it.length })
+                                            val breaks = hypothesis.text.split(' ')
+                                                .sumOf { NepaliNumberEngine.digitLetterBreaks(it) }
+                                            put("digit_breaks", breaks)
+                                        },
+                                    )
+                                },
+                            )
+                            previous = list.firstOrNull()?.let { lab.rules.apply(it.text) }?.takeIf { it.isNotEmpty() }
+                                ?: previous
+                        }
+                    }
+                }
+                out.write(line.toString())
+                out.newLine()
+            }
+        }
+        println("nbest: ${config.name} (${config.spec}), ${clips.size} recordings, at most $limit alternatives each")
+    }
 }
 
 private fun oracle(lab: Lab, options: LabOptions) {
