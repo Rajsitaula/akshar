@@ -49,13 +49,13 @@ This guide covers common installation, layout, voice typing, privacy, and Androi
 
 ### Voice Typing Says "Strict Offline Edition"
 - **Cause:** You installed the **Strict Offline Edition (`offline`)**, which is CI-verified to have **zero `RECORD_AUDIO`** and **zero `INTERNET`** permissions.
-- **Fix:** Either use the **system voice IME handoff** button shown in the panel, or switch to the **Full Edition (`full`)** APK if you want built-in Voice Typing (`ne-NP` / `en-US`).
+- **Fix:** Either use the **system voice IME handoff** button shown in the panel, or switch to the **Offline Complete Edition** APK (on-device Nepali voice typing) or the **Full Edition (`full`)** APK (which also offers voice typing through the Android speech service) if you want built-in voice typing.
 
 ### Voice Typing Stops or Refuses to Start in a Password / PIN Field
 - **Expected Security Behavior:** Akshar intentionally blocks and cancels Voice Typing whenever focus enters a password or PIN input field (`PASSWORD`, `VISIBLE_PASSWORD`, `WEB_PASSWORD`).
 
 ### Voice Typing Fails to Recognize Nepali (`ne-NP`)
-- Akshar routes Full-Edition voice input to your device's installed Android `SpeechRecognizer` service. Ensure your device has a speech recognition provider installed and enabled (with Nepali `ne-NP` speech support and internet connectivity if required by that speech service).
+- For voice typing through Android speech, Akshar routes Full-Edition voice input to your device's installed Android `SpeechRecognizer` service (the on-device Nepali voice typing of the Offline Complete and Full Editions does not use it). Ensure your device has a speech recognition provider installed and enabled (with Nepali `ne-NP` speech support and internet connectivity if required by that speech service).
 
 ---
 

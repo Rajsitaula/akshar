@@ -70,7 +70,7 @@ class TestRepositoryTranslitModelRecord(unittest.TestCase):
         self.assertNotIn("build_property", group)
         self.assertNotIn("editions_with_build_property", group)
         for text in (tm.notice_text(self.record), tm.render_model_library(self.record)):
-            self.assertIn("every edition (Strict Offline, Offline Voice and Full)", " ".join(text.split()))
+            self.assertIn("every edition (Strict Offline, Offline Complete and Full)", " ".join(text.split()))
             self.assertNotIn("akshar.neural", text)
             self.assertNotIn("neural builds only", text)
 

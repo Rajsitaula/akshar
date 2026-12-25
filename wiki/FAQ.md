@@ -26,10 +26,11 @@ We do **not** claim to beat Gboard without published, reproducible evidence. Goo
 ### Can I install Akshar side-by-side with Gboard and FlorisBoard?
 **Yes.** Alpha debug builds use package ID `org.projectakshar.keyboard.debug`, which installs cleanly alongside Gboard, FlorisBoard, and other keyboards without conflicts.
 
-### What is the difference between the Strict Offline Edition and the Full Edition?
-Both editions are built from the same codebase and run **100% offline** for all core typing, transliteration, predictions, autocorrection, personal dictionary, handwriting, and Nepali utilities:
-- **Strict Offline Edition (`offline`):** CI-verified to contain **zero `INTERNET`** and **zero `RECORD_AUDIO`** permissions. Recommended for maximum verifiable privacy.
-- **Full Edition (`full`):** Declares `RECORD_AUDIO` strictly for optional tap-to-speak Voice Typing (`ne-NP` / `en-US`), and reserves optional future opt-in connected features (still zero `INTERNET` today, zero ads, zero telemetry).
+### What is the difference between the Strict Offline, Offline Complete and Full Editions?
+All three editions are built from the same codebase, have **zero `INTERNET`** permission and run **100% offline** for all core typing, transliteration, predictions, autocorrection, personal dictionary, handwriting, and Nepali utilities:
+- **Strict Offline Edition (`offline`):** CI-verified to contain **zero `INTERNET`** and **zero `RECORD_AUDIO`** permissions. It contains an inference runtime (ONNX Runtime) and a transliteration model for neural Romanized Nepali, no speech model, and it cannot open the microphone. Recommended for maximum verifiable privacy.
+- **Offline Complete Edition (`voice`):** Everything in Strict Offline plus experimental on-device Nepali voice typing with the bundled Shrota model. Declares `RECORD_AUDIO` strictly for tap-to-speak voice typing. This is the Google Play edition from `v0.9.0-alpha.1` on; it was called Offline Voice while it was being developed.
+- **Full Edition (`full`):** Everything in Offline Complete plus voice typing through the Android speech service (English, and Nepali by choice), and reserves optional future opt-in connected features (still zero `INTERNET` today, zero ads, zero telemetry).
 
 See **[Offline & Privacy](Offline-Privacy)** for the full manifest permissions matrix.
 

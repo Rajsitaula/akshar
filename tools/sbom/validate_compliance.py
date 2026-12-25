@@ -265,15 +265,15 @@ def validate_android_sbom_pair(
             if rprops.get("akshar:offline_zero_record_audio") != "true":
                 errors.append("Offline SBOM akshar:offline_zero_record_audio must be 'true'")
         elif expected_edition == "voice":
-            # Offline Voice: the microphone is allowed, the network never is.
+            # Offline Complete: the microphone is allowed, the network never is.
             if "android.permission.INTERNET" in perms:
-                errors.append("Offline Voice SBOM declares forbidden android.permission.INTERNET")
+                errors.append("Offline Complete SBOM declares forbidden android.permission.INTERNET")
             if rprops.get("akshar:offline_zero_internet") != "true":
-                errors.append("Offline Voice SBOM akshar:offline_zero_internet must be 'true'")
+                errors.append("Offline Complete SBOM akshar:offline_zero_internet must be 'true'")
             if "android.permission.RECORD_AUDIO" not in perms:
-                errors.append("Offline Voice SBOM must reflect android.permission.RECORD_AUDIO")
+                errors.append("Offline Complete SBOM must reflect android.permission.RECORD_AUDIO")
             if rprops.get("akshar:voice_typing_included") != "true":
-                errors.append("Offline Voice SBOM akshar:voice_typing_included must be 'true'")
+                errors.append("Offline Complete SBOM akshar:voice_typing_included must be 'true'")
         else:
             if "android.permission.RECORD_AUDIO" not in perms:
                 errors.append("Full SBOM must reflect android.permission.RECORD_AUDIO")
@@ -530,15 +530,15 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
     if (repo_root / "app" / "src" / "offline" / "AndroidManifest.xml").is_file():
         errors.append("Strict Offline Edition must not have its own manifest (no extra permissions)")
     if not voice_manifest.is_file():
-        errors.append("Missing app/src/voice/AndroidManifest.xml (Offline Voice Edition)")
+        errors.append("Missing app/src/voice/AndroidManifest.xml (Offline Complete Edition)")
     else:
         vtext = voice_manifest.read_text(encoding="utf-8")
         if "android.permission.RECORD_AUDIO" not in vtext:
-            errors.append("Offline Voice manifest must declare android.permission.RECORD_AUDIO")
+            errors.append("Offline Complete manifest must declare android.permission.RECORD_AUDIO")
         if "android.permission.INTERNET" in vtext:
-            errors.append("Offline Voice manifest must not declare android.permission.INTERNET")
+            errors.append("Offline Complete manifest must not declare android.permission.INTERNET")
         if "<queries" in vtext or "android.speech.RecognitionService" in vtext:
-            errors.append("Offline Voice manifest must not query system speech recognition services")
+            errors.append("Offline Complete manifest must not query system speech recognition services")
 
     prov_path = repo_root / "docs" / "ASSET_PROVENANCE.json"
     if not prov_path.is_file():
@@ -772,7 +772,7 @@ def validate_apk_packaging(
         # The transliteration model and the runtime that runs it are in every build of every edition.
         errors.extend(validate_translit_model_in_apk(edition, names, zf.read, prov))
         errors.extend(validate_inference_runtime_in_apk(edition, so_files))
-        # On-device voice typing (the Shrota assets) ships in the Offline Voice and Full Editions
+        # On-device voice typing (the Shrota assets) ships in the Offline Complete and Full Editions
         # only. The Strict Offline Edition links the inference runtime for one purpose: to run the
         # recorded transliteration model. Voice assets are never in it.
         if edition == "offline":

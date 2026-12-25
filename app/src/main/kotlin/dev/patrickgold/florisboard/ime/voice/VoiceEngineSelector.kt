@@ -193,7 +193,7 @@ object VoiceEngineSelector {
         val wanted = request.choice?.engine
             ?: if (request.nepaliProvider == VoiceProvider.SYSTEM) VoiceEngine.SYSTEM else VoiceEngine.ON_DEVICE
         return when {
-            // The Offline Voice Edition has no system recognizer, whatever a restored preference says.
+            // The Offline Complete Edition has no system recognizer, whatever a restored preference says.
             !env.hasSystemVoice -> VoiceEngine.ON_DEVICE
             !env.hasOnDeviceVoice -> VoiceEngine.SYSTEM
             else -> wanted

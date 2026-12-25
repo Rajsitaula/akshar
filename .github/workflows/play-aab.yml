@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       edition:
-        description: "Google Play edition: voice = Fully Offline with on-device Voice Typing (default), offline = Strict Offline without microphone. Both have zero INTERNET."
+        description: "Google Play edition: voice = Offline Complete, with on-device voice typing (default; the Play edition from v0.9.0-alpha.1), offline = Strict Offline without microphone. Both have zero INTERNET."
         required: true
         default: "voice"
         type: choice
@@ -78,7 +78,7 @@ jobs:
               exit 1
             fi
           else
-            # Offline Voice: the microphone is the only added permission.
+            # Offline Complete: the microphone is the only added permission.
             grep -q "android.permission.RECORD_AUDIO" "$merged_manifest"
           fi
           # The permission matrix (scripts/ci/permission_matrix.json): the manifest that goes into the

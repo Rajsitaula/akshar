@@ -1360,7 +1360,7 @@
     <string name="enum__voice_number_style__digits__description">Every quantity becomes digits. Idioms and एक meaning \"a\" stay in words.</string>
     <string name="akshar__privacy__group_title">Privacy &amp; Edition</string>
     <string name="akshar__privacy__edition_offline">Akshar Strict Offline Edition - Zero internet &amp; microphone permissions. All Nepali transliteration, predictions, emoji search &amp; dictionary data stay 100% on your device.</string>
-    <string name="akshar__privacy__edition_voice">Akshar Offline Voice Edition - Zero internet permission. The microphone opens only after you tap the microphone key, and speech is recognized on this device; audio never leaves your phone and is never saved.</string>
+    <string name="akshar__privacy__edition_voice">Akshar Offline Complete Edition - Zero internet permission. The microphone opens only after you tap the microphone key, and speech is recognized on this device; audio never leaves your phone and is never saved.</string>
     <string name="akshar__setup__microphone__title">Voice typing</string>
     <string name="akshar__setup__microphone__description">Akshar can type what you say in Nepali. Your speech is recognized on this phone and the audio never leaves it. The microphone opens only after you tap the microphone key, and closes when you stop. You can skip this now and allow it the first time you use voice typing.</string>
     <string name="akshar__setup__microphone__grant_btn">Allow microphone</string>

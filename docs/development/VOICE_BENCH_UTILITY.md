@@ -52,7 +52,7 @@ to a release build and does not replace it.
 | Edition (debug build) | What the utility shows |
 | --- | --- |
 | Full (`fullDebug`) | the whole utility |
-| Offline Voice (`voiceDebug`) | the whole utility |
+| Offline Complete (`voiceDebug`) | the whole utility |
 | Strict Offline (`offlineDebug`) | one screen that explains that this edition has no voice model, no speech runtime and no microphone permission |
 
 The Akshar keyboard does not have to be the active keyboard. The utility talks to the voice

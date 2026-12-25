@@ -1,0 +1,19 @@
+<p><b>Akshar (अक्षर)</b> is a free, open-source, advertisement-free Nepali and English keyboard for Android that works without the internet. Your language. Your keyboard. Your privacy.</p>
+
+<p><b>Early Alpha Notice:</b> Akshar is in active early development (Alpha) and is not yet production-ready. Voice typing, neural transliteration and Emoji Studio are experimental. Feedback and bug reports are welcome on GitHub.</p>
+
+<p><b>Key Features:</b></p>
+<ul>
+  <li><b>Six built-in layouts:</b> Traditional Nepali Bakaman, Preeti Half-Shift mode, Romanized Nepali (type <i>hamro</i> to get <i>हाम्रो</i>), Direct Unicode Phonetic, Direct Nepali Alphabet (वर्णमाला), and English QWERTY</li>
+  <li><b>No internet permission:</b> the app cannot open a network connection. Zero ads, zero trackers, and zero mandatory accounts</li>
+  <li><b>Nepali voice typing on your phone (experimental):</b> tap the microphone key and speak Nepali. Speech is recognized on the device; audio is never saved and cannot leave the phone. The microphone opens only after your tap, and you can skip the permission</li>
+  <li><b>Nepali Language Intelligence:</b> Offline Devanagari transliteration with an on-device neural model (experimental), mixed Nepali-English typing, suggestions, swipe typing, conservative autocorrection with 1-tap Undo, and personal dictionary management</li>
+  <li><b>Devanagari-First Editing:</b> Step-by-step Devanagari Backspace, ZWJ/ZWNJ joiner key, the full stop key types । in Romanized Nepali, and Smartbar Flag Language Switch</li>
+  <li><b>Nepali Utilities:</b> Bikram Sambat (BS) calendar and date widget, Nepali snippets, Devanagari-Latin numeral converter, and Preeti-to-Unicode converter</li>
+  <li><b>Emoji, Stickers &amp; Emoji Studio:</b> Search emoji in Nepali and English, send Nepali stickers, and blend two emoji into one sticker on your phone (experimental)</li>
+  <li><b>Privacy Hardening:</b> Incognito mode, automatic clipboard and learning suppression in password and sensitive fields, no voice typing in password and payment fields, and local data excluded from cloud backups</li>
+</ul>
+
+<p><b>Microphone:</b> used only for voice typing, only while you dictate. If you prefer a keyboard without the microphone permission, the Strict Offline Edition is available from GitHub Releases and Akshar's F-Droid repository.</p>
+
+<p><b>Open Source &amp; Attribution:</b> Akshar is licensed under the Apache License 2.0 and is an independent derivative of FlorisBoard (Apache 2.0), preserving upstream Git history and copyright notices. Akshar is not affiliated with or endorsed by FlorisBoard. Voice model: Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: none. Transliteration model: TransliterationLM v8_compact by Nikit Hamal (https://huggingface.co/NikitHamal/transliteration-lm), Copyright (c) 2026 Nikit Hamal, licensed under the MIT License. Changes: none. All licence notices are in the app under About, Third-party licenses.</p>

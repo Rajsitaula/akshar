@@ -30,6 +30,8 @@
 
 ## Download Android Alpha (`v0.8.0-alpha.1`)
 
+> **Next release in preparation:** the source tree is at `0.9.0-alpha.1`, which is not published yet. The downloads below are the latest published release, `v0.8.0-alpha.1`.
+
 Install permanently signed Akshar on Android 8.0+ side-by-side with Gboard, Hamro Keyboard, or FlorisBoard (`org.projectakshar.keyboard`):
 
 ### Google Play Closed Testing

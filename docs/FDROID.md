@@ -5,7 +5,7 @@ Akshar supports **two complementary F-Droid distribution paths** - both **100% f
 1. **Akshar Official Self-Hosted F-Droid Repository (GitHub Pages):**
    - URL: `https://rajsitaula.github.io/akshar/fdroid/repo`
    - Built automatically on every GitHub Release via [`.github/workflows/fdroid-repo.yml`](../.github/workflows/fdroid-repo.yml) and [`tools/fdroid/build_pages_repo.py`](../tools/fdroid/build_pages_repo.py).
-   - Distributes our **permanently signed Strict Offline Edition APKs** (`akshar-*-offline-release.apk`), preserving the exact `org.projectakshar.keyboard` application ID and Akshar developer signing identity (`SIGNING_CERT_SHA256.txt`).
+   - Distributes our **permanently signed Strict Offline Edition APKs** (`akshar-<tag>-offline.apk` from `v0.9.0-alpha.1` on; `akshar-<tag>-offline-release.apk` for releases up to `v0.8.0-alpha.1`; the job accepts both names and never takes the Offline Complete or Full APK), preserving the exact `org.projectakshar.keyboard` application ID and Akshar developer signing identity (`SIGNING_CERT_SHA256.txt`).
    - Hosted free on GitHub Pages (zero conflict with `projectakshar.org`).
 2. **Official F-Droid.org Main Repository (on hold, not submitted):**
    - **Status:** Akshar is not in the official repository and the submission is on hold. Nothing is prepared or submitted, and a new submission needs the project owner's decision. The recipe below is kept as a record and stays pinned to `v0.8.0-alpha.1`.
@@ -36,9 +36,9 @@ All four distribution channels use the same official application ID: **`org.proj
 
 | Distribution Channel | Edition Shipped | APK Signing Key | Seamless In-Place Upgrade With |
 | :--- | :--- | :--- | :--- |
-| **GitHub Releases** | Strict Offline & Full | Akshar Release Key (`98:98:BF:...`) | **Akshar Self-Hosted F-Droid Repo** & **Obtainium** |
+| **GitHub Releases** | Strict Offline, Offline Complete & Full | Akshar Release Key (`98:98:BF:...`) | **Akshar Self-Hosted F-Droid Repo** & **Obtainium** |
 | **Akshar Self-Hosted F-Droid Repo** *(GitHub Pages)* | Strict Offline only | Akshar Release Key (`98:98:BF:...`) | **GitHub Releases** & **Obtainium** |
-| **Google Play Closed Testing** | Strict Offline only | Google Play App Signing Key | Google Play updates only *(uninstall first before switching to/from GitHub or F-Droid)* |
+| **Google Play Closed Testing** | Offline Complete from `v0.9.0-alpha.1` on *(Strict Offline up to `v0.8.0-alpha.1`)* | Google Play App Signing Key | Google Play updates only *(uninstall first before switching to/from GitHub or F-Droid)* |
 | **Official F-Droid.org Main Repo** *(on hold, not submitted)* | Strict Offline (Pure-FOSS dict) | F-Droid Signing Key *(or Akshar key once Reproducible Builds `Binaries:` matches)* | Official F-Droid.org updates only *(unless Reproducible Builds matches our signed APK)* |
 
 > **Switching between incompatible signers:** Export your Akshar backup (**Settings -> Other -> Back up & Restore**), uninstall `org.projectakshar.keyboard`, install from the new channel, and restore your backup.

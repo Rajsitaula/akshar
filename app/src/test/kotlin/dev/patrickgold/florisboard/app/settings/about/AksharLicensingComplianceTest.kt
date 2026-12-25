@@ -139,7 +139,7 @@ class AksharLicensingComplianceTest {
         assertTrue(fullManifest.contains("android.permission.RECORD_AUDIO"), "Full manifest must declare RECORD_AUDIO")
         assertFalse(fullManifest.contains("android.permission.INTERNET"), "Full manifest must not declare INTERNET")
 
-        // Offline Voice Edition: the microphone only. No network and no route to a system recognizer.
+        // Offline Complete Edition: the microphone only. No network and no route to a system recognizer.
         val voiceManifest = File(appDir, "src/voice/AndroidManifest.xml").readText(Charsets.UTF_8)
         assertTrue(
             voiceManifest.contains("android.permission.RECORD_AUDIO"),

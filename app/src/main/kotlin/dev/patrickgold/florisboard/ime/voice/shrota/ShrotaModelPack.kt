@@ -24,7 +24,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * The Shrota Tiny v9 voice model bundled in the Offline Voice and Full Edition APKs.
+ * The Shrota Tiny v9 voice model bundled in the Offline Complete and Full Edition APKs.
  *
  * The files are the unmodified upstream release by Nikit Hamal, licensed under CC BY 4.0 and
  * shipped with upstream's licence notice next to them under `assets/voice/shrota/`. They are a

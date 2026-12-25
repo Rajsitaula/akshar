@@ -14,7 +14,7 @@ from the Raspberry Pi is a desktop number and says nothing about a phone.
 
 Romanized Nepali typing has a rule-based engine (`RomanizedNepaliTransliterator` in
 `core/nepali-linguistics`). It answers at once and stays the immediate candidate generator and the
-fallback in every build. Every build of every edition (Strict Offline, Offline Voice and Full) also
+fallback in every build. Every build of every edition (Strict Offline, Offline Complete and Full) also
 carries TransliterationLM `v8_compact`, a character-level encoder and decoder by Nikit Hamal (MIT). After the rule row is shown, the
 core's neural-primary ranker (`NeuralPrimaryCoordinator`; design, weights and accuracy in
 [NEURAL_PRIMARY_RANKING.md](NEURAL_PRIMARY_RANKING.md)) builds the row from the model's spellings, the
@@ -35,7 +35,7 @@ has the `INTERNET` permission, and the model path contains no network code.
 | Where the model files live | In the repository, as plain git blobs, next to their licence | Owner decision of 2026-12-25. CI does not download anything. |
 | How a build gets them | Always: the main source set adds the model folder, every flavor links the runtime | Owner decision 11 of 2026-12-25 (neural transliteration in every edition by default). The earlier build property `-Pakshar.neural=true` is removed, not kept as an escape hatch: a second kind of build that nobody builds or tests would drift. The user's switch is the way to type without the model (section 5). |
 | Alternative: the Rust engine inside `libfl_native.so` | **Not in this release** (owner decision of 2026-12-25: "Do not introduce Rust inference into this release."). The desktop measurements are kept as research in section 10 | It would add no second native library to Strict Offline and it needs far less memory, but it needs a converted weight file and its candidate lists differ from ONNX Runtime's on the int8 files. The owner: "Different candidate lists do not automatically mean worse linguistic accuracy"; a comparison of accuracy, recall and resources under equivalent conditions is future work and does not block this release. |
-| One runtime per edition | ONNX Runtime in all three | Offline Voice and Full already link it for Shrota. Strict Offline links it too, and there it runs the transliteration model and nothing else. It is the prebuilt library from Maven Central; what that means for an official F-Droid build is in section 9. |
+| One runtime per edition | ONNX Runtime in all three | Offline Complete and Full already link it for Shrota. Strict Offline links it too, and there it runs the transliteration model and nothing else. It is the prebuilt library from Maven Central; what that means for an official F-Droid build is in section 9. |
 | Memory arena of the runtime | **ONNX Runtime's default (on)** | Tried without it (`SessionOptions.setCPUArenaAllocator(false)`): the candidates and scores stay exact, but no memory gain could be shown on the desktop and the run was slower, so the configuration of every other measurement is kept (section 10). |
 
 The app code does not depend on the runtime. `org.akshar.linguistics.neural.Seq2SeqStepRuntime` is the
@@ -543,7 +543,7 @@ only the listed operator kernels. Two levels exist:
 
 What stands in the way, in the order it matters:
 
-1. Offline Voice and Full use the same native library for Shrota. A reduced library there must also hold
+1. Offline Complete and Full use the same native library for Shrota. A reduced library there must also hold
    every operator of the Shrota graph (`model.int8.onnx`: 36 distinct operator types, read the same way;
    together with `v8_compact` 38, because only `Erf` and `Greater` are new), and must be proven on it. The
    saving is largest and simplest in Strict Offline, where transliteration is the library's only user.

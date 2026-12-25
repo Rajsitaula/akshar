@@ -1,9 +1,9 @@
 # On-device Nepali voice typing (Shrota)
 
-Status: experimental. Offline Voice and Full Editions. The Strict Offline Edition contains no part
+Status: experimental. Offline Complete and Full Editions. The Strict Offline Edition contains no part
 of it.
 
-Akshar's Offline Voice and Full Editions can turn Nepali speech into Unicode Devanagari text entirely on the device,
+Akshar's Offline Complete and Full Editions can turn Nepali speech into Unicode Devanagari text entirely on the device,
 using the Shrota ASR model by Nikit Hamal (<https://github.com/NikitHamal/asr>). This document
 describes how it is built. Why it is built this way is in
 `docs/research/SHROTA_ASR_FEASIBILITY.md`; how the model reaches the device is in
@@ -19,8 +19,8 @@ that is active when the key is tapped, and `VoiceEngineSelector.decide` is the w
 | Edition | Keyboard layout | What the tap does |
 | --- | --- | --- |
 | Strict Offline | any | A notice that this edition has no voice typing, with a button to the system voice keyboard. |
-| Offline Voice | Nepali (any `ne` layout) | On-device Shrota. |
-| Offline Voice | English | A short notice that English dictation is not part of this edition, with one button to dictate in Nepali. |
+| Offline Complete | Nepali (any `ne` layout) | On-device Shrota. |
+| Offline Complete | English | A short notice that English dictation is not part of this edition, with one button to dictate in Nepali. |
 | Full | Nepali | The engine saved in `voice__nepali_provider`. The default is on-device Shrota. |
 | Full | English | Android's `SpeechRecognizer` for `en-US`, on-device when the device has one. |
 
@@ -46,7 +46,7 @@ combination of edition, device support, layout, saved engine, consent and choice
   language is remembered for the life of the process and the decision is made again: the consent
   notice appears, or, when the user accepted it earlier, the default recognizer starts and the
   privacy line under the waveform says that audio may be sent to the provider.
-- The Offline Voice Edition never reaches Android's recognizer, whatever a restored preference
+- The Offline Complete Edition never reaches Android's recognizer, whatever a restored preference
   says. It does not even ask the system whether a recognizer exists.
 - Password, PIN, OTP and payment fields start nothing (`ShrotaVoice.isBlockedField`).
 
@@ -332,7 +332,7 @@ words, because the microphone does not wait for it.
 
 ## Editions
 
-| | Strict Offline (`offline`) | Offline Voice (`voice`) | Full (`full`) |
+| | Strict Offline (`offline`) | Offline Complete (`voice`) | Full (`full`) |
 | --- | --- | --- | --- |
 | `INTERNET` | absent | absent | absent |
 | `RECORD_AUDIO` | absent | declared, asked in onboarding (skippable) or on first use | declared, asked in onboarding (skippable) or on first use |
@@ -349,10 +349,10 @@ words, because the microphone does not wait for it.
 The edition-specific code sits behind `ShrotaRuntime`. `app/src/shrota/` is an extra source
 directory that `app/build.gradle.kts` adds to the `voice` and `full` flavors only; it provides
 `ShrotaPlatform` with ONNX Runtime and `AudioRecord` and holds the bundled model. `src/offline`
-provides a `ShrotaPlatform` that reports "unsupported". The Offline Voice Edition is the Strict
+provides a `ShrotaPlatform` that reports "unsupported". The Offline Complete Edition is the Strict
 Offline Edition plus the microphone: every other feature behaves as in Strict Offline.
 `tools/sbom/validate_compliance.py` fails the build if an offline APK contains anything under
-`assets/voice/`, and if the Offline Voice manifest gains
+`assets/voice/`, and if the Offline Complete manifest gains
 `INTERNET` or a speech-service query. CI checks the same on the merged manifests and built APKs.
 
 ## Voice panel
@@ -372,7 +372,7 @@ pure Kotlin.
 | Permission needed | One sentence and one button: Allow microphone, or Open app settings after a permanent refusal | `RECORD_AUDIO` is not granted. |
 | Consent notice | What Android's speech service may send, Continue, Cancel | The selector answers `NeedsSystemConsent`. |
 | Blocked field | "Voice typing is off in password, PIN and payment fields" | `ShrotaVoice.isBlockedField`. |
-| English not in this edition | The notice, Dictate in Nepali | Offline Voice Edition on an English layout. |
+| English not in this edition | The notice, Dictate in Nepali | Offline Complete Edition on an English layout. |
 | On-device unsupported | The notice, Use Android speech (Full) or the system voice keyboard | `ShrotaPlatform.isSupported` is false. |
 | No speech service | The notice, Dictate in Nepali | Full Edition, no Android recognizer on the device. |
 | No voice in this edition | The notice, system voice keyboard | Strict Offline Edition. |
@@ -449,7 +449,7 @@ and the field is not sensitive (`VoicePanelModel.canCommit`).
 
 ## Onboarding
 
-The setup wizard of the Offline Voice and Full Editions has a microphone step between the
+The setup wizard of the Offline Complete and Full Editions has a microphone step between the
 notification step and the layout step (`SetupWizardStep.MICROPHONE`). It explains that Nepali
 voice typing recognizes speech on the phone, and offers "Allow microphone" and a clearly visible
 "Skip". A permission the system already holds shows as done and is not asked again. Declining,

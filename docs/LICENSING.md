@@ -11,7 +11,7 @@
 > 1. `han.sqlite3` (7.43 MB, conflicting GPL/Apache provenance) and `HanShapeBasedLanguageProvider` were **removed** in Phase 1 (enforced by CI & `tools/sbom/validate_compliance.py`).
 > 2. Unattributed `app/src/main/assets/ime/dict/data.json` was **replaced** in Phase 2 by a reproducibly generated, license-audited SCOWL `en_US` wordlist (`tools/dict-pipeline/build_dictionaries.py`).
 > 3. Stale `app/src/main/config/{libraries,licenses}/icu4c.json` entries were **removed**; in-app acknowledgements now cover FlorisBoard, AOSP, Google/Pictogrammers Material Icons, CLDR v48 emoji + Nepali annotations, MPP `LGPL-2.1`, Leipzig `CC-BY-4.0`, SCOWL `en_US`, Rust `Cargo.lock` crates, and transparent unknown-data-license provenance for the owner-authorized headword-only vocabulary, plus bundled Apache-2.0 `NOTICE` (`app/src/main/assets/license/notice.txt`) surfaced in `ProjectLicenseScreen`.
-> 4. Deterministic **CycloneDX 1.5 JSON SBOMs** (`tools/sbom/generate_sbom.py`, verified by `tools/sbom/validate_compliance.py` and `docs/ASSET_PROVENANCE.json`) are generated separately for Strict Offline APK, Full APK, Rust Cargo, and Website npm in both `android.yml` CI and `release.yml`. See [docs/DATA_SOURCES.md](./DATA_SOURCES.md), [docs/CORPUS_GOVERNANCE.md](./CORPUS_GOVERNANCE.md), and [sdk/LICENSING.md](../sdk/LICENSING.md).
+> 4. Deterministic **CycloneDX 1.5 JSON SBOMs** (`tools/sbom/generate_sbom.py`, verified by `tools/sbom/validate_compliance.py` and `docs/ASSET_PROVENANCE.json`) are generated separately for Strict Offline APK, Offline Complete APK (build name `voice`), Full APK, Rust Cargo, and Website npm in both `android.yml` CI and `release.yml`. See [docs/DATA_SOURCES.md](./DATA_SOURCES.md), [docs/CORPUS_GOVERNANCE.md](./CORPUS_GOVERNANCE.md), and [sdk/LICENSING.md](../sdk/LICENSING.md).
 
 > [!NOTE]
 > **Later change (source tree after `v0.8.0-alpha.1`):** point 3 above and the Issue #35 line of the checklist in section 8 record the state when Issue #35 was closed. Since then the headword lists that have no stated licence were quarantined: they are not in the source tree, no build step reads them, and the app no longer carries an acknowledgement for them. Released APKs that contained them were not changed. The Nepali lexicon of the source tree, its sources, the licence and attribution of each part and the licence questions that are open for the owner are written from the record of the dictionary build to [docs/LEXICON_PROVENANCE.md](./LEXICON_PROVENANCE.md); `python3 tools/provenance/sync.py --check` fails when a statement about the lexicon is out of step with that record.
@@ -55,7 +55,7 @@ Every statement in this document separates **verified codebase/primary-source fa
 
 ### 1.3 Akshar's Code and the Shrota Voice Model Files **[VERIFIED]**
 
-The Offline Voice and Full Editions carry two kinds of material from the Shrota ASR project, under different
+The Offline Complete and Full Editions carry two kinds of material from the Shrota ASR project, under different
 licences. The table is written from the record of the model in [`ASSET_PROVENANCE.json`](ASSET_PROVENANCE.json)
 by `tools/provenance/voice_model.py`; details are in
 [`architecture/VOICE_MODEL_DISTRIBUTION.md`](architecture/VOICE_MODEL_DISTRIBUTION.md).
@@ -75,7 +75,7 @@ The Strict Offline Edition contains neither the model files nor the voice code.
 
 ### 1.4 Akshar's Code and the TransliterationLM Model Files **[VERIFIED]**
 
-Every edition (Strict Offline, Offline Voice and Full) carries the model files of TransliterationLM next to Akshar's
+Every edition (Strict Offline, Offline Complete and Full) carries the model files of TransliterationLM next to Akshar's
 own code that runs them, from v0.9.0-alpha.1 on. The table is written from the record of
 the model in [`ASSET_PROVENANCE.json`](ASSET_PROVENANCE.json) by `tools/provenance/translit_model.py`; details are in
 [`architecture/NEURAL_TRANSLITERATION_RUNTIME.md`](architecture/NEURAL_TRANSLITERATION_RUNTIME.md).
@@ -231,7 +231,7 @@ flowchart LR
 
 ## 7. Distribution Channel & Edition Compatibility Matrix **[POLICY / TARGET]**
 
-To preserve strict open-source purity for privacy-conscious users and F-Droid while allowing optional convenience modules on Google Play / GitHub Releases, Akshar defines two clean product flavors:
+To preserve strict open-source purity for privacy-conscious users and F-Droid while allowing optional convenience modules on Google Play / GitHub Releases, Akshar defines two clean product flavors. Since `v0.9.0-alpha.1` there is a third flavor between them, the Offline Complete Edition (`voice` flavor; called Offline Voice during development): the Strict Offline Edition plus the microphone and the bundled Shrota voice model, still without `INTERNET`. It is the edition built for Google Play from that release on and is also published on GitHub Releases; F-Droid carries the Strict Offline Edition only. The table states the policy for the two outer flavors:
 
 | Distribution Requirement | Strict Offline Edition (`offline` flavor) | Full Edition (`full` flavor) |
 | --- | --- | --- |

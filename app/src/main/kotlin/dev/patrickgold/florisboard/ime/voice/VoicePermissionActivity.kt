@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Transparent trampoline activity launched from [VoiceInputPanel] to request
- * [Manifest.permission.RECORD_AUDIO] in the Offline Voice and Full Editions. An input method
+ * [Manifest.permission.RECORD_AUDIO] in the Offline Complete and Full Editions. An input method
  * service cannot show the system permission dialog itself.
  *
  * Publishes the answer through [outcomeFlow], tells [VoiceSessionRegistry] about it, and finishes

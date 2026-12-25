@@ -146,7 +146,7 @@ configure<ApplicationExtension> {
     }
 
     androidResources {
-        // The bundled Shrota voice model (Offline Voice and Full Editions) is memory-mapped straight
+        // The bundled Shrota voice model (Offline Complete and Full Editions) is memory-mapped straight
         // from the APK. The transliteration model (every edition) is stored uncompressed as well.
         noCompress += "onnx"
         // Language model packs (`ime/lm/<locale>/<pack>/*.aklm`) are mapped in place as well.
@@ -183,7 +183,7 @@ configure<ApplicationExtension> {
             buildConfigField("boolean", "HAS_ONDEVICE_VOICE", "false")
             buildConfigField("boolean", "HAS_SYSTEM_VOICE", "false")
         }
-        // Offline Voice: Strict Offline plus RECORD_AUDIO and on-device Shrota voice typing.
+        // Offline Complete: Strict Offline plus RECORD_AUDIO and on-device Shrota voice typing.
         // Still no INTERNET, and it never talks to a system speech recognition service.
         create("voice") {
             dimension = "edition"
@@ -360,7 +360,7 @@ dependencies {
     implementation(projects.lib.native)
     implementation(projects.lib.snygg)
 
-    // ONNX Runtime, every edition: it runs the transliteration model, and in the Offline Voice and
+    // ONNX Runtime, every edition: it runs the transliteration model, and in the Offline Complete and
     // Full Editions the Shrota voice model too. It declares no permission: the Strict Offline
     // Edition still has neither INTERNET nor RECORD_AUDIO, and no edition has INTERNET.
     implementation(libs.onnxruntime.android)

@@ -21,6 +21,7 @@ the files by hand in Play Console, or copy a locale folder into `fastlane/metada
 | Foldable | `images/foldableScreenshots/1–4` | 2160×2160 (1:1), 2560×1920 (4:3), 1200×1920 (10:16 outer) | 3–8, 960–3840 px per side |
 | Title | `title.txt` | ≤30 chars | |
 | Short description | `short_description.txt` | ≤80 chars | |
+| Full description | `full_description.txt` | ≤4000 chars | Written for the Offline Complete Edition, the Play edition from `v0.9.0-alpha.1` (says what the microphone is for; does not say "no microphone") |
 
 The icon is the same in both locales. Every other asset has its own English and Nepali text.
 All files are under Play's 8 MB limit.
@@ -60,8 +61,9 @@ alongside). Copy lives in the `SLIDES`, `PRIVACY` and `LARGE` tables at the top 
   prefer captures from a real tablet or unfolded foldable. Use these until you have those, and
   replace them before foldable screenshots become mandatory (April 2027, per the Android Developers blog).
 - **Claims.** "No ads", "Offline core" and "No keystroke tracking" match README.md and
-  PRIVACY.md. The Play bundle is now built from the Offline Voice Edition (`edition=voice` in
-  `.github/workflows/play-aab.yml`), which adds `RECORD_AUDIO` for on-device voice typing and still
-  has no `INTERNET` permission. Before uploading it, declare the microphone in Play Console (Data
-  safety: audio is processed on the device and not collected or shared) and mention voice typing
-  in the listing. "Works fully offline" stays true; do not say "no microphone".
+  PRIVACY.md. From `v0.9.0-alpha.1` the Play bundle is built from the Offline Complete Edition
+  (`edition=voice` in `.github/workflows/play-aab.yml`; called Offline Voice during development),
+  which adds `RECORD_AUDIO` for on-device voice typing and still has no `INTERNET` permission.
+  The steps for Play Console (microphone, Data safety, listing texts, download commands) are in
+  [`docs/releases/PLAY_CONSOLE_v0.9.0-alpha.1.md`](../../docs/releases/PLAY_CONSOLE_v0.9.0-alpha.1.md).
+  "Works fully offline" stays true; do not say "no microphone".

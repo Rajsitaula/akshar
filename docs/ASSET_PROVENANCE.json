@@ -406,7 +406,7 @@
         "schema": "akshar-translit-model-record-v1",
         "display_name": "TransliterationLM v8_compact",
         "profile": "v8_compact",
-        "status": "packaged in every build of every edition (Strict Offline, Offline Voice, Full), release builds included, and switched on by default; owner decision of 2026-12-25. The user can switch neural transliteration off in the settings; the files stay in the package",
+        "status": "packaged in every build of every edition (Strict Offline, Offline Complete, Full), release builds included, and switched on by default; owner decision of 2026-12-25. The user can switch neural transliteration off in the settings; the files stay in the package",
         "author": "Nikit Hamal",
         "copyright_notice": "Copyright (c) 2026 Nikit Hamal",
         "code_repository": "https://github.com/NikitHamal/transliteration",
