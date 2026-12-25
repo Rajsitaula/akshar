@@ -328,6 +328,13 @@ the tail), and it is "known" only in the sense that the alias leads to its targe
 undecided spelling is the opposite case: it is recognised when typed, is never corrected away, and
 is not put forward as a correction of something else.
 
+An accepted alternative is the third case, and it is a rule of the engine and not a row of any
+table: the plural marker with a short vowel (`हरु`) on any root. Typed, such a form is a word and
+nothing replaces it; no feature produces it; the suggestion row shows the typed word first and its
+standard spelling second; an explicit check may ask `NepaliAutocorrectEngine.standardSpelling`.
+The rules, and how a member is added, are in `MORPHOLOGY.md`, "Accepted alternatives". No record,
+tail word or alias is needed for it, so the class costs no storage.
+
 ## Status
 
 The policy, the configuration, the alias table and the lookup are in place and every feature in

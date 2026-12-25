@@ -50,7 +50,7 @@ class MorphologyAnalyseCliTest {
             "टिकटकहरूले\tटिकटक\tNOUN.PLURAL+CASE:हरू+ले\tform-of-unknown-root",
             "टिकटक\t-\t-\tunanalysed",
             // A known mistake keeps its reading but is no vocabulary, even when a list has it.
-            "घरहरु\tघर\tNOUN.PLURAL:हरु@MISSPELT\tunanalysed",
+            "घरहरु\tघर\tNOUN.PLURAL:हरु@ALTERNATIVE\tunanalysed",
             "hello\t-\t-\tunanalysed",
             "\t-\t-\tunanalysed",
         )

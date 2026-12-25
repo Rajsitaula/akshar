@@ -49,6 +49,9 @@ import org.akshar.linguistics.numbers.NepaliNumberEngine
  * [NepaliCoreLexicon.eligibilityOf] for [LexiconFeature.AUTOCORRECTION] (completions:
  * [LexiconFeature.WORD_COMPLETION]):
  * - a typed word that is recognized is never replaced, whatever its tier;
+ * - a typed word that is an accepted alternative ([Spelling.ALTERNATIVE]: `हरु` for `हरू`) is
+ *   recognized like any other and is never replaced; its standard spelling is offered after it
+ *   ([standardSpelling]);
  * - an entry that may never be produced (unverified, bound marker, fragment, misspelling,
  *   offensive by default) is not a correction target;
  * - a penalized entry (rare, regional) must beat an ordinary candidate by
@@ -135,9 +138,28 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         val w = DevanagariUnicodeComposer.normalizeDevanagari(word.trim())
         // A number word in any accepted spelling and anything written with a digit is left alone.
         if (NepaliNumberEngine.isProtected(w)) return true
-        // Two words written as one (गर्दैछ) and forms of rare short roots are left alone as well.
+        // Two words written as one (गर्दैछ), accepted alternatives (घरहरु) and forms of rare short
+        // roots are left alone as well.
         return NepaliMorphology.recognise(w, lexicon, activeOverlay, weakRoots = true)
-            .isKnown(Spelling.JOINED, weakRoots = true)
+            .isKnown(Spelling.ALTERNATIVE, weakRoots = true)
+    }
+
+    /**
+     * The standard spelling to recommend for [typed] when it is an accepted alternative
+     * ([Spelling.ALTERNATIVE]): `घरहरू` for `घरहरु`. Such a word is in common use, is left as typed
+     * and is never replaced unasked; this is the answer for a caller that was asked for a
+     * correction, and [suggest] offers it after the typed word. `null` for every other word.
+     */
+    fun standardSpelling(typed: String, overlay: UserLexiconOverlay? = null): String? {
+        val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
+        return standardOf(DevanagariUnicodeComposer.normalizeDevanagari(typed.trim()), activeOverlay)
+    }
+
+    private fun standardOf(word: String, activeOverlay: UserLexiconOverlay?): String? {
+        val known = NepaliMorphology.recognise(word, lexicon, activeOverlay, weakRoots = true)
+        if (known.isListed || known.isPersonal || known.analysis?.spelling != Spelling.ALTERNATIVE) return null
+        return NepaliMorphology.standardForm(word, lexicon, activeOverlay)
+            ?.takeIf { activeOverlay == null || !activeOverlay.isBlocked(it) }
     }
 
     /**
@@ -419,6 +441,9 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         val typedWeight = typedWord.weight
         val isWeakTyped = typedWord.weak
         val valid = typedWord.valid
+        // An accepted alternative is a word: it stays as typed, and its standard spelling is
+        // offered next to it, never in its place.
+        val standard = if (valid && !isWeakTyped) standardOf(word, activeOverlay) else null
         val rawCorrections = if (valid && !isWeakTyped) {
             emptyList()
         } else {
@@ -531,7 +556,8 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             for ((w, s) in ranked) if (w != autoTarget) ordered.add(Triple(w, s, 0))
         } else if (valid && corrections.isEmpty()) {
             ordered.add(Triple(word, verbatimScore, 1))
-            for ((w, s) in ranked) ordered.add(Triple(w, s, 0))
+            if (standard != null) ordered.add(Triple(standard, STANDARD_SPELLING_SCORE, 0))
+            for ((w, s) in ranked) if (w != standard) ordered.add(Triple(w, s, 0))
         } else {
             // Suggestions only (never auto-committed when valid): best correction first, typed word one tap away.
             val firstCorrection = ranked.firstOrNull()
@@ -653,6 +679,9 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
                 else -> false
             }
         }
+
+        /** Place of the standard spelling of an accepted alternative: after the typed word, before the rest. */
+        private const val STANDARD_SPELLING_SCORE = 4.0
 
         private fun insertDeleteCost(c: Char): Double = when (c) {
             DevanagariScript.VIRAMA -> VIRAMA_EDIT_COST

@@ -61,7 +61,8 @@ object NepaliMorphology {
         if (overlay != null && overlay.isBlocked(word)) return null
         val marker = NominalMorphology.BOUND_MARKERS[word]
         if (marker != null) {
-            val spelling = if (word == "हरु") Spelling.MISSPELT else Spelling.STANDARD
+            val alternative = word in NominalMorphology.ALTERNATIVE_MARKERS
+            val spelling = if (alternative) Spelling.ALTERNATIVE else Spelling.STANDARD
             if (spelling > upTo) return null
             return MorphAnalysis(word, RootClass.MARKER, listOf(Morph(word, marker)), 0.95, spelling, null)
         }
@@ -86,6 +87,28 @@ object NepaliMorphology {
         overlay: UserLexiconOverlay? = null,
         upTo: Spelling = Spelling.VARIANT,
     ): Boolean = recognise(word, lexicon, overlay).isKnown(upTo)
+
+    /**
+     * The standard spelling of [word] when the word is an accepted alternative
+     * ([Spelling.ALTERNATIVE]): the same root in the same form with the standard marker, `घरहरूको`
+     * for `घरहरुको`. `null` for every other word, a standard one included. This is what a
+     * correction that was asked for recommends; nothing puts it in place of the typed word unasked.
+     */
+    fun standardForm(word: String, lexicon: NepaliCoreLexicon, overlay: UserLexiconOverlay? = null): String? {
+        NominalMorphology.ALTERNATIVE_MARKERS[word]?.let { return it }
+        val reading = analyze(word, lexicon, overlay, Spelling.ALTERNATIVE) ?: return null
+        if (reading.spelling != Spelling.ALTERNATIVE) return null
+        for ((alternative, standard) in NominalMorphology.ALTERNATIVE_MARKERS) {
+            var at = word.indexOf(alternative)
+            while (at >= 0) {
+                val candidate = word.substring(0, at) + standard + word.substring(at + alternative.length)
+                val other = analyze(candidate, lexicon, overlay, Spelling.JOINED)
+                if (other != null && other.root == reading.root) return candidate
+                at = word.indexOf(alternative, at + 1)
+            }
+        }
+        return null
+    }
 
     /**
      * Everything the keyboard knows about [text]: listed or not, personal or not, its reading as a

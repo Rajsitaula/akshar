@@ -90,7 +90,7 @@ internal object NominalMorphology {
             Suffix("झैं", Slot.POSTPOSITION, spelling = Spelling.VARIANT) +
             Suffix("नै", Slot.CASE, spelling = Spelling.JOINED, tag = MorphTag.EMPHATIC) +
             Suffix("हरू", Slot.PLURAL) +
-            Suffix("हरु", Slot.PLURAL, spelling = Spelling.MISSPELT) +
+            Suffix("हरु", Slot.PLURAL, spelling = Spelling.ALTERNATIVE) +
             listOf("जी", "ज्यू", "वटा", "वटी", "वटै", "ओटा", "जना", "जनै", "पटक", "चोटि", "थरी", "गुना", "गुणा")
                 .map { Suffix(it, Slot.CLASSIFIER) }
 
@@ -126,6 +126,12 @@ internal object NominalMorphology {
         for (m in listOf("सँग", "सँगै", "सित", "द्वारा")) put(m, MorphTag.POSTPOSITION)
         for (m in listOf("हरू", "हरु")) put(m, MorphTag.PLURAL)
     }
+
+    /**
+     * The accepted alternatives among the markers ([Spelling.ALTERNATIVE]) and the standard
+     * spelling of each. The plural marker with the short vowel is the first member.
+     */
+    val ALTERNATIVE_MARKERS: Map<String, String> = mapOf("हरु" to "हरू")
 
     /** `true` for words no suffix joins: particles, markers, copulas, possessives, direct pronouns. */
     fun isNeverABase(word: String): Boolean =

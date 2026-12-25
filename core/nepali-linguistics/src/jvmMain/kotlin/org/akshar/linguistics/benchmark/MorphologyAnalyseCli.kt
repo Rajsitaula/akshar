@@ -88,7 +88,8 @@ object MorphologyAnalyseCli {
         // A derived word (राष्ट्रवाद) has a meaning of its own: when it is listed, it is a root.
         if (a != null && accepted && !(a.isDerived && listed)) return Row(a.root, rule(a), Status.FORM_OF_KNOWN_ROOT)
         if (listed && (a == null || accepted)) return Row(word, LISTED, Status.ROOT_KNOWN)
-        // A known mistake (घरहरु, गर्यो, गर्दैछ) is not vocabulary, listed or not; the rule says why.
+        // A known mistake (गर्यो), a joined word (गर्दैछ) or an accepted alternative (घरहरु) is not
+        // vocabulary to store, listed or not; the rule says which of the three it is.
         if (a != null) return Row(a.root, rule(a), Status.UNANALYSED)
         val guess = NepaliMorphology.guessRoot(word, lexicon) ?: return NOTHING
         return Row(guess.root, rule(guess), Status.FORM_OF_UNKNOWN_ROOT)

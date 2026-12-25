@@ -264,7 +264,10 @@ object MorphologyStorageCli {
     private fun check(opts: Map<String, List<String>>) {
         val lexicon = load(File(opts.getValue("lexicon")[0]), opts["base"]?.get(0) == "default")
         val words = File(opts.getValue("words")[0]).readLines().filter { it.isNotEmpty() }
-        val lost = words.filter { !NepaliMorphology.isRecognised(it, lexicon) }
+        // `--up-to ALTERNATIVE`: also count what the corrector leaves alone by rule (joined words,
+        // accepted alternatives), which is the question when the list is one of recognition words.
+        val upTo = opts["up-to"]?.get(0)?.let { Spelling.valueOf(it) } ?: Spelling.VARIANT
+        val lost = words.filter { !NepaliMorphology.isRecognised(it, lexicon, upTo = upTo) }
         File(opts.getValue("out")[0]).writeText(lost.joinToString("") { it + "\n" })
         println("checked ${words.size} not recognised ${lost.size}")
     }
