@@ -24,14 +24,20 @@ from typing import Dict, IO, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 PIPELINE_VERSION = "1"
 
-# Paths that no stage may open (owner rules: quarantined compilations, excluded sources, held-out
-# benchmark text and the test split of any corpus).
-FORBIDDEN_PARTS = ("quarantine", "_excluded", "excluded", "v3_heldout")
+# Paths that no stage may open (owner rules: quarantined compilations, excluded sources, isolated
+# social-media and access-pending sources, held-out benchmark text and the test split of any corpus).
+FORBIDDEN_PARTS = ("quarantine", "_excluded", "excluded", "isolated", "access-pending", "v3_heldout")
 FORBIDDEN_NAMES = ("test.txt", "test.txt.gz", "heldout.bin")
 
 REGISTERS = (
     "news", "web", "encyclopedic", "literary", "legal", "government", "academic", "conversational",
     "technical", "names", "mixed",
+)
+# The registers of the evidence columns. REGISTERS stays the set the weight formula is built on.
+DETAIL_REGISTERS = (
+    "news", "web", "encyclopedic", "literary", "legal", "government", "academic", "conversational",
+    "conversational-written-discussion", "conversational-scripted-instruction", "technical", "children",
+    "names", "mixed",
 )
 
 
@@ -89,6 +95,12 @@ class Run:
     def read_stats(self, stage: str) -> Dict[str, object]:
         p = self.stats_path(stage)
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def base_of(run: Run) -> Optional[Dict[str, str]]:
+    """{"base": run id, "add_source": source id} when this run adds one source to a finished run, else None."""
+    p = run.work / "base.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
 def write_json(path: Path, value: object) -> None:

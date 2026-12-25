@@ -21,11 +21,14 @@ import vp_normalize as vn
 import vp_registry as vr
 
 NREG = len(vc.REGISTERS)
+NDET = len(vc.DETAIL_REGISTERS)
 
 COLUMNS = (
     "word", "n_sources", "n_groups", "sources", "groups", "count_all", "count_cleared", "docs", "max_docs",
     "n_text_groups", "n_list_groups", "n_lexical_groups", "n_strings_groups", "n_names_groups", "n_fragment_sources",
     "names_kinds", "languages", "bulk_best", "n_groups_cleared", "register_counts_all", "register_counts_cleared",
+    "detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared",
+    "n_ocr_sources", "n_groups_without_ocr",
 )
 
 
@@ -92,47 +95,130 @@ def merged_hits(dirs: Sequence[Tuple[int, str, Path]], tmp: Path) -> Iterator[Tu
         raise RuntimeError("merging the per-source tables failed")
 
 
-def aggregate(word: str, hits: List[Tuple[str, int, int, int]], sources: Sequence[vr.Source]) -> List[object]:
-    """The attestation row of one word from its (word, source index, count, docs) hits."""
-    reg_all = [0] * NREG
-    reg_cleared = [0] * NREG
-    groups: Dict[int, str] = {}
+def _structure(indices: Sequence[int], sources: Sequence[vr.Source]) -> Dict[str, object]:
+    """Everything in a row that follows from which sources show the word, without the counts."""
+    groups = set()
     cleared_groups = set()
+    plain_groups = set()
     by_evidence: Dict[str, set] = {"text": set(), "text-derived-list": set(), "lexical": set(), "strings": set(), "names": set()}
-    n_frag = 0
+    n_frag = n_ocr = 0
     names_kinds = set()
     langs = set()
-    count_all = count_cleared = docs = max_docs = 0
     bulk_rank = 3
-    for _, idx, count, ndocs in hits:
+    for idx in indices:
         s = sources[idx]
-        groups[s.group_index] = s.group
+        groups.add(s.group_index)
         langs.add(s.language)
-        count_all += count
-        docs += ndocs
-        max_docs = max(max_docs, ndocs)
         if s.cleared:
-            count_cleared += count
             cleared_groups.add(s.group_index)
+        if s.ocr:
+            n_ocr += 1
+        else:
+            plain_groups.add(s.group_index)
         if s.evidence == "fragments":
             n_frag += 1
         else:
             by_evidence[s.evidence].add(s.group_index)
         if s.evidence == "names":
             names_kinds.add(s.names_kind or "other")
-        if s.evidence == "text":
-            reg = vc.REGISTERS.index(s.register)
-            reg_all[reg] += count
-            if s.cleared:
-                reg_cleared[reg] += count
         bulk_rank = min(bulk_rank, {"cleared": 0, "unresolved": 1, "restricted": 2}.get(s.bulk, 2))
+    return {
+        "groups": sorted(groups), "n_text": len(by_evidence["text"]), "n_list": len(by_evidence["text-derived-list"]),
+        "n_lex": len(by_evidence["lexical"]), "n_strings": len(by_evidence["strings"]), "n_names": len(by_evidence["names"]),
+        "n_frag": n_frag, "names_kinds": ",".join(sorted(names_kinds)) or "-", "langs": "+".join(sorted(langs)),
+        "bulk": "cur"[bulk_rank], "n_cleared": len(cleared_groups), "n_ocr": n_ocr, "n_plain_groups": len(plain_groups),
+    }
+
+
+def _row(word: str, indices: Sequence[int], sources: Sequence[vr.Source], count_all: int, count_cleared: int,
+         docs: int, max_docs: int, registers: Sequence[Sequence[int]]) -> List[object]:
+    st = _structure(indices, sources)
+    groups = st["groups"]
+    assert isinstance(groups, list)
     return [
-        word, len(hits), len(groups), ",".join(str(h[1]) for h in hits), ",".join(str(g) for g in sorted(groups)),
-        count_all, count_cleared, docs, max_docs, len(by_evidence["text"]), len(by_evidence["text-derived-list"]),
-        len(by_evidence["lexical"]), len(by_evidence["strings"]), len(by_evidence["names"]), n_frag,
-        ",".join(sorted(names_kinds)) or "-", "+".join(sorted(langs)), "cur"[bulk_rank], len(cleared_groups),
-        ",".join(map(str, reg_all)), ",".join(map(str, reg_cleared)),
-    ]
+        word, len(indices), len(groups), ",".join(map(str, indices)), ",".join(map(str, groups)),
+        count_all, count_cleared, docs, max_docs, st["n_text"], st["n_list"], st["n_lex"], st["n_strings"],
+        st["n_names"], st["n_frag"], st["names_kinds"], st["langs"], st["bulk"], st["n_cleared"],
+    ] + [",".join(map(str, r)) for r in registers] + [st["n_ocr"], st["n_plain_groups"]]
+
+
+def _add_registers(registers: List[List[int]], s: vr.Source, count: int, ndocs: int) -> None:
+    """registers: formula counts all, formula counts cleared, detail counts all, detail counts cleared,
+    detail documents all, detail documents cleared. Only running text has a register."""
+    if s.evidence != "text":
+        return
+    reg = vc.REGISTERS.index(s.register)
+    det = vc.DETAIL_REGISTERS.index(s.detail)
+    registers[0][reg] += count
+    registers[2][det] += count
+    registers[4][det] += ndocs
+    if s.cleared:
+        registers[1][reg] += count
+        registers[3][det] += count
+        registers[5][det] += ndocs
+
+
+def _empty_registers() -> List[List[int]]:
+    return [[0] * NREG, [0] * NREG, [0] * NDET, [0] * NDET, [0] * NDET, [0] * NDET]
+
+
+def aggregate(word: str, hits: List[Tuple[str, int, int, int]], sources: Sequence[vr.Source]) -> List[object]:
+    """The attestation row of one word from its (word, source index, count, docs) hits."""
+    registers = _empty_registers()
+    count_all = count_cleared = docs = max_docs = 0
+    for _, idx, count, ndocs in hits:
+        s = sources[idx]
+        count_all += count
+        docs += ndocs
+        max_docs = max(max_docs, ndocs)
+        if s.cleared:
+            count_cleared += count
+        _add_registers(registers, s, count, ndocs)
+    return _row(word, [h[1] for h in hits], sources, count_all, count_cleared, docs, max_docs, registers)
+
+
+def add_hit(row: Sequence[str], idx: int, count: int, ndocs: int, sources: Sequence[vr.Source]) -> List[object]:
+    """``row`` with one more source: equal to ``aggregate`` over all the hits. ``row`` is None for a new word."""
+    s = sources[idx]
+    indices = [int(x) for x in row[3].split(",")] + [idx]
+    registers = [[int(x) for x in row[c].split(",")] for c in range(19, 25)]
+    _add_registers(registers, s, count, ndocs)
+    return _row(row[0], indices, sources, int(row[5]) + count, int(row[6]) + (count if s.cleared else 0),
+                int(row[7]) + ndocs, max(int(row[8]), ndocs), registers)
+
+
+def with_one_more(base_rows: Iterator[List[str]], new_rows: Iterator[List[str]], idx: int,
+                  sources: Sequence[vr.Source]) -> Iterator[List[object]]:
+    """The attestation rows of a finished run with the words of one more source merged in.
+
+    Both inputs are sorted by word. A word of the base that the new source does not show keeps its
+    row as it is; a shared word gets the new hit added; a new word gets a row of its own."""
+    new = next(new_rows, None)
+    for row in base_rows:
+        while new is not None and new[0] < row[0]:
+            yield aggregate(new[0], [(new[0], idx, int(new[1]), int(new[2]))], sources)
+            new = next(new_rows, None)
+        if new is not None and new[0] == row[0]:
+            yield add_hit(row, idx, int(new[1]), int(new[2]), sources)
+            new = next(new_rows, None)
+        else:
+            yield row  # type: ignore[misc]
+    while new is not None:
+        yield aggregate(new[0], [(new[0], idx, int(new[1]), int(new[2]))], sources)
+        new = next(new_rows, None)
+
+
+def attestation_rows(run: vc.Run, sources: Sequence[vr.Source], dirs: Sequence[Tuple[int, str, Path]]) -> Iterator[List[object]]:
+    base = vc.base_of(run)
+    if base is None:
+        for word, hits in _grouped(merged_hits(dirs, run.tmp)):
+            yield aggregate(word, hits, sources)
+        return
+    added = next(s for s in sources if s.id == base["add_source"])
+    folder = next(f for i, _, f in dirs if i == added.index)
+    base_table = vc.Run(run.root, base["base"]).work / "attest.tsv"
+    vc.log(f"attest: adding {added.id} to the attestation table of run {base['base']}")
+    yield from with_one_more(vc.rows(base_table), vc.rows(folder / "ok.tsv"), added.index, sources)
 
 
 def run_stage(run: vc.Run) -> Dict[str, object]:
@@ -146,17 +232,20 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     reg_tokens_cleared = [0] * NREG
     reg_types_all = [0] * NREG
     reg_types_cleared = [0] * NREG
+    det_tokens = [[0] * NDET, [0] * NDET]
+    det_types = [[0] * NDET, [0] * NDET]
+    ocr_only = with_ocr = 0
     with vc.Writer(run.work / "attest.tsv") as out:
-        for word, hits in _grouped(merged_hits(dirs, run.tmp)):
-            row = aggregate(word, hits, sources)
+        for row in attestation_rows(run, sources, dirs):
             out.row(row)
             words += 1
             ng = min(int(row[2]), 6)  # type: ignore[call-overload]
             by_groups[ng] = by_groups.get(ng, 0) + 1
-            ns = min(len(hits), 10)
+            n_hits = int(row[1])  # type: ignore[call-overload]
+            ns = min(n_hits, 10)
             by_sources[ns] = by_sources.get(ns, 0) + 1
-            if len(hits) == 1:
-                sid = sources[hits[0][1]].id
+            if n_hits == 1:
+                sid = sources[int(row[3])].id  # type: ignore[call-overload]
                 sole[sid] = sole.get(sid, 0) + 1
             for i, (a, c) in enumerate(zip(map(int, str(row[19]).split(",")), map(int, str(row[20]).split(",")))):
                 if a:
@@ -165,6 +254,15 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
                 if c:
                     reg_tokens_cleared[i] += c
                     reg_types_cleared[i] += 1
+            for k, col in ((0, 21), (1, 22)):
+                for i, v in enumerate(str(row[col]).split(",")):
+                    if v != "0":
+                        det_tokens[k][i] += int(v)
+                        det_types[k][i] += 1
+            if int(row[25]):  # type: ignore[call-overload]
+                with_ocr += 1
+                if not int(row[26]):  # type: ignore[call-overload]
+                    ocr_only += 1
             if words % 2000000 == 0:
                 vc.log(f"attest: {words} words")
     rejected = _write_rejected(run, dirs, sources)
@@ -178,6 +276,12 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         "register_tokens_cleared": dict(zip(vc.REGISTERS, reg_tokens_cleared)),
         "register_types_all": dict(zip(vc.REGISTERS, reg_types_all)),
         "register_types_cleared": dict(zip(vc.REGISTERS, reg_types_cleared)),
+        "detail_register_tokens_all": dict(zip(vc.DETAIL_REGISTERS, det_tokens[0])),
+        "detail_register_tokens_cleared": dict(zip(vc.DETAIL_REGISTERS, det_tokens[1])),
+        "detail_register_types_all": dict(zip(vc.DETAIL_REGISTERS, det_types[0])),
+        "detail_register_types_cleared": dict(zip(vc.DETAIL_REGISTERS, det_types[1])),
+        "words_attested_by_ocr_sources_only": ocr_only,
+        "words_with_an_ocr_source": with_ocr,
         "distinct_rejected_raw_tokens": rejected["tokens"],
         "rejected_tokens_by_first_reason": rejected["by_reason"],
         "distinct_raw_tokens_changed_by_normalization": changed,

@@ -10,13 +10,22 @@ word tokens and are left out of the denominator; their number is reported.
 
 The source ``wikimedia-newiki-dev`` is made of the Wikipedia development text itself, so every
 set is also counted without the words that only that source attests.
+
+The size sweep. A keyboard stores a list of a fixed size, so the production list is also cut to
+its N highest-weighted words and the cut is measured, for two lists (the cleared one, and the
+larger one that also counts words only sources with unresolved bulk terms attest) and two
+vocabularies (recognition: every row; suggestion: the tiers a keyboard offers). The order is the
+weight, then the count, then the word; the cleared list is ordered by its cleared weight and count,
+the larger list by the weight and count over all sources. This is a share of development-text
+tokens that are words of the list. It is not typing accuracy and not voice accuracy.
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Dict, List, Optional
+from array import array
+from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 import vp_common as vc
 import vp_morph as vm
@@ -27,8 +36,117 @@ C = vp.COL
 TOKEN = re.compile("[\u0900-\u0963\u0971-\u097f\u200c\u200d]+")
 DEV_SOURCE = "wikimedia-newiki-dev"
 SETS = ("open_list_50k", "validated", "validated_correct", "high_confidence", "production_cleared",
-        "production_suggestion", "production_without_dev_source", "production_b_entries_alone",
-        "production_c_entries_alone", "research")
+        "production_suggestion", "production_suggestion_without_contested", "production_without_dev_source",
+        "production_b_entries_alone", "production_c_entries_alone", "research")
+SIZES = (50_000, 100_000, 165_000, 250_000, 500_000, 1_000_000)
+OFFERED_TIERS = ("COMMON", "INFLECTED", "PROPER_NOUN")
+LISTS = ("cleared", "larger")
+VOCABULARIES = ("recognition", "suggestion")
+COUNT_BITS = 44
+
+
+def sweep_key(weight: int, count: int) -> int:
+    """One integer that orders rows by weight, then by count."""
+    return (weight << COUNT_BITS) | min(count, (1 << COUNT_BITS) - 1)
+
+
+def cut_of(keys: Sequence[int], size: int) -> Tuple[int, int]:
+    """(key of the last row inside the cut, how many rows with exactly that key are inside).
+
+    ``keys`` is sorted from the highest down. A list shorter than ``size`` is inside as a whole."""
+    if size >= len(keys):
+        return -1, 0
+    cut = keys[size - 1]
+    above = 0
+    lo, hi = 0, size
+    while lo < hi:                      # first index whose key is not above the cut
+        mid = (lo + hi) // 2
+        if keys[mid] > cut:
+            lo = mid + 1
+        else:
+            hi = mid
+    above = lo
+    return cut, size - above
+
+
+def production_rows(research: Path) -> Iterator[List[str]]:
+    """The rows of the research table that are the production list: a tier is assigned and the word is eligible."""
+    header = next(vc.rows(research))
+    tier, dist = header.index("tier"), header.index("distribution")
+    for row in vc.rows(research, skip_header=True):
+        if row[tier] != "-" and row[dist] in vp.ELIGIBLE:
+            yield row
+
+
+def size_sweep(research: Path, counts: Dict[str, List[int]], total: int) -> Dict[str, object]:
+    """Development-token coverage of the N highest-weighted rows of each list and vocabulary."""
+    header = next(vc.rows(research))
+    col = {name: i for i, name in enumerate(header)}
+
+    def keys_of(row: Sequence[str]) -> Dict[str, Optional[int]]:
+        offered = row[col["tier"]] in OFFERED_TIERS
+        cleared = row[col["distribution"]] == vp.D_ELIGIBLE
+        kc = sweep_key(int(row[col["w_cleared"]]), int(row[col["count_cleared"]]))
+        ka = sweep_key(int(row[col["w_all"]]), int(row[col["count_all"]]))
+        return {
+            "cleared/recognition": kc if cleared else None, "cleared/suggestion": kc if cleared and offered else None,
+            "larger/recognition": ka, "larger/suggestion": ka if offered else None,
+        }
+
+    names = [f"{l}/{v}" for l in LISTS for v in VOCABULARIES]
+    keys: Dict[str, array] = {n: array("q") for n in names}
+    for row in production_rows(research):
+        for n, k in keys_of(row).items():
+            if k is not None:
+                keys[n].append(k)
+    cuts: Dict[str, List[Tuple[int, int]]] = {}
+    rows_in: Dict[str, int] = {}
+    for n in names:
+        ordered = sorted(keys[n], reverse=True)
+        rows_in[n] = len(ordered)
+        cuts[n] = [cut_of(ordered, size) for size in SIZES]
+        del ordered
+    del keys
+    ties = {n: [0] * len(SIZES) for n in names}
+    covered = {n: [0] * (len(SIZES) + 1) for n in names}
+    found = {n: [0] * (len(SIZES) + 1) for n in names}
+    for row in production_rows(research):
+        c = counts.get(row[0])
+        tokens = sum(c) if c is not None else 0
+        for n, k in keys_of(row).items():
+            if k is None:
+                continue
+            for i, (cut, quota) in enumerate(cuts[n]):
+                inside = k > cut
+                if not inside and k == cut and ties[n][i] < quota:
+                    ties[n][i] += 1          # equal weight and count: the words that sort first are inside
+                    inside = True
+                if inside and tokens:
+                    covered[n][i] += tokens
+                    found[n][i] += 1
+            if tokens:
+                covered[n][-1] += tokens
+                found[n][-1] += 1
+    out: Dict[str, object] = {
+        "sizes": list(SIZES) + ["full"], "order": "weight, then count, then the word in code point order",
+        "weight_and_count_of": {"cleared": "cleared sources (w_cleared, count_cleared)",
+                                "larger": "all sources (w_all, count_all)"},
+        "offered_tiers": list(OFFERED_TIERS),
+    }
+    for n in names:
+        table: Dict[str, object] = {"rows_of_the_full_list": rows_in[n]}
+        for i, size in enumerate(list(SIZES) + ["full"]):
+            label = str(size)
+            if size != "full" and size >= rows_in[n]:
+                table[label] = {"rows": rows_in[n], "note": "the list is not larger than this size",
+                                "token_coverage": round(covered[n][-1] / total, 6) if total else "NOT_MEASURED",
+                                "dev_types": found[n][-1]}
+            else:
+                table[label] = {"rows": rows_in[n] if size == "full" else size,
+                                "token_coverage": round(covered[n][i] / total, 6) if total else "NOT_MEASURED",
+                                "dev_types": found[n][i]}
+        out[n] = table
+    return out
 
 
 def dev_files(run: vc.Run) -> List[Path]:
@@ -58,6 +176,9 @@ def count_tokens(files: List[Path]) -> Dict[str, List[int]]:
 
 
 def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None) -> Dict[str, object]:
+    global C
+    # by the header of the file, so that the table of an earlier run with other columns can be measured too
+    C = {name: i for i, name in enumerate(next(vc.rows(run.out / "research.tsv.gz")))}
     files = dev_files(run)
     names = [p.parent.name for p in files]
     counts = count_tokens(files)
@@ -96,12 +217,15 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         if level not in vp.CORRECT_LEVELS:
             continue
         add("validated_correct", c)
-        if band == vp.BAND_HIGH and level != vp.S_UNDECIDED:
+        if band == vp.BAND_HIGH and (level in vp.FIRM_LEVELS or level == vp.S_SECONDARY):
             add("high_confidence", c)
         if row[C["distribution"]] in vp.ELIGIBLE:
             add("production_cleared", c)
-            if row[C["tier"]] in ("COMMON", "INFLECTED", "PROPER_NOUN"):
+            if row[C["tier"]] in OFFERED_TIERS:
                 add("production_suggestion", c)
+                if level != vp.S_CONTESTED:
+                    # what the suggestion set would cover if contested spellings were recognized only
+                    add("production_suggestion_without_contested", c)
             if row[C["sole_source"]] != DEV_SOURCE:
                 add("production_without_dev_source", c)
             # what the stored entries cover without the engine: (b) roots and unrecognised forms, (c) also frequent forms
@@ -120,11 +244,13 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         out["all_dev_text"] = round(sum(covered[name]) / total, 6) if total else "NOT_MEASURED"
         return out
 
+    sweep = size_sweep(run.out / "research.tsv.gz", counts, sum(totals))
     stats: Dict[str, object] = {
         "dev_files": names,
         "word_tokens": dict(zip(names, totals)), "tokens_left_out_as_not_nepali_words": dict(zip(names, rejected)),
         "distinct_words_in_dev_text": len(counts),
         "token_coverage": {s: table(s) for s in SETS},
+        "size_sweep": sweep,
         "notes": {
             "storage": "production_cleared is choice (a), all forms stored. Under (b) and (c) the engine recognises "
                        "the forms that are not stored (each was seen to be recognised from a stored root), so with "

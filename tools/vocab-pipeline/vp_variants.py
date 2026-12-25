@@ -152,6 +152,16 @@ class Member(NamedTuple):
     rule: str       # morphology rule-id
     stem: str
     listed: bool
+    tgroups: int = 0    # independent origin groups that show the spelling in running text
+    docs: int = 0       # documents (or lines) that show it
+    lexical: int = 0    # independent lists compiled by people that hold it
+
+
+def spread(m: "Member") -> Tuple[int, int, int]:
+    """How widely a spelling is used: independent text origins first, then documents, then occurrences.
+    It ranks the spellings of a cluster for a reader and for the distribution check; it is never by
+    itself a statement that the widest spelling is the correct one."""
+    return (m.tgroups, m.docs if m.docs else m.count, m.count)
 
 
 class Decision(NamedTuple):
@@ -161,7 +171,7 @@ class Decision(NamedTuple):
     kinds: str      # features that differ from the target, or from the cluster's anchor when undecided
     rule: str       # citation of the deciding rule, '-' when undecided
     size: int       # members in the cluster
-    anchor: str     # member with the most independent origins (evidence for a reader, not a preference)
+    anchor: str     # member with the widest spread (evidence for a reader, not a preference)
 
 
 STATUS_RANK = {"misspelling": 4, "accepted-variant": 3, "preferred": 2, "accepted-both": 1, "undecided": 0}
@@ -179,7 +189,7 @@ def _is_standard_form(m: Member) -> bool:
 def decide(members: Sequence[Member]) -> List[Decision]:
     """One decision per member of a cluster (two or more words with the same fold key)."""
     n = len(members)
-    anchor = max(members, key=lambda m: (m.groups, m.count, m.listed, m.word)).word
+    anchor = max(members, key=lambda m: (spread(m), m.groups, m.listed, m.word)).word
     best: Dict[str, Decision] = {}
 
     def put(d: Decision) -> None:
@@ -245,14 +255,16 @@ def decide(members: Sequence[Member]) -> List[Decision]:
         d = best.get(m.word)
         if d is None:
             other = anchor if m.word != anchor else max((x for x in members if x.word != anchor),
-                                                        key=lambda x: (x.groups, x.count, x.word)).word
+                                                        key=lambda x: (spread(x), x.groups, x.word)).word
             d = Decision(m.word, "undecided", "-", ",".join(kinds(m.word, other)), "-", n, anchor)
         out.append(d)
     return out
 
 
 COLUMNS = ("word", "variant_status", "variant_target", "variant_kinds", "variant_rule", "cluster_size", "cluster_anchor",
-           "cluster_key", "anchor_count", "anchor_supported", "runner_up_count")
+           "cluster_key", "anchor_count", "anchor_supported", "runner_up_count",
+           "anchor_text_groups", "anchor_docs", "runner_up_text_groups", "runner_up_docs", "anchor_lexical")
+KEY_COLUMNS = ("key", "word", "groups", "count", "status", "rule", "stem", "listed", "lexical", "text_groups", "docs")
 
 
 def is_supported(status: str, rule: str, listed: bool, n_lexical: int) -> bool:
@@ -263,21 +275,45 @@ def is_supported(status: str, rule: str, listed: bool, n_lexical: int) -> bool:
     return listed or status in ("root-known", "form-of-known-root") or n_lexical > 0
 
 
-def _members(run: vc.Run) -> Iterator[Tuple[str, Member, int]]:
-    """(fold key, member) for every word: the attestation and morphology tables read in step."""
+def key_row(a: Sequence[str], m: Sequence[str]) -> Tuple[object, ...]:
+    """One row of the key table from an attestation row and its morphology row."""
+    return (fold(a[0]), a[0], a[2], a[5], m[3], m[2], m[1], m[4], a[11], a[9], a[7])
+
+
+def _members(run: vc.Run) -> Iterator[Tuple[object, ...]]:
+    """A key row for every word: the attestation and morphology tables read in step."""
     morph = vc.rows(run.work / "morph.tsv")
     for a in vc.rows(run.work / "attest.tsv"):
         m = next(morph)
         if m[0] != a[0]:
             raise RuntimeError("attest.tsv and morph.tsv are not aligned; run 'morph' again")
-        yield fold(a[0]), Member(a[0], int(a[2]), int(a[5]), m[3], m[2], m[1], m[4] == "1"), int(a[11])
+        yield key_row(a, m)
+
+
+def member_of(r: Sequence[str]) -> Member:
+    return Member(r[1], int(r[2]), int(r[3]), r[4], r[5], r[6], r[7] == "1", int(r[9]), int(r[10]), int(r[8]))
+
+
+def cluster_rows(key: str, bucket: Sequence[Sequence[str]]) -> Tuple[List[Tuple[object, ...]], List[Decision], List[Member]]:
+    """The rows of ``variants.tsv`` for one cluster (two or more key rows with the same key)."""
+    members = [member_of(r) for r in bucket]
+    decisions = decide(members)
+    anchor = next(m for m in members if m.word == decisions[0].anchor)
+    anchor_ok = 1 if is_supported(anchor.status, anchor.rule, anchor.listed, anchor.lexical) else 0
+    others = [m for m in members if m.word != anchor.word]
+    runner = max(others, key=lambda m: (spread(m), m.word))
+    runner_up = max(m.count for m in others)
+    rows = [(d.word, d.status, d.target, d.kinds or "-", d.rule, d.size, d.anchor, key, anchor.count, anchor_ok,
+             runner_up, anchor.tgroups, spread(anchor)[1], runner.tgroups, spread(runner)[1], anchor.lexical)
+            for d in decisions]
+    return rows, decisions, members
 
 
 def run_stage(run: vc.Run) -> Dict[str, object]:
     sink = vc.SortSink(run.tmp, memory="500M", stable=False)
     words = 0
-    for key, m, lexical in _members(run):
-        sink.row((key, m.word, m.groups, m.count, m.status, m.rule, m.stem, 1 if m.listed else 0, lexical))
+    for row in _members(run):
+        sink.row(row)
         words += 1
     back = vc.SortSink(run.tmp, memory="300M")
     clusters = clustered_words = 0
@@ -286,36 +322,32 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     cluster_decided: Dict[str, int] = {}
     size_hist: Dict[str, int] = {}
     unresolved: List[Tuple[str, str, str]] = []
-    for key, bucket in vc.groups(sink.sorted_rows()):
-        if len(bucket) < 2:
-            r = bucket[0]
-            if vm.spelling_flag(r[5]) in ("MISSPELT", "VARIANT"):
-                unresolved.append((r[6] + "|" + vm.rule_base(r[5]), r[1], r[5]))
-            continue
-        members = [Member(r[1], int(r[2]), int(r[3]), r[4], r[5], r[6], r[7] == "1") for r in bucket]
-        decisions = decide(members)
-        lexical = {r[1]: int(r[8]) for r in bucket}
-        anchor = next(m for m in members if m.word == decisions[0].anchor)
-        anchor_ok = 1 if is_supported(anchor.status, anchor.rule, anchor.listed, lexical[anchor.word]) else 0
-        runner_up = max(m.count for m in members if m.word != anchor.word)
-        clusters += 1
-        clustered_words += len(members)
-        size = "2" if len(members) == 2 else "3-4" if len(members) <= 4 else "5-16" if len(members) <= 16 else "17+"
-        size_hist[size] = size_hist.get(size, 0) + 1
-        ck = set()
-        decided = False
-        for d, m in zip(decisions, members):
-            back.row((d.word, d.status, d.target, d.kinds or "-", d.rule, d.size, d.anchor, key, anchor.count,
-                      anchor_ok, runner_up))
-            by_status[d.status] = by_status.get(d.status, 0) + 1
-            ck.update(k for k in d.kinds.split(",") if k)
-            decided = decided or d.status != "undecided"
-            if d.status == "undecided" and vm.spelling_flag(m.rule) in ("MISSPELT", "VARIANT"):
-                unresolved.append((m.stem + "|" + vm.rule_base(m.rule), m.word, m.rule))
-        name = "+".join(sorted(ck)) or "none"
-        cluster_kinds[name] = cluster_kinds.get(name, 0) + 1
-        if decided:
-            cluster_decided[name] = cluster_decided.get(name, 0) + 1
+    # The key table is kept: adding one source to a finished run joins the new words against it.
+    with vc.Writer(run.work / "variants.keys.tsv") as keys_out:
+        for key, bucket in vc.groups(_tee(sink.sorted_rows(), keys_out)):
+            if len(bucket) < 2:
+                r = bucket[0]
+                if vm.spelling_flag(r[5]) in ("MISSPELT", "VARIANT"):
+                    unresolved.append((r[6] + "|" + vm.rule_base(r[5]), r[1], r[5]))
+                continue
+            rows, decisions, members = cluster_rows(key, bucket)
+            clusters += 1
+            clustered_words += len(members)
+            size = "2" if len(members) == 2 else "3-4" if len(members) <= 4 else "5-16" if len(members) <= 16 else "17+"
+            size_hist[size] = size_hist.get(size, 0) + 1
+            ck = set()
+            decided = False
+            for row, d, m in zip(rows, decisions, members):
+                back.row(row)
+                by_status[d.status] = by_status.get(d.status, 0) + 1
+                ck.update(k for k in d.kinds.split(",") if k)
+                decided = decided or d.status != "undecided"
+                if d.status == "undecided" and vm.spelling_flag(m.rule) in ("MISSPELT", "VARIANT"):
+                    unresolved.append((m.stem + "|" + vm.rule_base(m.rule), m.word, m.rule))
+            name = "+".join(sorted(ck)) or "none"
+            cluster_kinds[name] = cluster_kinds.get(name, 0) + 1
+            if decided:
+                cluster_decided[name] = cluster_decided.get(name, 0) + 1
     with vc.Writer(run.work / "variants.tsv") as out:
         for r in back.sorted_rows():
             out.row(r)
@@ -335,3 +367,9 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     }
     run.write_stats("variants", stats)
     return stats
+
+
+def _tee(rows: Iterator[List[str]], out: vc.Writer) -> Iterator[List[str]]:
+    for r in rows:
+        out.row(r)
+        yield r
