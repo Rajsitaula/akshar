@@ -19,8 +19,13 @@ package org.akshar.linguistics
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.akshar.linguistics.context.RomanContextRule
+import org.akshar.linguistics.lm.NepaliLanguageModel
+import org.akshar.linguistics.lm.NepaliTypingLanguageModel
+import org.akshar.linguistics.lm.NepaliWordPrediction
 import org.akshar.linguistics.neural.NeuralRankingConfig
 
 /**
@@ -30,6 +35,25 @@ import org.akshar.linguistics.neural.NeuralRankingConfig
  * carries no weight here.
  */
 class NeuralPrimaryCoordinatorTest {
+
+    /** A language model that knows no word: enough to be a language model the rows were ranked with. */
+    private object NoLanguageModel : NepaliLanguageModel {
+        override val order: Int = 1
+        override val vocabularySize: Int = 1
+        override val startState: Long = 0L
+
+        override fun wordId(word: CharSequence): Int = NepaliLanguageModel.UNKNOWN
+
+        override fun wordOf(id: Int): String? = null
+
+        override fun logProb(state: Long, wordId: Int): Float = -1f
+
+        override fun nextState(state: Long, wordId: Int): Long = 0L
+
+        override fun logProbEnd(state: Long): Float = -1f
+
+        override fun predict(state: Long, limit: Int): List<NepaliWordPrediction> = emptyList()
+    }
 
     private class TableEngine(
         private val beams: Map<String, List<Pair<String, Double>>> = emptyMap(),
@@ -43,6 +67,7 @@ class NeuralPrimaryCoordinatorTest {
         var beamCalls = 0
         var scoreCalls = 0
         var released = 0
+        var duringBeam: (() -> Unit)? = null
         private var generation = 1L
 
         override fun ensureLoaded(): Boolean {
@@ -70,6 +95,7 @@ class NeuralPrimaryCoordinatorTest {
         ): List<Pair<String, Double>> {
             if (cancelGen != 0L && cancelGen != generation) return emptyList()
             beamCalls++
+            duringBeam?.invoke()
             return beams[roman].orEmpty().take(maxResults)
         }
 
@@ -196,6 +222,94 @@ class NeuralPrimaryCoordinatorTest {
         assertTrue(privateAgain.shouldRunNeural)
         coordinator.endSession()
         assertEquals(0, coordinator.cacheSize())
+    }
+
+    @Test
+    fun aRequestThatOutlivesItsSessionStoresNothing() {
+        val engine = TableEngine(beams)
+        val coordinator = coordinator(engine)
+        val key = NepaliWordForms.lookupKey(place)
+
+        // An ordinary request leaves its row in the memory and its candidate in the lexicon's table.
+        coordinator.stage2Refine("sagarmathaksetra", coordinator.stage1Immediate("sagarmathaksetra"))
+        assertEquals(1, coordinator.cacheSize())
+        assertNotNull(lexicon.recognitionCache.get(key))
+        coordinator.endSession()
+        assertEquals(0, coordinator.cacheSize())
+        assertNull(lexicon.recognitionCache.get(key))
+
+        // The session ends while the model works, and nothing tells the request (no generation is
+        // passed): its row goes back to its caller and is kept nowhere.
+        val stage1 = coordinator.stage1Immediate("sagarmathaksetra")
+        engine.duringBeam = { coordinator.endSession() }
+        val late = coordinator.stage2Refine("sagarmathaksetra", stage1)
+        engine.duringBeam = null
+        assertTrue(late.neuralExecuted)
+        assertEquals(place, late.candidates.first().text)
+        assertEquals(0, coordinator.cacheSize())
+        assertNull(lexicon.recognitionCache.get(key))
+        assertFalse(coordinator.stage1Immediate("sagarmathaksetra").servedFromCache)
+
+        // The same with clearCache, and with a request that does notice (a generation is passed).
+        engine.duringBeam = { coordinator.clearCache() }
+        coordinator.stage2Refine("sagarmathaksetra", coordinator.stage1Immediate("sagarmathaksetra"))
+        assertEquals(0, coordinator.cacheSize())
+        val current = coordinator.cancelPending()
+        engine.duringBeam = { coordinator.endSession() }
+        val noticed = coordinator.stage2Refine(
+            "sagarmathaksetra", coordinator.stage1Immediate("sagarmathaksetra"), cancelGen = current,
+        )
+        engine.duringBeam = null
+        assertTrue(noticed.cancelled)
+        assertEquals(0, coordinator.cacheSize())
+        assertNull(lexicon.recognitionCache.get(key))
+
+        // The next session remembers its own rows as before.
+        coordinator.stage2Refine("sagarmathaksetra", coordinator.stage1Immediate("sagarmathaksetra"))
+        assertEquals(1, coordinator.cacheSize())
+        assertTrue(coordinator.stage1Immediate("sagarmathaksetra").servedFromCache)
+        coordinator.endSession()
+    }
+
+    @Test
+    fun rowsRankedWithAnotherLanguageModelOrContextRuleAreNotServed() {
+        val engine = TableEngine(beams)
+        val coordinator = coordinator(engine)
+        val word = "sagarmathaksetra"
+        val before = coordinator.stage1Immediate(word, previousNepaliWord = "म")
+        coordinator.stage2Refine(word, before, previousNepaliWord = "म")
+        assertEquals(1, coordinator.cacheSize())
+        assertTrue(coordinator.stage1Immediate(word, previousNepaliWord = "म").servedFromCache)
+
+        // A context rule arrives (a pack finished loading): the old row is not served, the word is
+        // ranked again, and the memory then holds only rows ranked with the new rule.
+        val rule = RomanContextRule(null)
+        val after = coordinator.stage1Immediate(word, previousNepaliWord = "म", contextRule = rule)
+        assertFalse(after.servedFromCache)
+        assertTrue(after.shouldRunNeural)
+        val calls = engine.beamCalls
+        val ranked = coordinator.stage2Refine(word, after, previousNepaliWord = "म", contextRule = rule)
+        assertFalse(ranked.servedFromCache)
+        assertEquals(calls + 1, engine.beamCalls)
+        assertEquals(1, coordinator.cacheSize())
+        assertTrue(coordinator.stage1Immediate(word, previousNepaliWord = "म", contextRule = rule).servedFromCache)
+        assertFalse(coordinator.stage1Immediate(word, previousNepaliWord = "म").servedFromCache)
+
+        // The same for a language model.
+        val model = NepaliTypingLanguageModel(NoLanguageModel)
+        val withModel = coordinator.stage1Immediate(
+            word, previousNepaliWord = "म", contextRule = rule, languageModel = model,
+        )
+        assertFalse(withModel.servedFromCache)
+        coordinator.stage2Refine(word, withModel, previousNepaliWord = "म", contextRule = rule, languageModel = model)
+        assertEquals(1, coordinator.cacheSize())
+        assertTrue(
+            coordinator.stage1Immediate(
+                word, previousNepaliWord = "म", contextRule = rule, languageModel = model,
+            ).servedFromCache,
+        )
+        assertFalse(coordinator.stage1Immediate(word, previousNepaliWord = "म", contextRule = rule).servedFromCache)
+        coordinator.endSession()
     }
 
     @Test

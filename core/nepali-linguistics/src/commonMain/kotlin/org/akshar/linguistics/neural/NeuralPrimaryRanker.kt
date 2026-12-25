@@ -59,7 +59,7 @@ import org.akshar.linguistics.softmax
  * `listedBonus` and `confidentLogProbability` are the values the model's authors publish for the
  * `v8_compact` profile. The other weights were chosen on development words only (Akshar's two
  * development sets and the development split of the independent evaluation set), as one setting for
- * all words; within the range tried the result changes by less than one point. See
+ * all words; near the chosen values the result is flat (a few words in four thousand). See
  * `docs/architecture/NEURAL_PRIMARY_RANKING.md` for what was measured and how the values were chosen.
  *
  * @property beamWidth candidates the model searches for and returns.
