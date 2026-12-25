@@ -43,6 +43,7 @@ import dev.patrickgold.florisboard.lib.util.NetworkUtils
 import dev.patrickgold.florisboard.subtypeManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,6 +70,10 @@ class NlpManager(context: Context) {
     private val subtypeManager by context.subtypeManager()
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+    /** The newest suggestion job: the end of an input session waits for it to empty a table again. */
+    @Volatile
+    private var lastSuggestionJob: Job? = null
     private val clipboardSuggestionProvider = ClipboardSuggestionProvider(context)
     private val emojiSuggestionProvider = EmojiSuggestionProvider(context)
     private val nepaliRomanizedProvider = NepaliRomanizedProvider(context)
@@ -132,7 +137,7 @@ class NlpManager(context: Context) {
         }
         prefs.suggestion.neuralTransliteration.asFlow().collectLatestIn(scope) { isOn ->
             // Switched off: the model's memory goes back at once.
-            if (!isOn) NeuralTransliteration.switchedOff()
+            if (!isOn) NeuralTransliteration.switchedOff(appContext)
         }
         subtypeManager.activeSubtypeFlow.collectLatestIn(scope) { subtype ->
             lastRevertedRawWord = null
@@ -292,7 +297,7 @@ class NlpManager(context: Context) {
             NeuralTransliteration.cancel()
             0L
         }
-        scope.launch {
+        lastSuggestionJob = scope.launch {
             val emojiSuggestions = when {
                 prefs.emoji.suggestionEnabled.get() -> {
                     emojiSuggestionProvider.suggest(
@@ -423,6 +428,12 @@ class NlpManager(context: Context) {
      * spellings are forgotten. The model's weights stay loaded; they hold no input.
      */
     fun onInputSessionEnded() {
+        // First and whatever the settings are: the lexicon's in-memory table of word analyses holds
+        // the candidate words of this session, also when the rule-based engine typed them alone.
+        AksharLinguisticsStore.endInputSession()
+        // A suggestion job of this session that is still running may store one more analysis just
+        // after the table was emptied, so it is emptied once more when that job has finished.
+        lastSuggestionJob?.invokeOnCompletion { AksharLinguisticsStore.endInputSession() }
         neuralRowGuard.wordEnded()
         NeuralTransliteration.endSession()
     }

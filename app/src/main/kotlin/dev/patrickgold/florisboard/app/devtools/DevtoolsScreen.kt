@@ -184,8 +184,9 @@ fun DevtoolsScreen() = FlorisScreen {
             )
         }
 
-        // Not tied to "Enable developer tools": these are the controls of an experimental feature
-        // of the build, and the switch for it has to be reachable in every build that carries it.
+        // Not tied to "Enable developer tools": the status of the transliteration model has to be
+        // readable on any device, also when the model could not be used there. The switch is the
+        // same setting as in Settings, Typing.
         PreferenceGroup(title = stringRes(R.string.devtools__group_neural__title)) {
             SwitchPreference(
                 prefs.suggestion.neuralTransliteration,
@@ -362,6 +363,5 @@ private fun neuralBuildLabel(): String {
         BuildConfig.HAS_ONDEVICE_VOICE -> "offline voice edition"
         else -> "strict offline edition"
     }
-    val neural = if (BuildConfig.HAS_NEURAL_TRANSLITERATION) "neural build" else "build without the model"
-    return "$edition, ${BuildConfig.BUILD_TYPE}, $neural"
+    return "$edition, ${BuildConfig.BUILD_TYPE}"
 }

@@ -38,7 +38,7 @@ class NeuralPrimaryRows(
     val lexicon: NepaliCoreLexicon,
     val englishEngine: EnglishWordEngine,
     val softProperNouns: Boolean,
-    private val controller: NeuralTransliterationController,
+    val controller: NeuralTransliterationController,
 ) : NeuralRowMemory {
     /** The core's defaults, and nothing changed but the experiment when it is switched on. */
     val rankingConfig: NeuralRankingConfig =

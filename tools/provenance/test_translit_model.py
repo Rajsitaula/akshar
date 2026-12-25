@@ -64,11 +64,15 @@ class TestRepositoryTranslitModelRecord(unittest.TestCase):
         for entry in r.model_files():
             self.assertTrue(str(entry["upstream_path"]).startswith(f"{r.profile}/"), entry["upstream_path"])
 
-    def test_the_group_is_in_no_edition_unless_the_build_property_is_set(self) -> None:
+    def test_the_group_is_in_every_edition_and_no_build_property_decides_it(self) -> None:
         group = self.record.group
-        self.assertEqual(group["editions"], [])
-        self.assertEqual(group["build_property"], "akshar.neural")
-        self.assertEqual(sorted(group["editions_with_build_property"]), ["full", "offline", "voice"])
+        self.assertEqual(group["editions"], ["offline", "voice", "full"])
+        self.assertNotIn("build_property", group)
+        self.assertNotIn("editions_with_build_property", group)
+        for text in (tm.notice_text(self.record), tm.render_model_library(self.record)):
+            self.assertIn("every edition (Strict Offline, Offline Voice and Full)", " ".join(text.split()))
+            self.assertNotIn("akshar.neural", text)
+            self.assertNotIn("neural builds only", text)
 
     def test_credit_names_author_repository_copyright_licence_and_changes(self) -> None:
         credit = self.record.attribution
@@ -159,7 +163,7 @@ class TestRepositoryTranslitModelRecord(unittest.TestCase):
 
 
 class TestApkRuleOfTheComplianceValidator(unittest.TestCase):
-    """The rule for built packages, with made-up bytes: the whole recorded model or none of it."""
+    """The rule for built packages, with made-up bytes: every package holds the whole recorded model."""
 
     def setUp(self) -> None:
         self.files = {"a.onnx": b"encoder", "LICENSE": b"MIT License\n"}
@@ -178,8 +182,11 @@ class TestApkRuleOfTheComplianceValidator(unittest.TestCase):
     def whole(self) -> Dict[str, bytes]:
         return {f"assets/ime/translit/m/{name}": data for name, data in self.files.items()}
 
-    def test_a_package_without_the_model_is_clean(self) -> None:
-        self.assertEqual(self.run_rule("offline", {"assets/license/notice.txt": b"n"}), [])
+    def test_a_package_without_the_model_is_refused_in_every_edition(self) -> None:
+        for edition in ("offline", "voice", "full"):
+            errors = self.run_rule(edition, {"assets/license/notice.txt": b"n"})
+            self.assertEqual(len(errors), len(self.files), edition)
+            self.assertTrue(all("without its recorded file" in error for error in errors), errors)
 
     def test_a_package_with_the_whole_model_is_clean(self) -> None:
         self.assertEqual(self.run_rule("voice", self.whole()), [])
@@ -298,6 +305,10 @@ class TestDriftIsNoticed(unittest.TestCase):
             'val neuralModelAssetRoot = "src/neuralModel/assets"\n'
             'val neuralModelAssetDir = "ime/translit/tlm-v8-compact"\n'
             f"val neuralModelFiles = listOf({names})\n"
+            "                assets.directories += neuralModelAssetRoot\n"
+            "dependencies {\n"
+            "    implementation(libs.onnxruntime.android)\n"
+            "}\n"
         ).encode("utf-8"))
         self.put(tm.GITATTRIBUTES, f"* text=auto eol=lf\n{self.asset_dir}/* -text\n".encode("utf-8"))
         self.put(tm.ABOUT_STRINGS, (
@@ -405,6 +416,35 @@ class TestDriftIsNoticed(unittest.TestCase):
     def test_gradle_file_list_that_differs_is_noticed(self) -> None:
         self.edit(tm.GRADLE_FILE, '"LICENSE"', '"NOTICE"')
         self.assertIn("neuralModelFiles and the files of the record differ", self.problems())
+
+    def test_a_build_property_that_decides_about_the_model_is_noticed(self) -> None:
+        self.edit(
+            tm.GRADLE_FILE,
+            "                assets.directories += neuralModelAssetRoot\n",
+            'val aksharNeural = providers.gradleProperty("akshar.neural").orNull == "true"\n'
+            "                if (aksharNeural) assets.directories += neuralModelAssetRoot\n",
+        )
+        self.assertIn("to the main source set, once and without a build property", self.problems())
+
+    def test_a_build_that_does_not_package_the_model_is_noticed(self) -> None:
+        self.edit(tm.GRADLE_FILE, "                assets.directories += neuralModelAssetRoot\n", "")
+        self.assertIn("to the main source set, once and without a build property", self.problems())
+
+    def test_a_runtime_that_only_some_editions_link_is_noticed(self) -> None:
+        self.edit(
+            tm.GRADLE_FILE,
+            "    implementation(libs.onnxruntime.android)\n",
+            '    "voiceImplementation"(libs.onnxruntime.android)\n    "fullImplementation"(libs.onnxruntime.android)\n',
+        )
+        self.assertIn("must link ONNX Runtime into every edition", self.problems())
+
+    def test_a_record_that_leaves_an_edition_out_or_names_a_build_property_is_noticed(self) -> None:
+        self.edit_record(lambda prov, group: group.__setitem__("editions", ["voice", "full"]))
+        self.assertIn("editions must be ['offline', 'voice', 'full'], without a build property", self.problems())
+        self.edit_record(lambda prov, group: group.__setitem__("editions", ["offline", "voice", "full"]))
+        self.assertEqual(self.problems(), "")
+        self.edit_record(lambda prov, group: group.__setitem__("build_property", "akshar.neural"))
+        self.assertIn("without a build property", self.problems())
 
     def test_missing_gitattributes_rule_is_noticed(self) -> None:
         self.put(tm.GITATTRIBUTES, b"* text=auto eol=lf\n")
@@ -524,11 +564,13 @@ class TestParitySelfTestRecord(unittest.TestCase):
         path.write_text(json.dumps(prov, ensure_ascii=False, indent=2), encoding="utf-8")
         self.assertIn("was not computed with the recorded model files", self.problems())
 
-    def test_a_group_that_is_part_of_an_edition_or_of_release_builds_is_noticed(self) -> None:
+    def test_a_group_that_leaves_an_edition_out_or_is_part_of_release_builds_is_noticed(self) -> None:
         self.edit_group(lambda group, prov: group.__setitem__("editions", ["voice"]))
-        self.assertIn("editions must be []", self.problems())
+        self.assertIn("editions must be ['offline', 'voice', 'full']", self.problems())
         self.edit_group(lambda group, prov: group.__setitem__("build_types", ["debug", "release"]))
         self.assertIn("build_types must be ['debug']", self.problems())
+        self.edit_group(lambda group, prov: group.__setitem__("build_property", "akshar.neural"))
+        self.assertIn("no build property decides what is packaged", self.problems())
 
     def test_a_file_in_the_folder_of_the_model_is_noticed(self) -> None:
         def move(group, prov) -> None:  # type: ignore[no-untyped-def]
@@ -541,24 +583,24 @@ class TestParitySelfTestRecord(unittest.TestCase):
     def test_a_build_that_adds_the_file_outside_the_debug_source_set_is_noticed(self) -> None:
         self.edit(
             tm.GRADLE_FILE,
-            "            if (aksharNeural) assets.directories += neuralSelfTestAssetRoot\n",
+            "            assets.directories += neuralSelfTestAssetRoot\n",
             "",
         )
-        self.assertIn("to the debug source set of the neural build", self.problems())
+        self.assertIn("to the debug source set", self.problems())
         self.edit(
             tm.GRADLE_FILE,
-            "                    assets.directories += neuralModelAssetRoot\n",
-            "                    assets.directories += neuralModelAssetRoot\n"
-            "                    assets.directories += neuralSelfTestAssetRoot\n",
+            "                assets.directories += neuralModelAssetRoot\n",
+            "                assets.directories += neuralModelAssetRoot\n"
+            "                assets.directories += neuralSelfTestAssetRoot\n",
         )
-        self.assertIn("to the debug source set of the neural build", self.problems())
+        self.assertIn("to the debug source set", self.problems())
 
     def test_a_second_place_that_adds_the_file_is_noticed(self) -> None:
         self.edit(
             tm.GRADLE_FILE,
-            "                    assets.directories += neuralModelAssetRoot\n",
-            "                    assets.directories += neuralModelAssetRoot\n"
-            "                    assets.directories += neuralSelfTestAssetRoot\n",
+            "                assets.directories += neuralModelAssetRoot\n",
+            "                assets.directories += neuralModelAssetRoot\n"
+            "                assets.directories += neuralSelfTestAssetRoot\n",
         )
         self.assertIn("in one place only", self.problems())
 

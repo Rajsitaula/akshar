@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Writes the parity self-test vectors of the experimental neural debug build.
+"""Writes the parity self-test vectors that every debug build carries.
 
-The debug build made with ``-Pakshar.neural=true`` carries a small file of reference answers
+A debug build carries a small file of reference answers
 (``app/src/neuralSelfTest/assets/ime/translit-selftest/parity.v1.json``). The developer tools run the
 bundled model over its words on the device and compare source ids, the first decoder step, the five
 beam candidates with their scores and the teacher-forced scores of those candidates

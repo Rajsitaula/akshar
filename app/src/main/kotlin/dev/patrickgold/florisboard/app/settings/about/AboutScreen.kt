@@ -150,8 +150,8 @@ fun AboutScreen() = FlorisScreen {
             )
         }
         if (BuildConfig.HAS_NEURAL_TRANSLITERATION) {
-            // The copyright and licence credit of the bundled transliteration model (MIT). It is here and in
-            // the third-party list, and nowhere in the typing interface.
+            // The copyright and licence credit of the transliteration model that every edition bundles
+            // (MIT). It is here and in the third-party list, and nowhere in the typing interface.
             Preference(
                 icon = Icons.Outlined.Info,
                 title = stringRes(R.string.about__translit_model_credit__title),

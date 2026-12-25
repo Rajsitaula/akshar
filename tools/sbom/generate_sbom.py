@@ -769,9 +769,8 @@ def inspect_apk_actual_contents(apk_path: Path) -> Dict[str, Any]:
                     "ime/emoji/akshar_emoji_ne.tsv",
                     "ime/emoji/PROVENANCE.json",
                 ) or rel.startswith(("ime/translit/", "ime/translit-selftest/")):
-                    # The transliteration model of a neural build is hashed too: the SBOM lists it
-                    # exactly when the package holds every recorded file of it. The same goes for
-                    # the reference answers of the parity self-test of a neural debug build.
+                    # The transliteration model that every build carries is hashed too, and so are
+                    # the reference answers of the parity self-test of a debug build.
                     asset_hashes[rel] = hashlib.sha256(zf.read(name)).hexdigest()
             elif name.startswith("META-INF/") and name.endswith(".version"):
                 coord_key = name[len("META-INF/") : -len(".version")]
@@ -1229,12 +1228,11 @@ def generate_android_sbom(
     akd_ref = f"data:nepali-compiled-akd1-lexicon@{ne_prov['dictionary_version']}"
     for grp in asset_prov.get("bundled_asset_groups", []):
         if edition not in grp.get("editions", list(ANDROID_EDITIONS)):
-            # A group that only a build property adds (the transliteration model of a neural build) is
-            # part of the SBOM exactly when the built APK holds every file of it.
-            packaged = apk_info["asset_hashes"] if apk_info is not None else {}
-            globs = grp.get("asset_globs", [])
-            if not (grp.get("build_property") and globs and all(g in packaged for g in globs)):
-                continue
+            continue
+        # A group that only some build types package (the reference answers of the parity self-test:
+        # debug builds) is part of the SBOM of those build types only.
+        if "build_types" in grp and build_type not in grp["build_types"]:
+            continue
         gid = grp["id"]
         if gid == "akshar-project-license-and-notice":
             continue
@@ -1273,7 +1271,7 @@ def generate_android_sbom(
             props_list.extend([
                 {"name": "akshar:attribution", "value": model_record["attribution"]},
                 {"name": "akshar:changes", "value": model_record["changes"]},
-                {"name": "akshar:build_property", "value": grp.get("build_property", "")},
+                {"name": "akshar:editions", "value": ",".join(grp.get("editions", []))},
                 {"name": "akshar:upstream:model_revision", "value": model_record["model_repository_revision"]},
                 {"name": "akshar:upstream:model_revision_date_utc", "value": model_record["model_repository_revision_date_utc"]},
                 {"name": "akshar:training_data_verified", "value": "true" if model_record["training_data"]["verified"] else "false"},

@@ -20,10 +20,14 @@ import ai.onnxruntime.OrtEnvironment
 import org.akshar.linguistics.neural.Seq2SeqStepRuntime
 
 /**
- * Editions that link ONNX Runtime: neural transliteration runs through it. The Offline Voice and
- * Full Editions link it for Shrota voice typing already and share the one native library and the
- * one environment; the Strict Offline Edition links it only in a build with neural transliteration
- * (`-Pakshar.neural=true`). It adds no permission: there is no network and no microphone code here.
+ * Neural transliteration runs through ONNX Runtime, which every edition links. The Offline Voice
+ * and Full Editions share the one native library and the one environment with Shrota voice typing;
+ * the Strict Offline Edition links it for transliteration only. It adds no permission: there is no
+ * network and no microphone code here.
+ *
+ * The native library is packaged for ARM devices. On any other device, and wherever the system
+ * cannot load it, [open] throws, the loader answers "no runtime" and the keyboard types with its
+ * rule engine ([NeuralModelLoader]).
  */
 object NeuralRuntimePlatform : NeuralRuntimeProvider {
     override val isSupported: Boolean = true

@@ -19,7 +19,7 @@
 //
 // usage: ProductionParity <model dir> --selftest <parity.v1.json> [--threads N]
 //   runs the self-test of the developer tools (NeuralParitySelfTest, the code the device runs) over
-//   the reference answers a neural debug build carries, and prints the lines of the device report.
+//   the reference answers a debug build carries, and prints the lines of the device report.
 package org.akshar.tools.translitparity
 
 import ai.onnxruntime.OrtEnvironment

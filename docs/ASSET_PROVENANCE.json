@@ -98,7 +98,7 @@
     "production",
     "pack"
   ],
-  "packaging_rules": "scripts/ci/packaged_assets.py reads this record as an exclusion list (docs/CORPUS_GOVERNANCE.md, section 8): an asset that no group declares is not packaged; a file type of raw_export_file_globs is never an asset, and never a raw resource unless raw_resource_files names it; a file of data_file_globs (a model, count or table file) needs its own entry in a group that states a distribution_class from shippable_distribution_classes and names its manifest (provenance_file or manifest_file), the manifest may declare no other class, and where it states a checksum the packaged bytes must match. A group that describes its own files (model_record.files, file_record) needs no separate manifest: the record is the manifest, it must state a checksum for every model, count or table file of the group, every file it records is compared byte for byte (the voice model, its tokenizer, its statistics, its licence notice, the boundary rules; the transliteration model of a neural build with its licence text; the reference answers of the parity self-test of a neural debug build), and where one of its files is present all of them must be (rule recorded-file). The check runs over the tree, over every built APK and AAB in CI, and (declared and forbidden patterns only) in the Gradle build.",
+  "packaging_rules": "scripts/ci/packaged_assets.py reads this record as an exclusion list (docs/CORPUS_GOVERNANCE.md, section 8): an asset that no group declares is not packaged; a file type of raw_export_file_globs is never an asset, and never a raw resource unless raw_resource_files names it; a file of data_file_globs (a model, count or table file) needs its own entry in a group that states a distribution_class from shippable_distribution_classes and names its manifest (provenance_file or manifest_file), the manifest may declare no other class, and where it states a checksum the packaged bytes must match. A group that describes its own files (model_record.files, file_record) needs no separate manifest: the record is the manifest, it must state a checksum for every model, count or table file of the group, every file it records is compared byte for byte (the voice model, its tokenizer, its statistics, its licence notice, the boundary rules; the transliteration model with its licence text; the reference answers of the parity self-test of a debug build), and where one of its files is present all of them must be (rule recorded-file). The check runs over the tree, over every built APK and AAB in CI, and (declared and forbidden patterns only) in the Gradle build.",
   "fonts_audit": {
     "bundled_in_apk": true,
     "status": "verified-open-ofl-1.1",
@@ -400,19 +400,13 @@
       "copyright": "Copyright (c) 2026 Nikit Hamal. TransliterationLM v8_compact model files, MIT License, bundled unmodified (Changes: none). Source: https://huggingface.co/NikitHamal/transliteration-lm. The upstream revision, the checksums and the licence evidence are in model_record of docs/ASSET_PROVENANCE.json.",
       "source_url": "https://huggingface.co/NikitHamal/transliteration-lm",
       "distribution_class": "production",
-      "editions": [],
-      "build_property": "akshar.neural",
-      "editions_with_build_property": [
-        "offline",
-        "voice",
-        "full"
-      ],
+      "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "transliteration-lm-v8-compact",
       "model_record": {
         "schema": "akshar-translit-model-record-v1",
         "display_name": "TransliterationLM v8_compact",
         "profile": "v8_compact",
-        "status": "experimental: packaged only by a build made with -Pakshar.neural=true; an ordinary build of any edition contains none of these files",
+        "status": "packaged in every build of every edition (Strict Offline, Offline Voice, Full), release builds included, and switched on by default; owner decision of 2026-12-25. The user can switch neural transliteration off in the settings; the files stay in the package",
         "author": "Nikit Hamal",
         "copyright_notice": "Copyright (c) 2026 Nikit Hamal",
         "code_repository": "https://github.com/NikitHamal/transliteration",
@@ -555,7 +549,7 @@
     },
     {
       "id": "transliteration-parity-selftest",
-      "name": "Neural transliteration parity self-test: reference answers for 40 test words (parity.v1.json), debug builds with neural transliteration only",
+      "name": "Neural transliteration parity self-test: reference answers for 40 test words (parity.v1.json), debug builds only",
       "asset_globs": [
         "ime/translit-selftest/parity.v1.json"
       ],
@@ -563,9 +557,7 @@
       "license_status": "verified-open",
       "copyright": "Copyright 2026 The Akshar Contributors. 40 romanized test words written by hand for Akshar's transliteration parity study and the answers the recorded TransliterationLM v8_compact model files (MIT, Copyright (c) 2026 Nikit Hamal, group transliteration-lm-v8-compact) computed for them. No word comes from a benchmark, an evaluation set or a corpus.",
       "source_url": "https://github.com/Rajsitaula/akshar",
-      "editions": [],
-      "build_property": "akshar.neural",
-      "editions_with_build_property": ["offline", "voice", "full"],
+      "editions": ["offline", "voice", "full"],
       "build_types": ["debug"],
       "aboutlibraries_id": "transliteration-lm-v8-compact",
       "file_record": {
@@ -579,7 +571,7 @@
         "reference": "vectors.jsonl of the transliteration parity study for v8_compact (284 words, SHA-256 7baaecee48ae055532b3c5cde129293bef89a2e6fb9f2f41073d4a77a0d39747): the unmodified upstream JavaScript implementation, model alone, under onnxruntime-node 1.22.0 with one thread on linux arm64 (Raspberry Pi 5, desktop)",
         "selection": "40 of 284, evenly spaced over the file",
         "use": "NeuralParitySelfTest compares the answers of the bundled model on the device with these: token ids, first decoder step, five beam candidates with scores, teacher-forced scores. Run from the developer tools; its result is part of the device report.",
-        "packaging": "The asset folder is added to the debug source set and only when the build is made with -Pakshar.neural=true (app/build.gradle.kts). No release build and no build without the model contains the file; tools/sbom/validate_compliance.py refuses a package that holds it without the complete recorded model."
+        "packaging": "The asset folder is added to the debug source set only (app/build.gradle.kts): every debug build of every edition contains the file, and no beta, release or benchmark build does. tools/sbom/validate_compliance.py refuses a package that holds it without the complete recorded model."
       }
     },
     {

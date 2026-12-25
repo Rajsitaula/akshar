@@ -164,9 +164,9 @@ class NeuralMeasurementsTest {
             val typed = listOf("namaste", "ghar", "kathmandu")
             for (word in typed) f.ask(word)
             val facts = NeuralDeviceFacts(
-                appPackage = "org.projectakshar.keyboard.debug.neural",
+                appPackage = "org.projectakshar.keyboard.debug",
                 appVersion = "0.9.0-alpha.1",
-                build = "offline voice edition, debug, neural build",
+                build = "offline voice edition, debug",
                 device = "Maker Model",
                 android = "Android 14 (API 34)",
                 abis = "arm64-v8a",
@@ -185,7 +185,7 @@ class NeuralMeasurementsTest {
                 rows = NeuralRowCounts(replaced = 2, dropped = 1),
             )
             assertTrue("rows replaced by the model 2, late answers dropped 1" in report, report)
-            assertTrue("app: org.projectakshar.keyboard.debug.neural 0.9.0-alpha.1" in report, report)
+            assertTrue("app: org.projectakshar.keyboard.debug 0.9.0-alpha.1" in report, report)
             assertTrue("RAM 6144.0 MiB" in report, report)
             assertTrue("PSS 150.5 MiB" in report, report)
             assertTrue("words 3" in report, report)

@@ -21,6 +21,16 @@ import generate_sbom as gen  # noqa: E402
 import validate_compliance as val  # noqa: E402
 
 
+def write_translit_model_and_runtime(zf: zipfile.ZipFile, prov: dict, abi: str = "arm64-v8a") -> None:
+    """What every build carries since v0.9.0-alpha.1: the recorded transliteration model and its runtime."""
+    group = next(g for g in prov["bundled_asset_groups"] if g["id"] == "transliteration-lm-v8-compact")
+    record = group["model_record"]
+    for entry in record["files"]:
+        zf.write(REPO_ROOT / record["asset_dir"] / entry["name"], f"{record['asset_path_in_package']}/{entry['name']}")
+    for library in val.INFERENCE_RUNTIME_LIBRARIES:
+        zf.writestr(f"lib/{abi}/{library}", b"\x7fELFort")
+
+
 class TestCycloneDxSbomAndCompliance(unittest.TestCase):
     def test_repo_assets_and_notices_pass(self) -> None:
         errors = val.validate_repo_assets_and_notices(REPO_ROOT)
@@ -430,6 +440,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                         zf.write(REPO_ROOT / "app" / "src" / "main" / "assets" / rel, f"assets/{rel}")
                     zf.writestr("classes.dex", b"dex\n035\x00")
                     zf.writestr("lib/arm64-v8a/libfl_native.so", b"ELF")
+                    write_translit_model_and_runtime(zf, prov)
                     zf.writestr("META-INF/androidx.core_core-ktx.version", b"1.18.0\n")
                     zf.writestr("META-INF/androidx.lifecycle_lifecycle-common.version", b"2.9.0\n")
                     zf.writestr("META-INF/kotlinx_coroutines_android.version", b"1.10.2\n")
@@ -544,6 +555,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             with zipfile.ZipFile(release_apk, "w") as zf:
                 zf.writestr("classes.dex", b"dex\n035\x00")
                 zf.writestr("lib/arm64-v8a/libfl_native.so", b"\x7fELFrelease")
+                write_translit_model_and_runtime(zf, prov)
                 zf.writestr("assets/dexopt/baseline.prof", b"prof")
                 zf.writestr("assets/dexopt/baseline.profm", b"profm")
                 zf.writestr("res/aB", ab_payload)
@@ -557,7 +569,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             extracted_ab = gen.extract_aboutlibraries_from_apk(release_apk)
             self.assertIsNotNone(extracted_ab, "Expected shortened AboutLibraries JSON to be extracted from release APK")
 
-    def test_neural_build_carries_the_whole_transliteration_model_or_none_and_the_sbom_follows_the_apk(self) -> None:
+    def test_every_build_carries_the_whole_transliteration_model_and_its_runtime_and_the_sbom_lists_it(self) -> None:
         prov = json.loads((REPO_ROOT / "docs" / "ASSET_PROVENANCE.json").read_text(encoding="utf-8"))
         group = next(g for g in prov["bundled_asset_groups"] if g["id"] == "transliteration-lm-v8-compact")
         record = group["model_record"]
@@ -572,8 +584,9 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
         selftest_bytes = (REPO_ROOT / selftest_group["file_record"]["asset_file"]).read_bytes()
 
         def build_apk(
-            target: Path, model: bool, runtime: bool, drop: str = "", extra: str = "",
-            selftest: bytes = b"", selftest_extra: str = "",
+            target: Path, model: bool = True, runtime: tuple = ("arm64-v8a",), drop: str = "", extra: str = "",
+            selftest: bytes = b"", selftest_extra: str = "", drop_library: str = "", other_abis: tuple = (),
+            edit: str = "",
         ) -> None:
             with zipfile.ZipFile(target, "w") as zf:
                 if selftest:
@@ -582,9 +595,12 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                     zf.writestr(f"assets/ime/translit-selftest/{selftest_extra}", b"{}")
                 zf.writestr("classes.dex", b"dex\n035\x00")
                 zf.writestr("lib/arm64-v8a/libfl_native.so", b"\x7fELF")
-                if runtime:
-                    zf.writestr("lib/arm64-v8a/libonnxruntime.so", b"\x7fELFort")
-                    zf.writestr("lib/arm64-v8a/libonnxruntime4j_jni.so", b"\x7fELFjni")
+                for abi in other_abis:
+                    zf.writestr(f"lib/{abi}/libfl_native.so", b"\x7fELF")
+                for abi in runtime:
+                    for library in val.INFERENCE_RUNTIME_LIBRARIES:
+                        if library != drop_library:
+                            zf.writestr(f"lib/{abi}/{library}", b"\x7fELFort")
                 zf.writestr("res/raw/aboutlibraries.json", ab_payload)
                 assets_root = REPO_ROOT / "app" / "src" / "main" / "assets"
                 for asset in sorted(assets_root.rglob("*")):
@@ -592,58 +608,113 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                         zf.write(asset, f"assets/{asset.relative_to(assets_root).as_posix()}")
                 if model:
                     for entry in record["files"]:
-                        if entry["name"] != drop:
-                            zf.write(model_dir / entry["name"], f"{record['asset_path_in_package']}/{entry['name']}")
+                        name = f"{record['asset_path_in_package']}/{entry['name']}"
+                        if entry["name"] == edit:
+                            zf.writestr(name, (model_dir / entry["name"]).read_bytes() + b" ")
+                        elif entry["name"] != drop:
+                            zf.write(model_dir / entry["name"], name)
                 if extra:
                     zf.writestr(f"{record['asset_path_in_package']}/{extra}", b"x")
 
+        self.assertEqual(group["editions"], ["offline", "voice", "full"])
+        self.assertNotIn("build_property", group)
+        self.assertNotIn("build_property", selftest_group)
+
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
-            neural = tdir / "neural-offline.apk"
-            build_apk(neural, model=True, runtime=True)
-            self.assertEqual(val.validate_apk_packaging(neural, "offline", REPO_ROOT, sbom=None), [])
+            release = tdir / "release.apk"
+            build_apk(release)
+            self.assertEqual(val.validate_apk_packaging(release, "offline", REPO_ROOT, sbom=None), [])
+            for edition in ("voice", "full"):
+                # This package has no voice assets, which is the only thing wrong with it there.
+                errs = val.validate_apk_packaging(release, edition, REPO_ROOT, sbom=None)
+                self.assertTrue(errs and all("Shrota voice asset" in e for e in errs), (edition, errs))
 
-            plain = tdir / "plain-offline.apk"
-            build_apk(plain, model=False, runtime=False)
-            self.assertEqual(val.validate_apk_packaging(plain, "offline", REPO_ROOT, sbom=None), [])
+            # A package without the model, or without the runtime that runs it, is not a build of
+            # Akshar: in every edition, the Strict Offline Edition included.
+            plain = tdir / "plain.apk"
+            build_apk(plain, model=False, runtime=())
+            for edition in ("offline", "voice", "full"):
+                errs = val.validate_apk_packaging(plain, edition, REPO_ROOT, sbom=None)
+                for entry in record["files"]:
+                    self.assertTrue(
+                        any("without its recorded file" in e and e.endswith(f"/{entry['name']}") for e in errs),
+                        (edition, entry["name"], errs),
+                    )
+                for library in val.INFERENCE_RUNTIME_LIBRARIES:
+                    self.assertTrue(
+                        any("missing the inference runtime library" in e and e.endswith(f"/arm64-v8a/{library}") for e in errs),
+                        (edition, library, errs),
+                    )
+
+            model_only = tdir / "model-only.apk"
+            build_apk(model_only, runtime=())
+            errs = val.validate_apk_packaging(model_only, "offline", REPO_ROOT, sbom=None)
+            self.assertEqual(len(errs), 2, errs)
+            self.assertTrue(all("missing the inference runtime library" in e for e in errs), errs)
+
+            half_runtime = tdir / "half-runtime.apk"
+            build_apk(half_runtime, drop_library="libonnxruntime4j_jni.so")
+            errs = val.validate_apk_packaging(half_runtime, "offline", REPO_ROOT, sbom=None)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertIn("lib/arm64-v8a/libonnxruntime4j_jni.so", errs[0])
+
+            # Both ARM ABIs of a universal package need the runtime; x86 may lack it (the keyboard
+            # then uses its rule engine).
+            one_arm = tdir / "one-arm.apk"
+            build_apk(one_arm, other_abis=("armeabi-v7a", "x86_64"))
+            errs = val.validate_apk_packaging(one_arm, "offline", REPO_ROOT, sbom=None)
+            self.assertEqual(len(errs), 2, errs)
+            self.assertTrue(all("lib/armeabi-v7a/libonnxruntime" in e for e in errs), errs)
+            both_arm = tdir / "both-arm.apk"
+            build_apk(both_arm, runtime=("arm64-v8a", "armeabi-v7a"), other_abis=("armeabi-v7a", "x86_64"))
+            self.assertEqual(val.validate_apk_packaging(both_arm, "offline", REPO_ROOT, sbom=None), [])
 
             runtime_only = tdir / "runtime-only.apk"
-            build_apk(runtime_only, model=False, runtime=True)
+            build_apk(runtime_only, model=False)
             errs = val.validate_apk_packaging(runtime_only, "offline", REPO_ROOT, sbom=None)
-            self.assertTrue(any("must not contain an inference runtime" in e for e in errs), errs)
+            self.assertEqual(len(errs), len(record["files"]), errs)
+            self.assertTrue(all("without its recorded file" in e for e in errs), errs)
 
             no_licence = tdir / "no-licence.apk"
-            build_apk(no_licence, model=True, runtime=True, drop="LICENSE")
+            build_apk(no_licence, drop="LICENSE")
             errs = val.validate_apk_packaging(no_licence, "offline", REPO_ROOT, sbom=None)
-            self.assertTrue(any("without its recorded file" in e and e.endswith("/LICENSE") for e in errs), errs)
-            self.assertTrue(any("must not contain an inference runtime" in e for e in errs), errs)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertTrue("without its recorded file" in errs[0] and errs[0].endswith("/LICENSE"), errs)
+
+            edited_model = tdir / "edited-model.apk"
+            build_apk(edited_model, edit="vocab.json")
+            errs = val.validate_apk_packaging(edited_model, "offline", REPO_ROOT, sbom=None)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertTrue("vocab.json does not match the pinned upstream SHA-256" in errs[0], errs)
 
             uncleared = tdir / "uncleared.apk"
-            build_apk(uncleared, model=True, runtime=True, extra="lex_ne.tsv")
+            build_apk(uncleared, extra="lex_ne.tsv")
             errs = val.validate_apk_packaging(uncleared, "offline", REPO_ROOT, sbom=None)
             self.assertTrue(any("forbidden asset" in e and "lex_ne.tsv" in e for e in errs), errs)
             self.assertTrue(any("without a record" in e and "lex_ne.tsv" in e for e in errs), errs)
 
-            def sbom_of(apk: Path) -> dict:
+            def sbom_of(apk: Path, edition: str = "offline", build_type: str = "release") -> dict:
                 return gen.generate_android_sbom(
-                    repo_root=REPO_ROOT, edition="offline", build_type="debug", version="0.4.0-alpha.1",
+                    repo_root=REPO_ROOT, edition=edition, build_type=build_type, version="0.9.0-alpha.1",
                     timestamp="2026-12-25T12:00:00Z", apk_path=apk,
                 )
 
             def model_components(bom: dict) -> list:
                 return [c for c in bom["components"] if c["bom-ref"].startswith("data:transliteration-lm-v8-compact@")]
 
-            self.assertEqual(model_components(sbom_of(plain)), [], "a build without the model must not list it")
-            self.assertEqual(model_components(sbom_of(no_licence)), [], "an incomplete model is not a listed component")
-            comps = model_components(sbom_of(neural))
-            self.assertEqual(len(comps), 1)
-            comp = comps[0]
+            for edition in ("offline", "voice", "full"):
+                for build_type in ("debug", "release"):
+                    comps = model_components(sbom_of(release, edition, build_type))
+                    self.assertEqual(len(comps), 1, (edition, build_type))
+            comp = model_components(sbom_of(release))[0]
             self.assertEqual(comp["licenses"], [{"license": {"id": "MIT"}}])
             self.assertEqual(comp["copyright"], "Copyright (c) 2026 Nikit Hamal")
             props = val.props_to_dict(comp)
             self.assertEqual(props["akshar:attribution"], record["attribution"])
             self.assertEqual(props["akshar:changes"], "none")
-            self.assertEqual(props["akshar:build_property"], "akshar.neural")
+            self.assertEqual(props["akshar:editions"], "offline,voice,full")
+            self.assertNotIn("akshar:build_property", props)
             self.assertEqual(props["akshar:upstream:model_revision"], record["model_repository_revision"])
             self.assertEqual(props["akshar:training_data_verified"], "false")
             self.assertEqual(
@@ -651,33 +722,34 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                 {f["name"]: f["sha256"] for f in record["files"]},
             )
 
-            # The reference answers of the parity self-test (debug builds of the neural build): the
-            # recorded file, byte for byte, and only next to the complete model.
+            # The reference answers of the parity self-test (debug builds only): the recorded file,
+            # byte for byte, and only next to the complete model.
             def selftest_components(bom: dict) -> list:
                 return [c for c in bom["components"] if c["bom-ref"].startswith("data:transliteration-parity-selftest@")]
 
             self.assertEqual(selftest_group["build_types"], ["debug"])
-            self.assertEqual(selftest_components(sbom_of(neural)), [], "a build without the file must not list it")
-            debug = tdir / "neural-debug.apk"
-            build_apk(debug, model=True, runtime=True, selftest=selftest_bytes)
+            self.assertEqual(selftest_group["editions"], ["offline", "voice", "full"])
+            self.assertEqual(selftest_components(sbom_of(release)), [], "a release build must not list it")
+            debug = tdir / "debug.apk"
+            build_apk(debug, selftest=selftest_bytes)
             self.assertEqual(val.validate_apk_packaging(debug, "offline", REPO_ROOT, sbom=None), [])
-            comps = selftest_components(sbom_of(debug))
+            comps = selftest_components(sbom_of(debug, build_type="debug"))
             self.assertEqual(len(comps), 1)
             self.assertEqual(comps[0]["licenses"], [{"license": {"id": "Apache-2.0"}}])
-            self.assertEqual(len(model_components(sbom_of(debug))), 1)
+            self.assertEqual(len(model_components(sbom_of(debug, build_type="debug"))), 1)
 
             alone = tdir / "selftest-alone.apk"
-            build_apk(alone, model=False, runtime=False, selftest=selftest_bytes)
+            build_apk(alone, model=False, selftest=selftest_bytes)
             errs = val.validate_apk_packaging(alone, "offline", REPO_ROOT, sbom=None)
             self.assertTrue(any("parity self-test without the complete transliteration model" in e for e in errs), errs)
 
             edited = tdir / "selftest-edited.apk"
-            build_apk(edited, model=True, runtime=True, selftest=selftest_bytes + b" ")
+            build_apk(edited, selftest=selftest_bytes + b" ")
             errs = val.validate_apk_packaging(edited, "offline", REPO_ROOT, sbom=None)
             self.assertTrue(any("does not match the SHA-256 of its record" in e for e in errs), errs)
 
             unrecorded = tdir / "selftest-unrecorded.apk"
-            build_apk(unrecorded, model=True, runtime=True, selftest=selftest_bytes, selftest_extra="other.json")
+            build_apk(unrecorded, selftest=selftest_bytes, selftest_extra="other.json")
             errs = val.validate_apk_packaging(unrecorded, "offline", REPO_ROOT, sbom=None)
             self.assertTrue(any("parity self-test file without a record" in e and "other.json" in e for e in errs), errs)
 

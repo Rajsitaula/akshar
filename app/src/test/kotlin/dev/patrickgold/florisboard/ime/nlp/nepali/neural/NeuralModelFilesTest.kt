@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
 
 /**
  * The model is used only when every file is the pinned one. The first tests use a tiny stand-in
- * pack; the last ones read the files that are committed for the neural build.
+ * pack; the last ones read the model files that are committed and packaged in every build.
  */
 class NeuralModelFilesTest {
     private val vocabulary = """{"src":["<pad>","<ne>","<hi>","a","b"],"tgt":["<pad>","<bos>","<eos>","क","ख"]}"""
@@ -63,7 +63,7 @@ class NeuralModelFilesTest {
     }
 
     @Test
-    fun `a build without any model file is not bundled, which is not an error`() {
+    fun `a package without any model file is not bundled`() {
         assertEquals(NeuralUnavailable.NOT_BUNDLED, reason(lookUp(emptyMap())))
     }
 

@@ -416,19 +416,38 @@ def translit_apk_entries(prov: Dict[str, Any]) -> Dict[str, str]:
 
 
 def validate_translit_model_in_apk(edition: str, names: Set[str], read: Any, prov: Dict[str, Any]) -> List[str]:
-    """A build either carries the whole recorded transliteration model, byte for byte, or none of it."""
+    """Every build of every edition carries the whole recorded transliteration model, byte for byte, with
+    upstream's licence text, and nothing else in its folder."""
     errors: List[str] = []
     pinned = translit_apk_entries(prov)
     present = sorted(n for n in names if n.startswith(TRANSLIT_APK_PREFIX) and not n.endswith("/"))
     for extra in (n for n in present if n not in pinned):
         errors.append(f"{edition} APK contains a transliteration model file without a record: {extra}")
-    if any(n in pinned for n in present):
-        for entry, expected in sorted(pinned.items()):
-            if entry not in names:
-                errors.append(f"{edition} APK carries the transliteration model without its recorded file: {entry}")
-            elif sha256_bytes(read(entry)) != expected:
-                errors.append(f"{edition} APK {entry} does not match the pinned upstream SHA-256")
+    for entry, expected in sorted(pinned.items()):
+        if entry not in names:
+            errors.append(f"{edition} APK carries the transliteration model without its recorded file: {entry}")
+        elif sha256_bytes(read(entry)) != expected:
+            errors.append(f"{edition} APK {entry} does not match the pinned upstream SHA-256")
     errors.extend(validate_translit_selftest_in_apk(edition, names, read, prov, pinned))
+    return errors
+
+
+INFERENCE_RUNTIME_LIBRARIES = ("libonnxruntime.so", "libonnxruntime4j_jni.so")
+ARM_ABIS = ("arm64-v8a", "armeabi-v7a")
+
+
+def validate_inference_runtime_in_apk(edition: str, so_files: List[str]) -> List[str]:
+    """The transliteration model needs its runtime: every ARM ABI the package is built for holds both
+    native libraries of ONNX Runtime. Other ABIs may lack them; the keyboard then uses its rule engine."""
+    errors: List[str] = []
+    abis = sorted({so.split("/")[1] for so in so_files if so.count("/") == 2})
+    arm = [abi for abi in abis if abi in ARM_ABIS]
+    if not arm:
+        errors.append(f"{edition} APK holds no native libraries for an ARM ABI ({', '.join(ARM_ABIS)})")
+    for abi in arm:
+        for library in INFERENCE_RUNTIME_LIBRARIES:
+            if f"lib/{abi}/{library}" not in so_files:
+                errors.append(f"{edition} APK is missing the inference runtime library lib/{abi}/{library}")
     return errors
 
 
@@ -439,8 +458,8 @@ TRANSLIT_SELFTEST_APK_PREFIX = "assets/ime/translit-selftest/"
 def validate_translit_selftest_in_apk(
     edition: str, names: Set[str], read: Any, prov: Dict[str, Any], model_entries: Dict[str, str]
 ) -> List[str]:
-    """The reference answers of the parity self-test (debug builds with neural transliteration) are in a
-    package only as the recorded file, byte for byte, and only next to the complete recorded model."""
+    """The reference answers of the parity self-test (debug builds) are in a package only as the
+    recorded file, byte for byte, and only next to the complete recorded model."""
     errors: List[str] = []
     present = sorted(n for n in names if n.startswith(TRANSLIT_SELFTEST_APK_PREFIX) and not n.endswith("/"))
     if not present:
@@ -750,17 +769,13 @@ def validate_apk_packaging(
         for so in so_files:
             if "icu" in so.lower() or "han" in so.lower():
                 errors.append(f"{edition} APK contains unexpected native library: {so}")
-        # The transliteration model is in a build as a whole or not at all, in every edition.
+        # The transliteration model and the runtime that runs it are in every build of every edition.
         errors.extend(validate_translit_model_in_apk(edition, names, zf.read, prov))
-        translit_entries = translit_apk_entries(prov)
-        has_translit_model = bool(translit_entries) and all(n in names for n in translit_entries)
-        # On-device voice typing (ONNX Runtime + Shrota assets) ships in the Offline Voice and Full
-        # Editions only. A Strict Offline build may link the inference runtime for one purpose: to run
-        # the complete recorded transliteration model. Voice assets are never in it.
+        errors.extend(validate_inference_runtime_in_apk(edition, so_files))
+        # On-device voice typing (the Shrota assets) ships in the Offline Voice and Full Editions
+        # only. The Strict Offline Edition links the inference runtime for one purpose: to run the
+        # recorded transliteration model. Voice assets are never in it.
         if edition == "offline":
-            for so in so_files:
-                if "onnxruntime" in so.lower() and not has_translit_model:
-                    errors.append(f"offline APK must not contain an inference runtime: {so}")
             voice_assets = sorted(n for n in names if n.startswith("assets/voice/"))
             if voice_assets:
                 errors.append(f"offline APK must not contain voice assets: {voice_assets[:5]}")

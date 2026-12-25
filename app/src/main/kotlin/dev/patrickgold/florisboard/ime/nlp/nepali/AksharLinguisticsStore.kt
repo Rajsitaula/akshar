@@ -90,6 +90,17 @@ object AksharLinguisticsStore {
         private set
 
     /**
+     * The input session ended (field left, keyboard hidden, private mode switched). The lexicon
+     * remembers the analyses of the words it was asked about, among them the candidate words of
+     * what was typed; that table is in memory only and is emptied here, for the loaded lexicon and
+     * for the built-in one the engines used before it was loaded. This does not depend on neural
+     * transliteration: the rule-based engine fills the same table. Safe from any thread.
+     */
+    fun endInputSession() {
+        nepaliLexicon.clearRecognitionCache()
+    }
+
+    /**
      * The neural-primary ranker for the lexicon that is loaded now, built on first use and again
      * when the lexicon, the English list, the controller or the experiment switch changed. It holds
      * no model and loads none: the model lives in `NeuralTransliteration`.

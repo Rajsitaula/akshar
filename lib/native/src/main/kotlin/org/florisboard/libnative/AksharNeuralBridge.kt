@@ -20,8 +20,9 @@ package org.florisboard.libnative
  * Experimental offline JNI bridge into Akshar's stripped Rust INT8/INT4 seq2seq fallback
  * compiled inside `libfl_native.so`.
  *
- * Strictly offline and zero-asset by default: no model weights are bundled in the APK or F-Droid
- * build. Callers must pass local filesystem paths (e.g., developer-sideloaded weights during
+ * Strictly offline and zero-asset by default: no model weights for this bridge are bundled in any
+ * build (the TransliterationLM files of the keyboard run through ONNX Runtime, not through this
+ * bridge). Callers must pass local filesystem paths (e.g., developer-sideloaded weights during
  * Android Studio device profiling or a future Akshar-owned openly-licensed model).
  */
 object AksharNeuralBridge {

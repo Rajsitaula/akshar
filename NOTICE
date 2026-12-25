@@ -150,9 +150,9 @@ Additional Attribution Notices
    subset of desktop data from https://github.com/NikitHamal/transliteration
    (commit a555f6d3eb253aa35449f85121d07bf9aeda4722), Copyright (c) 2026 Nikit
    Hamal, under the MIT License. The full MIT license text is reproduced in
-   THIRD_PARTY_NOTICES.md. These rules contain no model weights. The model
-   files of builds made with neural transliteration are a separate work and
-   are described in section 9.
+   THIRD_PARTY_NOTICES.md. These rules contain no model weights. The
+   TransliterationLM model files are a separate work and are described in
+   section 9.
 
 7. Devanagari Artistic Display Fonts (SIL Open Font License 1.1)
    Three unmodified open-source Devanagari display fonts from Google Fonts
@@ -194,10 +194,11 @@ Additional Attribution Notices
    BY 4.0 (https://huggingface.co/datasets/ai4bharat/IndicVoices). The datasets
    are not part of the model files or of Akshar and keep their own licences.
    Inference uses ONNX Runtime, Copyright (c) Microsoft Corporation, under the
-   MIT License. The Strict Offline Edition contains no voice typing code,
-   runtime, model or permission.
+   MIT License. The Strict Offline Edition contains no voice typing code, no
+   voice model and no microphone permission; the ONNX Runtime it links runs the
+   transliteration model only.
 
-9. TransliterationLM Neural Transliteration Model (Neural Builds Only)
+9. TransliterationLM Neural Transliteration Model (All Editions)
    Model files (MIT License, not Apache-2.0). The TransliterationLM v8_compact
    model files encoder.int8.onnx, decoder.int8.onnx, vocab.json and config.json
    under assets/ime/translit/tlm-v8-compact/ are Copyright (c) 2026 Nikit Hamal
@@ -217,11 +218,11 @@ Additional Attribution Notices
    Training data of the model: not stated by upstream (not verified). The model
    card and the repositories do not say what the weights were trained on, and
    Akshar has not established it.
-   Only builds made with neural transliteration (-Pakshar.neural=true) contain
-   these files; every other build of every edition contains none of them.
-   Inference uses ONNX Runtime, Copyright (c) Microsoft Corporation, under the
-   MIT License. Upstream's lexicons, counts and context resources are not
-   bundled.
+   Every build of every edition (Strict Offline, Offline Voice and Full)
+   contains these files. Inference runs on the device through ONNX Runtime,
+   Copyright (c) Microsoft Corporation, under the MIT License; the Strict
+   Offline Edition links it for transliteration only. Upstream's lexicons,
+   counts and context resources are not bundled.
 
 10. Fluent Emoji, Flat style (artwork of Emoji Studio)
    Emoji Studio draws its blended stickers on the device from the outlines of

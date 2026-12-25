@@ -329,7 +329,8 @@ def notice_text(r: VoiceRecord) -> str:
         f"licence sets out. This credit does not mean that Shrota or {r.author} endorses Project Akshar.",
         training_sentence(r),
         "Inference uses ONNX Runtime, Copyright (c) Microsoft Corporation, under the MIT License. The Strict "
-        "Offline Edition contains no voice typing code, runtime, model or permission.",
+        "Offline Edition contains no voice typing code, no voice model and no microphone permission; the ONNX "
+        "Runtime it links runs the transliteration model only.",
     ]
     return "\n".join(wrap(p) for p in paragraphs)
 
@@ -369,7 +370,8 @@ def render_code_library(r: VoiceRecord) -> str:
             f"word-boundary post-processing to Kotlin and bundle its unmodified MIT-licensed {r.rules['name']}. "
             f"The {r.name} model files are bundled separately under {r.licence['short_name']} (see the "
             f"'{r.name} model' entry). Inference runs through ONNX Runtime (MIT, Microsoft). The Strict Offline "
-            f"Edition contains none of this."
+            f"Edition contains no voice typing code and no voice model; the ONNX Runtime it links runs the "
+            f"transliteration model only."
         ),
         "developers": [{"name": r.author, "organisationUrl": r.code_repo}],
         "website": r.code_repo,
@@ -506,7 +508,8 @@ def block_separation(r: VoiceRecord) -> str:
         f"| {r.name} model files: {weight_names(r, code=True)} | `{r.asset_dir}/` | {r.copyright} | "
         f"**{r.licence['short_name']}** (`{r.licence['spdx']}`) |",
         f"| Word-boundary rules `{r.rules['name']}` | `{r.asset_dir}/` | {r.copyright} | **MIT** |",
-        "| ONNX Runtime | Maven dependency of the voice editions | Microsoft Corporation | **MIT** |",
+        "| ONNX Runtime | Maven dependency of every edition (in the Strict Offline Edition for transliteration "
+        "only) | Microsoft Corporation | **MIT** |",
         "",
         "The model files are data that the app loads at run time. They are a separate work: the Apache-2.0 "
         "licence of the code does not apply to them, and their licence does not apply to the code. "

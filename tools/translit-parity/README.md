@@ -25,7 +25,7 @@ load a model. The check is compiled by hand against the desktop ONNX Runtime jar
 (1.22.0). It needs on the class path:
 
 - the compiled core (`core/nepali-linguistics`);
-- the compiled app package `ime/nlp/nepali/neural` with the source set `app/src/neuralOrt/kotlin`;
+- the compiled app package `ime/nlp/nepali/neural` (main source set, with `OrtSeq2SeqRuntime`);
 - `kotlinx-serialization-json` and the desktop `onnxruntime` jar.
 
 ```text
@@ -44,7 +44,7 @@ exits with a failure when a source id list or a width-5 candidate list differs f
 
 ## The self-test of the developer tools
 
-The neural debug build carries 40 of the reference answers
+Every debug build carries 40 of the reference answers
 (`app/src/neuralSelfTest/assets/ime/translit-selftest/parity.v1.json`) and compares the device's answers
 with them (`NeuralParitySelfTest`, started from the developer tools). Two things here belong to it:
 

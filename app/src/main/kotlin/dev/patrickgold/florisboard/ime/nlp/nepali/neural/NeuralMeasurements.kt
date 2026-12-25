@@ -116,6 +116,17 @@ object NeuralDeviceReport {
     private const val BYTES_PER_MIB = 1024.0 * 1024.0
 
     /**
+     * Why the model is not used in this process, in the words of the status line ("no runtime (this
+     * build has no runtime)"), or `null` while it can be used. The detail names files, sizes and
+     * exception classes; no typed text can be in it.
+     */
+    fun formatUnavailable(status: NeuralStatus): String? {
+        val reason = status.unavailable ?: return null
+        val name = reason.name.lowercase().replace('_', ' ')
+        return if (status.detail.isEmpty()) name else "$name (${status.detail})"
+    }
+
+    /**
      * The model's part of the report: what the status line of the developer tools shows.
      *
      * @param rows how often the model's answer replaced the rule row and how often a late answer was
@@ -131,10 +142,7 @@ object NeuralDeviceReport {
             append(TransliterationModelPack.DISPLAY_NAME).append(", ").append(runtimeName)
             append(", threads ").append(config.threads).append(", beam ").append(config.beamWidth).append('\n')
             append("state: ").append(status.state.name.lowercase().replace('_', ' '))
-            if (status.unavailable != null) {
-                append(": ").append(status.unavailable.name.lowercase().replace('_', ' '))
-                if (status.detail.isNotEmpty()) append(" (").append(status.detail).append(')')
-            }
+            formatUnavailable(status)?.let { append(": ").append(it) }
             append('\n')
             if (status.ranker.isNotEmpty()) append("ranker: ").append(status.ranker).append('\n')
             append("loads ").append(status.loads)

@@ -25,6 +25,7 @@ import org.akshar.linguistics.neural.StepRuntimeNeuralEngine
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Limits of the neural transliteration lifecycle. The defaults are the provisional settings of the
@@ -174,8 +175,12 @@ fun interface NeuralLifecycleListener {
  *   every remembered spelling in one step, so that nothing derived from typed text outlives the
  *   field it was typed in. The loaded model stays: it holds weights, not input.
  * - **Fails closed.** A missing runtime, missing files or wrong bytes switch the model off for the
- *   process. Repeated load or inference failures do the same. The caller keeps its rule-based
- *   candidates in every one of these cases.
+ *   process. Repeated load or inference failures do the same, and so do repeated failures of the
+ *   ranker around the model ([rankerFailed]). The caller keeps its rule-based candidates in every
+ *   one of these cases, and [status] says which one it was.
+ * - **Survives a model that kills the process.** A crash inside the native runtime cannot be
+ *   caught. The [NeuralLoadGuard] notices starts that ended with the process and stops loading the
+ *   model after two of them in a row.
  *
  * - **Serves the ranker.** [rankingEngine] is the model as the core's ranking coordinator sees it,
  *   and [refine] runs the coordinator's second stage on the worker thread. Loading, failures,
@@ -193,6 +198,8 @@ fun interface NeuralLifecycleListener {
  *   [NeuralDeviceReport.UNKNOWN_BYTES]. Read on the worker thread before and after a load and after
  *   the warm-up word, to say roughly what the loaded model costs. The whole process is measured, so
  *   other work that allocates at the same moment is included.
+ * @param guard remembers across processes whether the model's last starts finished. Without one
+ *   (tests, the benchmark) every start is allowed.
  */
 class NeuralTransliterationController(
     private val load: () -> NeuralLoad,
@@ -200,6 +207,7 @@ class NeuralTransliterationController(
     private val nanoTime: () -> Long = System::nanoTime,
     private val listener: NeuralLifecycleListener? = null,
     private val nativeHeapBytes: () -> Long = { NeuralDeviceReport.UNKNOWN_BYTES },
+    private val guard: NeuralLoadGuard? = null,
 ) {
     private val executor = ScheduledThreadPoolExecutor(1) { task ->
         Thread(task, "akshar-neural").apply {
@@ -217,6 +225,11 @@ class NeuralTransliterationController(
     private var warmedUp = false
     private var idleCheckPending = false
     private var nativeHeapBeforeLoad = NeuralDeviceReport.UNKNOWN_BYTES
+
+    /** A start is open in the [guard]: the model was loaded and has not run a word yet. */
+    private var guardOpen = false
+
+    private val rankerFailures = AtomicInteger()
 
     /** What the request that is running on the worker has used of the model so far. */
     private var meter: RequestMeter? = null
@@ -464,6 +477,7 @@ class NeuralTransliterationController(
                 it.add(started, finished)
                 it.beam = pairs
             }
+            if (pairs.isNotEmpty()) firstWordRanOnWorker()
             touchOnWorker(finished)
             return pairs
         }
@@ -478,6 +492,7 @@ class NeuralTransliterationController(
             }
             val finished = nanoTime()
             meter?.add(started, finished)
+            if (scores.isNotEmpty()) firstWordRanOnWorker()
             touchOnWorker(finished)
             return scores
         }
@@ -493,13 +508,69 @@ class NeuralTransliterationController(
             if (ensureLoadedOnWorker() && !warmedUp) {
                 try {
                     // The current token: a key pressed meanwhile stops the warm-up word.
-                    engine.beamSearch(config.warmUpWord, config.beamWidth, 1, engine.currentGeneration())
+                    val warm = engine.beamSearch(config.warmUpWord, config.beamWidth, 1, engine.currentGeneration())
+                    if (warm.isNotEmpty()) firstWordRanOnWorker()
                     warmedUp = true
                     nativeHeapGrowthWarm = growthSince(nativeHeapBeforeLoad)
                     touchOnWorker(nanoTime())
                 } catch (t: Throwable) {
                     inferenceFailedOnWorker(t)
                 }
+            }
+        }
+    }
+
+    /**
+     * Runs a step of the neural path that is not on the worker thread and keeps its failure away
+     * from the keyboard: whatever [work] throws is reported to [rankerFailed] and answered with
+     * `null`, and the caller goes on with the rule engine. Cancellation of the caller's coroutine
+     * passes through untouched.
+     */
+    inline fun <T : Any> guarded(step: String, work: () -> T?): T? = try {
+        work()
+    } catch (t: Throwable) {
+        if (t is java.util.concurrent.CancellationException) throw t
+        rankerFailed(step, t)
+        null
+    }
+
+    /**
+     * A step of the ranker outside the worker thread failed: building the ranker, the row of its
+     * first stage, or turning a ranked row into the row on screen. The caller types this word with
+     * the rule engine. After [NeuralControllerConfig.maxInferenceFailures] such failures the model
+     * is given up for the process, so that typing stops paying for a ranker that does not work and
+     * the developer tools say why. Returns at once; any thread; never throws.
+     *
+     * @param step which step failed, for the status text. Never typed text.
+     */
+    fun rankerFailed(step: String, cause: Throwable) {
+        val detail = "ranker failed ($step): ${cause.javaClass.simpleName}"
+        notify("ranker-failed", detail, 0.0)
+        if (rankerFailures.incrementAndGet() < config.maxInferenceFailures) return
+        post {
+            if (unavailable == null) {
+                releaseOnWorker(detail)
+                giveUpOnWorker(NeuralUnavailable.RANKER_FAILED, detail)
+            }
+        }
+    }
+
+    /**
+     * The user switched the setting off and on again: a model that was given up because its starts
+     * ended with the process ([NeuralUnavailable.UNSTABLE]) gets another try. Every other reason
+     * stays for the process. Returns at once; any thread.
+     */
+    fun retryUnstable() {
+        try {
+            guard?.reset()
+        } catch (_: Throwable) {
+            // The guard never stands in the way.
+        }
+        post {
+            if (unavailable?.reason == NeuralUnavailable.UNSTABLE) {
+                unavailable = null
+                failedLoadsInARow = 0
+                state = NeuralState.NOT_LOADED
             }
         }
     }
@@ -623,6 +694,13 @@ class NeuralTransliterationController(
     private fun ensureLoadedOnWorker(): Boolean {
         if (engine.isLoaded) return true
         if (unavailable != null) return false
+        if (!enterGuardOnWorker()) {
+            val detail = "the last starts of the model ended with the keyboard process; not loaded again " +
+                "until the app is updated or the setting is switched off and on"
+            giveUpOnWorker(NeuralUnavailable.UNSTABLE, detail)
+            notify("load-refused", "${NeuralUnavailable.UNSTABLE}: $detail", 0.0)
+            return false
+        }
         state = NeuralState.LOADING
         val heapBefore = nativeHeapBytes()
         val started = nanoTime()
@@ -645,9 +723,11 @@ class NeuralTransliterationController(
             modelBytes = engine.estimatedMemoryBytes()
             state = NeuralState.READY
             touchOnWorker(nanoTime())
-            listener?.onEvent("loaded", "", took)
+            notify("loaded", "", took)
             return true
         }
+        // The load failed and the process is still here: not the kind of start the guard counts.
+        leaveGuardOnWorker(ranAWord = false)
         failedLoadsInARow++
         val failure = lastFailure
             ?: NeuralLoad.Failed(NeuralUnavailable.LOAD_FAILED, "the loader returned nothing", permanent = false)
@@ -656,8 +736,40 @@ class NeuralTransliterationController(
         } else {
             state = NeuralState.NOT_LOADED
         }
-        listener?.onEvent("load-failed", "${failure.reason}: ${failure.detail}", took)
+        notify("load-failed", "${failure.reason}: ${failure.detail}", took)
         return false
+    }
+
+    private fun enterGuardOnWorker(): Boolean {
+        val allowed = try {
+            guard?.enter() ?: return true
+        } catch (_: Throwable) {
+            // A guard that fails protects nothing and forbids nothing.
+            return true
+        }
+        guardOpen = allowed
+        return allowed
+    }
+
+    private fun leaveGuardOnWorker(ranAWord: Boolean) {
+        if (!guardOpen) return
+        guardOpen = false
+        try {
+            if (ranAWord) guard?.finished() else guard?.abandoned()
+        } catch (_: Throwable) {
+            // See enterGuardOnWorker.
+        }
+    }
+
+    /** The model returned an answer after its load: this start is over, and it went well. */
+    private fun firstWordRanOnWorker() = leaveGuardOnWorker(ranAWord = true)
+
+    private fun notify(event: String, detail: String, millis: Double) {
+        try {
+            listener?.onEvent(event, detail, millis)
+        } catch (_: Throwable) {
+            // The listener writes diagnostics. Its failure must not reach the model or the typing.
+        }
     }
 
     private fun inferenceFailedOnWorker(t: Throwable): NeuralBeam.Unavailable {
@@ -682,12 +794,14 @@ class NeuralTransliterationController(
             // A runtime that fails to close has nothing left that could be used.
         }
         clearRemembered()
+        // Closed before it ran a word, by a caught failure or a release: no crash, nothing to count.
+        leaveGuardOnWorker(ranAWord = false)
         warmedUp = false
         modelBytes = 0L
         if (unavailable == null) state = NeuralState.NOT_LOADED
         if (wasLoaded) {
             releases++
-            listener?.onEvent("released", reason, 0.0)
+            notify("released", reason, 0.0)
         }
     }
 

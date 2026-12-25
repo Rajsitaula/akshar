@@ -1,0 +1,37 @@
+{
+  "schema": "akshar-permission-matrix-v1",
+  "description": "The complete set of uses-permission entries of every edition, each with the feature that needs it. scripts/ci/permission_matrix.py compares it with what a built package declares: a permission that is missing or extra fails the build. Owner decision 12 of 2026-12-25: Strict Offline has no INTERNET and no RECORD_AUDIO; Offline Voice (Offline Complete) has RECORD_AUDIO and no INTERNET; Full has permissions only for features it includes.",
+  "editions": {
+    "offline": {
+      "name": "Strict Offline",
+      "permissions": {
+        "android.permission.VIBRATE": "key press vibration, when the user has it switched on",
+        "android.permission.POST_NOTIFICATIONS": "the crash report notification (Android 13 and newer)"
+      }
+    },
+    "voice": {
+      "name": "Offline Voice (Offline Complete)",
+      "permissions": {
+        "android.permission.VIBRATE": "key press vibration, when the user has it switched on",
+        "android.permission.POST_NOTIFICATIONS": "the crash report notification (Android 13 and newer)",
+        "android.permission.RECORD_AUDIO": "on-device voice typing (Shrota), from the tap on the microphone key until dictation stops"
+      }
+    },
+    "full": {
+      "name": "Full",
+      "permissions": {
+        "android.permission.VIBRATE": "key press vibration, when the user has it switched on",
+        "android.permission.POST_NOTIFICATIONS": "the crash report notification (Android 13 and newer)",
+        "android.permission.RECORD_AUDIO": "voice typing: on-device (Shrota) and through the device's speech recognizer"
+      }
+    }
+  },
+  "never": {
+    "offline": ["android.permission.INTERNET", "android.permission.RECORD_AUDIO"],
+    "voice": ["android.permission.INTERNET"],
+    "full": []
+  },
+  "app_scoped_permissions": {
+    "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "declared by the AndroidX core library under the app's own package name (signature level); it guards the app's own broadcast receivers and grants no access to anything outside the app"
+  }
+}

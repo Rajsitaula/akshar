@@ -81,10 +81,27 @@ jobs:
             # Offline Voice: the microphone is the only added permission.
             grep -q "android.permission.RECORD_AUDIO" "$merged_manifest"
           fi
+          # The permission matrix (scripts/ci/permission_matrix.json): the manifest that goes into the
+          # bundle declares exactly the permissions listed for this edition, no more and no fewer.
+          python3 -B scripts/ci/permission_matrix.py "--${EDITION}-manifest" "$merged_manifest"
           aab=$(find "app/build/outputs/bundle/${EDITION}Release" -type f -name '*.aab' -print -quit)
           test -n "$aab"
           # Private corpus guard & packaging rules over every file inside the bundle, before it is kept.
           python3 -B scripts/ci/check_private_corpus.py --archives "$aab"
+          # Every edition carries the transliteration model and its runtime for ARM devices. The guard
+          # above compares the bytes of whatever model files are inside; this makes sure they are inside.
+          for NAME in encoder.int8.onnx decoder.int8.onnx vocab.json config.json LICENSE; do
+            unzip -l "$aab" "base/assets/ime/translit/tlm-v8-compact/$NAME" > /dev/null
+          done
+          for ABI in arm64-v8a armeabi-v7a; do
+            unzip -l "$aab" "base/lib/$ABI/libonnxruntime.so" > /dev/null
+            unzip -l "$aab" "base/lib/$ABI/libonnxruntime4j_jni.so" > /dev/null
+          done
+          # The reference answers of the parity self-test belong to debug builds only.
+          if unzip -l "$aab" | grep -q "assets/ime/translit-selftest/"; then
+            echo "ERROR: the release bundle contains the debug parity self-test file!"
+            exit 1
+          fi
           jarsigner -verify "$aab" | tee "$RUNNER_TEMP/aab-verification"
           grep -q 'jar verified' "$RUNNER_TEMP/aab-verification"
           mkdir -p play-artifacts

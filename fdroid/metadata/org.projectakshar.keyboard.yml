@@ -19,6 +19,14 @@
 #       * University of Leipzig nep_news_2020_100K aggregate frequencies/bigrams (CC-BY-4.0)
 #   - After that tag the archives were quarantined (2026-12-24): they are not in
 #     the source tree, and its default build is the open build.
+#   - From v0.9.0-alpha.1 the Strict Offline flavor links a prebuilt native library:
+#     com.microsoft.onnxruntime:onnxruntime-android:1.22.0 (MIT, from Maven Central),
+#     which runs the bundled TransliterationLM model files (MIT; their training data
+#     is not stated by upstream). An official F-Droid build compiles from source and
+#     its scanner refuses prebuilt native libraries, so this recipe cannot simply be
+#     moved to a newer tag: ONNX Runtime would have to be built from source in the
+#     recipe, or a flavor without it would have to be built. Not solved here; it is
+#     the project owner's decision. The self-hosted repository is not affected.
 #
 # AKSHAR:LEXICON:START id="fdroid-notes"
 # State of the lexicon in the source tree (written by tools/provenance/sync.py):

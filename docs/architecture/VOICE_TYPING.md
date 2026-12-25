@@ -340,7 +340,7 @@ words, because the microphone does not wait for it.
 | On-device Nepali voice typing (Shrota) | no | yes | yes |
 | System speech recognizer, English dictation | no | no | yes: English layouts, and Nepali when the user picks it |
 | `<queries>` for speech recognition services | absent | absent | declared |
-| ONNX Runtime | not linked | linked, ARM ABIs only | linked, ARM ABIs only |
+| ONNX Runtime | linked, ARM ABIs only, for neural transliteration only | linked, ARM ABIs only | linked, ARM ABIs only |
 | Audio capture and inference code | stub (`src/offline`) | `src/shrota` | `src/shrota` |
 | Boundary rules and model weights | absent | bundled | bundled |
 | `BuildConfig` flags (`IS_OFFLINE_EDITION`, `HAS_ONDEVICE_VOICE`, `HAS_SYSTEM_VOICE`) | true, false, false | true, true, false | false, true, true |
@@ -351,8 +351,8 @@ directory that `app/build.gradle.kts` adds to the `voice` and `full` flavors onl
 `ShrotaPlatform` with ONNX Runtime and `AudioRecord` and holds the bundled model. `src/offline`
 provides a `ShrotaPlatform` that reports "unsupported". The Offline Voice Edition is the Strict
 Offline Edition plus the microphone: every other feature behaves as in Strict Offline.
-`tools/sbom/validate_compliance.py` fails the build if an offline APK contains an
-`onnxruntime` library or anything under `assets/voice/`, and if the Offline Voice manifest gains
+`tools/sbom/validate_compliance.py` fails the build if an offline APK contains anything under
+`assets/voice/`, and if the Offline Voice manifest gains
 `INTERNET` or a speech-service query. CI checks the same on the merged manifests and built APKs.
 
 ## Voice panel

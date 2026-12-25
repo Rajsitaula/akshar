@@ -478,14 +478,14 @@ class RepositoryTests(unittest.TestCase):
                 [p.rule for p in rules.check_recorded_file(rel, data + b"\n", record)], ["recorded-file"], rel
             )
 
-    def test_a_neural_package_with_the_recorded_files_is_clean_and_one_without_the_licence_text_is_not(self):
+    def test_a_package_with_the_recorded_files_is_clean_and_one_without_the_licence_text_is_not(self):
         entries = {"assets/license/notice.txt": b"n"}
         for name in self.TRANSLIT_NAMES:
             entries[f"assets/{self.TRANSLIT_DIR}/{name}"] = (
                 REPO / "app/src/neuralModel/assets" / self.TRANSLIT_DIR / name
             ).read_bytes()
         with tempfile.TemporaryDirectory() as tmp:
-            whole = Path(tmp) / "neural.apk"
+            whole = Path(tmp) / "whole.apk"
             whole.write_bytes(package(entries))
             findings, _ = guard.check_archive(whole, REPO, NO_PRINTS, NO_IDS)
             self.assertEqual([f.render() for f in findings], [])

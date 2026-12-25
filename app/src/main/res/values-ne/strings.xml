@@ -776,9 +776,9 @@
     <string name="devtools__reset_window_config__summary">विन्डो कन्फिगरेसन (स्थिर/फ्लोटिङ मोड, प्याडिङ, अफसेट) पूर्वनिर्धारितमा रिसेट गर्छ</string>
     <string name="devtools__reset_window_config__toast_success">विन्डो कन्फिगरेसन सफलतापूर्वक पूर्वनिर्धारितमा रिसेट गरियो</string>
     <string name="devtools__reset_window_config__toast_failure">विन्डो कन्फिगरेसन रिसेट गर्न असफल भयो: {message}</string>
-    <string name="devtools__group_neural__title">न्युरल लिप्यन्तरण (प्रयोगात्मक)</string>
+    <string name="devtools__group_neural__title">न्युरल लिप्यन्तरण</string>
     <string name="devtools__neural__enabled__label">न्युरल लिप्यन्तरण</string>
-    <string name="devtools__neural__enabled__summary">रोमन नेपाली: यन्त्रभित्रै चल्ने मोडेलका हिज्जे सुझावमा थप्छ। मोडेल समावेश भएको बिल्डमा मात्र काम गर्छ। नेटवर्क कहिल्यै प्रयोग गर्दैन।</string>
+    <string name="devtools__neural__enabled__summary">रोमन नेपाली: नियममा आधारित सुझाव देखिएपछि यन्त्रभित्रै चल्ने मोडेलले सुझावको क्रम मिलाउँछ। सेटिङ, टाइपिङमा भएकै स्विच हो। नेटवर्क कहिल्यै प्रयोग गर्दैन।</string>
     <string name="devtools__neural__status__label">मोडेलको अवस्था (ताजा गर्न थिच्नुहोस्)</string>
     <string name="devtools__neural__soft_proper_nouns__label">प्रयोग: अङ्ग्रेजी नामको लिप्यन्तरण</string>
     <string name="devtools__neural__soft_proper_nouns__summary">सुरुमा बन्द हुन्छ। खोल्दा, नामका रूपमा मात्र अङ्ग्रेजी हुने सानो अक्षरको शब्द (boston) पनि मोडेललाई दिइन्छ, र मोडेल ढुक्क भए त्यसको देवनागरी हिज्जे पहिलो हुन्छ। अरू अङ्ग्रेजी शब्द अङ्ग्रेजीमै रहन्छन्।</string>
@@ -1325,6 +1325,8 @@
     <string name="akshar__typing__swipe_shortcut__summary_disabled">बन्द - स्वाइप टाइपिङ सक्रिय गर्न ट्याप गर्नुहोस्</string>
     <string name="akshar__typing__auto_space_note">विराम चिह्नपछि स्वतः खाली ठाउँ प्रयोगात्मक सुविधा हो र केही एपमा अनपेक्षित व्यवहार देखाउन सक्छ।</string>
     <string name="akshar__typing__dictionary_summary">व्यक्तिगत नेपाली र अङ्ग्रेजी शब्दहरू तथा पाठ सर्टकट व्यवस्थापन गर्नुहोस्</string>
+    <string name="akshar__typing__neural_transliteration__label">न्युरल लिप्यन्तरण</string>
+    <string name="akshar__typing__neural_transliteration__summary">रोमन नेपाली: तपाईंको यन्त्रभित्रै चल्ने मोडेलले सुझाव छान्न र पूरा गर्न सहयोग गर्छ। यो अफलाइन चल्छ र नेटवर्क कहिल्यै प्रयोग गर्दैन। बन्द गर्दा नियममा आधारित इन्जिन मात्र चल्छ।</string>
     <string name="akshar__numbers__group_title">अङ्क</string>
     <string name="akshar__numbers__voice_style__label">बोलेर लेख्दा अङ्क</string>
     <string name="akshar__numbers__voice_international_digits__label">0-9 अङ्कमा लेख्ने</string>
