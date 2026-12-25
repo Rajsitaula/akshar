@@ -17,6 +17,7 @@
 
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
+import groovy.json.JsonSlurper
 import org.gradle.api.DefaultTask
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
@@ -591,3 +592,38 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
         }
     }
 }
+
+// Packaging guard. Every file of the asset folders must be declared in docs/ASSET_PROVENANCE.json
+// (bundled_asset_groups) and match none of its forbidden or raw-export patterns; anything else stops
+// the build before it is packaged. CI applies the complete rules, the manifest and distribution
+// class of every model, count and table file included, to the built APK and AAB files
+// (scripts/ci/check_private_corpus.py --archives). The local-only overlay of
+// -Pakshar.localNepaliAkd is not declared on purpose: a package that holds it fails that check.
+val verifyPackagedAssets = tasks.register("verifyPackagedAssets") {
+    group = "verification"
+    description = "Fails when an asset is not declared in docs/ASSET_PROVENANCE.json or is of a forbidden kind."
+    val recordFile = rootProject.file("docs/ASSET_PROVENANCE.json")
+    val record = JsonSlurper().parse(recordFile) as Map<*, *>
+    val declared = (record["bundled_asset_groups"] as List<*>)
+        .flatMap { (it as Map<*, *>)["asset_globs"] as List<*> }
+        .map { it.toString() }
+    val refused = ((record["forbidden_asset_globs"] as List<*>) + (record["raw_export_file_globs"] as List<*>))
+        .map { it.toString() }
+    val assetDirs = listOf("src/main/assets", "src/shrota/assets").map { file(it) }
+    val undeclaredFiles = files(assetDirs.map { fileTree(it) { exclude(declared) } })
+    val refusedFiles = files(assetDirs.map { fileTree(it) { include(refused) } })
+    inputs.file(recordFile)
+    inputs.files(assetDirs)
+    doLast {
+        val problems = undeclaredFiles.files.map { "not declared: ${it.path}" } +
+            refusedFiles.files.map { "forbidden kind: ${it.path}" }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Assets that must not be packaged (docs/ASSET_PROVENANCE.json):\n" +
+                    problems.sorted().joinToString("\n")
+            )
+        }
+    }
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(verifyPackagedAssets) }

@@ -5,7 +5,8 @@ Akshar may use privately contributed corpora that are kept outside the repositor
 storage only. Nothing of such a corpus (raw export, extracted text, private manifests, private
 paths, identifying strings of its origin) may be committed, packaged or uploaded. This check
 looks at tracked files (default), at staged files (``--staged``, for a pre-commit hook), at a
-commit message (``--commit-msg-file``, for a commit-msg hook) or at explicit paths (``--paths``).
+commit message (``--commit-msg-file``, for a commit-msg hook), at explicit paths (``--paths``) or
+at every file inside built app packages (``--archives``, for APK and AAB files in CI).
 
 Rules (documented in ``docs/CORPUS_GOVERNANCE.md``, section 8):
 
@@ -18,6 +19,12 @@ Rules (documented in ``docs/CORPUS_GOVERNANCE.md``, section 8):
                  of the checksum and of the size, never the values themselves)
 ``identifier``   a string from the local private identifier list, when that list exists on this
                  machine (it is never committed, and matched text is never printed)
+
+The packaging rules of ``packaged_assets.py`` (``unexpected-asset``, ``forbidden-asset``,
+``raw-resource``, ``data-file``) are applied to the asset folders of the tracked tree in the default
+mode and to the packaged files in ``--archives`` mode: nothing is packaged that the asset record
+(``docs/ASSET_PROVENANCE.json``) does not declare, and a model, count or table file is packaged only
+with a manifest whose distribution class may ship.
 
 Python standard library only. Exit status 0: clean, 1: findings, 2: usage or environment error.
 """
@@ -39,6 +46,9 @@ import unicodedata
 import zipfile
 from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import packaged_assets  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FINGERPRINTS_FILE = Path(__file__).with_name("private_corpus_fingerprints.json")
@@ -384,6 +394,63 @@ def check_paths(
     return findings
 
 
+def check_packaging_tree(repo: Path, rel_paths: Sequence[str]) -> List[Finding]:
+    """The packaging rules over the asset folders of the tree (``packaged_assets.check_tree``)."""
+    record = packaged_assets.load_record(repo)
+    if record is None:
+        return []
+
+    def read_repo_file(rel_path: str) -> Optional[bytes]:
+        path = repo / rel_path
+        return path.read_bytes() if path.is_file() else None
+
+    return [
+        Finding(problem.rule, rel_path, problem.detail)
+        for rel_path, problem in packaged_assets.check_tree(rel_paths, record, read_repo_file)
+    ]
+
+
+def check_archive(
+    archive_path: Path,
+    repo: Path,
+    fingerprints: Fingerprints,
+    identifiers: Identifiers,
+) -> Tuple[List[Finding], int]:
+    """Every file inside a built APK or AAB: the content rules of this guard (export markers, private
+    paths, registered archives, private identifiers where the list exists) and the packaging rules."""
+    label = archive_path.name
+    findings: List[Finding] = []
+    record = packaged_assets.load_record(repo)
+    if record is None:
+        findings.append(Finding("unexpected-asset", label, f"{packaged_assets.RECORD_PATH} not found: assets cannot be checked"))
+
+    def read_repo_file(rel_path: str) -> Optional[bytes]:
+        path = repo / rel_path
+        return path.read_bytes() if path.is_file() else None
+
+    entries = 0
+    try:
+        archive = zipfile.ZipFile(archive_path)
+    except (zipfile.BadZipFile, OSError) as error:
+        return [Finding("path", label, f"not a readable package: {error}")], 0
+    with archive:
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            entries += 1
+            where = f"{label}!{info.filename}"
+            if info.file_size > MAX_SCAN_BYTES:
+                findings.append(Finding("path", where, "file too large to scan"))
+                continue
+            data = archive.read(info)
+            for finding in check_file(info.filename, data, fingerprints, identifiers):
+                findings.append(Finding(finding.rule, f"{label}!{finding.where}", finding.detail))
+            if record is not None:
+                for problem in packaged_assets.check_archive_entry(info.filename, lambda: data, record, read_repo_file):
+                    findings.append(Finding(problem.rule, where, problem.detail))
+    return findings, entries
+
+
 def check_message(
     text: str,
     fingerprints: Fingerprints,
@@ -415,6 +482,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     mode.add_argument("--paths", nargs="+", help="check these files (relative to the repository root)")
     mode.add_argument("--commit-msg-file", type=Path, help="check the text of a commit message")
     mode.add_argument(
+        "--archives",
+        nargs="+",
+        type=Path,
+        metavar="PACKAGE",
+        help="check every file inside these built APK or AAB files, and the packaging rules",
+    )
+    mode.add_argument(
         "--print-fingerprint",
         type=Path,
         metavar="RAW_FILE",
@@ -442,6 +516,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             text = args.commit_msg_file.read_text(encoding="utf-8", errors="replace")
             findings = check_message(text, fingerprints, identifiers)
             scope = "commit message"
+        elif args.archives:
+            findings = []
+            entries = 0
+            for archive_path in args.archives:
+                found, count = check_archive(archive_path, repo, fingerprints, identifiers)
+                findings.extend(found)
+                entries += count
+            scope = f"{entries} file(s) inside {len(args.archives)} package(s)"
         elif args.paths:
             findings = check_paths(repo, args.paths, fingerprints, identifiers)
             scope = f"{len(args.paths)} given path(s)"
@@ -452,6 +534,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         else:
             paths = tracked_paths(repo)
             findings = check_paths(repo, paths, fingerprints, identifiers)
+            findings.extend(check_packaging_tree(repo, paths))
             scope = f"{len(paths)} tracked file(s)"
         if args.refs:
             findings.extend(check_refs(repo, identifiers))
@@ -464,8 +547,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         for finding in findings:
             print("  " + finding.render(), file=sys.stderr)
         print(
-            "Private corpus material stays outside the repository. Remove the file or the text, "
-            "then commit again. See docs/CORPUS_GOVERNANCE.md, section 8.",
+            "Private corpus material stays outside the repository and outside every package. Remove the "
+            "file or the text, or declare a new asset in docs/ASSET_PROVENANCE.json with its manifest. "
+            "See docs/CORPUS_GOVERNANCE.md, section 8.",
             file=sys.stderr,
         )
         return 1

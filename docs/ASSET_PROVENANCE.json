@@ -41,6 +41,55 @@
     "**/private-identifiers.txt",
     "**/private-provenance.json"
   ],
+  "raw_export_file_globs": [
+    "**/*.xml",
+    "**/*.xml.gz",
+    "**/*.rss",
+    "**/*.sql",
+    "**/*.sql.gz",
+    "**/*.dump",
+    "**/*.warc",
+    "**/*.warc.gz",
+    "**/*.mbox",
+    "**/*.jsonl",
+    "**/*.jsonl.gz",
+    "**/*.csv",
+    "**/*.csv.gz"
+  ],
+  "raw_resource_files": [
+    "keep.xml",
+    "voicebench_prompts.jsonl",
+    "aboutlibraries.json"
+  ],
+  "data_file_globs": [
+    "**/*.akd",
+    "**/*.aklm",
+    "**/*.tsv",
+    "**/*.tsv.gz",
+    "**/*.onnx",
+    "**/*.tflite",
+    "**/*.bin",
+    "**/*.arpa",
+    "**/*.arpa.gz",
+    "**/*.fst",
+    "**/*.npy",
+    "**/*.npz",
+    "**/*.pt",
+    "**/*.safetensors",
+    "**/*.gguf",
+    "**/*.sqlite",
+    "**/*.sqlite3",
+    "**/*.db",
+    "**/*.counts",
+    "**/*.counts.gz",
+    "**/*.ngrams",
+    "**/*.ngrams.gz"
+  ],
+  "shippable_distribution_classes": [
+    "production",
+    "pack"
+  ],
+  "packaging_rules": "scripts/ci/packaged_assets.py reads this record as an exclusion list (docs/CORPUS_GOVERNANCE.md, section 8): an asset that no group declares is not packaged; a file type of raw_export_file_globs is never an asset, and never a raw resource unless raw_resource_files names it; a file of data_file_globs (a model, count or table file) needs its own entry in a group that states a distribution_class from shippable_distribution_classes and names its manifest (provenance_file or manifest_file), the manifest may declare no other class, and where it states a checksum the packaged bytes must match. The check runs over the tree, over every built APK and AAB in CI, and (declared and forbidden patterns only) in the Gradle build.",
   "fonts_audit": {
     "bundled_in_apk": true,
     "status": "verified-open-ofl-1.1",
@@ -111,6 +160,7 @@
       "copyright": "Copyright (C) 1991-2026 Unicode, Inc.; Romanized aliases Copyright 2026 The Akshar Contributors (Apache-2.0)",
       "source_url": "https://github.com/unicode-org/cldr/blob/release-48/common/annotations/ne.xml",
       "provenance_file": "app/src/main/assets/ime/emoji/PROVENANCE.json",
+      "distribution_class": "production",
       "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "unicode-cldr-v48"
     },
@@ -129,6 +179,7 @@
       "copyright": "Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal (Hunspell vocabulary); every other source and its attribution: lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
       "source_url": "https://github.com/LibreOffice/dictionaries/tree/master/ne_NP",
       "provenance_file": "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
+      "distribution_class": "production",
       "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "nepali-hunspell-mpp"
     },
@@ -146,6 +197,7 @@
       "copyright": "Every source and its attribution: lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json (readable form: docs/LEXICON_PROVENANCE.md)",
       "source_url": "https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
       "provenance_file": "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
+      "distribution_class": "production",
       "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "akshar-nepali-lexicon-sources",
       "component_datasets_from": "lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json: tools/sbom/generate_sbom.py writes one component per pack the build read and one per source of such a pack",
@@ -168,6 +220,7 @@
       "copyright": "Copyright 2000-2018 Kevin Atkinson (SCOWL), Alan Beale (12Dicts/ENABLE), Geoff Kuenning (Ispell BSD)",
       "source_url": "https://github.com/LibreOffice/dictionaries/tree/master/en",
       "provenance_file": "app/src/main/assets/ime/dict/en_US/PROVENANCE.json",
+      "distribution_class": "production",
       "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "scowl-en-us"
     },
@@ -195,6 +248,8 @@
       "license_status": "source-available-redistributable-unmodified",
       "copyright": "Copyright (c) 2026 Nikit Hamal (NikitHamal/asr @ 53151b0284a223083e7c70c63807cb37c5250645, model_tiny_v8/ and LICENSE-MODELS.md, all unmodified. SHA-256: model.int8.onnx 5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201, tokenizer.json 7315937d74e8b56b093c341907a2280f6088a7028d364d28365430b6e58b15de, cmvn.json 3f012f6f932cdd9c3c4a259e239ae7002c4584d0352e7924656d4454c572e04c, LICENSE-MODELS.md 6d3224bf3120abf782dffa789b7f6e36acf7776cddb991d73af520aeeb54edab)",
       "source_url": "https://github.com/NikitHamal/asr",
+      "manifest_file": "app/src/shrota/assets/voice/shrota/LICENSE-MODELS.md",
+      "distribution_class": "production",
       "editions": ["voice", "full"],
       "aboutlibraries_id": "shrota-tiny-v9-model"
     }

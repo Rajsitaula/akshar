@@ -185,7 +185,7 @@ Akshar may use a corpus that its rights holder contributes privately, with permi
 4. Public code may hold generic extraction and training utilities. It holds no private path, no private content and no origin-identifying string, and its test fixtures are invented.
 
 ### 8.2 The guard (`scripts/ci/check_private_corpus.py`)
-The guard fails a commit or a CI run on:
+The guard fails a commit or a CI run on these rules, and on the packaging rules of 8.3:
 
 | Rule | What it finds |
 |---|---|
@@ -203,5 +203,23 @@ git config core.hooksPath scripts/hooks
 
 The identifier list is found through `AKSHAR_PRIVATE_IDENTIFIERS` (a file), `AKSHAR_PRIVATE_CORPUS_DIR` (a corpus folder) or `AKSHAR_DATA` (the local data root). Register a new raw archive with `--print-fingerprint RAW_FILE`, which prints the two hashes to add.
 
-### 8.3 Other layers
-`.gitignore` and `.dockerignore` exclude private corpus folders and artifact names. `docs/ASSET_PROVENANCE.json` lists them under `forbidden_asset_globs`, so `tools/sbom/validate_compliance.py` fails on such a file among the app assets or inside a built APK, in addition to its rule that every packaged asset must be declared. The guard is a safety net, not a licence review: it cannot recognise text that was retyped or paraphrased.
+### 8.3 Packaging exclusions (`scripts/ci/packaged_assets.py`)
+The app package is closed by a list, not by good intentions: `docs/ASSET_PROVENANCE.json` declares every asset the app ships, and whatever it does not declare is not packaged. The rules read that record:
+
+| Rule | What it finds |
+|---|---|
+| `unexpected-asset` | an asset that no group of the record declares (`bundled_asset_groups`) |
+| `forbidden-asset` | an asset matching `forbidden_asset_globs`, or of a file type of raw exports and dumps (`raw_export_file_globs`: `.xml`, `.sql`, `.jsonl`, `.csv`, `.warc`, `.mbox` and their compressed forms), also inside a folder a group declares by a wildcard |
+| `raw-resource` | a file under `res/raw` of the source tree that `raw_resource_files` does not name, or a raw resource of a forbidden or export file type |
+| `data-file` | a model, count or table file (`data_file_globs`: `.akd`, `.aklm`, `.tsv`, `.onnx`, `.bin`, `.arpa`, `.sqlite` and similar) that is declared only by a wildcard; whose group states no `distribution_class` from `shippable_distribution_classes` (`production`, `pack`; never `internal`); whose group names no manifest (`provenance_file` or `manifest_file`) or one that is not in the tree; whose manifest declares, for itself or for a source or pack it was built from, a class that may not ship (also `internal_statistics_used`); or whose bytes differ from the checksum its manifest states |
+
+They are applied in three places:
+
+1. **The tree.** The guard's default mode applies them to every tracked file under `app/src/*/assets` and `app/src/*/res/raw`, in CI and locally.
+2. **The Gradle build.** `:app:verifyPackagedAssets` runs before `preBuild` of every variant and stops the build when a file of the asset folders is not declared or matches a forbidden or export pattern. It reads the same record and knows nothing else; the manifest and class of a data file are checked by the guard.
+3. **The built packages.** `python3 -B scripts/ci/check_private_corpus.py --archives <APK or AAB> ...` reads every file inside a package: the content rules of 8.2 (export markers, private paths, registered archives, and the identifier rule where the list exists) over code, resources and assets, one level into gzip and zip files, and the packaging rules over `assets/` and `res/raw/` of an APK and of every module of an AAB. CI runs it on the three debug APKs of every build (`android.yml`), on the APKs of a release (`release.yml`) and on the Play bundle before it is kept (`play-aab.yml`).
+
+To ship a new asset, declare it in a group of the record in the same change. A model, count or table file needs its own entry (no wildcard), a `distribution_class` and a manifest. The local-only lexicon overlay of `-Pakshar.localNepaliAkd` is not declared on purpose: a package built with it fails the scan and cannot pass CI. Tests with one failing case per rule, and invented APK and AAB files: `scripts/ci/test_packaged_assets.py`.
+
+### 8.4 Other layers
+`.gitignore` and `.dockerignore` exclude private corpus folders and artifact names. `docs/ASSET_PROVENANCE.json` lists them under `forbidden_asset_globs`, so `tools/sbom/validate_compliance.py` fails on such a file among the app assets or inside a built APK, in addition to its rule that every packaged asset must be declared and to the packaging exclusions of 8.3. The guard is a safety net, not a licence review: it cannot recognise text that was retyped or paraphrased.
