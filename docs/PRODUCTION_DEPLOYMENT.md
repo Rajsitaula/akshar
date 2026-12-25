@@ -181,11 +181,16 @@ Existing tag-driven APK/SBOM release is unchanged. The separate **Prepare
 signed Google Play bundle** action is manual and main-only. In the google-play
 environment set PLAY_UPLOAD_KEYSTORE_BASE64, PLAY_UPLOAD_KEYSTORE_PASSWORD,
 PLAY_UPLOAD_KEY_ALIAS, PLAY_UPLOAD_KEY_PASSWORD from your Play upload key
-(not Google Play's app-signing private key). Google Play strictly ships the
-Strict Offline Edition (`edition=offline`) under `org.projectakshar.keyboard`,
-and the workflow verifies that the `offlineRelease` merged manifest declares
-zero `INTERNET` and zero `RECORD_AUDIO` permissions. Confirm the versionCode
-is strictly greater than every previous Play upload. Download the verified
+(not Google Play's app-signing private key). From `v0.9.0-alpha.1` Google
+Play ships the Offline Complete Edition (`edition=voice`, the default of the
+workflow) under `org.projectakshar.keyboard`; uploads up to `v0.8.0-alpha.1`
+were the Strict Offline Edition (`edition=offline`, still selectable). The
+workflow verifies that the merged manifest of the chosen edition declares
+zero `INTERNET`, and for Offline Complete that it declares `RECORD_AUDIO` and
+cannot reach a system speech service (for Strict Offline: zero `RECORD_AUDIO`).
+The Play Console steps of a release are written down per release, see
+[`docs/releases/PLAY_CONSOLE_v0.9.0-alpha.1.md`](releases/PLAY_CONSOLE_v0.9.0-alpha.1.md).
+Confirm the versionCode is strictly greater than every previous Play upload. Download the verified
 AAB/checksum artifact
 and upload manually to your personal Play Console's internal or closed
 testing track; review all policy/permission declarations and manually

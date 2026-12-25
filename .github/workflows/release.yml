@@ -7,9 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to build and publish (e.g. v0.7.1-alpha.1)'
+        description: 'Release tag to build and publish (e.g. v0.9.0-alpha.1)'
         required: true
         type: string
+      dry_run:
+        description: 'Dry run: build, sign, verify and stage as for a release, upload the staged files as one workflow artifact (kept 3 days), and create or edit no GitHub release or tag. The tag above then only names the files.'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -26,6 +31,9 @@ jobs:
 
       - name: Determine release tag
         id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ inputs.tag }}"
@@ -38,6 +46,23 @@ jobs:
           else
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
+          # A dry run exists only for a manual run with dry_run ticked. A tag push is never a dry run.
+          # Later steps publish only when this output is exactly "false" and upload the dry-run
+          # artifact only when it is exactly "true".
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$DRY_RUN_INPUT" = "true" ]; then
+            echo "dry_run=true" >> "$GITHUB_OUTPUT"
+            MODE="DRY RUN: builds, signs, verifies and stages as for a release; creates or edits no GitHub release and no tag"
+          else
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+            MODE="RELEASE: builds, signs, verifies, stages and publishes the GitHub release"
+          fi
+          echo "Mode: ${MODE}"
+          {
+            echo "## Akshar Release: ${TAG}"
+            echo ""
+            echo "- Mode: **${MODE}**"
+            echo "- Event: \`${EVENT_NAME}\` on ref \`${GITHUB_REF}\` at commit \`${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Detect permanent release signing configuration
         id: signing
@@ -107,7 +132,7 @@ jobs:
           test -s "$KEYSTORE_PATH"
           echo "path=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
 
-      - name: Build Signed Strict Offline, Offline Voice & Full Release APKs
+      - name: Build Signed Strict Offline, Offline Complete & Full Release APKs
         if: steps.signing.outputs.enabled == 'true'
         env:
           AKSHAR_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
@@ -123,7 +148,7 @@ jobs:
             shred -u "$RUNNER_TEMP/akshar-release.jks" 2>/dev/null || rm -f "$RUNNER_TEMP/akshar-release.jks"
           fi
 
-      - name: Build Installable Strict Offline, Offline Voice & Full Debug APKs (Fallback)
+      - name: Build Installable Strict Offline, Offline Complete & Full Debug APKs (Fallback)
         if: steps.signing.outputs.enabled != 'true'
         run: bash scripts/ci/gradlew-retry.sh assembleOfflineDebug assembleVoiceDebug assembleFullDebug
 
@@ -167,7 +192,7 @@ jobs:
           fi
           echo "Verified: Strict Offline APK contains zero INTERNET and zero RECORD_AUDIO permissions."
 
-      - name: Verify Offline Voice APK has RECORD_AUDIO, zero INTERNET & no system speech service query
+      - name: Verify Offline Complete APK (voice flavor) has RECORD_AUDIO, zero INTERNET & no system speech service query
         run: |
           BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/36.0.0"
           if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
@@ -182,19 +207,19 @@ jobs:
           PERMS=$("$BUILD_TOOLS_DIR/aapt2" dump permissions "$VOICE_APK")
           echo "$PERMS"
           if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
-            echo "ERROR: Unexpected INTERNET permission in Offline Voice APK!"
+            echo "ERROR: Unexpected INTERNET permission in Offline Complete APK!"
             exit 1
           fi
           echo "$PERMS" | grep -q "android.permission.RECORD_AUDIO"
           if grep -q "android.permission.INTERNET" "$MERGED"; then
-            echo "ERROR: Unexpected INTERNET permission in Offline Voice merged manifest!"
+            echo "ERROR: Unexpected INTERNET permission in Offline Complete merged manifest!"
             exit 1
           fi
           if grep -q "android.speech.RecognitionService" "$MERGED"; then
-            echo "ERROR: Offline Voice merged manifest must not query system speech recognition services!"
+            echo "ERROR: Offline Complete merged manifest must not query system speech recognition services!"
             exit 1
           fi
-          echo "Verified: Offline Voice APK has RECORD_AUDIO, zero INTERNET, and no system speech service query."
+          echo "Verified: Offline Complete APK has RECORD_AUDIO, zero INTERNET, and no system speech service query."
 
       # The permission matrix (scripts/ci/permission_matrix.json): each built APK declares exactly the
       # permissions listed for its edition, no more and no fewer.
@@ -224,7 +249,7 @@ jobs:
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$FULL_APK"
           OFFLINE_SHA256=$("$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$OFFLINE_APK" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')
           FULL_SHA256=$("$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$FULL_APK" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')
-          echo "=== Verifying Offline Voice Release APK Signature ==="
+          echo "=== Verifying Offline Complete Release APK Signature ==="
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$VOICE_APK"
           VOICE_SHA256=$("$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$VOICE_APK" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')
           test -n "$OFFLINE_SHA256"
@@ -239,7 +264,7 @@ jobs:
           } > release-assets/SIGNING_CERT_SHA256.txt
           cat release-assets/SIGNING_CERT_SHA256.txt
 
-      - name: Generate & Validate Reproducible CycloneDX 1.5 SBOMs (Offline, Offline Voice, Full, Rust, Website)
+      - name: Generate & Validate Reproducible CycloneDX 1.5 SBOMs (Offline, Offline Complete, Full, Rust, Website)
         run: |
           set -euo pipefail
           TAG="${{ steps.meta.outputs.tag }}"
@@ -312,25 +337,88 @@ jobs:
             --voice-apk "$VOICE_APK" \
             --require-gradle-graph
 
-      - name: Stage Direct Installable APK, SBOM Assets & Checksums
+      - name: Stage Direct Installable APK, SBOM, Notice & Provenance Assets & Checksums
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           VARIANT="${{ steps.signing.outputs.variant }}"
+          DRY_RUN="${{ steps.meta.outputs.dry_run }}"
           mkdir -p release-assets
+          # Public asset names (from v0.9.0-alpha.1): akshar-<tag>-offline.apk (Strict Offline),
+          # akshar-<tag>-offline-complete.apk (Offline Complete, Gradle flavor `voice`) and
+          # akshar-<tag>-full.apk (Full). Releases up to v0.8.0-alpha.1 used
+          # akshar-<tag>-{offline,full}-release.apk; tools that read old releases accept both.
+          # A debug fallback build keeps a -debug suffix so it is never taken for a signed release.
           if [ "$VARIANT" = "release" ]; then
-            cp app/build/outputs/apk/offline/release/app-offline-release.apk "release-assets/akshar-${TAG}-offline-release.apk"
-            cp app/build/outputs/apk/full/release/app-full-release.apk "release-assets/akshar-${TAG}-full-release.apk"
-            cp app/build/outputs/apk/voice/release/app-voice-release.apk "release-assets/akshar-${TAG}-voice-release.apk"
+            cp app/build/outputs/apk/offline/release/app-offline-release.apk "release-assets/akshar-${TAG}-offline.apk"
+            cp app/build/outputs/apk/voice/release/app-voice-release.apk "release-assets/akshar-${TAG}-offline-complete.apk"
+            cp app/build/outputs/apk/full/release/app-full-release.apk "release-assets/akshar-${TAG}-full.apk"
           else
             cp app/build/outputs/apk/offline/debug/app-offline-debug.apk "release-assets/akshar-${TAG}-offline-debug.apk"
+            cp app/build/outputs/apk/voice/debug/app-voice-debug.apk "release-assets/akshar-${TAG}-offline-complete-debug.apk"
             cp app/build/outputs/apk/full/debug/app-full-debug.apk "release-assets/akshar-${TAG}-full-debug.apk"
-            cp app/build/outputs/apk/voice/debug/app-voice-debug.apk "release-assets/akshar-${TAG}-voice-debug.apk"
           fi
-          (cd release-assets && sha256sum *.apk *.cdx.json > SHA256SUMS.txt)
+          # Licence notices and the asset record of the tagged source tree, as plain copies.
+          cp NOTICE release-assets/NOTICE.txt
+          cp THIRD_PARTY_NOTICES.md release-assets/THIRD_PARTY_NOTICES.md
+          cp docs/ASSET_PROVENANCE.json release-assets/ASSET_PROVENANCE.json
+          # Where and from what the APKs were built. A plain statement of this run, not a signed attestation.
+          {
+            echo "Akshar build provenance (plain statement of the release workflow run, not a signed attestation)"
+            echo "tag: ${TAG}"
+            echo "commit: $(git rev-parse HEAD)"
+            echo "repository: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+            echo "workflow: ${GITHUB_WORKFLOW}"
+            echo "run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})"
+            echo "event: ${GITHUB_EVENT_NAME}"
+            echo "runner: ${RUNNER_OS} ${RUNNER_ARCH}, image ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+            echo "build_type: ${VARIANT}"
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "mode: dry run (built, signed, verified and staged as for a release; not published by this run)"
+            fi
+            echo "jdk: $(java -version 2>&1 | sed -n 1p)"
+            echo "apk_sha256:"
+            (cd release-assets && sha256sum *.apk)
+          } > release-assets/BUILD_PROVENANCE.txt
+          cat release-assets/BUILD_PROVENANCE.txt
+          (cd release-assets && sha256sum *.apk *.cdx.json NOTICE.txt THIRD_PARTY_NOTICES.md ASSET_PROVENANCE.json BUILD_PROVENANCE.txt > SHA256SUMS.txt)
           ls -lh release-assets/
           cat release-assets/SHA256SUMS.txt
 
+      - name: Upload staged release assets as one workflow artifact (dry run only; nothing is published)
+        if: steps.meta.outputs.dry_run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-dry-run-${{ steps.meta.outputs.tag }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Summarize the dry run (no GitHub release or tag was created or edited)
+        if: steps.meta.outputs.dry_run == 'true'
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          VARIANT="${{ steps.signing.outputs.variant }}"
+          NOTES_FILE=".github/release-notes/${TAG}.md"
+          {
+            echo ""
+            echo "### Dry run finished"
+            echo ""
+            echo "- No GitHub release and no tag was created or edited by this run."
+            echo "- Staged files: workflow artifact \`release-dry-run-${TAG}\` of this run, kept for 3 days."
+            echo "- Build type: \`${VARIANT}\` (\`release\` means signed with the permanent key; \`debug\` means the signing secrets were not available to this run)."
+            if [ -f "$NOTES_FILE" ]; then
+              echo "- Release notes file \`${NOTES_FILE}\` is present."
+            else
+              echo "- Release notes file \`${NOTES_FILE}\` is MISSING; a real release would fall back to generated notes."
+            fi
+            echo ""
+            echo '```'
+            cat release-assets/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish GitHub Release with Direct APK & SBOM Attachments
+        if: steps.meta.outputs.dry_run == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -347,15 +435,21 @@ jobs:
             NOTES_ARGS=(--generate-notes)
           fi
 
+          # Same APK names as the staging step: no suffix for signed release APKs, -debug for the fallback.
+          if [ "$VARIANT" = "release" ]; then APK_SUFFIX=""; else APK_SUFFIX="-debug"; fi
           ASSETS=(
-            "release-assets/akshar-${TAG}-offline-${VARIANT}.apk"
-            "release-assets/akshar-${TAG}-voice-${VARIANT}.apk"
-            "release-assets/akshar-${TAG}-full-${VARIANT}.apk"
+            "release-assets/akshar-${TAG}-offline${APK_SUFFIX}.apk"
+            "release-assets/akshar-${TAG}-offline-complete${APK_SUFFIX}.apk"
+            "release-assets/akshar-${TAG}-full${APK_SUFFIX}.apk"
             "release-assets/akshar-${TAG}-offline-${VARIANT}.cdx.json"
             "release-assets/akshar-${TAG}-voice-${VARIANT}.cdx.json"
             "release-assets/akshar-${TAG}-full-${VARIANT}.cdx.json"
             "release-assets/akshar-${TAG}-rust.cdx.json"
             "release-assets/akshar-${TAG}-website.cdx.json"
+            "release-assets/NOTICE.txt"
+            "release-assets/THIRD_PARTY_NOTICES.md"
+            "release-assets/ASSET_PROVENANCE.json"
+            "release-assets/BUILD_PROVENANCE.txt"
             "release-assets/SHA256SUMS.txt"
           )
           if [ -f "release-assets/SIGNING_CERT_SHA256.txt" ]; then
@@ -379,3 +473,4 @@ jobs:
               "${FLAGS[@]}" \
               "${NOTES_ARGS[@]}"
           fi
+          echo "- Published: GitHub release \`${TAG}\` with ${#ASSETS[@]} attached files." >> "$GITHUB_STEP_SUMMARY"

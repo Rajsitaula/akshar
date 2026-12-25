@@ -139,6 +139,54 @@ class TestFdroidComplianceAndRepoBuilder(unittest.TestCase):
         self.assertIn("Alpha", html_doc)
         self.assertIn("org.projectakshar.keyboard", html_doc)
 
+    def test_strict_offline_asset_is_found_under_both_naming_schemes_and_nothing_else_is(self) -> None:
+        pattern = build_pages_repo.OFFLINE_RELEASE_APK_RE
+        # Releases up to v0.8.0-alpha.1 and releases from v0.9.0-alpha.1: the version is read from the name.
+        accepted = {
+            "akshar-v0.7.0-alpha.1-offline-release.apk": "0.7.0-alpha.1",
+            "akshar-v0.8.0-alpha.1-offline-release.apk": "0.8.0-alpha.1",
+            "akshar-v0.9.0-alpha.1-offline.apk": "0.9.0-alpha.1",
+            "akshar-v0.9.0-beta.2-offline.apk": "0.9.0-beta.2",
+            "akshar-v1.0.0-rc.1-offline.apk": "1.0.0-rc.1",
+            "akshar-v1.0.0-offline.apk": "1.0.0",
+            "akshar-v1.0.0-offline-release.apk": "1.0.0",
+        }
+        for name, version in accepted.items():
+            match = pattern.match(name)
+            self.assertIsNotNone(match, name)
+            self.assertEqual(match.group(1), version, name)
+        # The other editions, debug fallbacks, SBOMs and near misses are never indexed.
+        refused = [
+            "akshar-v0.9.0-alpha.1-offline-complete.apk",
+            "akshar-v0.9.0-alpha.1-full.apk",
+            "akshar-v0.8.0-alpha.1-full-release.apk",
+            "akshar-v0.9.0-alpha.1-voice-release.apk",
+            "akshar-v0.9.0-alpha.1-offline-debug.apk",
+            "akshar-v0.9.0-alpha.1-offline-complete-debug.apk",
+            "akshar-v1.0.0-offline-complete.apk",
+            "akshar-v1.0.0-offline-foss-release.apk",
+            "akshar-v0.9.0-alpha.1-offline-release.cdx.json",
+            "akshar-v0.9.0-alpha.1-offline.apk.idsig",
+            "akshar-0.9.0-alpha.1-offline.apk",
+            "xakshar-v0.9.0-alpha.1-offline.apk",
+        ]
+        for name in refused:
+            self.assertIsNone(pattern.match(name), name)
+        # One release carries exactly one Strict Offline asset under either scheme.
+        new_release = [
+            "akshar-v0.9.0-alpha.1-offline.apk",
+            "akshar-v0.9.0-alpha.1-offline-complete.apk",
+            "akshar-v0.9.0-alpha.1-full.apk",
+            "SHA256SUMS.txt",
+        ]
+        old_release = [
+            "akshar-v0.8.0-alpha.1-offline-release.apk",
+            "akshar-v0.8.0-alpha.1-full-release.apk",
+            "SHA256SUMS.txt",
+        ]
+        self.assertEqual([n for n in new_release if pattern.match(n)], ["akshar-v0.9.0-alpha.1-offline.apk"])
+        self.assertEqual([n for n in old_release if pattern.match(n)], ["akshar-v0.8.0-alpha.1-offline-release.apk"])
+
     def test_signer_and_keytool_fingerprint_extractors_and_config_generation(self) -> None:
         digest = "9898bf7225c766e4cc0a8e6ee5557b43e86a564c469210f85fdc2e2f271b7db9"
         std_out = (

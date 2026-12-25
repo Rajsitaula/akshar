@@ -312,7 +312,7 @@ jobs:
           name: akshar-engine-benchmark-report
           path: build/benchmark/
 
-      - name: Build Strict Offline, Offline Voice & Full Debug APKs
+      - name: Build Strict Offline, Offline Complete & Full Debug APKs
         run: bash scripts/ci/gradlew-retry.sh --log-file build/ci-logs/apk-build.log -- assembleOfflineDebug assembleVoiceDebug assembleFullDebug --stacktrace
 
       - name: Private corpus guard & packaging rules over every file inside the built APKs
@@ -322,12 +322,12 @@ jobs:
             app/build/outputs/apk/voice/debug/app-voice-debug.apk \
             app/build/outputs/apk/full/debug/app-full-debug.apk
 
-      - name: Run Android App Unit Tests (Offline, Offline Voice & Full)
+      - name: Run Android App Unit Tests (Offline, Offline Complete & Full)
         run: bash scripts/ci/gradlew-retry.sh --log-file build/ci-logs/unit-tests.log -- :app:testOfflineDebugUnitTest :app:testVoiceDebugUnitTest :app:testFullDebugUnitTest --stacktrace
 
       # Release lint is otherwise only run by play-aab.yml / release.yml after merge.
       # Needs no signing secrets: the release build type falls back to unsigned.
-      - name: Run release lintVital checks (Offline, Offline Voice & Full) used by Play AAB bundling
+      - name: Run release lintVital checks (Offline, Offline Complete & Full) used by Play AAB bundling
         run: bash scripts/ci/gradlew-retry.sh --log-file build/ci-logs/lint-vital.log -- :app:lintVitalOfflineRelease :app:lintVitalVoiceRelease :app:lintVitalFullRelease --stacktrace
 
       - name: Verify Strict Offline merged manifest has zero INTERNET & zero RECORD_AUDIO
@@ -348,18 +348,18 @@ jobs:
           test -n "$MERGED_FULL"
           grep -q "android.permission.RECORD_AUDIO" "$MERGED_FULL"
           MERGED_VOICE=$(find app/build/intermediates/merged_manifests/voiceDebug -name AndroidManifest.xml | head -n 1)
-          echo "Checking merged Offline Voice manifest: $MERGED_VOICE"
+          echo "Checking merged Offline Complete manifest: $MERGED_VOICE"
           test -n "$MERGED_VOICE"
           grep -q "android.permission.RECORD_AUDIO" "$MERGED_VOICE"
           if grep -q "android.permission.INTERNET" "$MERGED_VOICE"; then
-            echo "ERROR: INTERNET permission detected in Offline Voice debug manifest!"
+            echo "ERROR: INTERNET permission detected in Offline Complete debug manifest!"
             exit 1
           fi
           if grep -q "android.speech.RecognitionService" "$MERGED_VOICE"; then
-            echo "ERROR: Offline Voice debug manifest must not query system speech recognition services!"
+            echo "ERROR: Offline Complete debug manifest must not query system speech recognition services!"
             exit 1
           fi
-          echo "Verified: Strict Offline has zero INTERNET & zero RECORD_AUDIO; Offline Voice has RECORD_AUDIO and zero INTERNET; Full declares RECORD_AUDIO."
+          echo "Verified: Strict Offline has zero INTERNET & zero RECORD_AUDIO; Offline Complete has RECORD_AUDIO and zero INTERNET; Full declares RECORD_AUDIO."
 
       # Every edition carries the TransliterationLM model and ONNX Runtime; the debug builds also carry
       # the reference answers of the parity self-test. The files are in the repository: nothing is
@@ -428,7 +428,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Generate & Verify Reproducible CycloneDX 1.5 SBOMs (Offline, Offline Voice, Full, Rust, Website)
+      - name: Generate & Verify Reproducible CycloneDX 1.5 SBOMs (Offline, Offline Complete, Full, Rust, Website)
         run: |
           set -euo pipefail
           bash scripts/ci/gradlew-retry.sh :app:exportSbomGraphOfflineDebug :app:exportSbomGraphVoiceDebug :app:exportSbomGraphFullDebug --stacktrace
@@ -445,7 +445,7 @@ jobs:
           test -n "$MERGED_VOICE"
           mkdir -p build/sbom
           "$BUILD_TOOLS_DIR/aapt2" dump permissions "$VOICE_APK" > build/sbom/voice-aapt2-permissions.txt
-          echo "=== Offline Voice APK aapt2 permissions ==="
+          echo "=== Offline Complete APK aapt2 permissions ==="
           cat build/sbom/voice-aapt2-permissions.txt
           "$BUILD_TOOLS_DIR/aapt2" dump permissions "$OFF_APK" > build/sbom/offline-aapt2-permissions.txt
           "$BUILD_TOOLS_DIR/aapt2" dump permissions "$FULL_APK" > build/sbom/full-aapt2-permissions.txt
@@ -506,7 +506,7 @@ jobs:
           name: akshar-offline-debug-apk
           path: app/build/outputs/apk/offline/debug/app-offline-debug.apk
 
-      - name: Upload Offline Voice Debug APK
+      - name: Upload Offline Complete Debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           retention-days: 14

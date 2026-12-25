@@ -45,6 +45,8 @@ export interface ReleaseChannelInfo {
 	summaryNe: string;
 }
 
+// The source tree is at v0.9.0-alpha.1 (gradle.properties) while that release is being prepared.
+// CURRENT_RELEASE_TAG names the latest PUBLISHED release: it moves only when the new one is out.
 export const CURRENT_RELEASE_TAG = 'v0.8.0-alpha.1';
 
 export const PLAY_CLOSED_TESTING: PlayClosedTestingConfig = {

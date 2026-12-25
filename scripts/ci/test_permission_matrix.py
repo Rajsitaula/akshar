@@ -229,7 +229,7 @@ class TheCommand(unittest.TestCase):
     def test_the_table_is_printed(self) -> None:
         code, out, _ = run("--table")
         self.assertEqual(0, code)
-        self.assertTrue(out.startswith("| Permission | Strict Offline | Offline Voice (Offline Complete) | Full | Needed for |"))
+        self.assertTrue(out.startswith("| Permission | Strict Offline | Offline Complete | Full | Needed for |"))
 
 
 if __name__ == "__main__":

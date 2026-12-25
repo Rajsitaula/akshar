@@ -22,7 +22,7 @@ enum class SetupWizardStep {
     SELECT_IME,
     NOTIFICATIONS,
 
-    /** Microphone for voice typing. Offline Voice and Full Editions only, and always skippable. */
+    /** Microphone for voice typing. Offline Complete and Full Editions only, and always skippable. */
     MICROPHONE,
     CHOOSE_LAYOUTS,
     CUSTOMIZE_APPEARANCE,

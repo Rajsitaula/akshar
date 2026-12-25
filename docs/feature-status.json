@@ -86,7 +86,7 @@
       "name": "Devanagari Unicode Composition & Deletion",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Devanagari Unicode Composition"],
       "evidence": "core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/DevanagariUnicodeComposer.kt"
@@ -96,7 +96,7 @@
       "name": "AKD1 v1 Compact Binary Nepali Lexicon",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["AKD1"],
       "evidence": "core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/AksharBinaryLexicon.kt"
@@ -106,7 +106,7 @@
       "name": "Flag Language Switch & Spacebar Picker",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Flag Language Switch"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/core/AksharSubtypeDisplay.kt"
@@ -116,7 +116,7 @@
       "name": "Consistent Multi-Layout Height & Sizing Settings",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Keyboard Height"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/window/AksharWindowConfigHelper.kt"
@@ -126,7 +126,7 @@
       "name": "Conservative Autocorrection, 1-Tap Undo & Personal Dictionary",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Conservative Autocorrection"],
       "evidence": "core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliAutocorrectEngine.kt"
@@ -136,7 +136,7 @@
       "name": "Offline Nepali Emoji Search (CLDR v48)",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Nepali Emoji Search"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/media/emoji/NepaliEmojiSearchEngine.kt"
@@ -146,7 +146,7 @@
       "name": "Gesture / Swipe Typing (English & Romanized Nepali)",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Gesture / Swipe Typing", "Swipe Typing"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/text/gestures/AksharSwipeTypingPolicy.kt"
@@ -156,7 +156,7 @@
       "name": "Nepali Utilities (Bikram Sambat Date, Snippets, Numerals, Preeti Converter)",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Bikram Sambat", "Nepali Utilities"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/utilities/NepaliUtilitiesPanel.kt"
@@ -166,7 +166,7 @@
       "name": "Nepali Calendar Month View (keyboard date tool and in-app screen)",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Nepali Calendar Screen"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/utilities/BsMonthCalendar.kt"
@@ -176,7 +176,7 @@
       "name": "Nepali Date Home Screen Widget (today's BS date, weekday and AD date)",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Nepali Date Widget"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/app/widget/BsDateWidgetProvider.kt"
@@ -186,7 +186,7 @@
       "name": "Devanagari-Safe Text Editing Panel",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Text Editing Panel"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/text/editing/TextEditingPanel.kt"
@@ -196,7 +196,7 @@
       "name": "Stylish English Unicode Text",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Stylish English Unicode Text", "Stylish Text"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/utilities/StylishTextConverter.kt"
@@ -206,7 +206,7 @@
       "name": "Offline Nepali-English Phrase Translation Panel",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Phrase Translation"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/utilities/AksharTranslationEngine.kt"
@@ -216,14 +216,14 @@
       "name": "Offline Handwriting Recognition",
       "android_status": "experimental",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Handwriting Recognition"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/handwriting/StrokeTemplateHandwritingRecognizer.kt"
     },
     {
       "id": "voice_typing",
-      "name": "Voice Typing (Full Edition Only)",
+      "name": "Voice Typing Through Android Speech (Full Edition Only; English, and Nepali by Choice)",
       "android_status": "available_alpha",
       "ios_status": "deferred",
       "editions": ["full"],
@@ -232,11 +232,31 @@
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/VoiceInputPanel.kt"
     },
     {
+      "id": "on_device_nepali_voice_typing",
+      "name": "On-Device Nepali Voice Typing (Shrota Tiny v9; Offline Complete and Full Editions)",
+      "android_status": "experimental",
+      "ios_status": "deferred",
+      "editions": ["voice", "full"],
+      "offline": true,
+      "drift_keywords": ["On-Device Nepali Voice Typing"],
+      "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/shrota/ShrotaDictation.kt"
+    },
+    {
+      "id": "neural_romanized_transliteration",
+      "name": "Neural Romanized Nepali Transliteration (TransliterationLM v8_compact, On-Device, On by Default)",
+      "android_status": "experimental",
+      "ios_status": "deferred",
+      "editions": ["offline", "voice", "full"],
+      "offline": true,
+      "drift_keywords": ["Neural Romanized Nepali Transliteration"],
+      "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/nlp/nepali/neural/NeuralTransliterationController.kt"
+    },
+    {
       "id": "clipboard_privacy_hardening",
       "name": "Clipboard History & Sensitive-Field Privacy Hardening",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Clipboard History"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardManager.kt"
@@ -246,7 +266,7 @@
       "name": "Animated Nepali Character Stickers, Artistic Devanagari Text Stickers & Custom Sticker Creator",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Nepali Character Stickers", "Nepali Stickers"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/utilities/NepaliStickerRenderer.kt"
@@ -266,7 +286,7 @@
       "name": "Smartbar 1-Tap Selection Actions (Sticker, Style, Translate, Convert)",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Selection Actions"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/smartbar/SelectionActionsBar.kt"
@@ -276,7 +296,7 @@
       "name": "Bluetooth/USB Physical Keyboard Nepali Layout Mapping",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Hardware Keyboard Nepali Mapping"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/keyboard/AksharHardwareKeyboardMapper.kt"
@@ -286,7 +306,7 @@
       "name": "10 Built-In Nepali Themes, 1-Step Onboarding Wizard, EN/ने Toggle & 9-Step Quick Guide Tour",
       "android_status": "available_alpha",
       "ios_status": "deferred",
-      "editions": ["offline", "full"],
+      "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Quick Guide Tour"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/app/setup/AksharGuideScreen.kt"

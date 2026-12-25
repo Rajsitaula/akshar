@@ -17,28 +17,29 @@ It brings together faithful Traditional Nepali **Bakaman (बकमान)** typ
 
 | Platform | Implementation | Status | Distribution Strategy |
 | :--- | :--- | :--- | :--- |
-| **Android (8.0+ / API 26–36)** | Kotlin + Jetpack Compose IME (`app/`, `lib/*`) derived from [FlorisBoard](Upstream-FlorisBoard) (`2a44855c`), powered by [Akshar Engine](Akshar-Engine) | **In development (Alpha)** | Two Gradle flavors from one codebase: **Strict Offline Edition** (`offline`) and **Full Edition** (`full`) |
+| **Android (8.0+ / API 26–36)** | Kotlin + Jetpack Compose IME (`app/`, `lib/*`) derived from [FlorisBoard](Upstream-FlorisBoard) (`2a44855c`), powered by [Akshar Engine](Akshar-Engine) | **In development (Alpha)** | Three Gradle flavors from one codebase: **Strict Offline Edition** (`offline`), **Offline Complete Edition** (`voice`) and **Full Edition** (`full`) |
 | **iOS (Early prototype)** | Native Swift `UIInputViewController` keyboard extension + SwiftUI companion app (`ios/`) over static `NepaliLinguisticsKit.xcframework` | **Early prototype (build from source; not on TestFlight or the App Store)** | Single offline-first app where core Nepali typing works 100% with **Allow Full Access OFF** |
 
 For platform-specific engineering guides, see [Android Development](Android-Development) and [iOS Development](iOS-Development).
 
 ---
 
-## Two Android Editions (`offline` vs. `full`)
+## Three Android Editions (`offline`, `voice` and `full`)
 
-Akshar maintains a single Android codebase with two Gradle product flavors defined in [`app/build.gradle.kts`](https://github.com/Rajsitaula/akshar/blob/main/app/build.gradle.kts) (documented in [ADR-0004](https://github.com/Rajsitaula/akshar/blob/main/docs/adr/0004-distribution-variants-offline-vs-full.md)):
+Akshar maintains a single Android codebase with three Gradle product flavors (the third, `voice`, is the Offline Complete Edition added in `v0.9.0-alpha.1`; it was called Offline Voice while it was being developed) defined in [`app/build.gradle.kts`](https://github.com/Rajsitaula/akshar/blob/main/app/build.gradle.kts) (documented in [ADR-0004](https://github.com/Rajsitaula/akshar/blob/main/docs/adr/0004-distribution-variants-offline-vs-full.md)):
 
-| Capability / Permission | Strict Offline Edition (`offline`) | Full Edition (`full`) |
-| :--- | :--- | :--- |
-| **Core Nepali & English Typing** | 100% Offline | 100% Offline |
-| **Bundled Nepali + English Dictionaries** | Included (offline) | Included (offline) |
-| **Offline Handwriting, Text Editing & Nepali Utilities** | Included (offline) | Included (offline) |
-| **`android.permission.INTERNET`** | **ABSENT (CI-verified)** | **ABSENT today** *(reserved strictly for future opt-in connected features)* |
-| **`android.permission.RECORD_AUDIO`** | **ABSENT (CI-verified)** | Declared *(opt-in runtime prompt for in-IME Voice Typing only)* |
-| **Voice Typing Panel** | Strict-offline privacy notice + Android system voice IME handoff | Opt-in `SpeechRecognizer` (`ne-NP` & `en-US`) with explicit disclosure; blocked in password fields |
-| **Ads, Analytics, Keystroke Telemetry** | **NEVER** | **NEVER** |
+| Capability / Permission | Strict Offline Edition (`offline`) | Offline Complete Edition (`voice`) | Full Edition (`full`) |
+| :--- | :--- | :--- | :--- |
+| **Core Nepali & English Typing** | 100% Offline | 100% Offline | 100% Offline |
+| **Bundled Nepali + English Dictionaries** | Included (offline) | Included (offline) | Included (offline) |
+| **Offline Handwriting, Text Editing & Nepali Utilities** | Included (offline) | Included (offline) | Included (offline) |
+| **Neural Romanized Nepali Transliteration & Emoji Studio** *(experimental)* | Included: ONNX Runtime and a transliteration model run on the device | Included | Included |
+| **`android.permission.INTERNET`** | **ABSENT (CI-verified)** | **ABSENT (CI-verified)** | **ABSENT today** *(reserved strictly for future opt-in connected features)* |
+| **`android.permission.RECORD_AUDIO`** | **ABSENT (CI-verified)** | Declared *(runtime prompt for in-IME voice typing only)* | Declared *(runtime prompt for in-IME voice typing only)* |
+| **Voice Typing Panel** | Strict-offline privacy notice + Android system voice IME handoff; no speech model, the app cannot open the microphone | On-device Nepali voice typing with the bundled Shrota Tiny v9 model *(experimental)*; blocked in password fields | On-device Nepali voice typing, plus `SpeechRecognizer` (`en-US`, and `ne-NP` by choice) with explicit disclosure; blocked in password fields |
+| **Ads, Analytics, Keystroke Telemetry** | **NEVER** | **NEVER** | **NEVER** |
 
-Both editions install cleanly side-by-side with upstream FlorisBoard and Google Gboard using `org.projectakshar.keyboard` (and `org.projectakshar.keyboard.debug` for debug/alpha previews).
+All three editions install cleanly side-by-side with upstream FlorisBoard and Google Gboard using `org.projectakshar.keyboard` (and `org.projectakshar.keyboard.debug` for debug/alpha previews).
 
 ---
 

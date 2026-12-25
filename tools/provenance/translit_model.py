@@ -82,7 +82,7 @@ ABOUT_CREDIT_STRING = "about__translit_model_credit__summary"
 
 # Every build of every edition carries the model (owner decision of 2026-12-25, v0.9.0-alpha.1).
 EDITIONS = ["offline", "voice", "full"]
-EDITIONS_TEXT = "every edition (Strict Offline, Offline Voice and Full)"
+EDITIONS_TEXT = "every edition (Strict Offline, Offline Complete and Full)"
 
 # Upstream files that are not cleared for distribution. None of them may be in any asset folder.
 UNCLEARED_NAMES: Tuple[str, ...] = (

@@ -84,12 +84,12 @@ All keyboard data stays inside Android's private application sandbox:
 
 ---
 
-## Voice Typing Privacy Boundary (Full Edition Only)
+## Voice Typing Privacy Boundary (Offline Complete and Full Editions)
 
-- **Strict Offline Edition:** Does not declare `RECORD_AUDIO`. Opening Voice Typing explains the strict-offline guarantee and offers a handoff to your device's system voice IME if installed.
-- **Full Edition:** Displays an explicit privacy disclosure before requesting `RECORD_AUDIO`:
-  > *"Microphone is only used while you tap Speak. Audio is processed by your device's speech service - never recorded in the background."*
-- Recording starts **only** when you tap **Speak**, stops immediately when you close the panel or focus moves into a password/PIN field, and routes audio strictly to your device's installed `SpeechRecognizer` service (subject to that provider's policy).
+- **Strict Offline Edition:** Does not declare `RECORD_AUDIO` and contains no speech model, so it cannot open the microphone. Opening Voice Typing explains the strict-offline guarantee and offers a handoff to your device's system voice IME if installed. It does contain an inference runtime (ONNX Runtime) and a transliteration model for neural Romanized Nepali; they work on the letters you type, on the device, and have no network code.
+- **Offline Complete Edition** (build name `voice`; called Offline Voice while it was being developed): Declares `RECORD_AUDIO` and no `INTERNET`. Nepali speech is recognized on the phone by the bundled Shrota Tiny v9 model. Audio is held in memory while you dictate and is never saved or sent anywhere; the app has no network permission to send it with.
+- **Full Edition:** Everything in Offline Complete, and it can also route audio to your device's installed `SpeechRecognizer` service (English, and Nepali if you choose it). That service is a separate app and is subject to its provider's policy; it may use the network.
+- In both editions with a microphone, recording starts **only** after you tap the microphone key, stops when you close the panel, and is refused in password, PIN and payment fields. The full description is in [`PRIVACY.md`](https://github.com/Rajsitaula/akshar/blob/main/PRIVACY.md).
 
 ---
 

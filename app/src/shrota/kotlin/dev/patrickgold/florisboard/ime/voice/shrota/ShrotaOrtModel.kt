@@ -25,7 +25,7 @@ import java.nio.FloatBuffer
 
 /**
  * Runs Shrota's offline Conformer-CTC model (`model.int8.onnx`, input `feats [1, T, 80]`, output
- * `logp [1, T / 4, 512]`) on the CPU through ONNX Runtime. Offline Voice and Full Editions only:
+ * `logp [1, T / 4, 512]`) on the CPU through ONNX Runtime. Offline Complete and Full Editions only:
  * the Strict Offline Edition is built without this class (its ONNX Runtime runs transliteration only).
  */
 class ShrotaOrtModel private constructor(

@@ -40,7 +40,7 @@ enum class VoiceLanguage(val localeTag: String, val label: String) {
 
 /** Engine behind Nepali voice typing. The user picks it explicitly; Akshar never switches silently. */
 enum class VoiceProvider {
-    /** On-device Shrota ASR model. No network is ever used. Offline Voice and Full Editions. */
+    /** On-device Shrota ASR model. No network is ever used. Offline Complete and Full Editions. */
     SHROTA_OFFLINE,
 
     /** Android's system speech recognition service, which may use the network. Full Edition only. */

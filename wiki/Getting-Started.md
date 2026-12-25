@@ -5,7 +5,7 @@
 This guide walks you through enabling Akshar Keyboard on Android, switching smoothly between Nepali and English typing modes, and customizing your first-day experience.
 
 > [!NOTE]
-> Haven't installed the APK yet? Start with **[Installation](Installation)** to choose between the **Strict Offline Edition** and the **Full Edition**.
+> Haven't installed the APK yet? Start with **[Installation](Installation)** to choose between the **Strict Offline Edition**, the **Offline Complete Edition** and the **Full Edition**.
 
 ---
 
@@ -84,7 +84,7 @@ Open the Smartbar quick-actions tray to access:
 - **Nepali Utilities Panel:** Bikram Sambat (`1970–2100 BS`) month calendar with AD dates (tap a day to insert it; a home screen **Nepali date** widget shows today's date too), categorized Nepali snippets, `१२३ ↔ 123` numeral converter, and clean-room **Preeti ↔ Unicode** converter.
 - **Text Editing Panel:** 4×4 cursor/selection/copy/cut/paste/undo/redo panel with **Devanagari akshara-aware** left/right movement.
 - **Offline Handwriting Panel *(Experimental)*:** Draw Nepali or English characters directly on-device with zero network calls.
-- **Voice Typing *(Full Edition only)*:** Dictate in Nepali (`ne-NP`) or English (`en-US`) with explicit tap-to-speak privacy disclosure (automatically blocked in password fields).
+- **Voice Typing *(Offline Complete and Full Editions; experimental)*:** Dictate in Nepali with recognition on the phone itself (bundled Shrota model). The Full Edition can also dictate English, and Nepali if you choose it, through the Android speech service. The microphone opens only after your tap, and voice typing is automatically blocked in password fields.
 
 ---
 

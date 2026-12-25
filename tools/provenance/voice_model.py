@@ -66,7 +66,8 @@ MODEL_PACK_KT = "app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/shrot
 ABOUT_STRINGS = "app/src/main/res/values/strings_dont_translate.xml"
 ABOUT_CREDIT_STRING = "about__voice_model_credit__summary"
 
-EDITIONS_TEXT = "Offline Voice and Full Editions"
+# "Offline Complete" is the public name of the Gradle flavor `voice` (called Offline Voice before v0.9.0-alpha.1).
+EDITIONS_TEXT = "Offline Complete and Full Editions"
 
 BLOCK_RE = re.compile(
     r"^(?P<open>(?P<lead>[ \t]*)(?P<style><!--|#) AKSHAR:VOICE-MODEL:START id=\"(?P<id>[a-z0-9-]+)\"(?: -->)?[ \t]*\n)"

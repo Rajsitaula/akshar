@@ -7,7 +7,7 @@ This guide explains how maintainers set up permanent Android release signing for
 - **Seamless in-place upgrades:** Android allows an APK to upgrade an existing installation only when both APKs share the exact same `applicationId` and signing certificate. Ephemeral CI debug keys rotate whenever a build environment resets, forcing users to uninstall and reinstall.
 - **Side-by-side coexistence:** Signed release builds use `org.projectakshar.keyboard`, while local/CI debug builds continue to use `org.projectakshar.keyboard.debug`. Both can be installed side by side on the same device.
 - **Verifiable provenance:** Publishing the public signing certificate SHA-256 fingerprint lets users (and tools like Obtainium or F-Droid) verify that every release APK came from the same official Akshar key.
-- **Zero-secret fallback:** Until all 4 GitHub Actions secrets are configured, local builds and `.github/workflows/release.yml` automatically fall back to `offlineDebug` and `fullDebug` builds with zero breakage.
+- **Zero-secret fallback:** Until all 4 GitHub Actions secrets are configured, local builds and `.github/workflows/release.yml` automatically fall back to `offlineDebug`, `voiceDebug` and `fullDebug` builds with zero breakage.
 
 > **One-time transition note for existing alpha testers:** Earlier alpha releases (`v0.1.0-alpha.1` through `v0.5.0-alpha.1`) shipped debug-signed `org.akshar.keyboard.debug` APKs. Installing the permanently signed `org.projectakshar.keyboard` release APK (`v0.7.0-alpha.1` and newer) is a clean one-time install (it installs side by side with the old debug build; users can optionally export their settings via **Settings -> Other -> Backup** before uninstalling the old debug build). Every signed release after that upgrades directly in place.
 
@@ -81,11 +81,11 @@ In GitHub, open **Repository Settings -> Secrets and variables -> Actions -> New
 
 When `.github/workflows/release.yml` runs on a `v*` tag (or manual `workflow_dispatch`):
 
-1. Detects that all 4 secrets are configured (if all 4 are unset, it falls back cleanly to `offlineDebug` and `fullDebug`; if only a partial subset is set, it fails fast so a misconfigured release is never published silently).
+1. Detects that all 4 secrets are configured (if all 4 are unset, it falls back cleanly to `offlineDebug`, `voiceDebug` and `fullDebug`; if only a partial subset is set, it fails fast so a misconfigured release is never published silently).
 2. Decodes the keystore to `$RUNNER_TEMP/akshar-release.jks` with `chmod 600` and shreds/removes it in an `if: always()` cleanup step.
-3. Builds `assembleOfflineRelease` and `assembleFullRelease` (`org.projectakshar.keyboard`, R8-optimized with `app/proguard-rules.pro`).
+3. Builds `assembleOfflineRelease`, `assembleVoiceRelease` (the Offline Complete Edition; `voice` is its build name) and `assembleFullRelease` (`org.projectakshar.keyboard`, R8-optimized with `app/proguard-rules.pro`).
 4. Runs `aapt2 dump permissions` and merged-manifest checks on `app-offline-release.apk` to enforce **zero `INTERNET`** and **zero `RECORD_AUDIO`** permissions on the Strict Offline Edition.
-5. Verifies both signed APKs with `apksigner verify --verbose --print-certs`, confirms both share the exact same certificate, and attaches `SIGNING_CERT_SHA256.txt` alongside `akshar-<tag>-offline-release.apk`, `akshar-<tag>-full-release.apk`, and `SHA256SUMS.txt` on the GitHub Release.
+5. Verifies the three signed APKs with `apksigner verify --verbose --print-certs`, confirms they share the exact same certificate, and attaches `SIGNING_CERT_SHA256.txt` alongside `akshar-<tag>-offline.apk`, `akshar-<tag>-offline-complete.apk`, `akshar-<tag>-full.apk`, and `SHA256SUMS.txt` on the GitHub Release. (Releases up to `v0.8.0-alpha.1` used the names `akshar-<tag>-offline-release.apk` and `akshar-<tag>-full-release.apk`.)
 
 ---
 
@@ -99,7 +99,7 @@ export AKSHAR_KEYSTORE_PASSWORD="..."
 export AKSHAR_KEY_ALIAS="akshar-release"
 export AKSHAR_KEY_PASSWORD="..."
 
-./gradlew assembleOfflineRelease assembleFullRelease
+./gradlew assembleOfflineRelease assembleVoiceRelease assembleFullRelease
 ```
 
 When these environment variables are not set, `app/build.gradle.kts` leaves the optional `aksharRelease` signing config inactive and local debug/test builds continue working normally.
@@ -115,8 +115,8 @@ Any user or maintainer can verify an official Akshar release APK locally:
 sha256sum -c SHA256SUMS.txt
 
 # 2. Verify APK signature and compare SHA-256 against SIGNING_CERT_SHA256.txt
-apksigner verify --verbose --print-certs akshar-<tag>-offline-release.apk
+apksigner verify --verbose --print-certs akshar-<tag>-offline.apk
 
 # 3. Verify Strict Offline Edition permissions (must show zero INTERNET and zero RECORD_AUDIO)
-aapt2 dump permissions akshar-<tag>-offline-release.apk
+aapt2 dump permissions akshar-<tag>-offline.apk
 ```

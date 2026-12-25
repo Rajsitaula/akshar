@@ -85,7 +85,7 @@ manifest text. The manifest overrides any `variants` or `ref_spoken` in the inpu
 
 ## Android developer utility
 
-Debug builds of the Offline Voice and Full Editions contain **Akshar Voice Bench**, a screen
+Debug builds of the Offline Complete and Full Editions contain **Akshar Voice Bench**, a screen
 that runs the keyboard's own voice pipeline on a prompt of the recording manifest and exports
 `akshar.voice.hyp/1` files with the stages `raw` and `live`, a run-info file and a CSV. Score
 its `hyp-live.jsonl` with the two commands above. Its on-screen error rates are a convenience;

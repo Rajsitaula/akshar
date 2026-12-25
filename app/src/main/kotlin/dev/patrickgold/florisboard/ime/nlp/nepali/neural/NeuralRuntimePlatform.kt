@@ -20,7 +20,7 @@ import ai.onnxruntime.OrtEnvironment
 import org.akshar.linguistics.neural.Seq2SeqStepRuntime
 
 /**
- * Neural transliteration runs through ONNX Runtime, which every edition links. The Offline Voice
+ * Neural transliteration runs through ONNX Runtime, which every edition links. The Offline Complete
  * and Full Editions share the one native library and the one environment with Shrota voice typing;
  * the Strict Offline Edition links it for transliteration only. It adds no permission: there is no
  * network and no microphone code here.

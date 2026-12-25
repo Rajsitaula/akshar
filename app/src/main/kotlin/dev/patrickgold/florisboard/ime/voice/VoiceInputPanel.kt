@@ -559,7 +559,7 @@ private fun readVoiceEnvironment(context: Context): VoiceEnvironment {
         hasOnDeviceVoice = BuildConfig.HAS_ONDEVICE_VOICE,
         hasSystemVoice = hasSystemVoice,
         onDeviceSupported = BuildConfig.HAS_ONDEVICE_VOICE && ShrotaPlatform.isSupported,
-        // The Offline Voice Edition cannot see speech services at all, so it does not ask.
+        // The Offline Complete Edition cannot see speech services at all, so it does not ask.
         systemOnDeviceAvailable = hasSystemVoice && VoiceInputController.isOnDeviceRecognitionAvailable(context),
         systemDefaultAvailable = hasSystemVoice && VoiceInputController.isRecognitionAvailable(context),
     )

@@ -121,7 +121,7 @@ internal fun VoiceBenchUnavailableScreen(edition: String) {
                 "This build is the \"$edition\" edition, which ships without on-device voice typing: it has no " +
                     "voice model, no speech runtime and no microphone permission. There is nothing to measure here.",
             )
-            Text("Install a debug build of the Offline Voice Edition (voiceDebug) or the Full Edition (fullDebug).")
+            Text("Install a debug build of the Offline Complete Edition (voiceDebug) or the Full Edition (fullDebug).")
         }
     }
 }

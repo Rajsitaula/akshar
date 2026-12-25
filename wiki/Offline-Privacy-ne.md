@@ -30,15 +30,15 @@
 
 ## Android अनुमति तालिका (Manifest बाट प्रमाणित)
 
-[`app/src/main/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/AndroidManifest.xml) र [`app/src/full/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/full/AndroidManifest.xml) अनुसार:
+[`app/src/main/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/AndroidManifest.xml), [`app/src/voice/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/voice/AndroidManifest.xml) र [`app/src/full/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/full/AndroidManifest.xml) अनुसार (`v0.9.0-alpha.1` देखि तीन संस्करण छन्; Offline Complete को बिल्ड नाम `voice` हो):
 
-| Android अनुमति | Strict Offline संस्करण (`offline`) | Full संस्करण (`full`) | उद्देश्य |
-| :--- | :--- | :--- | :--- |
-| `android.permission.INTERNET` | **छैन (CI द्वारा प्रमाणित)** | **हाल छैन** *(भविष्यका ऐच्छिक जडित सुविधाका लागि मात्र)* | दुवै संस्करणमा मूल टाइपिङ, शब्दकोश र उपकरणहरू १००% अफलाइन चल्छन्। |
-| `android.permission.RECORD_AUDIO` | **छैन (CI द्वारा प्रमाणित)** | **घोषित** *(ऐच्छिक runtime अनुमति)* | केवल Voice Typing मा **Speak** ट्याप गर्दा मात्र प्रयोग हुन्छ; पासवर्ड फिल्डमा कहिल्यै होइन। |
-| `android.permission.VIBRATE` | घोषित | घोषित | ऐच्छिक कि-प्रेस कम्पन (haptics) का लागि। |
-| `android.permission.POST_NOTIFICATIONS` | घोषित | घोषित | Android 13+ मा ऐच्छिक स्थानीय crash सूचनाका लागि। |
-| `android.permission.CAMERA` / `READ_CONTACTS` / `LOCATION` | **छैन** | **छैन** | कहिल्यै मागिँदैन। |
+| Android अनुमति | Strict Offline संस्करण (`offline`) | Offline Complete संस्करण (`voice`) | Full संस्करण (`full`) | उद्देश्य |
+| :--- | :--- | :--- | :--- | :--- |
+| `android.permission.INTERNET` | **छैन (CI द्वारा प्रमाणित)** | **छैन (CI द्वारा प्रमाणित)** | **हाल छैन** *(भविष्यका ऐच्छिक जडित सुविधाका लागि मात्र)* | तीनै संस्करणमा मूल टाइपिङ, शब्दकोश र उपकरणहरू १००% अफलाइन चल्छन्। |
+| `android.permission.RECORD_AUDIO` | **छैन (CI द्वारा प्रमाणित)** | **घोषित** *(runtime अनुमति)* | **घोषित** *(runtime अनुमति)* | भ्वाइस टाइपिङका लागि मात्र, माइक्रोफोन कुञ्जी ट्याप गरेपछि मात्र प्रयोग हुन्छ; पासवर्ड फिल्डमा कहिल्यै होइन। |
+| `android.permission.VIBRATE` | घोषित | घोषित | घोषित | ऐच्छिक कि-प्रेस कम्पन (haptics) का लागि। |
+| `android.permission.POST_NOTIFICATIONS` | घोषित | घोषित | घोषित | Android 13+ मा ऐच्छिक स्थानीय crash सूचनाका लागि। |
+| `android.permission.CAMERA` / `READ_CONTACTS` / `LOCATION` | **छैन** | **छैन** | **छैन** | कहिल्यै मागिँदैन। |
 
 ---
 
@@ -68,10 +68,12 @@ aapt2 dump permissions akshar-<version>-offline-debug.apk
 
 ---
 
-## भ्वाइस टाइपिङको सीमा (केवल Full संस्करणमा)
+## भ्वाइस टाइपिङको सीमा (Offline Complete र Full संस्करणमा)
 
-- **Strict Offline संस्करण** मा `RECORD_AUDIO` अनुमति नै हुँदैन।
-- **Full संस्करण** मा माइक्रोफोन अनुमति माग्नुअघि स्पष्ट गोपनीयता सूचना देखाइन्छ, **Speak** थिचेपछि मात्र आवाज सुनिन्छ र पासवर्ड फिल्डमा पुग्नासाथ तुरुन्त बन्द हुन्छ।
+- **Strict Offline संस्करण** मा `RECORD_AUDIO` अनुमति नै हुँदैन र बोली चिन्ने मोडेल पनि छैन, त्यसैले यसले माइक्रोफोन खोल्न सक्दैन। यसमा न्युरल रोमनाइज्ड रूपान्तरणका लागि ONNX Runtime र रूपान्तरण मोडेल चाहिँ छन्; ती तपाईंले टाइप गरेका अक्षरमा फोनमै काम गर्छन् र तिनमा नेटवर्कको कोड छैन।
+- **Offline Complete संस्करण** मा `RECORD_AUDIO` छ, `INTERNET` छैन। नेपाली बोली सँगै आउने Shrota Tiny v9 मोडेलले फोनमै चिन्छ। आवाज बोलुन्जेल मेमोरीमा मात्र रहन्छ; कहिल्यै सुरक्षित गरिँदैन र कतै पठाइँदैन।
+- **Full संस्करण** मा Offline Complete का सबै कुरा छन्, र यसले आवाज तपाईंको फोनको Android स्पिच सेवामा पनि पठाउन सक्छ (अङ्ग्रेजी, र रोजेमा नेपाली)। त्यो सेवा छुट्टै एप हो; त्यसका आफ्नै गोपनीयता सर्त हुन्छन् र त्यसले नेटवर्क प्रयोग गर्न सक्छ।
+- माइक्रोफोन भएका दुवै संस्करणमा माइक्रोफोन कुञ्जी थिचेपछि मात्र आवाज सुनिन्छ, र पासवर्ड फिल्डमा पुग्नासाथ तुरुन्त बन्द हुन्छ। पूरा विवरण [`PRIVACY.md`](https://github.com/Rajsitaula/akshar/blob/main/PRIVACY.md) मा छ।
 
 ---
 

@@ -6,7 +6,7 @@
 Generates reproducible, schema-compliant CycloneDX 1.5 SBOMs using only the
 Python 3 standard library:
   1. Android Strict Offline variant (`offline`)
-  2. Android Offline Voice variant (`voice`)
+  2. Android Offline Complete variant (Gradle flavor `voice`)
   3. Android Full variant (`full`)
   3. Rust native JNI library (`lib/native/src/main/rust/Cargo.lock`)
   4. Official Website & Akshar Lab (`website/package-lock.json`)
@@ -970,7 +970,7 @@ ANDROID_EDITIONS = ("offline", "voice", "full")
 ANDROID_EDITION_DESCRIPTIONS = {
     "offline": "Akshar (अक्षर) Strict Offline Edition Android IME (zero INTERNET, zero RECORD_AUDIO)",
     "voice": (
-        "Akshar (अक्षर) Offline Voice Edition Android IME "
+        "Akshar (अक्षर) Offline Complete Edition Android IME "
         "(zero INTERNET; RECORD_AUDIO for on-device Nepali voice typing only)"
     ),
     "full": "Akshar (अक्षर) Full Edition Android IME (includes opt-in Voice Typing RECORD_AUDIO)",

@@ -1,7 +1,7 @@
 # Emoji Studio
 
 Emoji Studio blends two emoji into one sticker on the phone. It is the third tab of the emoji panel
-(Emoji, Stickers, Studio) in all three editions (Strict Offline, Offline Voice, Full).
+(Emoji, Stickers, Studio) in all three editions (Strict Offline, Offline Complete, Full).
 
 - Nothing is fetched and nothing is sent anywhere: the feature needs no permission and works without a
   network. No edition has the `INTERNET` permission.

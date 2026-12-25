@@ -4,7 +4,8 @@
 """Builds the self-hosted Akshar F-Droid repository for GitHub Pages.
 
 Downloads permanently signed Strict Offline Edition release APKs
-(`org.projectakshar.keyboard`, `akshar-*-offline-release.apk`) from official
+(`org.projectakshar.keyboard`; `akshar-<tag>-offline.apk` from v0.9.0-alpha.1,
+`akshar-<tag>-offline-release.apk` in older releases) from official
 GitHub Releases, verifies every APK's SHA-256 checksum, manifest permissions
 (zero INTERNET, zero RECORD_AUDIO), and developer signing certificate, runs
 official `fdroidserver` (`fdroid update`) with a dedicated repository signing
@@ -31,7 +32,15 @@ REPO_OWNER = "Rajsitaula"
 REPO_NAME = "akshar"
 APP_ID = "org.projectakshar.keyboard"
 DEFAULT_REPO_URL = "https://rajsitaula.github.io/akshar/fdroid/repo"
-OFFLINE_RELEASE_APK_RE = re.compile(r"^akshar-v([0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.]+)?)-offline-release\.apk$")
+# The Strict Offline asset of a release, under both naming schemes:
+#   akshar-v0.9.0-alpha.1-offline.apk          (from v0.9.0-alpha.1)
+#   akshar-v0.8.0-alpha.1-offline-release.apk  (releases up to v0.8.0-alpha.1)
+# Never the other editions (`-offline-complete.apk`, `-full.apk`) and never a debug
+# fallback (`-offline-debug.apk`). The APK itself is checked again after download:
+# a file with INTERNET or RECORD_AUDIO is refused whatever its name.
+OFFLINE_RELEASE_APK_RE = re.compile(
+    r"^akshar-v([0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.]+)?)-offline(?:-release)?\.apk$"
+)
 EXPECTED_SIGNING_CERT_SHA256 = (
     "98:98:BF:72:25:C7:66:E4:CC:0A:8E:6E:E5:55:7B:43:E8:6A:56:4C:46:92:10:F8:5F:DC:2E:2F:27:1B:7D:B9"
 )

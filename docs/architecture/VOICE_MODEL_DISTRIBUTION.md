@@ -1,6 +1,6 @@
 # Voice model distribution
 
-The Shrota Tiny v9 model ships inside the Offline Voice and Full Edition APKs. There is nothing to
+The Shrota Tiny v9 model ships inside the Offline Complete and Full Edition APKs. There is nothing to
 download or import: voice typing works as soon as one of them is installed and the microphone
 permission is granted. An earlier draft of this feature asked users to download and import the model themselves;
 that was dropped because it is too difficult for many Nepali users.
@@ -27,7 +27,7 @@ has no `voice/` assets at all.
 - The SHA-256 of each of the five files is stated once, in the record of the model
   (`model_record` and `file_record` in `docs/ASSET_PROVENANCE.json`).
 - `tools/sbom/validate_compliance.py` fails if any of the five source files differs from the record, if the
-  directory holds a file the record does not name, if an Offline Voice or Full APK is missing one or carries
+  directory holds a file the record does not name, if an Offline Complete or Full APK is missing one or carries
   different bytes, or if a Strict Offline APK contains anything under `assets/voice/`.
 - `tools/provenance/voice_model.py --check` fails if a notice, a library entry, a document or a constant of
   `ShrotaModelPack` disagrees with the record, and if a statement of the earlier licence is still written
@@ -128,12 +128,12 @@ Rules that would apply to any of them:
 
 ## Cost and open decisions
 
-1. **APK size.** The model adds about 31.1 MB to every Offline Voice and Full APK (it is stored uncompressed, and
+1. **APK size.** The model adds about 31.1 MB to every Offline Complete and Full APK (it is stored uncompressed, and
    INT8 weights compress poorly anyway) on top of the ONNX Runtime libraries. The size of a built
    APK is NOT_MEASURED; see `benchmarks/reports/shrota-android-evaluation.md`.
 2. **Repository size.** The 31 MB model is committed to git as an ordinary binary file. Every model
    update adds another copy to the history.
-3. **Google Play.** The Play bundle is built from the Offline Voice Edition
+3. **Google Play.** The Play bundle is built from the Offline Complete Edition
    (`.github/workflows/play-aab.yml`, `edition=voice`), so Play users get on-device voice typing.
    This adds `RECORD_AUDIO` to the Play build: the store listing, the Data safety form, and the
    permission declaration in Play Console have to be updated by the owner before that bundle is

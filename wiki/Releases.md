@@ -29,16 +29,24 @@ Official Android pre-release APKs and SHA-256 checksums for **Akshar (अक्�
 
 ---
 
-## Choosing Between Strict Offline and Full APKs
+## Choosing Between the Strict Offline, Offline Complete and Full APKs
 
-Every Android release ships two clearly named APKs from the same source tree:
+> [!NOTE]
+> `v0.9.0-alpha.1` is in preparation and is not published yet. The latest published release is `v0.8.0-alpha.1`, which has two APKs (Strict Offline and Full) under their earlier file names; see the table above.
 
-1. **`akshar-<tag>-offline-debug.apk` (Recommended - Strict Offline Edition):**
+From `v0.9.0-alpha.1` every Android release ships three clearly named APKs from the same source tree. None has the `INTERNET` permission, and all three share one app ID and one signing key:
+
+1. **`akshar-<tag>-offline.apk` (Strict Offline Edition):**
    - CI-verified **zero `INTERNET`** and **zero `RECORD_AUDIO`** permissions in the merged `AndroidManifest.xml`.
-   - Includes 100% offline Bakaman, Romanized Nepali, Direct Unicode Phonetic, Direct Alphabet, English QWERTY, Nepali + English dictionaries, personal dictionary, offline handwriting, text editing panel, and Nepali utilities.
-2. **`akshar-<tag>-full-debug.apk` (Full Edition):**
-   - Same 100% offline core typing, dictionaries, handwriting, and Nepali utilities.
-   - Adds optional in-IME **Voice Typing** (`RECORD_AUDIO` declared exclusively in `app/src/full/AndroidManifest.xml`, blocked in password fields) and serves as the home for future opt-in connected features.
+   - Includes 100% offline Bakaman, Romanized Nepali, Direct Unicode Phonetic, Direct Alphabet, English QWERTY, Nepali + English dictionaries, personal dictionary, offline handwriting, text editing panel, Nepali utilities, neural Romanized Nepali transliteration and Emoji Studio.
+   - Contains an inference runtime (ONNX Runtime) and a transliteration model; contains no speech model and cannot open the microphone. This is the edition in the Akshar F-Droid repository.
+2. **`akshar-<tag>-offline-complete.apk` (Offline Complete Edition; build name `voice`, called Offline Voice while it was being developed):**
+   - Everything in Strict Offline, plus on-device Nepali **voice typing** with the bundled Shrota Tiny v9 model (`RECORD_AUDIO` declared in `app/src/voice/AndroidManifest.xml`, used only after a tap on the microphone key, blocked in password fields).
+   - This is the edition built for Google Play from `v0.9.0-alpha.1` on.
+3. **`akshar-<tag>-full.apk` (Full Edition):**
+   - Everything in Offline Complete, plus voice typing through the Android speech service (`RECORD_AUDIO` declared in `app/src/full/AndroidManifest.xml`), and serves as the home for future opt-in connected features.
+
+Releases up to `v0.8.0-alpha.1` shipped two APKs named `akshar-<tag>-offline-release.apk` and `akshar-<tag>-full-release.apk`. On a fork without the signing key the workflow publishes debug builds named `akshar-<tag>-offline-debug.apk`, `akshar-<tag>-offline-complete-debug.apk` and `akshar-<tag>-full-debug.apk`.
 
 ---
 
@@ -59,13 +67,13 @@ sha256sum -c SHA256SUMS.txt
 
 How `.github/workflows/release.yml` publishes releases on `v*` tag pushes:
 1. Sets up the exact pinned Android/JDK/NDK/CMake/Rust toolchain.
-2. Runs `:core:nepali-linguistics:jvmTest`, `:lib:kotlin:test`, `:app:testOfflineDebugUnitTest`, and `:app:testFullDebugUnitTest`.
-3. Builds permanently release-signed `assembleOfflineRelease` and `assembleFullRelease` APKs when `AKSHAR_KEYSTORE_BASE64` is configured (falling back cleanly to debug builds only on unsigned forks).
+2. Runs `:core:nepali-linguistics:jvmTest`, `:lib:kotlin:test`, `:app:testOfflineDebugUnitTest`, `:app:testVoiceDebugUnitTest`, and `:app:testFullDebugUnitTest`.
+3. Builds permanently release-signed `assembleOfflineRelease`, `assembleVoiceRelease` and `assembleFullRelease` APKs when `AKSHAR_KEYSTORE_BASE64` is configured (falling back cleanly to debug builds only on unsigned forks).
 4. **Hard privacy gate:** Inspects `app/build/intermediates/merged_manifests/offlineRelease/.../AndroidManifest.xml` (or `offlineDebug`) and fails the release if `INTERNET` or `RECORD_AUDIO` appears anywhere.
-5. Generates and verifies **4 byte-for-byte reproducible CycloneDX 1.5 SBOMs** (`offline`, `full`, `rust`, `website`) from each variant's actual resolved Gradle classpath, merged manifests, and built APKs, running `tools/sbom/validate_compliance.py` against both APKs before publishing.
-6. Generates `SHA256SUMS.txt` covering both APKs and all 4 `.cdx.json` SBOMs, and attaches all APKs, SBOMs, `SHA256SUMS.txt`, `SIGNING_CERT_SHA256.txt`, and `.github/release-notes/<tag>.md` to the GitHub Release, then refreshes the self-hosted GitHub Pages F-Droid repository (`fdroid-repo.yml`).
+5. Generates and verifies **5 byte-for-byte reproducible CycloneDX 1.5 SBOMs** (`offline`, `voice`, `full`, `rust`, `website`) from each variant's actual resolved Gradle classpath, merged manifests, and built APKs, running `tools/sbom/validate_compliance.py` against the APKs before publishing.
+6. Generates `SHA256SUMS.txt` covering the three APKs, all 5 `.cdx.json` SBOMs, the licence notices (`NOTICE.txt`, `THIRD_PARTY_NOTICES.md`), `ASSET_PROVENANCE.json` and `BUILD_PROVENANCE.txt`, and attaches all of them with `SHA256SUMS.txt`, `SIGNING_CERT_SHA256.txt`, and `.github/release-notes/<tag>.md` to the GitHub Release, then refreshes the self-hosted GitHub Pages F-Droid repository (`fdroid-repo.yml`).
 
-Active distribution channels today: **GitHub Releases** (permanently release-signed APKs), **Akshar Self-Hosted F-Droid Repo** (`https://rajsitaula.github.io/akshar/fdroid/repo`), **Obtainium**, and **Google Play Closed Testing** (Strict Offline Edition); **Official F-Droid.org** pure-FOSS recipe is ready for `fdroiddata` submission, and **TestFlight / Apple App Store** for iOS remain deferred (Phases 6-8).
+Active distribution channels today: **GitHub Releases** (permanently release-signed APKs), **Akshar Self-Hosted F-Droid Repo** (`https://rajsitaula.github.io/akshar/fdroid/repo`), **Obtainium**, and **Google Play Closed Testing** (Offline Complete Edition from `v0.9.0-alpha.1` on; Strict Offline Edition before that); **Official F-Droid.org** pure-FOSS recipe is ready for `fdroiddata` submission, and **TestFlight / Apple App Store** for iOS remain deferred (Phases 6-8).
 
 ---
 

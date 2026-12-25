@@ -814,6 +814,8 @@ def collect_repo_facts(
 
     base_perms = extract_manifest_permissions(repo_root / "app" / "src" / "main" / "AndroidManifest.xml")
     full_only_perms = extract_manifest_permissions(repo_root / "app" / "src" / "full" / "AndroidManifest.xml")
+    # `voice` is the build name of the Offline Complete Edition.
+    voice_only_perms = extract_manifest_permissions(repo_root / "app" / "src" / "voice" / "AndroidManifest.xml")
 
     subtypes = extract_subtypes(
         repo_root / "app" / "src" / "main" / "kotlin" / "dev" / "patrickgold" / "florisboard" / "ime" / "core" / "AksharDefaultSubtypes.kt"
@@ -871,6 +873,7 @@ def collect_repo_facts(
         "libs_versions": libs_versions,
         "base_permissions": base_perms,
         "full_only_permissions": full_only_perms,
+        "voice_only_permissions": voice_only_perms,
         "subtypes": subtypes,
         "layouts": layouts,
         "kmp_targets": kmp_targets,
@@ -968,6 +971,7 @@ def render_blocks(facts: dict[str, Any], repo_root: Path) -> dict[str, str]:
 
     base_perms = facts["base_permissions"]
     full_perms = sorted(set(base_perms) | set(facts["full_only_permissions"]))
+    voice_perms = sorted(set(base_perms) | set(facts.get("voice_only_permissions", [])))
     offline_has_internet = "android.permission.INTERNET" in base_perms
     offline_has_mic = "android.permission.RECORD_AUDIO" in base_perms
 
@@ -1078,24 +1082,29 @@ def render_blocks(facts: dict[str, Any], repo_root: Path) -> dict[str, str]:
     perm_descriptions = {
         "android.permission.VIBRATE": "Optional haptic feedback on keypress",
         "android.permission.POST_NOTIFICATIONS": "Android 13+ system notifications (e.g., crash diagnostics dialog)",
-        "android.permission.RECORD_AUDIO": "Opt-in in-IME voice typing microphone input (blocked in password fields)",
+        "android.permission.RECORD_AUDIO": "In-IME voice typing microphone input, only after a tap on the microphone key (blocked in password fields)",
         "android.permission.INTERNET": "Network / internet access",
     }
-    all_checked_perms = sorted(set(full_perms) | {"android.permission.INTERNET", "android.permission.RECORD_AUDIO"})
+    all_checked_perms = sorted(
+        set(full_perms) | set(voice_perms) | {"android.permission.INTERNET", "android.permission.RECORD_AUDIO"}
+    )
     perm_rows = [
-        "| Android Permission | Strict Offline Edition (`offline`) | Full Edition (`full`) | Purpose |",
-        "| :--- | :--- | :--- | :--- |",
+        "| Android Permission | Strict Offline Edition (`offline`) | Offline Complete Edition (`voice`) "
+        "| Full Edition (`full`) | Purpose |",
+        "| :--- | :--- | :--- | :--- | :--- |",
     ]
     for perm in all_checked_perms:
         in_offline = perm in base_perms
+        in_voice = perm in voice_perms
         in_full = perm in full_perms
         off_str = "Declared" if in_offline else "**Not declared (CI-verified)**"
+        voice_str = "Declared" if in_voice else "**Not declared**"
         full_str = "Declared" if in_full else "**Not declared**"
         purpose = perm_descriptions.get(perm, "Declared in Android manifest")
-        perm_rows.append(f"| `{perm}` | {off_str} | {full_str} | {purpose} |")
+        perm_rows.append(f"| `{perm}` | {off_str} | {voice_str} | {full_str} | {purpose} |")
     perm_rows.append("")
     perm_rows.append(
-        f"*Sources: {link('app/src/main/AndroidManifest.xml')} (base/offline) and {link('app/src/full/AndroidManifest.xml')} (full edition overlay); enforced in {link('.github/workflows/android.yml', '`Akshar CI`')}.*"
+        f"*Sources: {link('app/src/main/AndroidManifest.xml')} (base/offline), {link('app/src/voice/AndroidManifest.xml')} (Offline Complete edition overlay; `voice` is its build name) and {link('app/src/full/AndroidManifest.xml')} (full edition overlay); enforced in {link('.github/workflows/android.yml', '`Akshar CI`')}.*"
     )
     blocks["permissions-matrix"] = "\n".join(perm_rows)
 
@@ -1212,7 +1221,7 @@ def render_blocks(facts: dict[str, Any], repo_root: Path) -> dict[str, str]:
     dp_lines = [
         "| Area | Current Verified State | Source |",
         "| :--- | :--- | :--- |",
-        f"| **App Version & Editions** | `{version}` (`offline` Strict Offline + `full` Full Edition, `minSdk` `{min_sdk}`) | {link('gradle.properties')} |",
+        f"| **App Version & Editions** | `{version}` (`offline` Strict Offline + `voice` Offline Complete + `full` Full Edition, `minSdk` `{min_sdk}`) | {link('gradle.properties')} |",
         f"| **Default Keyboard Modes** | {len(facts['subtypes'])} default subtypes ({subtype_chars_md}) | {link('app/src/main/kotlin/dev/patrickgold/florisboard/ime/core/AksharDefaultSubtypes.kt', '`AksharDefaultSubtypes.kt`')} |",
         f"| **Shared KMP Engine** | {kmp_api_count} public APIs (`JVM` + `{kmp['xcframework_name']}` Apple XCFramework) | {link('core/nepali-linguistics/build.gradle.kts')} |",
         f"| **Bundled Dictionaries** | {_nepali_lexicon_cell(facts, ne_words, False, link)} + {_fmt_int(en_words)} English (SCOWL) | {link('app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json', '`PROVENANCE.json`')} |",
