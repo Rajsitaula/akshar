@@ -231,6 +231,16 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             key = "devtools__transliteration_diagnostics",
             default = false,
         )
+
+        /**
+         * Experiment of the neural ranker, off by default: a lower-case word that is English only as
+         * a proper noun (`boston` because of `Boston`) is sent to the model, and its Devanagari
+         * spelling leads when the model is confident (`NeuralRankingConfig.softProperNouns`).
+         */
+        val neuralSoftProperNouns = boolean(
+            key = "devtools__neural_soft_proper_nouns",
+            default = false,
+        )
     }
 
     val dictionary = Dictionary()
@@ -744,9 +754,10 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         )
 
         /**
-         * Romanized Nepali: the bundled neural transliteration model adds its spellings to the
-         * candidate row, after the rule-based row is shown. On by default only in a build made with
-         * `-Pakshar.neural=true`; it does nothing in a build that carries no model.
+         * Romanized Nepali: the bundled neural transliteration model leads the candidate row
+         * (neural-primary ranking), after the rule-based row is shown. Every edition carries the model, and the
+         * setting is on by default; the switch is in Settings, Typing. Off is the rule-based engine alone,
+         * and so is every case in which the model cannot be used on a device.
          */
         val neuralTransliteration = boolean(
             key = "suggestion__neural_transliteration",

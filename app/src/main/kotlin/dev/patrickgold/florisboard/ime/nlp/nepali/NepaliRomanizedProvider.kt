@@ -31,8 +31,8 @@ import dev.patrickgold.florisboard.ime.nlp.SpellingResult
 import dev.patrickgold.florisboard.ime.nlp.SuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.SuggestionProvider
 import dev.patrickgold.florisboard.ime.nlp.WordSuggestionCandidate
-import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralBeam
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralLifecycleListener
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralPrimaryRows
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralWordPolicy
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.TransliterationDiagnostics
@@ -42,9 +42,10 @@ import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.nlpManager
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.RomanizedNepaliTransliterator
+import org.akshar.linguistics.Stage1Result
 import org.akshar.linguistics.TransliterationCandidate
 import org.akshar.linguistics.UserLexiconOverlay
-import org.akshar.linguistics.neural.NeuralHypothesis
+import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import org.akshar.linguistics.numbers.NepaliNumberEngine
 
 /**
@@ -173,6 +174,12 @@ class NepaliRomanizedProvider(
     private val prefs by FlorisPreferenceStore
     @Volatile
     private var lastContextWordForLearn: String? = null
+    /**
+     * The row length of the last [suggestStaged] call. The ranker remembers a row under its length,
+     * so [resolveAutoCommitCandidateSync] asks with the same one to find the row that was shown.
+     */
+    @Volatile
+    private var neuralRowLimit: Int = SUGGESTION_ROW_LIMIT
     private val glideVocabLock = Any()
     @Volatile
     private var cachedGlideLexicon: NepaliCoreLexicon? = null
@@ -198,13 +205,18 @@ class NepaliRomanizedProvider(
         ensureGlideVocabulary(includePersonalData = false)
         if (prefs.suggestion.neuralTransliteration.get()) {
             // Returns at once: the model is loaded and run once on its own thread, so that the
-            // first typed word does not wait for it.
-            val appContext = context.applicationContext ?: context
-            NeuralTransliteration.lifecycleListener = NeuralLifecycleListener { event, detail, millis ->
-                TransliterationDiagnostics.recordModelEvent(appContext, event, detail, millis)
+            // first typed word does not wait for it. Nothing here may stop the keyboard from
+            // starting: a failure leaves the model unloaded and typing goes on with the rule engine.
+            try {
+                val appContext = context.applicationContext ?: context
+                NeuralTransliteration.lifecycleListener = NeuralLifecycleListener { event, detail, millis ->
+                    TransliterationDiagnostics.recordModelEvent(appContext, event, detail, millis)
+                }
+                TransliterationDiagnostics.enabled = prefs.devtools.transliterationDiagnostics.get()
+                NeuralTransliteration.controller(context).warmUp()
+            } catch (_: Exception) {
+                // See above.
             }
-            TransliterationDiagnostics.enabled = prefs.devtools.transliterationDiagnostics.get()
-            NeuralTransliteration.controller(context).warmUp()
         }
     }
 
@@ -332,6 +344,50 @@ class NepaliRomanizedProvider(
         }
         val (prevWord, prevPrevWord) = extractPreviousTwoWords(content.textBeforeSelection, raw)
         lastContextWordForLearn = if (isPrivateSession) null else prevWord
+        val neural = neuralRankerOrNull()
+        // A failure anywhere in the ranker's first stage is reported to the controller and answered
+        // with `null`: this word is then typed with the rule engine, exactly as with the setting off.
+        val ranked = neural?.controller?.guarded<StagedSuggestions>("stage-1") {
+            TransliterationDiagnostics.enabled = prefs.devtools.transliterationDiagnostics.get()
+            neuralRowLimit = limit
+            // Stage 1 on this thread: the rule row, or the row the ranker remembers for this word. A
+            // password field never comes this far (no row at all, above), so the model is never asked there.
+            val stage1 = neural.coordinator.stage1Immediate(
+                romanizedWord = raw,
+                previousNepaliWord = prevWord,
+                maxCandidates = limit,
+                overlay = overlay,
+                allowPossiblyOffensive = allowPossiblyOffensive,
+                isPrivateSession = isPrivateSession,
+                previousPreviousNepaliWord = prevPrevWord,
+                languageModel = languageModel,
+                isSensitiveField = false,
+            )
+            val first = toRow(stage1.candidates, raw, allowAutoCommit, limit)
+            val query = raw.trim().lowercase()
+            if (stage1.servedFromCache) {
+                TransliterationDiagnostics.recordWord(
+                    context, isPrivateSession, raw, query, emptyList(), emptyList(), stage1.candidates,
+                    outcome = "remembered", waitMillis = 0.0, inferenceMillis = 0.0, servedFromCache = true,
+                    ranker = neural.rankerName,
+                )
+                StagedSuggestions(first, null)
+            } else if (
+                !stage1.shouldRunNeural || neuralToken == 0L || !NeuralWordPolicy.isModelInput(query)
+            ) {
+                StagedSuggestions(first, null)
+            } else {
+                StagedSuggestions(first) {
+                    neuralRefinedRow(
+                        neural, stage1, raw, query, prevWord, prevPrevWord, limit, overlay, allowPossiblyOffensive,
+                        isPrivateSession, neuralToken, languageModel, allowAutoCommit,
+                    )
+                }
+            }
+        }
+        if (ranked != null) return ranked
+        // Neural transliteration off, given up for this process, or failed for this word: the rule
+        // engine alone.
         val candidates = AksharLinguisticsStore.romanizedTransliterator.transliterate(
             romanizedWord = raw,
             previousNepaliWord = prevWord,
@@ -342,67 +398,79 @@ class NepaliRomanizedProvider(
             previousPreviousNepaliWord = prevPrevWord,
             languageModel = languageModel,
         )
-        val query = neuralQueryOrNull(raw, overlay)
-            ?: return StagedSuggestions(toRow(candidates, raw, allowAutoCommit, limit), null)
-        TransliterationDiagnostics.enabled = prefs.devtools.transliterationDiagnostics.get()
-        val controller = NeuralTransliteration.controller(context)
-        val remembered = if (isPrivateSession) null else controller.cached(query)
-        if (remembered != null) {
-            val merged = mergeNeural(raw, candidates, remembered, limit, overlay, allowPossiblyOffensive)
-            TransliterationDiagnostics.recordWord(
-                context, isPrivateSession, raw, query, candidates, remembered, merged,
-                outcome = "merged", waitMillis = 0.0, inferenceMillis = 0.0, servedFromCache = true,
+        return StagedSuggestions(toRow(candidates, raw, allowAutoCommit, limit), null)
+    }
+
+    /**
+     * Stage 2 of the ranker for the row of [stage1] that is on screen: the model's spellings and its
+     * scores of the rule engine's candidates, ranked on the model's own thread. `null` keeps the
+     * shown row, and that is the answer to every failure: of the model (caught on its thread), of
+     * the ranker or of anything here (caught by `guarded`).
+     */
+    private suspend fun neuralRefinedRow(
+        neural: NeuralPrimaryRows,
+        stage1: Stage1Result,
+        raw: String,
+        query: String,
+        prevWord: String?,
+        prevPrevWord: String?,
+        limit: Int,
+        overlay: UserLexiconOverlay?,
+        allowPossiblyOffensive: Boolean,
+        isPrivateSession: Boolean,
+        neuralToken: Long,
+        languageModel: NepaliTypingLanguageModel?,
+        allowAutoCommit: Boolean,
+    ): List<SuggestionCandidate>? = neural.controller.guarded("stage-2") {
+        val answer = neural.controller.refine(neuralToken, mayRecord = !isPrivateSession) {
+            neural.coordinator.stage2Refine(
+                romanizedWord = raw,
+                stage1 = stage1,
+                previousNepaliWord = prevWord,
+                maxCandidates = limit,
+                overlay = overlay,
+                allowPossiblyOffensive = allowPossiblyOffensive,
+                isPrivateSession = isPrivateSession,
+                cancelGen = neuralToken,
+                previousPreviousNepaliWord = prevPrevWord,
+                languageModel = languageModel,
             )
-            return StagedSuggestions(toRow(merged, raw, allowAutoCommit, limit), null)
         }
-        val first = toRow(candidates, raw, allowAutoCommit, limit)
-        if (neuralToken == 0L) return StagedSuggestions(first, null)
-        return StagedSuggestions(first) {
-            val answer = controller.beam(query, neuralToken, mayRemember = !isPrivateSession)
-            if (answer !is NeuralBeam.Ready || answer.hypotheses.isEmpty()) {
-                null
-            } else {
-                val merged = mergeNeural(
-                    raw, candidates, answer.hypotheses, limit, overlay, allowPossiblyOffensive,
-                )
-                TransliterationDiagnostics.recordWord(
-                    context, isPrivateSession, raw, query, candidates, answer.hypotheses, merged,
-                    outcome = "merged", waitMillis = answer.waitMillis,
-                    inferenceMillis = answer.inferenceMillis, servedFromCache = false,
-                )
-                toRow(merged, raw, allowAutoCommit, limit)
-            }
+        val refined = answer.value
+        val verdict = neural.verdict(stage1, refined)
+        if (refined == null || verdict == NeuralPrimaryRows.RowVerdict.KEEP) {
+            null
+        } else {
+            // A row that would move a typed English word out of the first cell is recorded and
+            // not shown: the first cell of such a row never changes under the finger.
+            val shown = verdict == NeuralPrimaryRows.RowVerdict.REPLACE
+            TransliterationDiagnostics.recordWord(
+                context, isPrivateSession, raw, query, stage1.candidates, answer.beam, refined.candidates,
+                outcome = if (shown) "ranked" else "refused-first-cell",
+                waitMillis = answer.waitMillis, inferenceMillis = answer.modelMillis,
+                servedFromCache = refined.servedFromCache, ranker = neural.rankerName,
+            )
+            if (shown) toRow(refined.candidates, raw, allowAutoCommit, limit) else null
         }
     }
 
     /**
-     * The lowercase word the neural model is asked about, or `null` when it is not asked: neural
-     * transliteration is off or was given up for this process, or [raw] is not a plain word.
+     * The neural-primary ranker, or `null` when Romanized typing is the rule engine alone: neural
+     * transliteration is switched off, or the model was given up for this process (no runtime for
+     * this device, a missing or altered model file, repeated failures).
      */
-    private fun neuralQueryOrNull(raw: String, overlay: UserLexiconOverlay?): String? {
+    private fun neuralRankerOrNull(): NeuralPrimaryRows? {
         if (!prefs.suggestion.neuralTransliteration.get()) return null
-        if (NeuralTransliteration.existing()?.isUsable == false) return null
-        if (AksharLinguisticsStore.romanizedTransliterator.isBypassedToken(raw)) return null
-        if (overlay?.expansionFor(raw) != null) return null
-        val query = AksharLinguisticsStore.neuralFusion.neuralQueryFor(raw)
-        return query.takeIf { NeuralWordPolicy.isModelInput(it) }
+        val controller = try {
+            NeuralTransliteration.controller(context)
+        } catch (_: Exception) {
+            return null
+        }
+        if (!controller.isUsable) return null
+        return controller.guarded("ranker") {
+            AksharLinguisticsStore.neuralPrimary(controller, prefs.devtools.neuralSoftProperNouns.get())
+        }
     }
-
-    private fun mergeNeural(
-        raw: String,
-        ruleCandidates: List<TransliterationCandidate>,
-        beam: List<NeuralHypothesis>,
-        limit: Int,
-        overlay: UserLexiconOverlay?,
-        allowPossiblyOffensive: Boolean,
-    ): List<TransliterationCandidate> = AksharLinguisticsStore.neuralFusion.fuseWithNeural(
-        romanizedWord = raw,
-        stage1Candidates = ruleCandidates,
-        neuralBeam = beam.map { it.text to it.logProbability },
-        maxCandidates = limit,
-        overlay = overlay,
-        allowPossiblyOffensive = allowPossiblyOffensive,
-    )
 
     private fun toRow(
         candidates: List<TransliterationCandidate>,
@@ -470,34 +538,38 @@ class NepaliRomanizedProvider(
         val (prevWord, prevPrevWord) = extractPreviousTwoWords(content.textBeforeSelection, raw)
         lastContextWordForLearn = if (isPrivateSession) null else prevWord
         val overlay = if (canUsePersonalData) AksharLinguisticsStore.userOverlay else null
-        // A remembered answer of the neural model is merged in, so that Space commits what the row
-        // showed. The model itself is never run here: this path must answer at once.
-        val remembered = if (isPrivateSession) {
-            null
-        } else {
-            neuralQueryOrNull(raw, overlay)?.let { NeuralTransliteration.existing()?.cached(it) }
-        }
-        val rowLimit = if (remembered != null) SUGGESTION_ROW_LIMIT else 4
-        val ruleCandidates = AksharLinguisticsStore.romanizedTransliterator.transliterate(
+        val typingModel = AksharLanguageModels.typingModelFor(
+            keyVariation = keyVariation,
+            inputVariation = inputAttributes.variation,
+            inputType = inputAttributes.type,
+        )
+        val neural = neuralRankerOrNull()
+        // The row suggest() shows for this word at once: the row the ranker remembers for it, or the
+        // rule row. The model itself is never run here: this path must answer at once. If the ranker
+        // fails, the rule engine answers, as with the setting off.
+        val ranked = neural?.controller?.guarded("auto-commit") {
+            neural.coordinator.stage1Immediate(
+                romanizedWord = raw,
+                previousNepaliWord = prevWord,
+                maxCandidates = neuralRowLimit,
+                overlay = overlay,
+                allowPossiblyOffensive = allowPossiblyOffensive,
+                isPrivateSession = isPrivateSession,
+                previousPreviousNepaliWord = prevPrevWord,
+                languageModel = typingModel,
+                isSensitiveField = false,
+            ).candidates
+        } ?: AksharLinguisticsStore.romanizedTransliterator.transliterate(
             romanizedWord = raw,
             previousNepaliWord = prevWord,
-            maxCandidates = rowLimit,
+            maxCandidates = 4,
             overlay = overlay,
             allowPossiblyOffensive = allowPossiblyOffensive,
             englishEngine = AksharLinguisticsStore.englishEngine,
             previousPreviousNepaliWord = prevPrevWord,
             // The same model as in suggest(), so that Space commits the candidate that is shown.
-            languageModel = AksharLanguageModels.typingModelFor(
-                keyVariation = keyVariation,
-                inputVariation = inputAttributes.variation,
-                inputType = inputAttributes.type,
-            ),
+            languageModel = typingModel,
         )
-        val ranked = if (remembered != null) {
-            mergeNeural(raw, ruleCandidates, remembered, rowLimit, overlay, allowPossiblyOffensive)
-        } else {
-            ruleCandidates
-        }
         val autoCandidate = ranked.firstOrNull { it.isAutoCommit } ?: return null
         return WordSuggestionCandidate(
             text = autoCandidate.text,

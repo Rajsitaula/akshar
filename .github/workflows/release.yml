@@ -196,6 +196,17 @@ jobs:
           fi
           echo "Verified: Offline Voice APK has RECORD_AUDIO, zero INTERNET, and no system speech service query."
 
+      # The permission matrix (scripts/ci/permission_matrix.json): each built APK declares exactly the
+      # permissions listed for its edition, no more and no fewer.
+      - name: Verify the exact permission set of all three built APKs against the permission matrix
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then VARIANT=release; else VARIANT=debug; fi
+          python3 -B scripts/ci/permission_matrix.py --aapt2 "$ANDROID_HOME/build-tools/36.0.0/aapt2" \
+            --offline-apk "app/build/outputs/apk/offline/${VARIANT}/app-offline-${VARIANT}.apk" \
+            --voice-apk "app/build/outputs/apk/voice/${VARIANT}/app-voice-${VARIANT}.apk" \
+            --full-apk "app/build/outputs/apk/full/${VARIANT}/app-full-${VARIANT}.apk"
+
       - name: Verify release APK signatures & extract signing certificate SHA-256
         if: steps.signing.outputs.enabled == 'true'
         run: |

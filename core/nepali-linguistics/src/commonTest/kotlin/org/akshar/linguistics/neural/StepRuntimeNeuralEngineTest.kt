@@ -84,6 +84,19 @@ class StepRuntimeNeuralEngineTest {
     }
 
     @Test
+    fun nothingIsRememberedBetweenCalls() {
+        val loader = Loader()
+        val engine = StepRuntimeNeuralEngine(loader::load)
+        engine.ensureLoaded()
+        val word = StandInSeq2SeqRuntime.bestSpelling("nepal")
+        val first = engine.scoreCandidates("nepal", listOf(word))
+        val calls = loader.runtime!!.decodeCalls
+        val second = engine.scoreCandidates("nepal", listOf(word))
+        assertTrue(loader.runtime!!.decodeCalls > calls)
+        assertEquals(first[0], second[0])
+    }
+
+    @Test
     fun releasingClosesTheRuntimeAndAllowsALaterLoad() {
         val loader = Loader()
         val engine = StepRuntimeNeuralEngine(loader::load)

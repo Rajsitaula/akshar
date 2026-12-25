@@ -39,6 +39,10 @@ class LoadedNeuralModel(
  * (ONNX Runtime on Android and on the desktop). The platform supplies only [load]; candidate search and
  * scoring are those of [NeuralSeq2SeqModel], the same on every platform.
  *
+ * Nothing typed is kept: the scores the model remembers while one word is ranked are dropped at the
+ * end of every [beamSearch] and [scoreCandidates] call, so a result depends on its arguments only and
+ * no input outlives the call.
+ *
  * Threading: [ensureLoaded], [releaseMemory], [beamSearch] and [scoreCandidates] are called from one
  * worker thread, never at the same time. [cancelInFlight] and [currentGeneration] may be called from
  * any thread.
@@ -95,6 +99,7 @@ class StepRuntimeNeuralEngine(
             return word.beam(beamSize).take(maxResults).map { it.text to it.logProbability }
         } finally {
             word.close()
+            active.clearScores()
         }
     }
 
@@ -111,6 +116,7 @@ class StepRuntimeNeuralEngine(
             return if (stale(cancelGen)) DoubleArray(0) else scores
         } finally {
             word.close()
+            active.clearScores()
         }
     }
 

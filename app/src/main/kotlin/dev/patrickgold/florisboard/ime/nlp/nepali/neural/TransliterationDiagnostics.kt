@@ -145,10 +145,11 @@ object TransliterationDiagnostics {
         waitMillis: Double,
         inferenceMillis: Double,
         servedFromCache: Boolean,
+        ranker: String,
     ) {
         if (!mayRecord(enabled, isPrivateSession, typed)) return
         log(context).append(
-            wordRecord(typed, query, rules, beam, row, outcome, waitMillis, inferenceMillis, servedFromCache),
+            wordRecord(typed, query, rules, beam, row, outcome, waitMillis, inferenceMillis, servedFromCache, ranker),
         )
     }
 
@@ -188,14 +189,18 @@ object TransliterationDiagnostics {
         waitMillis: Double,
         inferenceMillis: Double,
         servedFromCache: Boolean,
+        ranker: String,
     ): JsonObject = record("word") {
         put("typed", typed)
         put("query", query)
         put("outcome", outcome)
+        // Which ranker produced the shown row: see NeuralPrimaryRows.
+        put("ranker", ranker)
         put("cached", servedFromCache)
         put("waitMs", round(waitMillis))
         put("inferMs", round(inferenceMillis))
-        put("topChanged", rules.firstOrNull()?.text != row.firstOrNull()?.text)
+        // A row the ranker remembered comes without the rule row it once replaced: no comparison then.
+        if (rules.isNotEmpty()) put("topChanged", rules.firstOrNull()?.text != row.firstOrNull()?.text)
         put("rules", candidates(rules))
         put(
             "beam",

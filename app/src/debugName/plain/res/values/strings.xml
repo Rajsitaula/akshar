@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Names of the ordinary debug build. The neural debug build takes ../../neural/res instead. -->
-<resources>
-    <item name="floris_app_name" translatable="false" type="string">Akshar Debug</item>
-    <item name="voicebench_launcher_name" translatable="false" type="string">Akshar Voice Bench</item>
-</resources>

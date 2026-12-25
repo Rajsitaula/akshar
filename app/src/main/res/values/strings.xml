@@ -784,16 +784,20 @@
     <string name="devtools__reset_window_config__summary">Resets the window config (fixed/floating mode, paddings, offsets) to default</string>
     <string name="devtools__reset_window_config__toast_success">Successfully reset window config to default</string>
     <string name="devtools__reset_window_config__toast_failure">Failed to reset window config to default: {message}</string>
-    <string name="devtools__group_neural__title" comment="Title of the neural transliteration group in Devtools">Neural transliteration (experimental)</string>
+    <string name="devtools__group_neural__title" comment="Title of the neural transliteration group in Devtools">Neural transliteration</string>
     <string name="devtools__neural__enabled__label" comment="Label of the neural transliteration switch in Devtools">Neural transliteration</string>
-    <string name="devtools__neural__enabled__summary" comment="Summary of the neural transliteration switch in Devtools">Romanized Nepali: add the spellings of the on-device model to the candidates. Works only in a build that includes the model. Never uses the network.</string>
+    <string name="devtools__neural__enabled__summary" comment="Summary of the neural transliteration switch in Devtools">Romanized Nepali: the on-device model ranks the candidates after the rule-based row is shown. The same switch as in Settings, Typing. Never uses the network.</string>
     <string name="devtools__neural__status__label" comment="Label of the neural transliteration model status in Devtools. Tapping it refreshes the status.">Model status (tap to refresh)</string>
+    <string name="devtools__neural__soft_proper_nouns__label" comment="Label of an experimental switch of neural transliteration in Devtools">Experiment: transliterate English proper names</string>
+    <string name="devtools__neural__soft_proper_nouns__summary" comment="Summary of the experimental proper-name switch in Devtools. boston is an example of a typed word.">Off by default. When on, a lower-case word that is English only as a name (boston) is also given to the model, and its Devanagari spelling leads when the model is confident. Other English words stay English.</string>
     <string name="devtools__neural__diagnostics__label" comment="Label of the transliteration diagnostics switch in Devtools">Record transliteration diagnostics</string>
     <string name="devtools__neural__diagnostics__summary" comment="Summary of the transliteration diagnostics switch in Devtools">Keeps the typed Romanized words, their candidates and timings in a small file on this device. Never records in password, incognito or other sensitive fields. Nothing is sent anywhere.</string>
     <string name="devtools__neural__export__label" comment="Label of the export diagnostics action in Devtools">Export diagnostics</string>
     <string name="devtools__neural__export__summary" comment="Summary of the export diagnostics action in Devtools">Save the device report (model timings and memory, no typed text) and the recorded diagnostics to a file you choose</string>
     <string name="devtools__neural__export__toast_success">Diagnostics saved</string>
     <string name="devtools__neural__export__toast_failure">Could not save the diagnostics</string>
+    <string name="devtools__neural__parity__label" comment="Label of the parity self-test action in Devtools. Tapping it runs the test.">Run the parity self-test</string>
+    <string name="devtools__neural__parity__summary" comment="Summary of the parity self-test action in Devtools before it has run">Runs the bundled model over 40 built-in test words and compares its candidates and scores with reference answers. Takes a few seconds. The result also goes into the exported device report.</string>
     <string name="devtools__neural__clear__label" comment="Label of the clear diagnostics action in Devtools">Clear diagnostics</string>
     <string name="devtools__neural__clear__summary" comment="Summary of the clear diagnostics action in Devtools">Delete every recorded diagnostic from this device and reset the timings</string>
     <string name="devtools__neural__clear__toast_success">Diagnostics deleted</string>
@@ -1340,6 +1344,8 @@
     <string name="akshar__typing__swipe_shortcut__summary_disabled">Disabled - tap to enable swipe typing</string>
     <string name="akshar__typing__auto_space_note">Auto-space after punctuation is experimental and may behave unexpectedly in some apps. Share feedback on GitHub Discussions if needed.</string>
     <string name="akshar__typing__dictionary_summary">Manage personal Nepali &amp; English words and text shortcuts</string>
+    <string name="akshar__typing__neural_transliteration__label" comment="Label of the neural transliteration switch in the typing settings">Neural transliteration</string>
+    <string name="akshar__typing__neural_transliteration__summary" comment="Summary of the neural transliteration switch in the typing settings">Romanized Nepali: a model on your device helps choose and complete the suggestions. It works offline and never uses the network. Switch it off to type with the rule-based engine alone.</string>
     <string name="akshar__numbers__group_title">Numbers</string>
     <string name="akshar__numbers__voice_style__label">Numbers in dictation</string>
     <string name="akshar__numbers__voice_international_digits__label">Dictate 0-9 digits</string>

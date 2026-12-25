@@ -116,6 +116,17 @@ object NeuralDeviceReport {
     private const val BYTES_PER_MIB = 1024.0 * 1024.0
 
     /**
+     * Why the model is not used in this process, in the words of the status line ("no runtime (this
+     * build has no runtime)"), or `null` while it can be used. The detail names files, sizes and
+     * exception classes; no typed text can be in it.
+     */
+    fun formatUnavailable(status: NeuralStatus): String? {
+        val reason = status.unavailable ?: return null
+        val name = reason.name.lowercase().replace('_', ' ')
+        return if (status.detail.isEmpty()) name else "$name (${status.detail})"
+    }
+
+    /**
      * The model's part of the report: what the status line of the developer tools shows.
      *
      * @param rows how often the model's answer replaced the rule row and how often a late answer was
@@ -131,11 +142,9 @@ object NeuralDeviceReport {
             append(TransliterationModelPack.DISPLAY_NAME).append(", ").append(runtimeName)
             append(", threads ").append(config.threads).append(", beam ").append(config.beamWidth).append('\n')
             append("state: ").append(status.state.name.lowercase().replace('_', ' '))
-            if (status.unavailable != null) {
-                append(": ").append(status.unavailable.name.lowercase().replace('_', ' '))
-                if (status.detail.isNotEmpty()) append(" (").append(status.detail).append(')')
-            }
+            formatUnavailable(status)?.let { append(": ").append(it) }
             append('\n')
+            if (status.ranker.isNotEmpty()) append("ranker: ").append(status.ranker).append('\n')
             append("loads ").append(status.loads)
             append(", releases ").append(status.releases)
             append(", sessions ended ").append(status.sessionsEnded).append('\n')
@@ -156,13 +165,18 @@ object NeuralDeviceReport {
             append(", after the warm-up word ").append(mib(status.nativeHeapGrowthWarmBytes))
         }
 
-    /** The whole report: the device and build, then [formatStatus]. */
+    /**
+     * The whole report: the device and build, then [formatStatus], then the parity self-test.
+     *
+     * @param parity the last result of [NeuralParitySelfTest] in this process, or `null`.
+     */
     fun format(
         facts: NeuralDeviceFacts,
         status: NeuralStatus?,
         config: NeuralControllerConfig,
         runtimeName: String,
         rows: NeuralRowCounts? = null,
+        parity: NeuralParityResult? = null,
     ): String = buildString {
         append("Akshar neural transliteration: device report\n")
         append("app: ").append(facts.appPackage).append(' ').append(facts.appVersion)
@@ -180,6 +194,12 @@ object NeuralDeviceReport {
             append("state: not used yet in this process")
         } else {
             append(formatStatus(status, config, runtimeName, rows))
+        }
+        append('\n')
+        if (parity == null) {
+            append("parity self-test: not run in this process")
+        } else {
+            append(NeuralParitySelfTest.format(parity))
         }
     }
 

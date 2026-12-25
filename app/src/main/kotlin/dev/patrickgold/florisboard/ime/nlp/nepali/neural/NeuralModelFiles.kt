@@ -75,10 +75,10 @@ class VerifiedModelFiles(
 
 /** Why a model is not available, for the status screen and the diagnostics. */
 enum class NeuralUnavailable {
-    /** The edition was built without an inference runtime for transliteration. */
+    /** The package has no inference runtime this device can load (an x86 device, a stripped package). */
     NO_RUNTIME,
 
-    /** The package holds none of the model files: a build without neural transliteration. */
+    /** The package holds none of the model files: it is not a build of Akshar as CI checks it. */
     NOT_BUNDLED,
 
     /** Some files of the model are there and others are missing. */
@@ -89,6 +89,16 @@ enum class NeuralUnavailable {
 
     /** A file is the pinned one but cannot be read as a model, or the runtime refused it. */
     LOAD_FAILED,
+
+    /** The ranking code around the model failed repeatedly. The rule engine goes on alone. */
+    RANKER_FAILED,
+
+    /**
+     * The keyboard process ended while the model was starting, more than once in a row
+     * ([NeuralLoadGuard]). The model is not loaded again until the app is updated or the user
+     * switches the setting off and on.
+     */
+    UNSTABLE,
 }
 
 /** Outcome of looking for the model files: the verified files, or the reason there are none. */
@@ -166,12 +176,12 @@ object NeuralModelFiles {
 }
 
 /**
- * The inference runtime of an edition. Each edition supplies one object `NeuralRuntimePlatform`
- * with this contract: ONNX Runtime where the edition links it, and a placeholder that reports
- * "not supported" where it does not. Nothing here knows which one it got.
+ * The inference runtime of the build: the object `NeuralRuntimePlatform` (ONNX Runtime, in every
+ * edition). The interface keeps everything else free of the runtime's classes, so that the
+ * lifecycle and every failure of a runtime are tested on the JVM with a stand-in.
  */
 interface NeuralRuntimeProvider {
-    /** `false` in an edition that was built without a runtime for transliteration. */
+    /** `false` when the build has no runtime for transliteration at all. */
     val isSupported: Boolean
 
     /** Short name for the status screen and the diagnostics, for example "ONNX Runtime". */

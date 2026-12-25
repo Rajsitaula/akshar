@@ -1,9 +1,9 @@
 # Neural transliteration runtime
 
-Status on 2026-12-25: **experimental, behind a build property, not in any released build**. The owner's
-target is neural transliteration in every production edition by default. This page records the runtime
-decision, the files that are bundled, the lifecycle of the model inside the keyboard, what is guaranteed
-per edition, and what has to be measured on Android before the property can go.
+Status on 2026-12-25: **part of every edition and build type, on by default, for v0.9.0-alpha.1; never run
+on an Android device** (the owner waived device testing for this release). This page records the runtime
+decision, the files that are bundled, the lifecycle of the model inside the keyboard, what happens when
+the model cannot be used, what is guaranteed per edition, and what is still to be measured on Android.
 
 Every statement below says how it was established: **tested here** (compiled and run on the development
 machine, a Raspberry Pi 5, on a desktop JVM), **type-checked here**, **CI only** (first proven by the
@@ -14,12 +14,15 @@ from the Raspberry Pi is a desktop number and says nothing about a phone.
 
 Romanized Nepali typing has a rule-based engine (`RomanizedNepaliTransliterator` in
 `core/nepali-linguistics`). It answers at once and stays the immediate candidate generator and the
-fallback in every build. A build made with neural transliteration also carries TransliterationLM
-`v8_compact`, a character-level encoder and decoder by Nikit Hamal (MIT). Its beam of spellings is merged
-into the suggestion row after the rule row is shown.
+fallback in every build. Every build of every edition (Strict Offline, Offline Voice and Full) also
+carries TransliterationLM `v8_compact`, a character-level encoder and decoder by Nikit Hamal (MIT). After the rule row is shown, the
+core's neural-primary ranker (`NeuralPrimaryCoordinator`; design, weights and accuracy in
+[NEURAL_PRIMARY_RANKING.md](NEURAL_PRIMARY_RANKING.md)) builds the row from the model's spellings, the
+model's scores of the rule engine's candidates and the lexicon, and that row replaces the rule row. The
+rule row stays whenever the model is not asked, is absent, fails or is overtaken by the next key.
 
 The model is asked one Romanized word at a time (2 to 32 letters `a` to `z`). It never sees the sentence,
-the field or anything else. It runs on the device, in the keyboard's own process. No build of any edition
+the field or anything else: the previous words are evidence for the ranker, not input of the model. It runs on the device, in the keyboard's own process. No build of any edition
 has the `INTERNET` permission, and the model path contains no network code.
 
 ## 2. Decision record
@@ -30,14 +33,14 @@ has the `INTERNET` permission, and the model path contains no network code.
 | Default profile | **`v8_compact`**, provisional | Owner decision of 2026-12-25: default "subject to comparative benchmark results". The final choice between `v8_compact` and `v7_ultra_tiny` is the owner's, on integrated accuracy and on Android memory, CPU, battery, cold start and latency. |
 | How many profiles in an APK | **One** | Owner decision of 2026-12-25: "Do not bundle multiple model profiles unnecessarily." What a change of profile touches today is listed in section 9. |
 | Where the model files live | In the repository, as plain git blobs, next to their licence | Owner decision of 2026-12-25. CI does not download anything. |
-| How a build gets them | Gradle property `-Pakshar.neural=true` | Provisional switch, see section 9. |
+| How a build gets them | Always: the main source set adds the model folder, every flavor links the runtime | Owner decision 11 of 2026-12-25 (neural transliteration in every edition by default). The earlier build property `-Pakshar.neural=true` is removed, not kept as an escape hatch: a second kind of build that nobody builds or tests would drift. The user's switch is the way to type without the model (section 5). |
 | Alternative: the Rust engine inside `libfl_native.so` | **Not in this release** (owner decision of 2026-12-25: "Do not introduce Rust inference into this release."). The desktop measurements are kept as research in section 10 | It would add no second native library to Strict Offline and it needs far less memory, but it needs a converted weight file and its candidate lists differ from ONNX Runtime's on the int8 files. The owner: "Different candidate lists do not automatically mean worse linguistic accuracy"; a comparison of accuracy, recall and resources under equivalent conditions is future work and does not block this release. |
-| One runtime per edition | ONNX Runtime in all three | Offline Voice and Full already link it for Shrota. Strict Offline links it only in a neural build, and then it runs the transliteration model and nothing else. |
+| One runtime per edition | ONNX Runtime in all three | Offline Voice and Full already link it for Shrota. Strict Offline links it too, and there it runs the transliteration model and nothing else. It is the prebuilt library from Maven Central; what that means for an official F-Droid build is in section 9. |
+| Memory arena of the runtime | **ONNX Runtime's default (on)** | Tried without it (`SessionOptions.setCPUArenaAllocator(false)`): the candidates and scores stay exact, but no memory gain could be shown on the desktop and the run was slower, so the configuration of every other measurement is kept (section 10). |
 
 The app code does not depend on the runtime. `org.akshar.linguistics.neural.Seq2SeqStepRuntime` is the
-seam: `OrtSeq2SeqRuntime` (source set `app/src/neuralOrt`) implements it with ONNX Runtime, and
-`app/src/neuralNone` holds the stand-in of a Strict Offline build without the model, which reports "no
-runtime" and links nothing. A second runtime is one more implementation of that interface.
+seam: `OrtSeq2SeqRuntime` (main source set, like the rest of `ime/nlp/nepali/neural`) implements it with
+ONNX Runtime. A second runtime is one more implementation of that interface.
 
 ## 3. Bundled files
 
@@ -93,24 +96,50 @@ unexpected size and a wrong digest are told apart in the status line of the deve
 | `python3 -B tools/provenance/translit_model.py --check` | Record, bundled bytes, saved upstream listing, notices, in-app library entry, licence entry, About credit, `TransliterationModelPack` constants, Gradle file list and the `.gitattributes` rule agree; nothing else is in the model folder | Here and in CI |
 | `python3 -B tools/provenance/sync.py --check` | `NOTICE` and its copy in the APK hold the model's section | Here and in CI |
 | `:app:verifyPackagedAssets` (`scripts/ci/packaged_assets.py`) | Every packaged asset is recorded; the model is complete (licence text included) and byte-identical; no forbidden name | CI only |
-| `tools/sbom/validate_compliance.py` | Source files match the record; an APK that contains the model contains all five recorded files and no other; a Strict Offline APK contains ONNX Runtime only together with the complete model | Source check here and in CI; APK check CI only |
+| `tools/sbom/validate_compliance.py` | Source files match the record; every APK of every edition contains all five recorded files, byte for byte, and no other file in the model folder; every APK holds both ONNX Runtime libraries for each ARM ABI it is built for | Source check here and in CI; APK check CI only |
 | `NeuralModelFilesTest` | The committed files are the pinned ones and parse to the expected shape (`max_src` 34, width 256, 8 heads, 29 source symbols) | JVM unit test |
 
-## 4. The two debug builds
+### Reference answers of the parity self-test (debug builds only)
 
-| | Akshar Debug | Akshar Debug Neural |
+A debug build carries one more file, which is not part of the model and not from
+upstream: `assets/ime/translit-selftest/parity.v1.json` (45,107 bytes, source
+`app/src/neuralSelfTest/assets/`). It holds 40 Romanized test words and what the bundled model files
+answered for each of them under the reference implementation: token ids, the 79 log-probabilities of the
+first decoder step, the five beam candidates with their scores, and the teacher-forced scores of those
+candidates. The developer tools compare the device's answers with it (section 8).
+
+| | |
+| --- | --- |
+| Record | group `transliteration-parity-selftest` of `docs/ASSET_PROVENANCE.json` (`file_record`: size, SHA-256, schema, number of vectors); Apache-2.0, Akshar's own file |
+| Words | 40 of the 284 inputs of the transliteration parity study, evenly spaced over its groups (everyday words, inflected forms, colloquial spellings, names, places, foreign words, edge cases). Written by hand for that study; none comes from a benchmark, an evaluation set or a corpus |
+| Answers | the unmodified upstream JavaScript class, model alone, ONNX Runtime node 1.22.0, one thread, linux arm64 (Raspberry Pi 5, desktop); reference file SHA-256 `7baaecee48ae055532b3c5cde129293bef89a2e6fb9f2f41073d4a77a0d39747` |
+| Written by | `python3 tools/translit-parity/make_selftest_vectors.py <reference folder>`; the file names the encoder and decoder SHA-256 it belongs to |
+| Packaged by | the `debug` source set of every edition (`app/build.gradle.kts`). No release build holds it; the Play bundle workflow refuses a bundle that does |
+| Guards | `translit_model.py --check`: bytes equal the record, the answers belong to the recorded model files, the folder is not the model's, the build adds it in the debug source set and nowhere else. The packaging guard compares the bytes in the tree and in every APK. `validate_compliance.py` refuses an APK that holds the file without the complete model, with other bytes, or with an unrecorded neighbour. The SBOM lists it exactly when the APK holds it |
+
+## 4. Builds
+
+There is one kind of build. Every edition and build type carries the five model files of section 3 and
+ONNX Runtime for the ARM ABIs; the separate "Akshar Debug Neural" build, its application ID
+`org.projectakshar.keyboard.debug.neural` and the property that made it are gone.
+
+| | Debug | Release |
 | --- | --- | --- |
-| Gradle | `assembleVoiceDebug` | `assembleVoiceDebug -Pakshar.neural=true` |
-| Application ID | `org.projectakshar.keyboard.debug` (unchanged) | `org.projectakshar.keyboard.debug.neural` |
-| Name on the device | Akshar Debug | Akshar Debug Neural |
-| Model files | none | the five files of section 3 |
-| Neural transliteration | off, no switch effect (no model) | on by default; switch in the developer tools |
-| Voice typing (Shrota) | as before | as before |
+| Gradle | `assembleOfflineDebug`, `assembleVoiceDebug`, `assembleFullDebug` | `assembleOfflineRelease`, `assembleVoiceRelease`, `assembleFullRelease`, the Play bundles |
+| Application ID | `org.projectakshar.keyboard.debug` | `org.projectakshar.keyboard` |
+| Name on the device | Akshar Debug | Akshar |
+| Model files | the five files of section 3 | the five files of section 3 |
+| ONNX Runtime | `arm64-v8a`, `armeabi-v7a` | `arm64-v8a`, `armeabi-v7a` |
+| Reference answers of the parity self-test | `ime/translit-selftest/parity.v1.json` | none |
+| Neural transliteration | on by default; switch in Settings, Typing | on by default; switch in Settings, Typing |
+| Developer tools for the model (status, report, self-test, log) | Devtools | Devtools, when the user has enabled them |
 
-The two install next to each other and next to the Play version. `assembleOfflineDebug
--Pakshar.neural=true` builds the Strict Offline edition with the model: no `INTERNET`, no `RECORD_AUDIO`,
-no voice assets, ONNX Runtime linked for transliteration only. All of this section is **CI only**: there
-is no Gradle and no Android SDK on the development machine.
+The Strict Offline edition has no `INTERNET`, no `RECORD_AUDIO` and no voice assets, as before; its ONNX
+Runtime is linked for transliteration only. `-Pakshar.voice.x86=true` keeps the x86 libraries of the
+runtime for emulator work; without it an x86 device has no runtime and types with the rule engine
+(section 5, "When the model cannot be used"). All of this section is **CI only**: there is no Gradle and
+no Android SDK on the development machine, and no release variant had been built with the model before
+this change.
 
 ## 5. Lifecycle
 
@@ -118,31 +147,142 @@ is no Gradle and no Android SDK on the development machine.
 tests drive it with a fake runtime (tested here; see section 12).
 
 - **One worker thread** (`akshar-neural`, a daemon just below normal priority) loads the model, runs every
-  beam search and releases the model. Nothing of this runs on the main thread or on the coroutine pool.
+  beam search and every scoring pass, runs the ranker's second stage around them and releases the model. Nothing of this runs on the main thread or on the coroutine pool.
 - **Lazy**: nothing is opened until the first Romanized Nepali word that qualifies, or until warm-up.
 - **Warm-up**: when the Romanized provider is preloaded and the switch is on, the worker loads the model
   and runs one short word so that the first real word does not pay for session creation.
 - **One session pair**, created once and reused. ONNX Runtime is configured with one intra-op and one
   inter-op thread, so it never competes with Shrota's recognition threads for more than one core.
 - **Verification before load**: section 3.
-- **Bounded memory**: an LRU of 256 beams keyed by the Romanized word; no other cache. It is in memory
-  only and is emptied when the input session ends (section 7).
+- **Bounded memory**: the ranker remembers at most 512 finished rows (the core's default,
+  `NeuralRankingConfig.maxCacheEntries`), keyed by the word, the two words before it, the row length and
+  the mode. It is in memory only, is never used in a private session or while the user's own words could
+  change the row, and is emptied when the input session ends (section 7). The controller's older `beam()`
+  call with its memory of 256 plain beams stays in the code for this release: nothing on the typing path
+  calls it, and `endSession()` empties that memory as well.
 - **Cancellation**: each new suggestion request takes a new generation. A queued request of an older
-  generation is dropped before it starts; a running beam search checks the generation at every decoder
-  step and stops.
+  generation is dropped before it starts; a running beam search or scoring pass checks the generation at
+  every decoder step and stops, and the ranker checks it again between its steps.
 - **Release**: after 120 s without a request; on `onTrimMemory` at `RUNNING_CRITICAL` and from
   `BACKGROUND` upwards; on `onLowMemory`; when the switch is turned off. `RUNNING_LOW` clears the beam cache
   only. `UI_HIDDEN` does nothing, so hiding the keyboard does not cost a reload.
-- **Recovery**: after a release the next qualifying word loads the model again. A failed load is retried
-  once; a verification failure or a missing runtime is permanent for the process; three failed inferences
-  in a row disable the model for the process. In each of these cases typing continues on the rule row.
+- **Recovery**: after a release the next qualifying word loads the model again. Every way the model can
+  fail ends in the same place, the rule row: see the next subsection.
+
+### When the model cannot be used
+
+The model is in every build and nothing of it has run on a phone, so a failure has to be invisible: the
+keyboard behaves exactly as with the switch off, does not crash, shows no message, and the developer
+tools name the reason (Devtools, "Model status": `state: unavailable: <reason> (<detail>)`; the detail
+names files, sizes and exception classes, never typed text). "Given up" below means: for the rest of the
+process the provider sees `isUsable == false` and calls the rule engine itself.
+
+| What happens | Reason in the developer tools | Result |
+| --- | --- | --- |
+| The device has no runtime library (x86, x86_64) | `NO_RUNTIME` | given up at the first word, without reading a file |
+| The runtime library cannot be linked or initialised (`LinkageError`, `UnsupportedOperationException`) | `NO_RUNTIME` | given up |
+| No model file in the package, or its assets cannot be opened | `NOT_BUNDLED` | given up |
+| Some model files are there and others are missing or unreadable | `INCOMPLETE` | given up |
+| A file has another size or another SHA-256 than the pinned one (changed, cut short, empty) | `CHECKSUM_MISMATCH` | given up; the pack is refused as a whole, nothing of it is loaded |
+| The settings or the symbol tables do not parse, the runtime refuses a graph, memory runs out while loading | `LOAD_FAILED` | tried once more at the next word, then given up |
+| An inference throws | `LOAD_FAILED`, detail "inference failed: ..." | that word keeps the rule row and the model is closed; the next word loads it again; after three such failures in a process: given up |
+| The ranker around the model throws (stage 1, stage 2, building the ranker, the word for Space) | `RANKER_FAILED`, detail "ranker failed (<step>): ..." | that word gets the rule engine's row as with the switch off; after three such failures in a process: model released, given up |
+| The process died during a load or during the first word after a load, twice in a row | `UNSTABLE` | the model is not loaded again until the app is updated or the user switches the setting off and on |
+
+How each line is enforced:
+
+- **Loading never throws.** `NeuralModelLoader.load` and `open` turn every `Throwable` of reading,
+  checking, parsing and session creation into one of the reasons above (`NeuralModelLoaderTest`: every
+  line of the table down to `LOAD_FAILED`, for each of the five files where a file is concerned, among
+  them a changed byte, a file cut short, an `IOException`, an `OutOfMemoryError` and four kinds of link
+  failure; for every one of them the row the keyboard shows is compared with the rule engine's own
+  row).
+- **The ranker is fenced.** Every call of the provider into the ranker runs inside
+  `NeuralTransliterationController.guarded`: anything it throws is counted, and the caller falls through
+  to the rule-engine call that the switch-off path uses. Coroutine cancellation is passed on, as it
+  must be. A listener of the developer tools that throws cannot disturb the model either.
+- **A native crash cannot be caught, so it is remembered.** If the runtime's native code kills the
+  process, no `catch` runs. `NeuralStartGuard` therefore writes four numbers (format, app version code,
+  starts that did not finish, one flag) to `noBackupFilesDir/neural/neural-transliteration-start-guard`
+  before the model is loaded, and clears the flag after the first word was answered. A start that an
+  earlier process left open counts as unfinished; after two in a row the model is refused with
+  `UNSTABLE` and the keyboard types with the rule engine, so a phone whose processor or system build
+  the runtime cannot handle gets at most two crashes of the keyboard, not a crash at every word. The
+  file holds no input, is not backed up, and is reset by an app update, by one finished start, and when
+  the user switches the setting off (and on again). The cost: a process that the system kills for
+  another reason exactly between a load and its first answer counts as well; two such coincidences in a
+  row switch the model off until one of the resets.
+- **What stays uncovered.** A native crash in a later inference, after the first word of a load was
+  answered, is not counted by anything: the keyboard process restarts, the next word loads the model
+  again. It cannot be caught in the process and has not been observed on the desktop; whether it exists
+  on a phone can only be seen on a phone.
+
+### Typing flow and the ranker
+
+`NepaliRomanizedProvider.suggestStaged`, for a Romanized word while the switch is on and the model has not
+been given up:
+
+1. **Stage 1, at once**, on the suggestion coroutine: `NeuralPrimaryCoordinator.stage1Immediate`. It
+   returns the rule row, or the row the ranker remembers for exactly this word and context, and says
+   whether the model is to be asked. This row is shown.
+2. **Stage 2, on the worker thread**, only when stage 1 asks for it, the word is something the model
+   reads (`NeuralWordPolicy`) and the request has a token: `NeuralPrimaryCoordinator.stage2Refine` inside
+   `NeuralTransliterationController.refine`, with the request's generation as `cancelGen`. The ranker
+   asks the model for five spellings, runs the rule engine once more and deeper, lets the model score the
+   rule engine's candidates, and ranks.
+3. The ranked row replaces the shown one only through the guard of section 6.
+
+Whether the model is asked for a word is the ranker's decision alone: the provider follows
+`Stage1Result.shouldRunNeural` and has no list of its own of words to keep from the model. The ranker
+keeps a token the rule engine passes through unchanged, a shortcut of the user's dictionary and a word
+of one letter. The keyboard adds two limits of its own: no row at all in a password, e-mail or non-text
+field (section 7), and nothing is given to the model that is not 2 to 32 letters `a` to `z`
+(`NeuralWordPolicy`).
+
+**English words.** A word the rule engine reads as English keeps the typed word in the first cell; that
+is the rule engine's decision and the ranker does not change it. With the ranker's default
+(`refineEnglishRows = true`) the model is asked for such a word as well, and its best Devanagari
+candidates fill the cells behind the typed word, so every English word costs one model call too. The
+keyboard holds the first cell on its own account as well (`NeuralPrimaryRows.verdict`): a ranked row
+whose first cell differs from a typed word that stage 1 put first is not shown, whatever the ranker
+returned, and the diagnostics record it with the outcome `refused-first-cell`. The one exception is the
+experiment with proper names below, whose purpose is to let the Devanagari spelling lead.
+
+With the **switch off**, or once the model was given up for the process, the provider calls
+`RomanizedNepaliTransliterator.transliterate` exactly as it did before the model existed. The ranker is
+not asked at all.
+
+What the Android side adds around the core's ranker (`NeuralPrimaryRows`, `controller.rankingEngine`):
+
+- **The model behind the controller.** The ranker receives a `NeuralFallbackEngine` whose calls go to the
+  controller's one model: loading with verification and retry, the failure count, the timings of the
+  device report. An exception of the runtime never reaches the ranker: it gets an empty answer, keeps the
+  rule row, and the controller closes the model as after any failed inference.
+- **One call ends a session for both.** `NeuralTransliterationController.endSession` (section 7) calls
+  `NeuralPrimaryCoordinator.endSession()`; a memory signal and a release clear the ranker's rows together
+  with the model.
+- **A row stored late is forgotten again.** The ranker checks that its request is current and stores its
+  row afterwards, in two steps. If the session ends between them, the controller notices that it ended
+  while the work ran and clears the ranker's rows once more before it returns
+  (`NeuralTransliterationControllerTest`: "a row stored by work that was running while the session ended
+  is forgotten again").
+- **Space** (`resolveAutoCommitCandidateSync`, used when Space arrives before a row exists) asks stage 1
+  only, with the row length of the last suggestion request, and never runs the model.
+
+**Ranking settings.** The core's defaults (`NeuralRankingConfig.DEFAULT`), unchanged; none is a user
+setting. One experiment is exposed in the developer tools, **off by default**: "Experiment: transliterate
+English proper names" (`NeuralRankingConfig.softProperNouns`, owner-approved as an experiment). With it a
+lower-case word that is English only as a name (`boston` because of `Boston`) is also given to the model
+and its Devanagari spelling leads when the model is confident; every other English word stays English.
+Switching it builds a new ranker with an empty memory. The diagnostics and the status line name the
+ranker (`neural-primary`, or `neural-primary+soft-proper-nouns` with the experiment).
 
 ## 6. A late result never overwrites anything newer
 
 Owner requirement of 2026-12-25: "Ensure asynchronous neural results cannot overwrite newer input,
 committed text or manually selected candidates."
 
-The rule row is published first. The merged row may replace it only while **all** of these hold, checked
+The rule row is published first. The ranked row may replace it only while **all** of these hold, checked
 under one lock at the moment of replacing (`NeuralRowGuard.replaceIfCurrent` inside `NlpManager`):
 
 1. no newer suggestion request was started (any key, deletion, cursor move or field change starts one or
@@ -156,31 +296,43 @@ under one lock at the moment of replacing (`NeuralRowGuard.replaceIfCurrent` ins
 commit while it runs and after it finished, cursor move, field change, cleared row, picked candidate,
 glide row, and a clean next word.
 
+The first cell of an English row never changes after it was shown (section 5, "English words"), so for
+those words a late answer can only change the cells behind the typed word.
+
 One consequence is deliberate and is the owner's to judge on a device: Space commits what the row shows
-at that moment, so a fast typist gets the rule engine's first candidate and a slower one the merged first
-candidate. How often the first candidate changes is recorded by the diagnostics (`topChanged`).
+at that moment, so a fast typist gets the rule engine's first candidate and a slower one the ranker's
+first candidate. How often the first candidate changes is recorded by the diagnostics (`topChanged`).
 
 ## 7. Privacy
 
-The owner's requirements for private sessions (2026-12-25), and where each is enforced:
+The owner's requirements for private sessions (2026-12-25), and where each is enforced. The core's ranker
+states the same contract for its callers (private session: the model is asked, the row memory is neither
+read nor written; password field: the model is never asked; the platform must call `endSession()` when an
+input session ends), and the keyboard maps onto it as the table says:
 
 | Requirement | How |
 | --- | --- |
-| "No neural inference in password fields." | The provider returns before the model is considered (`AksharInputPolicy.isPasswordField`). The same early return covers e-mail fields and fields that are not text (numbers, phone numbers, dates): no row and no model there either. |
+| "No neural inference in password fields." | The provider returns before the ranker is asked at all (`AksharInputPolicy.isPasswordField`), so the core's `isSensitiveField` is never needed; `NeuralPrimaryRowsTest` shows that the core refuses the model there as well. The same early return covers e-mail fields and fields that are not text (numbers, phone numbers, dates): no row and no model there either. |
 | Neural inference in incognito and no-learning fields | The model runs, on the same thread and with the same limits. |
-| "No persistent caching." | Nothing of the model is ever written to storage, in any session. In a private session the in-memory beam cache is neither read nor written (`mayRemember = false`). |
+| "No persistent caching." | Nothing of the model is ever written to storage, in any session. In a private session the ranker's row memory is neither read nor written (`isPrivateSession = true` in both stages; `NeuralPrimaryRowsTest`: "a private session asks the model and neither stores a row nor reads a stored one"). |
 | "No personalization or learning." | The model does not learn; it has fixed weights. The personal overlay and the learning of the rule engine stay under `PersonalizationPrivacyGate`, unchanged. |
 | "No diagnostic logging." | `TransliterationDiagnostics.mayRecord` refuses a private session whatever the switch says. A private request does not even add a duration to the device report (section 8). |
 | "No storage of user input." | The only place typed letters ever go is the diagnostics log, and that is refused as above. |
-| "Clear temporary input-derived state when the session ends." | `NlpManager.onInputSessionEnded`, called when the field is left (`onFinishInput`), when the keyboard is hidden (`onFinishInputView`, `onWindowHidden`) and when incognito is switched on or off: the pending request is stopped, a late answer can no longer replace a row, and the beam cache is emptied, in one step under the lock of the cache, so a request that finishes afterwards stores nothing. This applies to every session, private or not. The loaded weights stay: they hold no input. |
+| "Clear temporary input-derived state when the session ends." | `NlpManager.onInputSessionEnded`, called when the field is left (`onFinishInput`), when the keyboard is hidden (`onFinishInputView`, `onWindowHidden`) and when incognito is switched on or off. First, and whatever the neural setting is, `AksharLinguisticsStore.endInputSession()` empties the lexicon's in-memory table of word analyses (`NepaliCoreLexicon.clearRecognitionCache()`, which reaches the built-in lexicon the engines used before the dictionary was loaded): the rule-based engine fills that table too, so it is emptied on the path where the switch is off or the model was given up as well, and once more when the last suggestion job of the session has finished, because a lookup in progress can store one answer just after the first emptying (`AksharInputSessionEndTest`). Then the row guard is closed (a late answer can no longer replace a row), and `NeuralTransliteration.endSession` reaches `NeuralTransliterationController.endSession`, which stops the pending request and calls `NeuralPrimaryCoordinator.endSession()`: the ranker's rows are gone. A request that was running stores nothing that stays (section 5, "A row stored late is forgotten again"). This applies to every session, private or not. The loaded weights stay: they hold no input. `NeuralPrimaryRowsTest`: "the end of the input session reaches the ranker and its rows are gone" and "a word that is being ranked when the session ends is stopped and leaves no row". |
 
 - **Nothing leaves the device**: no network code, no permission that would allow it.
 - The model is given the Romanized letters of the word being typed and nothing else.
 
 ## 8. Diagnostics
 
-Akshar settings, Other, Devtools (debug builds), group "Neural transliteration (experimental)": a switch
-for the model, a status line, a switch for the log, "Export diagnostics" and "Clear diagnostics".
+The user's switch is in the ordinary settings: Akshar settings, Typing, "Neural transliteration", on by
+default. Off is the rule engine exactly as before the model existed; switching it off also releases the
+model and resets the start guard (section 5).
+
+Akshar settings, Other, Devtools, group "Neural transliteration": the same switch, a status line, the
+experiment with English proper names (off by default, section 5), a switch for the log, "Export
+diagnostics", "Run the parity self-test" and "Clear diagnostics". When the model was given up, the
+status line names the reason (section 5, "When the model cannot be used").
 
 Two different things are kept apart:
 
@@ -188,10 +340,12 @@ Two different things are kept apart:
 with it. It is made of counters and durations and cannot hold typed text (a unit test types words and
 looks for them in the report):
 
-- the build (edition, build type, neural or not), the device, Android version, ABIs, cores, RAM;
+- the build (edition, build type), the device, Android version, ABIs, cores, RAM;
 - memory of the keyboard process at that moment: native heap, Java heap, PSS;
+- the ranker that builds the row (`ranker: neural-primary`), once a word was typed;
 - loads, releases, ended sessions; load time of the first load, the last and the longest;
-- words decoded, requests stopped, rows replaced by the model, late answers dropped;
+- words ranked with the model (one per word, however often the model was called for it), requests
+  stopped, rows remembered now, rows replaced by the model, late answers dropped;
 - model time per word and waiting time before the model started, each as p50, p90, p95, p99, maximum and
   mean over the newest 512 words;
 - size of the model files, and by how much the native heap grew across the load and after the warm-up
@@ -199,11 +353,33 @@ looks for them in the report):
 
 A private session adds no duration to it. "Clear diagnostics" resets the durations.
 
+**The parity self-test: does this phone give the candidates the model was measured with?** "Run the
+parity self-test" opens the bundled model a second time, next to the keyboard's own, runs the 40 bundled
+test words through it off the main thread, closes it again and shows the result; the result is also the
+last part of the device report and of the export. Typing is not disturbed, the timings of the report are
+not touched, and nothing typed by the user is involved: the only words are the bundled test words, and
+the report names them by id only. Compared per word (`NeuralParitySelfTest`): token ids, the first
+decoder step, the five beam candidates and their scores, and the teacher-forced scores of those
+candidates, each word scored on its own as the reference scored it.
+
+| Verdict | Meaning |
+| --- | --- |
+| identical to the reference | every candidate list is the reference's and no number differs by more than 1e-5 (the file rounds to six decimals) |
+| within the accepted limits, not identical | token ids all equal; first candidate equal in at least 99 % of the words (with 40 words: in all 40); candidate list equal in at least 95 % (38 of 40); no log-probability off by more than 0.3. These are the limits of the parity study for a processor or runtime build whose integer kernels differ |
+| FAILED | outside those limits, or one differing token id (token ids are integer logic and never differ legitimately), or the test stopped with an error |
+| not run | no reference answers in the build (every release build), the model did not load, or the answers belong to other model files |
+
+The lines of the report give the counts, the two largest differences, the limits and the ids of the first
+words whose list differs. A build of another profile needs its own reference answers; answers of other
+model files are refused, not compared.
+
 **The log: typed text, off by default.**
 
 - One JSON line per finished model request and per commit: time, typed letters, what the model was asked,
-  outcome, cache hit, waiting and inference milliseconds, whether the first candidate changed, the rule
-  row, the beam and the shown row. Model events (load, release, failure) are recorded as well.
+  outcome (`ranked`, `remembered` for a row from the ranker's memory, or `refused-first-cell` for a ranked
+  row that was not shown because it would have moved a typed English word), which ranker produced the row
+  (`ranker`), cache hit, waiting and model milliseconds, whether the first candidate changed, the rule
+  row, the model's beam and the shown row. A remembered row comes without the rule row and the beam. Model events (load, release, failure) are recorded as well.
 - Stored in the app's private files (`files/diagnostics/transliteration.jsonl`), at most 256 KiB plus one
   rotated file of the same size.
 - Nothing is recorded in a password field, in a private session, or for text the personalization gate
@@ -212,28 +388,41 @@ A private session adds no duration to it. "Clear diagnostics" resets the duratio
   lines (`# ...`), then the log. There is no upload path.
 - "Clear" deletes both files.
 
-## 9. The build property, and what remains before it can go
+## 9. The default build, and what is still open
 
-**The production target is neural transliteration in every edition by default.** `-Pakshar.neural=true` is
-a provisional switch for the comparison build. Without it nothing changes: no model files, no extra
-library in Strict Offline, the switch in the developer tools has no effect.
+Owner decision 11 of 2026-12-25: neural transliteration is in every edition by default for
+v0.9.0-alpha.1, with device testing waived. The build property is gone (section 2). What that leaves
+open, in the order it matters:
 
-Before the property can be removed and the model becomes part of every build:
-
-1. Linguistic verification on the independent evaluation set (another agent's work; not part of this page).
-2. Parity of this runtime with upstream's reference on the recorded vectors: exact on the desktop
-   (section 10); on a device still to be run (section 11).
-3. The Android measurements of section 11 on real devices, with limits the owner accepts for cold start,
-   per-word latency, memory and battery, and with them the owner's choice between `v8_compact` and
-   `v7_ultra_tiny`.
-4. A decision on the APK size that ONNX Runtime adds to Strict Offline, or a reduced-operator build in its
-   place (section 10). The Rust engine is not an option for this release.
-5. The decision on late changes of the first candidate (section 6).
-6. Release packaging: the same checks on release APKs and on the Play bundle, the edition statements in
-   the store listing, and the owner's approval. Nothing here may be merged into `main`, published or
-   released before that.
-7. The fusion (`HybridTransliterationCoordinator.fuseWithNeural`) is provisional and is replaced by the
-   ranking that the linguistic work delivers.
+1. **Nothing has run on an Android device.** The model, the runtime, the loader and the ranker are tested
+   on a desktop JVM; the Android build is proven by CI as far as CI can: it compiles, the unit tests of
+   all three editions pass, the APKs hold the files and libraries. First load, speed, memory and battery
+   on a phone are `NOT_MEASURED` (section 11). The failure handling of section 5 is what stands between
+   an unknown device and its user.
+2. **Strict Offline now contains an inference runtime and a model.** It links
+   `com.microsoft.onnxruntime:onnxruntime-android:1.22.0`, a prebuilt native library from Maven Central
+   (MIT, source at <https://github.com/microsoft/onnxruntime>), and carries the model files, whose
+   training data upstream does not state (section 3). Its permissions are unchanged: no `INTERNET`, no
+   `RECORD_AUDIO`.
+3. **An official F-Droid build.** F-Droid builds from source and its scanner refuses prebuilt native
+   libraries that are not themselves built from source in the recipe. The recipe in
+   `fdroid/metadata/org.projectakshar.keyboard.yml` (on hold, pinned to v0.8.0-alpha.1) therefore cannot
+   build Strict Offline from v0.9.0-alpha.1 on as it is. The ways out are known and none is taken here:
+   build ONNX Runtime from source in the recipe (the reduced-operator build of section 10), a flavor
+   without the runtime for F-Droid, or the Rust engine in a later release. The self-hosted repository is
+   not affected: it publishes the signed Strict Offline APK that CI builds. This is the owner's decision.
+4. APK size: what the runtime and the model add to each APK is read from the CI summary of the Android
+   job ("Debug APK sizes"); see section 10 for the numbers known without a build.
+5. The owner's choice between `v8_compact` and `v7_ultra_tiny`, on integrated accuracy and on Android
+   memory, CPU, battery, cold start and latency, is still to come; `v8_compact` is the one bundled profile.
+6. The decision on late changes of the first candidate (section 6).
+7. Release packaging: release APKs and the Play bundles carry the model for the first time with this
+   change. `release.yml` runs `validate_compliance.py` over the three APKs it built (model bytes, runtime
+   libraries, permissions), and `play-aab.yml` checks the bundle for the five files and both libraries per
+   ARM ABI. Code shrinking keeps `ai.onnxruntime.**` and `org.akshar.linguistics.**`
+   (`app/proguard-rules.pro`). No release variant with the model has been built before the first CI run
+   of this change, and none has run on a device.
+8. What is open about the ranking itself is in [NEURAL_PRIMARY_RANKING.md](NEURAL_PRIMARY_RANKING.md).
 
 **One profile, and what a change of profile touches.** An APK holds one profile. Today the profile name is
 part of the asset folder (`ime/translit/tlm-v8-compact`), of the record's group id and of the pinned
@@ -243,8 +432,8 @@ The decoding code needs nothing: width, heads, source length and direction are r
 `config.json`, and both decoder layouts are supported. Making the change a replacement of the recorded files
 and nothing else is planned next.
 
-What is off by default today: the model itself (absent without the property), the diagnostics log, and
-any neural input to glide typing (section 13).
+What is off by default: the diagnostics log, the experiment with English proper names, and any neural
+input to glide typing (section 13).
 
 ## 10. Runtime comparison
 
@@ -267,6 +456,22 @@ hand-written inputs. Run of 2026-12-25, ONNX Runtime Java 1.22.0, one thread:
 The first row is the check: with the same runtime the app's path is upstream's path. The second row shows
 what other integer kernels do to the int8 files, and why a phone CPU may differ a little; the acceptance
 limits for a device are in section 11.
+
+The self-test of the developer tools is the same comparison in small, with the code the device runs
+(`ProductionParity <model dir> --selftest`, `NeuralParitySelfTest` over the 40 bundled reference answers).
+Run of 2026-12-25, Raspberry Pi 5, desktop, ONNX Runtime Java 1.22.0, one thread: **identical to the
+reference**; token ids 40 of 40, first candidate 40 of 40, candidate list 40 of 40, largest difference
+5.0e-7 in the first decoder step and in the scores; 1.4 s for the 40 words, each decoded and scored. On a
+phone: NOT_MEASURED.
+
+**Without the runtime's memory arena** (`setCPUArenaAllocator(false)`, one run of 2026-12-25 on the same
+284 inputs, Raspberry Pi 5, desktop, while other jobs ran on the machine): candidate lists identical in
+284 of 284, largest score difference 5.0e-7, so the setting does not change any answer. Peak resident
+memory of the JVM process 262 MB against 254 MB with the arena, beam 5 median 17.8 ms against 12.4 ms,
+load 537 ms against 403 ms. The times are not a clean comparison (the machine was busy) and a JVM process
+says little about native memory, so nothing is concluded from them except that no gain was seen. The
+shipped setting is the default, with the arena. Whether the arena matters in a keyboard process on a
+phone is `NOT_MEASURED`.
 
 ### Speed and memory
 
@@ -311,7 +516,8 @@ inference parity is practical in the Rust engine.
 | Rust engine added to `libfl_native.so` | NOT_MEASURED | NOT_MEASURED | not built for Android |
 
 The AAR also holds x86 and x86_64 libraries (about 21.6 MB and 22.0 MB uncompressed). The build excludes them
-from every edition that links the runtime, as it already does for the voice editions.
+from every edition (`-Pakshar.voice.x86=true` keeps them), so an x86 device types with the rule engine
+(section 5).
 
 ### Reduced-operator build: investigated, not built
 
@@ -347,19 +553,19 @@ What stands in the way, in the order it matters:
 3. It was not built: the development machine has no Docker, Android SDK or NDK. Size and speed of a reduced
    build are `NOT_MEASURED`, and no number is assumed here.
 
-Recommendation for now: ship the published 1.22.0 library in the comparison build, measure what it adds to
-each APK in CI, and decide on a reduced build for Strict Offline only after the Android numbers of section 11
-and the Rust engine comparison exist.
+For v0.9.0-alpha.1 the published 1.22.0 library ships in every edition. A reduced build for Strict
+Offline is a question for after the Android numbers of section 11 and the Rust engine comparison exist; it
+is also one of the ways to an official F-Droid build (section 9).
 
 ## 11. Android measurement plan
 
 Nothing below has been measured. Each line names how it will be measured once a device or an emulator
-with the neural debug build is available.
+with a debug build is available.
 
 | Quantity | How | Result |
 | --- | --- | --- |
-| APK size, Akshar Debug against Akshar Debug Neural, per ABI | CI artifacts of both builds | NOT_MEASURED |
-| APK size added to Strict Offline by ONNX Runtime | CI artifacts, offline flavor with and without the property | NOT_MEASURED |
+| APK size of each debug APK, before and after the model became part of every build | CI summary "Debug APK sizes" of the Android job, against the artifacts of the last run on `main` before it | NOT_MEASURED |
+| What ONNX Runtime and the model occupy inside the Strict Offline APK | the same summary: stored size of each native library and model file | NOT_MEASURED |
 | Cold load: verification + session creation | device report, "load ms: first" after a force stop | NOT_MEASURED |
 | Reload after the idle release | device report, "load ms: last" after two idle minutes | NOT_MEASURED |
 | Per-word inference, median and p95 | device report, "model ms per word"; by word length from `inferMs` of the log, if the log is switched on | NOT_MEASURED |
@@ -370,54 +576,83 @@ with the neural debug build is available.
 | Typing while Shrota is recognising | both active, frame times of the keyboard and voice latency | NOT_MEASURED |
 | Recovery after `onTrimMemory` and after process death | forced trim, then the next word | NOT_MEASURED |
 | Battery over a fixed typing script | device battery statistics | NOT_MEASURED |
-| Parity with upstream on the recorded vectors, on the device | the production `OrtSeq2SeqRuntime` against the reference vectors, with the recorded decoder batches. Expected on arm64 with the same runtime: exact, as on the desktop (section 10). Accepted if a phone's kernels differ: first candidate identical in at least 99 %, beam 5 list identical in at least 95 %, largest score difference at most 0.3, and reported | NOT_MEASURED |
+| Parity with upstream on the recorded vectors, on the device | developer tools, "Run the parity self-test": the production `OrtSeq2SeqRuntime` over the 40 bundled reference answers (section 8). Expected on arm64 with the same runtime: identical, as on the desktop (section 10). Accepted if a phone's kernels differ: first candidate identical in at least 99 %, beam 5 list identical in at least 95 %, largest score difference at most 0.3, and reported. The full 284 vectors run on the desktop only | NOT_MEASURED |
 
 ### Device protocol for the owner
 
-What to do on the phone, and what to send back. Fifteen minutes; no computer is needed for steps 1 to 7.
+What to do on the phone, and what to send back. Fifteen minutes; no computer is needed for steps 1 to 8.
+"Akshar Debug" below is a debug APK of the CI run (artifact `akshar-voice-debug-apk`, or
+`akshar-offline-debug-apk` for Strict Offline). It installs next to the Play version.
 
-1. **Install both builds** from the CI run: "Akshar Debug" and "Akshar Debug Neural" (artifact
-   `akshar-debug-neural-voice-apk`). They install side by side and next to the Play version. Enable both
-   in the system's keyboard settings.
-2. **Cold start.** Force-stop "Akshar Debug Neural" (system settings, Apps). Open any note app, switch to
-   Akshar Debug Neural, Romanized Nepali, and type one word, for example `namaste`. Notice whether the
-   first row appears as fast as in Akshar Debug, and whether it changes a moment later.
+1. **Install Akshar Debug** and enable it in the system's keyboard settings.
+2. **Cold start.** Force-stop Akshar Debug (system settings, Apps). Open any note app, switch to Akshar
+   Debug, Romanized Nepali, and type one word, for example `namaste`. Notice whether the first row
+   appears at once, and whether it changes a moment later.
 3. **Type normally for two or three minutes**: a few sentences of Romanized Nepali, with names and a few
-   English words in between. Notice: any lag while typing; the row changing under the finger; a first
-   candidate that is wrong where Akshar Debug had it right, and the other way round. Write the words down.
-4. **Read the report.** Akshar Debug Neural settings, Other, Devtools, "Neural transliteration
-   (experimental)", tap "Model status". Note "load ms: first", "model ms per word" and "native heap growth
-   by load".
+   English words in between. Notice: any lag while typing; the row changing under the finger. Then switch
+   "Neural transliteration" off (Akshar Debug settings, Typing), type the same sentences again, and
+   write down the words whose first candidate was right in one and wrong in the other. Switch it on again.
+4. **Read the report.** Akshar Debug settings, Other, Devtools, "Neural transliteration", tap "Model
+   status". Note "load ms: first", "model ms per word" and "native heap growth by load". If the status
+   says `unavailable`, the words after it are the reason: send them as they are.
 5. **Idle release.** Leave the phone alone for a little over two minutes, come back, tap "Model status"
    ("releases" has gone up by one), type one word, tap again ("loads" has gone up; "load ms: last" is the
    reload time).
 6. **Private field.** Type a word in a browser's private tab and in a password field. Expected: candidates
    appear in the private tab and "remembered now" does not rise; in the password field there is no row.
-7. **Export.** Tap "Export diagnostics" and save the file. With the log switch off, the file holds the
+7. **Parity self-test.** Tap "Run the parity self-test" and wait a few seconds for the result under it.
+   Expected: "identical to the reference". Anything else is worth reporting word for word; the export of
+   the next step contains it.
+8. **Export.** Tap "Export diagnostics" and save the file. With the log switch off, the file holds the
    device report only: numbers, no typed text. Switch "Record transliteration diagnostics" on only if the
    typed Romanized words of the test may be in the file; it then also shows, word by word, what the rules
    and the model offered. Send the file.
-8. **Optional, with a computer:** `adb shell dumpsys meminfo org.projectakshar.keyboard.debug.neural` after
-   step 3 and again after step 5; and the battery screen of the system after a day of ordinary use of each
-   build. Battery cannot be judged from fifteen minutes.
+9. **Optional, with a computer:** `adb shell dumpsys meminfo org.projectakshar.keyboard.debug` after
+   step 3 and again after step 5; and the battery screen of the system after a day of ordinary use with
+   the switch on and a day with it off. Battery cannot be judged from fifteen minutes.
+
+**Seeing the fallback.** There is no way to make the model fail to load on an ARM phone without tools,
+and none was added for this release. What the owner can see without tools:
+
+- Switch "Neural transliteration" off (step 3). The keyboard then types with the rule engine alone, which
+  is exactly what it does when the model cannot be used: the row appears and does not change a moment
+  later. "Model status" then reads `state: not loaded`, and "releases" has gone up by one.
+- "Model status" says whether the model is in use: `state: ready` while it is, `state: not loaded` after
+  an idle release or with the switch off, and `state: unavailable: <reason> (<detail>)` when the keyboard
+  gave it up on this device (the table of section 5).
+- The edition and the commit of the installed build: Akshar Debug settings, About (version
+  `<version>-debug+<commit>`, and the card that names the edition). All three editions share the debug
+  application ID, so only one of them is installed at a time.
+
+With a computer a failure can be provoked: an x86 emulator has no runtime library, so the status there
+reads `unavailable: no runtime` and typing is the rule engine's.
+
+If the keyboard closes by itself while typing: note what was typed just before, open Devtools, "Model
+status", and send what it says. After two such closures during a start of the model the status reads
+`unstable` and the keyboard goes on with the rule engine (section 5).
 
 What the file answers: cold load, reload, time per word (median, p95, worst), waiting time, how often the
-row was replaced and how often an answer came too late, and what the model costs in native memory. To
+row was replaced and how often an answer came too late, what the model costs in native memory, and
+whether this phone computes the candidates of the reference. To
 compare `v8_compact` with `v7_ultra_tiny` the same protocol is run on a build of each.
 
 ## 12. What has been proven where
 
 | Part | State |
 | --- | --- |
-| Provenance record, notices, library and licence entries, pinned constants | checked here by the Python tools and their tests |
+| Provenance record, notices, library and licence entries, pinned constants, the unconditional Gradle wiring | checked here by the Python tools and their tests |
 | Model files in the tree | byte-identical to the pinned revision (SHA-256, LFS digests, git blob ids); checked here |
-| Core changes (`neuralQueryFor`, `fuseWithNeural`) and `NeuralFusionTest` | compiled and tested here with `kotlinc` outside Gradle: the whole core suite passes, 561 tests, the 9 of `NeuralFusionTest` among them. Not yet compiled by Gradle: CI |
-| Controller, model lookup, word policy, diagnostics, device report, row guard (`ime/nlp/nepali/neural`) and their JVM tests | compiled here with `kotlinc` against stand-ins for the rest of the app; the 61 tests pass (`NeuralTransliterationControllerTest` 20, `NeuralLateResultTest` 12, `NeuralModelFilesTest` 10, `NeuralMeasurementsTest` 9, `TransliterationDiagnosticsTest` 8, `NeuralWordPolicyTest` 2). Compiled by Gradle: see the CI run of the pull request |
-| `OrtSeq2SeqRuntime` and `NeuralRuntimePlatform` (`neuralOrt` source set) | compiled here against the desktop ONNX Runtime 1.22.0 jar; run here by the parity check of `tools/translit-parity` with the bundled files: identical to upstream on the same runtime version in 284 of 284 inputs, largest score difference 5.0e-7 (section 10). Against the Android AAR: CI only |
-| `NeuralRuntimePlatform` of the `neuralNone` source set (Strict Offline without the property) | CI only |
-| `NepaliRomanizedProvider`, `NlpManager`, `KeyboardManager`, `FlorisImeService`, `AppPrefs`, `AksharLinguisticsStore`, developer tools and About screen | not compiled anywhere yet: these files cannot be compiled outside Gradle. CI only |
-| Gradle wiring: property, source sets, resource folders, application ID, `offlineImplementation` | CI only |
-| Packaging and permission checks on APKs | CI only |
+| Core: the ranker and its session rules (`NeuralPrimaryCoordinator`, `NeuralPrimaryRanker`) | compiled and tested here with `kotlinc` outside Gradle: 590 of 590 tests of the core, with `d4dc759b1` and `fe85207b0` merged. Compiled by Gradle: CI |
+| The whole package `ime/nlp/nepali/neural` (controller, loader, start guard, ranker rows, model lookup, word policy, diagnostics, device report, parity self-test, row guard, `OrtSeq2SeqRuntime`, `NeuralRuntimePlatform`, `NeuralTransliteration`) and its JVM tests | compiled here with `kotlinc` against the Android API jar, the desktop ONNX Runtime 1.22.0 jar and stand-ins for the rest of the app; 121 of 121 tests. Compiled by Gradle against the Android AAR: CI |
+| Every load failure ends in the rule row | tested here on the JVM (`NeuralModelLoaderTest`, `NeuralLoadGuardTest`, `NeuralPrimaryRowsTest`, `NeuralTransliterationControllerTest`). On a device: not run; an x86 emulator is the one device that shows a failure without tools being built for it |
+| The start guard against a crashing native runtime | its file logic and the controller's use of it: tested here on the JVM. A real native crash: never provoked, here or on a device |
+| `OrtSeq2SeqRuntime` with the bundled files | run here by the parity check of `tools/translit-parity` on the desktop ONNX Runtime 1.22.0: identical to upstream on the same runtime version in 284 of 284 inputs, largest score difference 5.0e-7 (section 10). The class is unchanged since that run except for its source folder |
+| Parity self-test (`NeuralParitySelfTest`) with the bundled model | run here on the desktop runtime through the production loader and runtime class: identical to the reference, 40 of 40 (section 10). The Android side of it (reading the asset, the action in the developer tools) is compiled by CI only and has not run on a device |
+| `NepaliRomanizedProvider`, `AksharLinguisticsStore` (the code that calls the ranker) | type-checked here, copied word for word into a harness that compiles against the real core and the real neural package with stand-ins for the settings. The files themselves: CI only |
+| The emptying of the lexicon's table at a session end (`AksharLinguisticsStore.endInputSession`, `AksharInputSessionEndTest`) | the test was compiled and run here, 2 of 2, against the real core and a stand-in store that holds the real declarations and the real function word for word; the source check in it reads the real `NlpManager.kt`. With the real store class: CI only |
+| `NlpManager`, `TypingScreen`, `DevtoolsScreen`, `AboutScreen`, `AppPrefs`, the strings, the manifest of the debug build, `VoiceBenchPackagingTest` | CI only |
+| Gradle wiring (model folder in the main source set, runtime in every flavor, self-test folder in the debug source set, packaging of native libraries), release variants and code shrinking with the model | CI only. Before this change CI had built the model only into debug APKs of two flavors |
+| Packaging, checksum and permission checks on APKs and on the Play bundle | the tools and their tests run here (`test_sbom.py`, `test_packaged_assets.py`, `test_permission_matrix.py`); on real packages: CI only. `aapt2` is not on the development machine, so the exact permission set of a built APK is first seen in CI |
 | Behaviour on a device | not run |
 
 ## 13. Glide typing

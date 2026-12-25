@@ -21,7 +21,8 @@ import android.content.Context
 
 /**
  * Strict Offline Edition: on-device voice typing does not exist in this build. There is no
- * microphone permission, no audio capture code, no inference runtime, and no model.
+ * microphone permission, no audio capture code and no voice model. The ONNX Runtime this edition
+ * links runs the transliteration model only (`ime/nlp/nepali/neural`).
  */
 object ShrotaPlatform : ShrotaRuntime {
     override val isSupported: Boolean = false

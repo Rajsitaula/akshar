@@ -47,14 +47,13 @@ Output APKs:
 - `app/build/outputs/apk/offline/debug/app-offline-debug.apk`
 - `app/build/outputs/apk/full/debug/app-full-debug.apk`
 
-### Experimental: the "Akshar Debug Neural" build
+### Neural transliteration is part of every build
 
-```bash
-# Offline Voice and Strict Offline debug APKs with the neural transliteration model bundled and switched on
-./gradlew -Pakshar.neural=true assembleVoiceDebug assembleOfflineDebug
-```
+There is no separate neural build any more. Every edition and build type carries the TransliterationLM `v8_compact` model files (MIT, in the repository under `app/src/neuralModel/`, nothing is downloaded) and links ONNX Runtime 1.22.0 as a prebuilt library from Maven Central, for ARM devices only. In the Strict Offline flavor the runtime runs the transliteration model and nothing else, and no permission is added: Strict Offline keeps zero `INTERNET` and zero `RECORD_AUDIO`. The debug build is **Akshar Debug** (`org.projectakshar.keyboard.debug`) again.
 
-The property adds the TransliterationLM `v8_compact` model files (MIT, in the repository under `app/src/neuralModel/`), gives the debug build the application ID `org.projectakshar.keyboard.debug.neural` and the name **Akshar Debug Neural** so that it installs next to **Akshar Debug** and the release build, and links ONNX Runtime into the Strict Offline flavor for transliteration only. No permission is added: Strict Offline keeps zero `INTERNET` and zero `RECORD_AUDIO`. Without the property nothing changes. The rule-based engine stays the immediate candidate generator and the fallback. Details, guarantees and what is not measured yet: [`docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md`](https://github.com/Rajsitaula/akshar/blob/main/docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md).
+The user setting "Neural transliteration" (Settings, Typing) is on by default and can be switched off; off is the rule-based engine exactly as before. The rule-based engine stays the immediate candidate generator and the fallback: the row that replaces its row is ranked by the core's neural-primary ranker (`NeuralPrimaryCoordinator`), and a typed English word keeps the first cell. If the runtime or a model file cannot be loaded (an x86 device, a damaged package, a failed checksum), the keyboard types with the rule engine, does not crash, and Devtools, "Neural transliteration", names the reason.
+
+Debug builds also carry 40 reference answers for the parity self-test of the developer tools (Devtools, "Run the parity self-test"), which tells whether a phone computes the candidates the model was measured with. The developer tools also hold one ranking experiment, off by default ("Experiment: transliterate English proper names"). Details, guarantees and what is not measured yet: [`docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md`](https://github.com/Rajsitaula/akshar/blob/main/docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md).
 
 ---
 

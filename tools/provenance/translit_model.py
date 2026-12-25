@@ -70,11 +70,19 @@ MODEL_PACK_KT = (
     "app/src/main/kotlin/dev/patrickgold/florisboard/ime/nlp/nepali/neural/TransliterationModelPack.kt"
 )
 GRADLE_FILE = "app/build.gradle.kts"
+# The reference answers of the parity self-test that debug builds carry.
+SELFTEST_GROUP = "transliteration-parity-selftest"
+SELFTEST_SCHEMA = "akshar-translit-parity-selftest-v1"
+SELFTEST_KT = (
+    "app/src/main/kotlin/dev/patrickgold/florisboard/ime/nlp/nepali/neural/NeuralParitySelfTest.kt"
+)
 GITATTRIBUTES = ".gitattributes"
 ABOUT_STRINGS = "app/src/main/res/values/strings_dont_translate.xml"
 ABOUT_CREDIT_STRING = "about__translit_model_credit__summary"
 
-BUILDS_TEXT = "builds made with neural transliteration (-Pakshar.neural=true)"
+# Every build of every edition carries the model (owner decision of 2026-12-25, v0.9.0-alpha.1).
+EDITIONS = ["offline", "voice", "full"]
+EDITIONS_TEXT = "every edition (Strict Offline, Offline Voice and Full)"
 
 # Upstream files that are not cleared for distribution. None of them may be in any asset folder.
 UNCLEARED_NAMES: Tuple[str, ...] = (
@@ -344,9 +352,10 @@ def notice_text(r: TranslitRecord) -> str:
         f"\"as is\", without warranty of any kind, as the MIT License sets out. This credit does not mean "
         f"that {r.author} endorses Project Akshar.",
         training_sentence(r),
-        f"Only {BUILDS_TEXT} contain these files; every other build of every edition contains none of "
-        f"them. Inference uses ONNX Runtime, Copyright (c) Microsoft Corporation, under the MIT License. "
-        f"Upstream's lexicons, counts and context resources are not bundled.",
+        f"Every build of {EDITIONS_TEXT} contains these files. Inference runs on the device through ONNX "
+        f"Runtime, Copyright (c) Microsoft Corporation, under the MIT License; the Strict Offline Edition "
+        f"links it for transliteration only. Upstream's lexicons, counts and context resources are not "
+        f"bundled.",
     ]
     return "\n".join(wrap(p) for p in paragraphs)
 
@@ -354,16 +363,16 @@ def notice_text(r: TranslitRecord) -> str:
 def render_model_library(r: TranslitRecord) -> str:
     entry = {
         "uniqueId": MODEL_GROUP,
-        "name": f"{r.name} model (Romanized Nepali transliteration weights, neural builds only)",
+        "name": f"{r.name} model (Romanized Nepali transliteration weights)",
         "artifactVersion": r.revision[:7],
         "description": (
-            f"{r.attribution} Bundled only in {BUILDS_TEXT}: {model_names(r)} exactly as upstream publishes "
+            f"{r.attribution} Bundled in {EDITIONS_TEXT}: {model_names(r)} exactly as upstream publishes "
             f"them ({r.model_repo} at revision {r.revision}, folder {r.profile}/), with upstream's licence text "
             f"{r.file('licence-notice')['name']} next to them. {r.copyright}. The model files are a separate work "
             f"under the MIT License: Akshar's Apache-2.0 licence does not apply to them, and their licence does "
             f"not apply to Akshar's code. They come without warranty of any kind. This credit does not mean that "
             f"{r.author} endorses Akshar. {training_sentence(r)} Upstream's lexicons, counts and context "
-            f"resources are not bundled. A build without neural transliteration does not contain the model."
+            f"resources are not bundled. Inference runs on the device through ONNX Runtime (MIT, Microsoft)."
         ),
         "developers": [{"name": r.author, "organisationUrl": r.model_repo}],
         "website": r.model_repo,
@@ -398,7 +407,7 @@ def inline_values(r: TranslitRecord) -> Dict[str, str]:
         f"[upstream]({r.licence['upstream_notice_pinned_url']}); full text below)"
     )
     notes = (
-        f"{r.attribution} Bundled byte for byte, only in {BUILDS_TEXT}. A separate work from Akshar's "
+        f"{r.attribution} Bundled byte for byte in {EDITIONS_TEXT}. A separate work from Akshar's "
         f"Apache-2.0 code: neither licence extends to the other. {training_sentence(r)} Upstream's lexicons, "
         f"counts and context resources (`lex_ne.tsv`, `lex_hi.tsv`, `subword_lm.tsv`, `ctx_vocab.txt`, "
         f"`ctx.int8.onnx`, `direct_ne.tsv`) are not bundled. SHA-256 values, the upstream revision and where each "
@@ -407,7 +416,7 @@ def inline_values(r: TranslitRecord) -> Dict[str, str]:
         f"`docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md`."
     )
     wiki_notes = (
-        f"{r.attribution} Bundled byte for byte, only in {BUILDS_TEXT}. A separate work from the Apache-2.0 "
+        f"{r.attribution} Bundled byte for byte in {EDITIONS_TEXT}. A separate work from the Apache-2.0 "
         f"code; neither licence extends to the other."
     )
     return {
@@ -467,12 +476,11 @@ def block_separation(r: TranslitRecord) -> str:
         "| Part | Where | Holder | Licence |",
         "| --- | --- | --- | --- |",
         "| Akshar's code that runs the model: beam search, lifecycle, row merging | `core/nepali-linguistics/`, "
-        "`app/src/main/kotlin/.../ime/nlp/nepali/neural/`, `app/src/neuralOrt/` | The Akshar Contributors | "
-        "**Apache-2.0** |",
+        "`app/src/main/kotlin/.../ime/nlp/nepali/neural/` | The Akshar Contributors | **Apache-2.0** |",
         f"| {r.name} model files: {model_names(r, code=True)} | `{r.asset_dir}/` | {r.copyright} | **MIT** |",
         f"| Upstream's licence text `{r.file('licence-notice')['name']}` | `{r.asset_dir}/` | {r.copyright} | "
         f"**MIT** |",
-        "| ONNX Runtime | Maven dependency of the builds that run a model | Microsoft Corporation | **MIT** |",
+        "| ONNX Runtime | Maven dependency of every edition | Microsoft Corporation | **MIT** |",
         "",
         "The model files are data that the app loads at run time. They are a separate work: the Apache-2.0 "
         "licence of the code does not apply to them, and their licence does not apply to the code. The two are "
@@ -624,10 +632,90 @@ def build_errors(r: TranslitRecord) -> List[str]:
     named = set(re.findall(r'"([^"]+)"', match.group("names"))) if match else set()
     if named != {str(entry["name"]) for entry in r.files}:
         errors.append(f"{GRADLE_FILE}: neuralModelFiles and the files of the record differ")
+    # Every build of every edition carries the model and the runtime that runs it: the record says
+    # so, and no build property or flavor condition decides it.
+    if r.group.get("editions") != EDITIONS or "build_property" in r.group:
+        errors.append(f"{RECORD_FILE}: group {MODEL_GROUP}: editions must be {EDITIONS!r}, without a build property")
+    if "akshar.neural" in text or text.count("assets.directories += neuralModelAssetRoot") != 1:
+        errors.append(f"{GRADLE_FILE} must add {root} to the main source set, once and without a build property")
+    if not re.search(r"^    implementation\(libs\.onnxruntime\.android\)$", text, re.MULTILINE):
+        errors.append(f"{GRADLE_FILE} must link ONNX Runtime into every edition (implementation, not per flavor)")
     attributes = r.repo_root / GITATTRIBUTES
     rule = f"{r.asset_dir}/* -text"
     if not attributes.is_file() or rule not in attributes.read_text(encoding="utf-8").splitlines():
         errors.append(f"{GITATTRIBUTES} must hold the line '{rule}' so that git never rewrites a byte of the files")
+    return errors
+
+
+def selftest_errors(r: TranslitRecord) -> List[str]:
+    """The reference answers of the parity self-test belong to the recorded model files, are the bytes
+    their record states and are packaged by debug builds only. A record without the group has no
+    self-test and nothing to compare."""
+    group = voice_model.find_group(r.prov, SELFTEST_GROUP)
+    if group is None:
+        return []
+    entry = group.get("file_record")
+    if not isinstance(entry, dict):
+        return [f"{RECORD_FILE}: group {SELFTEST_GROUP} has no file_record"]
+    errors: List[str] = []
+    for key, wanted in (
+        ("editions", EDITIONS),
+        ("build_types", ["debug"]),
+    ):
+        if group.get(key) != wanted:
+            errors.append(f"{RECORD_FILE}: group {SELFTEST_GROUP}: {key} must be {wanted!r}")
+    if "build_property" in group:
+        errors.append(f"{RECORD_FILE}: group {SELFTEST_GROUP}: no build property decides what is packaged")
+    asset_file = str(entry.get("asset_file", ""))
+    match = ASSET_PATH_RE.match(asset_file)
+    relative = asset_file[match.end():] if match else ""
+    if not match or group.get("asset_globs") != [relative] or relative.split("/")[-1] != entry.get("name"):
+        errors.append(f"{RECORD_FILE}: group {SELFTEST_GROUP}: asset_globs, name and asset_file name different files")
+        return errors
+    if relative.startswith(r.package_dir[len("assets/"):] + "/"):
+        errors.append(f"{RECORD_FILE}: group {SELFTEST_GROUP}: the file must not lie in the folder of the model")
+    path = r.repo_root / asset_file
+    if not path.is_file():
+        return errors + [f"missing {asset_file}"]
+    data = path.read_bytes()
+    if len(data) != entry.get("bytes") or hashlib.sha256(data).hexdigest() != entry.get("sha256"):
+        errors.append(f"{asset_file} is not the file its record states (size or SHA-256)")
+    try:
+        content = json.loads(data.decode("utf-8"))
+        model = content["model"]
+        vectors = content["vectors"]
+        schema = content["schema"]
+    except (ValueError, KeyError, TypeError):
+        return errors + [f"{asset_file} is not a parity self-test file"]
+    if schema != SELFTEST_SCHEMA or entry.get("schema") != SELFTEST_SCHEMA:
+        errors.append(f"{asset_file}: schema is not {SELFTEST_SCHEMA}")
+    if len(vectors) != entry.get("vectors"):
+        errors.append(f"{asset_file} holds {len(vectors)} vectors, its record states {entry.get('vectors')}")
+    wanted_model = {
+        "profile": r.profile,
+        "encoder_sha256": r.file("encoder")["sha256"],
+        "decoder_sha256": r.file("decoder")["sha256"],
+    }
+    if model != wanted_model:
+        errors.append(f"{asset_file} was not computed with the recorded model files: write it again")
+    kotlin = r.repo_root / SELFTEST_KT
+    if not kotlin.is_file() or f'ASSET_PATH = "{relative}"' not in kotlin.read_text(encoding="utf-8"):
+        errors.append(f"{SELFTEST_KT} does not read {relative}")
+    gradle = r.repo_root / GRADLE_FILE
+    text = gradle.read_text(encoding="utf-8") if gradle.is_file() else ""
+    root = asset_file[len("app/"): -len(relative) - 1]
+    debug_only = re.search(
+        r'maybeCreate\("debug"\)\.apply \{[^}]*\n\s*assets\.directories \+= neuralSelfTestAssetRoot',
+        text,
+    )
+    if f'val neuralSelfTestAssetRoot = "{root}"' not in text or not debug_only:
+        errors.append(f"{GRADLE_FILE} must add {root} to the debug source set")
+    if text.count("assets.directories += neuralSelfTestAssetRoot") != 1:
+        errors.append(f"{GRADLE_FILE} must add the self-test assets in one place only (the debug source set)")
+    attributes = r.repo_root / GITATTRIBUTES
+    rule = f"{asset_file} -text"
+    if not attributes.is_file() or rule not in attributes.read_text(encoding="utf-8").splitlines():
+        errors.append(f"{GITATTRIBUTES} must hold the line '{rule}' so that git never rewrites a byte of the file")
     return errors
 
 
@@ -660,6 +748,7 @@ def check(repo_root: Path) -> List[str]:
     errors.extend(notice_errors(r))
     errors.extend(kotlin_errors(r))
     errors.extend(build_errors(r))
+    errors.extend(selftest_errors(r))
     errors.extend(about_errors(r))
     return errors
 

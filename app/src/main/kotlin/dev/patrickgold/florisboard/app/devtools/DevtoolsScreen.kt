@@ -32,6 +32,7 @@ import dev.patrickgold.florisboard.extensionManager
 import dev.patrickgold.florisboard.ime.dictionary.DictionaryManager
 import dev.patrickgold.florisboard.ime.dictionary.FlorisUserDictionaryDatabase
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralDeviceReport
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralParitySelfTest
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.TransliterationDiagnostics
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickActionArrangement
@@ -65,6 +66,10 @@ fun DevtoolsScreen() = FlorisScreen {
     val (showDialog, setShowDialog) = remember { mutableStateOf(false) }
 
     val (neuralStatus, setNeuralStatus) = remember { mutableStateOf(NeuralTransliteration.statusText()) }
+    // The last result of the parity self-test in this process, or null before the first run.
+    val (neuralParity, setNeuralParity) = remember {
+        mutableStateOf(NeuralTransliteration.lastParity?.let { NeuralParitySelfTest.format(it) })
+    }
     // The export is started by the user and goes to the place the user picks. Nothing else in the
     // app sends the diagnostics anywhere.
     val exportDiagnostics = rememberLauncherForActivityResult(
@@ -179,8 +184,9 @@ fun DevtoolsScreen() = FlorisScreen {
             )
         }
 
-        // Not tied to "Enable developer tools": these are the controls of an experimental feature
-        // of the build, and the switch for it has to be reachable in every build that carries it.
+        // Not tied to "Enable developer tools": the status of the transliteration model has to be
+        // readable on any device, also when the model could not be used there. The switch is the
+        // same setting as in Settings, Typing.
         PreferenceGroup(title = stringRes(R.string.devtools__group_neural__title)) {
             SwitchPreference(
                 prefs.suggestion.neuralTransliteration,
@@ -193,6 +199,11 @@ fun DevtoolsScreen() = FlorisScreen {
                 onClick = { setNeuralStatus(NeuralTransliteration.statusText()) },
             )
             SwitchPreference(
+                prefs.devtools.neuralSoftProperNouns,
+                title = stringRes(R.string.devtools__neural__soft_proper_nouns__label),
+                summary = stringRes(R.string.devtools__neural__soft_proper_nouns__summary),
+            )
+            SwitchPreference(
                 prefs.devtools.transliterationDiagnostics,
                 title = stringRes(R.string.devtools__neural__diagnostics__label),
                 summary = stringRes(R.string.devtools__neural__diagnostics__summary),
@@ -201,6 +212,17 @@ fun DevtoolsScreen() = FlorisScreen {
                 title = stringRes(R.string.devtools__neural__export__label),
                 summary = stringRes(R.string.devtools__neural__export__summary),
                 onClick = { exportDiagnostics.launch("akshar-transliteration-diagnostics.txt") },
+            )
+            Preference(
+                title = stringRes(R.string.devtools__neural__parity__label),
+                summary = neuralParity ?: stringRes(R.string.devtools__neural__parity__summary),
+                onClick = {
+                    // A few seconds of model work on bundled test words: never on the main thread.
+                    scope.launch(Dispatchers.IO) {
+                        val result = NeuralTransliteration.runParitySelfTest(context)
+                        setNeuralParity(NeuralParitySelfTest.format(result))
+                    }
+                },
             )
             Preference(
                 title = stringRes(R.string.devtools__neural__clear__label),
@@ -341,6 +363,5 @@ private fun neuralBuildLabel(): String {
         BuildConfig.HAS_ONDEVICE_VOICE -> "offline voice edition"
         else -> "strict offline edition"
     }
-    val neural = if (BuildConfig.HAS_NEURAL_TRANSLITERATION) "neural build" else "build without the model"
-    return "$edition, ${BuildConfig.BUILD_TYPE}, $neural"
+    return "$edition, ${BuildConfig.BUILD_TYPE}"
 }

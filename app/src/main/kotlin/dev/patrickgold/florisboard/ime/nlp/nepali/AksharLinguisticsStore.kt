@@ -22,6 +22,8 @@ import dev.patrickgold.florisboard.ime.dictionary.FREQUENCY_MAX
 import dev.patrickgold.florisboard.ime.dictionary.FREQUENCY_MIN
 import dev.patrickgold.florisboard.ime.dictionary.UserDictionaryEntry
 import dev.patrickgold.florisboard.ime.nlp.PersonalizationPrivacyGate
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralPrimaryRows
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliterationController
 import dev.patrickgold.florisboard.lib.FlorisLocale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -30,7 +32,6 @@ import kotlinx.coroutines.withContext
 import org.akshar.linguistics.AksharDictionaryLoader
 import org.akshar.linguistics.DevanagariUnicodeComposer
 import org.akshar.linguistics.EnglishWordEngine
-import org.akshar.linguistics.HybridTransliterationCoordinator
 import org.akshar.linguistics.NepaliAutocorrectEngine
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliWordPredictor
@@ -89,17 +90,33 @@ object AksharLinguisticsStore {
         private set
 
     /**
-     * Merges the spellings of the neural transliteration model into a row of [romanizedTransliterator].
-     * It holds no model and runs none: the model lives in `NeuralTransliteration`.
+     * The input session ended (field left, keyboard hidden, private mode switched). The lexicon
+     * remembers the analyses of the words it was asked about, among them the candidate words of
+     * what was typed; that table is in memory only and is emptied here, for the loaded lexicon and
+     * for the built-in one the engines used before it was loaded. This does not depend on neural
+     * transliteration: the rule-based engine fills the same table. Safe from any thread.
+     */
+    fun endInputSession() {
+        nepaliLexicon.clearRecognitionCache()
+    }
+
+    /**
+     * The neural-primary ranker for the lexicon that is loaded now, built on first use and again
+     * when the lexicon, the English list, the controller or the experiment switch changed. It holds
+     * no model and loads none: the model lives in `NeuralTransliteration`.
      */
     @Volatile
-    var neuralFusion: HybridTransliterationCoordinator =
-        HybridTransliterationCoordinator(
-            lexicon = nepaliLexicon,
-            englishEngine = englishEngine,
-            enhancementConfig = TransliterationEnhancementConfig.ARCHITECTURE_A,
-        )
-        private set
+    private var neuralRows: NeuralPrimaryRows? = null
+
+    fun neuralPrimary(controller: NeuralTransliterationController, softProperNouns: Boolean): NeuralPrimaryRows {
+        val lexicon = nepaliLexicon
+        val english = englishEngine
+        neuralRows?.let { if (it.isFor(lexicon, english, softProperNouns, controller)) return it }
+        return synchronized(this) {
+            neuralRows?.takeIf { it.isFor(lexicon, english, softProperNouns, controller) }
+                ?: NeuralPrimaryRows(lexicon, english, softProperNouns, controller).also { neuralRows = it }
+        }
+    }
 
     @Volatile
     var nepaliPredictor: NepaliWordPredictor = NepaliWordPredictor(nepaliLexicon)
@@ -137,11 +154,6 @@ object AksharLinguisticsStore {
                 nepaliLexicon = loadedNepali
                 englishEngine = loadedEnglish
                 romanizedTransliterator = RomanizedNepaliTransliterator(
-                    lexicon = loadedNepali,
-                    englishEngine = loadedEnglish,
-                    enhancementConfig = TransliterationEnhancementConfig.ARCHITECTURE_A,
-                )
-                neuralFusion = HybridTransliterationCoordinator(
                     lexicon = loadedNepali,
                     englishEngine = loadedEnglish,
                     enhancementConfig = TransliterationEnhancementConfig.ARCHITECTURE_A,

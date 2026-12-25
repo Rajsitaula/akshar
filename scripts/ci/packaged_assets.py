@@ -18,8 +18,9 @@ and to the files inside a built APK or AAB (``check_private_corpus.py``, default
                       not ship, or whose bytes differ from the checksum its manifest states
 ``recorded-file``     a file whose checksum the record itself states (``model_record.files`` or
                       ``file_record`` of its group: the voice model, its tokenizer, its statistics,
-                      its licence notice, the boundary rules; the transliteration model of a neural
-                      build, its vocabulary, its settings and its licence text) and whose bytes
+                      its licence notice, the boundary rules; the transliteration model, its
+                      vocabulary, its settings and its licence text; the reference answers of the
+                      parity self-test of a debug build) and whose bytes
                       differ from it, or a tree or package that holds some files of such a group and
                       lacks another
 

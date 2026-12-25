@@ -4,4 +4,6 @@
 app/src/shrota/assets/voice/shrota/* -text
 # Upstream TransliterationLM files stay byte-identical (credited with "Changes: none" and pinned by SHA-256).
 app/src/neuralModel/assets/ime/translit/tlm-v8-compact/* -text
+# The reference answers of the parity self-test are pinned by SHA-256 too.
+app/src/neuralSelfTest/assets/ime/translit-selftest/parity.v1.json -text
 tools/provenance/evidence/** -text

@@ -50,9 +50,9 @@ Additional Attribution Notices
    subset of desktop data from https://github.com/NikitHamal/transliteration
    (commit a555f6d3eb253aa35449f85121d07bf9aeda4722), Copyright (c) 2026 Nikit
    Hamal, under the MIT License. The full MIT license text is reproduced in
-   THIRD_PARTY_NOTICES.md. These rules contain no model weights. The model
-   files of builds made with neural transliteration are a separate work and
-   are described in section 9.
+   THIRD_PARTY_NOTICES.md. These rules contain no model weights. The
+   TransliterationLM model files are a separate work and are described in
+   section 9.
 
 7. Devanagari Artistic Display Fonts (SIL Open Font License 1.1)
    Three unmodified open-source Devanagari display fonts from Google Fonts
@@ -67,7 +67,7 @@ Additional Attribution Notices
 8. Shrota ASR On-Device Nepali Voice Typing (Offline Voice and Full Editions)
 @@VOICE_MODEL_NOTICE@@
 
-9. TransliterationLM Neural Transliteration Model (Neural Builds Only)
+9. TransliterationLM Neural Transliteration Model (All Editions)
 @@TRANSLIT_MODEL_NOTICE@@
 
 10. Fluent Emoji, Flat style (artwork of Emoji Studio)

@@ -80,6 +80,12 @@ fun TypingScreen() = FlorisScreen {
                 summary = stringRes(R.string.pref__suggestion__block_possibly_offensive__summary),
                 enabledIf = { prefs.suggestion.enabled isEqualTo true },
             )
+            // Romanized Nepali only, and on by default. Off is the rule-based engine alone.
+            SwitchPreference(
+                prefs.suggestion.neuralTransliteration,
+                title = stringRes(R.string.akshar__typing__neural_transliteration__label),
+                summary = stringRes(R.string.akshar__typing__neural_transliteration__summary),
+            )
             SwitchPreference(
                 prefs.suggestion.api30InlineSuggestionsEnabled,
                 title = stringRes(R.string.pref__suggestion__api30_inline_suggestions_enabled__label),

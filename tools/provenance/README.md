@@ -85,7 +85,7 @@ the pipeline is in progress and a rebuild takes minutes. `--strict-code` makes i
 | `templates/NOTICE.template` | the hand-written part of `NOTICE`; the lexicon section and the voice section are inserted |
 | `voice_model.py` | the same idea for the bundled voice model (below) |
 | `test_voice_model.py` | its tests, and the test that the repository is in step |
-| `translit_model.py` | the same idea for the transliteration model of neural builds (below) |
+| `translit_model.py` | the same idea for the transliteration model that every edition carries (below) |
 | `test_translit_model.py` | its tests, and the test that the repository is in step |
 | `evidence/shrota-tiny-v9/` | upstream's checksum list, the earlier licence notice and the file listings behind the record |
 | `history.json` | superseded entry counts and the last release that shipped the quarantined lists |
@@ -122,8 +122,8 @@ credit line says what `changes` says.
 
 ## The transliteration model: a third record, the same rule
 
-The TransliterationLM `v8_compact` files that a build made with `-Pakshar.neural=true` carries have a record
-of their own: `model_record` in the group `transliteration-lm-v8-compact` of `docs/ASSET_PROVENANCE.json`. It
+The TransliterationLM `v8_compact` files that every build of every edition carries have a record of their
+own: `model_record` in the group `transliteration-lm-v8-compact` of `docs/ASSET_PROVENANCE.json`. It
 states the licence (MIT), the copyright line, the credit, the pinned revision of the model repository, the
 SHA-256, size and source of the checksum of every bundled file, that nothing was changed, that the training
 data is not stated by upstream and not verified, and the upstream files that are deliberately not bundled.
@@ -147,7 +147,18 @@ revision (`evidence/transliteration-lm/`) states the same digests, that nothing 
 that no uncleared upstream file (`lex_ne.tsv`, `lex_hi.tsv`, `subword_lm.tsv`, `ctx_vocab.txt`, `ctx.int8.onnx`,
 `direct_ne.tsv`, a GGUF copy) is tracked under an asset folder, and that `TransliterationModelPack.kt`, the
 file list of `app/build.gradle.kts`, the `.gitattributes` rule and the About screen's credit agree with the
-record.
+record. It proves as well that the record names all three editions and no build property, that the build adds
+the model folder to the main source set once and unconditionally, and that it links ONNX Runtime into every
+edition.
+
+A fourth, small record belongs to the same model: the group `transliteration-parity-selftest` with its
+`file_record`. It describes the reference answers of the parity self-test that debug builds carry
+(`app/src/neuralSelfTest/assets/ime/translit-selftest/parity.v1.json`, written by
+`tools/translit-parity/make_selftest_vectors.py`). The same check proves that its bytes are the recorded
+ones, that the answers were computed with the recorded encoder and decoder, that the file does not lie in
+the model folder, and that the build adds it to the debug source set and nowhere else.
+After a change of the model files the answers are written again and the size and SHA-256 of the record
+updated; until then the check fails.
 
 `--fetch` is the only part that uses the network. No build and no check calls it: the files are in the
 repository.
