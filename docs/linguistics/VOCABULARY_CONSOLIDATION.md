@@ -242,7 +242,12 @@ accuracy of the three choices are not measured by this pipeline.
   byte. The base decision is `tools/dict-pipeline/tiers.assign_tier`; two statements are added:
   a word whose evidence band is not `high` is never COMMON, INFLECTED or PROPER_NOUN (it is RARE), and a word whose spelling is
   `undecided` is UNVERIFIED. FRAGMENT, MISSPELLING and REGIONAL are not assigned here: known
-  mistakes are not in the production list at all, and no source marks regional words.
+  mistakes are not in the production list at all, and no source marks regional words. This
+  pipeline passes that function counts and no rate, so COMMON here is its test on the raw count
+  in independent text groups. The rate rule (pooled or register-balanced rate per million), the
+  engine's starter words and the rule that stores regular forms of common entries as INFLECTED
+  belong to the dictionary build and are not applied here: the `tier` column is this pipeline's
+  reading from counts, not that build's final tier.
 - **Registers**: `production-cleared.tsv.gz` and `research.tsv.gz` carry four columns of
   comma-separated numbers in the order of `vp_common.DETAIL_REGISTERS` (news, web, encyclopedic,
   literary, legal, government, academic, conversational, conversational-written-discussion,
