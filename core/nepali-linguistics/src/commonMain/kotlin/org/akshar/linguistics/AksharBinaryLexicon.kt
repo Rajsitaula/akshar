@@ -44,7 +44,29 @@ class AksharBinaryLexicon private constructor(
     /** Decides the pool order of entries and which entries glide typing may use. */
     private val eligibility: LexiconEligibilityConfig = LexiconEligibilityConfig.DEFAULT,
     sharedWordMetaTable: Lazy<IntArray>? = null,
+    private val recognitionTail: TailSection? = null,
 ) {
+
+    /**
+     * The recognition tail: words that are known and nothing more, without a weight, a flags byte,
+     * a Roman key or a skeleton key. A word found here is a listed word of the tier
+     * [LexiconTier.UNVERIFIED]: text that equals it is left alone, and no feature offers it. It has
+     * no word id, so no index, no prefix search and no ranking sees it.
+     *
+     * The words are stored as a minimal acyclic automaton, which is exact: a string is found when
+     * and only when it is one of the words. A character is one label ([tailLabel]). A state is a
+     * run of transitions, four bytes each: the label in the high byte, [TAIL_FINAL] when a word
+     * ends on this transition, [TAIL_LAST] on the last transition of the state, and in the low 22
+     * bits the index of the first transition of the next state (0: no further transition).
+     */
+    private class TailSection(
+        val wordCount: Int,
+        /** Byte offset of transition 0 (an unused entry, so that a target of 0 means "none"). */
+        val transitionsStart: Int,
+        val transitionCount: Int,
+        /** Index of the first transition of the start state. */
+        val root: Int,
+    )
 
     private class BlockSection(
         val keyCount: Int,
@@ -81,8 +103,12 @@ class AksharBinaryLexicon private constructor(
             provenance = provenance,
             eligibility = config,
             sharedWordMetaTable = wordMetaTableLazy,
+            recognitionTail = recognitionTail,
         )
     }
+
+    /** Words of the recognition tail (0 when the file has none). They are not part of [wordCount]. */
+    val recognitionTailCount: Int get() = recognitionTail?.wordCount ?: 0
 
     val romanKeyCount: Int get() = romanSection?.keyCount ?: 0
 
@@ -130,8 +156,40 @@ class AksharBinaryLexicon private constructor(
         return table
     }
 
-    /** `true` when [word] (canonical Devanagari) is present in the binary word table. */
-    operator fun contains(word: String): Boolean = wordId(word) >= 0
+    /** `true` when [word] (canonical Devanagari) is in the word table or in the recognition tail. */
+    operator fun contains(word: String): Boolean = wordId(word) >= 0 || inRecognitionTail(word)
+
+    /** `true` when the word table has a record (weight and flags) for [word]. */
+    internal fun hasRecord(word: String): Boolean = wordId(word) >= 0
+
+    /** `true` when [word] is a word of the recognition tail: known, without a weight, never offered. */
+    fun inRecognitionTail(word: String): Boolean {
+        val tail = recognitionTail ?: return false
+        if (word.isEmpty()) return false
+        return tailContains(tail, canonicalIfNeeded(word))
+    }
+
+    private fun tailContains(tail: TailSection, word: String): Boolean {
+        var state = tail.root
+        var ends = false
+        for (ch in word) {
+            val label = tailLabel(ch)
+            if (label < 0 || state <= 0) return false
+            var at = state
+            while (true) {
+                if (at >= tail.transitionCount) return false
+                val transition = readInt32BE(bytes, tail.transitionsStart + 4 * at)
+                if ((transition ushr 24) == label) {
+                    ends = (transition and TAIL_FINAL) != 0
+                    state = transition and TAIL_TARGET_MASK
+                    break
+                }
+                if ((transition and TAIL_LAST) != 0) return false
+                at++
+            }
+        }
+        return ends
+    }
 
     /** Returns the `0`-based word id of [word], or `-1` if absent. */
     fun wordId(word: String): Int {
@@ -245,7 +303,8 @@ class AksharBinaryLexicon private constructor(
     /** The flags byte of [word], or -1 when the word table does not have it. Allocates no entry. */
     internal fun flagsOf(word: String): Int {
         val id = wordId(word)
-        return if (id < 0) -1 else unpackMetaFlags(readWordMetaPacked(id))
+        if (id >= 0) return unpackMetaFlags(readWordMetaPacked(id))
+        return if (inRecognitionTail(word)) RECOGNITION_TAIL_FLAGS else -1
     }
 
     /** Returns the decoded [NepaliCoreLexicon.Entry] for [word], or `null` if absent. */
@@ -254,7 +313,11 @@ class AksharBinaryLexicon private constructor(
         val canonical = canonicalIfNeeded(word)
         val queryUtf8 = canonical.encodeToByteArray()
         val id = findWordIdUtf8(queryUtf8)
-        if (id < 0) return null
+        if (id < 0) {
+            val tail = recognitionTail ?: return null
+            if (!tailContains(tail, canonical)) return null
+            return NepaliCoreLexicon.Entry(canonical, RECOGNITION_TAIL_WEIGHT, emptyList(), RECOGNITION_TAIL_FLAGS)
+        }
         val meta = readWordMetaPacked(id)
         val freq = unpackMetaFreq(meta)
         val flags = unpackMetaFlags(meta)
@@ -781,6 +844,32 @@ class AksharBinaryLexicon private constructor(
         const val HEADER_FLAG_SKELETON_INDEX: Int = 2
         const val HEADER_FLAG_MWE_TABLE: Int = 4
         const val HEADER_FLAG_DEVA_SKELETON_INDEX: Int = 8
+        const val HEADER_FLAG_RECOGNITION_TAIL: Int = 16
+
+        /** Tier UNVERIFIED with the extended bit: what every word of the recognition tail is. */
+        const val RECOGNITION_TAIL_FLAGS: Int = (7 shl 4) or 4
+
+        /** The weight of a word without a weight: the lowest of the lexicon scale. */
+        const val RECOGNITION_TAIL_WEIGHT: Int = 1
+
+        private const val TAIL_FINAL: Int = 1 shl 23
+        private const val TAIL_LAST: Int = 1 shl 22
+        private const val TAIL_TARGET_MASK: Int = (1 shl 22) - 1
+        private const val TAIL_SECTION_HEADER: Int = 12
+
+        /**
+         * The label of [ch] in the recognition tail, or -1 when the tail cannot hold the character:
+         * the Devanagari block U+0900..U+097F as its low seven bits, the two joiners as 0x80, 0x81.
+         */
+        internal fun tailLabel(ch: Char): Int {
+            val code = ch.code
+            return when {
+                code in 0x0900..0x097F -> code - 0x0900
+                code == 0x200C -> 0x80
+                code == 0x200D -> 0x81
+                else -> -1
+            }
+        }
 
         private const val MAGIC_0: Byte = 0x41 // 'A'
         private const val MAGIC_1: Byte = 0x4B // 'K'
@@ -812,6 +901,7 @@ class AksharBinaryLexicon private constructor(
             val devaSkeletonSectionOffset = readUInt32Checked(bytes, 32, "devaSkeletonSectionOffset")
             val provenanceOffset = readUInt32Checked(bytes, 36, "provenanceOffset")
             val expectedCrc = readInt32BE(bytes, 40)
+            val tailSectionOffset = readUInt32Checked(bytes, 44, "recognitionTailOffset")
 
             if (verifyChecksum) {
                 val actualCrc = crc32(bytes, HEADER_SIZE, bytes.size)
@@ -881,6 +971,12 @@ class AksharBinaryLexicon private constructor(
                 bytes.decodeToString(provenanceOffset + 2, provenanceOffset + 2 + provLen)
             }
 
+            val hasTail = (headerFlags and HEADER_FLAG_RECOGNITION_TAIL) != 0
+            if (hasTail != (tailSectionOffset != 0)) {
+                throw IllegalArgumentException("AKD1 recognition tail flag and offset disagree")
+            }
+            val tail = if (!hasTail) null else parseTailSection(bytes, tailSectionOffset)
+
             return AksharBinaryLexicon(
                 bytes = bytes,
                 wordCount = wordCount,
@@ -892,7 +988,26 @@ class AksharBinaryLexicon private constructor(
                 mweSection = mweSection,
                 devaSkeletonSection = devaSkeletonSection,
                 provenance = provenance,
+                recognitionTail = tail,
             )
+        }
+
+        /** Section 6: `tailWordCount`, `transitionCount`, `rootIndex`, then the transitions. */
+        private fun parseTailSection(bytes: ByteArray, offset: Int): TailSection {
+            if (offset < HEADER_SIZE || offset + TAIL_SECTION_HEADER > bytes.size) {
+                throw IllegalArgumentException("Invalid AKD1 recognitionTailOffset: $offset")
+            }
+            val count = readUInt32Checked(bytes, offset, "recognitionTailWordCount")
+            val transitions = readUInt32Checked(bytes, offset + 4, "recognitionTailTransitionCount")
+            val root = readUInt32Checked(bytes, offset + 8, "recognitionTailRoot")
+            val start = offset + TAIL_SECTION_HEADER
+            if (transitions > TAIL_TARGET_MASK || transitions > (bytes.size - start) / 4) {
+                throw IllegalArgumentException("AKD1 recognition tail exceeds buffer")
+            }
+            if (count <= 0 || root <= 0 || root >= transitions) {
+                throw IllegalArgumentException("AKD1 recognition tail: $count words, root $root of $transitions")
+            }
+            return TailSection(count, start, transitions, root)
         }
 
         /**
@@ -1101,7 +1216,69 @@ class AksharBinaryLexicon private constructor(
             writeInt32BE(out, 32, devaSkeletonSectionOffset)
             writeInt32BE(out, 36, provenanceOffset)
             writeInt32BE(out, 40, payloadCrc)
-            writeInt32BE(out, 44, 0) // reserved
+            writeInt32BE(out, 44, 0) // offset of the recognition tail: none (see withRecognitionTail)
+            return out
+        }
+
+        /**
+         * [image] (an AKD1 file without a recognition tail) with [words] appended as its recognition
+         * tail. A word the word table already holds is left out: its record there says more, and so
+         * is a word with a character the tail has no label for. The dictionary build writes the same
+         * section with `akd_compiler.py`.
+         */
+        fun withRecognitionTail(image: ByteArray, words: Collection<String>): ByteArray {
+            val base = fromBytes(image)
+            require(base.recognitionTail == null) { "the image already has a recognition tail" }
+            // Each word as its labels, one char a label, in label order.
+            val sorted = words.asSequence()
+                .map { DevanagariUnicodeComposer.normalizeDevanagari(it.trim()) }
+                .filter { word -> word.isNotEmpty() && word.all { tailLabel(it) >= 0 } && base.wordId(word) < 0 }
+                .map { word -> CharArray(word.length) { tailLabel(word[it]).toChar() }.concatToString() }
+                .distinct()
+                .sorted()
+                .toList()
+            if (sorted.isEmpty()) return image
+            val transitions = ArrayList<Int>(sorted.size)
+            transitions.add(0)
+            val known = HashMap<List<Int>, Int>()
+
+            // The state that reads what is left of sorted[from until to] after [depth] labels, which
+            // those words share. Equal states are stored once, so the automaton is minimal.
+            fun state(from: Int, to: Int, depth: Int): Int {
+                var lo = from
+                if (lo < to && sorted[lo].length == depth) lo++
+                if (lo >= to) return 0
+                val out = ArrayList<Int>()
+                var i = lo
+                while (i < to) {
+                    val label = sorted[i][depth]
+                    var j = i + 1
+                    while (j < to && sorted[j][depth] == label) j++
+                    val ends = if (sorted[i].length == depth + 1) TAIL_FINAL else 0
+                    out.add((label.code shl 24) or ends or state(i, j, depth + 1))
+                    i = j
+                }
+                out[out.size - 1] = out[out.size - 1] or TAIL_LAST
+                return known.getOrPut(out) {
+                    val at = transitions.size
+                    transitions.addAll(out)
+                    at
+                }
+            }
+            val root = state(0, sorted.size, 0)
+            require(transitions.size <= TAIL_TARGET_MASK) { "recognition tail too large" }
+            val section = ByteBufferBuilder(TAIL_SECTION_HEADER + transitions.size * 4)
+            section.writeInt32BE(sorted.size)
+            section.writeInt32BE(transitions.size)
+            section.writeInt32BE(root)
+            for (transition in transitions) section.writeInt32BE(transition)
+            val tail = section.toByteArray()
+            val out = ByteArray(image.size + tail.size)
+            image.copyInto(out)
+            tail.copyInto(out, image.size)
+            writeInt32BE(out, 8, readInt32BE(image, 8) or HEADER_FLAG_RECOGNITION_TAIL)
+            writeInt32BE(out, 44, image.size)
+            writeInt32BE(out, 40, crc32(out, HEADER_SIZE, out.size))
             return out
         }
 

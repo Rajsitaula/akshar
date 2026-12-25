@@ -609,7 +609,8 @@ object NepaliMorphologyEngine {
     ): Boolean {
         if (!isValidNominalStem(stem, suf)) return false
         if (overlay != null && overlay.isBlocked(stem)) return false
-        return lexicon.isRecognized(stem, overlay)
+        if (!lexicon.isRecognized(stem, overlay)) return false
+        return overlay?.isPersonalWord(stem) == true || lexicon.mayBeRoot(stem, lexicon.flagsOf(stem))
     }
 
     private fun isValidNominalStem(stem: String, suf: NominalSuffix): Boolean {

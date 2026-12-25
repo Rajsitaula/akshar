@@ -35,9 +35,11 @@
 #   no entry: names (CC0-1.0 AND CC-BY-4.0 AND MIT). Not read by this build: open-sa
 #   (CC-BY-SA-4.0).
 #   No share-alike source (CC BY-SA, ODbL) is in the file.
-#   Each part keeps its own licence and attribution (LGPL-2.1-only AND CC-BY-4.0 AND
-#   CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT). Under which
-#   single licence the combined file is offered has not been decided by the owner.
+#   Licence of the combined file (owner decision of 2026-12-25): The combined file is
+#   offered under no single licence. Every part keeps the licence and the attribution of
+#   its source, and the record names them source by source; a word list or a count table
+#   carries the terms of the source it was taken from, and no label on the file replaces
+#   them.
 #   The Academy-derived word lists (a third-party dump of the Nepali Brihat Shabdakosh, no
 #   licence found for the data) are quarantined: they are not in the source tree and no
 #   build step reads them. Releases v0.5.0-alpha.1 to v0.8.0-alpha.1 shipped older

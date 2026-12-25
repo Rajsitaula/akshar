@@ -51,8 +51,11 @@ if str(PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(PIPELINE_DIR))
 
 import lexicon_manifest  # noqa: E402
+import recognition_tail  # noqa: E402
 
 DICT_DIR = "app/src/main/assets/ime/dict"
+# What the sources of the recognition tail were used for, in the tables and the notice.
+RECOGNITION_ROLE = "recognition words (the word only, no count)"
 PROVENANCE = DICT_DIR + "/ne_NP/PROVENANCE.json"
 EN_PROVENANCE = DICT_DIR + "/en_US/PROVENANCE.json"
 LEXICON_TSV = "akshar_ne_v1.tsv"
@@ -136,6 +139,10 @@ class Record:
         decision = self.decisions.get("combined_file_licence")
         return decision if isinstance(decision, dict) and decision.get("statement") else None
 
+    def own_part_decision(self) -> Optional[Dict[str, object]]:
+        decision = self.decisions.get("own_part_licence")
+        return decision if isinstance(decision, dict) and decision.get("statement") else None
+
     def share_alike_decision(self) -> Optional[Dict[str, object]]:
         merged = sorted(self.licence.get("share_alike_packs_in_the_file") or [])  # type: ignore[arg-type]
         for decision in self.decisions.get("share_alike_in_one_file") or []:  # type: ignore[union-attr]
@@ -190,7 +197,31 @@ class Record:
                     "duty": "",
                     "class": str(item.get("class", "")),
                 })
+            if pack not in self.recognition_packs():
+                continue
+            for item in (record.get("recognition_words") or {}).get("sources", []):  # type: ignore[union-attr]
+                title = str(item.get("title", "")) or str(item.get("id", ""))
+                publisher = str(item.get("publisher", ""))
+                rows.append({
+                    "id": str(item.get("id", "")),
+                    "pack": pack,
+                    "role": RECOGNITION_ROLE,
+                    "title": title,
+                    "licence": str(item.get("licence_as_stated", "")),
+                    "licence_is_spdx": "no",
+                    "attribution": title + (f" ({publisher})" if publisher and publisher not in title else ""),
+                    "url": str(item.get("url", "")),
+                    "duty": "",
+                    "class": str(item.get("class", "")),
+                })
         return rows
+
+    def recognition_packs(self) -> List[str]:
+        """The packs whose recognition word lists are compiled into the file (none: no tail)."""
+        return [str(p) for p in (self.manifest.get("recognition_words") or {}).get("packs", [])]  # type: ignore[union-attr]
+
+    def recognition_tail(self) -> Dict[str, object]:
+        return dict(self.akd().get("recognition_tail") or {})  # type: ignore[arg-type]
 
 
 def _load_json(path: Path, default: object) -> Dict[str, object]:
@@ -259,6 +290,24 @@ def marked_values(repo_root: Path) -> Dict[str, str]:
 # ---------------------------------------------------------------------------------------------
 # Texts
 # ---------------------------------------------------------------------------------------------
+
+
+def recognition_sentence(r: Record) -> str:
+    """One sentence on the recognition tail, or nothing when the file has none."""
+    tail = r.recognition_tail()
+    if not tail:
+        return ""
+    left: Dict[str, object] = tail.get("left_out_of_the_lists") or {}  # type: ignore[assignment]
+    by_engine = int(left.get(recognition_tail.LEFT_OUT_ENGINE, 0))  # type: ignore[arg-type]
+    text = (
+        f"Beyond its entries the file holds a recognition tail of {fmt(tail.get('words', 0))} single words (pack "
+        + ", ".join(r.recognition_packs()) + "): words the keyboard knows when they are typed and never offers, "
+        "stored exactly and without a weight; each is shown by at least one of the sources listed for the pack, "
+        "whose licence and attribution are in the record."
+    )
+    if by_engine:
+        text += f" {fmt(by_engine)} further words of the list are not stored because the grammar rules already read them."
+    return text
 
 
 def origin_sentence(r: Record) -> str:
@@ -334,6 +383,7 @@ def summary_sentences(r: Record) -> List[str]:
         "Origin of the entries: " + origin_sentence(r) + ".",
         "Weights and word pairs are computed from aggregate counts of the corpora of the same pack; no sentence of "
         "any source is shipped.",
+        *([recognition_sentence(r)] if recognition_sentence(r) else []),
         pack_sentence(r),
         share_alike_sentence(r),
         combined_licence_sentence(r),
@@ -413,6 +463,12 @@ def block_licence_status(r: Record) -> str:
         "- " + share_alike_sentence(r),
         "- " + combined_licence_sentence(r),
     ]
+    own_part = r.own_part_decision()
+    if own_part:
+        lines.append(
+            "- The project's own part (owner decision of " + str(own_part.get("date", "")) + "): "
+            + str(own_part["statement"])
+        )
     open_questions = open_decisions(r)
     if open_questions:
         lines.append("- Open decisions for the owner:")
@@ -425,11 +481,14 @@ def open_decisions(r: Record) -> List[str]:
     questions = list(r.licence.get("decisions_for_the_owner") or [])  # type: ignore[arg-type]
     out: List[str] = []
     for text in questions:
-        if "share-alike pack" in text and r.share_alike_decision():
-            continue
-        if "share-alike pack" not in text and r.combined_licence_decision():
-            continue
-        out.append(str(text))
+        if "share-alike pack" in text:
+            answered = r.share_alike_decision()
+        elif lexicon_manifest.OWN_PART_MARK in text:
+            answered = r.own_part_decision()
+        else:
+            answered = r.combined_licence_decision()
+        if not answered:
+            out.append(str(text))
     return out
 
 
@@ -478,7 +537,7 @@ def notice_text(r: Record) -> str:
         "c) Weights, word pairs and name marks are computed from aggregate counts and single name words of "
         "(aggregate statistics only; zero raw sentences):", 77, "   "))
     for row in r.sources():
-        if row["role"] in ("vocabulary", "evidence for admitted words"):
+        if row["role"] in ("vocabulary", "evidence for admitted words", RECOGNITION_ROLE):
             continue
         licence = row["licence"]
         lines.extend(wrap(f"- {row['attribution']} License: {licence}. {row['duty']}".strip(), 77, "     "))
@@ -490,6 +549,14 @@ def notice_text(r: Record) -> str:
             77, "   "))
         for row in evidence:
             lines.extend(wrap(f"- {row['title']}. License: {row['licence']}.", 77, "     "))
+    shown = [row for row in r.sources() if row["role"] == RECOGNITION_ROLE]
+    if shown:
+        lines.append("")
+        lines.extend(wrap(
+            ("e) " if evidence else "d) ") + recognition_sentence(r) + " Sources (license as each source states it):",
+            77, "   "))
+        for row in shown:
+            lines.extend(wrap(f"- {row['attribution']}. License: {row['licence']}. {row['url']}".rstrip(), 77, "     "))
     lines.append("")
     lines.extend(wrap(share_alike_sentence(r) + " " + combined_licence_sentence(r), 77, "   "))
     lines.append("")
@@ -1088,7 +1155,10 @@ def record_errors(r: Record, strict_code: bool) -> Tuple[List[str], List[str]]:
         if lexicon_manifest.sha256_file(path) != stated_manifest.get("sha256"):  # type: ignore[union-attr]
             errors.append(f"pack {pack}: PACK.json changed since the lexicon was built (rebuild the lexicon)")
         fresh = lexicon_manifest.pack_record(pack, packs_dir, repo_root)
-        for key in ("licence_spdx", "source_class", "sources", "word_evidence_sources", "vocabulary_sources", "licence_files"):
+        for key in (
+            "licence_spdx", "source_class", "sources", "word_evidence_sources", "vocabulary_sources", "licence_files",
+            "recognition_words",
+        ):
             if fresh.get(key) != record.get(key):
                 errors.append(f"pack {pack}: {key} in the record differs from PACK.json")
         if not record.get("licence_spdx"):
@@ -1110,6 +1180,27 @@ def record_errors(r: Record, strict_code: bool) -> Tuple[List[str], List[str]]:
         errors.append("the record says internal-class statistics were used: such a build must not be the shipped lexicon")
     if str(r.manifest.get("configuration")) != str(r.prov.get("configuration")):
         errors.append("configuration differs between the record and the provenance file")
+
+    # The recognition tail: the binary's record, the manifest and the packs must name the same lists.
+    tail = r.recognition_tail()
+    if sorted(str(p) for p in tail.get("packs", [])) != sorted(r.recognition_packs()):  # type: ignore[union-attr]
+        errors.append("the recognition tail of the binary and lexicon_manifest.recognition_words name different packs")
+    for pack in r.recognition_packs():
+        stated = r.packs.get(pack, {}).get("recognition_words") or {}
+        compiled = (tail.get("lists") or {}).get(pack) or {}  # type: ignore[union-attr]
+        if pack not in r.in_build:
+            errors.append(f"recognition words of pack {pack}, which is not a pack of this build")
+        if not stated or stated.get("sha256") != compiled.get("sha256"):  # type: ignore[union-attr]
+            errors.append(f"pack {pack}: the recognition list in the record is not the one compiled into the binary")
+        for source in stated.get("sources", []):  # type: ignore[union-attr]
+            if not source.get("licence_as_stated") or not source.get("url"):
+                errors.append(f"pack {pack}: recognition source {source.get('id')!r} has no licence or no address")
+            if source.get("class") != r.packs.get(pack, {}).get("source_class"):
+                errors.append(
+                    f"pack {pack}: recognition source {source.get('id')!r} has class {source.get('class')!r}"
+                )
+    if lexicon_manifest.recognition_record(r.recognition_packs(), r.packs) != (r.manifest.get("recognition_words") or {}):
+        errors.append("lexicon_manifest.recognition_words differs from what the pack records give")
 
     # Licence fields of the provenance file must be the ones the packs give.
     fresh_licence = lexicon_manifest.licence_record(r.in_build, r.marks_only, r.packs)

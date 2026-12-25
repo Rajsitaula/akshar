@@ -151,7 +151,7 @@ left out; 12,902,859 distinct words seen, 1,314,892 passed a ground):
 | list | words | affix-grammar | joined-ending | name-list | open-word-list | second-corpus-group |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | base (committed) | 115,285 | 110,705 | 672 | 33 | 2,520 | 1,355 |
-| open-sa (committed) | 33,240 | 10,128 | 8,460 | 975 | 1,899 | 11,778 |
+| open-sa (committed) | 33,219 | 10,128 | 8,460 | 954 | 1,899 | 11,778 |
 | internal only (work folder) | 771,273 | 66,564 | 438,586 | 2,041 | 1,433 | 262,649 |
 
 395,094 candidates were held: 189,603 as spelling twins, 100,895 as rare neighbours of a frequent
@@ -161,6 +161,105 @@ A test checks that the two committed lists come out the same with and without in
 only a mined list shows (the Aksharantar word list, which its publisher cut from web text). The
 grammar and the list are two independent witnesses, but the list is one source; this is stated so
 that the set can be judged as a whole.
+
+The open-sa row is the run's list less 21 words. They had been admitted on the ground `name-list`
+and their only strong name evidence was the surname list that left the names pack on 2026-12-25.
+`vocabulary_admission.py --drop-unsupported-names` takes such words out of a committed list and
+its counts without deciding the other rows again (`admission.json`, `withdrawn_after_the_run`); a
+test fails when a committed `name-list` word is no strong name of the names pack.
+
+### 2.3 Recognition words (`recognition_tail.py`)
+
+Recognising a word and offering it are different things (`LEXICON_TIERS.md`, "Seven properties,
+one lexicon"). The entries of sections 2.1 and 2.2 are the words the keyboard may offer; they have
+a weight and a tier. Beyond them the keyboard may know a much larger set of words only in the
+sense that it leaves them alone when they are typed. Those words are stored in the recognition
+tail of the lexicon file, without a record.
+
+**Input.** The production list of the vocabulary consolidation
+(`<vocab>/consolidated/<run>/production-cleared.tsv.gz`, read by `production_list.py`): only rows
+whose `distribution` is `eligible`, with the cleared-evidence columns, and with the validity
+column chosen by name (`--validity-column`, `--accepted`). The folder of an isolated, excluded or
+private source is never opened; the tool reads the list, the run's `registry.tsv` and
+`research.tsv.gz` (which sources show which word), and with `--vocab-dir` the `SOURCE.json` of the
+sources a list names.
+
+**Lists per pack.** `recognition_tail.py make` writes into each pack folder
+`recognition_words.tsv.gz` (`word<TAB>source ids[<TAB>engine]`, sorted, fixed bytes) and
+`recognition.json` (the run, the list's sha256, the policy and validity column, and per source its
+licence, what was taken and how many words it shows):
+
+- a word goes to the `base` list when at least one cleared source of class `production` shows it,
+  and its row names those sources only;
+- a word that no such source shows, and that a cleared source of class `pack` shows, goes to the
+  `open-sa` list;
+- a word whose only cleared evidence is of another class is in no list;
+- the stored key is the spelling the keyboard reaches (`orthography_repairs.lexicon_form`); a word
+  with a character the tail cannot hold, or without a reachable key, is left out and counted.
+
+That a word is also shown by a restricted source does not keep it out of the base list: the
+production-class source is its ground there.
+
+**Engine marks.** `recognition_tail.py mark` marks the rows the engine already recognises from the
+records of the built lexicon (`MorphologyStorageCli check`). A marked word is not compiled into
+the tail: it stays an analysed form with the tier of its root. The marks belong to one lexicon
+(its sha256 is in `recognition.json`), and the build refuses to compile a tail with marks made for
+another one.
+
+**The tail of a build.** `build_dictionaries.py` compiles the lists of the packs of its
+configuration (`base` for the shipped file) less: the records of the lexicon, the inputs of the
+alias table (a confirmed mistake is never a known word), the marked rows. It reads the section
+back and fails unless it holds exactly those words, and `--verify-only` repeats the comparison
+from the files. `PROVENANCE.json` records the lists with their sha256, the words per pack, what
+was left out by cause, and the words per source.
+
+**Procedure.**
+
+```bash
+python3 tools/dict-pipeline/recognition_tail.py make --run-dir <vocab>/consolidated/<run> \
+    --vocab-dir <vocab>/sources [--validity-column <name> --accepted <bands>]
+python3 tools/dict-pipeline/build_dictionaries.py --no-recognition-tail      # the records the marks are made for
+python3 tools/dict-pipeline/recognition_tail.py words --out <work>/words.txt
+<MorphologyStorageCli> check --lexicon <akd> --base default --words <work>/words.txt --out <work>/unrecognised.txt
+python3 tools/dict-pipeline/recognition_tail.py mark --unrecognised <work>/unrecognised.txt \
+    --checked <work>/words.txt --lexicon app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv
+python3 tools/dict-pipeline/pack_manifests.py
+python3 tools/dict-pipeline/build_dictionaries.py && python3 tools/provenance/sync.py
+```
+
+**What was measured, and why no list is shipped yet.** Raspberry Pi 5, desktop JVM 17, development
+sets only (`seed`, `v2_realworld`, 78 labelled wrong and 645 labelled valid words, 20,000 one-edit
+non-words, 20,000 Romanized forms); nothing on Android. The list was run `r3c` of the
+consolidation. "Records" are entries with a weight; a tail adds known words only.
+
+| point | records | tail words | development records lost | labelled valid known (645) | labelled wrong known (78) | non-words known (20,000) | file / gzip MB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| lexicon in the tree | 165,474 | 0 | 0 | 464 | 40 | 485 | 4.66 / 2.04 |
+| tail to 250,000 known words | 165,474 | 84,526 | 1 | 533 | 53 | 528 | 5.12 / 2.37 |
+| tail to 500,000 | 165,474 | 334,526 | 1 | 565 | 57 | 668 | 6.38 / 3.32 |
+| tail to 1,000,000 | 165,474 | 834,526 | 2 | 578 | 58 | 784 | 7.95 / 4.38 |
+| tail, whole list | 165,474 | 969,873 | 2 | 578 | 59 | 823 | 8.33 / 4.64 |
+| tail, base list with engine marks | 165,474 | 381,729 | 1 | 564 | 57 | 718 | 6.41 / 3.34 |
+| records to 250,000 | 250,000 | 0 | 21 | 537 | 55 | 737 | 7.09 / 3.54 |
+| records to 500,000 | 500,000 | 0 | 24 | 570 | 59 | 1,011 | 14.99 / 7.62 |
+| records, whole list | 1,135,347 | 0 | 25 | 582 | 62 | 1,190 | 35.39 / 16.87 |
+
+- More records lose typing results at every size: wrong words are offered more often and spelling
+  correction falls from 95.00 % and 100.00 % to at most 60.00 % and 83.33 %. Today's record set is
+  the size beyond which typing does not improve.
+- A tail changes no Romanized word, sentence or next-word record, offers no wrong word more often,
+  and has no measurable cost per keystroke (1.29 and 1.43 ms a Romanized word with the marked base
+  tail against 1.43 and 1.30 ms without, interleaved runs). Membership was exact on every point:
+  no word missing and no false positive among up to 4,755,176 one-edit probes.
+- A tail is not free of harm with this list. Every tail point loses the `seed` spelling record
+  `राष्टिय` (the list holds the misspelling as a supported valid word, shown by four sources), and on
+  ten more spelling records the correction is still offered first but is no longer applied without
+  being asked, because the typed word is now known. A count of sources does not separate these
+  words from valid ones: most are shown by two or more. The build does not edit the words of a
+  list, so no recognition list is committed until the list's spelling judgment passes these
+  records.
+- Token coverage of an in-sample news text rises from 86.3 % to 96.9 % at 500,000 known words and
+  no further. It is stated for completeness and was not a reason for any choice.
 
 ## 3. Weights (`weighting.py`)
 

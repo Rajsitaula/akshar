@@ -19,10 +19,10 @@
   "admitted": {
     "affix-grammar": 10128,
     "joined-ending-on-entry": 8460,
-    "name-list": 975,
+    "name-list": 954,
     "open-word-list": 1899,
     "second-corpus-group": 11778,
-    "total": 33240
+    "total": 33219
   },
   "shown_by_mined_lists_only": null,
   "sources": [
@@ -776,5 +776,9 @@
         "Old spellings: do not treat literary forms as current standard spelling."
       ]
     }
-  ]
+  ],
+  "withdrawn_after_the_run": {
+    "name-list": 21
+  },
+  "withdrawn_note": "Words admitted on the ground name-list whose only name evidence was a source since taken out of the names pack. Removed by vocabulary_admission.py --drop-unsupported-names; the other rows are as the run wrote them."
 }

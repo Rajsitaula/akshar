@@ -149,6 +149,27 @@ def word_evidence_sources(folder: Path) -> List[Dict[str, object]]:
     return [{key: record.get(key, "") for key in keep} for record in records if record.get("origin") != "count table"]
 
 
+def recognition_sources(folder: Path) -> Dict[str, object]:
+    """The list of recognition words of a pack and the sources that show them, from the record that
+    ``recognition_tail.py make`` writes next to the list. Empty when the pack has no such list."""
+    path = folder / "recognition.json"
+    if not path.is_file():
+        return {}
+    record = json.loads(path.read_text(encoding="utf-8"))
+    keep = (
+        "id", "title", "publisher", "class", "kind", "licence", "licence_url", "url", "date", "taken", "words",
+        "words_no_other_source_of_the_list_shows", "uncertain",
+    )
+    return {
+        "list": record["list"],
+        "sha256": record["sha256"],
+        "words": record["words"],
+        "what_the_list_holds": record["what_the_list_holds"],
+        "rule": record["rule"],
+        "sources": [{key: source.get(key, "") for key in keep} for source in record["sources"]],
+    }
+
+
 def pack_manifest(pack: str, registry: Dict[str, object], packs_dir: Path) -> Dict[str, object]:
     spec = registry["packs"][pack]  # type: ignore[index]
     folder = packs_dir / pack
@@ -157,7 +178,7 @@ def pack_manifest(pack: str, registry: Dict[str, object], packs_dir: Path) -> Di
     missing = [name for name in spec["licence_files"] if name not in files]
     if missing:
         raise SystemExit(f"pack {pack}: licence text missing: {missing}")
-    return {
+    manifest = {
         "schema": SCHEMA,
         "id": pack,
         "title": spec["title"],
@@ -178,6 +199,10 @@ def pack_manifest(pack: str, registry: Dict[str, object], packs_dir: Path) -> Di
         "files": files,
         "bytes": sum(int(f["bytes"]) for f in files.values()),
     }
+    recognition = recognition_sources(folder)
+    if recognition:  # a pack without the list keeps the manifest it had
+        manifest["recognition_words"] = recognition
+    return manifest
 
 
 def attribution_text(manifest: Dict[str, object]) -> str:
@@ -210,6 +235,25 @@ def attribution_text(manifest: Dict[str, object]) -> str:
         for source in evidence:  # type: ignore[union-attr]
             url = source["url"][0] if isinstance(source["url"], list) and source["url"] else source["url"]
             lines.append(f"- **{source['title'] or source['id']}** (`{source['id']}`): {source['licence']}. <{url}>")
+    recognition = manifest.get("recognition_words") or {}
+    if recognition:
+        lines.extend([
+            "",
+            "## Sources that show the recognition words",
+            "",
+            f"`{recognition['list']}` holds {recognition['words']:,} single words that the keyboard may know without"
+            " offering them: no count,",
+            "no sentence and no definition of any source. Each row names the sources that show the word. What was",
+            "taken from each source is the fact that a word occurs in it; its licence, as the source states it:",
+            "",
+        ])
+        for source in recognition["sources"]:  # type: ignore[index]
+            doubt = " Stated as uncertain in the source record: " + "; ".join(source["uncertain"]) if source["uncertain"] else ""
+            lines.append(
+                f"- **{source['title'] or source['id']}** (`{source['id']}`"
+                + (f", {source['publisher']}" if source["publisher"] else "")
+                + f"): {source['licence']}. {source['words']:,} words. <{source['url']}>{doubt}"
+            )
     lines.extend(["", "Licence texts: " + ", ".join(f"`{name}`" for name in manifest["licence_files"]) + ".", ""])  # type: ignore[union-attr]
     return "\n".join(lines)
 

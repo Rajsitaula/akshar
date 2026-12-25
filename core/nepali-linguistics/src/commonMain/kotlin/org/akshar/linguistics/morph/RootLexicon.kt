@@ -25,16 +25,17 @@ import org.akshar.linguistics.NepaliCoreLexicon
  *
  * Only an entry that is a word can be a root or count as evidence for one: a fragment or a
  * confirmed misspelling ([NepaliCoreLexicon.isRecognized] is false for it) is not seen here, so
- * no form is built on it.
+ * no form is built on it. A word of the recognition tail is seen only when the lexicon's
+ * configuration says so ([NepaliCoreLexicon.mayBeRoot]).
  */
 internal open class RootLexicon(private val lexicon: NepaliCoreLexicon, val weakRoots: Boolean) {
     open operator fun contains(word: String): Boolean {
         val flags = lexicon.flagsOf(word)
-        return flags >= 0 && lexicon.eligibility.isWord(flags)
+        return flags >= 0 && lexicon.eligibility.isWord(flags) && lexicon.mayBeRoot(word, flags)
     }
 
     open fun entry(word: String): NepaliCoreLexicon.Entry? {
         val found = lexicon.entry(word) ?: return null
-        return if (lexicon.eligibility.isWord(found.flags)) found else null
+        return if (lexicon.eligibility.isWord(found.flags) && lexicon.mayBeRoot(word, found.flags)) found else null
     }
 }

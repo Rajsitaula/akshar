@@ -172,12 +172,104 @@ class LicenceTest(unittest.TestCase):
         self.assertIn("A recorded decision.", sync.share_alike_sentence(other))
 
     def test_no_single_licence_is_claimed_without_a_decision(self) -> None:
-        if self.record.combined_licence_decision():
-            self.skipTest("the owner has recorded a decision")
-        text = sync.combined_licence_sentence(self.record)
+        other = copy.copy(self.record)
+        other.decisions = {"combined_file_licence": None, "own_part_licence": None, "share_alike_in_one_file": []}
+        text = sync.combined_licence_sentence(other)
         self.assertIn("has not been decided by the owner", text)
         self.assertIn(str(self.record.licence["spdx_expression_of_the_parts"]), text)
-        self.assertTrue(sync.open_decisions(self.record))
+        self.assertTrue(sync.open_decisions(other))
+
+    def test_each_question_is_closed_by_its_own_decision_only(self) -> None:
+        other = copy.copy(self.record)
+        packs = copy.deepcopy(self.record.packs)
+        other.licence = lexicon_manifest.licence_record(self.record.in_build, self.record.marks_only, packs)
+        questions = list(other.licence["decisions_for_the_owner"])
+        own = [q for q in questions if lexicon_manifest.OWN_PART_MARK in q]
+        self.assertEqual(len(questions), 2)
+        self.assertEqual(len(own), 1)
+        decided = {"date": "2099-01-01", "statement": "A recorded decision."}
+        other.decisions = {"combined_file_licence": None, "own_part_licence": None}
+        self.assertEqual(sync.open_decisions(other), questions)
+        other.decisions = {"combined_file_licence": decided, "own_part_licence": None}
+        self.assertEqual(sync.open_decisions(other), own)
+        self.assertIn("A recorded decision.", sync.combined_licence_sentence(other))
+        other.decisions = {"combined_file_licence": None, "own_part_licence": decided}
+        self.assertEqual(sync.open_decisions(other), [q for q in questions if q not in own])
+        other.decisions = {"combined_file_licence": decided, "own_part_licence": decided}
+        self.assertEqual(sync.open_decisions(other), [])
+        self.assertIn("The project's own part", sync.block_licence_status(other))
+
+    def test_the_recorded_decision_claims_no_single_licence(self) -> None:
+        decision = self.record.combined_licence_decision()
+        if not decision:
+            self.skipTest("no decision on the combined file is recorded")
+        self.assertIn("no single licence", str(decision["statement"]))
+        self.assertIn(str(decision["statement"]), sync.combined_licence_sentence(self.record))
+
+
+def with_tail(record: sync.Record, words: int = 1200) -> sync.Record:
+    """The record as a build that compiled a recognition list of its first pack would write it."""
+    other = rebuilt(record, 0)
+    pack = other.in_build[0]
+    other.packs[pack]["recognition_words"] = {  # type: ignore[index]
+        "list": "tools/dict-pipeline/sources/packs/" + pack + "/recognition_words.tsv.gz",
+        "sha256": "ab" * 32,
+        "words": words + 300,
+        "what_the_list_holds": "single words; no count, no sentence, no definition",
+        "sources": [{
+            "id": "open-list", "title": "An Open Word List", "publisher": "A Group", "licence_url": "https://example.org/l",
+            "class": other.packs[pack]["source_class"], "licence_as_stated": "CC BY 4.0",  # type: ignore[index]
+            "url": "https://example.org/list", "taken": "that a word occurs in it", "words": words,
+        }],
+    }
+    other.manifest["recognition_words"] = lexicon_manifest.recognition_record([pack], other.packs)  # type: ignore[index]
+    other.outputs[sync.LEXICON_AKD]["recognition_tail"] = {  # type: ignore[index]
+        "packs": [pack], "lists": {pack: {"file": "x", "sha256": "ab" * 32}}, "words": words,
+        "left_out_of_the_lists": {sync.recognition_tail.LEFT_OUT_ENGINE: 250, sync.recognition_tail.LEFT_OUT_RECORD: 50},
+    }
+    return other
+
+
+class RecognitionTailTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.record = sync.Record(REPO_ROOT)
+
+    def test_a_file_without_a_tail_says_nothing_about_one(self) -> None:
+        record = rebuilt(self.record, 0)
+        record.manifest.pop("recognition_words", None)
+        record.outputs[sync.LEXICON_AKD].pop("recognition_tail", None)  # type: ignore[union-attr]
+        self.assertEqual(sync.recognition_sentence(record), "")
+        self.assertNotIn(sync.RECOGNITION_ROLE, {row["role"] for row in record.sources()})
+        self.assertNotIn("recognition tail", sync.notice_text(record))
+
+    def test_the_tail_is_stated_with_its_sources_and_their_licences(self) -> None:
+        record = with_tail(self.record)
+        sentence = sync.recognition_sentence(record)
+        self.assertIn("1,200 single words", sentence)
+        self.assertIn("250 further words", sentence)
+        self.assertIn(sentence, sync.summary_sentences(record))
+        rows = [row for row in record.sources() if row["role"] == sync.RECOGNITION_ROLE]
+        self.assertEqual([(row["id"], row["licence"], row["licence_is_spdx"]) for row in rows], [("open-list", "CC BY 4.0", "no")])
+        notice = " ".join(sync.notice_text(record).split())
+        self.assertIn("An Open Word List (A Group). License: CC BY 4.0. https://example.org/list", notice)
+        self.assertIn("An Open Word List", sync.block_sources_table(record))
+
+    def test_the_record_the_binary_and_the_pack_must_name_the_same_list(self) -> None:
+        def problems(record: sync.Record) -> list:
+            errors, _notes = sync.record_errors(record, strict_code=False)
+            return [e for e in errors if "recognition" in e]
+
+        self.assertEqual(problems(rebuilt(self.record, 0)), [])
+        other = with_tail(self.record)
+        pack = other.in_build[0]
+        other.outputs[sync.LEXICON_AKD]["recognition_tail"]["lists"][pack]["sha256"] = "cd" * 32  # type: ignore[index]
+        self.assertTrue(any("is not the one compiled into the binary" in e for e in problems(other)))
+        other = with_tail(self.record)
+        other.outputs[sync.LEXICON_AKD].pop("recognition_tail")  # type: ignore[union-attr]
+        self.assertTrue(any("name different packs" in e for e in problems(other)))
+        other = with_tail(self.record)
+        other.packs[pack]["recognition_words"]["sources"][0]["class"] = "internal"  # type: ignore[index]
+        self.assertTrue(any("has class 'internal'" in e for e in problems(other)))
 
 
 class NumberPatternTest(unittest.TestCase):

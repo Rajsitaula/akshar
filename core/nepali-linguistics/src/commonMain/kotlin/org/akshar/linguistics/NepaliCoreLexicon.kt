@@ -266,8 +266,30 @@ class NepaliCoreLexicon private constructor(
     fun entry(word: String): Entry? {
         val core = byWord[word]
         val bin = binaryIndex?.entry(word)
+        // A starter word says more than the recognition tail does: the tail has no record to merge.
+        if (core != null && bin != null && binaryIndex?.hasRecord(word) != true) return core
         return mergeEntry(core, bin)
     }
+
+    /**
+     * Words the lexicon recognizes and never offers: the recognition tail of the binary lexicon.
+     * They are not part of [size], have no weight and no Roman key, and are read as
+     * [LexiconTier.UNVERIFIED] by [entry], [flagsOf] and everything built on them.
+     */
+    val recognitionOnlySize: Int get() = binaryIndex?.recognitionTailCount ?: 0
+
+    /** `true` when [word] is known only through the recognition tail. */
+    fun isRecognitionOnly(word: String): Boolean =
+        !byWord.containsKey(word) && binaryIndex?.inRecognitionTail(word) == true
+
+    /**
+     * `true` when [word], whose flags are [flags], may be the root of a form: every word, except a
+     * word known only through the recognition tail while [LexiconEligibilityConfig.recognitionTailRoots]
+     * is off. The tail is asked only for flags a tail word has, so an ordinary root costs nothing.
+     */
+    internal fun mayBeRoot(word: String, flags: Int): Boolean =
+        flags != AksharBinaryLexicon.RECOGNITION_TAIL_FLAGS || eligibility.recognitionTailRoots ||
+            recognitionOnlySize == 0 || !isRecognitionOnly(word)
 
     fun frequencyOf(word: String): Int = entry(word)?.frequency ?: 0
 
@@ -276,7 +298,7 @@ class NepaliCoreLexicon private constructor(
         val core = byWord[word]
         val bin = binaryIndex?.flagsOf(word) ?: -1
         if (core == null) return bin
-        if (bin < 0) return core.flags
+        if (bin < 0 || binaryIndex?.hasRecord(word) != true) return core.flags
         return LexiconTier.mergeFlags(bin, core.flags, extended = core.isExtendedVocabulary)
     }
 
