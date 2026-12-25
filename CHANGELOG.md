@@ -63,6 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Lists handed in by the builder (`--exclude-words`, `--remove-ngrams`):** words that never enter the vocabulary and n-grams that are never stored, for identifiers the public name filter cannot know. A manifest records how many and a hash, never the entries or the path of a list.
 - **Decoder lab runner (`benchmarks/shrota/run.sh`):** no longer names a source file that was moved into the core module, which stopped the lab from compiling.
 - **No model, count or text is added to the repository, and nothing that ships changes.** Tests: `tools/lm/test_lm.py` (85). Details: `docs/linguistics/LANGUAGE_MODEL.md`, sections 1, 3 and 4.
+- **CI (`.github/workflows/android.yml`):** the workflow now runs `tools/lm/test_lm.py`, the vocabulary pipeline tests and every dictionary pipeline test file (it ran `test_pipeline.py` only). All of them use synthetic text and need no corpus.
 
 ### Lexicon Tiers From Rates, Starter Lists and the Engine's Own Forms
 - **Why:** Everyday words and regular verb forms were stored as RARE, which every feature penalizes and next-word prediction never offers, for three reasons that had nothing to do with the words: the largest count table of the build was not read for the words the project lists itself, COMMON asked for a raw count of 5 whatever the size of the evidence, and the tier of the dictionary file overrules the engine's hand-kept starter lists and its morphology. No rule names a word.
