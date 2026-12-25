@@ -790,7 +790,7 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
             add("")
             started = get(delta, "started_from")
             if started and started != get(delta, "base"):
-                add(f"The run started from `{started}`. It is compared with `{get(delta, 'base')}`, which holds the "
+                add(f"The run goes back to `{started}` with the source added. It is compared with `{get(delta, 'base')}`, which holds the "
                     f"words and sources of `{started}` with the later stages computed again, so that the difference is "
                     "the added source alone and not a change of code.")
                 add("")
@@ -811,8 +811,250 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
         L.extend(table(["production list", "rows in the base run", "rows in this run", "entered", "left"],
                        [(k, v.get("base"), v.get("this_run"), v.get("entered"), v.get("left")) for k, v in sorted(pr.items())],
                        right=(1, 2, 3, 4), compare=False))
+        prs = get(delta, "production_by_the_strict_reading")
+        if isinstance(prs, dict):
+            L.extend(table(["production list, rows the strict reading validates", "rows in the base run",
+                            "rows in this run", "entered", "left"],
+                           [(k, v.get("base"), v.get("this_run"), v.get("entered"), v.get("left"))
+                            for k, v in sorted(prs.items())], right=(1, 2, 3, 4), compare=False))
+            L.extend(table(["validity band of the strict reading, base -> this run", "words"],
+                           sorted((get(delta, "band_strict_transitions") or {}).items()), right=(1,), compare=False))
+        ent = get(delta, "rows_that_entered_a_production_list")
+        if isinstance(ent, dict):
+            keys = sorted({k for v in ent.values() for k in v})
+            L.extend(table(["rows that entered a production list in the first reading", "larger", "cleared"],
+                           [(k.replace("_", " "), ent["larger"].get(k), ent["cleared"].get(k)) for k in keys],
+                           right=(1, 2), compare=False))
+        newly = get(delta, "words_of_the_base_run_that_the_added_source_attests_and_the_first_reading_newly_validates")
+        if isinstance(newly, dict):
+            add(f"Words of the base run that the added source attests and the first reading newly validates: "
+                f"{n(newly.get('words'))}. What the strict reading says of them:")
+            add("")
+            for key, title in (("by_band_of_the_strict_reading", "band of the strict reading"),
+                               ("by_basis_of_the_strict_reading", "basis of the strict reading"),
+                               ("by_basis_of_the_first_reading_and_band_of_the_strict_reading",
+                                "basis of the first reading -> band of the strict reading")):
+                L.extend(table([title, "newly validated words"], sorted((newly.get(key) or {}).items()),
+                               right=(1,), compare=False))
+        weaker = get(delta, "spelling_levels_that_became_weaker_variant")
+        if isinstance(weaker, dict):
+            L.extend(table(["spelling level, base -> this run: spelling_alternative in this run", "words"],
+                           sorted((weaker.get("by_spelling_alternative") or {}).items()), right=(1,), compare=False))
+            L.extend(table(["spelling level, base -> this run: classes that separate the word from the widest spelling",
+                            "words"], list((weaker.get(
+                                "by_the_classes_that_separate_the_word_from_the_widest_spelling") or {}).items())[:30],
+                           right=(1,), compare=False))
+            add(f"{weaker.get('note')}.")
+            add("")
         L.extend(table(["new words (not in the base run), by validity band", "words"],
                        sorted((get(delta, "new_words_by_band") or {}).items()), right=(1,), compare=False))
         add(f"The changed words are in `{get(delta, 'delta_file')}` ({n(get(delta, 'delta_rows'))} rows: "
             f"{get(delta, 'delta_table_rows') or 'every changed word'}).")
         add("")
+    readings(st, L)
+
+
+READINGS_ROUTES = ("evidence:curated-documents", "evidence:curated-and-another")
+READINGS_BUCKETS = ("0", "1", "2", "3 or more")
+READINGS_LABELS = ("labelled-invalid", "labelled-misspelling", "labelled-valid")
+
+
+def readings(st: Dict[str, Dict[str, object]], L: List[str]) -> None:
+    """Section 21: the two readings of the validity side by side (run r3d and later)."""
+    prop, out, cov, neg = st["properties"], st["outputs"], st["coverage"], st["negatives"]
+    strict = get(prop, "strict_reading")
+    if not isinstance(strict, dict):
+        return
+    add = L.append
+    add("## 21. The two readings of the validity, side by side")
+    add("")
+    add("Every list carries two pairs of columns. `validity_band` and `validity_basis` are the first reading, the "
+        "one of every run up to r3c: an origin group counts as curated unless the policy listed it as uncurated "
+        "before run r3d, and the route `curated-documents` asks for three documents in all sources together, so one "
+        "occurrence in a curated origin and two documents anywhere else validated a word. `validity_band_strict` and "
+        "`validity_basis_strict` are the strict reading: the status of every origin as `sources_policy.json` writes "
+        "it, counted source by source, and three documents inside curated sources. One curated origin with three "
+        "documents still validates a word. The rows, kinds, stored marks, weights and tiers of every list are those "
+        "of the first reading; a word the strict reading does not validate stays in every table, with its evidence "
+        "and the strict band `unverified`. Neither reading is a clearance, and which of them serves typing better is "
+        "NOT_MEASURED.")
+    add("")
+    cur = get(prop, "curation") or {}
+    first_only = set(cur.get("uncurated_groups_the_first_reading_counts_as_curated") or ())
+    undecided = set(cur.get("curated_groups_whose_status_nobody_decided") or ())
+    rows = [(g, "curated", "curated, not decided: " + r if g in undecided else "curated: " + r)
+            for g, r in (cur.get("curated_groups") or {}).items()]
+    rows += [(g, "curated" if g in first_only else "uncurated", "uncurated: " + r)
+             for g, r in (cur.get("uncurated_groups") or {}).items()]
+    L.extend(table(["origin group", "first reading", "strict reading, with the reason of the policy file"],
+                   sorted(rows), compare=False))
+    L.extend(table(["source inside a curated group that the strict reading does not count", "reason"],
+                   sorted((cur.get("uncurated_sources_inside_curated_groups") or {}).items()), compare=False))
+    routes = get(prop, "curated_routes_of_the_first_reading", "words_by_documents_inside_curated_sources") or {}
+    add("Words that one curated origin validated in the first reading, by the documents inside curated sources that "
+        "show them (counted before a form follows its stem; a list has no documents, so `0` is a word whose one "
+        "curated origin is a list):")
+    add("")
+    L.extend(table(["route of the first reading"] + [f"documents: {b}" for b in READINGS_BUCKETS],
+                   [[r] + [(routes.get(r) or {}).get(b, 0) for b in READINGS_BUCKETS] for r in READINGS_ROUTES],
+                   right=(1, 2, 3, 4), compare=False))
+    origin = get(prop, "curated_routes_of_the_first_reading", "words_by_their_one_curated_origin") or {}
+    L.extend(table(["the one curated origin of such a word"] + list(READINGS_ROUTES),
+                   [[g] + [c.get(r, 0) for r in READINGS_ROUTES]
+                    for g, c in sorted(origin.items(), key=lambda kv: -sum(kv[1].values()))],
+                   right=(1, 2), compare=False))
+    other = get(prop, "validated_words_of_the_first_reading_in_the_other_readings") or {}
+    L.extend(table(["basis of the first reading (before a form follows its stem)", "validated words",
+                    "not validated when only the documents are counted inside curated sources",
+                    "not validated in the strict reading", "valid instead of high in the strict reading"],
+                   [(b, c.get("words"),
+                     c.get("not_validated_when_only_the_documents_are_counted_inside_curated_sources"),
+                     c.get("not_validated_in_the_strict_reading"), c.get("valid_instead_of_high_in_the_strict_reading"))
+                    for b, c in sorted(other.items())], right=(1, 2, 3, 4), compare=False))
+    add("The third column changes the document rule alone and keeps the curated groups of the first reading; it is "
+        "measured for the route `curated-documents` only.")
+    add("")
+    first_bands, strict_bands = get(prop, "words_by_validity_band") or {}, strict.get("words_by_validity_band") or {}
+    L.extend(table(["validity band", "words, first reading", "words, strict reading"],
+                   [(b, first_bands.get(b, 0), strict_bands.get(b, 0)) for b in sorted(set(first_bands) | set(strict_bands))],
+                   right=(1, 2), compare=False))
+    first_basis, strict_basis = get(prop, "words_by_validity_basis") or {}, strict.get("words_by_validity_basis") or {}
+    L.extend(table(["validity basis", "words, first reading", "words, strict reading"],
+                   [(b, first_basis.get(b, 0), strict_basis.get(b, 0)) for b in sorted(set(first_basis) | set(strict_basis))],
+                   right=(1, 2), compare=False))
+    rare = get(prop, "rare_words_by_route") or {}
+    if rare:
+        buckets = [b for b in ("0", "1", "2", "3 to 9", "10 to 99", "100 or more")]
+        add("Rare words by route. No route of either reading asks for a number of occurrences: the columns are the "
+            "occurrences of a word in running text of all sources (`0`: only lists hold it). A word seen once is "
+            "validated when a list, the engine, a validated stem or two origins carry it; a frequent word is not "
+            "validated by its count.")
+        add("")
+        occ = rare.get("words_by_occurrences") or {}
+        L.extend(table(["occurrences", "words", "validated, first reading", "validated, strict reading"],
+                       [(b, (occ.get(b) or {}).get("words"), (occ.get(b) or {}).get("validated_first"),
+                         (occ.get(b) or {}).get("validated_strict")) for b in buckets], right=(1, 2, 3), compare=False))
+        for key, title in (("validated_words_of_the_strict_reading_by_basis_and_occurrences",
+                            "basis of the strict reading (validated words)"),
+                           ("validated_words_of_the_first_reading_by_basis_and_occurrences",
+                            "basis of the first reading (validated words)"),
+                           ("words_only_the_first_reading_validates_by_its_basis_and_occurrences",
+                            "basis of the first reading (words the strict reading does not validate)")):
+            per = rare.get(key) or {}
+            L.extend(table([title] + [f"occurrences: {b}" for b in buckets],
+                           [[basis] + [c.get(b, 0) for b in buckets] for basis, c in sorted(per.items())],
+                           right=tuple(range(1, len(buckets) + 1)), compare=False))
+    L.extend(table(["band of the first reading -> band of the strict reading", "words"],
+                   sorted((strict.get("band_of_the_first_reading_to_band_of_the_strict_reading") or {}).items()),
+                   right=(1,), compare=False))
+    kept = get(out, "rows_the_strict_reading_would_keep") or {}
+    L.extend(table(["list", "rows", "of these, rows the strict reading validates"],
+                   [(k, (get(out, "rows") or {}).get(k), v) for k, v in kept.items()], right=(1, 2), compare=False))
+    prod = get(out, "production") or {}
+    ps = prod.get("strict_reading") or {}
+    add("The production list (`production-cleared.tsv.gz`): the larger list is every row, the cleared list the rows "
+        "whose distribution is `eligible`.")
+    add("")
+    first_rows = {"larger": get(prod, "rows"), "cleared": get(prod, "by_distribution", "eligible")}
+    L.extend(table(["production list", "rows, first reading", "rows, strict reading"],
+                   [(k, first_rows[k], (ps.get("rows") or {}).get(k)) for k in ("larger", "cleared")],
+                   right=(1, 2), compare=False))
+    L.extend(table(["strict_note of a row of the production list", "rows"],
+                   sorted((ps.get("rows_by_strict_note") or {}).items()), right=(1,), compare=False))
+    for k, v in sorted((ps.get("strict_note") or {}).items()):
+        add(f"- `{k}`: {v}")
+    add("")
+    L.extend(table(["rows the strict reading validates that lean on a row it does not", "rows"],
+                   sorted((ps.get("rows_that_lean_on_a_row_outside_it") or {}).items()), right=(1,), compare=False))
+    order = ("all", "all/strict", "cleared", "cleared/strict")
+    for lst in ("larger", "cleared"):
+        a, b = (prod.get("by_tier_variant") or {}).get(lst) or {}, (ps.get("by_tier_variant") or {}).get(lst) or {}
+        names = sorted({k for per in (a, b) for v in per.values() for k in (v.get("by_tier") or {})})
+        for title, per in (("first reading", a), ("strict reading", b)):
+            L.extend(table([f"tier ({lst} list, {title})", "all sources", "all sources, strict", "cleared sources",
+                            "cleared sources, strict"],
+                           [[k] + [(per.get(v, {}).get("by_tier") or {}).get(k, 0) for v in order] for k in names]
+                           + [["offered"] + [per.get(v, {}).get("offered") for v in order]],
+                           right=(1, 2, 3, 4), compare=False))
+    add("In the tier tables `strict` is the tier column that stores a doubted spelling as UNVERIFIED; it is not the "
+        "strict reading of the validity.")
+    add("")
+    cs = get(cov, "strict_reading")
+    if isinstance(cs, dict):
+        tc, ts = get(cov, "token_coverage") or {}, cs.get("token_coverage") or {}
+        add("Coverage of development text (word tokens; text the lists have partly seen; not typing accuracy and "
+            "not voice accuracy):")
+        add("")
+        L.extend(table(["set", "words found, first reading", "share of tokens, first reading",
+                        "words found, strict reading", "share of tokens, strict reading"],
+                       [(s, (tc.get(s) or {}).get("types_found_in_dev_text"), pct((tc.get(s) or {}).get("all_dev_text")),
+                         v.get("types_found_in_dev_text"), pct(v.get("all_dev_text"))) for s, v in ts.items()],
+                       right=(1, 2, 3, 4), compare=False))
+        sw, ss = get(cov, "size_sweep") or {}, cs.get("size_sweep") or {}
+        sizes = [str(k) for k in (sw.get("sizes") or [])]
+        for name in sw.get("lists") or []:
+            a, b = sw.get(name) or {}, ss.get(name) or {}
+            L.extend(table([f"size ({name})", "rows, first reading", "share of tokens, first reading",
+                            "rows, strict reading", "share of tokens, strict reading"],
+                           [(k, (a.get(k) or {}).get("rows"), pct((a.get(k) or {}).get("token_coverage")),
+                             (b.get(k) or {}).get("rows"), pct((b.get(k) or {}).get("token_coverage")))
+                            for k in sizes if isinstance(a.get(k), dict)], right=(1, 2, 3, 4), compare=False))
+    ns = get(neg, "strict_reading")
+    if isinstance(ns, dict):
+        sets, sets_s = get(neg, "sets") or {}, ns.get("sets") or {}
+        gates = sorted({g for name in READINGS_LABELS for g in ((sets.get(name) or {}).get("passed") or {})})
+        add("Labelled words (agreements of language models, not a linguist's list) that pass each gate, first "
+            "reading / strict reading. `production` is the larger production list.")
+        add("")
+        def both(name: str, g: str) -> str:
+            a = ((sets.get(name) or {}).get("passed") or {}).get(g)
+            b = ((sets_s.get(name) or {}).get("passed") or {}).get(g)
+            return f"{n(a.get('k')) if isinstance(a, dict) else NM} / {n(b.get('k')) if isinstance(b, dict) else NM}"
+        L.extend(table(["gate"] + [f"{name} (of {n((sets.get(name) or {}).get('candidates'))})"
+                                   for name in READINGS_LABELS],
+                       [[g] + [both(name, g) for name in READINGS_LABELS] for g in gates],
+                       right=(1, 2, 3), compare=False))
+        behind = ns.get("labelled_words_in_the_production_list_by_route_and_curated_documents") or {}
+        L.extend(table(["label: basis of the first reading / documents inside curated sources",
+                        "labelled words in the larger production list"],
+                       [(f"{name}: {k}", c) for name in READINGS_LABELS for k, c in sorted((behind.get(name) or {}).items())],
+                       right=(1,), compare=False))
+    alternatives(st, L)
+
+
+ALT_ROWS = (("accepted", "accepted alternative: a rule accepts the spelling beside another"),
+            ("candidate", "candidate for an accepted alternative: the rarer spelling, different in a named class only"),
+            ("weaker", "rarer spelling, different in another class too"),
+            ("open", "open pair: no rule decides and no spelling is far ahead"),
+            ("mistake", "confirmed mistake: a rule or the engine names it"))
+
+
+def alternatives(st: Dict[str, Dict[str, object]], L: List[str]) -> None:
+    """Section 22: accepted alternatives, open pairs and confirmed mistakes (run r3d and later)."""
+    alt = get(st["properties"], "spelling_alternatives")
+    if not isinstance(alt, dict):
+        return
+    add = L.append
+    add("## 22. Accepted alternative spellings, open pairs and confirmed mistakes")
+    add("")
+    add("The column `spelling_alternative` says where a spelling stands. Named classes: "
+        f"{', '.join(alt.get('classes') or [])} (the nasal sign, vowel length, ba/va, the sibilants, a final "
+        "halanta). The column `spelling` is unchanged: a candidate still has the level `weaker-variant` there, "
+        "so it is not a row of the production list and `aliases.tsv` still points from it to the most used "
+        "spelling. Whether it should be recognised and left uncorrected is a decision for the build.")
+    add("")
+    words = alt.get("words") or {}
+    levels = sorted({k for c in words.values() for k in c if k not in ("words", "validated_first", "validated_strict")})
+    L.extend(table(["spelling_alternative", "words", "validated, first reading", "validated, strict reading"]
+                   + [f"level {k}" for k in levels],
+                   [[f"{key}: {title}", (words.get(key) or {}).get("words", 0), (words.get(key) or {}).get("validated_first", 0),
+                     (words.get(key) or {}).get("validated_strict", 0)] + [(words.get(key) or {}).get(k, 0) for k in levels]
+                    for key, title in ALT_ROWS], right=tuple(range(1, 4 + len(levels))), compare=False))
+    kinds = alt.get("weaker_spellings_by_the_classes_that_separate_them_from_the_widest_spelling") or {}
+    L.extend(table(["weaker spelling: classes that separate it from the widest spelling of its cluster", "words"],
+                   list(kinds.items())[:40], right=(1,), compare=False))
+    by = get(st["outputs"], "aliases", "by_kind_spelling_level_and_spelling_alternative") or {}
+    L.extend(table(["alias rows: kind / spelling level of the input / spelling_alternative of the input", "rows"],
+                   sorted(by.items()), right=(1,), compare=False))
+    add(f"What would decide: {alt.get('what_would_decide') or NM}.")
+    add("")

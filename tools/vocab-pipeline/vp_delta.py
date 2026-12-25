@@ -34,7 +34,8 @@ import vp_properties as vp
 import vp_registry as vr
 
 WATCHED = ("validity_band", "validity_basis", "spelling", "tier", "tier_cleared", "w_all", "w_cleared",
-           "distribution", "n_groups", "freq_confidence")
+           "distribution", "n_groups", "freq_confidence", "validity_band_strict", "validity_basis_strict")
+STRICT_BAND = "validity_band_strict"
 DELTA_COLUMNS = ("word", "in_added_source", "changed") + tuple(
     f"{side}_{name}" for name in WATCHED for side in ("base", "new"))
 WEIGHTS = ("w_all", "w_cleared")
@@ -64,26 +65,62 @@ def run_stage(run: vc.Run, compare: Optional[str] = None) -> Dict[str, object]:
         raise SystemExit("delta: this run has no base run (it was not made with --base)")
     base_run = vc.Run(run.root, base["base"])
     recomputed = "add_source" not in base
+    added_id = base.get("add_source")
+    started_from = base["base"]
     if compare and compare != base_run.id:
-        # A run recomputed from the same base holds the same words from the same sources, so it can
-        # stand in for the base: the difference is then what the added source changes under the
-        # code of that run, with no change of code mixed in.
+        # A run that goes back to the same full run and added no source holds the words of that run
+        # from its sources, so it can stand in for the base: the difference is then what the added
+        # source changes under the code of that run, with no change of code mixed in. Either run
+        # may have been recomputed on the way (``vc.lineage``).
         other = vc.Run(run.root, compare)
-        other_base = vc.compared_base(other)
-        if recomputed or other_base is None or "add_source" in other_base or other_base["base"] != base_run.id:
-            raise SystemExit(f"delta: run {compare} is not a run recomputed from {base_run.id}, the base of this run")
+        root, added_id = vc.lineage(run)
+        other_root, other_added = vc.lineage(other)
+        if added_id is None or other_added is not None or other_root != root or vc.compared_base(other) is None:
+            raise SystemExit(f"delta: run {compare} is not a run recomputed from {root}, the run to which this "
+                             "one added a source")
         base_run = other
+        recomputed = False
+        started_from = root
     added = None
     if not recomputed:
-        added = next((s.index for s in vr.read(run.work / "registry.tsv") if s.id == base["add_source"] and s.used), None)
+        added = next((s.index for s in vr.read(run.work / "registry.tsv") if s.id == added_id and s.used), None)
         if added is None:
-            raise SystemExit(f"delta: {base['add_source']} is not a used source of this run")
+            raise SystemExit(f"delta: {added_id} is not a used source of this run")
     ocol, old_rows = _table(base_run.out / "research.tsv.gz")
     ncol, new_rows = _table(run.out / "research.tsv.gz")
     watched = [w for w in WATCHED if w in ocol and w in ncol]
     changed = {w: 0 for w in watched}
     changed_elsewhere = {w: 0 for w in watched}
-    transitions: Dict[str, Dict[str, int]] = {"validity_band": {}, "spelling": {}, "tier": {}, "tier_cleared": {}}
+    transitions: Dict[str, Dict[str, int]] = {"validity_band": {}, "spelling": {}, "tier": {}, "tier_cleared": {},
+                                              STRICT_BAND: {}}
+    both_strict = STRICT_BAND in ocol and STRICT_BAND in ncol
+    production_strict = {k: {"base": 0, "this_run": 0, "entered": 0, "left": 0} for k in ("larger", "cleared")}
+
+    def strict(row: Sequence[str], col: Dict[str, int], larger: bool, cleared: bool) -> Tuple[bool, bool]:
+        """The same two lists when only the rows the strict reading validates are kept."""
+        keep = both_strict and row[col[STRICT_BAND]] in vp.VALIDATED_BANDS
+        return larger and keep, cleared and keep
+    # What the strict reading says of the words and rows that the added source brought into the
+    # first reading (counts only).
+    newly: Dict[str, object] = {"words": 0, "by_band_of_the_strict_reading": {}, "by_basis_of_the_strict_reading": {},
+                                "by_basis_of_the_first_reading_and_band_of_the_strict_reading": {}}
+    entered_kept = {k: {"entered_in_the_first_reading": 0, "of_these_validated_by_the_strict_reading": 0,
+                        "of_these_attested_by_the_added_source": 0,
+                        "of_these_attested_by_it_and_validated_by_the_strict_reading": 0}
+                    for k in ("larger", "cleared")}
+
+    def tally(d: object, key: str) -> None:
+        d[key] = d.get(key, 0) + 1  # type: ignore[index,attr-defined]
+
+    def entered(key: str, row: Sequence[str], attested: bool) -> None:
+        kept = both_strict and row[ncol[STRICT_BAND]] in vp.VALIDATED_BANDS
+        e = entered_kept[key]
+        e["entered_in_the_first_reading"] += 1
+        e["of_these_validated_by_the_strict_reading"] += kept
+        e["of_these_attested_by_the_added_source"] += attested
+        e["of_these_attested_by_it_and_validated_by_the_strict_reading"] += (attested and kept)
+    to_weaker: Dict[str, int] = {}
+    to_weaker_kinds: Dict[str, int] = {}
     by_base_rule: Dict[str, Dict[str, int]] = {"words": {}, "frequent_words": {}}
     rule_at = ocol.get("tier_rule")
     weight_size: Dict[str, Dict[str, int]] = {"w_all": {}, "w_cleared": {}}
@@ -109,12 +146,20 @@ def run_stage(run: vc.Run, compare: Optional[str] = None) -> Dict[str, object]:
             larger, cleared = _in_production(new, ncol)
             production["larger"]["this_run"] += larger
             production["cleared"]["this_run"] += cleared
+            larger_s, cleared_s = strict(new, ncol, larger, cleared)
+            production_strict["larger"]["this_run"] += larger_s
+            production_strict["cleared"]["this_run"] += cleared_s
             if old is None or old[0] != new[0]:
                 words["new_words"] += 1
                 band = new[ncol["validity_band"]]
                 new_by_band[band] = new_by_band.get(band, 0) + 1
                 production["larger"]["entered"] += larger
                 production["cleared"]["entered"] += cleared
+                for key, now in (("larger", larger), ("cleared", cleared)):
+                    if now:
+                        entered(key, new, here)
+                production_strict["larger"]["entered"] += larger_s
+                production_strict["cleared"]["entered"] += cleared_s
                 out.row([new[0], 1 if here else 0, "new"] + [
                     x for w in WATCHED for x in ("-", new[ncol[w]] if w in ncol else "-")])
                 rows_out += 1
@@ -127,6 +172,21 @@ def run_stage(run: vc.Run, compare: Optional[str] = None) -> Dict[str, object]:
                 production[key]["base"] += was
                 production[key]["entered"] += (now and not was)
                 production[key]["left"] += (was and not now)
+                if now and not was:
+                    entered(key, new, here)
+            if here and both_strict and old[ocol["validity_band"]] not in vp.VALIDATED_BANDS \
+                    and new[ncol["validity_band"]] in vp.VALIDATED_BANDS:
+                newly["words"] += 1  # type: ignore[operator]
+                band_s = new[ncol[STRICT_BAND]]
+                tally(newly["by_band_of_the_strict_reading"], band_s)
+                tally(newly["by_basis_of_the_strict_reading"], new[ncol["validity_basis_strict"]])
+                tally(newly["by_basis_of_the_first_reading_and_band_of_the_strict_reading"],
+                      f"{new[ncol['validity_basis']]} -> {band_s}")
+            was_larger_s, was_cleared_s = strict(old, ocol, was_larger, was_cleared)
+            for key, was, now in (("larger", was_larger_s, larger_s), ("cleared", was_cleared_s, cleared_s)):
+                production_strict[key]["base"] += was
+                production_strict[key]["entered"] += (now and not was)
+                production_strict[key]["left"] += (was and not now)
             diff = [w for w in watched if old[ocol[w]] != new[ncol[w]]]
             old_row, old = old, next(old_rows, None)
             if rule_at is not None and was_larger:
@@ -138,6 +198,11 @@ def run_stage(run: vc.Run, compare: Optional[str] = None) -> Dict[str, object]:
             if not diff:
                 continue
             words["words_of_the_base_run_with_any_change"] += 1
+            if "spelling" in diff and new[ncol["spelling"]] == vp.S_WEAKER and "spelling_alternative" in ncol:
+                # a spelling the added text made the rarer one: by what separates it from the widest spelling
+                tally(to_weaker, f"{old_row[ocol['spelling']]} -> {vp.S_WEAKER}: spelling_alternative "
+                                 f"{new[ncol['spelling_alternative']]}")
+                tally(to_weaker_kinds, f"{old_row[ocol['spelling']]} -> {vp.S_WEAKER}: {new[ncol['variant_kinds']]}")
             for w in diff:
                 changed[w] += 1
                 if not here:
@@ -158,8 +223,8 @@ def run_stage(run: vc.Run, compare: Optional[str] = None) -> Dict[str, object]:
             words["words_of_the_base_run_missing_in_this_run"] += 1
             old = next(old_rows, None)
     stats: Dict[str, object] = {
-        "base": base_run.id, "started_from": base["base"], "added_source": base.get("add_source", "-"),
-        "recomputed_from_stage": base.get("from", "-"),
+        "base": base_run.id, "started_from": started_from, "added_source": added_id or "-",
+        "recomputed_from_stage": base.get("from", "-") if recomputed else "-",
         "tier_by_tier_rule_of_the_base_run": {
             "production_words": dict(sorted(by_base_rule["words"].items())),
             f"production_words_with_{FREQUENT_MIN_COUNT}_or_more_occurrences":
@@ -175,6 +240,20 @@ def run_stage(run: vc.Run, compare: Optional[str] = None) -> Dict[str, object]:
         "tier_cleared_transitions": dict(sorted(transitions["tier_cleared"].items())),
         "weight_change_size": weight_size,
         "production": production,
+        "production_by_the_strict_reading": production_strict if both_strict
+        else "NOT_MEASURED: one of the two tables has no strict reading",
+        "band_strict_transitions": dict(sorted(transitions[STRICT_BAND].items())),
+        "words_of_the_base_run_that_the_added_source_attests_and_the_first_reading_newly_validates":
+            {k: (dict(sorted(v.items())) if isinstance(v, dict) else v) for k, v in newly.items()}
+            if both_strict and added is not None else "NOT_MEASURED",
+        "rows_that_entered_a_production_list": entered_kept if both_strict else "NOT_MEASURED",
+        "spelling_levels_that_became_weaker_variant": {
+            "by_spelling_alternative": dict(sorted(to_weaker.items())),
+            "by_the_classes_that_separate_the_word_from_the_widest_spelling":
+                dict(sorted(to_weaker_kinds.items(), key=lambda kv: (-kv[1], kv[0]))),
+            "note": "candidate: the word differs from the widest spelling only by the nasal sign, vowel length, "
+                    "ba/va, a sibilant or a final halanta, as older, literary and regional spellings do",
+        },
         "new_words_by_band": dict(sorted(new_by_band.items())),
         "delta_file": name, "delta_rows": rows_out,
         "note": "a word the added source does not attest can change too: the weights are shares of register totals, "

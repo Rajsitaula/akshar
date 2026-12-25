@@ -108,11 +108,54 @@ A word is validated only on positive evidence, and the route that validated it i
 
 Every route below the first four also requires that the word is not a suspected one-slip
 neighbour of a far more frequent word, not a known mistake and not a joined pair. The web route
-also requires that two spellings of the word are not left undecided. An origin group counts as
-curated unless `sources_policy.json` lists it under `uncurated_groups` (web crawls, social
-media, subtitles, automatic speech transcripts, scanned text, lists derived by a program); the
-reason is written next to each. The cut-offs are constants in `vp_properties.py` and are
-reported with every run. They were set before the run and not tuned on labelled words.
+also requires that two spellings of the word are not left undecided. The cut-offs are constants
+in `vp_properties.py` and are reported with every run. They were set before the run and not
+tuned on labelled words.
+
+Curated origins. `sources_policy.json` lists every origin group under `curated_groups` or
+under `uncurated_groups` (web crawls, social media, subtitles, automatic speech transcripts,
+scanned text, text converted by a program, lists derived by a program), with a reason next to
+each, and `uncurated_sources` names single sources inside a curated group that are not edited
+text (talk pages of a wiki, for example). The registry stage stops when a used group is in
+neither list: until run r3c a group that nobody had looked at counted as curated, and one
+occurrence in such a group validated words. `curation_undecided` names the curated groups whose
+status was taken from the source's own description and that no reader has confirmed. A key
+written `sha256:` and 16 hex digits stands for the group whose name has that SHA-256 prefix; it
+is used where the private-corpus guard does not let a tracked file hold the name of a public
+source because the name coincides with an entry of a local identifier list.
+
+No route asks for a number of occurrences or documents of a word as such. A word seen once is
+validated when a list, the engine, a validated stem or two origins carry it, and no count
+validates a frequent word. The cut-off of the route `curated-documents` is about one kind of
+evidence only: how much edited text must show a word that nothing else vouches for. Every run
+counts the validated words of both readings by route and by occurrences
+(`rare_words_by_route` in the statistics, section 21 of the report).
+
+Two readings of the validity. Every list carries two pairs of columns, and neither replaces
+the other:
+
+- `validity_band`, `validity_basis` (the first reading, the one of every run up to r3c): a
+  group counts as curated when the policy lists it as curated or names it under
+  `curated_in_the_first_reading`, every source of such a group counts, and the route
+  `curated-documents` asks for 3 documents in all sources together. One occurrence in a curated
+  origin and two documents of a web crawl therefore validate a word.
+- `validity_band_strict`, `validity_basis_strict` (the strict reading): the lists of the policy
+  file as written, counted source by source, and the route `curated-documents` asks for 3
+  documents inside curated sources (`curated_docs_strict`). One curated origin with 3 documents
+  still validates a word, so one source is enough. A word with one curated origin that no curated
+  route takes is judged by the web route like a word without one. The strict band is never above
+  the first.
+
+The rows of every list, the kinds, the stored marks, the weights and the tiers are those of the
+first reading. A word that the strict reading does not validate is not deleted from any table:
+its strict band is `unverified` and its evidence stays beside it. A build that wants the strict
+reading keeps the rows whose `validity_band_strict` is `high` or `valid`; in the production list
+the column `strict_note` says `not-in-strict` for a row it would leave out and
+`root-not-in-strict` for a row that the strict reading validates while the root the engine
+recognises it from on the device, or the entry in common use that makes it INFLECTED, is not
+validated by it. The tier such a row would have without that entry is not computed. Both
+readings concern linguistic confidence only. Neither is a clearance for distribution, which is
+a property of its own, and which reading serves typing better is not measured.
 
 `unverified` means "no positive evidence yet". It is not a judgement that the word is wrong:
 most single-occurrence web tokens are there, and they stay in `unverified.tsv.gz`.
@@ -220,6 +263,24 @@ accepts both ways. Everything else is `undecided` and nothing is preferred.
 pairs, and the far weaker spelling of a cluster with the most widely used one as its target
 (kind `variant`: reported, never forced), in both cases only when the target is itself a
 validated word with an acceptable spelling.
+
+Accepted alternatives and confirmed mistakes are kept apart in the column
+`spelling_alternative`. `accepted`: a rule accepts the spelling beside another one (levels
+`accepted-both`, `secondary-variant`). `mistake`: a rule or the engine names the mistake and
+its target (`misspelling`, `joined`). `open`: no rule decides and no spelling of the cluster is
+far ahead (`undecided`, `contested`). `candidate`: the spread alone calls the spelling the weaker
+one (level `weaker-variant`), and it differs from the most used spelling only by the nasal
+sign, vowel length, ब/व, a sibilant or a final halanta. Older, literary and regional spellings
+differ from the common one in exactly these classes, and they are rare beside it, so the spread
+cannot tell them from a slip: such a word is a candidate for an accepted alternative and is not
+called a mistake. `weaker`: the same level with a difference in another class. The column
+`spelling` and the row sets are unchanged by this: a candidate still has the level
+`weaker-variant`, is not a row of the production list, and `aliases.tsv` still names the most
+used spelling as its target. A build that follows "recognised, never corrected" for such
+spellings takes them from `validated.tsv.gz` and leaves out the alias rows whose input is a
+candidate. What would turn a candidate into an accepted alternative: a rule of the grammar skill
+for the pair or its class, both spellings as headwords of independent dictionaries compiled by
+people, the spelling kept through whole documents or registers, or a reader.
 
 The rules of the skill that are encoded, with the section each cites, and the rules that are
 not encoded because they cannot be stated without exceptions, are listed in `vp_rules.py` and
@@ -341,5 +402,13 @@ accuracy of the three choices are not measured by this pipeline.
 - A run can also take the tables of the earlier stages of a finished run as they are and compute
   the later stages again (`--base <run> --from <stage>`). It is as good as its base: a change in
   a source or in an earlier stage needs a full run.
+- The route `curated-and-another` is the same in both readings: one occurrence in a curated
+  origin and one in another independent origin that is not the web crawls validate a word. The
+  statistics of a run count the words of that route by their documents inside curated sources.
+- A list has no documents. A word whose one curated origin is a list derived by a program
+  from edited text can reach the route `curated-documents` only through the documents of other
+  sources in the first reading, and not at all in the strict one.
+- The curated status of a group is read from the description its collector wrote. For the groups
+  under `curation_undecided` nobody has compared that description with the text.
 - Development text is part of the text some type lists were counted from, so coverage of
   development text is measured on text the vocabulary has seen.

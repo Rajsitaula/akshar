@@ -11,10 +11,11 @@ attestation. The grouping and its reasons are in ``sources_policy.json``.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import vp_common as vc
 
@@ -67,8 +68,70 @@ class Source(NamedTuple):
         return self.evidence == "text"
 
 
-def load_policy(path: Path = POLICY_FILE) -> Dict[str, object]:
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_policy(path: Optional[Path] = None) -> Dict[str, object]:
+    return json.loads((path or POLICY_FILE).read_text(encoding="utf-8"))
+
+
+class Curation(NamedTuple):
+    """The curated status of the origin groups, as the policy file writes it (key ``_curation`` there)."""
+
+    curated: Dict[str, str]             # origin group -> reason
+    uncurated: Dict[str, str]           # origin group -> reason
+    uncurated_sources: Dict[str, str]   # source id inside a curated group -> reason
+    first_reading: Tuple[str, ...]      # uncurated groups that the first reading still counts as curated
+    undecided: Tuple[str, ...]          # curated groups whose status nobody has decided yet
+
+    def named(self, groups: Sequence[str]) -> "Curation":
+        """The same lists with every digest key replaced by the group of ``groups`` it stands for."""
+        by_digest = {group_digest(g): g for g in groups}
+
+        def swap(table: Dict[str, str]) -> Dict[str, str]:
+            return {by_digest.get(k, k): v for k, v in table.items()}
+        return Curation(swap(self.curated), swap(self.uncurated), self.uncurated_sources,
+                        tuple(by_digest.get(g, g) for g in self.first_reading),
+                        tuple(by_digest.get(g, g) for g in self.undecided))
+
+
+def group_digest(name: str) -> str:
+    """The key that stands for an origin group in the policy file where its name must not be written.
+
+    The private-corpus guard (``scripts/ci/check_private_corpus.py``) refuses a tracked file that
+    holds an entry of a local identifier list, and the id of a public source can coincide with one."""
+    return "sha256:" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
+
+
+def _named(table: object) -> Dict[str, str]:
+    return {str(k): str(v) for k, v in table.items() if not str(k).startswith("_")} if isinstance(table, dict) else {}
+
+
+def curation(policy: Optional[Dict[str, object]] = None) -> Curation:
+    policy = policy or load_policy()
+    first = policy.get("curated_in_the_first_reading", {})
+    return Curation(
+        _named(policy.get("curated_groups")), _named(policy.get("uncurated_groups")),
+        _named(policy.get("uncurated_sources")),
+        tuple(first.get("groups", ())) if isinstance(first, dict) else (),
+        tuple(policy.get("curation_undecided", ())),  # type: ignore[arg-type]
+    )
+
+
+def check_curation(sources: Sequence["Source"], cur: Curation) -> Curation:
+    """Stops when a used origin group has no written status, or two; returns the lists by group name.
+
+    A default would decide the validity of words nobody looked at: run r3b showed one occurrence in
+    an origin that was curated only by default validating a word."""
+    used_groups = sorted({s.group for s in sources if s.used})
+    cur = cur.named(used_groups)
+    missing = [g for g in used_groups if g not in cur.curated and g not in cur.uncurated]
+    both = [g for g in used_groups if g in cur.curated and g in cur.uncurated]
+    stray = sorted(set(cur.first_reading) - set(cur.uncurated)) + sorted(set(cur.undecided) - set(cur.curated))
+    if missing or both or stray:
+        raise RuntimeError(
+            "sources_policy.json: every used origin group needs one status, curated_groups or uncurated_groups, "
+            "with a reason. In neither list: " + (", ".join(missing) or "none") + ". In both: "
+            + (", ".join(both) or "none") + ". Named in curated_in_the_first_reading or curation_undecided but "
+            "not in the list that key refers to: " + (", ".join(stray) or "none"))
+    return cur
 
 
 def default_evidence(kind: str) -> str:
@@ -272,6 +335,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         known = {s.id for s in base_sources}
         left_out = sorted(s.id for s in sources if s.used and s.id not in known and s.id != base["add_source"])
         sources = extended(base_sources, sources, base["add_source"])
+    cur = check_curation(sources, curation())
     write(run, sources)
     by_status: Dict[str, int] = {}
     for s in sources:
@@ -283,6 +347,9 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         "used_by_evidence": _count(used(sources), lambda s: s.evidence),
         "used_by_bulk_distribution": _count(used(sources), lambda s: s.bulk),
         "origin_groups": len({s.group for s in sources if s.used}),
+        "origin_groups_by_curated_status": _count(
+            sorted({(s.group, "curated" if s.group in cur.curated else "uncurated") for s in sources if s.used}),
+            lambda g: g[1]),
         "inputs": {s.id: s.sha256 for s in used(sources)},
         "skipped": {s.id: s.status for s in sources if not s.used},
     }

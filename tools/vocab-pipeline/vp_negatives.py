@@ -79,8 +79,15 @@ def policies_of(production: List[str], col: Dict[str, int]) -> Set[str]:
     return offered
 
 
-def gates_of(row: List[str], production: Optional[List[str]], col: Dict[str, int]) -> Set[str]:
+STRICT_BAND = "validity_band_strict"
+
+
+def gates_of(row: List[str], production: Optional[List[str]], col: Dict[str, int], strict: bool = False) -> Set[str]:
+    """The gates a row passes. With ``strict`` the validity is the strict reading's: a row it does not
+    validate passes none, whatever list of the first reading holds it."""
     passed: Set[str] = set()
+    if strict and row[C[STRICT_BAND]] not in VALIDATED:
+        return passed
     if row[C["validity_band"]] in VALIDATED:
         passed.add("validated")
         if row[C["spelling"]] in vp.CORRECT_LEVELS:
@@ -166,6 +173,10 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     production = vc.Side(prod_path, skip_header=True)
     gates = [g for g in GATES if "tier_cleared" in prod_col or not g.endswith("_by_cleared_evidence")]
     counts: Dict[str, Dict[str, int]] = {}
+    counts_s: Dict[str, Dict[str, int]] = {}
+    with_strict = STRICT_BAND in C
+    bands_s: Dict[str, Dict[str, int]] = {}
+    docs_behind: Dict[str, Dict[str, int]] = {}
     bands: Dict[str, Dict[str, int]] = {}
     seen_alias: Dict[str, int] = {}
     for row in vc.rows(run.out / "research.tsv.gz", skip_header=True):
@@ -186,6 +197,20 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
                 c[g] = c.get(g, 0) + 1
             b = bands.setdefault(name, {})
             b[row[C["validity_band"]]] = b.get(row[C["validity_band"]], 0) + 1
+        if with_strict:
+            passed_s = gates_of(row, prod, prod_col, True)
+            for name in names:
+                c = counts_s.setdefault(name, {"n": 0})
+                c["n"] += 1
+                for g in passed_s:
+                    c[g] = c.get(g, 0) + 1
+                b = bands_s.setdefault(name, {})
+                b[row[C[STRICT_BAND]]] = b.get(row[C[STRICT_BAND]], 0) + 1
+                if prod is not None and name.startswith("labelled-"):
+                    # the labelled words in the production list: their route and the curated documents behind it
+                    key = row[C["validity_basis"]] + " / curated documents " + vp.docs_bucket(int(row[C["curated_docs"]]))
+                    d = docs_behind.setdefault(name, {})
+                    d[key] = d.get(key, 0) + 1
     sets: Dict[str, object] = {}
     for name in sorted(counts):
         c = counts[name]
@@ -213,8 +238,22 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
             "precision_on_this_mix": _rate(tp, tp + fp),
         }
     props = run.read_stats("properties")
+    sets_s: Dict[str, object] = {}
+    for name in sorted(counts_s):
+        c = counts_s[name]
+        sets_s[name] = {
+            "candidates": c["n"],
+            "by_validity_band_strict": dict(sorted(bands_s[name].items())),
+            "passed": {g: _rate(c.get(g, 0), c["n"]) for g in gates},
+        }
     stats = {
         "sets": sets,
+        "strict_reading": {
+            "what": "the same gates when a row counts only if its validity_band_strict is high or valid",
+            "sets": sets_s,
+            "labelled_words_in_the_production_list_by_route_and_curated_documents": {
+                name: dict(sorted(d.items())) for name, d in sorted(docs_behind.items())},
+        } if with_strict else "NOT_MEASURED: the table has no strict reading",
         "labelled_wrong_words_by_route": routes.result(),
         "negative_sets_pooled": list(negative_sets),
         "pooled": summary,

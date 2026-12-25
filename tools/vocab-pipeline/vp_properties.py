@@ -38,8 +38,10 @@ import sys
 from pathlib import Path
 from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Tuple
 
+import vp_attest
 import vp_common as vc
 import vp_morph as vm
+import vp_normalize as vn
 import vp_registry as vr
 import vp_rules as vrules
 import vp_tiers as vt
@@ -174,6 +176,10 @@ def load_model(path: Path) -> Model:
     return Model(d["intercept"], tuple(d["weights"]), d["thresholds"]["valid"], d["thresholds"]["high"])
 
 
+# The two routes on which one curated origin validates a word; a run reports how many documents
+# inside curated sources stand behind each.
+CURATED_ROUTES_MEASURED = ("evidence:curated-documents", "evidence:curated-and-another")
+
 # Cut-offs of the evidence bands. Each is a statement about evidence, not about a word; the
 # report of a run shows what each route let through.
 CURATED_ALONE_MIN_DOCS = 3      # one curated origin and nothing else: this many documents
@@ -184,10 +190,77 @@ HIGH_MIN_CURATED = 2            # independent curated origins for the stricter b
 ROOT_MIN_FORMS = 2              # attested regular forms that make an unlisted word a root
 
 
+class Curated:
+    """Which origins count as curated, in each of the two readings (``sources_policy.json: _curation``).
+
+    The first reading is the one of every run up to r3c: a group counts as curated when the policy
+    lists it as curated or names it in ``curated_in_the_first_reading``, and every source of such a
+    group counts. The strict reading takes the lists as written and leaves out the sources of
+    ``uncurated_sources``, so it asks source by source.
+    """
+
+    def __init__(self, sources: Sequence[vr.Source], cur: Optional[vr.Curation] = None) -> None:
+        cur = vr.check_curation(sources, cur or vr.curation())
+        used = [s for s in sources if s.used]
+        self.first = frozenset(s.group_index for s in used if s.group in cur.curated or s.group in cur.first_reading)
+        self.first_sources = frozenset(s.index for s in used if s.group_index in self.first)
+        self.strict_group = {s.index: s.group_index for s in used
+                             if s.group in cur.curated and s.id not in cur.uncurated_sources}
+        self.group_names = {s.group_index: s.group for s in used}
+        self.cur = cur
+
+    def strict_origins(self, a: Sequence[str]) -> int:
+        """Independent origins of a word that are curated in the strict reading."""
+        return len({self.strict_group[i] for i in map(int, a[3].split(",")) if i in self.strict_group})
+
+    def described(self) -> Dict[str, object]:
+        """The lists of the policy file as this run used them, for the statistics and the manifest."""
+        names = set(self.group_names.values())
+        cur = self.cur
+        return {
+            "curated_groups": {g: r for g, r in sorted(cur.curated.items()) if g in names},
+            "uncurated_groups": {g: r for g, r in sorted(cur.uncurated.items()) if g in names},
+            "uncurated_sources_inside_curated_groups": dict(sorted(cur.uncurated_sources.items())),
+            "uncurated_groups_the_first_reading_counts_as_curated": sorted(g for g in cur.first_reading if g in names),
+            "curated_groups_whose_status_nobody_decided": sorted(g for g in cur.undecided if g in names),
+            "first_reading": "validity_band, validity_basis: curated groups as every run up to r3c counted them; "
+                             "the route curated-documents counts the documents of all sources",
+            "strict_reading": "validity_band_strict, validity_basis_strict: the lists as written, source by source; "
+                              "the route curated-documents counts documents inside curated sources only",
+        }
+
+
 def curated_groups(run: vc.Run) -> frozenset:
-    """Indexes of the origin groups that count as curated (``sources_policy.json: uncurated_groups``)."""
-    uncurated = set(vr.load_policy().get("uncurated_groups", {})) - {"_note"}
-    return frozenset(s.group_index for s in vr.read(run.work / "registry.tsv") if s.group not in uncurated)
+    """Indexes of the origin groups that count as curated in the first reading."""
+    return Curated(vr.read(run.work / "registry.tsv")).first
+
+
+CURATED_DOCS_FILE = "curated-docs.tsv"
+
+
+def write_curated_docs(run: vc.Run, curated: Curated) -> int:
+    """``curated-docs.tsv``: word, documents inside the sources that are curated in the first reading,
+    the same for the strict reading. A word without any is left out. Counted from the normalized
+    lists of the curated sources: the attestation table holds the documents of all sources together,
+    and which source is curated is a matter of the policy, not of the attestation."""
+    dirs = [d for d in vn.norm_dirs(run) if d[0] in curated.first_sources or d[0] in curated.strict_group]
+    rows = 0
+    with vc.Writer(run.work / CURATED_DOCS_FILE) as out:
+        word, first, strict = "", 0, 0
+        for w, idx, _, ndocs in vp_attest.merged_hits(dirs, run.tmp):
+            if w != word:
+                if first or strict:
+                    out.row((word, first, strict))
+                    rows += 1
+                word, first, strict = w, 0, 0
+            if idx in curated.first_sources:
+                first += ndocs
+            if idx in curated.strict_group:
+                strict += ndocs
+        if first or strict:
+            out.row((word, first, strict))
+            rows += 1
+    return rows
 
 
 WEB_GROUP = "web-crawl"
@@ -198,8 +271,13 @@ def web_group_index(run: vc.Run) -> int:
     return next((s.group_index for s in vr.read(run.work / "registry.tsv") if s.used and s.group == WEB_GROUP), -1)
 
 
-def evidence_band(rec: Rec, level: str, curated: frozenset, web: int = -1) -> Tuple[str, str]:
+def evidence_band(rec: Rec, level: str, curated: frozenset, web: int = -1, n_curated: Optional[int] = None,
+                  curated_docs: Optional[int] = None) -> Tuple[str, str]:
     """(band, basis) from positive evidence alone; rules that exclude a word are applied by ``validity``.
+
+    ``n_curated`` and ``curated_docs`` are given by the strict reading: the curated origins counted
+    source by source, and the documents inside curated sources. Without them the curated origins
+    are the groups of ``curated`` and the route ``curated-documents`` counts every document.
 
     Routes, the first that applies:
 
@@ -214,16 +292,19 @@ def evidence_band(rec: Rec, level: str, curated: frozenset, web: int = -1) -> Tu
                           (the crawls hold copies of text published elsewhere, so next to
                           another origin they are not a second one), spelling not suspected  valid
     curated-documents     one curated origin, several documents, spelling not suspected     valid
-    broad-web-in-context  uncurated text only: many documents, Nepali sentence context,
+                          (the strict reading: several documents inside curated sources)
+    broad-web-in-context  no curated route applies: many documents, Nepali sentence context,
                           spelling neither suspected nor undecided                      valid
 
     Anything else is unverified. A count of occurrences is not evidence on any route.
     """
     a, m, ctx = rec.a, rec.m, rec.ctx
     group_ids = [int(g) for g in a[4].split(",")]
-    n_curated = sum(1 for g in group_ids if g in curated)
+    if n_curated is None:
+        n_curated = sum(1 for g in group_ids if g in curated)
     n_groups = len(group_ids) - (1 if web in group_ids and len(group_ids) > 1 else 0)
     docs = int(a[7])
+    route_docs = docs if curated_docs is None else curated_docs
     clean = level not in UNCLEAN_LEVELS
     if m[4] == "1" or m[3] == "root-known":
         return BAND_HIGH, "evidence:known-root"
@@ -238,9 +319,12 @@ def evidence_band(rec: Rec, level: str, curated: frozenset, web: int = -1) -> Tu
     if n_curated == 1 and clean:
         if n_groups >= 2:
             return BAND_VALID, "evidence:curated-and-another"
-        if docs >= CURATED_ALONE_MIN_DOCS:
+        if route_docs >= CURATED_ALONE_MIN_DOCS:
             return BAND_VALID, "evidence:curated-documents"
-    if n_curated == 0 and clean and level != S_UNDECIDED and docs >= WEB_MIN_DOCS and ctx is not None:
+    # A word with one curated origin that no curated route takes is judged like a word without one:
+    # more evidence never leaves a word worse off. (In the first reading such a word has fewer than
+    # three documents, so the line below never applies to it there.)
+    if clean and level != S_UNDECIDED and docs >= WEB_MIN_DOCS and ctx is not None:
         nepali, seen = int(ctx[6]), int(ctx[1])
         if nepali >= WEB_MIN_NEPALI_SENTENCES and nepali >= WEB_MIN_PURITY * seen:
             return BAND_VALID, "evidence:broad-web-in-context"
@@ -254,22 +338,27 @@ def validity(rec: Rec, model: Model, level: str, curated: frozenset, web: int = 
     evidence routes say before the rules, so that a run can report how many known mistakes the
     evidence alone would have let through.
     """
-    a, m = rec.a, rec.m
     p = model.score(features(rec))
     band, basis = evidence_band(rec, level, curated, web)
+    return (p,) + ruled(rec, band, basis) + (band,)
+
+
+def ruled(rec: Rec, band: str, basis: str) -> Tuple[str, str]:
+    """(band, basis) after the rules that take a word out whatever its evidence."""
+    a, m = rec.a, rec.m
     flag = vm.spelling_flag(m[2])
     if flag == "MISSPELT":
-        return p, BAND_NOT_VOCABULARY, "rule:paradigm-spelling", band
+        return BAND_NOT_VOCABULARY, "rule:paradigm-spelling"
     if flag == "JOINED":
-        return p, BAND_NOT_VOCABULARY, "rule:written-apart", band
+        return BAND_NOT_VOCABULARY, "rule:written-apart"
     if rec.cat is not None and rec.cat[4] != "-":
-        return p, BAND_OTHER_LANGUAGE, "rule:other-language:" + rec.cat[4], band
+        return BAND_OTHER_LANGUAGE, "rule:other-language:" + rec.cat[4]
     if int(a[9]) + int(a[10]) + int(a[11]) + int(a[12]) + int(a[13]) == 0:
-        return p, BAND_UNVERIFIED, "rule:fragment-source-only", band
+        return BAND_UNVERIFIED, "rule:fragment-source-only"
     if ocr_only(a) and basis not in ("evidence:known-root", "evidence:regular-form"):
         # Only scanned text shows it: nothing vouches for the spelling. Kept, never called invalid.
-        return p, BAND_UNVERIFIED, "rule:ocr-text-only", band
-    return p, band, basis, band
+        return BAND_UNVERIFIED, "rule:ocr-text-only"
+    return band, basis
 
 
 def ocr_only(a: Sequence[str]) -> bool:
@@ -304,6 +393,44 @@ UNCLEAN_LEVELS = (S_SUSPECT, S_MISSPELLING, S_JOINED, S_WEAKER, S_OCR)
 # A stem at one of these levels passes its level on to its regular forms.
 WEAK_STEM_LEVELS = (S_WEAKER, S_MISSPELLING, S_SUSPECT)
 
+# Between an accepted alternative spelling and a confirmed mistake (column ``spelling_alternative``).
+# The variation classes in which older, literary and regional spellings differ from the common
+# one (names of ``vp_variants.FEATURES``): the nasal sign, vowel length, ब/व, the sibilants and a
+# final halanta.
+ALTERNATIVE_CLASSES = frozenset({"nasal", "vowel-length", "ba-va", "sibilant", "final-halanta"})
+ALT_ACCEPTED = "accepted"       # a rule accepts the spelling beside another one
+ALT_CANDIDATE = "candidate"     # no rule decides; less used than another spelling, and different in those classes only
+ALT_WEAKER = "weaker"           # no rule decides; less used than another spelling, and different in another class
+ALT_OPEN = "open"               # no rule decides and no spelling of the cluster is far ahead
+ALT_MISTAKE = "mistake"         # a rule or the engine names the mistake
+ALT_NONE = "-"
+
+
+def alternative(level: str, kinds: str) -> str:
+    """Where a spelling stands between an accepted alternative and a confirmed mistake.
+
+    The spread of a cluster cannot tell an older, literary or regional spelling from a slip: both are
+    rare beside the common spelling. A word the spread calls weaker is therefore a candidate for an
+    accepted alternative when it differs from the widest spelling only in the classes in which such
+    spellings differ; it is no mistake until a rule or a reader says so. ``kinds`` is the column
+    ``variant_kinds``."""
+    if level in (S_BOTH, S_SECONDARY):
+        return ALT_ACCEPTED
+    if level in (S_MISSPELLING, S_JOINED):
+        return ALT_MISTAKE
+    if level in (S_UNDECIDED, S_CONTESTED):
+        return ALT_OPEN
+    if level == S_WEAKER:
+        named = kinds not in ("", "-") and set(kinds.split(",")) <= ALTERNATIVE_CLASSES
+        return ALT_CANDIDATE if named else ALT_WEAKER
+    return ALT_NONE
+
+
+def occurrences_bucket(n: int) -> str:
+    return str(n) if n < 3 else "3 to 9" if n < 10 else "10 to 99" if n < 100 else "100 or more"
+
+
+OCCURRENCE_BUCKETS = ("0", "1", "2", "3 to 9", "10 to 99", "100 or more")
 SUSPECT_RATIO = 20      # the ratio of tools/dict-pipeline/vocabulary_admission.NEIGHBOUR_RATIO
 WEAKER_RATIO = SUSPECT_RATIO    # documents of the widest spelling against documents of this one
 WEAKER_MIN_TEXT_ORIGINS = 3     # independent text origins the widest spelling must have
@@ -535,6 +662,9 @@ COLUMNS = (
     "tier", "flags", "tier_rule", "tier_strict", "flags_strict",
     "tier_cleared", "flags_cleared", "tier_rule_cleared", "tier_cleared_strict", "flags_cleared_strict",
     "label", "label_judge",
+    # the strict reading of the validity (added after the columns of run r3c, which keep their places)
+    "validity_band_strict", "validity_basis_strict", "curated_docs", "curated_docs_strict",
+    "spelling_alternative",
 )
 # The four tiers of a word: the scope of the evidence, and whether a doubted spelling is held back.
 TIER_VARIANTS = {
@@ -571,16 +701,33 @@ def with_stem(m: Sequence[str], vrow: Sequence[str], sb: Optional[Sequence[str]]
     return band, basis, level, evidence
 
 
+def with_stem_strict(m: Sequence[str], band: str, basis: str, level: str, sb: Optional[Sequence[str]]) -> Tuple[str, str]:
+    """(band, basis) of the strict reading once the strict band of the stem is known (``with_stem``,
+    for the band alone: the spelling level is the same in both readings)."""
+    if sb is None or m[3] == "form-of-known-root":
+        return band, basis
+    if sb[3] in VALIDATED_BANDS and band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet" \
+            and level not in UNCLEAN_LEVELS and level != S_UNDECIDED:
+        return BAND_VALID, "evidence:form-of-validated-stem"
+    return band, basis
+
+
+def docs_bucket(n: int) -> str:
+    return str(n) if n < 3 else "3 or more"
+
+
 def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     model_path = Path(model) if model else run.work / "validity-model.json"
     mdl = load_model(model_path)
     sources = vr.read(run.work / "registry.tsv")
     source_ids = {s.index: s.id for s in sources}
 
-    curated = curated_groups(run)
+    curation = Curated(sources)
+    curated = curation.first
     web = web_group_index(run)
     starters = vt.starter_words()
     cleared_groups = ClearedGroups(sources)
+    words_with_curated_docs = write_curated_docs(run, curation)
 
     # Pass 1: spelling and validity of every word; (stem, word) for forms of stems outside the list
     # that have no evidence of their own yet; and the words whose own evidence makes them an entry
@@ -590,6 +737,10 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     mistakes: Dict[str, int] = {}
     cluster_decided: Dict[str, int] = {}
     web_route = {"outside_the_context_sample": 0, "in_the_sample_but_not_in_enough_nepali_sentences": 0}
+    curated_docs = vc.Side(run.work / CURATED_DOCS_FILE)
+    route_docs: Dict[str, Dict[str, int]] = {}      # curated route -> documents inside curated sources -> words
+    sole_origin: Dict[str, Dict[str, int]] = {}     # the one curated origin of such a word -> route -> words
+    readings: Dict[str, Dict[str, int]] = {}        # basis of the first reading -> what the other readings say
     with vc.Writer(run.work / "validity.tsv") as out, vc.Writer(run.work / "bands.tsv") as bands, \
             vc.Writer(run.work / "common-root-candidates.tsv") as roots_out:
         for rec in joined(run):
@@ -601,7 +752,30 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                     and vv.is_supported(rec.m[3], rec.m[2], rec.m[4] == "1", int(rec.a[11])):
                 cluster_decided[level] = cluster_decided.get(level, 0) + 1
             p, band, basis, by_evidence = validity(rec, mdl, level, curated, web)
-            out.row((rec.a[0], f"{p:.3f}", band, basis, level, evidence, target))
+            cd = curated_docs.get(rec.a[0])
+            docs_first, docs_strict = (int(cd[1]), int(cd[2])) if cd is not None else (0, 0)
+            band_s, basis_s = ruled(rec, *evidence_band(
+                rec, level, curated, web, curation.strict_origins(rec.a), docs_strict))
+            if band in VALIDATED_BANDS:
+                seen = readings.setdefault(basis, {"words": 0, "not_validated_when_only_the_documents_are_counted_"
+                                                   "inside_curated_sources": 0, "not_validated_in_the_strict_reading": 0,
+                                                   "valid_instead_of_high_in_the_strict_reading": 0})
+                seen["words"] += 1
+                if band_s not in VALIDATED_BANDS:
+                    seen["not_validated_in_the_strict_reading"] += 1
+                elif band_s != band:
+                    seen["valid_instead_of_high_in_the_strict_reading"] += 1
+                if basis in CURATED_ROUTES_MEASURED:
+                    by_docs = route_docs.setdefault(basis, {})
+                    bucket = docs_bucket(docs_first)
+                    by_docs[bucket] = by_docs.get(bucket, 0) + 1
+                    origin = next((curation.group_names[int(g)] for g in rec.a[4].split(",") if int(g) in curated), "-")
+                    by_route = sole_origin.setdefault(origin, {})
+                    by_route[basis] = by_route.get(basis, 0) + 1
+                    if basis == "evidence:curated-documents" and ruled(rec, *evidence_band(
+                            rec, level, curated, web, None, docs_first))[0] not in VALIDATED_BANDS:
+                        seen["not_validated_when_only_the_documents_are_counted_inside_curated_sources"] += 1
+            out.row((rec.a[0], f"{p:.3f}", band, basis, level, evidence, target, band_s, basis_s, docs_first, docs_strict))
             if band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet" and level not in UNCLEAN_LEVELS \
                     and level != S_UNDECIDED and int(rec.a[7]) >= WEB_MIN_DOCS \
                     and not any(int(g) in curated for g in rec.a[4].split(",")):
@@ -612,7 +786,8 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                 key = basis + " / evidence alone would say " + by_evidence
                 mistakes[key] = mistakes.get(key, 0) + 1
             if band in VALIDATED_BANDS or level in WEAK_STEM_LEVELS:
-                bands.row((rec.a[0], band if band in VALIDATED_BANDS else "-", level))
+                bands.row((rec.a[0], band if band in VALIDATED_BANDS else "-", level,
+                           band_s if band_s in VALIDATED_BANDS else "-"))
             looks_up_stem = wants_stem(rec.m, rec.a[0], band, basis, level)
             if looks_up_stem:
                 stem_sink.row((rec.m[1], rec.a[0]))
@@ -626,7 +801,7 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                     if vt.is_common_root(vt.first(own_facts), own_facts):
                         common += name[0]
                 if common:
-                    roots_out.row((word, common, band, basis, level, rec.m[3]))
+                    roots_out.row((word, common, band, basis, level, rec.m[3], band_s, basis_s))
 
     # Pass 2: the band of each such stem.
     back = vc.SortSink(run.tmp, memory="300M")
@@ -635,7 +810,7 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
         hit = side.get(stem)
         if hit is not None:
             for _, word in bucket:
-                back.row((word, hit[1], hit[2]))
+                back.row((word, hit[1], hit[2], hit[3]))
     with vc.Writer(run.work / "stem-bands.tsv") as out:
         for r in back.sorted_rows():
             out.row(r)
@@ -643,13 +818,17 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     # acceptable spelling once its stem is known. Held in memory: a word at the common rate takes
     # 2.5 of a million occurrences, so the pooled rate alone allows at most 400,000 of them.
     common_roots: Dict[str, set] = {name: set() for name in vt.SCOPES}
+    common_not_strict: set = set()      # entries in common use that the strict reading does not validate
     stem_side = vc.Side(run.work / "stem-bands.tsv")
-    for word, common, band, basis, level, status in vc.rows(run.work / "common-root-candidates.tsv"):
-        band, _, level, _ = with_stem(("", "", "", status), (word, "", band, basis, level, ""), stem_side.get(word))
+    for word, common, band, basis, own_level, status, band_s, basis_s in vc.rows(run.work / "common-root-candidates.tsv"):
+        sb = stem_side.get(word)
+        band, _, level, _ = with_stem(("", "", "", status), (word, "", band, basis, own_level, ""), sb)
         if band in VALIDATED_BANDS and level in CORRECT_LEVELS:
             for name in vt.SCOPES:
                 if name[0] in common:
                     common_roots[name].add(word)
+            if with_stem_strict(("", "", "", status), band_s, basis_s, own_level, sb)[0] not in VALIDATED_BANDS:
+                common_not_strict.add(word)
     (run.work / "common-root-candidates.tsv").unlink()
 
     # Pass 3: the research table.
@@ -667,6 +846,19 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     doubted: Dict[str, int] = {}
     cross: Dict[str, int] = {}
     kind_band: Dict[str, int] = {}
+    by_band_s: Dict[str, int] = {}
+    by_basis_s: Dict[str, int] = {}
+    band_moves: Dict[str, int] = {}
+    basis_moves: Dict[str, int] = {}
+    by_tier_s: Dict[str, Dict[str, int]] = {v: {} for v in TIER_VARIANTS}
+    leaning = {"forms_whose_stem_the_strict_reading_does_not_validate": 0,
+               "forms_stored_as_inflected_for_an_entry_in_common_use_that_the_strict_reading_does_not_validate": 0}
+    # Rare words by route: validated words of each reading by basis and occurrences in running text.
+    rare: Dict[str, Dict[str, Dict[str, int]]] = {"first": {}, "strict": {}, "first_only": {}}
+    by_occurrences: Dict[str, Dict[str, int]] = {
+        b: {"words": 0, "validated_first": 0, "validated_strict": 0} for b in OCCURRENCE_BUCKETS}
+    by_alt: Dict[str, Dict[str, int]] = {}
+    alt_kinds: Dict[str, int] = {}
     words = 0
     with vc.Writer(run.out / "research.tsv.gz") as out:
         out.row(COLUMNS)
@@ -679,7 +871,9 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                 raise RuntimeError("validity.tsv or freq.tsv is not aligned with attest.tsv; run the stages again")
             sb = stem_bands.get(word)
             band, basis, level, level_evidence = with_stem(m, vrow, sb)
+            band_s, basis_s = with_stem_strict(m, vrow[7], vrow[8], vrow[4], sb)
             validated = band in VALIDATED_BANDS
+            validated_s = band_s in VALIDATED_BANDS
             kind = kind_of(m, sb[1] if sb else "") if validated else "-"
             dist = distribution(a)
             n_cleared_groups = cleared_groups.count(a)
@@ -693,12 +887,23 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                     tier_cols[5 * i: 5 * i + 5] = [vt.name(tier), str(fl), rule, vt.name(held), str(held_fl)]
                     for variant, text in ((name, vt.name(tier)), (name + "/strict", vt.name(held))):
                         by_tier[variant][text] = by_tier[variant].get(text, 0) + 1
+                        if validated_s:
+                            by_tier_s[variant][text] = by_tier_s[variant].get(text, 0) + 1
                     by_rule[name][rule] = by_rule[name].get(rule, 0) + 1
+                    if validated_s and i == 0 and rule == vt.tiers.FORM_OF_COMMON_RULE \
+                            and facts.engine_root in common_not_strict:
+                        leaning["forms_stored_as_inflected_for_an_entry_in_common_use_that_the_strict_reading_"
+                                "does_not_validate"] += 1
+                if validated_s and kind == K_FORM and m[3] == "form-of-unknown-root" \
+                        and (sb is None or sb[3] not in VALIDATED_BANDS):
+                    leaning["forms_whose_stem_the_strict_reading_does_not_validate"] += 1
                 if level in DOUBTED_LEVELS:
                     key = level + " / " + tier_cols[0]
                     doubted[key] = doubted.get(key, 0) + 1
             lab = labels.get(word)
             src = a[3].split(",")
+            alt = alternative(level, v[3] if v else "-")
+            bucket = occurrences_bucket(int(a[5]))
             out.row((
                 word,
                 vrow[1], band, basis,
@@ -718,10 +923,37 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                 tier_cols[0], tier_cols[1], tier_cols[2], tier_cols[3], tier_cols[4],
                 tier_cols[5], tier_cols[6], tier_cols[7], tier_cols[8], tier_cols[9],
                 lab[1] if lab else "-", lab[2] if lab else "-",
+                band_s, basis_s, vrow[9], vrow[10],
+                alt,
             ))
             words += 1
+            seen = by_occurrences[bucket]
+            seen["words"] += 1
+            for reading, yes, route in (("first", validated, basis), ("strict", validated_s, basis_s),
+                                        ("first_only", validated and not validated_s, basis)):
+                if yes:
+                    per = rare[reading].setdefault(route, {})
+                    per[bucket] = per.get(bucket, 0) + 1
+            seen["validated_first"] += validated
+            seen["validated_strict"] += validated_s
+            if alt != ALT_NONE:
+                per = by_alt.setdefault(alt, {"words": 0, "validated_first": 0, "validated_strict": 0})
+                per["words"] += 1
+                per["validated_first"] += validated
+                per["validated_strict"] += validated_s
+                per[level] = per.get(level, 0) + 1
+                if alt in (ALT_CANDIDATE, ALT_WEAKER):
+                    key = alt + ": " + (v[3] if v else "-")
+                    alt_kinds[key] = alt_kinds.get(key, 0) + 1
             by_band[band] = by_band.get(band, 0) + 1
             by_basis[basis] = by_basis.get(basis, 0) + 1
+            by_band_s[band_s] = by_band_s.get(band_s, 0) + 1
+            by_basis_s[basis_s] = by_basis_s.get(basis_s, 0) + 1
+            if band_s != band:
+                key = f"{band} -> {band_s}"
+                band_moves[key] = band_moves.get(key, 0) + 1
+                key = f"{basis} -> {basis_s}"
+                basis_moves[key] = basis_moves.get(key, 0) + 1
             if validated:
                 kb = kind + " / " + band
                 kind_band[kb] = kind_band.get(kb, 0) + 1
@@ -739,6 +971,65 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             "high_min_curated_origins": HIGH_MIN_CURATED, "root_min_attested_forms": ROOT_MIN_FORMS,
         },
         "curated_origin_groups": len(curated),
+        "curation": curation.described(),
+        "strict_reading": {
+            "words_by_validity_band": dict(sorted(by_band_s.items())),
+            "words_by_validity_basis": dict(sorted(by_basis_s.items())),
+            "band_of_the_first_reading_to_band_of_the_strict_reading": dict(sorted(band_moves.items())),
+            "basis_of_the_first_reading_to_basis_of_the_strict_reading_where_the_band_differs":
+                dict(sorted(basis_moves.items())),
+            "words_by_tier_variant_among_the_words_it_validates": {
+                v: dict(sorted(c.items())) for v, c in by_tier_s.items()},
+            "rows_that_lean_on_a_row_it_does_not_validate": leaning,
+            "entries_in_common_use_it_does_not_validate": len(common_not_strict),
+            "note": "the row sets, the kinds and the tiers are those of the first reading; a build that reads the "
+                    "strict band keeps the rows whose validity_band_strict is high or valid",
+        },
+        "rare_words_by_route": {
+            "occurrences": "occurrences of the word in running text of all sources (count_all); 0 is a word that "
+                           "only lists hold",
+            "words_by_occurrences": by_occurrences,
+            "validated_words_of_the_first_reading_by_basis_and_occurrences": {
+                b: dict(sorted(c.items())) for b, c in sorted(rare["first"].items())},
+            "validated_words_of_the_strict_reading_by_basis_and_occurrences": {
+                b: dict(sorted(c.items())) for b, c in sorted(rare["strict"].items())},
+            "words_only_the_first_reading_validates_by_its_basis_and_occurrences": {
+                b: dict(sorted(c.items())) for b, c in sorted(rare["first_only"].items())},
+            "note": "no route asks for a number of occurrences: a word seen once is validated when a list, the "
+                    "engine, a validated stem or two origins carry it, and a frequent word is not validated by its "
+                    "count",
+        },
+        "spelling_alternatives": {
+            "classes": sorted(ALTERNATIVE_CLASSES),
+            "words": {k: dict(sorted(c.items())) for k, c in sorted(by_alt.items())},
+            "weaker_spellings_by_the_classes_that_separate_them_from_the_widest_spelling":
+                dict(sorted(alt_kinds.items(), key=lambda kv: (-kv[1], kv[0]))),
+            "values": {
+                ALT_ACCEPTED: "a rule accepts the spelling beside another (levels accepted-both, secondary-variant)",
+                ALT_CANDIDATE: "level weaker-variant, different from the widest spelling of its cluster only in "
+                               "the classes above: a candidate for an accepted alternative (older, literary or "
+                               "regional spelling), not a mistake",
+                ALT_WEAKER: "level weaker-variant, different in another class too (joiner, ya-e, na-nna)",
+                ALT_OPEN: "no rule decides and no spelling is far ahead (levels undecided, contested)",
+                ALT_MISTAKE: "a rule or the engine names the mistake (levels misspelling, joined)",
+            },
+            "what_would_decide": "the present evidence cannot tell an accepted alternative from an undecided pair "
+                                 "or from a repeated slip: all three are a rarer spelling beside a common one. A "
+                                 "rule of the grammar skill that names the pair or its class, both spellings as "
+                                 "headwords of independent dictionaries compiled by people, the spelling kept "
+                                 "through whole documents or by whole registers, or a reader would decide",
+        },
+        "curated_routes_of_the_first_reading": {
+            "words_by_documents_inside_curated_sources": {
+                b: dict(sorted(c.items())) for b, c in sorted(route_docs.items())},
+            "words_by_their_one_curated_origin": {
+                g: dict(sorted(c.items())) for g, c in sorted(sole_origin.items())},
+            "note": "counted before the step that lets a form follow its stem; the curated origins and the "
+                    "documents are those of the first reading",
+        },
+        "validated_words_of_the_first_reading_in_the_other_readings": {
+            b: c for b, c in sorted(readings.items())},
+        "words_with_documents_inside_curated_sources": words_with_curated_docs,
         "known_mistakes_by_what_evidence_alone_would_say": dict(sorted(mistakes.items())),
         "validated_words_by_kind_and_band": dict(sorted(kind_band.items())),
         "words_by_validity_band": dict(sorted(by_band.items())),

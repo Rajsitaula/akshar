@@ -61,19 +61,29 @@ KEEP_FORM_MIN_WEIGHT = 400     # a form at or above this w_cleared keeps its own
 QUEUE_CAP = 20000
 STORAGE_LEVELS = (300, 400, 500, 600)
 
+# The strict reading of the validity, written last in every list so that the columns of run r3c
+# keep their places. The rows of every list are those of the first reading.
+STRICT_PAIR = ("validity_band_strict", "validity_basis_strict")
+ALTERNATIVE = "spelling_alternative"
+# In the production list: why a row that the strict reading validates still leans on one it does not.
+STRICT_NOTE = "strict_note"
+NOTE_NONE = "-"
+NOTE_NOT_VALIDATED = "not-in-strict"
+NOTE_ROOT = "root-not-in-strict"
+
 BAND_COLUMNS = (
     "word", "validity", "validity_band", "validity_basis", "spelling", "kind", "stem", "rule", "category", "w_all",
     "w_cleared", "pm_pooled_all", "pm_balanced_all", "freq_confidence", "n_sources", "n_groups", "count_all",
     "distribution", "tier", "flags",
-)
+) + STRICT_PAIR + (ALTERNATIVE,)
 PROPER_COLUMNS = (
     "word", "name_kinds", "validity", "validity_band", "spelling", "n_sources", "n_groups", "count_all", "w_all",
     "w_cleared", "distribution", "tier",
-)
+) + STRICT_PAIR + (ALTERNATIVE,)
 UNVERIFIED_COLUMNS = (
     "word", "validity", "validity_band", "validity_basis", "spelling", "spelling_evidence", "category", "language",
     "morph_status", "stem", "n_sources", "n_groups", "count_all", "docs", "w_all", "distribution",
-)
+) + STRICT_PAIR + (ALTERNATIVE,)
 PRODUCTION_COLUMNS = (
     "word", "kind", "stored", "stem", "rule", "w_cleared", "w_all",
     "tier", "flags", "tier_rule", "tier_strict", "flags_strict",
@@ -83,7 +93,7 @@ PRODUCTION_COLUMNS = (
     "count_all", "count_cleared", "docs", "text_groups", "text_groups_cleared", "freq_confidence",
     "pm_pooled_all", "pm_balanced_all", "pm_pooled_cleared", "pm_balanced_cleared",
     "detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared",
-)
+) + STRICT_PAIR + ("curated_docs", "curated_docs_strict", STRICT_NOTE, ALTERNATIVE)
 QUEUE_COLUMNS = (
     "rank", "word", "reason", "question", "candidate", "count_all", "n_groups", "validity", "validity_band",
     "spelling", "w_all", "evidence",
@@ -177,12 +187,17 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     sources = vr.read(run.work / "registry.tsv")
     counts: Dict[str, int] = {}
     alias_candidates: Dict[str, Tuple[str, str]] = {}
+    alias_alternatives: Dict[str, str] = {}     # alias input -> its value of the column spelling_alternative
     queue = Queue(QUEUE_CAP)
     names_by_kind: Dict[str, int] = {}
     rare_why: Dict[str, int] = {}
 
-    def bump(name: str) -> None:
+    strict_counts: Dict[str, int] = {}
+
+    def bump(name: str, strict: bool = False) -> None:
         counts[name] = counts.get(name, 0) + 1
+        if strict:
+            strict_counts[name] = strict_counts.get(name, 0) + 1
 
     writers = {
         "validated": (vc.Writer(run.out / "validated.tsv.gz"), BAND_COLUMNS),
@@ -197,19 +212,21 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     candidates = vc.Writer(run.work / "production.candidates.tsv")
     for row in vc.rows(research, skip_header=True):
         band, level = row[C["validity_band"]], row[C["spelling"]]
+        band_s = row[C["validity_band_strict"]]
         validated = band in vp.VALIDATED_BANDS
+        in_strict = band_s in vp.VALIDATED_BANDS
         correct = level in vp.CORRECT_LEVELS
         firm = level in vp.FIRM_LEVELS
         category = row[C["category"]]
         if validated:
             writers["validated"][0].row(pick(row, BAND_COLUMNS))
-            bump("validated")
+            bump("validated", in_strict)
             if band == vp.BAND_HIGH and (firm or level == vp.S_SECONDARY):
                 writers["high-confidence"][0].row(pick(row, BAND_COLUMNS))
-                bump("high-confidence")
+                bump("high-confidence", band_s == vp.BAND_HIGH)
                 if firm and category not in ("proper-noun", "other-language") and row[C["tier"]] == "COMMON":
                     writers["common-everyday"][0].row(pick(row, BAND_COLUMNS))
-                    bump("common-everyday")
+                    bump("common-everyday", band_s == vp.BAND_HIGH)
             if correct:
                 why = []
                 if int(row[C["w_all"]]) < RARE_MAX_WEIGHT or row[C["freq_confidence"]] in ("none", "low"):
@@ -218,13 +235,13 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
                     why.append("literary")
                 if why:
                     writers["rare-literary"][0].row(pick(row, BAND_COLUMNS) + ["+".join(why)])
-                    bump("rare-literary")
+                    bump("rare-literary", in_strict)
                     rare_why["+".join(why)] = rare_why.get("+".join(why), 0) + 1
                 if row[C["distribution"]] in vp.ELIGIBLE:
                     candidates.row(row)
-                    bump("production-cleared")
+                    bump("production-cleared", in_strict)
                 else:
-                    bump("validated_correct_but_not_eligible")
+                    bump("validated_correct_but_not_eligible", in_strict)
         elif band in (vp.BAND_UNVERIFIED, vp.BAND_OTHER_LANGUAGE):
             writers["unverified"][0].row(pick(row, UNVERIFIED_COLUMNS))
             bump("unverified")
@@ -238,6 +255,7 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         target = row[C["spelling_target"]]
         if target != "-" and level in (vp.S_MISSPELLING, vp.S_SECONDARY, vp.S_SUSPECT, vp.S_WEAKER):
             alias_candidates[row[0]] = (target, level)
+            alias_alternatives[row[0]] = row[C[ALTERNATIVE]]
         q = queue_row(row)
         if q is not None:
             queue.offer(int(row[C["count_all"]]), row[0], (
@@ -255,6 +273,7 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
             good.add(row[0])
     alias_rows: List[Tuple[str, str, str]] = []
     alias_by_kind: Dict[str, int] = {}
+    alias_by_alternative: Dict[str, int] = {}
     dropped = 0
     for source in sorted(alias_candidates):
         target, level = alias_candidates[source]
@@ -268,6 +287,8 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         kind = alias_kind(source, target, level)
         alias_rows.append((source, target, kind))
         alias_by_kind[kind] = alias_by_kind.get(kind, 0) + 1
+        key = f"{kind} / {level} / {alias_alternatives[source]}"
+        alias_by_alternative[key] = alias_by_alternative.get(key, 0) + 1
     part = run.out / "aliases.tsv.part"
     repairs.write_alias_table(part, alias_rows)
     part.replace(run.out / "aliases.tsv")
@@ -288,9 +309,16 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         "rows": {k: counts.get(k, 0) for k in (
             "validated", "high-confidence", "common-everyday", "rare-literary", "proper-nouns", "unverified",
             "production-cleared", "not-vocabulary", "validated_correct_but_not_eligible")},
+        "rows_the_strict_reading_would_keep": {k: strict_counts.get(k, 0) for k in (
+            "validated", "high-confidence", "common-everyday", "rare-literary", "production-cleared",
+            "validated_correct_but_not_eligible")},
         "proper_nouns_by_kind": dict(sorted(names_by_kind.items())),
         "rare_literary_by_reason": dict(sorted(rare_why.items())),
         "aliases": {"rows": len(alias_rows), "by_kind": dict(sorted(alias_by_kind.items())),
+                    "by_kind_spelling_level_and_spelling_alternative": dict(sorted(alias_by_alternative.items())),
+                    "note": "a row whose input has spelling_alternative candidate points from a rarer spelling to "
+                            "the most used one of its cluster on the spread alone: no rule calls the input a "
+                            "mistake, so it is not a correction a keyboard should apply by itself",
                     "candidates_dropped_because_the_target_is_not_a_validated_spelling": dropped},
         "queue": {"rows": len(queue.heap), "cap": QUEUE_CAP, "cases_found_by_reason": dict(sorted(queue.offered.items())),
                   "rows_by_reason": dict(sorted(queue_reasons.items()))},
@@ -312,8 +340,11 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
     work.mkdir(parents=True, exist_ok=True)
     cand = run.work / "production.candidates.tsv"
     roots: List[str] = []
+    not_in_strict: set = set()      # rows of the list that the strict reading does not validate
     with vc.Writer(work / "forms.txt") as forms:
         for row in vc.rows(cand):
+            if row[C["validity_band_strict"]] not in vp.VALIDATED_BANDS:
+                not_in_strict.add(row[0])
             if row[C["kind"]] != vp.K_FORM:
                 roots.append(row[0])
             else:
@@ -340,6 +371,13 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
     sole_group: Dict[str, int] = {}
     extended = 0
     total = 0
+    strict_variants: Dict[str, Dict[str, Dict[str, int]]] = {
+        lst: {v: {} for v in vp.TIER_VARIANTS} for lst in ("larger", "cleared")}
+    strict_rows = {"larger": 0, "cleared": 0}
+    strict_stored: Dict[str, int] = {}
+    notes: Dict[str, int] = {}
+    leaning = {"recognised_at_run_time_from_a_root_that_is_not_in_strict": 0,
+               "inflected_for_an_entry_in_common_use_that_is_not_in_strict": 0}
     bytes_all = bytes_roots = 0
     recognised_at = {t: 0 for t in STORAGE_LEVELS}
     kept_at = {t: 0 for t in STORAGE_LEVELS}
@@ -362,6 +400,7 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
                 if e is not None and e[0] != word:
                     raise RuntimeError("the engine's answers are not aligned with the production forms")
                 recognised = e is not None and e[3] == "form-of-known-root" and vm.spelling_flag(e[2]) == "STANDARD"
+                engine_root = e[1] if recognised and e is not None else ""
                 if not engine_ran:
                     stored = "form:stored-engine-not-run"
                 elif not recognised:
@@ -376,7 +415,21 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
                             bytes_kept_at[t] += size
                         else:
                             recognised_at[t] += 1
-            vals = {"stored": stored}
+            # What a build that reads the strict band has to know about this row.
+            note = NOTE_NONE
+            if word in not_in_strict:
+                note = NOTE_NOT_VALIDATED
+            elif row[C["kind"]] == vp.K_FORM:
+                by_root = stored == "form:recognised-at-run-time" and engine_root in not_in_strict
+                by_tier_rule = row[C["tier_rule"]] == vt.tiers.FORM_OF_COMMON_RULE and row[C["stem"]] in not_in_strict
+                if by_root:
+                    leaning["recognised_at_run_time_from_a_root_that_is_not_in_strict"] += 1
+                if by_tier_rule:
+                    leaning["inflected_for_an_entry_in_common_use_that_is_not_in_strict"] += 1
+                if by_root or by_tier_rule:
+                    note = NOTE_ROOT
+            notes[note] = notes.get(note, 0) + 1
+            vals = {"stored": stored, STRICT_NOTE: note}
             out.row([vals.get(c) or row[C[c]] for c in PRODUCTION_COLUMNS])
             tier = row[C["tier"]]
             by_tier[tier] = by_tier.get(tier, 0) + 1
@@ -387,6 +440,13 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
                 for v, (tier_column, _) in vp.TIER_VARIANTS.items():
                     seen = variants[lst][v]
                     seen[row[C[tier_column]]] = seen.get(row[C[tier_column]], 0) + 1
+                    if note != NOTE_NOT_VALIDATED:
+                        seen = strict_variants[lst][v]
+                        seen[row[C[tier_column]]] = seen.get(row[C[tier_column]], 0) + 1
+                if note != NOTE_NOT_VALIDATED:
+                    strict_rows[lst] += 1
+            if note != NOTE_NOT_VALIDATED:
+                strict_stored[stored] = strict_stored.get(stored, 0) + 1
             if int(row[C["flags"]]) & 4:
                 extended += 1
             if row[C["sole_source"]] != "-":
@@ -414,6 +474,25 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
             "cleared/strict": "the same, a doubted spelling stored as UNVERIFIED (tier_cleared_strict, "
                               "flags_cleared_strict)",
             "lists": "larger: every row; cleared: the rows whose distribution is eligible",
+        },
+        "strict_reading": {
+            "rows": strict_rows,
+            "by_tier_variant": {
+                lst: {v: {"by_tier": dict(sorted(c.items())), "offered": sum(c.get(t, 0) for t in vt.OFFERED_NAMES)}
+                      for v, c in per.items()} for lst, per in strict_variants.items()},
+            "by_stored": dict(sorted(strict_stored.items())),
+            "rows_by_strict_note": dict(sorted(notes.items())),
+            "rows_that_lean_on_a_row_outside_it": leaning,
+            "strict_note": {
+                NOTE_NONE: "the strict reading validates the row and every row it leans on",
+                NOTE_NOT_VALIDATED: "the strict reading does not validate the row: a build that reads the strict "
+                                    "band leaves it out, or keeps it as recognised only",
+                NOTE_ROOT: "the strict reading validates the row, but not the root the engine recognises it from "
+                           "on the device, or not the entry in common use that makes it INFLECTED: such a build "
+                           "stores the form itself, and its tier without that entry was not computed",
+            },
+            "note": "the rows, kinds, stored marks and tiers of the list are those of the first reading; these "
+                    "counts say what is left when only rows with validity_band_strict high or valid are kept",
         },
         "recognition_set": total,
         "suggestion_set_trusted_everywhere": offered,

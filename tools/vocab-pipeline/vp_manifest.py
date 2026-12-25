@@ -31,6 +31,24 @@ COLUMN_NOTES: Dict[str, str] = {
     "validity": "diagnostic score of a fit on labelled words, 0 to 1; no band and no list depends on it",
     "validity_band": "high, valid, unverified, not-vocabulary or other-language; decided by validity_basis",
     "validity_basis": "the evidence route (evidence:...) or the rule (rule:...) that decided the band",
+    "validity_band_strict": "the band by the strict reading (validity_readings of this manifest): the curated status "
+                            "of every origin as the policy file writes it, source by source, and the route "
+                            "curated-documents counting documents inside curated sources only; never above "
+                            "validity_band",
+    "validity_basis_strict": "the route or rule that decided validity_band_strict",
+    "curated_docs": "documents that show the word inside the sources that the first reading counts as curated "
+                    "(summed over those sources, so an upper bound like docs)",
+    "curated_docs_strict": "the same inside the sources that the strict reading counts as curated",
+    "spelling_alternative": "where the spelling stands between an accepted alternative and a confirmed mistake: "
+                            "accepted (a rule accepts it beside another spelling), candidate (level weaker-variant, "
+                            "different from the widest spelling of its cluster only by the nasal sign, vowel length, "
+                            "ba/va, a sibilant or a final halanta: a candidate for an accepted alternative, not a "
+                            "mistake), weaker (level weaker-variant, different in another class), open (no rule "
+                            "decides and no spelling is far ahead), mistake (a rule or the engine names it); - for "
+                            "a word outside these cases",
+    "strict_note": "- when the strict reading validates the row and every row it leans on; not-in-strict when it "
+                   "does not validate the row; root-not-in-strict when it validates the row but not the root the "
+                   "engine recognises it from, or not the entry in common use that makes it INFLECTED",
     "spelling": "spelling level: rule-preferred, supported, accepted-both, secondary-variant, unchallenged, "
                 "undecided, contested, weaker-variant, ocr-only, suspect, misspelling, joined",
     "spelling_evidence": "what the spelling level rests on, in words",
@@ -235,6 +253,42 @@ def tiers_section(properties: Dict[str, object], outputs: Dict[str, object]) -> 
     }
 
 
+def readings_section(properties: Dict[str, object], outputs: Dict[str, object]) -> Dict[str, object]:
+    """The two readings of the validity: what each column pair means and which origins each counts as curated."""
+    production = outputs.get("production", {}) if isinstance(outputs.get("production"), dict) else {}
+    return {
+        "columns": {
+            "validity_band, validity_basis": "the first reading, the one of every run up to r3c: an origin group "
+                                             "counts as curated unless the policy listed it as uncurated before run "
+                                             "r3d, every source of a curated group counts, and the route "
+                                             "curated-documents asks for three documents in all sources together",
+            "validity_band_strict, validity_basis_strict": "the strict reading: the status of every origin group "
+                                                           "as sources_policy.json writes it (curated_groups, "
+                                                           "uncurated_groups, uncurated_sources), counted source "
+                                                           "by source, and the route curated-documents asks for "
+                                                           "three documents inside curated sources",
+        },
+        "row_sets": "every list holds the rows of the first reading, and the kinds, the stored marks, the weights "
+                    "and the tiers are those of the first reading. A build that wants the strict reading keeps the "
+                    "rows whose validity_band_strict is high or valid and reads strict_note of the production list",
+        "nothing_is_deleted": "a word the strict reading does not validate stays in every table with its evidence; "
+                              "its strict band is unverified",
+        "one_source_is_enough": "one curated origin with three documents inside its curated sources validates a "
+                                "word in both readings",
+        "what_it_is_not": "neither reading is a clearance: distribution is a column of its own. Which reading "
+                          "serves typing better is NOT_MEASURED",
+        "curation": properties.get("curation", "NOT_MEASURED"),
+        "words_by_strict_band": (properties.get("strict_reading") or {}).get(  # type: ignore[union-attr]
+            "words_by_validity_band", "NOT_MEASURED") if isinstance(properties.get("strict_reading"), dict)
+        else "NOT_MEASURED",
+        "production_list_by_the_strict_reading": production.get("strict_reading", "NOT_MEASURED"),
+        "rare_words": "no route of either reading asks for a number of occurrences or of documents of the word as "
+                      "such: the cut-off of the route curated-documents says how much edited text must show a word "
+                      "that nothing else vouches for. stages.properties.rare_words_by_route counts the validated "
+                      "words of both readings by route and occurrences",
+    }
+
+
 PRODUCTION_GUIDE: Dict[str, str] = {
     "file": "production-cleared.tsv.gz: one row per validated word with an acceptable spelling that may be distributed",
     "cleared_list": "the rows whose distribution is eligible; the rows with eligible:unresolved-only belong to the "
@@ -244,8 +298,13 @@ PRODUCTION_GUIDE: Dict[str, str] = {
     "tier": "four pairs of tier and flags columns, see tiers of this manifest",
     "weights": "w_cleared and w_all; their inputs per register are detail_counts_cleared and detail_counts_all with "
                "registers.tokens_cleared and registers.tokens_all; the rates are the pm_ columns",
-    "spelling": "the spelling level; contested and undecided are the doubted levels that the strict tier holds back",
-    "validity": "validity_band (high or valid) and validity_basis (the evidence route)",
+    "spelling": "the spelling level; contested and undecided are the doubted levels that the strict tier holds back. "
+                "spelling_alternative tells an accepted alternative (accepted) from an open pair (open); candidates "
+                "for accepted alternatives have the level weaker-variant and are not rows of this file: they are in "
+                "research.tsv.gz and validated.tsv.gz with spelling_alternative candidate",
+    "validity": "validity_band (high or valid) and validity_basis (the evidence route); validity_band_strict, "
+                "validity_basis_strict and strict_note for a build that reads the strict reading "
+                "(validity_readings of this manifest)",
     "not_in_the_file": "words whose spelling level is weaker-variant, ocr-only, suspect, misspelling or joined, and "
                        "words that are not validated; they are in research.tsv.gz, and aliases.tsv points from a "
                        "mistake or a weaker spelling to its target",
@@ -319,6 +378,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         "columns": column_notes(headers),
         "registers": registers(sources, run.read_stats("attest")),
         "tiers": tiers_section(run.read_stats("properties"), run.read_stats("outputs")),
+        "validity_readings": readings_section(run.read_stats("properties"), run.read_stats("outputs")),
         "production_list": PRODUCTION_GUIDE,
         "started_from": vc.compared_base(run) or "nothing: a full run",
         "rules": {
