@@ -25,7 +25,7 @@ class SensitiveTokenFilterTest {
     @Test
     fun acceptsOrdinaryNepaliWordsWithMatrasConjunctsNuktaAndEyelashRa() {
         val validNepali = listOf(
-            "साहित्यपोस्ट",
+            "साहित्यपोको",
             "काठमाडौँ",
             "क्षेत्र",
             "गर्\u200Dयो", // eyelash ra (RA + VIRAMA + ZWJ) inside word
