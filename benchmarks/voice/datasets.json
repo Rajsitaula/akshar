@@ -136,12 +136,12 @@
     "status": "approved",
     "status_reason": "Licence on the dataset page. Recogniser trained on it; use only for in-domain checks.",
     "speech_type": "read, extempore and conversational",
-    "speakers": 610,
-    "hours": 106,
-    "clips": null,
+    "speakers": 1076,
+    "hours": 467.37,
+    "clips": 249422,
     "access": "login",
     "training_overlap": "known",
-    "checked_on": "2026-12-23"
+    "checked_on": "2026-12-25"
   },
   {
     "id": "vaani-nepali",
