@@ -9,7 +9,7 @@
   "license": "LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT",
   "license_spdx": "LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT",
   "license_boundary": "Linguistic data, kept apart from the Apache-2.0 application code. The parts keep their own licences: the list above names them, it is not one licence chosen for the whole file. Sources, licences and attribution per pack: lexicon_manifest. No share-alike source (CC BY-SA, ODbL) is in this build.",
-  "attribution": "Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal - Contributors: Amar Gurung, Bal Krishna Bal, Basanta Karki, Basanta Shrestha, Ishwor Sharma, Laxmi Prasad Khatiwada, Paras Pradhan, Prajol Shrestha, Subir Pradhanang. | Global Voices (globalvoices.org); corpus prepared by OPUS (J. Tiedemann, 2012). | Tatoeba contributors (tatoeba.org). | Mozilla Common Voice contributors. | Leipzig Corpora Collection (Leipzig University), nep_news_2020_100K. D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012. | nepali-canonical: standardised local level names (https://github.com/ritushishir/nepali-canonical) | GeoNames Nepal gazetteer, alternate names in Nepali (https://download.geonames.org/export/dump/) | local-states-nepal: provinces, districts and local levels (https://github.com/sagautam5/local-states-nepal) | Thar: Nepali surnames (surname strings only) (https://github.com/amitness/thar) | Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) (https://query.wikidata.org/sparql)",
+  "attribution": "Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal - Contributors: Amar Gurung, Bal Krishna Bal, Basanta Karki, Basanta Shrestha, Ishwor Sharma, Laxmi Prasad Khatiwada, Paras Pradhan, Prajol Shrestha, Subir Pradhanang. | Global Voices (globalvoices.org); corpus prepared by OPUS (J. Tiedemann, 2012). | Tatoeba contributors (tatoeba.org). | Mozilla Common Voice contributors. | Leipzig Corpora Collection (Leipzig University), nep_news_2020_100K. D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012. | nepali-canonical: standardised local level names (https://github.com/ritushishir/nepali-canonical) | GeoNames Nepal gazetteer, alternate names in Nepali (https://download.geonames.org/export/dump/) | local-states-nepal: provinces, districts and local levels (https://github.com/sagautam5/local-states-nepal) | Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) (https://query.wikidata.org/sparql)",
   "provisional_frequencies": false,
   "frequency_note": "Every weight is one function of corpus counts: per corpus an additively smoothed relative frequency, pooled, then Rosengren's adjusted frequency over register parts, on a log scale from the value of a word without evidence (1) to the most frequent word (1000). The file holds the weight on the 1..255 scale of the format. No weight is set by hand. Method and every parameter: docs/linguistics/VOCABULARY_PIPELINE.md.",
   "corpora_used_for_weights_tiers_and_pairs": {
@@ -23,7 +23,8 @@
       "word_tokens": 74726,
       "unigram_table_sha256": "dfa8adbf2fd5aa3518f6e5cf8b9916aa7175058c08376265aee0426007d31c08",
       "bigram_table_sha256": "c1ebad115437d4eca9e8de973ea5ab99aff865296caf5e40381a8af55bd5268c",
-      "attribution": "Global Voices (globalvoices.org); corpus prepared by OPUS (J. Tiedemann, 2012)."
+      "attribution": "Global Voices (globalvoices.org); corpus prepared by OPUS (J. Tiedemann, 2012).",
+      "number_context_table_sha256": "93de9e4c2c46eccd2ae6eb5953571a210be00a2dcfaf77a83a1fcd5053b46af2"
     },
     "tatoeba-npi": {
       "group": "base",
@@ -35,7 +36,8 @@
       "word_tokens": 21780,
       "unigram_table_sha256": "e544c169afa482fdb4f7a79d5f9201dda25c3b995611472020330598b5e2d5d8",
       "bigram_table_sha256": "81b7ad3e794b85389d342a754123adb0198b144f9ef9a18ba7750efcb84252b3",
-      "attribution": "Tatoeba contributors (tatoeba.org)."
+      "attribution": "Tatoeba contributors (tatoeba.org).",
+      "number_context_table_sha256": "f66694ab129f857aca85680eeaaf773414f08f4a714c5b3097c4381468b83091"
     },
     "common-voice-sentences-ne": {
       "group": "base",
@@ -47,7 +49,8 @@
       "word_tokens": 6494,
       "unigram_table_sha256": "4cf363c09010176bf18914c22559b9354d219f93a675090d7e5fb0c03bc74783",
       "bigram_table_sha256": "f06f291502e14402a52bb24013fff4846c77e1e6056fbb18d60c38ed04533ee6",
-      "attribution": "Mozilla Common Voice contributors."
+      "attribution": "Mozilla Common Voice contributors.",
+      "number_context_table_sha256": "4b7e340c6d41c16bf3309ae70695d2ea13cfbf861f9af2bf73770f097d77d7a2"
     },
     "leipzig-nep_news_2020_100K": {
       "group": "base",
@@ -77,6 +80,20 @@
     "top_word": "छ",
     "groups": {
       "base": {
+        "number_context": {
+          "rule": "weight of a number follower from its uses that do not stand directly after a number (number_context.py)",
+          "ordered_corpora": [
+            "opus-globalvoices-ne",
+            "tatoeba-npi",
+            "common-voice-sentences-ne"
+          ],
+          "word_tokens_with_order": 103000,
+          "bound_uses": 3406,
+          "base_share": 0.033068,
+          "concentration": 3.8243,
+          "words_in_fit": 22820,
+          "follower_words_with_bound_uses": 21
+        },
         "shape": 1.0316,
         "zero_evidence_probability": 6.392621141742746e-07,
         "top_probability": 0.018374622253991987,
@@ -235,13 +252,14 @@
     },
     "aliases": 488,
     "zero_evidence_weight": 1,
-    "name_words": 9560,
+    "number_context_discounted_entries": 21,
+    "name_words": 9271,
     "total_words": 165474
   },
   "outputs": {
     "akshar_ne_v1.tsv": {
-      "sha256": "f46230baa9795d239fff14ebd70394b0f16f1ed244222ca2798bfbde5f03a568",
-      "bytes": 4981391,
+      "sha256": "0736cb95a16d3eaefa60b076e78a11cc8219862ea94ed1d4a29a93b4852e8f2d",
+      "bytes": 4981384,
       "entries": 165474
     },
     "akshar_ne_bigrams_v1.tsv": {
@@ -264,13 +282,13 @@
       "bytes": 26419
     },
     "akshar_ne_v1.akd": {
-      "sha256": "5e04c37524e56493b226fc9e55fcf3cc76eda774e67c0f476f81067fb646f45d",
+      "sha256": "337ac706ed985a52f7e95a822f5ab09c1dfaa3169ac2a81e0c7ff2853b7af487",
       "bytes": 4659342,
-      "gzip_bytes": 2036094,
+      "gzip_bytes": 2036090,
       "entries": 165474,
       "mwe_and_bigram_heads": 257,
       "format": "AKD1-v1",
-      "payload_crc32": "0x0487c03b",
+      "payload_crc32": "0x2c470809",
       "foss_only": true,
       "compiled_from": [
         "akshar_ne_v1.tsv",
@@ -340,7 +358,7 @@
         "attribution_file": "tools/dict-pipeline/sources/packs/base/ATTRIBUTION.md",
         "pack_manifest": {
           "file": "tools/dict-pipeline/sources/packs/base/PACK.json",
-          "sha256": "afd20b4a36fe20eecbc7995a76c88edae13564b64c34a35708dde78de2d958fd"
+          "sha256": "c3fe79d1002c9b5b92dabec6e6f9542282626c4677257f55b720e9aea84ed791"
         },
         "vocabulary_sources": [
           {
@@ -632,7 +650,7 @@
         "attribution_file": "tools/dict-pipeline/sources/packs/names/ATTRIBUTION.md",
         "pack_manifest": {
           "file": "tools/dict-pipeline/sources/packs/names/PACK.json",
-          "sha256": "94e482ab3916f056e3df9845f46d42ae2a9ab7871358c1fccbb0e382630802a3"
+          "sha256": "6af9a26c193843ea90416538aa844dd25f878437fca6306d0a529f72559ab7be"
         },
         "vocabulary_sources": [],
         "sources": [
@@ -667,16 +685,6 @@
             "duty": "Keep the MIT notice (Copyright (c) Sagar Gautam)."
           },
           {
-            "id": "surnames",
-            "title": "Thar: Nepali surnames (surname strings only)",
-            "kind": "name list",
-            "licence_spdx": "MIT",
-            "licence_url": "https://github.com/amitness/thar/blob/HEAD/LICENSE",
-            "url": "https://github.com/amitness/thar",
-            "attribution": "Thar: Nepali surnames (surname strings only) (https://github.com/amitness/thar)",
-            "duty": "Keep the MIT notice (Copyright (c) 2015 Amit Chaudhary)."
-          },
-          {
             "id": "wikidata",
             "title": "Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries)",
             "kind": "name list",
@@ -709,7 +717,7 @@
         "attribution_file": "tools/dict-pipeline/sources/packs/open-sa/ATTRIBUTION.md",
         "pack_manifest": {
           "file": "tools/dict-pipeline/sources/packs/open-sa/PACK.json",
-          "sha256": "50cffcc3115231e67ce020ee32d1f97a7b42dbec10a1131b2595be650bcfe88d"
+          "sha256": "97de54b00cb4572856ca9e0da9a9fa55a4b15604aaf8bb3fef3bef4499b2a865"
         },
         "vocabulary_sources": [],
         "sources": [
@@ -1078,13 +1086,14 @@
         "tools/dict-pipeline/engine_forms.py": "3e022ae4709165da36926bdb4345a6406fe2c75ed6250a74d486a06dd5031614",
         "tools/dict-pipeline/lexicon_manifest.py": "e46e97db5dae0e5988e746896a1fcbcc165d71e2186e9cae27a38fb0ef0e7f73",
         "tools/dict-pipeline/morphology.py": "c0eec8f76b3d3121f6e7e8317b27498ec26327da5fe64fcd564cb68cf0cd85f1",
-        "tools/dict-pipeline/nepali_lexicon.py": "77d1433137c7d223054d1060fe5ad6f80fa234eff57bd4cadd8d04a54f82ca89",
+        "tools/dict-pipeline/nepali_lexicon.py": "778d68e8874cfed96da46b444d741a9dd76f1bedf494e030e8ef2b4314c9fec5",
+        "tools/dict-pipeline/number_context.py": "37c7ad4c0f4fd435e63b9179221fcd2eaa733a6f6b8ab3307637244bc64e763d",
         "tools/dict-pipeline/orthography_repairs.py": "b574fe78d4b60122222a0b42481166bf7d9acf8dc3fa5fd1403dbaad80ed02ca",
-        "tools/dict-pipeline/prepare_name_lists.py": "a356e88fa9a6c147af4b2819f46d30e059725594db0bbb94e7499b55c4de2b32",
+        "tools/dict-pipeline/prepare_name_lists.py": "db080d53a5e910c05dea55bf0c00cba07f7058086de8391e57b9564f568197d8",
         "tools/dict-pipeline/tiers.py": "05e44a73dd585e8ba4a6fe4011b6e52d2207d601b3a578acc74fbcadcb409f18",
-        "tools/dict-pipeline/weighting.py": "33d4ff089cefca83be1dd0984e0880e15ec8f5273b0935c689deb5fc0020e69c"
+        "tools/dict-pipeline/weighting.py": "85b270f73b75d0479a210cd6fa08a2e9dc01d1a13630b19520d5e55efec39884"
       },
-      "code_digest": "f2964b5ea6dbe91019b77ca78f07d969c302831d643086c69c88d808407c9552",
+      "code_digest": "203963222dd5099bf05398fcf4742802c883bd9bf93fba0c9e883f8e7a40996b",
       "inputs": {
         "hunspell": {
           "ne_NP.aff": "ab53d76a82da5229d484ce0d4c892f6c1ffba5fddeb7bac73685cbf590ae130d",
@@ -1093,11 +1102,11 @@
         "packs": {
           "base": {
             "file": "tools/dict-pipeline/sources/packs/base/PACK.json",
-            "sha256": "afd20b4a36fe20eecbc7995a76c88edae13564b64c34a35708dde78de2d958fd"
+            "sha256": "c3fe79d1002c9b5b92dabec6e6f9542282626c4677257f55b720e9aea84ed791"
           },
           "names": {
             "file": "tools/dict-pipeline/sources/packs/names/PACK.json",
-            "sha256": "94e482ab3916f056e3df9845f46d42ae2a9ab7871358c1fccbb0e382630802a3"
+            "sha256": "6af9a26c193843ea90416538aa844dd25f878437fca6306d0a529f72559ab7be"
           }
         },
         "pack_registry": {
@@ -1120,7 +1129,7 @@
         },
         "extra_inputs": {}
       },
-      "inputs_digest": "88b00b7f3fd5a3b52d502854fb019531d6eb2278adb4dea121301d99b7485807"
+      "inputs_digest": "43deeefa2f56b88c5f47b44286001714396121eabf2633b91f18f66d6cc22910"
     }
   }
 }

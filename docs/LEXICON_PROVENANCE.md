@@ -19,8 +19,8 @@ The Nepali lexicon in this source tree (akshar_ne_v1, configuration base, built 
 | Entries | 165,474 |
 | Word pairs (heads) | 489 (257) |
 | Aliases | 488 |
-| `akshar_ne_v1.tsv` | 4,981,391 bytes, sha256 `f46230baa9795d239fff14ebd70394b0f16f1ed244222ca2798bfbde5f03a568` |
-| `akshar_ne_v1.akd` | 4,659,342 bytes (4.44 MiB), sha256 `5e04c37524e56493b226fc9e55fcf3cc76eda774e67c0f476f81067fb646f45d` |
+| `akshar_ne_v1.tsv` | 4,981,384 bytes, sha256 `0736cb95a16d3eaefa60b076e78a11cc8219862ea94ed1d4a29a93b4852e8f2d` |
+| `akshar_ne_v1.akd` | 4,659,342 bytes (4.44 MiB), sha256 `337ac706ed985a52f7e95a822f5ab09c1dfaa3169ac2a81e0c7ff2853b7af487` |
 | Internal-class statistics used | no |
 
 ## Entries by origin
@@ -47,7 +47,7 @@ with a manifest (`PACK.json`), an attribution file and the licence texts.
 - Title: Akshar Nepali base pack (version 1).
 - Role in this build: entries, weights and word pairs of this lexicon.
 - Licence of the parts: `LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0`. Vocabulary: Madan Puraskar Pustakalaya Hunspell dictionary (LGPL-2.1-only) and the project's own lists (Apache-2.0). Weights and pairs: aggregate counts from corpora under attribution licences and CC0. No share-alike source.
-- Manifest: `tools/dict-pipeline/sources/packs/base/PACK.json` (sha256 `afd20b4a36fe20eecbc7995a76c88edae13564b64c34a35708dde78de2d958fd`).
+- Manifest: `tools/dict-pipeline/sources/packs/base/PACK.json` (sha256 `c3fe79d1002c9b5b92dabec6e6f9542282626c4677257f55b720e9aea84ed791`).
 - Attribution file: `tools/dict-pipeline/sources/packs/base/ATTRIBUTION.md`.
 - Licence texts: `tools/dict-pipeline/sources/packs/base/LICENSES/CC-BY-4.0.txt`, `tools/dict-pipeline/sources/packs/base/LICENSES/CC-BY-3.0.txt`, `tools/dict-pipeline/sources/packs/base/LICENSES/CC-BY-2.0-FR.txt`, `tools/dict-pipeline/sources/packs/base/LICENSES/CC0-1.0.txt`.
 - The LGPL-2.1 text is fetched with the Hunspell files (tools/dict-pipeline/sources.json) and shipped as app/src/main/assets/ime/dict/ne_NP/LICENSE_LGPL-2.1.txt.
@@ -57,7 +57,7 @@ with a manifest (`PACK.json`), an attribution file and the licence texts.
 - Title: Akshar Nepali names pack (version 1).
 - Role in this build: marks entries as names (tier and word-pair filter); adds no entry.
 - Licence of the parts: `CC0-1.0 AND CC-BY-4.0 AND MIT`. Single name words from public-domain, attribution and MIT sources. No share-alike source.
-- Manifest: `tools/dict-pipeline/sources/packs/names/PACK.json` (sha256 `94e482ab3916f056e3df9845f46d42ae2a9ab7871358c1fccbb0e382630802a3`).
+- Manifest: `tools/dict-pipeline/sources/packs/names/PACK.json` (sha256 `6af9a26c193843ea90416538aa844dd25f878437fca6306d0a529f72559ab7be`).
 - Attribution file: `tools/dict-pipeline/sources/packs/names/ATTRIBUTION.md`.
 - Licence texts: `tools/dict-pipeline/sources/packs/names/LICENSES/CC0-1.0.txt`, `tools/dict-pipeline/sources/packs/names/LICENSES/CC-BY-4.0.txt`, `tools/dict-pipeline/sources/packs/names/LICENSES/MIT.txt`.
 
@@ -66,7 +66,7 @@ with a manifest (`PACK.json`), an attribution file and the licence texts.
 - Title: Akshar Nepali open share-alike pack (version 1).
 - Role in this build: not read by this build.
 - Licence of the parts: `CC-BY-SA-4.0`. Every table of this pack is computed only from CC BY-SA 4.0 text and is itself offered under CC BY-SA 4.0. Nothing of it is fused into the base lexicon.
-- Manifest: `tools/dict-pipeline/sources/packs/open-sa/PACK.json` (sha256 `50cffcc3115231e67ce020ee32d1f97a7b42dbec10a1131b2595be650bcfe88d`).
+- Manifest: `tools/dict-pipeline/sources/packs/open-sa/PACK.json` (sha256 `97de54b00cb4572856ca9e0da9a9fa55a4b15604aaf8bb3fef3bef4499b2a865`).
 - Attribution file: `tools/dict-pipeline/sources/packs/open-sa/ATTRIBUTION.md`.
 - Licence texts: `tools/dict-pipeline/sources/packs/open-sa/LICENSES/CC-BY-SA-4.0.txt`.
 
@@ -109,7 +109,6 @@ pack manifests hold the licence as the source states it, and that wording is rep
 | nepali-canonical: standardised local level names | `names` | name marks | `CC-BY-4.0` | nepali-canonical: standardised local level names (https://github.com/ritushishir/nepali-canonical) Attribution. <https://github.com/ritushishir/nepali-canonical> |
 | GeoNames Nepal gazetteer, alternate names in Nepali | `names` | name marks | `CC-BY-4.0` | GeoNames Nepal gazetteer, alternate names in Nepali (https://download.geonames.org/export/dump/) Attribution to GeoNames. <https://download.geonames.org/export/dump/> |
 | local-states-nepal: provinces, districts and local levels | `names` | name marks | `MIT` | local-states-nepal: provinces, districts and local levels (https://github.com/sagautam5/local-states-nepal) Keep the MIT notice (Copyright (c) Sagar Gautam). <https://github.com/sagautam5/local-states-nepal> |
-| Thar: Nepali surnames (surname strings only) | `names` | name marks | `MIT` | Thar: Nepali surnames (surname strings only) (https://github.com/amitness/thar) Keep the MIT notice (Copyright (c) 2015 Amit Chaudhary). <https://github.com/amitness/thar> |
 | Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) | `names` | name marks | `CC0-1.0` | Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) (https://query.wikidata.org/sparql) None (public domain dedication). <https://query.wikidata.org/sparql> |
 
 ## Licence of the combined file
@@ -129,8 +128,8 @@ Quarantined file names (none may be in the tree): `extended_headwords.txt.gz`, `
 
 ## Fingerprints of the build
 
-- Code digest: `f2964b5ea6dbe91019b77ca78f07d969c302831d643086c69c88d808407c9552` over 11 pipeline modules.
-- Input digest: `88b00b7f3fd5a3b52d502854fb019531d6eb2278adb4dea121301d99b7485807` (Hunspell files, pack manifests, pack registry, the
+- Code digest: `203963222dd5099bf05398fcf4742802c883bd9bf93fba0c9e883f8e7a40996b` over 12 pipeline modules.
+- Input digest: `43deeefa2f56b88c5f47b44286001714396121eabf2633b91f18f66d6cc22910` (Hunspell files, pack manifests, pack registry, the
   project's own lists).
 
 | Pipeline module | sha256 |
@@ -141,11 +140,12 @@ Quarantined file names (none may be in the tree): `extended_headwords.txt.gz`, `
 | `tools/dict-pipeline/engine_forms.py` | `3e022ae4709165da36926bdb4345a6406fe2c75ed6250a74d486a06dd5031614` |
 | `tools/dict-pipeline/lexicon_manifest.py` | `e46e97db5dae0e5988e746896a1fcbcc165d71e2186e9cae27a38fb0ef0e7f73` |
 | `tools/dict-pipeline/morphology.py` | `c0eec8f76b3d3121f6e7e8317b27498ec26327da5fe64fcd564cb68cf0cd85f1` |
-| `tools/dict-pipeline/nepali_lexicon.py` | `77d1433137c7d223054d1060fe5ad6f80fa234eff57bd4cadd8d04a54f82ca89` |
+| `tools/dict-pipeline/nepali_lexicon.py` | `778d68e8874cfed96da46b444d741a9dd76f1bedf494e030e8ef2b4314c9fec5` |
+| `tools/dict-pipeline/number_context.py` | `37c7ad4c0f4fd435e63b9179221fcd2eaa733a6f6b8ab3307637244bc64e763d` |
 | `tools/dict-pipeline/orthography_repairs.py` | `b574fe78d4b60122222a0b42481166bf7d9acf8dc3fa5fd1403dbaad80ed02ca` |
-| `tools/dict-pipeline/prepare_name_lists.py` | `a356e88fa9a6c147af4b2819f46d30e059725594db0bbb94e7499b55c4de2b32` |
+| `tools/dict-pipeline/prepare_name_lists.py` | `db080d53a5e910c05dea55bf0c00cba07f7058086de8391e57b9564f568197d8` |
 | `tools/dict-pipeline/tiers.py` | `05e44a73dd585e8ba4a6fe4011b6e52d2207d601b3a578acc74fbcadcb409f18` |
-| `tools/dict-pipeline/weighting.py` | `33d4ff089cefca83be1dd0984e0880e15ec8f5273b0935c689deb5fc0020e69c` |
+| `tools/dict-pipeline/weighting.py` | `85b270f73b75d0479a210cd6fa08a2e9dc01d1a13630b19520d5e55efec39884` |
 
 ## After the lexicon is rebuilt
 

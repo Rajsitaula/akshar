@@ -1016,9 +1016,12 @@ remembered until `release`), `AksharLanguageModelsTest` (app: which fields may u
 
 The rule of 10.3 needs a model that has seen the two words together, and the open models have
 not seen most pairs. This section is a second, smaller source of context that needs no model at
-run time: the **kind** of the previous word, which the engine can already compute. It is
-implemented, tested and **switched off** (`RomanContextConfig.DEFAULT_WEIGHT` is 0, no table is
-bundled, the app does not load one). The measurements below say why.
+run time: the **kind** of the previous word, which the engine can already compute. The table
+of preferences is implemented, tested and **switched off** (`RomanContextConfig.DEFAULT_WEIGHT`
+is 0, no table is bundled, the app does not load one). The measurements below say why. One
+table-free term of the rule is **on**: after a number or a quantifier, a candidate that the
+number engine lists as a follower gains a small constant. It is the keyboard's half of a rule
+whose other half is in the dictionary build (11.6).
 
 ### 11.1 Kinds
 
@@ -1098,6 +1101,13 @@ personal terms, so a strong lexical or personal match is not overturned. A secon
 term (`numberFollowerBoost`) adds a constant to the number engine's followers after a number.
 `kinds` restricts the table to some kinds.
 
+When `transliterate` is given no rule it applies `RomanContextRule.DEFAULT`: no table, and the
+follower term at `RomanContextConfig.DEFAULT_NUMBER_FOLLOWER_BOOST` (0.1). That term asks two
+functions and nothing else: `PreviousWordKinds.isNumber(previous)` (digits in either script, the
+`<num>` token, numerals, quantifiers and number words; no lexicon lookup) and
+`NepaliNumberEngine.isFollower(word)` (what the number engine offers after a number, and its
+classifiers). After any other word, and for any other candidate, no score moves.
+
 ### 11.4 Measurements
 
 Raspberry Pi 5, desktop JVM 17, development material only; nothing on Android. The round trip
@@ -1170,19 +1180,81 @@ verb reading first after `पोखरा` at weight 0.05 and so repairs the `se
 rebuilt lexicon lost against main; none of them passed on tuning text, so the sentence stays
 as it is. The cleaner repair is in the dictionary build: weigh a word that mostly follows
 numbers by its uses elsewhere, and let the follower term of this rule lift it after a number.
-That is a change to the lexicon's weights and was not made here.
+That change was made afterwards and is section 11.6.
 
 ### 11.5 Tool and tests
 
 `typing-context` (`TypingContextCli`) has the modes `build`, `grid` (sentences and round trip
 over points, gained and lost by kind, with examples), `kinds` (the distribution of kinds in a
-text), `probe` (one key after a given word) and `pairs` (the next-word comparison of 10.2.1).
+text), `probe` (one key after a given word), `pairs` (the next-word comparison of 10.2.1),
+`number-context` (counts, for one prepared corpus of the dictionary build, the uses of each word
+directly after a number and marks the followers; the input of
+`tools/dict-pipeline/number_context.py`) and `followers` (every follower typed by its
+romanization alone and after numbers).
 It refuses a path that contains the held-out set. `AksharBenchmarkCli` takes `--context-table`,
 `--context-weight`, `--context-cap`, `--context-kinds` and `--context-follower-boost` for the
 sentence suite.
 
 Tests: `RomanContextRuleTest` (common: the kinds, the table round trip and its size, rounding,
-damaged files, no previous word and the shipped configuration change nothing, the bound, the
-restriction to kinds, the follower term) and `ContextClassTableBuilderTest` (JVM: the counts,
-the pooled variant, the rival rule, class tokens, rare words, the same text gives the same
-file).
+damaged files, no previous word changes nothing, the shipped configuration asks no table and
+lifts only followers after a number, the bound, the restriction to kinds, the number kind
+without a lexicon, the transliterator lifting a follower after a number and nowhere else) and
+`ContextClassTableBuilderTest` (JVM: the counts, the pooled variant, the rival rule, class
+tokens, rare words, the same text gives the same file). The build's side is tested in
+`tools/dict-pipeline/test_lexicon_build.py` (`NumberContextTest`).
+
+### 11.6 Followers of numbers: weight from the uses elsewhere, and the keyboard gives it back
+
+The repair named at the end of 11.4, as one rule with two halves and no word named in either.
+
+**The build** (`tools/dict-pipeline/number_context.py`,
+[VOCABULARY_PIPELINE.md](VOCABULARY_PIPELINE.md), section 3). A word that the number engine
+lists as a follower is weighed by its uses that do not stand directly after a number or a
+quantifier. "After a number" is `PreviousWordKinds.isNumber`, asked by the engine's own tool
+while it counts, so build and keyboard share the definition. The stored weight never falls by
+more than the keyboard gives back, and never to the weight of an unattested word. Tiers do not
+change.
+
+**The keyboard.** After a number or a quantifier a follower gets the taken weight back in every
+ranking that has a previous word and reads the lexicon weight:
+
+| Ranking | Term |
+|---|---|
+| Romanized candidates (`RomanizedNepaliTransliterator`, `RomanContextRule.DEFAULT`) | `+ 0.1` on the score, which weighs `frequencyNorm` by 1.2 |
+| Devanagari completion (`NepaliWordPredictor.predictCompletions`) | the same share on its scale: `+ 0.1 * 2.0 / 1.2` (`RomanContextConfig.numberFollowerBoostFor`) |
+| Next words (`NepaliWordPredictor.predictNextWords`) | the lexicon weight only breaks ties there: followers of the same pair weight keep the number engine's order; no other word moves |
+
+The terms are bounded by construction: the build lowers a follower by at most the 0.1 (in
+score) that the first row adds, so after a number a follower scores at least what it scored
+with all its uses, and elsewhere nothing but the lower weight acts. Swipe typing and spelling
+correction take no previous word into their ranking and read the lower weight as it is.
+
+Measured on a Raspberry Pi 5, desktop JVM 17, development sets only; nothing on Android or iOS.
+The shipped lexicon before the change against the rebuilt one, both under the code of this
+section:
+
+| Check | Before | After |
+|---|---:|---:|
+| Entries whose weight changes | | 21, all followers; stored level lower by 3 to 59 (median 25) |
+| Entries whose tier or flags change | | 0 |
+| `seed` sentences right (30) | 29 | 30 |
+| `seed`, records that differ (215, all task types) | | 1, the sentence above, now right |
+| `v2_realworld`, records that differ (490, all task types) | | 0 |
+| Next-word files, `seed` and `v2_realworld` | | identical |
+| Followers first for their key after `5`, `५`, `तीन`, `दुई`, `धेरै` (25 words, 35 machine-made keys) | 35 of 35 | 35 of 35 |
+| The same with the follower term switched off, after `5` and `५` | 35 of 35 | 34 of 35 |
+| Followers first for their key with no word before | 35 of 35 | 34 of 35 |
+| Glide: the 41 words of the regression test, right | 41 | 41 |
+| Glide: sampled entries of the four classes that are in both samples (530) | | 0 change outcome |
+
+The one key that changes with no word before it is `jana`: the verb reading now leads there
+and after a word that is not a number, and the classifier leads after a number in digits only
+because of the follower term (0.350 against 0.323 in candidate confidence; without the term
+0.333 against 0.339). After a number written as a word the pair evidence of the lexicon
+already decided it. The code of this section on the lexicon as it was changes no record and
+no next-word line, so the lexicon change and the terms are only useful together. The glide
+samples are drawn by weight order and so differ in a few words between the two lexicons (32
+only in one, 24 only in the other); the summary counts are 344 and 322 of 400 (ideal path and
+word) before and 347 and 327 after for attested ordinary entries, 325 and 288 both times for
+attested penalized entries, 91 and 96 both times for the unattested forms of the old cut, and
+389 and 381 before and 390 and 384 after for starter words.

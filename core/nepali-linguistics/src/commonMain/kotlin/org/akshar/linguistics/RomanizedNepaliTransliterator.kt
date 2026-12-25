@@ -477,7 +477,7 @@ class RomanizedNepaliTransliterator(
 
         // The kind of the previous word (a number, a marked noun, a verb form): a bounded shift
         // per candidate from a small table, and none without a previous word.
-        contextRule?.apply(scores, previous, lexicon)
+        (contextRule ?: RomanContextRule.DEFAULT).apply(scores, previous, lexicon)
 
         val isNepaliOnlyMode = enh.enabled && enh.mode == TransliterationMode.NEPALI_ONLY
         val confirmedVerbatimPref = !isNepaliOnlyMode && activeOverlay?.prefersVerbatimRoman(lower) == true

@@ -70,7 +70,6 @@ The Nepali lexicon in this source tree (akshar_ne_v1, configuration base, built 
 | nepali-canonical: standardised local level names | `names` | name marks | `CC-BY-4.0` | nepali-canonical: standardised local level names (https://github.com/ritushishir/nepali-canonical) Attribution. <https://github.com/ritushishir/nepali-canonical> |
 | GeoNames Nepal gazetteer, alternate names in Nepali | `names` | name marks | `CC-BY-4.0` | GeoNames Nepal gazetteer, alternate names in Nepali (https://download.geonames.org/export/dump/) Attribution to GeoNames. <https://download.geonames.org/export/dump/> |
 | local-states-nepal: provinces, districts and local levels | `names` | name marks | `MIT` | local-states-nepal: provinces, districts and local levels (https://github.com/sagautam5/local-states-nepal) Keep the MIT notice (Copyright (c) Sagar Gautam). <https://github.com/sagautam5/local-states-nepal> |
-| Thar: Nepali surnames (surname strings only) | `names` | name marks | `MIT` | Thar: Nepali surnames (surname strings only) (https://github.com/amitness/thar) Keep the MIT notice (Copyright (c) 2015 Amit Chaudhary). <https://github.com/amitness/thar> |
 | Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) | `names` | name marks | `CC0-1.0` | Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) (https://query.wikidata.org/sparql) None (public domain dedication). <https://query.wikidata.org/sparql> |
 <!-- AKSHAR:LEXICON:END id="sources-table" -->
 

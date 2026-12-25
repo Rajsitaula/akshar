@@ -17,7 +17,6 @@
     "nepali-canonical: standardised local level names (https://github.com/ritushishir/nepali-canonical)",
     "GeoNames Nepal gazetteer, alternate names in Nepali (https://download.geonames.org/export/dump/)",
     "local-states-nepal: provinces, districts and local levels (https://github.com/sagautam5/local-states-nepal)",
-    "Thar: Nepali surnames (surname strings only) (https://github.com/amitness/thar)",
     "Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) (https://query.wikidata.org/sparql)"
   ],
   "vocabulary_sources": [],
@@ -31,7 +30,7 @@
       "licence_url": "https://github.com/ritushishir/nepali-canonical/blob/HEAD/LICENSE",
       "attribution": "nepali-canonical: standardised local level names (https://github.com/ritushishir/nepali-canonical)",
       "duty": "Attribution.",
-      "retrieved": "2026-12-24",
+      "retrieved": "2026-12-25",
       "inputs_sha256": {
         "repo.tar.gz": "2d99a73a244114fd80a3f6fe45d9d82f6cdc89a09cdf5f4d5c103072ea0a338d"
       },
@@ -46,7 +45,7 @@
       "licence_url": "https://download.geonames.org/export/dump/readme.txt",
       "attribution": "GeoNames Nepal gazetteer, alternate names in Nepali (https://download.geonames.org/export/dump/)",
       "duty": "Attribution to GeoNames.",
-      "retrieved": "2026-12-24",
+      "retrieved": "2026-12-25",
       "inputs_sha256": {
         "alternatenames-NP.zip": "4ff1d49e5b8d04b79e7258e44fcb938a720078595ce2f978f07e9ea620d38f2a"
       },
@@ -61,26 +60,11 @@
       "licence_url": "https://github.com/sagautam5/local-states-nepal/blob/master/LICENSE",
       "attribution": "local-states-nepal: provinces, districts and local levels (https://github.com/sagautam5/local-states-nepal)",
       "duty": "Keep the MIT notice (Copyright (c) Sagar Gautam).",
-      "retrieved": "2026-12-24",
+      "retrieved": "2026-12-25",
       "inputs_sha256": {
         "repo.tar.gz": "785b9b7dd1226bf5bdaced308c365a77382f64b33ad1c4f97e0985146a56b1f5"
       },
       "words": 886
-    },
-    {
-      "id": "surnames",
-      "title": "Thar: Nepali surnames (surname strings only)",
-      "kind": "name list",
-      "url": "https://github.com/amitness/thar",
-      "licence_spdx": "MIT",
-      "licence_url": "https://github.com/amitness/thar/blob/HEAD/LICENSE",
-      "attribution": "Thar: Nepali surnames (surname strings only) (https://github.com/amitness/thar)",
-      "duty": "Keep the MIT notice (Copyright (c) 2015 Amit Chaudhary).",
-      "retrieved": "2026-12-24",
-      "inputs_sha256": {
-        "repo.tar.gz": "d95621dac4711d501a4f0b15c1979a9a225fd372d2e65b9552daca96c84f38c2"
-      },
-      "words": 475
     },
     {
       "id": "wikidata",
@@ -91,7 +75,7 @@
       "licence_url": "https://dumps.wikimedia.org/legal.html",
       "attribution": "Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) (https://query.wikidata.org/sparql)",
       "duty": "None (public domain dedication).",
-      "retrieved": "2026-12-24",
+      "retrieved": "2026-12-25",
       "inputs_sha256": {
         "countries.tsv": "f51837be5b5611af334d19ce50bf416b93d9ce7aec1935db883e50df09e4693d",
         "given_names_of_nepali_people.tsv": "001e7f36e25ac269914f37d073ea4bd6c0dc6333f2d3079c73c39b3aa00e0309",
@@ -128,17 +112,17 @@
       "bytes": 7048
     },
     "LICENSES/MIT.txt": {
-      "sha256": "781a4906f115d0c68d737092f4caac59af6458ac9c9fa2c0561d1636b0a1b7e0",
-      "bytes": 2354
+      "sha256": "3299c67f0eb91b097235b6c841b902aab5b8043db0fcd3cdee36f4a1bfcfa1d0",
+      "bytes": 1218
     },
     "names.tsv.gz": {
-      "sha256": "e766e21b3511745759f9e2d0a453006d1f1ee37eed71d53d874d4d2d7ecacc9d",
-      "bytes": 54163
+      "sha256": "9a26d0a493619891ca762bce024396c7280e9748282454ea36d10be634e42bfb",
+      "bytes": 52122
     },
     "sources.json": {
-      "sha256": "34a6cf79bd171d29428e801a40c9e20d82b25b354481b0fac29d35bc8ac515f9",
-      "bytes": 3273
+      "sha256": "f8ebd53d616d228dc40029ecaae3f74189db0ef7fc17fa858d4297dec6fe7d73",
+      "bytes": 2815
     }
   },
-  "bytes": 85495
+  "bytes": 81860
 }

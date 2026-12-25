@@ -48,6 +48,7 @@ Method, formulas, tier rules and every parameter with its origin are in
 | tiers | `tiers.py` | one eligibility tier per entry, stored in the high four bits of the flags |
 | engine forms | `engine_forms.py` | the engine's reading of little-attested entries as regular forms (`sources/akshar/engine_forms.tsv.gz`), so that a stored form of a common word is not ranked below an unstored one |
 | weights | `weighting.py` | one weight scale from corpus counts; no value is set by hand |
+| uses after a number | `number_context.py` | a word the keyboard supplies after a number (a classifier, a unit) is weighed by its uses that do not stand directly after a number; reads `sources/packs/<pack>/number_context/<corpus>.tsv.gz`, counted by the engine's own tool so that build and keyboard share one definition of "after a number" |
 | assembly | `nepali_lexicon.py` | calls the steps above and builds the pair table |
 | packs | `pack_manifests.py` | `PACK.json` and `ATTRIBUTION.md` per pack; `--check` in CI style |
 | measurement | `measure_lexicon.py` | tiers, weights, pair checks, coverage of development text, sizes |
@@ -63,7 +64,22 @@ python3 tools/dict-pipeline/build_dictionaries.py --configuration base+open-sa -
 
 `--report-dir` writes the per-entry provenance table (`entries.tsv.gz`) and the review lists
 (repairs, fragments, glued forms, unverified entries, variant pairs for a linguist, entries
-beside a far more frequent spelling neighbour). They are never shipped.
+beside a far more frequent spelling neighbour, followers of numbers with both weights). They are
+never shipped.
+
+The number-context tables are remade when a corpus is recounted or the engine's follower list or
+number kinds change, in two steps (the engine is Kotlin, the build Python), then the pack
+manifests are regenerated:
+
+```bash
+java -cp <core jar and its libraries> org.akshar.linguistics.benchmark.AksharBenchmarkCli typing-context \
+  --mode number-context --train <prepared>/<corpus>/train.txt --out <work>/<corpus>.tsv
+python3 tools/dict-pipeline/number_context.py table <work>/<corpus>.tsv <corpus> \
+  --pack-dir tools/dict-pipeline/sources/packs/<pack>
+python3 -B tools/dict-pipeline/pack_manifests.py
+```
+
+`table` refuses counts made on a text other than the one the pack's word counts were made from.
 
 ### Optional overlays
 

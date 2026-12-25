@@ -152,13 +152,24 @@ object NepaliNumberEngine {
         fun offer(word: String) {
             if (out.size < limit && word !in out) out.add(word)
         }
-        if (value in YEAR_RANGE) offer("साल")
-        if (value in 1..12) offer("बजे")
-        if (value in 1..32) offer("गते")
-        if (value in 1..100) offer("प्रतिशत")
+        if (value in YEAR_RANGE) offer(YEAR_FOLLOWER)
+        if (value in 1..12) offer(HOUR_FOLLOWER)
+        if (value in 1..32) offer(DAY_FOLLOWER)
+        if (value in 1..100) offer(PERCENT_FOLLOWER)
         for (word in FOLLOWERS) offer(word)
         return out
     }
+
+    /**
+     * `true` for a word that [followers] offers after some number: the classifiers, the units of
+     * the fixed table and the words offered by value. The follower term of the Romanized candidates
+     * and the number-context discount of the dictionary build both ask this one function, so the
+     * build takes weight only from words that the keyboard lifts again after a number.
+     */
+    fun isFollower(word: String): Boolean = word in FOLLOWER_SET
+
+    /** Every word for which [isFollower] holds, sorted: for tools and tests that check the whole class. */
+    fun followerWords(): List<String> = FOLLOWER_SET.sorted()
 
     private fun mayHoldNumber(text: String): Boolean {
         for (c in text) if (c in '\u0900'..'\u097F' || c in '0'..'9') return true
@@ -170,6 +181,20 @@ object NepaliNumberEngine {
         "जना", "वटा", "रुपैयाँ", "प्रतिशत", "वर्ष", "दिन", "किलो", "महिना", "पटक", "घण्टा", "मिनेट",
         "हजार", "लाख", "करोड", "मिटर", "लिटर",
     )
+
+    private const val YEAR_FOLLOWER = "साल"
+    private const val HOUR_FOLLOWER = "बजे"
+    private const val DAY_FOLLOWER = "गते"
+    private const val PERCENT_FOLLOWER = "प्रतिशत"
+
+    private val FOLLOWER_SET: Set<String> = HashSet<String>().apply {
+        addAll(FOLLOWERS)
+        addAll(NepaliNumberMarkers.CLASSIFIERS)
+        add(YEAR_FOLLOWER)
+        add(HOUR_FOLLOWER)
+        add(DAY_FOLLOWER)
+        add(PERCENT_FOLLOWER)
+    }
 
     private val YEAR_RANGE = 1900L..2200L
     private const val NUMBER_MARKS = ",.:/-+%"

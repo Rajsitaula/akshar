@@ -493,6 +493,18 @@
       "sha256": "e01a051add39fe05dba4fd50a7a1e9a45fa83bca37a38877c7f826a33c7302b6",
       "bytes": 7805
     },
+    "number_context/common-voice-sentences-ne.tsv.gz": {
+      "sha256": "4b7e340c6d41c16bf3309ae70695d2ea13cfbf861f9af2bf73770f097d77d7a2",
+      "bytes": 883
+    },
+    "number_context/opus-globalvoices-ne.tsv.gz": {
+      "sha256": "93de9e4c2c46eccd2ae6eb5953571a210be00a2dcfaf77a83a1fcd5053b46af2",
+      "bytes": 6967
+    },
+    "number_context/tatoeba-npi.tsv.gz": {
+      "sha256": "f66694ab129f857aca85680eeaaf773414f08f4a714c5b3097c4381468b83091",
+      "bytes": 2222
+    },
     "unigrams/common-voice-sentences-ne.tsv.gz": {
       "sha256": "4cf363c09010176bf18914c22559b9354d219f93a675090d7e5fb0c03bc74783",
       "bytes": 12848
@@ -506,5 +518,5 @@
       "bytes": 22183
     }
   },
-  "bytes": 656083
+  "bytes": 666155
 }

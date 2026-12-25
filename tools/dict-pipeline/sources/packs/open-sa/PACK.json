@@ -566,6 +566,18 @@
       "sha256": "9e874afb794252fe2baa52b1dd085ac78b09c43003105563cd63c90a813758ed",
       "bytes": 8197
     },
+    "number_context/openslr54-transcripts.tsv.gz": {
+      "sha256": "e0c5feab5da154ba853f29379e41e7cd85cd7fee13456f712158e755d61455dd",
+      "bytes": 12277
+    },
+    "number_context/wikimedia-newiki.tsv.gz": {
+      "sha256": "69924ff1c91b274d7c523eda6306426d8f428ca19f01de2b4e6ff6a0913aa38a",
+      "bytes": 109711
+    },
+    "number_context/wikimedia-newikibooks.tsv.gz": {
+      "sha256": "4837bfeb97f0c1c4653526b0b2a9efa0cb18307b3fbda118a6f21129bdfc6aba",
+      "bytes": 14930
+    },
     "unigrams/openslr54-transcripts.tsv.gz": {
       "sha256": "57bf17d5b10cbff72ce9ae47c44a0f1235fd296ab07f8fd3b37113af8019b04a",
       "bytes": 222172
@@ -583,5 +595,5 @@
       "bytes": 166371
     }
   },
-  "bytes": 2551477
+  "bytes": 2688395
 }

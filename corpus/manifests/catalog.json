@@ -132,7 +132,7 @@
       "license_spdx": "LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT",
       "redistribution_allowed": true,
       "record_count": 165474,
-      "sha256": "f46230baa9795d239fff14ebd70394b0f16f1ed244222ca2798bfbde5f03a568",
+      "sha256": "0736cb95a16d3eaefa60b076e78a11cc8219862ea94ed1d4a29a93b4852e8f2d",
       "provisional_frequencies": false,
       "reference_path": "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv"
     },
