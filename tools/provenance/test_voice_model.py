@@ -186,6 +186,10 @@ class TestDriftIsNoticed(unittest.TestCase):
         for entry in record.weight_files():
             kotlin.append(f'Entry("{entry["sha256"]}", {int(entry["bytes"]):_}L)')
         self.put(vm.MODEL_PACK_KT, "\n".join(kotlin).encode("utf-8"))
+        self.put(vm.ABOUT_STRINGS, (
+            f'<resources><string name="{vm.ABOUT_CREDIT_STRING}" translatable="false">'
+            f"{record.attribution}</string></resources>"
+        ).encode("utf-8"))
         vm.write(self.root)
         self.assertEqual(vm.check(self.root), [], "the fixture must start clean")
 
@@ -258,6 +262,10 @@ class TestDriftIsNoticed(unittest.TestCase):
     def test_kotlin_constant_that_differs_is_noticed(self) -> None:
         self.edit(vm.MODEL_PACK_KT, 'LICENSE_NAME = "CC BY 4.0"', 'LICENSE_NAME = "Other"')
         self.assertFails("does not state the name of the licence as the record does")
+
+    def test_about_screen_credit_that_differs_is_noticed(self) -> None:
+        self.edit(vm.ABOUT_STRINGS, "Nikit Hamal", "Someone Else")
+        self.assertFails("does not state the credit")
 
     def test_record_that_claims_a_change_without_the_credit_saying_so_is_noticed(self) -> None:
         path = self.root / vm.RECORD_FILE

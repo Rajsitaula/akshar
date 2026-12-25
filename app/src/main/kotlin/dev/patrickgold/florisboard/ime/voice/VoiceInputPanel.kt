@@ -811,13 +811,6 @@ private fun VoiceCaptureView(
             elementName = FlorisImeUi.ClipboardItemDescription.elementName,
             text = VoicePanelModel.privacyLine(start),
         )
-        if (start.engine == VoiceEngine.ON_DEVICE) {
-            // Required by the model's license while the on-device engine is in use.
-            SnyggText(
-                elementName = FlorisImeUi.ClipboardItemDescription.elementName,
-                text = ShrotaVoice.ATTRIBUTION,
-            )
-        }
     }
 
     if (compact) {

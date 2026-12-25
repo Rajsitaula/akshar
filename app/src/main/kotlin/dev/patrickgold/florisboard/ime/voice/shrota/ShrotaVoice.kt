@@ -38,8 +38,6 @@ interface ShrotaRuntime {
 
 /** Shared helpers for on-device Shrota voice typing. */
 object ShrotaVoice {
-    const val ATTRIBUTION = "Powered by Shrota ASR \u00B7 Nikit Hamal"
-
     /** Upstream MIT-licensed word-boundary rules bundled with the Full Edition only. */
     const val BOUNDARY_RULES_ASSET = "${ShrotaModelPack.ASSET_DIR}/boundary-rules.v1.json"
 
