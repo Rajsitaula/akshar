@@ -85,6 +85,8 @@ the pipeline is in progress and a rebuild takes minutes. `--strict-code` makes i
 | `templates/NOTICE.template` | the hand-written part of `NOTICE`; the lexicon section and the voice section are inserted |
 | `voice_model.py` | the same idea for the bundled voice model (below) |
 | `test_voice_model.py` | its tests, and the test that the repository is in step |
+| `translit_model.py` | the same idea for the transliteration model of neural builds (below) |
+| `test_translit_model.py` | its tests, and the test that the repository is in step |
 | `evidence/shrota-tiny-v9/` | upstream's checksum list, the earlier licence notice and the file listings behind the record |
 | `history.json` | superseded entry counts and the last release that shipped the quarantined lists |
 | `owner_decisions.json` | licence decisions only the owner can take; empty means open |
@@ -117,3 +119,39 @@ superseded licence is named nowhere outside the historical records listed in `HI
 If the model is ever changed (fine-tuned, re-quantised, converted): set `changes` in the record and in each
 file entry, update the checksums, and write the change into the credit line. The check fails until the
 credit line says what `changes` says.
+
+## The transliteration model: a third record, the same rule
+
+The TransliterationLM `v8_compact` files that a build made with `-Pakshar.neural=true` carries have a record
+of their own: `model_record` in the group `transliteration-lm-v8-compact` of `docs/ASSET_PROVENANCE.json`. It
+states the licence (MIT), the copyright line, the credit, the pinned revision of the model repository, the
+SHA-256, size and source of the checksum of every bundled file, that nothing was changed, that the training
+data is not stated by upstream and not verified, and the upstream files that are deliberately not bundled.
+
+| | |
+| :--- | :--- |
+| Regenerate everything derived | `python3 tools/provenance/translit_model.py`, then `python3 tools/provenance/sync.py` (which writes `NOTICE`) |
+| Prove everything is in step | `python3 tools/provenance/translit_model.py --check` |
+| Download the files again and compare | `python3 tools/provenance/translit_model.py --fetch <empty folder>` |
+| Unit tests | `python3 -B -m unittest -v tools/provenance/test_translit_model.py` |
+
+Derived from it: the in-app Third-party licenses entry and its licence entry (upstream's MIT text), section 9
+of `NOTICE` and of its copy in the APK, the row and the licence text in `THIRD_PARTY_NOTICES.md`, the blocks of
+`docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md` and `docs/LICENSING.md`, the row of `wiki/Licensing.md`.
+Blocks are marked `AKSHAR:TRANSLIT-MODEL:START id="..."` and single values
+`<!--translit:key-->...<!--/translit-->`. The SBOM generator and `tools/sbom/validate_compliance.py` read the
+record directly; the packaging guard (`scripts/ci/packaged_assets.py`) compares every packaged file with it.
+
+The check also proves that the bundled bytes are the recorded ones, that the saved listing of the upstream
+revision (`evidence/transliteration-lm/`) states the same digests, that nothing else lies in the model folder,
+that no uncleared upstream file (`lex_ne.tsv`, `lex_hi.tsv`, `subword_lm.tsv`, `ctx_vocab.txt`, `ctx.int8.onnx`,
+`direct_ne.tsv`, a GGUF copy) is tracked under an asset folder, and that `TransliterationModelPack.kt`, the
+file list of `app/build.gradle.kts`, the `.gitattributes` rule and the About screen's credit agree with the
+record.
+
+`--fetch` is the only part that uses the network. No build and no check calls it: the files are in the
+repository.
+
+To change the default profile: fetch the new profile's files from a pinned revision, replace the five files,
+rewrite the record (files, checksums, revision, evidence), run the two write commands, and change
+`TransliterationModelPack.kt` until the check passes. The uncleared upstream files stay out whatever the profile.

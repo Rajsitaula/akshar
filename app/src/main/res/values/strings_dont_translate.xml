@@ -14,6 +14,10 @@
          (checked by tools/provenance/voice_model.py). Shown on the About screen. -->
     <string name="about__voice_model_credit__summary" translatable="false">Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: none.</string>
 
+    <!-- The credit of the bundled transliteration model, word for word as docs/ASSET_PROVENANCE.json states it
+         (checked by tools/provenance/translit_model.py). Shown on the About screen of a build that bundles it. -->
+    <string name="about__translit_model_credit__summary" translatable="false">TransliterationLM v8_compact by Nikit Hamal (https://huggingface.co/NikitHamal/transliteration-lm), Copyright (c) 2026 Nikit Hamal, licensed under the MIT License. Changes: none.</string>
+
     <string name="general__system_string_placeholder" translatable="false">%s</string>
     <string name="general__empty_string" translatable="false"/>
     <string name="general__invalid_fatal" translatable="false">!! invalid !!</string>

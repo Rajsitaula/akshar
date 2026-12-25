@@ -306,6 +306,8 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
     }
 
     fun commitCandidate(candidate: SuggestionCandidate, isAutoCommitted: Boolean = false) {
+        // First of all: the row has been used. A late neural result must not replace it any more.
+        nlpManager.onCandidateCommitted()
         // Decide about learning now, for the field this candidate is committed into. The coroutine
         // can run after the app has already moved focus to another field (for example on Enter).
         if (candidate is ClipboardSuggestionCandidate || nlpManager.currentPrivacyDecision().canLearn) {

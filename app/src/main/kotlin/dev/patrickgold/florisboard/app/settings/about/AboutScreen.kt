@@ -149,6 +149,16 @@ fun AboutScreen() = FlorisScreen {
                 onClick = { navController.navigate(Routes.Settings.ThirdPartyLicenses) },
             )
         }
+        if (BuildConfig.HAS_NEURAL_TRANSLITERATION) {
+            // The copyright and licence credit of the bundled transliteration model (MIT). It is here and in
+            // the third-party list, and nowhere in the typing interface.
+            Preference(
+                icon = Icons.Outlined.Info,
+                title = stringRes(R.string.about__translit_model_credit__title),
+                summary = stringRes(R.string.about__translit_model_credit__summary),
+                onClick = { navController.navigate(Routes.Settings.ThirdPartyLicenses) },
+            )
+        }
         Preference(
             icon = Icons.Outlined.Description,
             title = stringRes(id = R.string.about__third_party_licenses__title),

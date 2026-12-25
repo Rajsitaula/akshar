@@ -382,11 +382,53 @@ def shrota_pinned_sha256(prov: Dict[str, Any]) -> Dict[str, str]:
     """
     pinned: Dict[str, str] = {}
     for grp in prov.get("bundled_asset_groups", []):
-        for entry in (grp.get("model_record") or {}).get("files", []):
-            pinned[entry["name"]] = entry["sha256"]
+        record = grp.get("model_record") or {}
+        # Other bundled models (the transliteration model) have records of their own and other folders.
+        if record.get("schema", VOICE_MODEL_SCHEMA) == VOICE_MODEL_SCHEMA:
+            for entry in record.get("files", []):
+                pinned[entry["name"]] = entry["sha256"]
         if grp.get("id") == "shrota-boundary-rules" and isinstance(grp.get("file_record"), dict):
             pinned[grp["file_record"]["name"]] = grp["file_record"]["sha256"]
     return pinned
+
+
+VOICE_MODEL_SCHEMA = "akshar-voice-model-record-v1"
+TRANSLIT_MODEL_SCHEMA = "akshar-translit-model-record-v1"
+TRANSLIT_APK_PREFIX = "assets/ime/translit/"
+
+
+def translit_model_records(prov: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The records of the bundled transliteration models (``tools/provenance/translit_model.py`` keeps them)."""
+    return [
+        grp["model_record"]
+        for grp in prov.get("bundled_asset_groups", [])
+        if isinstance(grp.get("model_record"), dict) and grp["model_record"].get("schema") == TRANSLIT_MODEL_SCHEMA
+    ]
+
+
+def translit_apk_entries(prov: Dict[str, Any]) -> Dict[str, str]:
+    """APK entry -> SHA-256 of every recorded transliteration model file (licence text included)."""
+    pinned: Dict[str, str] = {}
+    for record in translit_model_records(prov):
+        for entry in record.get("files", []):
+            pinned[f"{record['asset_path_in_package']}/{entry['name']}"] = entry["sha256"]
+    return pinned
+
+
+def validate_translit_model_in_apk(edition: str, names: Set[str], read: Any, prov: Dict[str, Any]) -> List[str]:
+    """A build either carries the whole recorded transliteration model, byte for byte, or none of it."""
+    errors: List[str] = []
+    pinned = translit_apk_entries(prov)
+    present = sorted(n for n in names if n.startswith(TRANSLIT_APK_PREFIX) and not n.endswith("/"))
+    for extra in (n for n in present if n not in pinned):
+        errors.append(f"{edition} APK contains a transliteration model file without a record: {extra}")
+    if any(n in pinned for n in present):
+        for entry, expected in sorted(pinned.items()):
+            if entry not in names:
+                errors.append(f"{edition} APK carries the transliteration model without its recorded file: {entry}")
+            elif sha256_bytes(read(entry)) != expected:
+                errors.append(f"{edition} APK {entry} does not match the pinned upstream SHA-256")
+    return errors
 
 
 def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
@@ -409,6 +451,24 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
             errors.append(f"Bundled Shrota voice asset {fname} does not match the pinned upstream SHA-256")
     for extra in sorted(p.name for p in shrota_dir.glob("*") if p.is_file() and p.name not in shrota_pinned):
         errors.append(f"Shrota voice asset without a pinned SHA-256 in docs/ASSET_PROVENANCE.json: {extra}")
+
+    # The transliteration model files are credited as unchanged (MIT, "Changes: none"): the same rule.
+    for record in translit_model_records(json.loads(asset_prov_file.read_text(encoding="utf-8"))):
+        model_dir = repo_root / record["asset_dir"]
+        recorded = {entry["name"]: entry["sha256"] for entry in record.get("files", [])}
+        if "licence-notice" not in {entry.get("role") for entry in record.get("files", [])}:
+            errors.append(f"docs/ASSET_PROVENANCE.json does not pin the licence text of {record['display_name']}")
+        for fname, expected in recorded.items():
+            fpath = model_dir / fname
+            if not fpath.is_file():
+                errors.append(f"Missing bundled transliteration model file: {record['asset_dir']}/{fname}")
+            elif sha256_file(fpath) != expected:
+                errors.append(f"Bundled transliteration model file {fname} does not match the pinned upstream SHA-256")
+        if model_dir.is_dir():
+            for extra in sorted(p.name for p in model_dir.glob("*") if p.is_file() and p.name not in recorded):
+                errors.append(
+                    f"Transliteration model file without a pinned SHA-256 in docs/ASSET_PROVENANCE.json: {extra}"
+                )
 
     # Edition permission guarantees, checked on the source manifests so a mistake fails before a build.
     main_manifest = repo_root / "app" / "src" / "main" / "AndroidManifest.xml"
@@ -660,11 +720,16 @@ def validate_apk_packaging(
         for so in so_files:
             if "icu" in so.lower() or "han" in so.lower():
                 errors.append(f"{edition} APK contains unexpected native library: {so}")
+        # The transliteration model is in a build as a whole or not at all, in every edition.
+        errors.extend(validate_translit_model_in_apk(edition, names, zf.read, prov))
+        translit_entries = translit_apk_entries(prov)
+        has_translit_model = bool(translit_entries) and all(n in names for n in translit_entries)
         # On-device voice typing (ONNX Runtime + Shrota assets) ships in the Offline Voice and Full
-        # Editions only.
+        # Editions only. A Strict Offline build may link the inference runtime for one purpose: to run
+        # the complete recorded transliteration model. Voice assets are never in it.
         if edition == "offline":
             for so in so_files:
-                if "onnxruntime" in so.lower():
+                if "onnxruntime" in so.lower() and not has_translit_model:
                     errors.append(f"offline APK must not contain an inference runtime: {so}")
             voice_assets = sorted(n for n in names if n.startswith("assets/voice/"))
             if voice_assets:

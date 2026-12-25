@@ -34,6 +34,8 @@ import dev.patrickgold.florisboard.ime.nlp.latin.LatinLanguageProvider
 import dev.patrickgold.florisboard.ime.nlp.nepali.AksharLinguisticsStore
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliDevanagariProvider
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliRomanizedProvider
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralRowGuard
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.lib.util.NetworkUtils
@@ -59,6 +61,7 @@ class NlpManager(context: Context) {
     private val blankStrRegex = Regex(BLANK_STR_PATTERN)
 
     private val prefs by FlorisPreferenceStore
+    private val appContext: Context = context.applicationContext ?: context
     private val clipboardManager by context.clipboardManager()
     private val editorInstance by context.editorInstance()
     private val keyboardManager by context.keyboardManager()
@@ -79,6 +82,13 @@ class NlpManager(context: Context) {
     private val providersForceSuggestionOn = mutableMapOf<String, Boolean>()
 
     private val suggestionRequestSeq = AtomicLong(0L)
+
+    /**
+     * Decides whether a late answer of the neural transliteration model may still replace the row.
+     * It may not after newer input, after the word was committed or cleared, and after a candidate
+     * was picked.
+     */
+    private val neuralRowGuard = NeuralRowGuard()
     private val internalSuggestionsGuard = Mutex()
     private var internalSuggestionsSeq: Long = 0L
     private var internalSuggestionsSubtypeId: Long = Subtype.DEFAULT.id
@@ -115,6 +125,10 @@ class NlpManager(context: Context) {
         }
         prefs.emoji.suggestionEnabled.asFlow().collectLatestIn(scope) {
             assembleCandidates()
+        }
+        prefs.suggestion.neuralTransliteration.asFlow().collectLatestIn(scope) { isOn ->
+            // Switched off: the model's memory goes back at once.
+            if (!isOn) NeuralTransliteration.switchedOff()
         }
         subtypeManager.activeSubtypeFlow.collectLatestIn(scope) { subtype ->
             lastRevertedRawWord = null
@@ -261,6 +275,19 @@ class NlpManager(context: Context) {
         val decision = currentPrivacyDecision()
         val reqSeq = suggestionRequestSeq.incrementAndGet()
         val targetSubtypeId = subtype.id
+        val rowTicket = neuralRowGuard.begin()
+        // Taken here, in typing order, so that the newest key press always owns the neural model:
+        // the token makes every earlier request stale, and a stale request stops.
+        val neuralToken = if (
+            subtype.nlpProviders.suggestion == NepaliRomanizedProvider.ProviderId &&
+            prefs.suggestion.neuralTransliteration.get()
+        ) {
+            NeuralTransliteration.newRequest(appContext)
+        } else {
+            // Not a request for the model. Whatever it may still be doing is for an older word.
+            NeuralTransliteration.cancel()
+            0L
+        }
         scope.launch {
             val emojiSuggestions = when {
                 prefs.emoji.suggestionEnabled.get() -> {
@@ -275,12 +302,27 @@ class NlpManager(context: Context) {
                 }
                 else -> emptyList()
             }
+            val provider = getSuggestionProvider(subtype)
+            var refine: (suspend () -> List<SuggestionCandidate>?)? = null
             val suggestions = when {
                 emojiSuggestions.isNotEmpty() && prefs.emoji.suggestionType.get().prefix.isNotEmpty() -> {
                     emptyList()
                 }
+                provider is NepaliRomanizedProvider -> {
+                    val staged = provider.suggestStaged(
+                        subtype = subtype,
+                        content = content,
+                        maxCandidateCount = 8,
+                        allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
+                        isPrivateSession = decision.isPrivateSession,
+                        canUsePersonalData = decision.canUsePersonalData,
+                        neuralToken = neuralToken,
+                    )
+                    refine = staged.refine
+                    staged.first
+                }
                 else -> {
-                    getSuggestionProvider(subtype).suggest(
+                    provider.suggest(
                         subtype = subtype,
                         content = content,
                         maxCandidateCount = 8,
@@ -314,10 +356,33 @@ class NlpManager(context: Context) {
                     -1L
                 }
             }
+            // Second step: the rule-based row is on screen. Wait for the neural model on its own
+            // thread and replace the row only if no newer request, clearing or subtype change came
+            // in the meantime. Whatever goes wrong there, the row above stays.
+            val refineStep = refine
+            if (shouldAssemble && refineStep != null) {
+                if (!neuralRowGuard.isCurrent(rowTicket)) return@launch
+                val refined = refineStep() ?: return@launch
+                val replaced = internalSuggestionsGuard.withLock {
+                    reqSeq == internalSuggestionsSeq &&
+                        reqSeq == suggestionRequestSeq.get() &&
+                        subtypeManager.activeSubtype.id == targetSubtypeId &&
+                        neuralRowGuard.replaceIfCurrent(rowTicket) {
+                            internalSuggestions = buildList {
+                                addAll(emojiSuggestions)
+                                addAll(refined)
+                            }
+                        }
+                }
+                if (replaced) assembleCandidates()
+            }
         }
     }
 
     fun suggestDirectly(suggestions: List<SuggestionCandidate>) {
+        // This row comes from somewhere else (glide typing): the neural model must not replace it.
+        neuralRowGuard.rowUsed()
+        NeuralTransliteration.cancel()
         val reqSeq = suggestionRequestSeq.incrementAndGet()
         val targetSubtypeId = subtypeManager.activeSubtype.id
         val composingAtCall = editorInstance.activeContent.composingText
@@ -337,7 +402,20 @@ class NlpManager(context: Context) {
         }
     }
 
+    /**
+     * A candidate is being committed, by a tap or by Space, Enter or punctuation. Called by the
+     * keyboard on the spot, before the text changes: from here on a late answer of the neural
+     * model is dropped and cannot replace the row the user has just used.
+     */
+    fun onCandidateCommitted() {
+        neuralRowGuard.rowUsed()
+        NeuralTransliteration.cancel()
+    }
+
     fun clearSuggestions() {
+        // The word the neural model may still be working on is gone.
+        neuralRowGuard.wordEnded()
+        NeuralTransliteration.cancel()
         val reqSeq = suggestionRequestSeq.incrementAndGet()
         val targetSubtypeId = subtypeManager.activeSubtype.id
         runBlocking {

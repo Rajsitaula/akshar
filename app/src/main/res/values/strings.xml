@@ -609,6 +609,7 @@
     <string name="about__project_license__error_license_text_failed" comment="Error text for license text loading failure">Error: Failed to load license text.\n-&gt; Reason: {error_message}</string>
     <string name="about__project_license__error_reason_asset_manager_null" comment="Error text if asset manager is null">Asset manager reference is null</string>
     <string name="about__voice_model_credit__title" comment="Preference title of the credit for the bundled voice typing model">Voice typing model</string>
+    <string name="about__translit_model_credit__title" comment="Preference title of the credit for the bundled Romanized Nepali transliteration model">Transliteration model</string>
     <string name="about__third_party_licenses__title" comment="Preference title">Third-party licenses</string>
     <string name="about__third_party_licenses__summary" comment="Preference summary">Libraries, native crates, dictionaries, datasets and bundled assets</string>
 
@@ -783,6 +784,19 @@
     <string name="devtools__reset_window_config__summary">Resets the window config (fixed/floating mode, paddings, offsets) to default</string>
     <string name="devtools__reset_window_config__toast_success">Successfully reset window config to default</string>
     <string name="devtools__reset_window_config__toast_failure">Failed to reset window config to default: {message}</string>
+    <string name="devtools__group_neural__title" comment="Title of the neural transliteration group in Devtools">Neural transliteration (experimental)</string>
+    <string name="devtools__neural__enabled__label" comment="Label of the neural transliteration switch in Devtools">Neural transliteration</string>
+    <string name="devtools__neural__enabled__summary" comment="Summary of the neural transliteration switch in Devtools">Romanized Nepali: add the spellings of the on-device model to the candidates. Works only in a build that includes the model. Never uses the network.</string>
+    <string name="devtools__neural__status__label" comment="Label of the neural transliteration model status in Devtools. Tapping it refreshes the status.">Model status (tap to refresh)</string>
+    <string name="devtools__neural__diagnostics__label" comment="Label of the transliteration diagnostics switch in Devtools">Record transliteration diagnostics</string>
+    <string name="devtools__neural__diagnostics__summary" comment="Summary of the transliteration diagnostics switch in Devtools">Keeps the typed Romanized words, their candidates and timings in a small file on this device. Never records in password, incognito or other sensitive fields. Nothing is sent anywhere.</string>
+    <string name="devtools__neural__export__label" comment="Label of the export diagnostics action in Devtools">Export diagnostics</string>
+    <string name="devtools__neural__export__summary" comment="Summary of the export diagnostics action in Devtools">Save the recorded diagnostics to a file you choose</string>
+    <string name="devtools__neural__export__toast_success">Diagnostics saved</string>
+    <string name="devtools__neural__export__toast_failure">Could not save the diagnostics</string>
+    <string name="devtools__neural__clear__label" comment="Label of the clear diagnostics action in Devtools">Clear diagnostics</string>
+    <string name="devtools__neural__clear__summary" comment="Summary of the clear diagnostics action in Devtools">Delete every recorded diagnostic from this device</string>
+    <string name="devtools__neural__clear__toast_success">Diagnostics deleted</string>
     <string name="devtools__group_android__title" comment="Title of Android group in Devtools">Android system tools</string>
     <string name="devtools__android_settings_global__title" comment="Title of Android settings (global) screen">Global Android settings</string>
     <string name="devtools__android_settings_secure__title" comment="Title of Android settings (secure) screen">Secure Android settings</string>

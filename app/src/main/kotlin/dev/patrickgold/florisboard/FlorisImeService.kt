@@ -53,6 +53,7 @@ import dev.patrickgold.florisboard.ime.landscapeinput.ExtractedInputRootView
 import dev.patrickgold.florisboard.ime.landscapeinput.LandscapeInputUiMode
 import dev.patrickgold.florisboard.ime.lifecycle.LifecycleInputMethodService
 import dev.patrickgold.florisboard.ime.nlp.NlpInlineAutofill
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
 import dev.patrickgold.florisboard.ime.theme.WallpaperChangeReceiver
 import dev.patrickgold.florisboard.ime.voice.VoicePanelModel
 import dev.patrickgold.florisboard.ime.voice.VoiceSessionRegistry
@@ -384,11 +385,15 @@ class FlorisImeService : LifecycleInputMethodService() {
         super.onTrimMemory(level)
         // The cached speech model is the largest thing the keyboard can give back at once.
         ShrotaVoiceController.trimMemory()
+        // The transliteration model follows the level: remembered spellings go first, the model
+        // itself when memory is critical or the process is in the background. It loads again on use.
+        NeuralTransliteration.trimMemory(level)
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
         ShrotaVoiceController.trimMemory()
+        NeuralTransliteration.onLowMemory()
     }
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {

@@ -47,6 +47,15 @@ Output APKs:
 - `app/build/outputs/apk/offline/debug/app-offline-debug.apk`
 - `app/build/outputs/apk/full/debug/app-full-debug.apk`
 
+### Experimental: the "Akshar Debug Neural" build
+
+```bash
+# Offline Voice and Strict Offline debug APKs with the neural transliteration model bundled and switched on
+./gradlew -Pakshar.neural=true assembleVoiceDebug assembleOfflineDebug
+```
+
+The property adds the TransliterationLM `v8_compact` model files (MIT, in the repository under `app/src/neuralModel/`), gives the debug build the application ID `org.projectakshar.keyboard.debug.neural` and the name **Akshar Debug Neural** so that it installs next to **Akshar Debug** and the release build, and links ONNX Runtime into the Strict Offline flavor for transliteration only. No permission is added: Strict Offline keeps zero `INTERNET` and zero `RECORD_AUDIO`. Without the property nothing changes. The rule-based engine stays the immediate candidate generator and the fallback. Details, guarantees and what is not measured yet: [`docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md`](https://github.com/Rajsitaula/akshar/blob/main/docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md).
+
 ---
 
 ## Key Android Subsystems & Code Locations

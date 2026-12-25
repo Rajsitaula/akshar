@@ -2,4 +2,6 @@
 *.bat text=auto eol=crlf
 # Upstream Shrota voice files stay byte-identical (they are credited with "Changes: none" and pinned by SHA-256).
 app/src/shrota/assets/voice/shrota/* -text
+# Upstream TransliterationLM files stay byte-identical (credited with "Changes: none" and pinned by SHA-256).
+app/src/neuralModel/assets/ime/translit/tlm-v8-compact/* -text
 tools/provenance/evidence/** -text
