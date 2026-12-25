@@ -162,6 +162,16 @@ Using [`PersonalizationPrivacyGate.kt`](../app/src/main/kotlin/dev/patrickgold/f
 
 Note: Plain-text fields with neither restrictive Android flags nor recognizable OTP/PIN/payment hints cannot be distinguished from ordinary prose with 100% certainty; `:core:nepali-linguistics` provides `SensitiveTokenFilter` as defense-in-depth for token-level filtering in future persistent learning.
 
+**On-device neural transliteration in private sessions (experimental neural-primary path, off by default).** The transliteration model runs on the device, needs no network and stores nothing, so it is "stateless, static only" in the sense of the matrix above. When the experimental `NeuralPrimaryCoordinator` of `:core:nepali-linguistics` is in use, the rules are:
+
+| Session | Neural model asked | Result memory (in RAM) | Personal data / learning | Logging of input |
+| --- | --- | --- | --- | --- |
+| Password fields (`isSensitiveField = true`) | **Never** | Not read, not written | **OFF** | None |
+| Incognito / no-learning sessions (`isPrivateSession = true`) | Yes | **Not read, not written** | **OFF** (nothing is learned; the caller passes `overlay = null`) | None |
+| Normal text | Yes | Bounded, in RAM only, never written to disk | As the user's settings allow | None |
+
+The model keeps the scores of one word only while that word is ranked (`StepRuntimeNeuralEngine` drops them at the end of every call). The platform must call `NeuralPrimaryCoordinator.endSession()` when an input session ends: it stops work in flight and clears the result memory, so nothing derived from the text of one session is kept for the next. No result memory is ever persisted. See [`architecture/NEURAL_PRIMARY_RANKING.md`](architecture/NEURAL_PRIMARY_RANKING.md).
+
 ### Gap 7: Optional Network, Sensor & Edition Isolation Boundaries **[SECURITY REQUIREMENT - P1]**
 1. **Strict Offline Edition (`offline` flavor)**:
    - Zero `INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO`, or `CAMERA` permissions in merged `AndroidManifest.xml` (unless microphone is explicitly separated; default Strict Offline omits `INTERNET` completely and delegates voice to external system voice IME if user invokes it).
