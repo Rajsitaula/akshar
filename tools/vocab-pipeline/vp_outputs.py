@@ -65,6 +65,7 @@ STORAGE_LEVELS = (300, 400, 500, 600)
 # keep their places. The rows of every list are those of the first reading.
 STRICT_PAIR = ("validity_band_strict", "validity_basis_strict")
 ALTERNATIVE = "spelling_alternative"
+ADDED = STRICT_PAIR + (ALTERNATIVE,)
 # In the production list: why a row that the strict reading validates still leans on one it does not.
 STRICT_NOTE = "strict_note"
 NOTE_NONE = "-"
@@ -75,15 +76,17 @@ BAND_COLUMNS = (
     "word", "validity", "validity_band", "validity_basis", "spelling", "kind", "stem", "rule", "category", "w_all",
     "w_cleared", "pm_pooled_all", "pm_balanced_all", "freq_confidence", "n_sources", "n_groups", "count_all",
     "distribution", "tier", "flags",
-) + STRICT_PAIR + (ALTERNATIVE,)
+) + ADDED
+# rare-literary.tsv.gz: its own column ``why`` stays where run r3c had it, before the added columns.
+RARE_COLUMNS = BAND_COLUMNS[:-len(ADDED)] + ("why",) + ADDED
 PROPER_COLUMNS = (
     "word", "name_kinds", "validity", "validity_band", "spelling", "n_sources", "n_groups", "count_all", "w_all",
     "w_cleared", "distribution", "tier",
-) + STRICT_PAIR + (ALTERNATIVE,)
+) + ADDED
 UNVERIFIED_COLUMNS = (
     "word", "validity", "validity_band", "validity_basis", "spelling", "spelling_evidence", "category", "language",
     "morph_status", "stem", "n_sources", "n_groups", "count_all", "docs", "w_all", "distribution",
-) + STRICT_PAIR + (ALTERNATIVE,)
+) + ADDED
 PRODUCTION_COLUMNS = (
     "word", "kind", "stored", "stem", "rule", "w_cleared", "w_all",
     "tier", "flags", "tier_rule", "tier_strict", "flags_strict",
@@ -203,7 +206,7 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         "validated": (vc.Writer(run.out / "validated.tsv.gz"), BAND_COLUMNS),
         "high-confidence": (vc.Writer(run.out / "high-confidence.tsv.gz"), BAND_COLUMNS),
         "common-everyday": (vc.Writer(run.out / "common-everyday.tsv.gz"), BAND_COLUMNS),
-        "rare-literary": (vc.Writer(run.out / "rare-literary.tsv.gz"), BAND_COLUMNS + ("why",)),
+        "rare-literary": (vc.Writer(run.out / "rare-literary.tsv.gz"), RARE_COLUMNS),
         "proper-nouns": (vc.Writer(run.out / "proper-nouns.tsv.gz"), PROPER_COLUMNS),
         "unverified": (vc.Writer(run.out / "unverified.tsv.gz"), UNVERIFIED_COLUMNS),
     }
@@ -234,7 +237,8 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
                 if literary_share(row) >= LITERARY_SHARE:
                     why.append("literary")
                 if why:
-                    writers["rare-literary"][0].row(pick(row, BAND_COLUMNS) + ["+".join(why)])
+                    writers["rare-literary"][0].row([
+                        "+".join(why) if c == "why" else row[C[c]] for c in RARE_COLUMNS])
                     bump("rare-literary", in_strict)
                     rare_why["+".join(why)] = rare_why.get("+".join(why), 0) + 1
                 if row[C["distribution"]] in vp.ELIGIBLE:

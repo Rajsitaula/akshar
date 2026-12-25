@@ -1153,6 +1153,12 @@ class SmallRun(unittest.TestCase):
                 head = next(vc.rows(run.out / name))
                 self.assertIn("validity_band_strict", head, name)
                 self.assertIn("validity_basis_strict", head, name)
+            rare_head = next(vc.rows(run.out / "rare-literary.tsv.gz"))
+            self.assertEqual(rare_head[-4:], ["why", "validity_band_strict", "validity_basis_strict", "spelling_alternative"],
+                             "the added columns come after every column a list had before")
+            for name in ("validated.tsv.gz", "unverified.tsv.gz", "proper-nouns.tsv.gz"):
+                self.assertEqual(next(vc.rows(run.out / name))[-3:],
+                                 ["validity_band_strict", "validity_basis_strict", "spelling_alternative"], name)
             listed = self.table(run.out / "validated.tsv.gz")
             head = next(vc.rows(run.out / "validated.tsv.gz"))
             self.assertEqual(listed["झिल्के"][head.index("validity_band_strict")], vp.BAND_UNVERIFIED)

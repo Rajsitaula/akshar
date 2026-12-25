@@ -840,9 +840,10 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
         if isinstance(weaker, dict):
             L.extend(table(["spelling level, base -> this run: spelling_alternative in this run", "words"],
                            sorted((weaker.get("by_spelling_alternative") or {}).items()), right=(1,), compare=False))
-            L.extend(table(["spelling level, base -> this run: classes that separate the word from the widest spelling",
-                            "words"], list((weaker.get(
-                                "by_the_classes_that_separate_the_word_from_the_widest_spelling") or {}).items())[:30],
+            by_class = weaker.get("by_the_classes_that_separate_the_word_from_the_widest_spelling") or {}
+            L.extend(table(["spelling level, base -> this run: classes that separate the word from the widest spelling "
+                            f"(the {min(len(by_class), ALT_KIND_ROWS)} largest of {len(by_class)} rows)", "words"],
+                           sorted(by_class.items(), key=lambda kv: (-kv[1], kv[0]))[:ALT_KIND_ROWS],
                            right=(1,), compare=False))
             add(f"{weaker.get('note')}.")
             add("")
@@ -1029,6 +1030,9 @@ ALT_ROWS = (("accepted", "accepted alternative: a rule accepts the spelling besi
             ("mistake", "confirmed mistake: a rule or the engine names it"))
 
 
+ALT_KIND_ROWS = 40
+
+
 def alternatives(st: Dict[str, Dict[str, object]], L: List[str]) -> None:
     """Section 22: accepted alternatives, open pairs and confirmed mistakes (run r3d and later)."""
     alt = get(st["properties"], "spelling_alternatives")
@@ -1051,8 +1055,9 @@ def alternatives(st: Dict[str, Dict[str, object]], L: List[str]) -> None:
                      (words.get(key) or {}).get("validated_strict", 0)] + [(words.get(key) or {}).get(k, 0) for k in levels]
                     for key, title in ALT_ROWS], right=tuple(range(1, 4 + len(levels))), compare=False))
     kinds = alt.get("weaker_spellings_by_the_classes_that_separate_them_from_the_widest_spelling") or {}
-    L.extend(table(["weaker spelling: classes that separate it from the widest spelling of its cluster", "words"],
-                   list(kinds.items())[:40], right=(1,), compare=False))
+    L.extend(table([f"weaker spelling: classes that separate it from the widest spelling of its cluster (the "
+                    f"{min(len(kinds), ALT_KIND_ROWS)} largest of {len(kinds)} rows)", "words"],
+                   sorted(kinds.items(), key=lambda kv: (-kv[1], kv[0]))[:ALT_KIND_ROWS], right=(1,), compare=False))
     by = get(st["outputs"], "aliases", "by_kind_spelling_level_and_spelling_alternative") or {}
     L.extend(table(["alias rows: kind / spelling level of the input / spelling_alternative of the input", "rows"],
                    sorted(by.items()), right=(1,), compare=False))
