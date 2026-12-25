@@ -70,6 +70,12 @@ MODEL_PACK_KT = (
     "app/src/main/kotlin/dev/patrickgold/florisboard/ime/nlp/nepali/neural/TransliterationModelPack.kt"
 )
 GRADLE_FILE = "app/build.gradle.kts"
+# The reference answers of the parity self-test that debug builds of the neural build carry.
+SELFTEST_GROUP = "transliteration-parity-selftest"
+SELFTEST_SCHEMA = "akshar-translit-parity-selftest-v1"
+SELFTEST_KT = (
+    "app/src/main/kotlin/dev/patrickgold/florisboard/ime/nlp/nepali/neural/NeuralParitySelfTest.kt"
+)
 GITATTRIBUTES = ".gitattributes"
 ABOUT_STRINGS = "app/src/main/res/values/strings_dont_translate.xml"
 ABOUT_CREDIT_STRING = "about__translit_model_credit__summary"
@@ -631,6 +637,77 @@ def build_errors(r: TranslitRecord) -> List[str]:
     return errors
 
 
+def selftest_errors(r: TranslitRecord) -> List[str]:
+    """The reference answers of the parity self-test belong to the recorded model files, are the bytes
+    their record states and are packaged by debug builds of the neural build only. A record without
+    the group has no self-test and nothing to compare."""
+    group = voice_model.find_group(r.prov, SELFTEST_GROUP)
+    if group is None:
+        return []
+    entry = group.get("file_record")
+    if not isinstance(entry, dict):
+        return [f"{RECORD_FILE}: group {SELFTEST_GROUP} has no file_record"]
+    errors: List[str] = []
+    for key, wanted in (
+        ("editions", []),
+        ("build_property", r.group.get("build_property")),
+        ("build_types", ["debug"]),
+    ):
+        if group.get(key) != wanted:
+            errors.append(f"{RECORD_FILE}: group {SELFTEST_GROUP}: {key} must be {wanted!r}")
+    asset_file = str(entry.get("asset_file", ""))
+    match = ASSET_PATH_RE.match(asset_file)
+    relative = asset_file[match.end():] if match else ""
+    if not match or group.get("asset_globs") != [relative] or relative.split("/")[-1] != entry.get("name"):
+        errors.append(f"{RECORD_FILE}: group {SELFTEST_GROUP}: asset_globs, name and asset_file name different files")
+        return errors
+    if relative.startswith(r.package_dir[len("assets/"):] + "/"):
+        errors.append(f"{RECORD_FILE}: group {SELFTEST_GROUP}: the file must not lie in the folder of the model")
+    path = r.repo_root / asset_file
+    if not path.is_file():
+        return errors + [f"missing {asset_file}"]
+    data = path.read_bytes()
+    if len(data) != entry.get("bytes") or hashlib.sha256(data).hexdigest() != entry.get("sha256"):
+        errors.append(f"{asset_file} is not the file its record states (size or SHA-256)")
+    try:
+        content = json.loads(data.decode("utf-8"))
+        model = content["model"]
+        vectors = content["vectors"]
+        schema = content["schema"]
+    except (ValueError, KeyError, TypeError):
+        return errors + [f"{asset_file} is not a parity self-test file"]
+    if schema != SELFTEST_SCHEMA or entry.get("schema") != SELFTEST_SCHEMA:
+        errors.append(f"{asset_file}: schema is not {SELFTEST_SCHEMA}")
+    if len(vectors) != entry.get("vectors"):
+        errors.append(f"{asset_file} holds {len(vectors)} vectors, its record states {entry.get('vectors')}")
+    wanted_model = {
+        "profile": r.profile,
+        "encoder_sha256": r.file("encoder")["sha256"],
+        "decoder_sha256": r.file("decoder")["sha256"],
+    }
+    if model != wanted_model:
+        errors.append(f"{asset_file} was not computed with the recorded model files: write it again")
+    kotlin = r.repo_root / SELFTEST_KT
+    if not kotlin.is_file() or f'ASSET_PATH = "{relative}"' not in kotlin.read_text(encoding="utf-8"):
+        errors.append(f"{SELFTEST_KT} does not read {relative}")
+    gradle = r.repo_root / GRADLE_FILE
+    text = gradle.read_text(encoding="utf-8") if gradle.is_file() else ""
+    root = asset_file[len("app/"): -len(relative) - 1]
+    debug_only = re.search(
+        r'maybeCreate\("debug"\)\.apply \{[^}]*if \(aksharNeural\) assets\.directories \+= neuralSelfTestAssetRoot',
+        text,
+    )
+    if f'val neuralSelfTestAssetRoot = "{root}"' not in text or not debug_only:
+        errors.append(f"{GRADLE_FILE} must add {root} to the debug source set of the neural build")
+    if text.count("assets.directories += neuralSelfTestAssetRoot") != 1:
+        errors.append(f"{GRADLE_FILE} must add the self-test assets in one place only (the debug source set)")
+    attributes = r.repo_root / GITATTRIBUTES
+    rule = f"{asset_file} -text"
+    if not attributes.is_file() or rule not in attributes.read_text(encoding="utf-8").splitlines():
+        errors.append(f"{GITATTRIBUTES} must hold the line '{rule}' so that git never rewrites a byte of the file")
+    return errors
+
+
 def about_errors(r: TranslitRecord) -> List[str]:
     """The About screen shows the credit; its string must be the record's credit, word for word."""
     path = r.repo_root / ABOUT_STRINGS
@@ -660,6 +737,7 @@ def check(repo_root: Path) -> List[str]:
     errors.extend(notice_errors(r))
     errors.extend(kotlin_errors(r))
     errors.extend(build_errors(r))
+    errors.extend(selftest_errors(r))
     errors.extend(about_errors(r))
     return errors
 

@@ -768,9 +768,10 @@ def inspect_apk_actual_contents(apk_path: Path) -> Dict[str, Any]:
                     "ime/dict/data.json",
                     "ime/emoji/akshar_emoji_ne.tsv",
                     "ime/emoji/PROVENANCE.json",
-                ) or rel.startswith("ime/translit/"):
+                ) or rel.startswith(("ime/translit/", "ime/translit-selftest/")):
                     # The transliteration model of a neural build is hashed too: the SBOM lists it
-                    # exactly when the package holds every recorded file of it.
+                    # exactly when the package holds every recorded file of it. The same goes for
+                    # the reference answers of the parity self-test of a neural debug build.
                     asset_hashes[rel] = hashlib.sha256(zf.read(name)).hexdigest()
             elif name.startswith("META-INF/") and name.endswith(".version"):
                 coord_key = name[len("META-INF/") : -len(".version")]

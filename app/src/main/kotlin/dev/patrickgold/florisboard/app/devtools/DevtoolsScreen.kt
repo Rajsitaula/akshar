@@ -32,6 +32,7 @@ import dev.patrickgold.florisboard.extensionManager
 import dev.patrickgold.florisboard.ime.dictionary.DictionaryManager
 import dev.patrickgold.florisboard.ime.dictionary.FlorisUserDictionaryDatabase
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralDeviceReport
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralParitySelfTest
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.TransliterationDiagnostics
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickActionArrangement
@@ -65,6 +66,10 @@ fun DevtoolsScreen() = FlorisScreen {
     val (showDialog, setShowDialog) = remember { mutableStateOf(false) }
 
     val (neuralStatus, setNeuralStatus) = remember { mutableStateOf(NeuralTransliteration.statusText()) }
+    // The last result of the parity self-test in this process, or null before the first run.
+    val (neuralParity, setNeuralParity) = remember {
+        mutableStateOf(NeuralTransliteration.lastParity?.let { NeuralParitySelfTest.format(it) })
+    }
     // The export is started by the user and goes to the place the user picks. Nothing else in the
     // app sends the diagnostics anywhere.
     val exportDiagnostics = rememberLauncherForActivityResult(
@@ -201,6 +206,17 @@ fun DevtoolsScreen() = FlorisScreen {
                 title = stringRes(R.string.devtools__neural__export__label),
                 summary = stringRes(R.string.devtools__neural__export__summary),
                 onClick = { exportDiagnostics.launch("akshar-transliteration-diagnostics.txt") },
+            )
+            Preference(
+                title = stringRes(R.string.devtools__neural__parity__label),
+                summary = neuralParity ?: stringRes(R.string.devtools__neural__parity__summary),
+                onClick = {
+                    // A few seconds of model work on bundled test words: never on the main thread.
+                    scope.launch(Dispatchers.IO) {
+                        val result = NeuralTransliteration.runParitySelfTest(context)
+                        setNeuralParity(NeuralParitySelfTest.format(result))
+                    }
+                },
             )
             Preference(
                 title = stringRes(R.string.devtools__neural__clear__label),

@@ -16,12 +16,19 @@
 //   --unpinned  read another profile's files without the pinned checksums (timing of profiles that are
 //               not bundled); the production loader is skipped, the production runtime class is not.
 //   A reference that is a plain text file (one romanized word per line) gives timings only.
+//
+// usage: ProductionParity <model dir> --selftest <parity.v1.json> [--threads N]
+//   runs the self-test of the developer tools (NeuralParitySelfTest, the code the device runs) over
+//   the reference answers a neural debug build carries, and prints the lines of the device report.
 package org.akshar.tools.translitparity
 
 import ai.onnxruntime.OrtEnvironment
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralModelFiles
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralModelLookup
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralModelSettings
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralParitySelfTest
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralParityVectors
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralParityVerdict
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralRuntimePlatform
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.OrtSeq2SeqRuntime
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.VerifiedModelFiles
@@ -39,6 +46,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
+import org.akshar.linguistics.neural.LoadedNeuralModel
 import org.akshar.linguistics.neural.NeuralSeq2SeqModel
 import org.akshar.linguistics.neural.Seq2SeqStepRuntime
 import org.akshar.linguistics.neural.Seq2SeqVocabulary
@@ -84,6 +92,7 @@ private class Options(args: Array<String>) {
     var threads = 1
     var unpinned = false
     var label = ""
+    var selfTest: String? = null
 
     init {
         var i = 0
@@ -92,12 +101,37 @@ private class Options(args: Array<String>) {
                 "--threads" -> threads = args[++i].toInt()
                 "--unpinned" -> unpinned = true
                 "--label" -> label = args[++i]
+                "--selftest" -> selfTest = args[++i]
                 else -> positional.add(args[i])
             }
             i++
         }
-        require(positional.size == 3) { "usage: <model dir> <reference> <out dir> [--threads N] [--unpinned]" }
+        require(positional.size == if (selfTest != null) 1 else 3) {
+            "usage: <model dir> <reference> <out dir> [--threads N] [--unpinned] | <model dir> --selftest <file>"
+        }
     }
+}
+
+/** The self-test of the developer tools, with the production loader and runtime, on this machine. */
+private fun selfTest(dir: File, vectorsFile: File, threads: Int): Nothing {
+    val files = pinnedFiles(dir)
+    val runtime = NeuralRuntimePlatform.open(files, threads)
+    val loaded = LoadedNeuralModel(
+        runtime,
+        files.vocabulary,
+        files.settings.maxSourceLength,
+        files.settings.reverseTarget,
+    )
+    val result = NeuralParitySelfTest.run(
+        NeuralParityVectors.parse(vectorsFile.readText(Charsets.UTF_8)),
+        loaded,
+        encoderSha256 = NeuralModelFiles.sha256Hex(files.encoder),
+        decoderSha256 = NeuralModelFiles.sha256Hex(files.decoder),
+    )
+    runtime.close()
+    println("ONNX Runtime Java ${OrtEnvironment.getEnvironment().version}, threads $threads, desktop")
+    println(NeuralParitySelfTest.format(result))
+    exitProcess(if (result.verdict == NeuralParityVerdict.IDENTICAL) 0 else 1)
 }
 
 private fun pinnedFiles(dir: File): VerifiedModelFiles {
@@ -125,6 +159,7 @@ private fun residentKb(): Long? =
 
 fun main(args: Array<String>) {
     val options = Options(args)
+    options.selfTest?.let { selfTest(File(options.positional[0]), File(it), options.threads) }
     val dir = File(options.positional[0])
     val reference = File(options.positional[1])
     val out = File(options.positional[2]).apply { mkdirs() }

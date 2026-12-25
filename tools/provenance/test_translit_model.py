@@ -462,5 +462,112 @@ class TestDriftIsNoticed(unittest.TestCase):
         self.assertEqual(len(tm.fetch(self.root, target, get)), 1, "a folder that is not empty is refused")
 
 
+class TestParitySelfTestRecord(unittest.TestCase):
+    """The reference answers of the parity self-test: a copy of the five files the check reads, in a
+    temporary folder, and one kind of drift per test."""
+
+    FILES = (tm.RECORD_FILE, tm.GRADLE_FILE, tm.GITATTRIBUTES, tm.SELFTEST_KT)
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        group = vm.find_group(json.loads((REPO_ROOT / tm.RECORD_FILE).read_text(encoding="utf-8")), tm.SELFTEST_GROUP)
+        assert group is not None
+        self.asset_file = str(group["file_record"]["asset_file"])
+        for name in self.FILES + (self.asset_file,):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((REPO_ROOT / name).read_bytes())
+
+    def problems(self) -> str:
+        return "\n".join(tm.selftest_errors(tm.TranslitRecord(self.root)))
+
+    def edit(self, name: str, old: str, new: str) -> None:
+        path = self.root / name
+        text = path.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        path.write_text(text.replace(old, new), encoding="utf-8")
+
+    def edit_group(self, change) -> None:  # type: ignore[no-untyped-def]
+        path = self.root / tm.RECORD_FILE
+        prov = json.loads(path.read_text(encoding="utf-8"))
+        change(vm.find_group(prov, tm.SELFTEST_GROUP), prov)
+        path.write_text(json.dumps(prov, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def test_the_repository_is_in_step(self) -> None:
+        self.assertEqual(self.problems(), "")
+        record = tm.TranslitRecord(REPO_ROOT)
+        group = vm.find_group(record.prov, tm.SELFTEST_GROUP)
+        self.assertEqual(group["license_spdx"], "Apache-2.0")
+        self.assertEqual(group["file_record"]["vectors"], 40)
+        self.assertFalse(group["asset_globs"][0].startswith("ime/translit/"), "not in the folder of the model")
+        content = json.loads((REPO_ROOT / self.asset_file).read_text(encoding="utf-8"))
+        self.assertEqual(len({v["roman"] for v in content["vectors"]}), 40)
+        for vector in content["vectors"]:
+            self.assertEqual(len(vector["beam"]), content["decoding"]["beam"])
+            self.assertEqual(len(vector["teacherForced"]), len(vector["beam"]))
+
+    def test_a_record_without_the_group_has_nothing_to_compare(self) -> None:
+        self.edit_group(lambda group, prov: prov["bundled_asset_groups"].remove(group))
+        self.assertEqual(self.problems(), "")
+
+    def test_changed_bytes_are_noticed(self) -> None:
+        self.edit(self.asset_file, '"roman":"ma"', '"roman":"me"')
+        self.assertIn("is not the file its record states", self.problems())
+
+    def test_answers_of_another_model_are_noticed(self) -> None:
+        path = self.root / tm.RECORD_FILE
+        prov = json.loads(path.read_text(encoding="utf-8"))
+        model = vm.find_group(prov, tm.MODEL_GROUP)["model_record"]
+        next(f for f in model["files"] if f["role"] == "encoder")["sha256"] = "0" * 64
+        path.write_text(json.dumps(prov, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.assertIn("was not computed with the recorded model files", self.problems())
+
+    def test_a_group_that_is_part_of_an_edition_or_of_release_builds_is_noticed(self) -> None:
+        self.edit_group(lambda group, prov: group.__setitem__("editions", ["voice"]))
+        self.assertIn("editions must be []", self.problems())
+        self.edit_group(lambda group, prov: group.__setitem__("build_types", ["debug", "release"]))
+        self.assertIn("build_types must be ['debug']", self.problems())
+
+    def test_a_file_in_the_folder_of_the_model_is_noticed(self) -> None:
+        def move(group, prov) -> None:  # type: ignore[no-untyped-def]
+            group["asset_globs"] = ["ime/translit/tlm-v8-compact/parity.v1.json"]
+            group["file_record"]["asset_file"] = "app/src/neuralModel/assets/ime/translit/tlm-v8-compact/parity.v1.json"
+
+        self.edit_group(move)
+        self.assertIn("must not lie in the folder of the model", self.problems())
+
+    def test_a_build_that_adds_the_file_outside_the_debug_source_set_is_noticed(self) -> None:
+        self.edit(
+            tm.GRADLE_FILE,
+            "            if (aksharNeural) assets.directories += neuralSelfTestAssetRoot\n",
+            "",
+        )
+        self.assertIn("to the debug source set of the neural build", self.problems())
+        self.edit(
+            tm.GRADLE_FILE,
+            "                    assets.directories += neuralModelAssetRoot\n",
+            "                    assets.directories += neuralModelAssetRoot\n"
+            "                    assets.directories += neuralSelfTestAssetRoot\n",
+        )
+        self.assertIn("to the debug source set of the neural build", self.problems())
+
+    def test_a_second_place_that_adds_the_file_is_noticed(self) -> None:
+        self.edit(
+            tm.GRADLE_FILE,
+            "                    assets.directories += neuralModelAssetRoot\n",
+            "                    assets.directories += neuralModelAssetRoot\n"
+            "                    assets.directories += neuralSelfTestAssetRoot\n",
+        )
+        self.assertIn("in one place only", self.problems())
+
+    def test_code_that_reads_another_path_and_missing_git_rule_are_noticed(self) -> None:
+        self.edit(tm.SELFTEST_KT, "ime/translit-selftest/parity.v1.json", "ime/translit-selftest/other.json")
+        self.assertIn("does not read ime/translit-selftest/parity.v1.json", self.problems())
+        self.edit(tm.GITATTRIBUTES, f"{self.asset_file} -text\n", "")
+        self.assertIn("so that git never rewrites a byte of the file", self.problems())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -45,6 +45,11 @@ object NeuralTransliteration {
     @Volatile
     var rowCounts: (() -> NeuralRowCounts)? = null
 
+    /** The last result of the parity self-test in this process, for the device report. */
+    @Volatile
+    var lastParity: NeuralParityResult? = null
+        private set
+
     /** The controller, created on first use. Creating it loads nothing. */
     fun controller(context: Context): NeuralTransliterationController {
         instance?.let { return it }
@@ -121,7 +126,51 @@ object NeuralTransliteration {
             config = controller?.config ?: NeuralControllerConfig(),
             runtimeName = NeuralRuntimePlatform.runtimeName,
             rows = rowCounts?.invoke(),
+            parity = lastParity,
         )
+    }
+
+    /**
+     * Runs the parity self-test ([NeuralParitySelfTest]) and remembers its result for the report.
+     *
+     * The test opens the bundled model a second time, next to the keyboard's own, and closes it
+     * again: typing is not disturbed, its timings are not touched, and the test words never pass
+     * through the keyboard. It takes a few seconds; call it off the main thread. A build without
+     * the reference answers (every build but a debug build with neural transliteration) answers
+     * "not run".
+     */
+    @Synchronized
+    fun runParitySelfTest(context: Context): NeuralParityResult {
+        val assets = (context.applicationContext ?: context).assets
+        val result = try {
+            paritySelfTest(assets)
+        } catch (t: Throwable) {
+            NeuralParityResult(NeuralParityVerdict.FAILED, "the test stopped: ${t.javaClass.simpleName}")
+        }
+        lastParity = result
+        return result
+    }
+
+    private fun paritySelfTest(assets: AssetManager): NeuralParityResult {
+        val text = try {
+            assets.open(NeuralParitySelfTest.ASSET_PATH).use { it.readBytes() }.toString(Charsets.UTF_8)
+        } catch (_: IOException) {
+            return NeuralParityResult.notRun("this build carries no reference answers")
+        }
+        val vectors = NeuralParityVectors.parse(text)
+        return when (val load = load(assets, NeuralRuntimePlatform, NeuralControllerConfig().threads)) {
+            is NeuralLoad.Failed -> NeuralParityResult.notRun("the model did not load: ${load.detail}")
+            is NeuralLoad.Loaded -> try {
+                NeuralParitySelfTest.run(
+                    vectors,
+                    load.model,
+                    encoderSha256 = TransliterationModelPack.entry(TransliterationModelPack.Role.ENCODER).sha256,
+                    decoderSha256 = TransliterationModelPack.entry(TransliterationModelPack.Role.DECODER).sha256,
+                )
+            } finally {
+                load.model.runtime.close()
+            }
+        }
     }
 
     /** Forgets the durations of the device report. */

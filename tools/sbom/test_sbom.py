@@ -567,8 +567,19 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             "licenses": {},
         }).encode("utf-8")
 
-        def build_apk(target: Path, model: bool, runtime: bool, drop: str = "", extra: str = "") -> None:
+        selftest_group = next(g for g in prov["bundled_asset_groups"] if g["id"] == "transliteration-parity-selftest")
+        selftest_entry = f"assets/{selftest_group['asset_globs'][0]}"
+        selftest_bytes = (REPO_ROOT / selftest_group["file_record"]["asset_file"]).read_bytes()
+
+        def build_apk(
+            target: Path, model: bool, runtime: bool, drop: str = "", extra: str = "",
+            selftest: bytes = b"", selftest_extra: str = "",
+        ) -> None:
             with zipfile.ZipFile(target, "w") as zf:
+                if selftest:
+                    zf.writestr(selftest_entry, selftest)
+                if selftest_extra:
+                    zf.writestr(f"assets/ime/translit-selftest/{selftest_extra}", b"{}")
                 zf.writestr("classes.dex", b"dex\n035\x00")
                 zf.writestr("lib/arm64-v8a/libfl_native.so", b"\x7fELF")
                 if runtime:
@@ -639,6 +650,36 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                 {f["name"]: f["hashes"][0]["content"] for f in comp["components"]},
                 {f["name"]: f["sha256"] for f in record["files"]},
             )
+
+            # The reference answers of the parity self-test (debug builds of the neural build): the
+            # recorded file, byte for byte, and only next to the complete model.
+            def selftest_components(bom: dict) -> list:
+                return [c for c in bom["components"] if c["bom-ref"].startswith("data:transliteration-parity-selftest@")]
+
+            self.assertEqual(selftest_group["build_types"], ["debug"])
+            self.assertEqual(selftest_components(sbom_of(neural)), [], "a build without the file must not list it")
+            debug = tdir / "neural-debug.apk"
+            build_apk(debug, model=True, runtime=True, selftest=selftest_bytes)
+            self.assertEqual(val.validate_apk_packaging(debug, "offline", REPO_ROOT, sbom=None), [])
+            comps = selftest_components(sbom_of(debug))
+            self.assertEqual(len(comps), 1)
+            self.assertEqual(comps[0]["licenses"], [{"license": {"id": "Apache-2.0"}}])
+            self.assertEqual(len(model_components(sbom_of(debug))), 1)
+
+            alone = tdir / "selftest-alone.apk"
+            build_apk(alone, model=False, runtime=False, selftest=selftest_bytes)
+            errs = val.validate_apk_packaging(alone, "offline", REPO_ROOT, sbom=None)
+            self.assertTrue(any("parity self-test without the complete transliteration model" in e for e in errs), errs)
+
+            edited = tdir / "selftest-edited.apk"
+            build_apk(edited, model=True, runtime=True, selftest=selftest_bytes + b" ")
+            errs = val.validate_apk_packaging(edited, "offline", REPO_ROOT, sbom=None)
+            self.assertTrue(any("does not match the SHA-256 of its record" in e for e in errs), errs)
+
+            unrecorded = tdir / "selftest-unrecorded.apk"
+            build_apk(unrecorded, model=True, runtime=True, selftest=selftest_bytes, selftest_extra="other.json")
+            errs = val.validate_apk_packaging(unrecorded, "offline", REPO_ROOT, sbom=None)
+            self.assertTrue(any("parity self-test file without a record" in e and "other.json" in e for e in errs), errs)
 
 
 if __name__ == "__main__":

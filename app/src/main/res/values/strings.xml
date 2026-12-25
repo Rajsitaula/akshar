@@ -794,6 +794,8 @@
     <string name="devtools__neural__export__summary" comment="Summary of the export diagnostics action in Devtools">Save the device report (model timings and memory, no typed text) and the recorded diagnostics to a file you choose</string>
     <string name="devtools__neural__export__toast_success">Diagnostics saved</string>
     <string name="devtools__neural__export__toast_failure">Could not save the diagnostics</string>
+    <string name="devtools__neural__parity__label" comment="Label of the parity self-test action in Devtools. Tapping it runs the test.">Run the parity self-test</string>
+    <string name="devtools__neural__parity__summary" comment="Summary of the parity self-test action in Devtools before it has run">Runs the bundled model over 40 built-in test words and compares its candidates and scores with reference answers. Takes a few seconds. The result also goes into the exported device report.</string>
     <string name="devtools__neural__clear__label" comment="Label of the clear diagnostics action in Devtools">Clear diagnostics</string>
     <string name="devtools__neural__clear__summary" comment="Summary of the clear diagnostics action in Devtools">Delete every recorded diagnostic from this device and reset the timings</string>
     <string name="devtools__neural__clear__toast_success">Diagnostics deleted</string>

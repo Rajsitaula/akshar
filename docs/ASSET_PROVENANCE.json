@@ -97,7 +97,7 @@
     "production",
     "pack"
   ],
-  "packaging_rules": "scripts/ci/packaged_assets.py reads this record as an exclusion list (docs/CORPUS_GOVERNANCE.md, section 8): an asset that no group declares is not packaged; a file type of raw_export_file_globs is never an asset, and never a raw resource unless raw_resource_files names it; a file of data_file_globs (a model, count or table file) needs its own entry in a group that states a distribution_class from shippable_distribution_classes and names its manifest (provenance_file or manifest_file), the manifest may declare no other class, and where it states a checksum the packaged bytes must match. A group that describes its own files (model_record.files, file_record) needs no separate manifest: the record is the manifest, it must state a checksum for every model, count or table file of the group, every file it records is compared byte for byte (the voice model, its tokenizer, its statistics, its licence notice, the boundary rules), and where one of its files is present all of them must be (rule recorded-file). The check runs over the tree, over every built APK and AAB in CI, and (declared and forbidden patterns only) in the Gradle build.",
+  "packaging_rules": "scripts/ci/packaged_assets.py reads this record as an exclusion list (docs/CORPUS_GOVERNANCE.md, section 8): an asset that no group declares is not packaged; a file type of raw_export_file_globs is never an asset, and never a raw resource unless raw_resource_files names it; a file of data_file_globs (a model, count or table file) needs its own entry in a group that states a distribution_class from shippable_distribution_classes and names its manifest (provenance_file or manifest_file), the manifest may declare no other class, and where it states a checksum the packaged bytes must match. A group that describes its own files (model_record.files, file_record) needs no separate manifest: the record is the manifest, it must state a checksum for every model, count or table file of the group, every file it records is compared byte for byte (the voice model, its tokenizer, its statistics, its licence notice, the boundary rules; the transliteration model of a neural build with its licence text; the reference answers of the parity self-test of a neural debug build), and where one of its files is present all of them must be (rule recorded-file). The check runs over the tree, over every built APK and AAB in CI, and (declared and forbidden patterns only) in the Gradle build.",
   "fonts_audit": {
     "bundled_in_apk": true,
     "status": "verified-open-ofl-1.1",
@@ -550,6 +550,35 @@
           }
         ],
         "owner_approval_date_utc": "2026-12-25"
+      }
+    },
+    {
+      "id": "transliteration-parity-selftest",
+      "name": "Neural transliteration parity self-test: reference answers for 40 test words (parity.v1.json), debug builds with neural transliteration only",
+      "asset_globs": [
+        "ime/translit-selftest/parity.v1.json"
+      ],
+      "license_spdx": "Apache-2.0",
+      "license_status": "verified-open",
+      "copyright": "Copyright 2026 The Akshar Contributors. 40 romanized test words written by hand for Akshar's transliteration parity study and the answers the recorded TransliterationLM v8_compact model files (MIT, Copyright (c) 2026 Nikit Hamal, group transliteration-lm-v8-compact) computed for them. No word comes from a benchmark, an evaluation set or a corpus.",
+      "source_url": "https://github.com/Rajsitaula/akshar",
+      "editions": [],
+      "build_property": "akshar.neural",
+      "editions_with_build_property": ["offline", "voice", "full"],
+      "build_types": ["debug"],
+      "aboutlibraries_id": "transliteration-lm-v8-compact",
+      "file_record": {
+        "name": "parity.v1.json",
+        "bytes": 45107,
+        "sha256": "0e8a930e036e518349a62a62d67926b1eaa90bbf89178c242981e8b5613cbdd2",
+        "schema": "akshar-translit-parity-selftest-v1",
+        "vectors": 40,
+        "asset_file": "app/src/neuralSelfTest/assets/ime/translit-selftest/parity.v1.json",
+        "written_by": "tools/translit-parity/make_selftest_vectors.py",
+        "reference": "vectors.jsonl of the transliteration parity study for v8_compact (284 words, SHA-256 7baaecee48ae055532b3c5cde129293bef89a2e6fb9f2f41073d4a77a0d39747): the unmodified upstream JavaScript implementation, model alone, under onnxruntime-node 1.22.0 with one thread on linux arm64 (Raspberry Pi 5, desktop)",
+        "selection": "40 of 284, evenly spaced over the file",
+        "use": "NeuralParitySelfTest compares the answers of the bundled model on the device with these: token ids, first decoder step, five beam candidates with scores, teacher-forced scores. Run from the developer tools; its result is part of the device report.",
+        "packaging": "The asset folder is added to the debug source set and only when the build is made with -Pakshar.neural=true (app/build.gradle.kts). No release build and no build without the model contains the file; tools/sbom/validate_compliance.py refuses a package that holds it without the complete recorded model."
       }
     }
   ],

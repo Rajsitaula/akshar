@@ -786,6 +786,8 @@
     <string name="devtools__neural__export__summary">यन्त्रको प्रतिवेदन (मोडेलको समय र मेमोरी, टाइप गरिएको पाठ बिना) र राखिएको निदान अभिलेख तपाईंले रोजेको फाइलमा बचत गर्छ</string>
     <string name="devtools__neural__export__toast_success">निदान अभिलेख बचत भयो</string>
     <string name="devtools__neural__export__toast_failure">निदान अभिलेख बचत गर्न सकिएन</string>
+    <string name="devtools__neural__parity__label">समानता स्व-परीक्षण चलाउने</string>
+    <string name="devtools__neural__parity__summary">बन्डल गरिएको मोडेललाई ४० वटा निर्मित परीक्षण शब्दमा चलाउँछ र यसका विकल्प र अङ्कलाई सन्दर्भ उत्तरसँग दाँज्छ। केही सेकेन्ड लाग्छ। नतिजा निर्यात गरिने यन्त्रको प्रतिवेदनमा पनि जान्छ।</string>
     <string name="devtools__neural__clear__label">निदान अभिलेख मेट्ने</string>
     <string name="devtools__neural__clear__summary">यस यन्त्रमा राखिएका सबै निदान अभिलेख मेट्छ र समयको हिसाब नयाँ सुरु गर्छ</string>
     <string name="devtools__neural__clear__toast_success">निदान अभिलेख मेटियो</string>

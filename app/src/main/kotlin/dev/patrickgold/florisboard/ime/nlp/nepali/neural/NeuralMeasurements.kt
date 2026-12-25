@@ -156,13 +156,18 @@ object NeuralDeviceReport {
             append(", after the warm-up word ").append(mib(status.nativeHeapGrowthWarmBytes))
         }
 
-    /** The whole report: the device and build, then [formatStatus]. */
+    /**
+     * The whole report: the device and build, then [formatStatus], then the parity self-test.
+     *
+     * @param parity the last result of [NeuralParitySelfTest] in this process, or `null`.
+     */
     fun format(
         facts: NeuralDeviceFacts,
         status: NeuralStatus?,
         config: NeuralControllerConfig,
         runtimeName: String,
         rows: NeuralRowCounts? = null,
+        parity: NeuralParityResult? = null,
     ): String = buildString {
         append("Akshar neural transliteration: device report\n")
         append("app: ").append(facts.appPackage).append(' ').append(facts.appVersion)
@@ -180,6 +185,12 @@ object NeuralDeviceReport {
             append("state: not used yet in this process")
         } else {
             append(formatStatus(status, config, runtimeName, rows))
+        }
+        append('\n')
+        if (parity == null) {
+            append("parity self-test: not run in this process")
+        } else {
+            append(NeuralParitySelfTest.format(parity))
         }
     }
 

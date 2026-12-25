@@ -149,6 +149,15 @@ that no uncleared upstream file (`lex_ne.tsv`, `lex_hi.tsv`, `subword_lm.tsv`, `
 file list of `app/build.gradle.kts`, the `.gitattributes` rule and the About screen's credit agree with the
 record.
 
+A fourth, small record belongs to the same model: the group `transliteration-parity-selftest` with its
+`file_record`. It describes the reference answers of the parity self-test that debug builds of the neural
+build carry (`app/src/neuralSelfTest/assets/ime/translit-selftest/parity.v1.json`, written by
+`tools/translit-parity/make_selftest_vectors.py`). The same check proves that its bytes are the recorded
+ones, that the answers were computed with the recorded encoder and decoder, that the file does not lie in
+the model folder, and that the build adds it to the debug source set of the neural build and nowhere else.
+After a change of the model files the answers are written again and the size and SHA-256 of the record
+updated; until then the check fails.
+
 `--fetch` is the only part that uses the network. No build and no check calls it: the files are in the
 repository.
 

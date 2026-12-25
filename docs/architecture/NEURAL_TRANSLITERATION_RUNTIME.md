@@ -96,6 +96,24 @@ unexpected size and a wrong digest are told apart in the status line of the deve
 | `tools/sbom/validate_compliance.py` | Source files match the record; an APK that contains the model contains all five recorded files and no other; a Strict Offline APK contains ONNX Runtime only together with the complete model | Source check here and in CI; APK check CI only |
 | `NeuralModelFilesTest` | The committed files are the pinned ones and parse to the expected shape (`max_src` 34, width 256, 8 heads, 29 source symbols) | JVM unit test |
 
+### Reference answers of the parity self-test (debug builds only)
+
+A debug build made with the property carries one more file, which is not part of the model and not from
+upstream: `assets/ime/translit-selftest/parity.v1.json` (45,107 bytes, source
+`app/src/neuralSelfTest/assets/`). It holds 40 Romanized test words and what the bundled model files
+answered for each of them under the reference implementation: token ids, the 79 log-probabilities of the
+first decoder step, the five beam candidates with their scores, and the teacher-forced scores of those
+candidates. The developer tools compare the device's answers with it (section 8).
+
+| | |
+| --- | --- |
+| Record | group `transliteration-parity-selftest` of `docs/ASSET_PROVENANCE.json` (`file_record`: size, SHA-256, schema, number of vectors); Apache-2.0, Akshar's own file |
+| Words | 40 of the 284 inputs of the transliteration parity study, evenly spaced over its groups (everyday words, inflected forms, colloquial spellings, names, places, foreign words, edge cases). Written by hand for that study; none comes from a benchmark, an evaluation set or a corpus |
+| Answers | the unmodified upstream JavaScript class, model alone, ONNX Runtime node 1.22.0, one thread, linux arm64 (Raspberry Pi 5, desktop); reference file SHA-256 `7baaecee48ae055532b3c5cde129293bef89a2e6fb9f2f41073d4a77a0d39747` |
+| Written by | `python3 tools/translit-parity/make_selftest_vectors.py <reference folder>`; the file names the encoder and decoder SHA-256 it belongs to |
+| Packaged by | the `debug` source set, and only with the property (`app/build.gradle.kts`). No release build and no build without the model holds it |
+| Guards | `translit_model.py --check`: bytes equal the record, the answers belong to the recorded model files, the folder is not the model's, the build adds it in the debug source set and nowhere else. The packaging guard compares the bytes in the tree and in every APK. `validate_compliance.py` refuses an APK that holds the file without the complete model, with other bytes, or with an unrecorded neighbour. The SBOM lists it exactly when the APK holds it |
+
 ## 4. The two debug builds
 
 | | Akshar Debug | Akshar Debug Neural |
@@ -104,6 +122,7 @@ unexpected size and a wrong digest are told apart in the status line of the deve
 | Application ID | `org.projectakshar.keyboard.debug` (unchanged) | `org.projectakshar.keyboard.debug.neural` |
 | Name on the device | Akshar Debug | Akshar Debug Neural |
 | Model files | none | the five files of section 3 |
+| Reference answers of the parity self-test | none | `ime/translit-selftest/parity.v1.json` (debug builds only) |
 | Neural transliteration | off, no switch effect (no model) | on by default; switch in the developer tools |
 | Voice typing (Shrota) | as before | as before |
 
@@ -180,7 +199,8 @@ The owner's requirements for private sessions (2026-12-25), and where each is en
 ## 8. Diagnostics
 
 Akshar settings, Other, Devtools (debug builds), group "Neural transliteration (experimental)": a switch
-for the model, a status line, a switch for the log, "Export diagnostics" and "Clear diagnostics".
+for the model, a status line, a switch for the log, "Export diagnostics", "Run the parity self-test" and
+"Clear diagnostics".
 
 Two different things are kept apart:
 
@@ -198,6 +218,26 @@ looks for them in the report):
   word. The whole process is measured, so other work that allocates at the same moment is included.
 
 A private session adds no duration to it. "Clear diagnostics" resets the durations.
+
+**The parity self-test: does this phone give the candidates the model was measured with?** "Run the
+parity self-test" opens the bundled model a second time, next to the keyboard's own, runs the 40 bundled
+test words through it off the main thread, closes it again and shows the result; the result is also the
+last part of the device report and of the export. Typing is not disturbed, the timings of the report are
+not touched, and nothing typed by the user is involved: the only words are the bundled test words, and
+the report names them by id only. Compared per word (`NeuralParitySelfTest`): token ids, the first
+decoder step, the five beam candidates and their scores, and the teacher-forced scores of those
+candidates, each word scored on its own as the reference scored it.
+
+| Verdict | Meaning |
+| --- | --- |
+| identical to the reference | every candidate list is the reference's and no number differs by more than 1e-5 (the file rounds to six decimals) |
+| within the accepted limits, not identical | token ids all equal; first candidate equal in at least 99 % of the words (with 40 words: in all 40); candidate list equal in at least 95 % (38 of 40); no log-probability off by more than 0.3. These are the limits of the parity study for a processor or runtime build whose integer kernels differ |
+| FAILED | outside those limits, or one differing token id (token ids are integer logic and never differ legitimately), or the test stopped with an error |
+| not run | no reference answers in the build (every build but a debug build with the property), the model did not load, or the answers belong to other model files |
+
+The lines of the report give the counts, the two largest differences, the limits and the ids of the first
+words whose list differs. A build of another profile needs its own reference answers; answers of other
+model files are refused, not compared.
 
 **The log: typed text, off by default.**
 
@@ -267,6 +307,13 @@ hand-written inputs. Run of 2026-12-25, ONNX Runtime Java 1.22.0, one thread:
 The first row is the check: with the same runtime the app's path is upstream's path. The second row shows
 what other integer kernels do to the int8 files, and why a phone CPU may differ a little; the acceptance
 limits for a device are in section 11.
+
+The self-test of the developer tools is the same comparison in small, with the code the device runs
+(`ProductionParity <model dir> --selftest`, `NeuralParitySelfTest` over the 40 bundled reference answers).
+Run of 2026-12-25, Raspberry Pi 5, desktop, ONNX Runtime Java 1.22.0, one thread: **identical to the
+reference**; token ids 40 of 40, first candidate 40 of 40, candidate list 40 of 40, largest difference
+5.0e-7 in the first decoder step and in the scores; 1.4 s for the 40 words, each decoded and scored. On a
+phone: NOT_MEASURED.
 
 ### Speed and memory
 
@@ -370,11 +417,11 @@ with the neural debug build is available.
 | Typing while Shrota is recognising | both active, frame times of the keyboard and voice latency | NOT_MEASURED |
 | Recovery after `onTrimMemory` and after process death | forced trim, then the next word | NOT_MEASURED |
 | Battery over a fixed typing script | device battery statistics | NOT_MEASURED |
-| Parity with upstream on the recorded vectors, on the device | the production `OrtSeq2SeqRuntime` against the reference vectors, with the recorded decoder batches. Expected on arm64 with the same runtime: exact, as on the desktop (section 10). Accepted if a phone's kernels differ: first candidate identical in at least 99 %, beam 5 list identical in at least 95 %, largest score difference at most 0.3, and reported | NOT_MEASURED |
+| Parity with upstream on the recorded vectors, on the device | developer tools, "Run the parity self-test": the production `OrtSeq2SeqRuntime` over the 40 bundled reference answers (section 8). Expected on arm64 with the same runtime: identical, as on the desktop (section 10). Accepted if a phone's kernels differ: first candidate identical in at least 99 %, beam 5 list identical in at least 95 %, largest score difference at most 0.3, and reported. The full 284 vectors run on the desktop only | NOT_MEASURED |
 
 ### Device protocol for the owner
 
-What to do on the phone, and what to send back. Fifteen minutes; no computer is needed for steps 1 to 7.
+What to do on the phone, and what to send back. Fifteen minutes; no computer is needed for steps 1 to 8.
 
 1. **Install both builds** from the CI run: "Akshar Debug" and "Akshar Debug Neural" (artifact
    `akshar-debug-neural-voice-apk`). They install side by side and next to the Play version. Enable both
@@ -393,16 +440,20 @@ What to do on the phone, and what to send back. Fifteen minutes; no computer is 
    reload time).
 6. **Private field.** Type a word in a browser's private tab and in a password field. Expected: candidates
    appear in the private tab and "remembered now" does not rise; in the password field there is no row.
-7. **Export.** Tap "Export diagnostics" and save the file. With the log switch off, the file holds the
+7. **Parity self-test.** Tap "Run the parity self-test" and wait a few seconds for the result under it.
+   Expected: "identical to the reference". Anything else is worth reporting word for word; the export of
+   the next step contains it.
+8. **Export.** Tap "Export diagnostics" and save the file. With the log switch off, the file holds the
    device report only: numbers, no typed text. Switch "Record transliteration diagnostics" on only if the
    typed Romanized words of the test may be in the file; it then also shows, word by word, what the rules
    and the model offered. Send the file.
-8. **Optional, with a computer:** `adb shell dumpsys meminfo org.projectakshar.keyboard.debug.neural` after
+9. **Optional, with a computer:** `adb shell dumpsys meminfo org.projectakshar.keyboard.debug.neural` after
    step 3 and again after step 5; and the battery screen of the system after a day of ordinary use of each
    build. Battery cannot be judged from fifteen minutes.
 
 What the file answers: cold load, reload, time per word (median, p95, worst), waiting time, how often the
-row was replaced and how often an answer came too late, and what the model costs in native memory. To
+row was replaced and how often an answer came too late, what the model costs in native memory, and
+whether this phone computes the candidates of the reference. To
 compare `v8_compact` with `v7_ultra_tiny` the same protocol is run on a build of each.
 
 ## 12. What has been proven where
@@ -412,12 +463,14 @@ compare `v8_compact` with `v7_ultra_tiny` the same protocol is run on a build of
 | Provenance record, notices, library and licence entries, pinned constants | checked here by the Python tools and their tests |
 | Model files in the tree | byte-identical to the pinned revision (SHA-256, LFS digests, git blob ids); checked here |
 | Core changes (`neuralQueryFor`, `fuseWithNeural`) and `NeuralFusionTest` | compiled and tested here with `kotlinc` outside Gradle: the whole core suite passes, 561 tests, the 9 of `NeuralFusionTest` among them. Not yet compiled by Gradle: CI |
-| Controller, model lookup, word policy, diagnostics, device report, row guard (`ime/nlp/nepali/neural`) and their JVM tests | compiled here with `kotlinc` against stand-ins for the rest of the app; the 61 tests pass (`NeuralTransliterationControllerTest` 20, `NeuralLateResultTest` 12, `NeuralModelFilesTest` 10, `NeuralMeasurementsTest` 9, `TransliterationDiagnosticsTest` 8, `NeuralWordPolicyTest` 2). Compiled by Gradle: see the CI run of the pull request |
+| Controller, model lookup, word policy, diagnostics, device report, parity self-test, row guard (`ime/nlp/nepali/neural`) and their JVM tests | compiled here with `kotlinc` against stand-ins for the rest of the app; the 75 tests pass (`NeuralTransliterationControllerTest` 20, `NeuralParitySelfTestTest` 14, `NeuralLateResultTest` 12, `NeuralModelFilesTest` 10, `NeuralMeasurementsTest` 9, `TransliterationDiagnosticsTest` 8, `NeuralWordPolicyTest` 2). Compiled by Gradle: see the CI run of the pull request |
+| Parity self-test (`NeuralParitySelfTest`) with the bundled model | run here on the desktop ONNX Runtime 1.22.0 through the production loader and runtime class: identical to the reference, 40 of 40 (section 10). The Android side of it (reading the asset, the action in the developer tools) is compiled by CI only and has not run on a device |
+| Reference answers of the self-test: record, bytes, packaging rule | checked here by `translit_model.py --check`, the packaging guard over the tree and the tests of the tools (`test_translit_model.py` 49, `test_sbom.py` 8). That a debug APK of the neural build holds the file and no other build does: CI only |
 | `OrtSeq2SeqRuntime` and `NeuralRuntimePlatform` (`neuralOrt` source set) | compiled here against the desktop ONNX Runtime 1.22.0 jar; run here by the parity check of `tools/translit-parity` with the bundled files: identical to upstream on the same runtime version in 284 of 284 inputs, largest score difference 5.0e-7 (section 10). Against the Android AAR: CI only |
 | `NeuralRuntimePlatform` of the `neuralNone` source set (Strict Offline without the property) | CI only |
-| `NepaliRomanizedProvider`, `NlpManager`, `KeyboardManager`, `FlorisImeService`, `AppPrefs`, `AksharLinguisticsStore`, developer tools and About screen | not compiled anywhere yet: these files cannot be compiled outside Gradle. CI only |
-| Gradle wiring: property, source sets, resource folders, application ID, `offlineImplementation` | CI only |
-| Packaging and permission checks on APKs | CI only |
+| `NepaliRomanizedProvider`, `NlpManager`, `KeyboardManager`, `FlorisImeService`, `AppPrefs`, `AksharLinguisticsStore`, developer tools and About screen | cannot be compiled outside Gradle. CI only: with the session-end calls and the device report (`303df9861`) they compiled under Gradle and every job of Android CI on the pull request was green (run 51777123860). The self-test action of the developer tools came after it: its first compile is the CI run of its commit |
+| Gradle wiring: property, source sets, resource folders, application ID, `offlineImplementation` | CI only: at `303df9861` both neural debug APKs (Offline Voice and Strict Offline) were built in that run. The debug-only asset folder of the self-test came after it |
+| Packaging and permission checks on APKs | CI only: at `303df9861` both neural APKs passed them (permissions, application ID, name, model files, `validate_compliance.py`) in that run |
 | Behaviour on a device | not run |
 
 ## 13. Glide typing

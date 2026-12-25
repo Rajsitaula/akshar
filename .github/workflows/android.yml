@@ -568,6 +568,8 @@ jobs:
             for NAME in encoder.int8.onnx decoder.int8.onnx vocab.json config.json LICENSE; do
               unzip -l "$APK" "assets/ime/translit/tlm-v8-compact/$NAME" > /dev/null
             done
+            # The reference answers of the parity self-test of the developer tools (debug builds only).
+            unzip -l "$APK" "assets/ime/translit-selftest/parity.v1.json" > /dev/null
             unzip -l "$APK" "lib/arm64-v8a/libonnxruntime.so" > /dev/null
           done
           if "$AAPT2" dump permissions "$OFF_APK" | grep -q "android.permission.RECORD_AUDIO"; then

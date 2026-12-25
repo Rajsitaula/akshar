@@ -428,6 +428,36 @@ def validate_translit_model_in_apk(edition: str, names: Set[str], read: Any, pro
                 errors.append(f"{edition} APK carries the transliteration model without its recorded file: {entry}")
             elif sha256_bytes(read(entry)) != expected:
                 errors.append(f"{edition} APK {entry} does not match the pinned upstream SHA-256")
+    errors.extend(validate_translit_selftest_in_apk(edition, names, read, prov, pinned))
+    return errors
+
+
+TRANSLIT_SELFTEST_GROUP = "transliteration-parity-selftest"
+TRANSLIT_SELFTEST_APK_PREFIX = "assets/ime/translit-selftest/"
+
+
+def validate_translit_selftest_in_apk(
+    edition: str, names: Set[str], read: Any, prov: Dict[str, Any], model_entries: Dict[str, str]
+) -> List[str]:
+    """The reference answers of the parity self-test (debug builds with neural transliteration) are in a
+    package only as the recorded file, byte for byte, and only next to the complete recorded model."""
+    errors: List[str] = []
+    present = sorted(n for n in names if n.startswith(TRANSLIT_SELFTEST_APK_PREFIX) and not n.endswith("/"))
+    if not present:
+        return errors
+    pinned: Dict[str, str] = {}
+    for grp in prov.get("bundled_asset_groups", []):
+        if grp.get("id") == TRANSLIT_SELFTEST_GROUP and isinstance(grp.get("file_record"), dict):
+            for glob in grp.get("asset_globs", []):
+                if glob.split("/")[-1] == grp["file_record"]["name"]:
+                    pinned[f"assets/{glob}"] = grp["file_record"]["sha256"]
+    for entry in present:
+        if entry not in pinned:
+            errors.append(f"{edition} APK contains a parity self-test file without a record: {entry}")
+        elif sha256_bytes(read(entry)) != pinned[entry]:
+            errors.append(f"{edition} APK {entry} does not match the SHA-256 of its record")
+    if not (model_entries and all(n in names for n in model_entries)):
+        errors.append(f"{edition} APK carries the parity self-test without the complete transliteration model")
     return errors
 
 

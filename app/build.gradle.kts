@@ -73,6 +73,9 @@ val aksharNeural: Boolean = providers.gradleProperty("akshar.neural").orNull == 
 val neuralModelAssetRoot = "src/neuralModel/assets"
 val neuralModelAssetDir = "ime/translit/tlm-v8-compact"
 val neuralModelFiles = listOf("encoder.int8.onnx", "decoder.int8.onnx", "vocab.json", "config.json", "LICENSE")
+// Reference answers of the parity self-test in the developer tools: debug builds of the neural build
+// only (group transliteration-parity-selftest of docs/ASSET_PROVENANCE.json). Never in a release.
+val neuralSelfTestAssetRoot = "src/neuralSelfTest/assets"
 
 kotlin {
     compilerOptions {
@@ -218,6 +221,7 @@ configure<ApplicationExtension> {
         // Name of the debug build ("Akshar Debug", or "Akshar Debug Neural" for the neural build).
         maybeCreate("debug").apply {
             res.directories += if (aksharNeural) "src/debugName/neural/res" else "src/debugName/plain/res"
+            if (aksharNeural) assets.directories += neuralSelfTestAssetRoot
         }
     }
 
@@ -652,7 +656,8 @@ val verifyPackagedAssets = tasks.register("verifyPackagedAssets") {
         .map { it.toString() }
     val refused = ((record["forbidden_asset_globs"] as List<*>) + (record["raw_export_file_globs"] as List<*>))
         .map { it.toString() }
-    val assetDirs = listOf("src/main/assets", "src/shrota/assets", neuralModelAssetRoot).map { file(it) }
+    val assetDirs = listOf("src/main/assets", "src/shrota/assets", neuralModelAssetRoot, neuralSelfTestAssetRoot)
+        .map { file(it) }
     val undeclaredFiles = files(assetDirs.map { fileTree(it) { exclude(declared) } })
     val refusedFiles = files(assetDirs.map { fileTree(it) { include(refused) } })
     inputs.file(recordFile)
