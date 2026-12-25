@@ -1,17 +1,28 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 The Akshar Contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Extra stage ``delta``: what one added source changed, against the run it was added to.
+"""Extra stage ``delta``: what a run changed against the run it was started from.
 
 A run made with ``--base <run id> --add-source <source id>`` reuses the normalized lists and the
 morphology cache of the base run and merges the new source into the base attestation table; the
-later stages run again. This stage reads the research tables of both runs side by side and
-writes the words whose validity, spelling level, tier, weights or distribution eligibility differ,
-and the words that are new. Both tables are read by their headers, so the base may have other
-columns.
+later stages run again. A run made with ``--base <run id> --from <stage>`` takes the tables of
+the earlier stages as they are and computes the later stages again with the code of the day. This
+stage reads the research tables of both runs side by side and writes the words whose validity,
+spelling level, tier (from all sources and from cleared sources), weights or distribution
+eligibility differ, and the words that are new.
+Both tables are read by their headers, so the base may have other columns.
 
-The delta table holds words of the added source. It stays with the data, like every table of the
-research vocabulary. The statistics hold counts only.
+For a run of the second kind the weights of most words move a little when the weight model
+changes, so the delta table lists only the words with another change; the statistics still count
+every weight change. They also say where the words of each tier rule of the base run went, for
+all production words and for those with at least ``FREQUENT_MIN_COUNT`` occurrences.
+
+With ``--compare <run id>`` a run that added a source is read against a run recomputed from the
+same base instead of the base itself. Both then hold the base's words under the same code, and
+the difference is the added source alone.
+
+The delta table may hold words of an added source. It stays with the data, like every table of
+the research vocabulary. The statistics hold counts only.
 """
 
 from __future__ import annotations
@@ -22,10 +33,12 @@ import vp_common as vc
 import vp_properties as vp
 import vp_registry as vr
 
-WATCHED = ("validity_band", "validity_basis", "spelling", "tier", "w_all", "w_cleared", "distribution", "n_groups",
-           "freq_confidence")
+WATCHED = ("validity_band", "validity_basis", "spelling", "tier", "tier_cleared", "w_all", "w_cleared",
+           "distribution", "n_groups", "freq_confidence")
 DELTA_COLUMNS = ("word", "in_added_source", "changed") + tuple(
     f"{side}_{name}" for name in WATCHED for side in ("base", "new"))
+WEIGHTS = ("w_all", "w_cleared")
+FREQUENT_MIN_COUNT = 1000
 
 
 def _table(path) -> Tuple[Dict[str, int], Iterator[List[str]]]:
@@ -45,20 +58,34 @@ def _size(delta: int) -> str:
     return "1" if delta == 1 else ("2 to 9" if delta < 10 else "10 and more")
 
 
-def run_stage(run: vc.Run) -> Dict[str, object]:
-    base = vc.base_of(run)
+def run_stage(run: vc.Run, compare: Optional[str] = None) -> Dict[str, object]:
+    base = vc.compared_base(run)
     if base is None:
-        raise SystemExit("delta: this run has no base run (it was not made with --base and --add-source)")
+        raise SystemExit("delta: this run has no base run (it was not made with --base)")
     base_run = vc.Run(run.root, base["base"])
-    added = next((s.index for s in vr.read(run.work / "registry.tsv") if s.id == base["add_source"] and s.used), None)
-    if added is None:
-        raise SystemExit(f"delta: {base['add_source']} is not a used source of this run")
+    recomputed = "add_source" not in base
+    if compare and compare != base_run.id:
+        # A run recomputed from the same base holds the same words from the same sources, so it can
+        # stand in for the base: the difference is then what the added source changes under the
+        # code of that run, with no change of code mixed in.
+        other = vc.Run(run.root, compare)
+        other_base = vc.compared_base(other)
+        if recomputed or other_base is None or "add_source" in other_base or other_base["base"] != base_run.id:
+            raise SystemExit(f"delta: run {compare} is not a run recomputed from {base_run.id}, the base of this run")
+        base_run = other
+    added = None
+    if not recomputed:
+        added = next((s.index for s in vr.read(run.work / "registry.tsv") if s.id == base["add_source"] and s.used), None)
+        if added is None:
+            raise SystemExit(f"delta: {base['add_source']} is not a used source of this run")
     ocol, old_rows = _table(base_run.out / "research.tsv.gz")
     ncol, new_rows = _table(run.out / "research.tsv.gz")
     watched = [w for w in WATCHED if w in ocol and w in ncol]
     changed = {w: 0 for w in watched}
     changed_elsewhere = {w: 0 for w in watched}
-    transitions: Dict[str, Dict[str, int]] = {"validity_band": {}, "spelling": {}, "tier": {}}
+    transitions: Dict[str, Dict[str, int]] = {"validity_band": {}, "spelling": {}, "tier": {}, "tier_cleared": {}}
+    by_base_rule: Dict[str, Dict[str, int]] = {"words": {}, "frequent_words": {}}
+    rule_at = ocol.get("tier_rule")
     weight_size: Dict[str, Dict[str, int]] = {"w_all": {}, "w_cleared": {}}
     production = {k: {"base": 0, "this_run": 0, "entered": 0, "left": 0} for k in ("larger", "cleared")}
     new_by_band: Dict[str, int] = {}
@@ -76,7 +103,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
                 words["in_the_base_run"] += 1
                 words["words_of_the_base_run_missing_in_this_run"] += 1
                 old = next(old_rows, None)
-            here = str(added) in new[ncol["sources"]].split(",")
+            here = added is not None and str(added) in new[ncol["sources"]].split(",")
             if here:
                 words["attested_by_the_added_source"] += 1
             larger, cleared = _in_production(new, ncol)
@@ -102,6 +129,12 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
                 production[key]["left"] += (was and not now)
             diff = [w for w in watched if old[ocol[w]] != new[ncol[w]]]
             old_row, old = old, next(old_rows, None)
+            if rule_at is not None and was_larger:
+                # where the production words of each tier rule of the base run went
+                key = f"{old_row[rule_at]}: {old_row[ocol['tier']]} -> {new[ncol['tier']] if larger else 'not in the list'}"
+                by_base_rule["words"][key] = by_base_rule["words"].get(key, 0) + 1
+                if int(old_row[ocol["count_all"]]) >= FREQUENT_MIN_COUNT:
+                    by_base_rule["frequent_words"][key] = by_base_rule["frequent_words"].get(key, 0) + 1
             if not diff:
                 continue
             words["words_of_the_base_run_with_any_change"] += 1
@@ -115,6 +148,8 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
                 if w in weight_size:
                     size = _size(abs(int(new[ncol[w]]) - int(old_row[ocol[w]])))
                     weight_size[w][size] = weight_size[w].get(size, 0) + 1
+            if recomputed and all(w in WEIGHTS for w in diff):
+                continue
             out.row([new[0], 1 if here else 0, ",".join(diff)] + [
                 x for w in WATCHED for x in (old_row[ocol[w]] if w in ocol else "-", new[ncol[w]] if w in ncol else "-")])
             rows_out += 1
@@ -123,12 +158,21 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
             words["words_of_the_base_run_missing_in_this_run"] += 1
             old = next(old_rows, None)
     stats: Dict[str, object] = {
-        "base": base_run.id, "added_source": base["add_source"],
+        "base": base_run.id, "started_from": base["base"], "added_source": base.get("add_source", "-"),
+        "recomputed_from_stage": base.get("from", "-"),
+        "tier_by_tier_rule_of_the_base_run": {
+            "production_words": dict(sorted(by_base_rule["words"].items())),
+            f"production_words_with_{FREQUENT_MIN_COUNT}_or_more_occurrences":
+                dict(sorted(by_base_rule["frequent_words"].items())),
+            "list": "the larger production list of the base run",
+        },
+        "delta_table_rows": "words with a change other than a weight" if recomputed else "every changed word",
         "words": words, "changed": changed,
         "changed_among_words_the_added_source_does_not_attest": changed_elsewhere,
         "band_transitions": dict(sorted(transitions["validity_band"].items())),
         "spelling_transitions": dict(sorted(transitions["spelling"].items())),
         "tier_transitions": dict(sorted(transitions["tier"].items())),
+        "tier_cleared_transitions": dict(sorted(transitions["tier_cleared"].items())),
         "weight_change_size": weight_size,
         "production": production,
         "new_words_by_band": dict(sorted(new_by_band.items())),

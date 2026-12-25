@@ -97,10 +97,27 @@ class Run:
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
-def base_of(run: Run) -> Optional[Dict[str, str]]:
-    """{"base": run id, "add_source": source id} when this run adds one source to a finished run, else None."""
+def _base_file(run: Run) -> Optional[Dict[str, str]]:
     p = run.work / "base.json"
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def base_of(run: Run) -> Optional[Dict[str, str]]:
+    """{"base": run id, "add_source": source id} when this run adds one source to a finished run, else None."""
+    d = _base_file(run)
+    return d if d is not None and "add_source" in d else None
+
+
+def recomputed_from(run: Run) -> Optional[Dict[str, str]]:
+    """{"base": run id, "from": stage} when this run took the tables of the stages before ``from``
+    from a finished run and computed the rest again, else None."""
+    d = _base_file(run)
+    return d if d is not None and "from" in d else None
+
+
+def compared_base(run: Run) -> Optional[Dict[str, str]]:
+    """The base of this run of either kind, else None."""
+    return _base_file(run)
 
 
 def write_json(path: Path, value: object) -> None:

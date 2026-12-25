@@ -13,11 +13,16 @@ set is also counted without the words that only that source attests.
 
 The size sweep. A keyboard stores a list of a fixed size, so the production list is also cut to
 its N highest-weighted words and the cut is measured, for two lists (the cleared one, and the
-larger one that also counts words only sources with unresolved bulk terms attest) and two
-vocabularies (recognition: every row; suggestion: the tiers a keyboard offers). The order is the
-weight, then the count, then the word; the cleared list is ordered by its cleared weight and count,
-the larger list by the weight and count over all sources. This is a share of development-text
-tokens that are words of the list. It is not typing accuracy and not voice accuracy.
+larger one that also counts words only sources with unresolved bulk terms attest) and several
+vocabularies (recognition: every row; suggestion: the tiers a keyboard offers, under each policy
+of ``POLICIES``). The order is the weight, then the count, then the word; the cleared list is
+ordered by its cleared weight and count, the larger list by the weight and count over all sources.
+This is a share of development-text tokens that are words of the list. It is not typing accuracy
+and not voice accuracy.
+
+The suggestion policies are computed from the tier and the spelling level of a row, so the table
+of an earlier run can be measured with them too. Whether the tier of a run already holds back a
+level is that run's own rule; the policy only says which levels are held back on top of it.
 """
 
 from __future__ import annotations
@@ -35,14 +40,32 @@ import vp_properties as vp
 C = vp.COL
 TOKEN = re.compile("[\u0900-\u0963\u0971-\u097f\u200c\u200d]+")
 DEV_SOURCE = "wikimedia-newiki-dev"
-SETS = ("open_list_50k", "validated", "validated_correct", "high_confidence", "production_cleared",
-        "production_suggestion", "production_suggestion_without_contested", "production_without_dev_source",
-        "production_b_entries_alone", "production_c_entries_alone", "research")
-SIZES = (50_000, 100_000, 165_000, 250_000, 500_000, 1_000_000)
 OFFERED_TIERS = ("COMMON", "INFLECTED", "PROPER_NOUN")
+# Suggestion policy -> the spelling levels it holds back (recognized, never offered).
+POLICIES: Dict[str, Tuple[str, ...]] = {
+    "suggestion": (),
+    "suggestion_without_contested": (vp.S_CONTESTED,),
+    "suggestion_without_undecided": (vp.S_UNDECIDED,),
+    "suggestion_strict": (vp.S_CONTESTED, vp.S_UNDECIDED),
+}
+SETS = ("open_list_50k", "validated", "validated_correct", "high_confidence", "production_cleared") + tuple(
+    "production_" + name for name in POLICIES) + tuple(
+    "production_" + name + "_by_cleared_evidence" for name in ("suggestion", "suggestion_strict")) + (
+    "production_without_dev_source", "production_b_entries_alone", "production_c_entries_alone", "research")
+SIZES = (50_000, 100_000, 165_000, 250_000, 500_000, 1_000_000)
 LISTS = ("cleared", "larger")
-VOCABULARIES = ("recognition", "suggestion")
+VOCABULARIES = ("recognition", "suggestion", "suggestion_without_undecided", "suggestion_strict")
+CLEARED_EVIDENCE = ("suggestion_by_cleared_evidence", "suggestion_strict_by_cleared_evidence")
 COUNT_BITS = 44
+
+
+def offered_by(row: Sequence[str], col: Dict[str, int], tier_column: str = "tier") -> Dict[str, bool]:
+    """Policy -> whether the row is offered under it; empty when the table has no such tier column."""
+    if tier_column not in col:
+        return {}
+    offered = row[col[tier_column]] in OFFERED_TIERS
+    level = row[col["spelling"]]
+    return {name: offered and level not in held for name, held in POLICIES.items()}
 
 
 def sweep_key(weight: int, count: int) -> int:
@@ -83,17 +106,27 @@ def size_sweep(research: Path, counts: Dict[str, List[int]], total: int) -> Dict
     header = next(vc.rows(research))
     col = {name: i for i, name in enumerate(header)}
 
+    with_cleared_evidence = "tier_cleared" in col
+
     def keys_of(row: Sequence[str]) -> Dict[str, Optional[int]]:
-        offered = row[col["tier"]] in OFFERED_TIERS
+        offered = offered_by(row, col)
         cleared = row[col["distribution"]] == vp.D_ELIGIBLE
         kc = sweep_key(int(row[col["w_cleared"]]), int(row[col["count_cleared"]]))
         ka = sweep_key(int(row[col["w_all"]]), int(row[col["count_all"]]))
-        return {
-            "cleared/recognition": kc if cleared else None, "cleared/suggestion": kc if cleared and offered else None,
-            "larger/recognition": ka, "larger/suggestion": ka if offered else None,
-        }
+        keys: Dict[str, Optional[int]] = {"cleared/recognition": kc if cleared else None, "larger/recognition": ka}
+        for policy in VOCABULARIES[1:]:
+            keys["cleared/" + policy] = kc if cleared and offered[policy] else None
+            keys["larger/" + policy] = ka if offered[policy] else None
+        if with_cleared_evidence:
+            by_cleared = offered_by(row, col, "tier_cleared")
+            keys["cleared/suggestion_by_cleared_evidence"] = kc if cleared and by_cleared["suggestion"] else None
+            keys["cleared/suggestion_strict_by_cleared_evidence"] = \
+                kc if cleared and by_cleared["suggestion_strict"] else None
+        return keys
 
     names = [f"{l}/{v}" for l in LISTS for v in VOCABULARIES]
+    if with_cleared_evidence:
+        names += ["cleared/" + v for v in CLEARED_EVIDENCE]
     keys: Dict[str, array] = {n: array("q") for n in names}
     for row in production_rows(research):
         for n, k in keys_of(row).items():
@@ -132,6 +165,10 @@ def size_sweep(research: Path, counts: Dict[str, List[int]], total: int) -> Dict
         "weight_and_count_of": {"cleared": "cleared sources (w_cleared, count_cleared)",
                                 "larger": "all sources (w_all, count_all)"},
         "offered_tiers": list(OFFERED_TIERS),
+        "policies": {name: "held back: " + (", ".join(held) or "nothing") for name, held in POLICIES.items()},
+        "by_cleared_evidence": "the tier decided from cleared sources only (column tier_cleared)"
+                               if with_cleared_evidence else "NOT_MEASURED: the table has no such tier",
+        "lists": names,
     }
     for n in names:
         table: Dict[str, object] = {"rows_of_the_full_list": rows_in[n]}
@@ -221,11 +258,13 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
             add("high_confidence", c)
         if row[C["distribution"]] in vp.ELIGIBLE:
             add("production_cleared", c)
-            if row[C["tier"]] in OFFERED_TIERS:
-                add("production_suggestion", c)
-                if level != vp.S_CONTESTED:
-                    # what the suggestion set would cover if contested spellings were recognized only
-                    add("production_suggestion_without_contested", c)
+            for policy, offered in offered_by(row, C).items():
+                if offered:
+                    add("production_" + policy, c)
+            by_cleared = offered_by(row, C, "tier_cleared")
+            for policy in ("suggestion", "suggestion_strict"):
+                if by_cleared.get(policy):
+                    add("production_" + policy + "_by_cleared_evidence", c)
             if row[C["sole_source"]] != DEV_SOURCE:
                 add("production_without_dev_source", c)
             # what the stored entries cover without the engine: (b) roots and unrecognised forms, (c) also frequent forms
@@ -249,7 +288,8 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         "dev_files": names,
         "word_tokens": dict(zip(names, totals)), "tokens_left_out_as_not_nepali_words": dict(zip(names, rejected)),
         "distinct_words_in_dev_text": len(counts),
-        "token_coverage": {s: table(s) for s in SETS},
+        "token_coverage": {s: table(s) for s in SETS
+                           if "tier_cleared" in C or not s.endswith("_by_cleared_evidence")},
         "size_sweep": sweep,
         "notes": {
             "storage": "production_cleared is choice (a), all forms stored. Under (b) and (c) the engine recognises "

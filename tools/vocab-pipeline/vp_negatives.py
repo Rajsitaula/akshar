@@ -26,13 +26,15 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 import vp_common as vc
+import vp_coverage as vcov
 import vp_properties as vp
 
 C = vp.COL
 ALIASES = Path(__file__).resolve().parents[2] / "app/src/main/assets/ime/dict/ne_NP/akshar_ne_aliases_v1.tsv"
 VALIDATED = ("high", "valid")
 SUGGESTED = ("COMMON", "INFLECTED", "PROPER_NOUN")
-GATES = ("validated", "validated_spelling_not_flagged", "production", "suggestion", "suggestion_common_only")
+GATES = ("validated", "validated_spelling_not_flagged", "production", "suggestion", "suggestion_common_only") + tuple(
+    name for name in vcov.POLICIES if name != "suggestion") + vcov.CLEARED_EVIDENCE
 
 
 def _rate(k: int, n: int) -> object:
@@ -67,7 +69,17 @@ def sets_of(row: List[str], alias_kind: Optional[str]) -> List[str]:
     return names
 
 
-def gates_of(row: List[str], production: Optional[List[str]], tier_col: int) -> Set[str]:
+def policies_of(production: List[str], col: Dict[str, int]) -> Set[str]:
+    """The suggestion policies (``vp_coverage.POLICIES``, and the two by cleared evidence) that offer a row."""
+    offered = {name for name, yes in vcov.offered_by(production, col).items() if yes}
+    by_cleared = vcov.offered_by(production, col, "tier_cleared")
+    for name in ("suggestion", "suggestion_strict"):
+        if by_cleared.get(name):
+            offered.add(name + "_by_cleared_evidence")
+    return offered
+
+
+def gates_of(row: List[str], production: Optional[List[str]], col: Dict[str, int]) -> Set[str]:
     passed: Set[str] = set()
     if row[C["validity_band"]] in VALIDATED:
         passed.add("validated")
@@ -75,9 +87,8 @@ def gates_of(row: List[str], production: Optional[List[str]], tier_col: int) -> 
             passed.add("validated_spelling_not_flagged")
     if production is not None:
         passed.add("production")
-        if production[tier_col] in SUGGESTED:
-            passed.add("suggestion")
-        if production[tier_col] == "COMMON":
+        passed |= policies_of(production, col)
+        if production[col["tier"]] == "COMMON":
             passed.add("suggestion_common_only")
     return passed
 
@@ -109,7 +120,8 @@ class Routes:
         for part in parts:
             t = self.table.setdefault(label + " / " + part, {
                 "candidates": 0, "in_the_larger_production_list": 0, "in_the_cleared_production_list": 0,
-                "offered_as_a_suggestion": 0, "by_route": {}, "kept_out_by_spelling_level": {}})
+                "offered_as_a_suggestion": 0, "offered_by_policy": {}, "by_route": {},
+                "kept_out_by_spelling_level": {}})
             t["candidates"] += 1                                             # type: ignore[operator]
             level = row[C["spelling"]]
             if production is None:
@@ -122,6 +134,9 @@ class Routes:
                 t["in_the_cleared_production_list"] += 1                     # type: ignore[operator]
             if production[col["tier"]] in SUGGESTED:
                 t["offered_as_a_suggestion"] += 1                            # type: ignore[operator]
+            by_policy = t["offered_by_policy"]
+            for policy in policies_of(production, col):
+                by_policy[policy] = by_policy.get(policy, 0) + 1             # type: ignore[union-attr]
             route = t["by_route"]
             key = row[C["validity_basis"]] + " / " + level + " / " + production[col["tier"]]
             route[key] = route.get(key, 0) + 1                               # type: ignore[union-attr]
@@ -131,6 +146,7 @@ class Routes:
         for name in sorted(self.table):
             t = dict(self.table[name])
             t["by_route"] = dict(sorted(t["by_route"].items()))              # type: ignore[union-attr]
+            t["offered_by_policy"] = dict(sorted(t["offered_by_policy"].items()))  # type: ignore[union-attr]
             t["kept_out_by_spelling_level"] = dict(sorted(t["kept_out_by_spelling_level"].items()))  # type: ignore
             out[name] = t
         out["parts"] = "all, and not-looked-at: the labelled words outside the file " + SEEN_FILE + (
@@ -146,9 +162,9 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     routes = Routes(seen_words(run))
     prod_path = run.out / "production-cleared.tsv.gz"
     header = next(vc.rows(prod_path))
-    tier_col = header.index("tier")
     prod_col = {name: i for i, name in enumerate(header)}
     production = vc.Side(prod_path, skip_header=True)
+    gates = [g for g in GATES if "tier_cleared" in prod_col or not g.endswith("_by_cleared_evidence")]
     counts: Dict[str, Dict[str, int]] = {}
     bands: Dict[str, Dict[str, int]] = {}
     seen_alias: Dict[str, int] = {}
@@ -162,7 +178,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
             routes.add(row, prod, prod_col)
         if kind is not None:
             seen_alias[kind] = seen_alias.get(kind, 0) + 1
-        passed = gates_of(row, prod, tier_col)
+        passed = gates_of(row, prod, prod_col)
         for name in names:
             c = counts.setdefault(name, {"n": 0})
             c["n"] += 1
@@ -176,7 +192,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         sets[name] = {
             "candidates": c["n"],
             "by_validity_band": dict(sorted(bands[name].items())),
-            "passed": {g: _rate(c.get(g, 0), c["n"]) for g in GATES},
+            "passed": {g: _rate(c.get(g, 0), c["n"]) for g in gates},
         }
     listed: Dict[str, int] = {}
     for kind in aliases.values():
@@ -187,7 +203,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
 
     negative_sets = tuple(n for n in sorted(counts) if n != "labelled-valid")
     summary: Dict[str, object] = {}
-    for gate in GATES:
+    for gate in gates:
         fp, n_neg = pooled(negative_sets, gate)
         tp, n_pos = pooled(("labelled-valid",), gate)
         summary[gate] = {

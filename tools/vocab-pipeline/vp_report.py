@@ -19,6 +19,8 @@ import json
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import vp_common as vc
+import vp_delta as vd
+import vp_negatives as vneg
 import vp_registry as vr
 
 NM = "NOT_MEASURED"
@@ -436,8 +438,15 @@ def body(run: vc.Run) -> List[str]:
         "sets take both parts. The engine's flags are rules and the labels are agreements of language models: none "
         "of this is a linguist's judgement. The share is the part of each set that passes a gate.")
     add("")
-    gates = ("validated", "validated_spelling_not_flagged", "production", "suggestion", "suggestion_common_only")
     sets = get(neg, "sets") or {}
+    measured = set()
+    for name in sets:
+        measured |= set(get(sets[name], "passed") or {})
+    gates = tuple(g for g in vneg.GATES if g in measured) or vneg.GATES[:5]
+    add("The gates whose name starts with `suggestion` are suggestion policies: the tiers a keyboard offers, with "
+        "nothing held back (`suggestion`), with contested or with undecided spellings held back, with both "
+        "(`suggestion strict`), and the same by the tier decided from cleared sources only.")
+    add("")
     L.extend(table(["set", "candidates"] + [g.replace("_", " ") for g in gates],
                    [[name, get(sets[name], "candidates")] + [rate(get(sets[name], "passed", g)) for g in gates]
                     for name in sorted(sets)]))
@@ -504,9 +513,32 @@ def body(run: vc.Run) -> List[str]:
     add("## 11. The production list: tiers, recognition and suggestion, provenance")
     add("")
     L.extend(table(["tier (contract C1)", "words"], sorted((get(prod, "by_tier") or {}).items()), right=(1,)))
+    variants = get(prod, "by_tier_variant") or {}
+    if variants:
+        add("The tier is decided by the rules of the dictionary build (`tools/dict-pipeline/tiers.py`) and by "
+            "nothing else. Four tiers are written per word: by the evidence of all sources or of cleared sources "
+            "only, and with a doubted spelling (contested or undecided) left as it is or stored as UNVERIFIED "
+            "(`strict`). `offered` is COMMON, INFLECTED and PROPER_NOUN together. The table above is the first "
+            "column of the larger list.")
+        add("")
+        order = ("all", "all/strict", "cleared", "cleared/strict")
+        for lst, title in (("larger", "larger list"), ("cleared", "cleared list")):
+            per = variants.get(lst) or {}
+            names = sorted({k for v in per.values() for k in (v.get("by_tier") or {})})
+            L.extend(table([f"tier ({title})", "all sources", "all sources, strict", "cleared sources",
+                            "cleared sources, strict"],
+                           [[k] + [(per.get(v, {}).get("by_tier") or {}).get(k, 0) for v in order] for k in names]
+                           + [["offered"] + [per.get(v, {}).get("offered") for v in order]], right=(1, 2, 3, 4)))
+        rules = get(prop, "words_by_tier_rule") or {}
+        names = sorted({k for v in rules.values() for k in v})
+        L.extend(table(["statement of the tier rules that decided", "words, all sources", "words, cleared sources"],
+                       [(k, (rules.get("all") or {}).get(k, 0), (rules.get("cleared") or {}).get(k, 0)) for k in names],
+                       right=(1, 2)))
+        L.extend(table(["doubted spelling level / tier by all sources", "validated words"],
+                       sorted((get(prop, "doubted_spellings_by_tier") or {}).items()), right=(1,)))
     L.extend(table(["set", "words"], [
         ("recognition set (every row of `production-cleared.tsv.gz`)", get(prod, "recognition_set")),
-        ("suggestion set, trusted everywhere (COMMON, INFLECTED, PROPER_NOUN; all in the stricter band)", get(prod, "suggestion_set_trusted_everywhere")),
+        ("suggestion set (COMMON, INFLECTED, PROPER_NOUN by the column `tier`)", get(prod, "suggestion_set_trusted_everywhere")),
         ("of these, COMMON only", get(prod, "suggestion_set_common_only")),
         ("offered with a penalty, never predicted (RARE)", get(prod, "suggestion_set_penalized_never_predicted")),
         ("recognized only, never offered (UNVERIFIED, BOUND_MARKER)", get(prod, "recognized_only_never_offered")),
@@ -579,9 +611,15 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
     add("")
     add("`research.tsv.gz` and `production-cleared.tsv.gz` carry, per word, the count and the number of documents "
         "in each register below, over all sources and over cleared sources (`detail_counts_all`, "
-        "`detail_counts_cleared`, `detail_docs_all`, `detail_docs_cleared`, comma separated in this order), and the "
-        "column `everyday`. Only running text has a register. The weights and tiers are computed as before from the "
-        "registers of the weight formula; these columns decide nothing in this run.")
+        "`detail_counts_cleared`, `detail_docs_all`, `detail_docs_cleared`, comma separated in this order). Only "
+        "running text has a register. " + (
+            "Each register with text is one part of the weight model. The pooled rate counts a register by its "
+            "tokens; the register-balanced rate gives every part the same share after shrinking a small part's "
+            "count towards the pool; the weights are the balanced rate on a log scale, and the tier rule reads the "
+            "larger of the two rates. No column compares one register with another."
+            if get(st["frequency"], "parts") else
+            "In this run the weights and tiers were computed from an older, coarser set of registers, and the "
+            "column `everyday` compared the conversational one with news and web."))
     add("")
     names = get(prop, "detail_registers") or list(vc.DETAIL_REGISTERS)
     ta, tc = get(att, "detail_register_tokens_all") or {}, get(att, "detail_register_tokens_cleared") or {}
@@ -674,6 +712,15 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
                    [(k, routes[k]["candidates"], routes[k]["in_the_larger_production_list"],
                      routes[k]["in_the_cleared_production_list"], routes[k]["offered_as_a_suggestion"]) for k in names],
                    right=(1, 2, 3, 4)))
+    policies = sorted({p for k in names for p in (routes[k].get("offered_by_policy") or {})})
+    if policies:
+        add("Offered under each suggestion policy (the policies of section 8; `by cleared evidence` reads the tier "
+            "decided from cleared sources only):")
+        add("")
+        L.extend(table(["label / part", "candidates"] + [p.replace("_", " ") for p in policies],
+                       [[k, routes[k]["candidates"]] + [(routes[k].get("offered_by_policy") or {}).get(p, 0)
+                                                        for p in policies] for k in names],
+                       right=tuple(range(1, len(policies) + 2))))
     L.extend(table(["label / part: basis of validity / spelling level / tier", "words in the production list"],
                    [(f"{k}: {route}", c) for k in names for route, c in routes[k]["by_route"].items()], right=(1,)))
     L.extend(table(["label / part: band / spelling level", "words kept out of the production list"],
@@ -689,10 +736,13 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
     add("The share of development-text word tokens that are words of the N highest-weighted rows of a list. "
         f"Order: {get(sweep, 'order') or NM}. The cleared list uses the weight and count over cleared sources, the "
         "larger list (cleared, plus words only sources with unresolved bulk terms attest) those over all sources. "
-        f"Suggestion vocabulary: tiers {n(get(sweep, 'offered_tiers'))}. This is coverage of a word list measured on "
+        f"Suggestion vocabulary: tiers {n(get(sweep, 'offered_tiers'))}; `suggestion_without_undecided` and "
+        "`suggestion_strict` hold back undecided, or contested and undecided, spellings; `by_cleared_evidence` "
+        "reads the tier decided from cleared sources only. This is coverage of a word list measured on "
         "text the list has partly seen. It is not typing accuracy and it is not voice accuracy.")
     add("")
-    for name in ("cleared/recognition", "cleared/suggestion", "larger/recognition", "larger/suggestion"):
+    for name in get(sweep, "lists") or ("cleared/recognition", "cleared/suggestion", "larger/recognition",
+                                        "larger/suggestion"):
         t = get(sweep, name) or {}
         L.extend(table([f"size ({name})", "rows", "share of development tokens", "development words found"],
                        [(str(k), t[str(k)].get("rows"), pct(t[str(k)].get("token_coverage")), t[str(k)].get("dev_types"))
@@ -705,28 +755,53 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
         p = run.work / "timing" / f"{stage}.json"
         if p.exists():
             t = json.loads(p.read_text(encoding="utf-8"))
-            rows.append((stage, t.get("wall_seconds"), t.get("peak_rss_mb_python"), t.get("peak_rss_mb_largest_child")))
+            taken = t.get("taken_from_run")
+            rows.append((stage + (f" (not run here: the table of run {taken}, with that run's time)" if taken else ""),
+                         t.get("wall_seconds"), t.get("peak_rss_mb_python"), t.get("peak_rss_mb_largest_child")))
     L.extend(table(["stage", "wall seconds", "peak memory of the stage, MB", "peak memory of its largest child, MB"],
-                   rows, right=(1, 2, 3)))
+                   rows, right=(1, 2, 3), compare=False))
     add("A stage that reused a cache shows the time of the reuse. A child is `sort`, `gzip` or the JVM. A stage "
         "missing from the table was not timed in this run.")
     add("")
 
     delta = st["delta"]
     if delta:
-        add(f"## 20. Difference to run `{get(delta, 'base')}` after adding one source")
-        add("")
-        add(f"Added source: `{get(delta, 'added_source')}`. This run reused the normalized lists and the morphology "
-            "cache of the base run and merged the new source into the base attestation table; every later stage ran "
-            "again. Counts only: no word of the added source is printed here.")
-        add("")
+        again = get(delta, "recomputed_from_stage")
+        if again and again != "-":
+            add(f"## 20. Difference to run `{get(delta, 'base')}`, whose tables this run started from")
+            add("")
+            add(f"This run took the tables of the stages before `{again}` from the base run as they are and computed "
+                "the later stages again with the code of its commit. The sources and their words are the same, so "
+                "every difference is a difference of the later stages.")
+            add("")
+            by_rule = get(delta, "tier_by_tier_rule_of_the_base_run") or {}
+            for key, title in (("production_words", "every word"),
+                               (f"production_words_with_{vd.FREQUENT_MIN_COUNT}_or_more_occurrences",
+                                f"words with {vd.FREQUENT_MIN_COUNT} or more occurrences")):
+                L.extend(table([f"tier rule of the base run: tier there -> tier here ({title} of the larger "
+                                "production list of the base run)", "words"],
+                               sorted((by_rule.get(key) or {}).items()), right=(1,), compare=False))
+        else:
+            add(f"## 20. Difference to run `{get(delta, 'base')}` after adding one source")
+            add("")
+            add(f"Added source: `{get(delta, 'added_source')}`. This run reused the normalized lists and the "
+                "morphology cache of the base run and merged the new source into the base attestation table; every "
+                "later stage ran again. Counts only: no word of the added source is printed here.")
+            add("")
+            started = get(delta, "started_from")
+            if started and started != get(delta, "base"):
+                add(f"The run started from `{started}`. It is compared with `{get(delta, 'base')}`, which holds the "
+                    f"words and sources of `{started}` with the later stages computed again, so that the difference is "
+                    "the added source alone and not a change of code.")
+                add("")
         L.extend(table(["measure", "words"], sorted((get(delta, "words") or {}).items()), right=(1,), compare=False))
         ch, rest = get(delta, "changed") or {}, get(delta, "changed_among_words_the_added_source_does_not_attest") or {}
         L.extend(table(["what changed for a word of the base run", "words", "of these, not attested by the added source"],
                        [(k, v, rest.get(k, 0)) for k, v in sorted(ch.items())], right=(1, 2), compare=False))
         for key, title in (("band_transitions", "validity band, base -> this run"),
                            ("spelling_transitions", "spelling level, base -> this run"),
-                           ("tier_transitions", "tier, base -> this run")):
+                           ("tier_transitions", "tier, base -> this run"),
+                           ("tier_cleared_transitions", "tier from cleared sources only, base -> this run")):
             L.extend(table([title, "words"], sorted((get(delta, key) or {}).items()), right=(1,), compare=False))
         size = get(delta, "weight_change_size") or {}
         L.extend(table(["size of the weight change", "w_all", "w_cleared"],
@@ -738,5 +813,6 @@ def more(run: vc.Run, st: Dict[str, Dict[str, object]], L: List[str]) -> None:
                        right=(1, 2, 3, 4), compare=False))
         L.extend(table(["new words (not in the base run), by validity band", "words"],
                        sorted((get(delta, "new_words_by_band") or {}).items()), right=(1,), compare=False))
-        add(f"The changed words are in `{get(delta, 'delta_file')}` ({n(get(delta, 'delta_rows'))} rows).")
+        add(f"The changed words are in `{get(delta, 'delta_file')}` ({n(get(delta, 'delta_rows'))} rows: "
+            f"{get(delta, 'delta_table_rows') or 'every changed word'}).")
         add("")
