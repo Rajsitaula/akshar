@@ -106,7 +106,9 @@ def overlaps_benchmark(keys: List[str], leak_set: Set[str], window: int = LEAK_W
 # --------------------------------------------------------------------------------------------
 
 # A reader of a source made of documents (wiki pages) yields this line after the last line of each
-# document. Sources without it are read as one document a line (``line_documents``).
+# document. Sources without it are read as one document a line (``line_documents``). A text file
+# can carry the mark itself: a line that starts with it ends the document before it, and what
+# follows the mark on that line names the group of the document after it (``GROUP`` below).
 DOC_BREAK = "\x00"
 
 
@@ -304,9 +306,18 @@ def prepare_source(
     sentence came from, which is what document frequencies are counted over. With
     ``line_documents`` every input line is a document; otherwise a document ends where the reader
     yields ``DOC_BREAK``.
+
+    GROUP. Documents can belong to groups that are larger than a document, for example all the
+    documents of one author. A mark line ``DOC_BREAK + label`` gives the label of the group of the
+    document that follows it; ``train.groups`` then has that label for every line of
+    ``train.txt`` (a document without a label is a group of its own). It is what group
+    frequencies are counted over. Without any label the file is not written.
+
+    ``held_out_percent`` 0 is for a source that arrives already split by its owner (by document,
+    say): every sentence is training text and nothing is held out here.
     """
-    if not 1 <= held_out_percent <= 25:
-        raise ValueError("held_out_percent must be 1..25")
+    if not 0 <= held_out_percent <= 25:
+        raise ValueError("held_out_percent must be 0..25")
     tokenizer = tokenizer or lmtext.Tokenizer()
     elsewhere = held_out_elsewhere or set()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -326,17 +337,24 @@ def prepare_source(
         "dev_tokens": 0,
         "test_tokens": 0,
         "train_documents": 0,
+        "train_groups": 0,
     }
     seen: Set[int] = set()
     held_out: List[int] = []
     handles = {name: (out_dir / (name + ".txt")).open("w", encoding="utf-8") for name in ("train", "dev", "test")}
     docs = (out_dir / "train.docs").open("w", encoding="utf-8")
+    groups = (out_dir / "train.groups").open("w", encoding="utf-8")
     document = 0
     last_written = -1
+    label = ""
+    labelled = False
+    train_groups: Set[str] = set()
     try:
         for line in lines:
-            if line == DOC_BREAK:
+            if line.startswith(DOC_BREAK):
                 document += 1
+                label = "".join(line[len(DOC_BREAK):].split())
+                labelled = labelled or bool(label)
                 continue
             if line_documents:
                 document += 1
@@ -381,22 +399,34 @@ def prepare_source(
                 stats[name + "_tokens"] += count
                 if name == "train":
                     docs.write("%d\n" % document)
+                    group = label or "document-%d" % document
+                    groups.write(group + "\n")
                     if document != last_written:
                         stats["train_documents"] += 1
                         last_written = document
+                        train_groups.add(group)
     finally:
         docs.close()
+        groups.close()
         for handle in handles.values():
             handle.close()
+    if labelled:
+        stats["train_groups"] = len(train_groups)
+    else:
+        (out_dir / "train.groups").unlink()
     (out_dir / "heldout.bin").write_bytes(b"".join(h.to_bytes(_HASH_BYTES, "big") for h in sorted(held_out)))
     result: Dict[str, object] = dict(stats)
     result["source"] = source_id
     result["leak_window"] = LEAK_WINDOW
     result["held_out_percent"] = held_out_percent
     result["documents"] = "one a line of the source" if line_documents else "as marked by the reader (pages)"
-    result["split"] = (
-        "blake2b-64 of the space-joined model keys, mod 100: buckets 0..%d dev, %d..%d test, rest train"
-        % (held_out_percent - 1, held_out_percent, 2 * held_out_percent - 1)
-    )
+    result["groups"] = "labels of the document marks" if labelled else "none"
+    if held_out_percent:
+        result["split"] = (
+            "blake2b-64 of the space-joined model keys, mod 100: buckets 0..%d dev, %d..%d test, rest train"
+            % (held_out_percent - 1, held_out_percent, 2 * held_out_percent - 1)
+        )
+    else:
+        result["split"] = "none: the source arrives already split, every sentence is training text"
     (out_dir / "stats.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return result
