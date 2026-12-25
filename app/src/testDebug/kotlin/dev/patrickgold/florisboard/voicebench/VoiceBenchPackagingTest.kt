@@ -41,7 +41,15 @@ class VoiceBenchPackagingTest {
             assertFalse(tag in elements, tag)
         }
         assertTrue("dev.patrickgold.florisboard.voicebench.VoiceBenchActivity" in elements)
-        assertTrue("android:label=\"Akshar Voice Bench\"" in elements)
+        // The launcher name is a resource: the neural debug build carries its own, so that the two
+        // debug builds can be told apart when both are installed.
+        assertTrue("android:label=\"@string/voicebench_launcher_name\"" in elements)
+        val names = mapOf("plain" to "Akshar Voice Bench", "neural" to "Akshar Voice Bench Neural")
+        for ((directory, name) in names) {
+            val strings = File(src, "debugName/$directory/res/values/strings.xml").readText(Charsets.UTF_8)
+            val item = Regex("<item name=\"voicebench_launcher_name\"[^>]*>([^<]*)</item>").find(strings)
+            assertEquals(name, item?.groupValues?.get(1), directory)
+        }
         assertTrue("android.intent.category.LAUNCHER" in elements)
     }
 

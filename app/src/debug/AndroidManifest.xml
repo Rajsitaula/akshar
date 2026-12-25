@@ -17,12 +17,11 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale"
             android:exported="true"
             android:icon="@mipmap/floris_app_icon"
-            android:label="Akshar Voice Bench"
+            android:label="@string/voicebench_launcher_name"
             android:roundIcon="@mipmap/floris_app_icon_round"
             android:taskAffinity="${applicationId}.voicebench"
             android:theme="@style/FlorisAppTheme"
-            android:windowSoftInputMode="adjustResize"
-            tools:ignore="HardcodedText">
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -557,6 +557,89 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             extracted_ab = gen.extract_aboutlibraries_from_apk(release_apk)
             self.assertIsNotNone(extracted_ab, "Expected shortened AboutLibraries JSON to be extracted from release APK")
 
+    def test_neural_build_carries_the_whole_transliteration_model_or_none_and_the_sbom_follows_the_apk(self) -> None:
+        prov = json.loads((REPO_ROOT / "docs" / "ASSET_PROVENANCE.json").read_text(encoding="utf-8"))
+        group = next(g for g in prov["bundled_asset_groups"] if g["id"] == "transliteration-lm-v8-compact")
+        record = group["model_record"]
+        model_dir = REPO_ROOT / record["asset_dir"]
+        ab_payload = json.dumps({
+            "libraries": [{"uniqueId": uid, "licenses": ["Apache-2.0"]} for uid in prov["required_aboutlibraries_ids"]],
+            "licenses": {},
+        }).encode("utf-8")
+
+        def build_apk(target: Path, model: bool, runtime: bool, drop: str = "", extra: str = "") -> None:
+            with zipfile.ZipFile(target, "w") as zf:
+                zf.writestr("classes.dex", b"dex\n035\x00")
+                zf.writestr("lib/arm64-v8a/libfl_native.so", b"\x7fELF")
+                if runtime:
+                    zf.writestr("lib/arm64-v8a/libonnxruntime.so", b"\x7fELFort")
+                    zf.writestr("lib/arm64-v8a/libonnxruntime4j_jni.so", b"\x7fELFjni")
+                zf.writestr("res/raw/aboutlibraries.json", ab_payload)
+                assets_root = REPO_ROOT / "app" / "src" / "main" / "assets"
+                for asset in sorted(assets_root.rglob("*")):
+                    if asset.is_file():
+                        zf.write(asset, f"assets/{asset.relative_to(assets_root).as_posix()}")
+                if model:
+                    for entry in record["files"]:
+                        if entry["name"] != drop:
+                            zf.write(model_dir / entry["name"], f"{record['asset_path_in_package']}/{entry['name']}")
+                if extra:
+                    zf.writestr(f"{record['asset_path_in_package']}/{extra}", b"x")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            neural = tdir / "neural-offline.apk"
+            build_apk(neural, model=True, runtime=True)
+            self.assertEqual(val.validate_apk_packaging(neural, "offline", REPO_ROOT, sbom=None), [])
+
+            plain = tdir / "plain-offline.apk"
+            build_apk(plain, model=False, runtime=False)
+            self.assertEqual(val.validate_apk_packaging(plain, "offline", REPO_ROOT, sbom=None), [])
+
+            runtime_only = tdir / "runtime-only.apk"
+            build_apk(runtime_only, model=False, runtime=True)
+            errs = val.validate_apk_packaging(runtime_only, "offline", REPO_ROOT, sbom=None)
+            self.assertTrue(any("must not contain an inference runtime" in e for e in errs), errs)
+
+            no_licence = tdir / "no-licence.apk"
+            build_apk(no_licence, model=True, runtime=True, drop="LICENSE")
+            errs = val.validate_apk_packaging(no_licence, "offline", REPO_ROOT, sbom=None)
+            self.assertTrue(any("without its recorded file" in e and e.endswith("/LICENSE") for e in errs), errs)
+            self.assertTrue(any("must not contain an inference runtime" in e for e in errs), errs)
+
+            uncleared = tdir / "uncleared.apk"
+            build_apk(uncleared, model=True, runtime=True, extra="lex_ne.tsv")
+            errs = val.validate_apk_packaging(uncleared, "offline", REPO_ROOT, sbom=None)
+            self.assertTrue(any("forbidden asset" in e and "lex_ne.tsv" in e for e in errs), errs)
+            self.assertTrue(any("without a record" in e and "lex_ne.tsv" in e for e in errs), errs)
+
+            def sbom_of(apk: Path) -> dict:
+                return gen.generate_android_sbom(
+                    repo_root=REPO_ROOT, edition="offline", build_type="debug", version="0.4.0-alpha.1",
+                    timestamp="2026-12-25T12:00:00Z", apk_path=apk,
+                )
+
+            def model_components(bom: dict) -> list:
+                return [c for c in bom["components"] if c["bom-ref"].startswith("data:transliteration-lm-v8-compact@")]
+
+            self.assertEqual(model_components(sbom_of(plain)), [], "a build without the model must not list it")
+            self.assertEqual(model_components(sbom_of(no_licence)), [], "an incomplete model is not a listed component")
+            comps = model_components(sbom_of(neural))
+            self.assertEqual(len(comps), 1)
+            comp = comps[0]
+            self.assertEqual(comp["licenses"], [{"license": {"id": "MIT"}}])
+            self.assertEqual(comp["copyright"], "Copyright (c) 2026 Nikit Hamal")
+            props = val.props_to_dict(comp)
+            self.assertEqual(props["akshar:attribution"], record["attribution"])
+            self.assertEqual(props["akshar:changes"], "none")
+            self.assertEqual(props["akshar:build_property"], "akshar.neural")
+            self.assertEqual(props["akshar:upstream:model_revision"], record["model_repository_revision"])
+            self.assertEqual(props["akshar:training_data_verified"], "false")
+            self.assertEqual(
+                {f["name"]: f["hashes"][0]["content"] for f in comp["components"]},
+                {f["name"]: f["sha256"] for f in record["files"]},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

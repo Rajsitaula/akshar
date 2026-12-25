@@ -55,6 +55,7 @@ import recognition_tail  # noqa: E402
 
 if str(TOOL_DIR) not in sys.path:
     sys.path.insert(0, str(TOOL_DIR))
+import translit_model  # noqa: E402
 import voice_model  # noqa: E402
 
 DICT_DIR = "app/src/main/assets/ime/dict"
@@ -581,7 +582,13 @@ def render_notice(r: Record) -> str:
     # The voice section comes from the record of the bundled voice model (tools/provenance/voice_model.py).
     if text.count(voice_model.NOTICE_PLACEHOLDER) != 1:
         raise SystemExit(f"{NOTICE_TEMPLATE} must hold {voice_model.NOTICE_PLACEHOLDER} exactly once")
-    return text.replace(voice_model.NOTICE_PLACEHOLDER, voice_model.notice_text(voice_model.VoiceRecord(r.repo_root)))
+    text = text.replace(voice_model.NOTICE_PLACEHOLDER, voice_model.notice_text(voice_model.VoiceRecord(r.repo_root)))
+    # The transliteration model section comes from that model's record (tools/provenance/translit_model.py).
+    if text.count(translit_model.NOTICE_PLACEHOLDER) != 1:
+        raise SystemExit(f"{NOTICE_TEMPLATE} must hold {translit_model.NOTICE_PLACEHOLDER} exactly once")
+    return text.replace(
+        translit_model.NOTICE_PLACEHOLDER, translit_model.notice_text(translit_model.TranslitRecord(r.repo_root))
+    )
 
 
 def render_page(r: Record) -> str:

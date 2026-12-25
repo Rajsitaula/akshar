@@ -169,6 +169,59 @@ class HybridTransliterationCoordinator(
     }
 
     /**
+     * The spelling of [romanizedWord] a neural model is asked about: trimmed, lowercase, and without
+     * chat elongation when the configuration removes it. Empty for a blank word.
+     */
+    fun neuralQueryFor(romanizedWord: String): String {
+        val lowerRaw = romanizedWord.trim().lowercase()
+        return if (enhancementConfig.enabled && enhancementConfig.enableChatNormalization) {
+            NikitInspiredEnhancements.normalizeElongation(lowerRaw)
+        } else {
+            lowerRaw
+        }
+    }
+
+    /**
+     * PROVISIONAL: the ranking is the one of [stage2Refine] and will be replaced by the ranking of the
+     * transliteration parity study. Merges a neural beam the caller has already computed for
+     * [neuralQueryFor] of [romanizedWord] into the first-stage row of the same word.
+     *
+     * No engine is called and nothing is cached here, so the caller decides about threads, caches and
+     * private sessions. The first-stage row may come from any transliterator, for instance one that
+     * used a language model.
+     *
+     * A neural spelling is kept as the model wrote it: it is not snapped to a lexicon spelling, it is
+     * not dropped for being absent from the lexicon, and it is not dropped for a low probability. Only
+     * three things remove one: the user blocked the word, the lexicon lists it as an entry that is
+     * never offered ([CandidateUse.NEVER]: a fragment or a confirmed misspelling), or it is possibly
+     * offensive and [allowPossiblyOffensive] is `false`. Lexicon membership only raises a spelling.
+     *
+     * @param neuralBeam `(spelling, log-probability)` pairs, best first.
+     * @return the merged row, or [stage1Candidates] unchanged when the beam is empty.
+     */
+    fun fuseWithNeural(
+        romanizedWord: String,
+        stage1Candidates: List<TransliterationCandidate>,
+        neuralBeam: List<Pair<String, Double>>,
+        maxCandidates: Int = 5,
+        overlay: UserLexiconOverlay? = null,
+        allowPossiblyOffensive: Boolean = false,
+    ): List<TransliterationCandidate> {
+        val token = romanizedWord.trim()
+        if (token.isEmpty() || maxCandidates <= 0 || neuralBeam.isEmpty()) return stage1Candidates
+        return fuseCandidates(
+            token = token,
+            lowerQuery = neuralQueryFor(token),
+            stage1Candidates = stage1Candidates,
+            neuralBeam = neuralBeam,
+            maxCandidates = maxCandidates,
+            overlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData },
+            allowPossiblyOffensive = allowPossiblyOffensive,
+            keepNeuralSpelling = true,
+        )
+    }
+
+    /**
      * Stage 1 (synchronous, < 5 ms): runs deterministic Akshar transliteration immediately and
      * computes whether Stage 2 asynchronous neural refinement should be scheduled.
      */
@@ -364,6 +417,7 @@ class HybridTransliterationCoordinator(
         maxCandidates: Int,
         overlay: UserLexiconOverlay?,
         allowPossiblyOffensive: Boolean,
+        keepNeuralSpelling: Boolean = false,
     ): List<TransliterationCandidate> {
         val verbatimCandidate = stage1Candidates.firstOrNull { it.isVerbatim }
             ?: TransliterationCandidate(token, 0.05, isAutoCommit = false, isVerbatim = true)
@@ -389,10 +443,11 @@ class HybridTransliterationCoordinator(
         // Merge neural candidates (normalized & filtered through Akshar's lexicon + privacy policies).
         for ((idx, pair) in neuralBeam.withIndex()) {
             val (rawWord, logProb) = pair
-            if (logProb < gatePolicy.minNeuralLogProb) continue
+            if (!keepNeuralSpelling && logProb < gatePolicy.minNeuralLogProb) continue
             val normalized = DevanagariUnicodeComposer.normalizeDevanagari(rawWord.trim())
             if (normalized.isEmpty()) continue
-            val word = if (enhancementConfig.enabled && enhancementConfig.enableOrthographicSnap) {
+            val snap = !keepNeuralSpelling && enhancementConfig.enabled && enhancementConfig.enableOrthographicSnap
+            val word = if (snap) {
                 NikitInspiredEnhancements.canonicalizeOrthography(normalized, lowerQuery, lexicon)
             } else {
                 normalized
@@ -406,10 +461,17 @@ class HybridTransliterationCoordinator(
             val use = entry?.let {
                 lexicon.eligibilityOf(it, LexiconFeature.TRANSLITERATION, allowPossiblyOffensive, overlay).use
             }
-            if (use != null && use < CandidateUse.PENALIZED) continue
+            if (keepNeuralSpelling) {
+                // The model is the primary generator: a listed word is dropped only when the lexicon
+                // says it is never offered, or when it is possibly offensive and those are blocked.
+                if (use == CandidateUse.NEVER) continue
+                if (!allowPossiblyOffensive && lexicon.isPossiblyOffensive(word)) continue
+            } else if (use != null && use < CandidateUse.PENALIZED) {
+                continue
+            }
             val lexBonus = when {
-                entry == null -> 0.0
-                use == CandidateUse.PENALIZED -> 0.35 + 0.30 * frequencyNorm(entry.frequency)
+                entry == null || use == null -> 0.0
+                use <= CandidateUse.PENALIZED -> 0.35 + 0.30 * frequencyNorm(entry.frequency)
                 else -> 0.80 + 0.60 * frequencyNorm(entry.frequency)
             }
             val probBonus = exp(logProb.coerceIn(-6.0, 0.0)) * 2.4

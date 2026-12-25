@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
 import org.akshar.linguistics.AksharDictionaryLoader
 import org.akshar.linguistics.DevanagariUnicodeComposer
 import org.akshar.linguistics.EnglishWordEngine
+import org.akshar.linguistics.HybridTransliterationCoordinator
 import org.akshar.linguistics.NepaliAutocorrectEngine
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliWordPredictor
@@ -87,6 +88,19 @@ object AksharLinguisticsStore {
         )
         private set
 
+    /**
+     * Merges the spellings of the neural transliteration model into a row of [romanizedTransliterator].
+     * It holds no model and runs none: the model lives in `NeuralTransliteration`.
+     */
+    @Volatile
+    var neuralFusion: HybridTransliterationCoordinator =
+        HybridTransliterationCoordinator(
+            lexicon = nepaliLexicon,
+            englishEngine = englishEngine,
+            enhancementConfig = TransliterationEnhancementConfig.ARCHITECTURE_A,
+        )
+        private set
+
     @Volatile
     var nepaliPredictor: NepaliWordPredictor = NepaliWordPredictor(nepaliLexicon)
         private set
@@ -123,6 +137,11 @@ object AksharLinguisticsStore {
                 nepaliLexicon = loadedNepali
                 englishEngine = loadedEnglish
                 romanizedTransliterator = RomanizedNepaliTransliterator(
+                    lexicon = loadedNepali,
+                    englishEngine = loadedEnglish,
+                    enhancementConfig = TransliterationEnhancementConfig.ARCHITECTURE_A,
+                )
+                neuralFusion = HybridTransliterationCoordinator(
                     lexicon = loadedNepali,
                     englishEngine = loadedEnglish,
                     enhancementConfig = TransliterationEnhancementConfig.ARCHITECTURE_A,

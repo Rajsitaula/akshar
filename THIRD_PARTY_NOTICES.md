@@ -106,7 +106,7 @@ All versions are verified against `gradle/libs.versions.toml`. Zero `-SNAPSHOT` 
 | **KotlinX Coroutines** | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | `1.10.2` | Apache-2.0 | Verified (JetBrains) |
 | **KotlinX Serialization** | `org.jetbrains.kotlinx:kotlinx-serialization-json` | `1.11.0` | Apache-2.0 | Verified (JetBrains) |
 | **MaterialKolor** | `com.materialkolor:material-kolor-android` | `4.1.1` | **MIT** | Verified via `jordond/MaterialKolor` |
-| **ONNX Runtime (Full Edition only)** | `com.microsoft.onnxruntime:onnxruntime-android` | `1.22.0` | **MIT** | Verified via `microsoft/onnxruntime` `LICENSE`; linked only by the `full` flavor for on-device voice typing, ARM ABIs only |
+| **ONNX Runtime (Offline Voice and Full Editions; every edition of a build made with neural transliteration)** | `com.microsoft.onnxruntime:onnxruntime-android` | `1.22.0` | **MIT** | Verified via `microsoft/onnxruntime` `LICENSE`; linked by the `voice` and `full` flavors for on-device voice typing, and by the `offline` flavor only when the build is made with `-Pakshar.neural=true` (it then runs the transliteration model and nothing else); ARM ABIs only |
 | **AboutLibraries** | `com.mikepenz:aboutlibraries-{core,compose-m3}` | `14.0.1` | Apache-2.0 | Verified via `mikepenz/AboutLibraries` |
 | **Compose Tooltip** | `dev.patrickgold.compose.tooltip:tooltip` | `0.2.0-rc02` | Apache-2.0 | Verified via `patrickgold/compose-tooltip` |
 | **JetPref** | `dev.patrickgold.jetpref:jetpref-{datastore-model,datastore-model-processor,datastore-ui,material-ui}` | `0.3.0` | Apache-2.0 | Verified directly from `patrickgold/jetpref` `LICENSE` |
@@ -159,7 +159,8 @@ The web platform is deployed independently from the mobile keyboards and does no
 | **Contributor Covenant v2.1** | `CODE_OF_CONDUCT.md` | Ethical Source / Contributor Covenant | CC BY 4.0 | Adapted for Akshar |
 | **Roboto Light (Staging Only)** | `fastlane/staging/fonts/Roboto-Light.ttf` | Copyright 2011 The Roboto Project Authors | SIL OFL 1.1 | Upstream screenshot staging only; **not** packaged in APK |
 | **Poppins (Store Assets Only)** | `store/google-play/_src/fonts/Poppins-*.ttf` | Copyright 2020 The Poppins Project Authors | SIL OFL 1.1 | Google Play listing graphics only; **not** packaged in APK |
-| **NikitHamal/transliteration rules & curated aliases** | `core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/{NikitInspiredEnhancements,NepaliGrammarPostProcessor,DirectNepaliAliasesData}.kt` (opt-in, default **disabled**) | Copyright (c) 2026 Nikit Hamal ([`NikitHamal/transliteration`](https://github.com/NikitHamal/transliteration) @ `a555f6d3eb253aa35449f85121d07bf9aeda4722`) | **MIT** (full text below) | Adapted code concepts (`keys.rs`, `hybrid.rs`, `post.rs`) and an English-collision-filtered subset of `direct_ne.tsv`; **no** model weights (`s2s.tlmw`, ONNX) or `lex_ne.tsv` bundled. `NikitHamal/Keyboard` (no license) is **not** used. See [ADR-0005](docs/adr/0005-nikit-transliteration-integration.md). |
+| **NikitHamal/transliteration rules & curated aliases** | `core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/{NikitInspiredEnhancements,NepaliGrammarPostProcessor,DirectNepaliAliasesData}.kt` (opt-in, default **disabled**) | Copyright (c) 2026 Nikit Hamal ([`NikitHamal/transliteration`](https://github.com/NikitHamal/transliteration) @ `a555f6d3eb253aa35449f85121d07bf9aeda4722`) | **MIT** (full text below) | Adapted code concepts (`keys.rs`, `hybrid.rs`, `post.rs`) and an English-collision-filtered subset of `direct_ne.tsv`; these rules contain **no** model weights (`s2s.tlmw`, ONNX) and no `lex_ne.tsv`; the model files of builds made with neural transliteration are a separate entry (next row). `NikitHamal/Keyboard` (no license) is **not** used. See [ADR-0005](docs/adr/0005-nikit-transliteration-integration.md). |
+| **TransliterationLM v8_compact model files (builds made with neural transliteration only)** | `app/src/neuralModel/assets/ime/translit/tlm-v8-compact/{encoder.int8.onnx,decoder.int8.onnx,vocab.json,config.json,LICENSE}` | <!--translit:tpn-source-->Copyright (c) 2026 Nikit Hamal ([`NikitHamal/transliteration-lm`](https://huggingface.co/NikitHamal/transliteration-lm) @ `ac9a8b83b795b9c981a8db4250cb46d893c03b25`, `v8_compact/` and `LICENSE`)<!--/translit--> | <!--translit:tpn-licence-->**MIT** (upstream's licence text is bundled as `LICENSE`, see [upstream](https://huggingface.co/NikitHamal/transliteration-lm/blob/ac9a8b83b795b9c981a8db4250cb46d893c03b25/LICENSE); full text below)<!--/translit--> | <!--translit:tpn-notes-->TransliterationLM v8_compact by Nikit Hamal (https://huggingface.co/NikitHamal/transliteration-lm), Copyright (c) 2026 Nikit Hamal, licensed under the MIT License. Changes: none. Bundled byte for byte, only in builds made with neural transliteration (-Pakshar.neural=true). A separate work from Akshar's Apache-2.0 code: neither licence extends to the other. Training data of the model: not stated by upstream (not verified). The model card and the repositories do not say what the weights were trained on, and Akshar has not established it. Upstream's lexicons, counts and context resources (`lex_ne.tsv`, `lex_hi.tsv`, `subword_lm.tsv`, `ctx_vocab.txt`, `ctx.int8.onnx`, `direct_ne.tsv`) are not bundled. SHA-256 values, the upstream revision and where each checksum comes from are in `docs/ASSET_PROVENANCE.json` and are checked by `tools/provenance/translit_model.py --check` and `tools/sbom/validate_compliance.py`. See `docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md`.<!--/translit--> |
 | **Shrota ASR pipeline port & word-boundary rules (Offline Voice and Full Editions)** | `app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/shrota/{ShrotaFeatures,ShrotaCtc,ShrotaBoundary}.kt`, `app/src/shrota/assets/voice/shrota/boundary-rules.v1.json` | Copyright (c) 2026 Nikit Hamal ([`NikitHamal/asr`](https://github.com/NikitHamal/asr) @ `53151b0284a223083e7c70c63807cb37c5250645`) | **MIT** (same text as the NikitHamal/transliteration license below) | Kotlin port of `js/features.js`, `js/ctc.js` (greedy) and `js/boundary.js`; `boundary-rules.v1.json` is bundled unmodified. Powered by Shrota ASR. |
 | **Shrota Tiny v9 model files (Offline Voice and Full Editions)** | `app/src/shrota/assets/voice/shrota/{model.int8.onnx,tokenizer.json,cmvn.json,LICENSE-MODELS.md}` | <!--voice:tpn-source-->Copyright (c) 2026 Nikit Hamal ([`NikitHamal/asr`](https://github.com/NikitHamal/asr) @ `53151b0284a223083e7c70c63807cb37c5250645`, `model_tiny_v8/`; identical to [`NikitHamal/shrota-tiny-v9`](https://huggingface.co/NikitHamal/shrota-tiny-v9) @ `2aedf7a838cb6a9c8d33944a6df924af78ae92b4`)<!--/voice--> | <!--voice:tpn-licence-->**CC BY 4.0** ([`CC-BY-4.0`](https://creativecommons.org/licenses/by/4.0/); upstream's notice is bundled as `LICENSE-MODELS.md`, see [upstream](https://github.com/NikitHamal/asr/blob/60cd2c611d51a2655e4c7453c0ab95d7183f0a68/LICENSE-MODELS.md))<!--/voice--> | <!--voice:tpn-notes-->Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: none. Bundled byte for byte in the Offline Voice and Full Editions. A separate work from Akshar's Apache-2.0 code: neither licence extends to the other. SHA-256 values, the upstream revisions and the evidence of the relicensing are in `docs/ASSET_PROVENANCE.json` and are checked by `tools/provenance/voice_model.py --check` and `tools/sbom/validate_compliance.py`. Not present in the Strict Offline Edition. See `docs/architecture/VOICE_MODEL_DISTRIBUTION.md`.<!--/voice--> |
 | **Mukta (Store Assets Only)** | `store/google-play/_src/fonts/Mukta-*.ttf` | Copyright (c) 2014, Girish Dalvi, Ek Type | SIL OFL 1.1 | Google Play listing graphics only; **not** packaged in APK |
@@ -208,6 +209,36 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+### MIT License - TransliterationLM v8_compact model files
+
+The licence text that upstream publishes with the model files, bundled next to them as `LICENSE`. It is written here from the bundled file by `tools/provenance/translit_model.py`.
+
+<!-- AKSHAR:TRANSLIT-MODEL:START id="licence-text" -->
+```text
+MIT License
+
+Copyright (c) 2026 Nikit Hamal
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+<!-- AKSHAR:TRANSLIT-MODEL:END id="licence-text" -->
 
 ---
 
