@@ -394,7 +394,7 @@
 			</strong>
 			{pickText(
 				prefs.locale,
-				' On hold. The submission to the official repository was declined; nothing is submitted at present, and a new submission needs the project owner\'s decision. The self-hosted repository above is the F-Droid channel.',
+				' On hold. Akshar is not in the official repository at present, and nothing is submitted. The self-hosted repository above is the F-Droid channel.',
 				' रोकिएको छ। आधिकारिक रिपोजिटरीमा गरिएको पेस अस्वीकृत भयो; अहिले केही पेस गरिएको छैन र नयाँ पेसका लागि परियोजना मालिकको निर्णय चाहिन्छ। माथिको आफ्नै रिपोजिटरी नै F-Droid च्यानल हो।'
 			)}
 		</div>

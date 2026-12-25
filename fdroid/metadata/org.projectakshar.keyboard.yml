@@ -1,7 +1,7 @@
 # Official F-Droid (fdroiddata) Build Metadata Recipe for Akshar Keyboard
 #
-# STATUS: ON HOLD, NOT SUBMITTED. The submission to the official F-Droid
-# repository was declined. Nothing is prepared or submitted, and a new
+# STATUS: ON HOLD, NOT SUBMITTED. Akshar is not in the official F-Droid
+# repository. Nothing is prepared or submitted, and a new
 # submission needs the project owner's decision. This recipe is kept as a
 # record and stays pinned to tag v0.8.0-alpha.1; only the self-hosted
 # repository distributes Akshar to F-Droid clients.
