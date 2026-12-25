@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Voice Panel Without a Credit Line; the Model Credit Moves to the About Screen
+- **Why:** owner decision of 2026-12-25: remove the "Powered by Shrota ASR" text below the Stop button, keep the voice typing interface clean and focused on listening and transcription, and keep the complete CC BY 4.0 attribution in About, credits, licences, model information and notices.
+- **What:** the voice panel (`VoiceInputPanel`) no longer shows the credit under the button; the one-line privacy statement stays. The About screen of the Offline Voice and Full Editions has a new entry, "Voice typing model", with the complete credit line of the record, and it opens the third-party licences list.
+- **Unchanged:** the credit in `NOTICE`, in its copy inside the APK, in `THIRD_PARTY_NOTICES.md`, in the in-app third-party list and in the bundled `LICENSE-MODELS.md`. No licence text or notice was removed.
+- **Checked:** `tools/provenance/voice_model.py --check` now also fails when the About screen's credit differs from the record by one word (one new test, 23 in total).
+
 ### Accepted Alternative Spellings: Recognised When Typed, Never Replaced Unasked, Never Suggested (First Member: `हरु`)
 - **Why:** owner decision of 2026-12-25: "For हरु and हरू: Prefer हरू in standard Nepali suggestions. Recognize हरु as a commonly used alternative during ordinary typing. Do not automatically replace it. Explicit grammar and spelling correction may recommend the standard form. Apply this general distinction to accepted alternatives, colloquial forms, historical orthography and confirmed mistakes." Until now a rule of the engine called every form with `हरु` misspelt, in one class with `गर्यो`.
 - **What:** a new spelling level, `Spelling.ALTERNATIVE`, between `JOINED` and `MISSPELT`: a spelling in common use that the standard does not teach. The plural marker with a short vowel is its first member, on every root and with every chain of case markers (`घरहरु`, `साथीहरुसँग`, `उनीहरुको`). The class is a rule of the engine; no record, tail word or alias carries it, so it costs no storage.

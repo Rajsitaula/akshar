@@ -55,7 +55,7 @@ The model files (`model.int8.onnx`, `tokenizer.json` and `cmvn.json`) are Copyri
 
 What Akshar does to meet the licence:
 
-- **Credit.** "Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: none." This line is in `NOTICE`, in its copy inside the APK, in `THIRD_PARTY_NOTICES.md` and in the in-app list. The voice panel shows "Powered by Shrota ASR" with the author's name.
+- **Credit.** "Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: none." This line is in `NOTICE`, in its copy inside the APK, in `THIRD_PARTY_NOTICES.md`, in the in-app list and on the About screen of the editions that carry the model. The voice panel itself shows no credit line.
 - **Changes.** None. Every file is byte-identical to upstream; the build fails if one byte differs.
 - **No endorsement.** Nothing in the app or its listings says that Shrota or its author endorses Akshar.
 - **No added restrictions.** Akshar puts no further terms on the model files.

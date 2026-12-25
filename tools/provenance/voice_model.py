@@ -63,6 +63,8 @@ LICENCE_ENTRY = "app/src/main/config/licenses/shrota-model-cc-by-4.0.json"
 LICENCE_ENTRY_ID = "shrota-model-cc-by-4.0"
 SUPERSEDED_LICENCE_ENTRY = "app/src/main/config/licenses/shrota-model-license-1.0.json"
 MODEL_PACK_KT = "app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/shrota/ShrotaModelPack.kt"
+ABOUT_STRINGS = "app/src/main/res/values/strings_dont_translate.xml"
+ABOUT_CREDIT_STRING = "about__voice_model_credit__summary"
 
 EDITIONS_TEXT = "Offline Voice and Full Editions"
 
@@ -458,8 +460,8 @@ def block_licence(r: VoiceRecord) -> str:
         "What Akshar does to meet the licence:",
         "",
         f"- **Credit.** \"{r.attribution}\" This line is in `NOTICE`, in its copy inside the APK, in "
-        f"`THIRD_PARTY_NOTICES.md` and in the in-app list. The voice panel shows \"Powered by Shrota ASR\" with "
-        f"the author's name.",
+        f"`THIRD_PARTY_NOTICES.md`, in the in-app list and on the About screen of the editions that carry the "
+        f"model. The voice panel itself shows no credit line.",
         f"- **Changes.** None. Every file is byte-identical to upstream; the build fails if one byte differs.",
         "- **No endorsement.** Nothing in the app or its listings says that Shrota or its author endorses Akshar.",
         "- **No added restrictions.** Akshar puts no further terms on the model files.",
@@ -664,6 +666,17 @@ def kotlin_errors(r: VoiceRecord) -> List[str]:
     return errors
 
 
+def about_errors(r: VoiceRecord) -> List[str]:
+    """The About screen shows the credit; its string must be the record's credit, word for word."""
+    path = r.repo_root / ABOUT_STRINGS
+    if not path.is_file():
+        return [f"missing {ABOUT_STRINGS}, which holds the credit shown on the About screen"]
+    wanted = f'<string name="{ABOUT_CREDIT_STRING}" translatable="false">{r.attribution}</string>'
+    if wanted not in path.read_text(encoding="utf-8"):
+        return [f"{ABOUT_STRINGS} does not state the credit ({ABOUT_CREDIT_STRING}) as the record does"]
+    return []
+
+
 def stale_errors(r: VoiceRecord) -> List[str]:
     errors: List[str] = []
     if (r.repo_root / SUPERSEDED_LICENCE_ENTRY).exists():
@@ -696,6 +709,7 @@ def check(repo_root: Path) -> List[str]:
     errors.extend(mark_errors(r))
     errors.extend(notice_errors(r))
     errors.extend(kotlin_errors(r))
+    errors.extend(about_errors(r))
     errors.extend(stale_errors(r))
     return errors
 

@@ -379,7 +379,8 @@ pure Kotlin.
 
 Pressing Stop commits what was said and returns to the keyboard. The header always has "back to
 keyboard" and a backspace key. While the on-device engine is active the panel shows the one-line
-privacy statement and "Powered by Shrota ASR · Nikit Hamal" in small print.
+privacy statement in small print and nothing else below the button. The credit for the voice model is
+on the About screen ("Voice typing model"), in the third-party licences list and in the notices.
 
 ### Waveform
 
