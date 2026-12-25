@@ -222,7 +222,9 @@ object NepaliMorphologyEngine {
             if ((known.flags and DictionaryRow.FLAG_EXTENDED_VOCABULARY) == 0) return true
         }
         // Two words written as one (गर्दैछ) are accepted: this answer keeps callers from "correcting"
-        // what was typed into some other word. Known misspellings (हरु) are not. A caller that wants
+        // what was typed into some other word. Confirmed mistakes (गर्यो) and accepted alternatives
+        // (हरु) are not: the speech decoder asks this, and what it writes is the standard form. The
+        // corrector asks NepaliAutocorrectEngine.isValidWord, which leaves हरु alone. A caller that wants
         // to reward good words rather than spare them should use NepaliMorphology.isRecognised.
         val reading = known.analysis ?: known.weakAnalysis
         return reading != null && reading.spelling <= Spelling.JOINED

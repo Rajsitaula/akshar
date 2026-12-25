@@ -46,6 +46,8 @@ During `0.x`, the API is actively evolving as Android Phase 2 language intellige
 - **Minor bumps (`0.MINOR.0`):** May introduce source- or binary-breaking changes during `0.x`, though Akshar strongly prefers additive default parameters (as used when adding `overlay`, `allowPossiblyOffensive`, and `englishEngine` to `RomanizedNepaliTransliterator.transliterate` and `NepaliWordPredictor.predictCompletions`).
 - **Patch bumps (`0.x.PATCH`):** Bug fixes, orthographic table updates, and performance improvements only; source-compatible with `0.x.0`.
 
+Additive in the current alpha: the enum `morph.Spelling` has a fourth level, `ALTERNATIVE`, between `JOINED` and `MISSPELT` (an accepted alternative spelling such as `हरु`). Code that compares levels with `<=` keeps its meaning; code with an exhaustive `when` over `Spelling` needs the new branch. New calls: `NepaliAutocorrectEngine.standardSpelling(typed, overlay)` and `NepaliMorphology.standardForm(word, lexicon, overlay)`. `NepaliAutocorrectEngine.isValidWord` now also accepts a form of that level. The rules are in `docs/linguistics/MORPHOLOGY.md`, "Accepted alternatives".
+
 ### 2.2 `1.0+` Binary & Source Compatibility Guarantees
 
 Once `1.0.0` is tagged, Akshar SDK enforces strict SemVer guarantees across JVM/Android and Apple XCFramework consumers:

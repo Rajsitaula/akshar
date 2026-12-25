@@ -48,6 +48,29 @@ class NepaliAutocorrectAndOverlayTest {
     }
 
     @Test
+    fun anAcceptedAlternativeIsLeftAsTypedAndItsStandardSpellingIsOffered() {
+        // हरु for हरू is in common use and is not the standard: recognized, never replaced, and the
+        // standard spelling one tap away.
+        for (typed in listOf("घरहरु", "घरहरुको")) {
+            val standard = typed.replace("हरु", "हरू")
+            assertTrue(engine.isValidWord(typed), typed)
+            assertEquals(NepaliAutocorrectEngine.SpellingConfidence.RECOGNISED, engine.spellingConfidence(typed))
+            assertEquals(standard, engine.standardSpelling(typed))
+            val row = engine.suggest(typed, conservativeAutocorrectOptIn = true)
+            assertEquals(listOf(typed, standard), row.take(2).texts())
+            assertTrue(row.first().isVerbatim, typed)
+            assertTrue(row.none { it.isAutoCommit }, typed)
+        }
+        // The standard spelling and a plain word have nothing to recommend.
+        for (typed in listOf("घरहरू", "घर")) assertNull(engine.standardSpelling(typed), typed)
+        // No feature produces the alternative: a completion is the standard form.
+        val completions = NepaliWordPredictor().predictCompletions("घरहर").map { it.text }
+        assertTrue(completions.none { it.contains("हरु") }, completions.toString())
+        // A confirmed mistake (the eyelash left out) is not of this class.
+        assertNull(engine.standardSpelling("गर्यो"))
+    }
+
+    @Test
     fun bakamanNeighbourAndGeneralEditCosts() {
         // a = ब and s = क are neighbouring keys on the Bakaman layout.
         assertTrue(NepaliAutocorrectEngine.isBakamanNeighbour('ब', 'क'))

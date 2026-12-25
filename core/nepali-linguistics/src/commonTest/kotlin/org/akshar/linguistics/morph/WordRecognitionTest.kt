@@ -245,9 +245,12 @@ class WordRecognitionTest {
         assertFalse(joined.isKnown(), name)
         assertTrue(joined.isKnown(Spelling.JOINED, weakRoots = true), name)
         assertNotNull(joined.analysis, name)
-        val misspelt = NepaliMorphology.recognise("घरहरु", lexicon, weakRoots = true)
-        assertFalse(misspelt.isKnown(Spelling.JOINED, weakRoots = true), name)
-        assertTrue(misspelt.isKnown(Spelling.MISSPELT), name)
+        // An accepted alternative is not a joined word; it is left alone by the caller that asks for it.
+        val alternative = NepaliMorphology.recognise("घरहरु", lexicon, weakRoots = true)
+        assertFalse(alternative.isKnown(Spelling.JOINED, weakRoots = true), name)
+        assertTrue(alternative.isKnown(Spelling.ALTERNATIVE), name)
+        assertTrue(alternative.isKnown(Spelling.MISSPELT), name)
+        assertFalse(alternative.isForm, name)
     }
 
     @Test

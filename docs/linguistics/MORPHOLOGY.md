@@ -27,9 +27,35 @@ must be in Devanagari normal form first (`DevanagariUnicodeComposer.normalizeDev
 | Level | Example | Meaning |
 | --- | --- | --- |
 | `STANDARD` | `गर्छौँ`, `घरहरू` | What the reference teaches; the only level that is generated |
-| `VARIANT` | `गर्छौं`, `गरुन्` | An accepted alternative |
+| `VARIANT` | `गर्छौं`, `गरुन्` | A second spelling the reference itself gives |
 | `JOINED` | `गर्दैछ`, `घरनै` | Two words written as one |
-| `MISSPELT` | `घरहरु`, `गर्यो`, `उनीको` | A known mistake with one certain correction |
+| `ALTERNATIVE` | `घरहरु`, `साथीहरुसँग` | An accepted alternative: in common use, not what the standard teaches |
+| `MISSPELT` | `गर्यो`, `उनीको` | A known mistake with one certain correction |
+
+### Accepted alternatives
+
+An accepted alternative is a spelling that many careful writers use and that the standard does not
+teach. Its first member is the plural marker with a short vowel, `हरु` for `हरू`. The class is a
+property of the engine and not a list of words, so it holds for every root and every chain of case
+markers (`घरहरु`, `साथीहरुसँग`, `उनीहरुको`) and for the marker standing alone.
+
+| Question | Answer for a form of this class |
+| --- | --- |
+| Typed by the user | It is a word (`NepaliAutocorrectEngine.isValidWord`, `spellingConfidence` = `RECOGNISED`). Nothing replaces it, with or without the opt-in for automatic replacement, and no spell check marks it |
+| Suggestions, completions, next word, glide, Romanized candidates | Never produced: `generate` writes standard spellings only, `isRecognised` (default `VARIANT`) refuses it as a candidate, and the producers of text rewrite the marker (`NepaliOrthography.normalizePluralSuffix`) |
+| The suggestion row for the typed word | The typed word first and verbatim, then the standard spelling as an offer the user may tap |
+| An explicit spelling or grammar check | `NepaliAutocorrectEngine.standardSpelling(word)` or `NepaliMorphology.standardForm(word, lexicon)` gives the standard spelling (`घरहरूको` for `घरहरुको`), and `null` for every other word |
+| Voice | Unchanged: the decoder asks `isValidInflectedDevanagari`, which stops at `JOINED`, and what it writes is the standard form |
+
+The level sits between `JOINED` and `MISSPELT` on purpose. Every caller that stops at `JOINED` or
+below (voice, candidates, the generator) keeps refusing the form as something to write, and a caller
+that leaves typed words alone goes one level further. A form whose root or ending is also a known
+mistake has the level `MISSPELT`: the worse level of the parts is the level of the word.
+
+A new member needs two lines in `NominalMorphology`: the marker in `SUFFIXES` with
+`spelling = Spelling.ALTERNATIVE`, and its standard spelling in `ALTERNATIVE_MARKERS`. Frequency is
+not a reason to add one; the vocabulary lists record the decision per spelling
+(`spelling_alternative` = `accepted`), and a spelling without that decision stays where it is.
 
 `confidence` is a rule-based weight, not a probability: 0.95 a ranked verb, 0.9 a ranked noun, 0.6 an
 unranked root, 0.5 to 0.7 a derived word, 0.4 a short unranked verb, 0.3 a short unranked noun.
@@ -43,7 +69,7 @@ safe side. It must not be used to prefer a word over another one.
 | Feature | Call |
 | --- | --- |
 | Voice decoder | `recognise(word, lexicon, overlay, weakRoots = true)`, then `eligibility(VOICE_DECODING)` for the share of the bonus (`ShrotaCoreLexicon.bonusShare`) |
-| Autocorrect ("leave this word alone") | `recognise(word, lexicon, overlay, weakRoots = true).isKnown(JOINED, weakRoots = true)` (`NepaliAutocorrectEngine.isValidWord`) |
+| Autocorrect ("leave this word alone") | `recognise(word, lexicon, overlay, weakRoots = true).isKnown(ALTERNATIVE, weakRoots = true)` (`NepaliAutocorrectEngine.isValidWord`) |
 | Autocorrect ("is this a good correction?") | `isRecognised(word, lexicon, overlay)`; do not offer a word whose analysis has `isDerived` |
 | Next word, transliteration, glide | `recognise(word, lexicon, overlay)`, then `eligibility(feature)` and `weight` |
 | Lookup | `NepaliCoreLexicon.lookup`, which reports `isForm` and `root` from `recognise(analyseListed = true)` |
@@ -229,9 +255,9 @@ Output is `word<TAB>stem<TAB>rule-id<TAB>status`. The same input, list and versi
 | `root-known` | Listed, and no regular form of another listed word. Rule-id `LISTED` | `घर`, `भूमिका`, `राष्ट्रवाद` |
 | `form-of-known-root` | A regular form, whether it is listed or not | `घरहरूको`, `गर्छु` |
 | `form-of-unknown-root` | Looks like a regular form; the stem is a **guess** | `टिकटकहरूले` |
-| `unanalysed` | None of these. A known mistake still has a stem, and its rule-id ends in `@MISSPELT` or `@JOINED` | `गर्यो`, `जाँदैछ` |
+| `unanalysed` | None of these. A known mistake, a joined word or an accepted alternative still has a stem, and its rule-id ends in `@MISSPELT`, `@JOINED` or `@ALTERNATIVE` | `गर्यो`, `जाँदैछ`, `घरहरु` |
 
-- `@VARIANT` marks an accepted alternative spelling. The rule-id is the one the generator writes, so observed
+- `@VARIANT` marks a second spelling the reference itself gives. The rule-id is the one the generator writes, so observed
   and generated words can be joined on it. The analyser cannot tell a name from a noun: `NAME` in generated
   data is `NOUN` here.
 - No status says that a word is correct. Frequency is not used: a rare word is not wrong and a frequent one not

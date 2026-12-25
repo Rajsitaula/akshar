@@ -70,13 +70,21 @@ enum class Spelling {
     /** The form the grammar reference teaches; the only level the generator emits. */
     STANDARD,
 
-    /** An accepted alternative of the same form: `छौं` beside `छौँ`, `गरुन्` beside `गरून्`. */
+    /** A second spelling the reference itself gives: `छौं` beside `छौँ`, `गरुन्` beside `गरून्`. */
     VARIANT,
 
     /** Two words written as one that the grammar keeps apart: `गर्दैछ`, `गरेकोछ`, `घरनै`. */
     JOINED,
 
-    /** A frequent misspelling whose correct form is certain: `हरु` for `हरू`, `र्यो` for `र्‍यो`. */
+    /**
+     * An accepted alternative: a spelling in common use that the standard does not teach, `हरु`
+     * for `हरू`. Typed, it is a word and is never replaced unasked. No feature produces it, so
+     * suggestions and completions give the standard form, and a correction that was asked for may
+     * recommend the standard form ([NepaliMorphology.standardForm]).
+     */
+    ALTERNATIVE,
+
+    /** A confirmed mistake whose correct form is certain: `र्यो` for `र्‍यो`, `उनीको` for `उनको`. */
     MISSPELT,
 }
 

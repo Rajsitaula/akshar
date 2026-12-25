@@ -144,7 +144,11 @@ internal object SpellingStudyCli {
 
         /**
          * A word the lexicon records as a misspelling, or that a rule of the engine reads as a
-         * misspelt form, counts as flagged, whatever the list says.
+         * misspelt form, counts as flagged, whatever the list says. A form in the accepted
+         * alternative spelling ([Spelling.ALTERNATIVE], the short-u plural marker) is counted with
+         * them, as it was while the engine still called that spelling misspelt, so the study's
+         * numbers stay comparable. Whether such a form should count as flagged at all is the
+         * study's question, not the engine's: typed, the keyboard leaves it alone.
          */
         fun attestedOf(word: String): Attested = standing.getOrPut(word) {
             val preferred = lexicon.preferredFormOf(word)
@@ -152,7 +156,7 @@ internal object SpellingStudyCli {
             val reading = known.analysis ?: known.weakAnalysis
             when {
                 preferred != null && preferred != word -> Attested.FLAGGED
-                !known.isListed && reading?.spelling == Spelling.MISSPELT -> Attested.FLAGGED
+                !known.isListed && reading != null && reading.spelling >= Spelling.ALTERNATIVE -> Attested.FLAGGED
                 else -> attested[word] ?: Attested.UNSEEN
             }
         }

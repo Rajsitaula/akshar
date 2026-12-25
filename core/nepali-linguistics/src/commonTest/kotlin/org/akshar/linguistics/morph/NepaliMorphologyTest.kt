@@ -242,10 +242,21 @@ class NepaliMorphologyTest {
         assertEquals(Spelling.JOINED, level("गर्दैछ"))
         assertEquals(Spelling.JOINED, level("गरेकोथियो"))
         assertEquals(Spelling.JOINED, level("घरनै"))
-        assertEquals(Spelling.MISSPELT, level("घरहरु"))
+        // The short plural marker is in common use: an accepted alternative, not a mistake.
+        assertEquals(Spelling.ALTERNATIVE, level("घरहरु"))
+        assertEquals(Spelling.ALTERNATIVE, level("घरहरुको"))
+        assertEquals(Spelling.ALTERNATIVE, level("हरु"))
         assertEquals(Spelling.MISSPELT, level("गर्यो"))
+        // Not a word to prefer or to produce; a word to leave alone.
         assertFalse(NepaliMorphology.isRecognised("घरहरु", lexicon))
-        assertTrue(NepaliMorphology.isRecognised("घरहरु", lexicon, upTo = Spelling.MISSPELT))
+        assertFalse(NepaliMorphology.isRecognised("घरहरु", lexicon, upTo = Spelling.JOINED))
+        assertTrue(NepaliMorphology.isRecognised("घरहरु", lexicon, upTo = Spelling.ALTERNATIVE))
+        assertEquals("घरहरू", NepaliMorphology.standardForm("घरहरु", lexicon))
+        assertEquals("घरहरूको", NepaliMorphology.standardForm("घरहरुको", lexicon))
+        assertEquals("हरू", NepaliMorphology.standardForm("हरु", lexicon))
+        for (word in listOf("घरहरू", "घर", "गर्यो", "गर्दैछ")) {
+            assertNull(NepaliMorphology.standardForm(word, lexicon), word)
+        }
     }
 
     @Test

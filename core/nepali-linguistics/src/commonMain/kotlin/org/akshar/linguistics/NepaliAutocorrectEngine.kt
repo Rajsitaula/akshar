@@ -49,6 +49,9 @@ import org.akshar.linguistics.numbers.NepaliNumberEngine
  * [NepaliCoreLexicon.eligibilityOf] for [LexiconFeature.AUTOCORRECTION] (completions:
  * [LexiconFeature.WORD_COMPLETION]):
  * - a typed word that is recognized is never replaced, whatever its tier;
+ * - a typed word that is an accepted alternative ([Spelling.ALTERNATIVE]: `हरु` for `हरू`) is
+ *   recognized like any other and is never replaced; its standard spelling is offered after it
+ *   ([standardSpelling]);
  * - an entry that may never be produced (unverified, bound marker, fragment, misspelling,
  *   offensive by default) is not a correction target;
  * - a penalized entry (rare, regional) must beat an ordinary candidate by
@@ -135,9 +138,28 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         val w = DevanagariUnicodeComposer.normalizeDevanagari(word.trim())
         // A number word in any accepted spelling and anything written with a digit is left alone.
         if (NepaliNumberEngine.isProtected(w)) return true
-        // Two words written as one (गर्दैछ) and forms of rare short roots are left alone as well.
+        // Two words written as one (गर्दैछ), accepted alternatives (घरहरु) and forms of rare short
+        // roots are left alone as well.
         return NepaliMorphology.recognise(w, lexicon, activeOverlay, weakRoots = true)
-            .isKnown(Spelling.JOINED, weakRoots = true)
+            .isKnown(Spelling.ALTERNATIVE, weakRoots = true)
+    }
+
+    /**
+     * The standard spelling to recommend for [typed] when it is an accepted alternative
+     * ([Spelling.ALTERNATIVE]): `घरहरू` for `घरहरु`. Such a word is in common use, is left as typed
+     * and is never replaced unasked; this is the answer for a caller that was asked for a
+     * correction, and [suggest] offers it after the typed word. `null` for every other word.
+     */
+    fun standardSpelling(typed: String, overlay: UserLexiconOverlay? = null): String? {
+        val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
+        return standardOf(DevanagariUnicodeComposer.normalizeDevanagari(typed.trim()), activeOverlay)
+    }
+
+    private fun standardOf(word: String, activeOverlay: UserLexiconOverlay?): String? {
+        val known = NepaliMorphology.recognise(word, lexicon, activeOverlay, weakRoots = true)
+        if (known.isListed || known.isPersonal || known.analysis?.spelling != Spelling.ALTERNATIVE) return null
+        return NepaliMorphology.standardForm(word, lexicon, activeOverlay)
+            ?.takeIf { activeOverlay == null || !activeOverlay.isBlocked(it) }
     }
 
     /**
@@ -419,6 +441,9 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         val typedWeight = typedWord.weight
         val isWeakTyped = typedWord.weak
         val valid = typedWord.valid
+        // An accepted alternative is a word: it stays as typed, and its standard spelling is
+        // offered next to it, never in its place.
+        val standard = if (valid && !isWeakTyped) standardOf(word, activeOverlay) else null
         val rawCorrections = if (valid && !isWeakTyped) {
             emptyList()
         } else {
@@ -428,9 +453,19 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             // Never auto-commit (0% FAR), but still surface a strongly higher-frequency ordinary
             // neighbour (e.g. निर्नय -> निर्णय) as a suggestion.
             val minNeighbourFreq = maxOf(policy.weakTypedWordMinNeighbourFrequency, typedWeight * 10)
+            // A word known only through the recognition tail has no evidence of its own beyond
+            // being listed, so it must not hide a far stronger neighbour that an ordinary weak
+            // word would be too far from. Both rules are off unless the configuration sets them.
+            val widerCost = policy.recognitionOnlyNeighbourMaxEditCost
+            val conjunctClass = policy.recognitionOnlyMissingConjunctMember
+            val recognitionOnly = (widerCost > 0.0 || conjunctClass) && lexicon.isRecognitionOnly(word)
             rawCorrections.filter { c ->
                 val ce = lexicon.entry(c.word)
-                c.cost <= policy.weakTypedWordMaxEditCost &&
+                val near = c.cost <= policy.weakTypedWordMaxEditCost || (
+                    recognitionOnly &&
+                        (c.cost <= widerCost || (conjunctClass && lacksOneConjunctMember(word, c.word)))
+                    )
+                near &&
                     ce != null &&
                     lexicon.eligibilityOf(ce, LexiconFeature.AUTOCORRECTION, allowPossiblyOffensive).use ==
                     CandidateUse.NORMAL &&
@@ -521,7 +556,8 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             for ((w, s) in ranked) if (w != autoTarget) ordered.add(Triple(w, s, 0))
         } else if (valid && corrections.isEmpty()) {
             ordered.add(Triple(word, verbatimScore, 1))
-            for ((w, s) in ranked) ordered.add(Triple(w, s, 0))
+            if (standard != null) ordered.add(Triple(standard, STANDARD_SPELLING_SCORE, 0))
+            for ((w, s) in ranked) if (w != standard) ordered.add(Triple(w, s, 0))
         } else {
             // Suggestions only (never auto-committed when valid): best correction first, typed word one tap away.
             val firstCorrection = ranked.firstOrNull()
@@ -614,6 +650,38 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             "\u0917\u094D\u092F" to "\u091C\u094D\u091E", // ग्य -> ज्ञ
             "\u091C\u094D\u091E" to "\u0917\u094D\u092F", // ज्ञ -> ग्य
         )
+
+        /**
+         * Whether [shorter] is [longer] without one member of a conjunct: [longer] has one consonant
+         * with its halanta more, next to a consonant (`ष्ट्र` for `ष्ट`, `त्त` for `त`, `र्म` for `म`),
+         * and nothing else differs. This is the slip of leaving out a half letter or a rakar.
+         */
+        fun lacksOneConjunctMember(shorter: String, longer: String): Boolean {
+            if (longer.length != shorter.length + 2) return false
+            var prefix = 0
+            while (prefix < shorter.length && shorter[prefix] == longer[prefix]) prefix++
+            var suffix = 0
+            while (suffix < shorter.length - prefix &&
+                shorter[shorter.length - 1 - suffix] == longer[longer.length - 1 - suffix]
+            ) {
+                suffix++
+            }
+            if (prefix + suffix != shorter.length) return false
+            val first = longer[prefix]
+            val second = longer[prefix + 1]
+            val before = if (prefix > 0) longer[prefix - 1] else null
+            val after = if (prefix + 2 < longer.length) longer[prefix + 2] else null
+            return when {
+                first == DevanagariScript.VIRAMA && DevanagariScript.isConsonant(second) ->
+                    before != null && DevanagariScript.isConsonant(before)
+                DevanagariScript.isConsonant(first) && second == DevanagariScript.VIRAMA ->
+                    after != null && DevanagariScript.isConsonant(after)
+                else -> false
+            }
+        }
+
+        /** Place of the standard spelling of an accepted alternative: after the typed word, before the rest. */
+        private const val STANDARD_SPELLING_SCORE = 4.0
 
         private fun insertDeleteCost(c: Char): Double = when (c) {
             DevanagariScript.VIRAMA -> VIRAMA_EDIT_COST
