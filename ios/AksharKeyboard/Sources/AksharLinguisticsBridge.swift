@@ -433,7 +433,8 @@ public final class KmpAksharLinguisticsBridge: AksharLinguisticsEngine {
             allowPossiblyOffensive: allowPossiblyOffensive,
             overlay: userOverlay,
             isLikelyProperNoun: false,
-            previousPreviousWord: nil
+            previousPreviousWord: nil,
+            languageModel: nil
         ).map(Self.mapCandidate)
     }
 
