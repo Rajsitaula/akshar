@@ -39,7 +39,7 @@ import kotlin.math.ln
 
 /**
  * Measurements of the spelling corrector on running text (`AksharBenchmarkCli spelling-study
- * --mode scan|inject|bench|recognise`). It reads development material only: a path that names the held-out
+ * --mode scan|inject|missing|bench|recognise`). It reads development material only: a path that names the held-out
  * suite is refused. Nothing here changes what the keyboard does.
  *
  * - `scan`: every word of `--texts` is put to the corrector with the words before it, as a caller
@@ -53,6 +53,13 @@ import kotlin.math.ln
  * - `inject`: errors are made by rule in recognised words of `--texts`, one class of confusion at
  *   a time, and the corrector is asked to undo them. These errors are synthetic: they say how the
  *   corrector handles a class of error, not how often people make it.
+ * - `missing`: one character is taken out of recognised words of `--texts`, once for every kind of
+ *   character the word has (first, last, a consonant, the half consonant of a conjunct with its
+ *   halant, a halant, a vowel sign, a nasal sign, an independent vowel), and the corrector is asked
+ *   for the word again. Counted by kind, place and length of the word: the word comes first, is
+ *   listed lower, was found but cut or filtered before the list, or was never found, and then
+ *   whether its edit cost is above the corrector's limit. `--time-words N` also times
+ *   `corrections` on N of the damaged words, by length. Synthetic, like `inject`.
  * - `bench`: the `spelling_correction.jsonl` records of `--suite-dirs` under every condition, with
  *   each record whose outcome differs from the corrector alone.
  * - `recognise`: what the engine knows of each word of a list, for tables made outside this tool.
@@ -78,6 +85,12 @@ internal object SpellingStudyCli {
     const val COMMAND = "spelling-study"
     private const val HELD_OUT = "v3_heldout"
     private const val LISTED = 8
+
+    /** A list long enough to tell a word that was found from one that was not. */
+    private const val WIDE_LIST = 200
+
+    /** The number of corrections the engine's `suggest` asks `corrections` for. */
+    private const val CORRECTION_POOL = 8
     private const val DEFAULT_MODEL_WEIGHT = 0.3
 
     /** What a condition does with one typed word. */
@@ -164,6 +177,9 @@ internal object SpellingStudyCli {
         fun tierOf(word: String): String =
             NepaliMorphology.recognise(word, lexicon, null, weakRoots = true).tier?.name ?: "UNLISTED"
 
+        /** The weight the lexicon stores for [word], or -1 when it stores none. */
+        fun weightOf(word: String): Int = lexicon.entry(word)?.frequency ?: -1
+
         private fun logProb(model: NepaliLanguageModel, state: Long, word: String): Float {
             val id = model.wordId(word)
             if (id == NepaliLanguageModel.UNKNOWN) return model.unknownWordLogProb(state, word)
@@ -236,12 +252,13 @@ internal object SpellingStudyCli {
         when (opts["mode"]) {
             "scan" -> scan(opts, study, out, listing)
             "inject" -> inject(opts, study, out, listing)
-            "bench" -> bench(opts, study, out)
+            "missing" -> missing(opts, study, out, listing)
+            "bench" -> bench(opts, study, out, listing)
             "recognise" -> {
                 recognise(opts, study)
                 return
             }
-            else -> error("--mode scan|inject|bench|recognise")
+            else -> error("--mode scan|inject|missing|bench|recognise")
         }
         print(out)
         opts["out-text"]?.let { write(it, out.toString()) }
@@ -347,7 +364,9 @@ internal object SpellingStudyCli {
                 for ((key, count) in detail) out.append("scan-detail\t$name\t${condition.name}\t$key\t$count\n")
                 if (listing != null) {
                     for ((key, count) in words.entries.sortedByDescending { it.value }) {
-                        listing.append("$name\t${condition.name}\t$key\t$count\n")
+                        val other = key.substringAfterLast('\t')
+                        listing.append("$name\t${condition.name}\t$key\t$count")
+                        listing.append("\t${study.weightOf(other)}\t${study.tierOf(other)}\n")
                     }
                 }
             }
@@ -406,6 +425,141 @@ internal object SpellingStudyCli {
             }
             else -> null
         }
+    }
+
+    private val MISSING_KINDS: List<String> = listOf(
+        "FIRST", "LAST", "CONSONANT", "CONJUNCT_MEMBER", "HALANT", "VOWEL_SIGN", "NASAL_SIGN", "INDEPENDENT_VOWEL",
+    )
+
+    private fun isVowelSign(c: Char): Boolean = c in '\u093E'..'\u094C' || c == '\u0962' || c == '\u0963'
+
+    private fun isLetter(c: Char): Boolean = isConsonant(c) || c in '\u0904'..'\u0914'
+
+    /**
+     * [word] with one character of [kind] taken out, and where: `null` when the word has none.
+     * FIRST and LAST name the place whatever the character is; the other kinds take a character
+     * that is neither the first nor, except for signs, the last. A conjunct member is the half
+     * consonant with its halant, which is one slip of the hand although it is two code units.
+     */
+    private fun missingOf(word: String, kind: String): Pair<String, Int>? {
+        val salt = kind.hashCode()
+        val last = word.length - 1
+        val inside = 1 until last
+        fun plain(i: Int): Boolean = word[i - 1] != HALANT && word[i + 1] != HALANT
+        val at = when (kind) {
+            "FIRST" -> if (isLetter(word[1])) 0 else null
+            "LAST" -> last
+            "CONSONANT" -> pick(word, salt, inside.filter { isConsonant(word[it]) && plain(it) })
+            "CONJUNCT_MEMBER" ->
+                pick(word, salt, inside.filter { isConsonant(word[it]) && word[it + 1] == HALANT })
+            "HALANT" -> pick(word, salt, inside.filter { word[it] == HALANT })
+            "VOWEL_SIGN" -> pick(word, salt, (1..last).filter { isVowelSign(word[it]) })
+            "NASAL_SIGN" -> pick(word, salt, (1..last).filter { word[it] == ANUSVARA || word[it] == CHANDRABINDU })
+            "INDEPENDENT_VOWEL" -> pick(word, salt, inside.filter { word[it] in '\u0904'..'\u0914' })
+            else -> null
+        } ?: return null
+        val width = if (kind == "CONJUNCT_MEMBER") 2 else 1
+        return word.removeRange(at, at + width) to at
+    }
+
+    private fun lengthClass(length: Int): String = when {
+        length <= 3 -> "2-3"
+        length <= 5 -> "4-5"
+        length <= 8 -> "6-8"
+        else -> "9+"
+    }
+
+    /** Rows `missing <text> <dimension> <value> <outcome> <count>`; the listing has one row an error. */
+    private fun missing(opts: Map<String, String>, study: Study, out: StringBuilder, listing: StringBuilder?) {
+        val maxWords = opts["max-words"]?.toInt() ?: Int.MAX_VALUE
+        val every = opts["every"]?.toInt() ?: 1
+        val timeWords = opts["time-words"]?.toInt() ?: 0
+        val engine = study.engine
+        val damaged = LinkedHashSet<String>()
+        out.append("# missing: SYNTHETIC errors, one character taken out of a recognised word; not real errors\n")
+        for (path in opts.getValue("texts").split(',').filter { it.isNotBlank() }) {
+            val name = File(path).name
+            val counts = sortedMapOf<String, Int>()
+            var seen = 0
+            for (sentence in sentencesOf(path, maxWords)) {
+                for ((index, word) in sentence.withIndex()) {
+                    if (!isWord(word) || word.length < 3) continue
+                    if (!engine.isValidWord(word)) continue
+                    if (study.hasAttested && study.attestedOf(word) != Attested.VALID) continue
+                    if (seen++ % every != 0) continue
+                    for (kind in MISSING_KINDS) {
+                        val (error, at) = missingOf(word, kind) ?: continue
+                        if (error.length < 2) continue
+                        if (engine.isValidWord(error)) {
+                            counts.add("kind\t$kind\terror_is_a_recognised_word")
+                            continue
+                        }
+                        damaged.add(error)
+                        val previous = sentence.getOrNull(index - 1)
+                        val beforeThat = sentence.getOrNull(index - 2)
+                        fun ask(size: Int): List<String> = engine.suggest(
+                            typed = error,
+                            previousWord = previous,
+                            maxCandidates = size,
+                            previousPreviousWord = beforeThat,
+                        ).filter { !it.isVerbatim && it.text != error }.map { it.text }
+                        val listed = ask(LISTED)
+                        val outcome = when {
+                            listed.firstOrNull() == word -> "first"
+                            word in listed -> "listed_lower"
+                            word in ask(WIDE_LIST) -> "found_below_the_list"
+                            else -> {
+                                val rank = engine.corrections(error, WIDE_LIST).indexOfFirst { it.word == word }
+                                val limit = if (error.length >= 6) 1.5 else 1.0
+                                when {
+                                    rank in 0 until CORRECTION_POOL -> "found_then_filtered"
+                                    rank >= CORRECTION_POOL -> "found_below_the_pool"
+                                    engine.editCost(error, word) > limit -> "not_found_over_the_cost_limit"
+                                    else -> "not_found_within_the_limit"
+                                }
+                            }
+                        }
+                        val place = if (at == 0) "first" else if (at >= word.length - 1) "last" else "inside"
+                        val size = lengthClass(word.length)
+                        counts.add("kind\t$kind\t$outcome")
+                        counts.add("place\t$place\t$outcome")
+                        counts.add("length\t$size\t$outcome")
+                        counts.add("kind_and_length\t$kind $size\t$outcome")
+                        counts.add("all\tall\t$outcome")
+                        if (outcome != "first" && listed.isNotEmpty()) {
+                            counts.add("first_instead\t$kind\t${changeOf(error, listed[0])}")
+                        }
+                        listing?.append("$name\t$kind\t$place\t${word.length}\t$outcome\t$word\t$error")
+                        val shown = listed.firstOrNull().orEmpty()
+                        listing?.append("\t$shown\t${study.weightOf(word)}\t${study.tierOf(word)}\n")
+                    }
+                }
+            }
+            for ((key, count) in counts) out.append("missing\t$name\t$key\t$count\n")
+        }
+        if (timeWords > 0) timeCorrections(engine, damaged.take(timeWords), out)
+    }
+
+    /** Wall time of `corrections` a word, by length, on the third pass over [words]. */
+    private fun timeCorrections(engine: NepaliAutocorrectEngine, words: List<String>, out: StringBuilder) {
+        val nanos = HashMap<String, MutableList<Long>>()
+        repeat(3) { pass ->
+            for (word in words) {
+                val start = System.nanoTime()
+                engine.corrections(word, CORRECTION_POOL)
+                val took = System.nanoTime() - start
+                if (pass == 2) nanos.getOrPut(lengthClass(word.length)) { ArrayList() }.add(took)
+            }
+        }
+        for ((size, list) in nanos.toSortedMap()) {
+            list.sort()
+            val mean = list.average() / 1000.0
+            val p95 = list[(list.size * 95 / 100).coerceAtMost(list.size - 1)] / 1000.0
+            out.append("time\tlength $size\twords ${list.size}")
+            out.append("\tmean_us ${"%.1f".format(mean)}\tp95_us ${"%.1f".format(p95)}\n")
+        }
+        val all = nanos.values.flatten()
+        out.append("time\tall\twords ${all.size}\tmean_us ${"%.1f".format(all.average() / 1000.0)}\n")
     }
 
     /** A place to cut [word] in two parts that each begin with a letter, or `null`. */
@@ -524,7 +678,7 @@ internal object SpellingStudyCli {
     // ---------------------------------------------------------------------------------------------
     // bench
 
-    private fun bench(opts: Map<String, String>, study: Study, out: StringBuilder) {
+    private fun bench(opts: Map<String, String>, study: Study, out: StringBuilder, listing: StringBuilder?) {
         out.append("# bench: spelling_correction records; no words before them, so the model sees no context\n")
         for (dir in opts.getValue("suite-dirs").split(',').filter { it.isNotBlank() }) {
             val file = File(dir, "spelling_correction.jsonl")
@@ -561,6 +715,8 @@ internal object SpellingStudyCli {
                         }
                     }
                     counts.add(verdict)
+                    val shown = result.listed.firstOrNull().orEmpty()
+                    listing?.append("$dir\t${condition.name}\t$id\t$verdict\t$input\t$shown\n")
                     if (condition.name == "nocontext") {
                         reference[id] = verdict
                     } else if (reference[id] != verdict) {

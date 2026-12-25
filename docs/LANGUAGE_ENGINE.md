@@ -253,6 +253,11 @@ Akshar scores fuzzy edits using a weighted Levenshtein / Damerau-Levenshtein aut
 2. **Layout-Specific Key Proximity Graphs (Low Edit Cost `0.35–0.50`):**
    - Distinct 2D key-neighbor distance matrices compiled for **Mobile Bakaman**, **Physical Bakaman**, **Romanized QWERTY**, **Direct Nepali Alphabet**, and **English QWERTY** so adjacent-key fat-finger taps (e.g., `क`/`म` or `ा`/`न` on Bakaman home row) rank accurately without cross-layout pollution.
 
+3. **One Character Left Out (exact lookup, `NepaliAutocorrectEngine.corrections`):**
+   - The weighted distance only scores words that some lookup has found, and the skeleton lookup never adds a letter, so a word typed with one letter missing was mostly not found at all. For an unrecognised typed word the corrector therefore asks the lexicon, by exact spelling, for the typed word with one character put back: a consonant anywhere, a vowel letter where no sign follows, a vowel sign, the halant or the nukta after a consonant, a nasal sign or the visarga after a syllable, and a member of a conjunct with its halant before or after a consonant. Only well-formed sequences are asked for; the one lexicon object answers, there is no second index.
+   - **What it costs depends on what is missing,** not on the keys around the place (a neighbouring key is evidence for a wrong character, not for a missing one): halant `0.45`, nasal sign `0.55`, another sign `0.60` (`MISSING_SIGN_COST`), a conjunct member with its halant `0.70` as one slip (`MISSING_CONJUNCT_MEMBER_COST`; two edits, `1.45`, by the plain distance, which is over the limit of a short word), a consonant or a vowel letter `1.0`. The weight of the word orders candidates of equal cost.
+   - **Suggestion only.** A word found only this way has a confidence of at most `0.80` (`MISSING_CHARACTER_MAX_CONFIDENCE`), below the threshold of a replacement, and a typed word that is itself recognised gets no such neighbour. The eligibility policy, blocked words and personal words apply as to every other candidate.
+
 ### 4.3 Conservative Confidence-Gated Autocorrection Policy
 
 Aggressive autocorrect is the #1 complaint Nepali typists voice about mainstream mobile keyboards, because auto-replacing deliberate conjuncts, village names, or literary words destroys typing trust.

@@ -190,6 +190,7 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             val personal: Boolean,
             val penalized: Boolean,
             val alias: Boolean = false,
+            val missing: Boolean = false,
         )
         val hits = HashMap<String, Hit>()
         var buf0 = DoubleArray(word.length + 8)
@@ -352,12 +353,72 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
                 }
             }
         }
+        // One character left out. The lookups above find a word that has one letter more than the
+        // typed word only by chance (the skeleton lookup never adds a letter), so every lexicon word
+        // that is the typed word with one sign, one letter or one conjunct member put back is asked
+        // for by its exact spelling. What it costs depends on what was left out, not on the keys
+        // around it. Such a word is a suggestion only: it is never committed by itself, and a
+        // typed word that is itself recognised gets none.
+        var missing: ArrayList<Hit>? = null
+        fun missingHit(entry: NepaliCoreLexicon.Entry, cost: Double) {
+            val penalized = penalizedOrNull(entry) ?: return
+            if (activeOverlay != null && activeOverlay.isBlocked(entry.word)) return
+            val personal = activeOverlay?.isPersonalWord(entry.word) == true
+            (missing ?: ArrayList<Hit>().also { missing = it })
+                .add(Hit(entry.word, cost, entry.frequency, personal, penalized, missing = true))
+        }
+        // The words that begin with the whole typed word, or with all but its last characters, are
+        // mostly few. Where the lexicon returns every one of them, they answer for every place from
+        // there to the end of the word, and only the places before it are asked for string by string.
+        var listedFrom = word.length + 1
+        if (word.length in MISSING_CHARACTER_MIN_LISTED_PREFIX..MISSING_CHARACTER_MAX_LENGTH) {
+            var listed: List<NepaliCoreLexicon.Entry> = emptyList()
+            var q = word.length
+            while (q >= MISSING_CHARACTER_MIN_LISTED_PREFIX) {
+                val range = lexicon.wordsWithPrefix(word.substring(0, q), MISSING_CHARACTER_LIST_LIMIT)
+                if (range.size >= MISSING_CHARACTER_LIST_LIMIT) break
+                listed = range
+                listedFrom = q
+                if (range.size > MISSING_CHARACTER_SHORTEN_BELOW) break
+                q--
+            }
+            for (entry in listed) {
+                val extra = entry.word.length - word.length
+                if (extra != 1 && extra != 2) continue
+                val cost = missingCharacterCost(word, entry.word)
+                if (cost != WeightedEditDistance.EXCEEDED) missingHit(entry, cost)
+            }
+        }
+        forEachMissingCharacterVariant(word, listedFrom) { variant ->
+            val entry = lexicon.entry(variant) ?: return@forEachMissingCharacterVariant
+            missingHit(entry, missingCharacterCost(word, variant))
+        }
         activeOverlay?.snapshot?.personalWords?.forEach { p ->
             if (p.word == word || !DevanagariUnicodeComposer.containsDevanagari(p.word)) return@forEach
             if (activeOverlay.isBlocked(p.word)) return@forEach
+            val slip = missingCharacterCost(word, p.word)
+            if (slip != WeightedEditDistance.EXCEEDED) {
+                (missing ?: ArrayList<Hit>().also { missing = it })
+                    .add(Hit(p.word, slip, p.frequency, personal = true, penalized = false, missing = true))
+            }
             val d = fastRawCost(word, p.word, maxCost)
             if (d == WeightedEditDistance.EXCEEDED) return@forEach
             recordHit(p.word, d, p.frequency, true, false)
+        }
+        val missingHits = missing
+        if (missingHits != null && !isValidWord(word, activeOverlay)) {
+            for (h in missingHits) {
+                val old = hits[h.word]
+                if (old != null && (old.alias || old.cost <= h.cost)) continue
+                hits[h.word] = Hit(
+                    h.word,
+                    h.cost,
+                    maxOf(h.freq, old?.freq ?: 0),
+                    h.personal || old?.personal == true,
+                    h.penalized && (old?.penalized ?: true),
+                    missing = true,
+                )
+            }
         }
         if (hits.isEmpty()) return emptyList()
 
@@ -390,6 +451,7 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             // Ambiguity: a close runner-up lowers the confidence of the leader (and vice versa).
             if (i == 0 && secondScore != null && bestScore - secondScore < AMBIGUITY_MARGIN) conf *= 0.8
             if (i > 0) conf *= 0.8
+            if (h.missing) conf = minOf(conf, MISSING_CHARACTER_MAX_CONFIDENCE)
             Correction(h.word, h.cost, conf, h.freq, h.personal)
         }
     }
@@ -651,6 +713,35 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         const val GENERAL_EDIT_COST: Double = 1.0
         const val DEFAULT_AUTO_COMMIT_THRESHOLD: Double = 0.85
 
+        /**
+         * A left-out vowel sign, visarga or nukta. A left-out halant costs [VIRAMA_EDIT_COST], a
+         * left-out nasal sign [NASAL_EDIT_COST], a left-out consonant or independent vowel
+         * [GENERAL_EDIT_COST]: a sign is skipped more easily than a letter.
+         */
+        const val MISSING_SIGN_COST: Double = 0.6
+
+        /** A left-out member of a conjunct together with its halant, counted as one slip. */
+        const val MISSING_CONJUNCT_MEMBER_COST: Double = 0.7
+
+        /**
+         * Greatest confidence of a word that was found only as the typed word with one character
+         * put back. It is below [DEFAULT_AUTO_COMMIT_THRESHOLD]: such a word is suggested, never
+         * committed by itself.
+         */
+        const val MISSING_CHARACTER_MAX_CONFIDENCE: Double = 0.8
+
+        /** Longer words are not asked for with one character put back (the cost grows with the length). */
+        const val MISSING_CHARACTER_MAX_LENGTH: Int = 32
+
+        /** A beginning of the typed word of at least this many code units may be answered by a list. */
+        private const val MISSING_CHARACTER_MIN_LISTED_PREFIX = 4
+
+        /** A list of fewer words than this is every word with that beginning. */
+        private const val MISSING_CHARACTER_LIST_LIMIT = 64
+
+        /** With at most this many words in the list, the beginning one character shorter is tried too. */
+        private const val MISSING_CHARACTER_SHORTEN_BELOW = 8
+
         /** Tokens with fewer base letters (consonants/independent vowels) are never auto-corrected. */
         const val MIN_AUTOCORRECT_LETTERS: Int = 2
 
@@ -740,6 +831,147 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             DevanagariScript.VIRAMA -> VIRAMA_EDIT_COST
             DevanagariScript.ANUSVARA, DevanagariScript.CANDRABINDU -> NASAL_EDIT_COST
             else -> GENERAL_EDIT_COST
+        }
+
+        private const val FIRST_CONSONANT = '\u0915' // क
+        private const val LAST_CONSONANT = '\u0939' // ह
+        private const val FIRST_VOWEL = '\u0905' // अ
+        private const val LAST_VOWEL = '\u0914' // औ
+        private const val FIRST_VOWEL_SIGN = '\u093E' // ा
+        private const val LAST_VOWEL_SIGN = '\u094C' // ौ
+        private const val NO_CHARACTER = '\u0000'
+
+        private fun endsAConsonant(c: Char): Boolean = DevanagariScript.isConsonant(c) || c == DevanagariScript.NUKTA
+
+        private fun isSignOnAConsonant(c: Char): Boolean =
+            DevanagariScript.isDependentVowel(c) || c == DevanagariScript.VIRAMA || c == DevanagariScript.NUKTA
+
+        /**
+         * What it costs that [candidate] is [typed] with one character put back, or
+         * [WeightedEditDistance.EXCEEDED] when it is not: a halant [VIRAMA_EDIT_COST], a nasal sign
+         * [NASAL_EDIT_COST], another sign [MISSING_SIGN_COST], a member of a conjunct or a final
+         * consonant with its halant [MISSING_CONJUNCT_MEMBER_COST], a consonant or a vowel letter
+         * [GENERAL_EDIT_COST].
+         * The keys around the place play no part: a neighbouring key is evidence for a wrong
+         * character, not for a missing one.
+         */
+        internal fun missingCharacterCost(typed: String, candidate: String): Double {
+            val n = typed.length
+            val extra = candidate.length - n
+            if (extra != 1 && extra != 2) return WeightedEditDistance.EXCEEDED
+            var head = 0
+            while (head < n && typed[head] == candidate[head]) head++
+            var tail = 0
+            while (tail < n - head && typed[n - 1 - tail] == candidate[candidate.length - 1 - tail]) tail++
+            if (head + tail < n) return WeightedEditDistance.EXCEEDED
+            val c = candidate[head]
+            if (extra == 2) {
+                val d = candidate[head + 1]
+                val before = if (head > 0) candidate[head - 1] else NO_CHARACTER
+                val after = if (head + 2 < candidate.length) candidate[head + 2] else NO_CHARACTER
+                val halfBefore = DevanagariScript.isConsonant(c) && d == DevanagariScript.VIRAMA &&
+                    (DevanagariScript.isConsonant(after) || DevanagariScript.isJoiner(after) || after == NO_CHARACTER)
+                val halfAfter = c == DevanagariScript.VIRAMA && DevanagariScript.isConsonant(d) &&
+                    endsAConsonant(before)
+                return if (halfBefore || halfAfter) MISSING_CONJUNCT_MEMBER_COST else WeightedEditDistance.EXCEEDED
+            }
+            return when {
+                c == DevanagariScript.VIRAMA -> VIRAMA_EDIT_COST
+                c == DevanagariScript.ANUSVARA || c == DevanagariScript.CANDRABINDU -> NASAL_EDIT_COST
+                DevanagariScript.isDependentVowel(c) || c == DevanagariScript.VISARGA || c == DevanagariScript.NUKTA ->
+                    MISSING_SIGN_COST
+                else -> GENERAL_EDIT_COST
+            }
+        }
+
+        /**
+         * Calls [visit] with every string that is [word] with one character put back at a place
+         * before [until] (a number of code units from the start), where the result is a well-formed
+         * sequence: a consonant anywhere; a vowel letter where no sign follows; after a consonant a
+         * vowel sign, the halant (before a consonant or at the end) or the nukta; after a syllable a
+         * nasal sign or the visarga; and a member of a conjunct with its halant, before a consonant,
+         * after one, or as the last letter of the word. A string may be visited twice.
+         *
+         * Each string is one exact lookup for the caller. A word of n code units with c consonants
+         * gives at most 53 (n + 1) + 93 c + 4 n + 37 strings (37 consonants, 16 vowel letters, 15
+         * vowel signs), so the work grows in proportion to the length; words longer than
+         * [MISSING_CHARACTER_MAX_LENGTH] are left out.
+         */
+        private inline fun forEachMissingCharacterVariant(word: String, until: Int, visit: (String) -> Unit) {
+            val n = word.length
+            if (n < 2 || n > MISSING_CHARACTER_MAX_LENGTH) return
+            val one = CharArray(n + 1)
+            val two = CharArray(n + 2)
+            for (i in 0 until n) {
+                one[i + 1] = word[i]
+                two[i + 2] = word[i]
+            }
+            for (q in 0..minOf(n, until - 1)) {
+                val prev = if (q > 0) word[q - 1] else NO_CHARACTER
+                val next = if (q < n) word[q] else NO_CHARACTER
+                val afterConsonant = endsAConsonant(prev)
+                val beforeConsonant = DevanagariScript.isConsonant(next)
+                val beforeSign = isSignOnAConsonant(next)
+                val beforeJoiner = DevanagariScript.isJoiner(next)
+                if (next != DevanagariScript.NUKTA) {
+                    for (c in FIRST_CONSONANT..LAST_CONSONANT) {
+                        if (c == prev) continue
+                        one[q] = c
+                        visit(one.concatToString())
+                    }
+                }
+                if (!beforeSign) {
+                    for (c in FIRST_VOWEL..LAST_VOWEL) {
+                        if (c == prev) continue
+                        one[q] = c
+                        visit(one.concatToString())
+                    }
+                }
+                if (afterConsonant) {
+                    if (!beforeSign) {
+                        for (c in FIRST_VOWEL_SIGN..LAST_VOWEL_SIGN) {
+                            one[q] = c
+                            visit(one.concatToString())
+                        }
+                    }
+                    if (beforeConsonant || beforeJoiner || q == n) {
+                        one[q] = DevanagariScript.VIRAMA
+                        visit(one.concatToString())
+                    }
+                    if (prev != DevanagariScript.NUKTA && next != DevanagariScript.NUKTA) {
+                        one[q] = DevanagariScript.NUKTA
+                        visit(one.concatToString())
+                    }
+                }
+                val afterSyllable = afterConsonant || DevanagariScript.isDependentVowel(prev) ||
+                    DevanagariScript.isIndependentVowel(prev)
+                if (afterSyllable && !beforeSign && !DevanagariScript.isVowelModifier(next)) {
+                    one[q] = DevanagariScript.CANDRABINDU
+                    visit(one.concatToString())
+                    one[q] = DevanagariScript.ANUSVARA
+                    visit(one.concatToString())
+                    one[q] = DevanagariScript.VISARGA
+                    visit(one.concatToString())
+                }
+                if (beforeConsonant || beforeJoiner || (q == n && afterSyllable)) {
+                    two[q + 1] = DevanagariScript.VIRAMA
+                    for (c in FIRST_CONSONANT..LAST_CONSONANT) {
+                        two[q] = c
+                        visit(two.concatToString())
+                    }
+                }
+                if (afterConsonant && next != DevanagariScript.VIRAMA && next != DevanagariScript.NUKTA) {
+                    two[q] = DevanagariScript.VIRAMA
+                    for (c in FIRST_CONSONANT..LAST_CONSONANT) {
+                        two[q + 1] = c
+                        visit(two.concatToString())
+                    }
+                }
+                if (q < n) {
+                    one[q] = word[q]
+                    two[q] = word[q]
+                }
+            }
         }
 
         /**
