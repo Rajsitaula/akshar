@@ -44,10 +44,17 @@ import org.akshar.linguistics.neural.NeuralRankingInput
  * no overlay data is learned here in any session. In a password field the caller passes
  * `isSensitiveField` and the model is not asked at all. Nothing is logged. The platform calls
  * [endSession] when an input session ends: it drops the result memory and stops work in flight, so
- * that nothing derived from the text of one session is kept for the next.
+ * that nothing derived from the text of one session is kept for the next. That holds without help
+ * from the caller: a request that is still running when the session ends cannot store its row,
+ * because the result memory belongs to one session and a row is stored only into the memory of the
+ * session in which its request began.
  *
  * Threading: as [HybridTransliterationCoordinator]. [stage2Refine] and [releaseMemory] run on the
- * one worker thread of the model; [cancelPending] may be called from any thread.
+ * one worker thread of the model; [stage1Immediate], [cancelPending], [clearCache] and [endSession]
+ * may run on another thread at the same time. The rule engine, the lexicon, the user's overlay, the
+ * language model and the context rule are only read here, and all of them are safe to read from two
+ * threads at once: they hold no state that a reading call changes, apart from tables that are filled
+ * on first use, either behind a lock or with values that are the same whichever thread writes them.
  */
 @OptIn(ExperimentalAtomicApi::class)
 class NeuralPrimaryCoordinator(
@@ -64,23 +71,53 @@ class NeuralPrimaryCoordinator(
     )
     private val ranker = NeuralPrimaryRanker(lexicon, config)
 
-    // Bounded, oldest entry out first. Replaced as a whole on every change, so the typing thread can
-    // read it while the worker thread writes. Never touched in a private session or with personal data.
-    private val cache = AtomicReference<Map<String, List<TransliterationCandidate>>>(emptyMap())
+    /**
+     * The rows remembered in one input session, with what they were ranked with. Never changed, only
+     * replaced as a whole, so the typing thread can read it while the worker thread writes.
+     *
+     * [session] counts the clearings. A request notes it when it begins and its row is stored only
+     * if the number is still the same, in the same atomic step as the store: no row can arrive in
+     * the memory after [clearCache] or [endSession] has emptied it.
+     *
+     * The rows were ranked with [languageModel] and [contextRule]. When a request comes with another
+     * language model or context rule (a pack that finished loading, a field that allows no
+     * suggestions), the rows are not served and the next store starts an empty memory for the new
+     * pair. The two are compared as objects: both are immutable, so the same object ranks the same.
+     */
+    private class RowMemory(
+        val session: Long,
+        val languageModel: NepaliTypingLanguageModel?,
+        val contextRule: RomanContextRule?,
+        val rows: Map<String, List<TransliterationCandidate>>,
+    )
 
-    fun cacheSize(): Int = cache.load().size
+    // Bounded, oldest entry out first. Never touched in a private session or with personal data.
+    private val memory = AtomicReference(RowMemory(0L, null, null, emptyMap()))
 
+    fun cacheSize(): Int = memory.load().rows.size
+
+    /** Drops the remembered rows. A request that is running now will not store its row either. */
     fun clearCache() {
-        cache.store(emptyMap())
+        while (true) {
+            val before = memory.load()
+            if (memory.compareAndSet(before, RowMemory(before.session + 1, null, null, emptyMap()))) return
+        }
     }
 
     /** Stops model work in flight and returns the new generation. */
     fun cancelPending(): Long = neuralEngine?.cancelInFlight() ?: 0L
 
-    /** The end of an input session: nothing derived from its text is kept. The model stays loaded. */
+    /**
+     * The end of an input session: nothing derived from its text is kept. The model stays loaded.
+     *
+     * Besides the remembered rows this empties the lexicon's table of word analyses, which holds the
+     * candidate words of the session. A request that is still running is told to stop; if it does not
+     * notice in time its row is returned to its caller and stored nowhere.
+     */
     fun endSession() {
         neuralEngine?.cancelInFlight()
         clearCache()
+        lexicon.recognitionCache.clear()
     }
 
     /** Drops the result memory and the model's weights, when the keyboard has been idle. */
@@ -115,6 +152,8 @@ class NeuralPrimaryCoordinator(
         if (neuralEngine != null && !isSensitiveField && !isPrivateSession && activeOverlay == null) {
             val hit = cacheGet(
                 cacheKey(token, previousNepaliWord, previousPreviousNepaliWord, maxCandidates, allowPossiblyOffensive),
+                languageModel,
+                contextRule,
             )
             if (hit != null) {
                 return Stage1Result(hit, shouldRunNeural = false, GateSkipReason.CACHE_HIT, servedFromCache = true)
@@ -156,75 +195,84 @@ class NeuralPrimaryCoordinator(
         if (!stage1.shouldRunNeural || engine == null) {
             return Stage2Result(stage1.candidates, neuralExecuted = false, cancelled = false, stage1.servedFromCache)
         }
-        val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
-        val token = romanizedWord.trim()
-        val lower = token.lowercase()
-        val canCache = !isPrivateSession && activeOverlay == null
-        val key = cacheKey(token, previousNepaliWord, previousPreviousNepaliWord, maxCandidates, allowPossiblyOffensive)
-        if (canCache) {
-            val hit = cacheGet(key)
-            if (hit != null) return Stage2Result(hit, neuralExecuted = false, cancelled = false, servedFromCache = true)
-        }
-        if (stale(engine, cancelGen)) return cancelled(stage1)
-        if (!engine.isLoaded && !engine.ensureLoaded()) {
-            return Stage2Result(stage1.candidates, neuralExecuted = false, cancelled = false, servedFromCache = false)
-        }
-        if (stale(engine, cancelGen)) return cancelled(stage1)
-
-        val query = if (enhancementConfig.enabled && enhancementConfig.enableChatNormalization) {
-            NikitInspiredEnhancements.normalizeElongation(lower)
-        } else {
-            lower
-        }
-        val beam = engine.beamSearch(query, config.beamWidth, config.beamWidth, cancelGen)
-        if (stale(engine, cancelGen)) return cancelled(stage1)
-        if (beam.isEmpty()) {
-            return Stage2Result(stage1.candidates, neuralExecuted = true, cancelled = false, servedFromCache = false)
-        }
-
-        // The rule engine once more, deeper than the row on screen: its candidates join the pool.
-        val deep = transliterator.transliterate(
-            romanizedWord = token,
-            previousNepaliWord = previousNepaliWord,
-            maxCandidates = config.ruleDepth + 1,
-            overlay = activeOverlay,
-            allowPossiblyOffensive = allowPossiblyOffensive,
-            englishEngine = englishEngine,
-            previousPreviousNepaliWord = previousPreviousNepaliWord,
-            languageModel = languageModel,
-            contextRule = contextRule,
-        )
-        val toScore = ranker.candidatesToScore(deep, beam)
-        val ruleScores = HashMap<String, Double>(toScore.size * 2)
-        if (toScore.isNotEmpty()) {
-            val scores = engine.scoreCandidates(query, toScore, cancelGen)
+        // The session this request belongs to. Its row is stored only if this is still the session.
+        val session = memory.load().session
+        try {
+            val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
+            val token = romanizedWord.trim()
+            val lower = token.lowercase()
+            val canCache = !isPrivateSession && activeOverlay == null
+            val key = cacheKey(
+                token, previousNepaliWord, previousPreviousNepaliWord, maxCandidates, allowPossiblyOffensive,
+            )
+            if (canCache) {
+                val hit = cacheGet(key, languageModel, contextRule)
+                if (hit != null) {
+                    return Stage2Result(hit, neuralExecuted = false, cancelled = false, servedFromCache = true)
+                }
+            }
             if (stale(engine, cancelGen)) return cancelled(stage1)
-            if (scores.size == toScore.size) for (i in toScore.indices) ruleScores[toScore[i]] = scores[i]
-        }
+            if (!engine.isLoaded && !engine.ensureLoaded()) return ruleRow(stage1, neuralExecuted = false)
+            if (stale(engine, cancelGen)) return cancelled(stage1)
 
-        val mixed = enhancementConfig.mode == TransliterationMode.BILINGUAL_MIXED
-        val englishFirst = mixed && stage1.candidates.firstOrNull()?.isVerbatim == true
-        val ranked = ranker.rank(
-            NeuralRankingInput(
-                token = token,
-                lowerQuery = query,
-                ruleCandidates = deep,
-                beam = beam,
-                ruleLogProbabilities = ruleScores,
-                maxCandidates = maxCandidates,
-                englishFirst = englishFirst,
-                properNounOnly = englishFirst && onlyProperNounEvidence(token, lower, activeOverlay),
+            val query = if (enhancementConfig.enabled && enhancementConfig.enableChatNormalization) {
+                NikitInspiredEnhancements.normalizeElongation(lower)
+            } else {
+                lower
+            }
+            val beam = engine.beamSearch(query, config.beamWidth, config.beamWidth, cancelGen)
+            if (stale(engine, cancelGen)) return cancelled(stage1)
+            if (beam.isEmpty()) return ruleRow(stage1, neuralExecuted = true)
+
+            // The rule engine once more, deeper than the row on screen: its candidates join the pool.
+            val deep = transliterator.transliterate(
+                romanizedWord = token,
+                previousNepaliWord = previousNepaliWord,
+                maxCandidates = config.ruleDepth + 1,
                 overlay = activeOverlay,
                 allowPossiblyOffensive = allowPossiblyOffensive,
-                immediateRow = stage1.candidates,
-                context = if (previousNepaliWord == null) null else { scores ->
-                    languageModel?.addContextEvidence(scores, previousNepaliWord, previousPreviousNepaliWord)
-                    (contextRule ?: RomanContextRule.DEFAULT).apply(scores, previousNepaliWord, lexicon)
-                },
-            ),
-        )
-        if (canCache) cachePut(key, ranked)
-        return Stage2Result(ranked, neuralExecuted = true, cancelled = false, servedFromCache = false)
+                englishEngine = englishEngine,
+                previousPreviousNepaliWord = previousPreviousNepaliWord,
+                languageModel = languageModel,
+                contextRule = contextRule,
+            )
+            val toScore = ranker.candidatesToScore(deep, beam)
+            val ruleScores = HashMap<String, Double>(toScore.size * 2)
+            if (toScore.isNotEmpty()) {
+                val scores = engine.scoreCandidates(query, toScore, cancelGen)
+                if (stale(engine, cancelGen)) return cancelled(stage1)
+                if (scores.size == toScore.size) for (i in toScore.indices) ruleScores[toScore[i]] = scores[i]
+            }
+
+            val mixed = enhancementConfig.mode == TransliterationMode.BILINGUAL_MIXED
+            val englishFirst = mixed && stage1.candidates.firstOrNull()?.isVerbatim == true
+            val ranked = ranker.rank(
+                NeuralRankingInput(
+                    token = token,
+                    lowerQuery = query,
+                    ruleCandidates = deep,
+                    beam = beam,
+                    ruleLogProbabilities = ruleScores,
+                    maxCandidates = maxCandidates,
+                    englishFirst = englishFirst,
+                    properNounOnly = englishFirst && onlyProperNounEvidence(token, lower, activeOverlay),
+                    overlay = activeOverlay,
+                    allowPossiblyOffensive = allowPossiblyOffensive,
+                    immediateRow = stage1.candidates,
+                    context = if (previousNepaliWord == null) null else { scores ->
+                        languageModel?.addContextEvidence(scores, previousNepaliWord, previousPreviousNepaliWord)
+                        (contextRule ?: RomanContextRule.DEFAULT).apply(scores, previousNepaliWord, lexicon)
+                    },
+                ),
+            )
+            if (canCache) cachePut(session, languageModel, contextRule, key, ranked)
+            return Stage2Result(ranked, neuralExecuted = true, cancelled = false, servedFromCache = false)
+        } finally {
+            // The session ended while this request ran: the rule engine and the ranking may have
+            // written analyses of its candidate words into the lexicon's table after endSession
+            // emptied it. Empty it once more, whichever way the request ends.
+            if (memory.load().session != session) lexicon.recognitionCache.clear()
+        }
     }
 
     private fun skipReason(
@@ -270,6 +318,9 @@ class NeuralPrimaryCoordinator(
         return !savedLatin
     }
 
+    private fun ruleRow(stage1: Stage1Result, neuralExecuted: Boolean) =
+        Stage2Result(stage1.candidates, neuralExecuted = neuralExecuted, cancelled = false, servedFromCache = false)
+
     private fun cancelled(stage1: Stage1Result) =
         Stage2Result(stage1.candidates, neuralExecuted = false, cancelled = true, servedFromCache = false)
 
@@ -288,21 +339,37 @@ class NeuralPrimaryCoordinator(
         return "$mode|$offensive|$maxCandidates|${previousPrevious.orEmpty()}|${previous.orEmpty()}|$token"
     }
 
-    private fun cacheGet(key: String): List<TransliterationCandidate>? = cache.load()[key]
+    private fun cacheGet(
+        key: String,
+        languageModel: NepaliTypingLanguageModel?,
+        contextRule: RomanContextRule?,
+    ): List<TransliterationCandidate>? {
+        val now = memory.load()
+        if (now.languageModel !== languageModel || now.contextRule !== contextRule) return null
+        return now.rows[key]
+    }
 
-    private fun cachePut(key: String, value: List<TransliterationCandidate>) {
+    private fun cachePut(
+        session: Long,
+        languageModel: NepaliTypingLanguageModel?,
+        contextRule: RomanContextRule?,
+        key: String,
+        value: List<TransliterationCandidate>,
+    ) {
         val limit = config.maxCacheEntries
         if (limit <= 0) return
         while (true) {
-            val before = cache.load()
-            val after = LinkedHashMap(before)
-            after.remove(key)
-            after[key] = value
-            while (after.size > limit) {
-                val eldest = after.keys.firstOrNull() ?: break
-                after.remove(eldest)
+            val before = memory.load()
+            if (before.session != session) return
+            val samePair = before.languageModel === languageModel && before.contextRule === contextRule
+            val rows = if (samePair) LinkedHashMap(before.rows) else LinkedHashMap()
+            rows.remove(key)
+            rows[key] = value
+            while (rows.size > limit) {
+                val eldest = rows.keys.firstOrNull() ?: break
+                rows.remove(eldest)
             }
-            if (cache.compareAndSet(before, after)) return
+            if (memory.compareAndSet(before, RowMemory(session, languageModel, contextRule, rows))) return
         }
     }
 }

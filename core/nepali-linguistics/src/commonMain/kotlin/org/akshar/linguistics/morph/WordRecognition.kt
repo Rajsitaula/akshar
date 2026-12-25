@@ -180,6 +180,14 @@ internal class RecognitionCache(slots: Int = DEFAULT_SLOTS) {
         table.storeAt(slotOf(recognition.word), recognition)
     }
 
+    /**
+     * Forgets every answer. The table holds the words that were asked about, among them the
+     * candidate words of what the user typed, so it is emptied when an input session ends.
+     */
+    fun clear() {
+        for (slot in 0..mask) table.storeAt(slot, null)
+    }
+
     private fun slotOf(word: String): Int {
         val h = word.hashCode()
         return (h xor (h ushr 15)) and mask

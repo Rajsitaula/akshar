@@ -75,9 +75,11 @@ Defaults (`NeuralRankingConfig.DEFAULT`):
 The development words are Akshar's two development sets (`benchmarks/datasets/romanized_words.jsonl`,
 120 words, and `v2_realworld`, 270 words) and the development split of the independent evaluation
 set (1,692 words). One setting applies to all words; no word was added to any lexicon and nothing was
-tuned per word. The Nepalipi benchmark and every held-out split were not used. Over the whole range
-tried the number of first-place hits changed by less than one point (3,022 to 3,117 of 4,164 word and
-mode pairs in the second pass), so the exact values matter little.
+tuned per word. The Nepalipi benchmark and every held-out split were not used. Of the 4,164 word and
+mode pairs the committed setting has 3,114 right at first place. Over the whole grid of the vocabulary
+weights the count moved between 3,022 and 3,114 (2.2 points); near the chosen values it is flat (eight
+of ten neighbouring settings within three words of the best, which is 3,117 with `formBonus` 4.0), so
+the exact values matter little.
 
 ## The row
 
@@ -118,7 +120,27 @@ The model runs on the device and stores nothing.
 - `StepRuntimeNeuralEngine` drops the scores it remembers while one word is ranked at the end of
   every call.
 - **The platform must call `NeuralPrimaryCoordinator.endSession()` when an input session ends.** It
-  stops work in flight and clears the result memory.
+  stops work in flight, clears the result memory and empties the lexicon's table of word analyses
+  (`RecognitionCache`, in RAM, shared by every feature that reads the lexicon), which holds the
+  candidate words of the session.
+- **A request that outlives its session stores nothing.** The result memory carries a session
+  number that every clearing raises. A request notes the number when it begins, and its row is stored
+  only if the number is unchanged, in the same atomic step as the store. If the number changed while
+  the request ran, the request also empties the table of word analyses again when it ends. This does
+  not depend on the platform cancelling the request. One limit: a caller that passes no generation
+  and calls `stage2Refine` for a word of an earlier session after that session ended starts a new
+  request, which belongs to the new session.
+- **Rows ranked with another language model or context rule are not served.** The result memory
+  remembers which language model and which context rule its rows were ranked with (the objects
+  themselves; both are immutable). A request that comes with another one, for example after an
+  optional pack finished loading, does not get the old rows, and the next store starts an empty
+  memory. The key was not extended instead because the shared code has no stable identity for the
+  two objects other than the objects themselves, and a hash in a text key could collide.
+- The result memory is not used at all while the user's overlay holds active data (learned words,
+  shortcuts, choices): such a user gets a model call for every request. A correct way to keep the
+  memory is to bind it to the overlay's snapshot object in the same way as to the language model;
+  that is not built, because the snapshot changes with every learned word and because rows ranked
+  with personal data would then stay in RAM until the session ends.
 
 This is also recorded in `docs/THREAT_MODEL.md` (sensitive input field matrix).
 
@@ -126,9 +148,9 @@ This is also recorded in `docs/THREAT_MODEL.md` (sensitive input field matrix).
 
 All figures: Raspberry Pi 5, desktop. Model `v8_compact` (MIT, `NikitHamal/transliteration-lm` at
 `ac9a8b83b795b9c981a8db4250cb46d893c03b25`), int8, ONNX Runtime 1.22.0, Akshar's own lexicon and
-morphology, no upstream lexicon. The table is a replay of the ranking formula over recorded outputs
-of the real rule engine and the real model; the runs of the Kotlin coordinator itself are in the
-research report.
+morphology, no upstream lexicon, no language-model pack. The table is from runs of the Kotlin
+coordinator itself with its default settings; a replay of the ranking formula over recorded outputs
+of the rule engine and the model gives the same numbers.
 
 Independent evaluation set, development split, 1,506 words whose target is Devanagari (their Roman
 input is human-attested for 522, rule-generated for 680 and AI-written for 304; none is
@@ -142,7 +164,7 @@ human-verified). First candidate right / right within three / within five, in pe
 | **Neural-primary ranking (this code)** | **77.29 / 88.25 / 90.37** | **70.85 / 87.78 / 90.37** |
 
 In mixed mode 166 of the 1,506 words keep the Latin word first because the rule engine reads them as
-English (103 of them only through a capitalised entry). Of the 186 inputs of the same set that must
+English (98 of them only through a capitalised entry). Of the 186 inputs of the same set that must
 stay Latin, 174 (93.55 %) stay Latin with every engine: the neural-primary ranking does not change
 the English decision.
 
