@@ -164,6 +164,7 @@ The web platform is deployed independently from the mobile keyboards and does no
 | **Shrota ASR pipeline port & word-boundary rules (Offline Voice and Full Editions)** | `app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/shrota/{ShrotaFeatures,ShrotaCtc,ShrotaBoundary}.kt`, `app/src/shrota/assets/voice/shrota/boundary-rules.v1.json` | Copyright (c) 2026 Nikit Hamal ([`NikitHamal/asr`](https://github.com/NikitHamal/asr) @ `53151b0284a223083e7c70c63807cb37c5250645`) | **MIT** (same text as the NikitHamal/transliteration license below) | Kotlin port of `js/features.js`, `js/ctc.js` (greedy) and `js/boundary.js`; `boundary-rules.v1.json` is bundled unmodified. Powered by Shrota ASR. |
 | **Shrota Tiny v9 model files (Offline Voice and Full Editions)** | `app/src/shrota/assets/voice/shrota/{model.int8.onnx,tokenizer.json,cmvn.json,LICENSE-MODELS.md}` | <!--voice:tpn-source-->Copyright (c) 2026 Nikit Hamal ([`NikitHamal/asr`](https://github.com/NikitHamal/asr) @ `53151b0284a223083e7c70c63807cb37c5250645`, `model_tiny_v8/`; identical to [`NikitHamal/shrota-tiny-v9`](https://huggingface.co/NikitHamal/shrota-tiny-v9) @ `2aedf7a838cb6a9c8d33944a6df924af78ae92b4`)<!--/voice--> | <!--voice:tpn-licence-->**CC BY 4.0** ([`CC-BY-4.0`](https://creativecommons.org/licenses/by/4.0/); upstream's notice is bundled as `LICENSE-MODELS.md`, see [upstream](https://github.com/NikitHamal/asr/blob/60cd2c611d51a2655e4c7453c0ab95d7183f0a68/LICENSE-MODELS.md))<!--/voice--> | <!--voice:tpn-notes-->Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: none. Bundled byte for byte in the Offline Voice and Full Editions. A separate work from Akshar's Apache-2.0 code: neither licence extends to the other. SHA-256 values, the upstream revisions and the evidence of the relicensing are in `docs/ASSET_PROVENANCE.json` and are checked by `tools/provenance/voice_model.py --check` and `tools/sbom/validate_compliance.py`. Not present in the Strict Offline Edition. See `docs/architecture/VOICE_MODEL_DISTRIBUTION.md`.<!--/voice--> |
 | **Mukta (Store Assets Only)** | `store/google-play/_src/fonts/Mukta-*.ttf` | Copyright (c) 2014, Girish Dalvi, Ek Type | SIL OFL 1.1 | Google Play listing graphics only; **not** packaged in APK |
+| **Fluent Emoji, Flat style (artwork of Emoji Studio)** | `app/src/main/assets/ime/emojistudio/{index.tsv,parts-*.tsv,PROVENANCE.json,LICENSE-FLUENT-EMOJI.txt}` | Copyright (c) Microsoft Corporation ([`microsoft/fluentui-emoji`](https://github.com/microsoft/fluentui-emoji) @ `1ffb34c752ecf5d402f04cfb4b392c77f57c54bc`) | **MIT** (full text below) | Modified: 969 Flat style emoji converted to plain outlines and split into reusable parts by `tools/emoji-studio/build_pack.py`; blended on the device, nothing fetched (`app/src/main/config/libraries/microsoft-fluent-emoji.json`) |
 | **Yatra One (Artistic Sticker Font)** | `app/src/main/res/font/akshar_art_yatra_one.ttf` | Copyright 2014 The Yatra Project Authors ([Google Fonts](https://github.com/google/fonts/tree/main/ofl/yatraone)) | **OFL-1.1** | Unmodified open-source Devanagari calligraphy display font for offline Nepali stickers (`app/src/main/config/libraries/google-fonts-devanagari.json`) |
 | **Kalam Bold (Artistic Sticker Font)** | `app/src/main/res/font/akshar_art_kalam_bold.ttf` | Copyright (c) 2014, Indian Type Foundry ([Google Fonts](https://github.com/google/fonts/tree/main/ofl/kalam)) | **OFL-1.1** | Unmodified open-source hand-brushed Devanagari font for offline Nepali stickers (`app/src/main/config/libraries/google-fonts-devanagari.json`) |
 | **Rozha One (Artistic Sticker Font)** | `app/src/main/res/font/akshar_art_rozha_one.ttf` | Copyright (c) 2014, Indian Type Foundry ([Google Fonts](https://github.com/google/fonts/tree/main/ofl/rozhaone)) | **OFL-1.1** | Unmodified open-source Devanagari display poster font for offline Nepali stickers (`app/src/main/config/libraries/google-fonts-devanagari.json`) |
@@ -239,6 +240,32 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 <!-- AKSHAR:TRANSLIT-MODEL:END id="licence-text" -->
+
+### MIT License - Fluent Emoji (microsoft/fluentui-emoji)
+
+```text
+MIT License
+
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE
+```
 
 ---
 

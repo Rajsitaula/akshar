@@ -1,0 +1,138 @@
+{
+  "schema": "akshar-emoji-studio-pack-v1",
+  "name": "Akshar Emoji Studio parts pack",
+  "pack_format": 1,
+  "distribution_class": "production",
+  "license_spdx": "MIT",
+  "copyright": "Copyright (c) Microsoft Corporation.",
+  "attribution": "Fluent Emoji (Flat style), Copyright (c) Microsoft Corporation, MIT License. Modified by The Akshar Contributors: converted to plain outlines, split into reusable parts and recombined.",
+  "source": {
+    "repository": "https://github.com/microsoft/fluentui-emoji",
+    "commit": "1ffb34c752ecf5d402f04cfb4b392c77f57c54bc",
+    "paths": [
+      "LICENSE",
+      "assets/*/Flat/*.svg",
+      "assets/*/Default/Flat/*.svg",
+      "assets/*/metadata.json"
+    ],
+    "licence_file": "LICENSE",
+    "licence_file_sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+  },
+  "changes": "Each Flat SVG was converted to filled outlines in absolute coordinates rounded to 1/100 of a canvas unit (rectangles, circles, ellipses, arcs and transforms resolved), every outline was given a role, and a circle for the place of a face was computed. Names and keywords come from metadata.json. People, flags, symbols, a short list of emoji that do not suit blending and emoji drawn with gradients or strokes are left out. No colour or outline was redrawn; nothing from any other artwork set is included.",
+  "built_by": "tools/emoji-studio/build_pack.py",
+  "summary": {
+    "emoji": 969,
+    "parts": 6679,
+    "kinds": {
+      "animal": 17,
+      "being": 135,
+      "creature": 9,
+      "face": 101,
+      "heart": 12,
+      "thing": 695
+    },
+    "roles": {
+      "body": 5650,
+      "cheeks": 13,
+      "extra": 50,
+      "eyes": 470,
+      "head": 317,
+      "mouth": 174,
+      "top": 5
+    },
+    "wearable": 9,
+    "shards": 16,
+    "left_out": {
+      "group Flags": 8,
+      "group People & Body": 343,
+      "group Symbols": 223,
+      "listed as left out": 44,
+      "unsupported: gradient fill": 3,
+      "unsupported: stroke": 5
+    },
+    "left_out_unsupported": [
+      "Elevator",
+      "Eleven oclock",
+      "Flying disc",
+      "Folding hand fan",
+      "Lab coat",
+      "Phoenix bird",
+      "Violin",
+      "Wing"
+    ]
+  },
+  "files": {
+    "LICENSE-FLUENT-EMOJI.txt": {
+      "bytes": 1141,
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    "index.tsv": {
+      "bytes": 92417,
+      "sha256": "e6ed400b269e72cad89514cf122d3e730cca2d95dfc52799f3e52aeaf76b52e6"
+    },
+    "parts-00.tsv": {
+      "bytes": 105559,
+      "sha256": "1e6d378909aa8bfa120e2b45cddb6467e736f62ca4364057b3d8560ef71727eb"
+    },
+    "parts-01.tsv": {
+      "bytes": 97001,
+      "sha256": "76377367e292008affdbaf10adf355259c58618954a03f9d856aef42107b9f01"
+    },
+    "parts-02.tsv": {
+      "bytes": 99143,
+      "sha256": "e9416f32c64e15702dfaffcdd63f22c1c05959dea9991974ead3fcb8829e1847"
+    },
+    "parts-03.tsv": {
+      "bytes": 145057,
+      "sha256": "f25b5d7621e40038777b36d5bdb4901e4f43f8dfd51d871c39189514ff8c2dcf"
+    },
+    "parts-04.tsv": {
+      "bytes": 146405,
+      "sha256": "637533fa0556495cf6dd1cfae95aa743152229e568d43b545a4e98b503c7754e"
+    },
+    "parts-05.tsv": {
+      "bytes": 102879,
+      "sha256": "59a9b295ebda99387d798562272cffe349ac4a2dcd1503773f95a23451c76456"
+    },
+    "parts-06.tsv": {
+      "bytes": 101297,
+      "sha256": "46c963ef729c7f59559ba829eea1b3e8c181b126a24caa510754a0df13861a7b"
+    },
+    "parts-07.tsv": {
+      "bytes": 133037,
+      "sha256": "ff0f1caaf60fef30382e9f928e10dc03ccbff2f6db6e62f7c5db14eb17150de3"
+    },
+    "parts-08.tsv": {
+      "bytes": 132283,
+      "sha256": "ba725b79bc0d328dd10ba35c4374e178d86df6a3780d314ef0ec6443086127b3"
+    },
+    "parts-09.tsv": {
+      "bytes": 124533,
+      "sha256": "b48d92872772c463bc3719fa4dc2ebae2204b65396d2498649db418910b47589"
+    },
+    "parts-10.tsv": {
+      "bytes": 117474,
+      "sha256": "2c7006f38423d39bfb92f2b56a5ee5da0d987ff6d63ac50f07640e93402203ec"
+    },
+    "parts-11.tsv": {
+      "bytes": 115777,
+      "sha256": "147230228401f28e285173d90e860bee3909be411dc7859273107a999abcd347"
+    },
+    "parts-12.tsv": {
+      "bytes": 102090,
+      "sha256": "c72ea628334e63acdbe239eee83a73ef06a5f77c55e3a1fd9656676120faa3fe"
+    },
+    "parts-13.tsv": {
+      "bytes": 79432,
+      "sha256": "c268f6b00ca3d31df6f912c828f7be425bde97f1a11de01503a45946c21b46ab"
+    },
+    "parts-14.tsv": {
+      "bytes": 85937,
+      "sha256": "92fcb0ac632704169a59a5ac363c870b70baebe2c77ac5095ef7492d95571aa8"
+    },
+    "parts-15.tsv": {
+      "bytes": 11488,
+      "sha256": "df4a92a2ffcd92c623945655020c772ee6d29123bfe3a630a2e552607c8e5088"
+    }
+  }
+}

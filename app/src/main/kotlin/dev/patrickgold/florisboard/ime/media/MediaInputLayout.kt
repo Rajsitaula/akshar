@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Icon
@@ -75,6 +75,7 @@ import dev.patrickgold.florisboard.ime.keyboard.FlorisImeSizing
 import dev.patrickgold.florisboard.ime.keyboard.KeyData
 import dev.patrickgold.florisboard.ime.media.emoji.EmojiData
 import dev.patrickgold.florisboard.ime.media.emoji.EmojiPaletteView
+import dev.patrickgold.florisboard.ime.media.studio.EmojiStudioPanel
 import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
 import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
 import dev.patrickgold.florisboard.ime.utilities.NepaliStickersPanel
@@ -114,6 +115,9 @@ fun MediaInputLayout(
             MediaPanelTab.STICKERS -> NepaliStickersPanel(
                 modifier = Modifier.weight(1f),
             )
+            MediaPanelTab.STUDIO -> EmojiStudioPanel(
+                modifier = Modifier.weight(1f),
+            )
         }
         SnyggRow(
             elementName = FlorisImeUi.MediaBottomRow.elementName,
@@ -132,13 +136,13 @@ fun MediaInputLayout(
                     fontWeight = FontWeight.Bold,
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
             MediaPanelTabSwitcher(
                 activeTab = activeTab,
                 onTabSelected = { tab -> activeTab = tab },
-                modifier = Modifier.fillMaxHeight(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
             )
-            Spacer(modifier = Modifier.weight(1f))
             KeyboardLikeButton(
                 elementName = FlorisImeUi.MediaBottomRowButton.elementName,
                 inputEventDispatcher = keyboardManager.inputEventDispatcher,
@@ -152,8 +156,8 @@ fun MediaInputLayout(
 }
 
 /**
- * Top-level Emoji / Stickers tab switcher rendered in the centre of the media panel bottom row,
- * so Stickers are always one tap away after opening the Emoji panel.
+ * Top-level Emoji / Stickers / Emoji Studio tab switcher rendered in the centre of the media panel
+ * bottom row, so Stickers and Emoji Studio are always one tap away after opening the Emoji panel.
  */
 @Composable
 private fun MediaPanelTabSwitcher(
@@ -171,9 +175,11 @@ private fun MediaPanelTabSwitcher(
     val inactiveColor = inactiveStyle.foreground(fallbackColor).copy(alpha = 0.78f)
     val activeColor = activeStyle.foreground(fallbackColor)
 
+    // The tabs share the room between the two keys of the row; on a narrow phone a label is cut short
+    // instead of pushing the last tab off the screen.
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (tab in MediaPanelTab.ordered) {
@@ -181,14 +187,17 @@ private fun MediaPanelTabSwitcher(
             val label = when (tab) {
                 MediaPanelTab.EMOJI -> stringRes(R.string.akshar__media__tab_emoji)
                 MediaPanelTab.STICKERS -> stringRes(R.string.akshar__media__tab_stickers)
+                MediaPanelTab.STUDIO -> stringRes(R.string.akshar__media__tab_studio)
             }
             val icon: ImageVector = when (tab) {
                 MediaPanelTab.EMOJI -> Icons.Default.EmojiEmotions
                 MediaPanelTab.STICKERS -> Icons.Default.Image
+                MediaPanelTab.STUDIO -> Icons.Default.AutoAwesome
             }
             val color = if (isSelected) activeColor else inactiveColor
             Column(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Tab) {
                         inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
@@ -198,11 +207,11 @@ private fun MediaPanelTabSwitcher(
                         contentDescription = label
                         selected = isSelected
                     }
-                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -214,7 +223,7 @@ private fun MediaPanelTabSwitcher(
                     Text(
                         text = label,
                         color = color,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         softWrap = false,

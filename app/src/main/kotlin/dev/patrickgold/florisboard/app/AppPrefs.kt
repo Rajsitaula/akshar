@@ -264,6 +264,12 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             default = EmojiHistory.Empty,
             serializer = EmojiHistory.Serializer,
         )
+
+        /** Recent and favourite blends of Emoji Studio, in the text form of `StudioHistory`. Device only. */
+        val studioHistory = string(
+            key = "emoji__studio_history",
+            default = "",
+        )
         val historyPinnedUpdateStrategy = enum(
             key = "emoji__history_pinned_update_strategy",
             default = EmojiHistory.UpdateStrategy.MANUAL_SORT_PREPEND,

@@ -17,7 +17,8 @@
     "rust-jni-rs",
     "shrota-asr",
     "shrota-tiny-v9-model",
-    "transliteration-lm-v8-compact"
+    "transliteration-lm-v8-compact",
+    "microsoft-fluent-emoji"
   ],
   "forbidden_aboutlibraries_ids": [
     "icu4c",
@@ -106,7 +107,7 @@
   "stickers_audit": {
     "bundled_in_apk": true,
     "status": "original-apache-2.0-vector",
-    "notes": "24 original Apache-2.0 Nepali character VectorDrawables (app/src/main/res/drawable/akshar_sticker_*.xml) plus offline artistic Devanagari text stickers rendered locally via Android Canvas, StaticLayout, and AnimatedGifEncoder. Zero third-party raster sticker packs are bundled."
+    "notes": "24 original Apache-2.0 Nepali character VectorDrawables (app/src/main/res/drawable/akshar_sticker_*.xml) plus offline artistic Devanagari text stickers rendered locally via Android Canvas, StaticLayout, and AnimatedGifEncoder. Zero third-party raster sticker packs are bundled. Emoji Studio draws its blended stickers on the device from the outlines of the MIT-licensed Fluent Emoji (Flat style) parts pack under app/src/main/assets/ime/emojistudio/ (group fluent-emoji-studio-parts); no picture of a finished blend and no artwork of Google's Emoji Kitchen is bundled or fetched."
   },
   "bundled_asset_groups": [
     {
@@ -580,6 +581,39 @@
         "use": "NeuralParitySelfTest compares the answers of the bundled model on the device with these: token ids, first decoder step, five beam candidates with scores, teacher-forced scores. Run from the developer tools; its result is part of the device report.",
         "packaging": "The asset folder is added to the debug source set and only when the build is made with -Pakshar.neural=true (app/build.gradle.kts). No release build and no build without the model contains the file; tools/sbom/validate_compliance.py refuses a package that holds it without the complete recorded model."
       }
+    },
+    {
+      "id": "fluent-emoji-studio-parts",
+      "name": "Emoji Studio parts pack: Fluent Emoji (Flat style) outlines, split into reusable parts",
+      "asset_globs": [
+        "ime/emojistudio/LICENSE-FLUENT-EMOJI.txt",
+        "ime/emojistudio/PROVENANCE.json",
+        "ime/emojistudio/index.tsv",
+        "ime/emojistudio/parts-00.tsv",
+        "ime/emojistudio/parts-01.tsv",
+        "ime/emojistudio/parts-02.tsv",
+        "ime/emojistudio/parts-03.tsv",
+        "ime/emojistudio/parts-04.tsv",
+        "ime/emojistudio/parts-05.tsv",
+        "ime/emojistudio/parts-06.tsv",
+        "ime/emojistudio/parts-07.tsv",
+        "ime/emojistudio/parts-08.tsv",
+        "ime/emojistudio/parts-09.tsv",
+        "ime/emojistudio/parts-10.tsv",
+        "ime/emojistudio/parts-11.tsv",
+        "ime/emojistudio/parts-12.tsv",
+        "ime/emojistudio/parts-13.tsv",
+        "ime/emojistudio/parts-14.tsv",
+        "ime/emojistudio/parts-15.tsv"
+      ],
+      "license_spdx": "MIT",
+      "license_status": "verified-open",
+      "copyright": "Copyright (c) Microsoft Corporation. (microsoft/fluentui-emoji @ 1ffb34c752ecf5d402f04cfb4b392c77f57c54bc, Flat style SVG files and metadata.json; LICENSE SHA-256 c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383). Modified by The Akshar Contributors: converted to plain outlines and split into reusable parts by tools/emoji-studio/build_pack.py.",
+      "source_url": "https://github.com/microsoft/fluentui-emoji",
+      "provenance_file": "app/src/main/assets/ime/emojistudio/PROVENANCE.json",
+      "distribution_class": "production",
+      "editions": ["offline", "voice", "full"],
+      "aboutlibraries_id": "microsoft-fluent-emoji"
     }
   ],
   "non_asset_bundled_attributions": [
