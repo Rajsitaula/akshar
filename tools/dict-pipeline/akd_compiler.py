@@ -35,6 +35,10 @@ HEADER_FLAG_ROMAN_INDEX = 1 << 0         # bit 0 (1): Section 2 Roman loose-key 
 HEADER_FLAG_SKELETON_INDEX = 1 << 1      # bit 1 (2): Section 3 Consonant skeleton index
 HEADER_FLAG_MWE_TABLE = 1 << 2           # bit 2 (4): Section 4 MWE continuation table
 HEADER_FLAG_DEVA_SKELETON_INDEX = 1 << 3  # bit 3 (8): Section 5 Devanagari skeleton index
+HEADER_FLAG_RECOGNITION_TAIL = 1 << 4     # bit 4 (16): Section 6 recognition tail (words without records)
+# What a reader answers for a word of the recognition tail: tier UNVERIFIED with the EXTENDED bit,
+# and the lowest weight. The section stores neither; AksharBinaryLexicon.kt has the same constants.
+RECOGNITION_TAIL_FLAGS = (7 << 4) | 4
 
 # Word entry flags (uint8)
 FLAG_NONE = 0
@@ -843,6 +847,85 @@ def _encode_mwe_section(
 # ---------------------------------------------------------------------------
 
 
+TAIL_FINAL = 1 << 23           # a word ends on this transition
+TAIL_LAST = 1 << 22            # the last transition of its state
+TAIL_TARGET_MASK = (1 << 22) - 1
+TAIL_SECTION_HEADER = 12       # word count, transition count, index of the start state
+TAIL_LABEL_ZWNJ = 0x80
+TAIL_LABEL_ZWJ = 0x81
+
+
+def tail_labels(word: str) -> Optional[bytes]:
+    """The word as the labels of the recognition tail, one byte a character: the Devanagari block
+    U+0900..U+097F as its low seven bits, the two joiners as 0x80 and 0x81. ``None`` when the word
+    holds a character the tail has no label for."""
+    out = bytearray()
+    for ch in word:
+        code = ord(ch)
+        if 0x0900 <= code <= 0x097F:
+            out.append(code - 0x0900)
+        elif code == 0x200C:
+            out.append(TAIL_LABEL_ZWNJ)
+        elif code == 0x200D:
+            out.append(TAIL_LABEL_ZWJ)
+        else:
+            return None
+    return bytes(out)
+
+
+def tail_word(labels: bytes) -> str:
+    """The word of a label string (:func:`tail_labels` reversed)."""
+    return "".join(
+        "\u200c" if b == TAIL_LABEL_ZWNJ else "\u200d" if b == TAIL_LABEL_ZWJ else chr(0x0900 + b) for b in labels
+    )
+
+
+def _encode_tail_section(sorted_labels: Sequence[bytes]) -> bytes:
+    """Encodes Section 6 (recognition tail): word_count, transition_count, root index, then the
+    transitions of a minimal acyclic automaton that accepts exactly the given words.
+
+    A state is a run of transitions, four bytes each: label << 24, TAIL_FINAL when a word ends on the
+    transition, TAIL_LAST on the last one of the state, and in the low 22 bits the index of the first
+    transition of the next state (0: none; transition 0 is an unused entry). Equal states are stored
+    once, which is what makes the automaton minimal: the endings that many words share take the room
+    of one. ``AksharBinaryLexicon.withRecognitionTail`` writes the same bytes for the same words.
+    """
+    transitions: List[int] = [0]
+    known: Dict[Tuple[int, ...], int] = {}
+
+    def state(lo: int, hi: int, depth: int) -> int:
+        # The state that reads what is left of sorted_labels[lo:hi] after ``depth`` labels they share.
+        if lo < hi and len(sorted_labels[lo]) == depth:
+            lo += 1
+        if lo >= hi:
+            return 0
+        out: List[int] = []
+        i = lo
+        while i < hi:
+            label = sorted_labels[i][depth]
+            j = i + 1
+            while j < hi and sorted_labels[j][depth] == label:
+                j += 1
+            ends = TAIL_FINAL if len(sorted_labels[i]) == depth + 1 else 0
+            out.append((label << 24) | ends | state(i, j, depth + 1))
+            i = j
+        out[-1] |= TAIL_LAST
+        key = tuple(out)
+        at = known.get(key)
+        if at is None:
+            at = len(transitions)
+            known[key] = at
+            transitions.extend(out)
+        return at
+
+    root = state(0, len(sorted_labels), 0)
+    if len(transitions) > TAIL_TARGET_MASK:
+        raise ValueError(f"Recognition tail too large: {len(transitions)} transitions")
+    return struct.pack(">III", len(sorted_labels), len(transitions), root) + struct.pack(
+        f">{len(transitions)}I", *transitions
+    )
+
+
 def compile_akd_bytes(
     entries: Dict[str, Tuple[int, int]],
     mwe_transitions: Optional[Dict[str, Dict[str, int]]] = None,
@@ -851,6 +934,7 @@ def compile_akd_bytes(
     include_roman: bool = True,
     include_skeleton: bool = True,
     include_deva_skeleton: bool = True,
+    recognition_tail: Iterable[str] = (),
 ) -> Tuple[bytes, Dict[str, Any]]:
     """Compiles a word lexicon and optional MWE table into AKD1 v1 binary bytes."""
     if block_size <= 0 or block_size > 65535:
@@ -982,6 +1066,21 @@ def compile_akd_bytes(
         prov_bytes = struct.pack(">H", len(prov_utf8)) + prov_utf8
         payload.extend(prov_bytes)
 
+    # Section 6: words that are recognized and nothing more. A word with a record is left out.
+    tail_section_offset = 0
+    tail_candidates = {
+        w for w in (normalize_devanagari(raw) for raw in recognition_tail) if w and w not in normalized_entries
+    }
+    tail_labelled = {labels for labels in (tail_labels(w) for w in tail_candidates) if labels}
+    tail_skipped = len(tail_candidates) - len(tail_labelled)
+    tail_sorted = sorted(tail_labelled)
+    tail_section_bytes = b""
+    if tail_sorted:
+        tail_section_offset = AKD_HEADER_SIZE + len(payload)
+        tail_section_bytes = _encode_tail_section(tail_sorted)
+        payload.extend(tail_section_bytes)
+        header_flags |= HEADER_FLAG_RECOGNITION_TAIL
+
     payload_bytes = bytes(payload)
     payload_crc32 = zlib.crc32(payload_bytes) & 0xFFFFFFFF
 
@@ -998,7 +1097,7 @@ def compile_akd_bytes(
         deva_skeleton_section_offset,
         provenance_offset,
         payload_crc32,
-        0,  # reserved
+        tail_section_offset,
     )
     assert len(header_bytes) == AKD_HEADER_SIZE
 
@@ -1017,6 +1116,9 @@ def compile_akd_bytes(
         "deva_skeleton_key_count": deva_skeleton_key_count,
         "deva_skeleton_section_bytes": len(deva_skeleton_section_bytes),
         "provenance_bytes": len(prov_bytes),
+        "recognition_tail_words": len(tail_sorted),
+        "recognition_tail_bytes": len(tail_section_bytes),
+        "recognition_tail_skipped": tail_skipped,
         "payload_crc32": payload_crc32,
     }
     return full_bytes, stats
@@ -1029,8 +1131,12 @@ def compile_akd_from_files(
     bigrams_tsvs: Sequence[Path] = (),
     provenance_tag: str = "",
     block_size: int = AKD_DEFAULT_BLOCK_SIZE,
+    recognition_tail: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Compiles a dictionary TSV, with optional continuation tables, into an .akd file.
+
+    ``recognition_tail`` is a word list (one word a line, plain or gzip): words the keyboard knows
+    and never offers. They get no weight, no flags and no Roman key.
 
     Every weight and every flag comes from the TSV. This tool adds no word and sets no weight of
     its own: the Nepali lexicon is weighted and classified in ``nepali_lexicon.py``.
@@ -1050,6 +1156,7 @@ def compile_akd_from_files(
         mwe_transitions=mwe_transitions,
         provenance_tag=provenance_tag,
         block_size=block_size,
+        recognition_tail=load_word_list([recognition_tail]) if recognition_tail is not None else (),
     )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1084,7 +1191,7 @@ class AkdReader:
             deva_skeleton_section_offset,
             provenance_offset,
             payload_crc32,
-            reserved,
+            tail_section_offset,
         ) = AKD_HEADER_STRUCT.unpack_from(data, 0)
 
         if magic != AKD_MAGIC:
@@ -1093,8 +1200,8 @@ class AkdReader:
             raise ValueError(f"Unsupported AKD version: {version}")
         if block_size <= 0:
             raise ValueError(f"Invalid block_size: {block_size}")
-        if reserved != 0:
-            raise ValueError(f"Non-zero reserved header field: {reserved}")
+        if bool(header_flags & HEADER_FLAG_RECOGNITION_TAIL) != (tail_section_offset > 0):
+            raise ValueError("HEADER_FLAG_RECOGNITION_TAIL inconsistent with the recognition tail offset")
 
         actual_crc32 = zlib.crc32(data[AKD_HEADER_SIZE:]) & 0xFFFFFFFF
         if actual_crc32 != payload_crc32:
@@ -1115,6 +1222,7 @@ class AkdReader:
         self.deva_skeleton_section_offset = deva_skeleton_section_offset
         self.provenance_offset = provenance_offset
         self.payload_crc32 = payload_crc32
+        self.tail_section_offset = tail_section_offset
 
         self.word_block_count = struct.unpack_from(">I", data, word_section_offset)[0]
         self.word_block_offsets_start = word_section_offset + 4
@@ -1125,6 +1233,50 @@ class AkdReader:
     @classmethod
     def from_path(cls, path: Path) -> "AkdReader":
         return cls(path.read_bytes())
+
+    def tail_words(self) -> List[str]:
+        """Every word of the recognition tail, in label order; checks the section while reading."""
+        if self.tail_section_offset == 0:
+            return []
+        off = self.tail_section_offset
+        if off < AKD_HEADER_SIZE or off + TAIL_SECTION_HEADER > len(self.data):
+            raise ValueError("Recognition tail offset outside the file")
+        count, transition_count, root = struct.unpack_from(">III", self.data, off)
+        start = off + TAIL_SECTION_HEADER
+        if transition_count > TAIL_TARGET_MASK or start + 4 * transition_count > len(self.data):
+            raise ValueError("Recognition tail exceeds the file")
+        if count <= 0 or not 0 < root < transition_count:
+            raise ValueError(f"Recognition tail: {count} words, root {root} of {transition_count} transitions")
+        transitions = struct.unpack_from(f">{transition_count}I", self.data, start)
+        found: List[bytes] = []
+        # Depth first: a word that ends on a transition, then the words below it, then the next
+        # transition of the same state. The compiler stores a state after the states it leads to,
+        # so a target lies before the transition that names it and the walk cannot loop.
+        stack: List[Tuple[int, bytes]] = [(root, b"")]
+        while stack:
+            at, prefix = stack.pop()
+            if at >= transition_count:
+                raise ValueError("Recognition tail: a state runs past the last transition")
+            transition = transitions[at]
+            text = prefix + bytes((transition >> 24,))
+            if not transition & TAIL_LAST:
+                stack.append((at + 1, prefix))
+            if transition & TAIL_FINAL:
+                found.append(text)
+            target = transition & TAIL_TARGET_MASK
+            if target:
+                if target >= at:
+                    raise ValueError("Recognition tail: a transition points forward")
+                stack.append((target, text))
+            elif not transition & TAIL_FINAL:
+                raise ValueError("Recognition tail: a path ends without a word")
+            if len(found) > count:
+                break
+        if len(found) != count:
+            raise ValueError(f"Recognition tail holds another number of words than its header says ({count})")
+        if any(found[k] >= found[k + 1] for k in range(len(found) - 1)):
+            raise ValueError("Recognition tail: words are not in strictly ascending label order")
+        return [tail_word(labels) for labels in found]
 
     def _read_provenance(self) -> str:
         plen = struct.unpack_from(">H", self.data, self.provenance_offset)[0]
@@ -1561,8 +1713,15 @@ def verify_akd(path: Path) -> Dict[str, Any]:
         if not reader.lookup_mwe(sample_mwe_key):
             raise ValueError("Section 4 MWE spot-check lookup returned empty")
 
+    # 5. Verify Section 6 (recognition tail): sorted, decodable, and no word that has a record.
+    tail = reader.tail_words()
+    for word in tail:
+        if reader.lookup_word(word) is not None:
+            raise ValueError(f"Recognition tail repeats a word of the word table: {word!r}")
+
     return {
         "valid": True,
+        "recognition_tail_words": len(tail),
         "version": reader.version,
         "block_size": reader.block_size,
         "header_flags": reader.header_flags,
@@ -1614,6 +1773,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="Short UTF-8 provenance identifier written into the AKD1 provenance footer.",
     )
     parser.add_argument(
+        "--recognition-tail",
+        type=Path,
+        default=None,
+        help="Word list (plain or gzip) of words that are recognized and never offered (Section 6).",
+    )
+    parser.add_argument(
         "--block-size",
         type=int,
         default=AKD_DEFAULT_BLOCK_SIZE,
@@ -1642,6 +1807,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             f"[AKD VERIFY OK] {args.verify}: {info['word_count']:,} words, "
             f"roman={info['roman_key_count']:,}, skel={info['skeleton_key_count']:,}, "
             f"mwe={info['mwe_key_count']:,}, deva_skel={info['deva_skeleton_key_count']:,}, "
+            f"tail={info['recognition_tail_words']:,}, "
             f"raw={info['bytes']:,} B, gzip={info['gzip_bytes']:,} B, "
             f"crc32={info['payload_crc32']}, provenance={info['provenance']!r}"
         )
@@ -1661,12 +1827,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         bigrams_tsvs=args.bigrams,
         provenance_tag=args.provenance_tag,
         block_size=args.block_size,
+        recognition_tail=args.recognition_tail,
     )
     info = verify_akd(args.output)
     print(
         f"[AKD COMPILE OK] {args.output}: {stats['word_count']:,} words, "
         f"roman={stats['roman_key_count']:,}, skel={stats['skeleton_key_count']:,}, "
         f"mwe={stats['mwe_key_count']:,}, deva_skel={stats['deva_skeleton_key_count']:,}, "
+        f"tail={stats['recognition_tail_words']:,} ({stats['recognition_tail_bytes']:,} B), "
         f"raw={stats['total_bytes']:,} B ({stats['total_bytes']/1024:.1f} KB), "
         f"gzip={stats['gzip_bytes']:,} B ({stats['gzip_bytes']/1024:.1f} KB), "
         f"crc32={info['payload_crc32']}"

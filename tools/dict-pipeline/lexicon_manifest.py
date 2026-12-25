@@ -158,7 +158,7 @@ def pack_record(pack: str, packs_dir: Path, repo_root: Path) -> Dict[str, object
         }
         for s in manifest.get("word_evidence_sources", [])  # type: ignore[union-attr]
     ]
-    return {
+    record: Dict[str, object] = {
         "id": pack,
         "title": manifest.get("title", ""),
         "version": manifest.get("version", ""),
@@ -176,6 +176,29 @@ def pack_record(pack: str, packs_dir: Path, repo_root: Path) -> Dict[str, object
         "sources": sources,
         "word_evidence_sources": evidence,
     }
+    recognition = manifest.get("recognition_words")
+    if recognition:  # the list of words the keyboard may know without offering them, and who shows them
+        record["recognition_words"] = {
+            "list": repo_path(folder / str(recognition["list"]), repo_root),  # type: ignore[index]
+            "sha256": recognition["sha256"],  # type: ignore[index]
+            "words": recognition["words"],  # type: ignore[index]
+            "what_the_list_holds": recognition["what_the_list_holds"],  # type: ignore[index]
+            "sources": [
+                {
+                    "id": s.get("id", ""),
+                    "title": s.get("title", ""),
+                    "publisher": s.get("publisher", ""),
+                    "class": s.get("class", ""),
+                    "licence_as_stated": s.get("licence", ""),
+                    "licence_url": s.get("licence_url", ""),
+                    "url": _first_url(s.get("url")),
+                    "taken": s.get("taken", ""),
+                    "words": s.get("words", 0),
+                }
+                for s in recognition["sources"]  # type: ignore[index]
+            ],
+        }
+    return record
 
 
 def read_admitted_list(path: Path) -> Dict[str, str]:
@@ -250,6 +273,32 @@ def count_entries(
 # ---------------------------------------------------------------------------------------------
 
 
+# The words by which tools/provenance/sync.py tells the question about the project's own part from the others.
+OWN_PART_MARK = "its own part"
+
+
+def recognition_record(recognition_packs: Sequence[str], packs: Mapping[str, Mapping[str, object]]) -> Dict[str, object]:
+    """The recognition tail of the file, by pack: whose lists were compiled, the classes of their
+    sources and the licences as the sources state them. Empty when the file has no tail."""
+    if not recognition_packs:
+        return {}
+    sources = [
+        source
+        for pack in recognition_packs
+        for source in (packs.get(pack, {}).get("recognition_words") or {}).get("sources", [])  # type: ignore[union-attr]
+    ]
+    return {
+        "what_this_is": (
+            "Single words the keyboard knows and never offers, stored in the same file without a weight. What "
+            "was taken from each source is the fact that a word occurs in it. Sources per pack: "
+            "packs.<pack>.recognition_words."
+        ),
+        "packs": list(recognition_packs),
+        "source_classes": sorted({str(s.get("class", "")) for s in sources}),
+        "licences_as_stated_by_the_sources": sorted({str(s.get("licence_as_stated", "")) for s in sources}),
+    }
+
+
 def licence_record(packs_in_build: Sequence[str], marks_from: Sequence[str], packs: Mapping[str, Mapping[str, object]]) -> Dict[str, object]:
     """What the licences of the packs mean for the file that holds their entries: facts and open questions."""
     ids: List[str] = []
@@ -268,16 +317,15 @@ def licence_record(packs_in_build: Sequence[str], marks_from: Sequence[str], pac
         questions.append(
             "One file (akshar_ne_v1.tsv, compiled to akshar_ne_v1.akd) holds entries and statistics that come from "
             "sources under several licences (" + ", ".join(unique) + "). The pack manifests state the licence of "
-            "each source; none of them states under which single licence the combined file is offered. The file's "
-            "header and the older notices call it LGPL-2.1 data. Decision needed: the licence statement for the "
-            "combined file."
+            "each source; none of them states a single licence for the combined file. Decision needed: the licence "
+            "statement for the combined file."
         )
     if weak_copyleft:
         questions.append(
-            "The admitted words and the weights are stored in the same file as the " + ", ".join(weak_copyleft)
-            + " vocabulary. Whether the project offers its own part (the admitted-word list, the weights, the "
-            "project's own lists) under that licence, under Apache-2.0, or under another licence is not stated in "
-            "any pack manifest. Decision needed."
+            "The file also holds what the project adds itself beyond its own word lists (those are Apache-2.0, as "
+            "the pack manifest says): the choice of the admitted words and the weights computed from the corpus "
+            "counts. Decision needed: under which licence the project offers " + OWN_PART_MARK + ", or that it "
+            "claims none beyond the licences of the sources that part is derived from."
         )
     if share_alike_packs:
         questions.append(
@@ -381,6 +429,7 @@ def describe(
     extra: Mapping[str, Sequence[str]],
     internal_statistics: bool,
     quarantined: Sequence[str],
+    recognition_packs: Sequence[str] = (),
 ) -> Dict[str, object]:
     marks_from = ["names"] if names_pack_read and "names" not in packs_in_build else []
     read = list(packs_in_build) + marks_from
@@ -402,7 +451,10 @@ def describe(
         packs[pack] = record
     inputs = input_fingerprint(read, packs_dir, repo_root, hunspell, own_files, kotlin_words, extra)
     code = code_fingerprint(pipeline_dir, repo_root)
-    return {
+    stray = [pack for pack in recognition_packs if pack not in packs_in_build]
+    if stray:
+        raise SystemExit(f"recognition lists of packs that are not in this build: {stray}")
+    record: Dict[str, object] = {
         "schema": SCHEMA,
         "what_this_is": (
             "The one record of what the shipped Nepali lexicon is made of. Notices, corpus manifests, F-Droid "
@@ -441,6 +493,10 @@ def describe(
             "inputs_digest": canonical_digest(inputs),
         },
     }
+    recognition = recognition_record(recognition_packs, packs)
+    if recognition:  # a file without a tail keeps the record it had
+        record["recognition_words"] = recognition
+    return record
 
 
 def top_level_licence_fields(manifest: Mapping[str, object], hunspell_source: Mapping[str, object]) -> Dict[str, str]:

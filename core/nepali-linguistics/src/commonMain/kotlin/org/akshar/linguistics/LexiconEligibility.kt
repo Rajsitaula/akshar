@@ -344,6 +344,10 @@ object LexiconEligibilityPolicy {
  *   unverified word. It is left alone when typed and may be shown a much more common neighbour,
  *   and it is not preferred, completed or predicted. 0 turns the rule off. The number is an
  *   operating point on the curve in `docs/linguistics/MORPHOLOGY.md`, section 9.
+ * @property recognitionTailRoots `false`: a word of the recognition tail
+ *   ([NepaliCoreLexicon.isRecognitionOnly]) is known as itself and is the root of no form, so the
+ *   tail adds exactly its own words. `true`: the analysers also read regular forms of a tail word.
+ *   A file without a tail behaves the same either way.
  */
 data class LexiconEligibilityConfig(
     val tierEligibility: Boolean = true,
@@ -359,6 +363,7 @@ data class LexiconEligibilityConfig(
     val weakTypedWordMinNeighbourFrequency: Int = 350,
     val weakTypedWordMaxEditCost: Double = 0.60,
     val weakFormMaxWeight: Int = 0,
+    val recognitionTailRoots: Boolean = false,
 ) {
     private val rankClasses: IntArray = IntArray(FLAG_VALUES) { flags ->
         if (tierEligibility) {

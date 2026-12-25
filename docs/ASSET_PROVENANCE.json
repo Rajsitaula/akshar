@@ -233,7 +233,17 @@
       "copyright": "Copyright (c) 2026 Nikit Hamal (NikitHamal/asr @ 53151b0284a223083e7c70c63807cb37c5250645, data/boundary-rules.v1.json, unmodified, SHA-256 b7b3fb417eb064d38f1cdb62b755d9f547faace429a67a5ad18a1ee9c38abd7e)",
       "source_url": "https://github.com/NikitHamal/asr",
       "editions": ["voice", "full"],
-      "aboutlibraries_id": "shrota-asr"
+      "aboutlibraries_id": "shrota-asr",
+      "file_record": {
+        "name": "boundary-rules.v1.json",
+        "bytes": 145921,
+        "sha256": "b7b3fb417eb064d38f1cdb62b755d9f547faace429a67a5ad18a1ee9c38abd7e",
+        "changes": "none",
+        "repository": "https://github.com/NikitHamal/asr",
+        "commit": "53151b0284a223083e7c70c63807cb37c5250645",
+        "path": "data/boundary-rules.v1.json",
+        "licence_note": "The file is part of the code repository, which is under the MIT License. Its header says upstream derived it from the Shrota Nepali 3-gram language model (lm.bin.gz), which upstream licenses under CC BY 4.0. The credit Akshar gives for the model files names the same author and repository and states that nothing was changed, so the terms of both licences are met."
+      }
     },
     {
       "id": "shrota-tiny-v9-model",
@@ -244,14 +254,128 @@
         "voice/shrota/cmvn.json",
         "voice/shrota/LICENSE-MODELS.md"
       ],
-      "license_name": "Shrota Model License 1.0",
-      "license_status": "source-available-redistributable-unmodified",
-      "copyright": "Copyright (c) 2026 Nikit Hamal (NikitHamal/asr @ 53151b0284a223083e7c70c63807cb37c5250645, model_tiny_v8/ and LICENSE-MODELS.md, all unmodified. SHA-256: model.int8.onnx 5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201, tokenizer.json 7315937d74e8b56b093c341907a2280f6088a7028d364d28365430b6e58b15de, cmvn.json 3f012f6f932cdd9c3c4a259e239ae7002c4584d0352e7924656d4454c572e04c, LICENSE-MODELS.md 6d3224bf3120abf782dffa789b7f6e36acf7776cddb991d73af520aeeb54edab)",
+      "license_spdx": "CC-BY-4.0",
+      "license_status": "verified-open",
+      "copyright": "Copyright (c) 2026 Nikit Hamal. Shrota Tiny v9 model files, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bundled unmodified (Changes: none). Source: https://github.com/NikitHamal/asr. The upstream revision, the checksums and the licence evidence are in model_record of docs/ASSET_PROVENANCE.json.",
       "source_url": "https://github.com/NikitHamal/asr",
       "manifest_file": "app/src/shrota/assets/voice/shrota/LICENSE-MODELS.md",
       "distribution_class": "production",
       "editions": ["voice", "full"],
-      "aboutlibraries_id": "shrota-tiny-v9-model"
+      "aboutlibraries_id": "shrota-tiny-v9-model",
+      "model_record": {
+        "schema": "akshar-voice-model-record-v1",
+        "display_name": "Shrota Tiny v9",
+        "author": "Nikit Hamal",
+        "copyright_notice": "Copyright (c) 2026 Nikit Hamal",
+        "code_repository": "https://github.com/NikitHamal/asr",
+        "model_repository": "https://huggingface.co/NikitHamal/shrota-tiny-v9",
+        "asset_dir": "app/src/shrota/assets/voice/shrota",
+        "bundled_from": {
+          "repository": "https://github.com/NikitHamal/asr",
+          "commit": "53151b0284a223083e7c70c63807cb37c5250645",
+          "path": "model_tiny_v8/"
+        },
+        "verified_against": {
+          "model_repository_revision": "2aedf7a838cb6a9c8d33944a6df924af78ae92b4",
+          "model_repository_revision_date_utc": "2026-12-23T19:16:15Z",
+          "code_repository_head": "bd5f69effbadafcee5eabaf19df82636d4533f13",
+          "code_repository_head_date_utc": "2026-12-23T19:29:49Z",
+          "checksums_file": "SHA256SUMS.txt",
+          "checksums_file_sha256": "776a88870e1b3b2361ba54e1eaa32de64cc41896024e387a0a5479892f059dae",
+          "verified_date_utc": "2026-12-25",
+          "result": "model.int8.onnx, tokenizer.json and cmvn.json in the tree are byte-identical to the files of the model repository at this revision, at the relicensing commit and at the first publication (same SHA-256 or git blob id at all three). LICENSE-MODELS.md in the tree is the file of this revision, identical in the code repository."
+        },
+        "licence": {
+          "spdx": "CC-BY-4.0",
+          "name": "Creative Commons Attribution 4.0 International License",
+          "short_name": "CC BY 4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/",
+          "legal_code_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+          "upstream_notice_file": "LICENSE-MODELS.md",
+          "upstream_notice_url": "https://github.com/NikitHamal/asr/blob/main/LICENSE-MODELS.md",
+          "upstream_notice_pinned_url": "https://github.com/NikitHamal/asr/blob/60cd2c611d51a2655e4c7453c0ab95d7183f0a68/LICENSE-MODELS.md",
+          "upstream_scope_statement": "Shrota Swara (including its rescorer), Shrota Tiny v9, Shrota Tiny v8.5 and the Shrota Nepali 3-gram LM, in every format they are published in: ONNX, GGUF, the language model files, and the tokenizer, CMVN and metadata files that ship with them."
+        },
+        "relicensing": {
+          "previous_licence_name": "Shrota Model License 1.0",
+          "previous_notice_sha256": "6d3224bf3120abf782dffa789b7f6e36acf7776cddb991d73af520aeeb54edab",
+          "previous_notice_bytes": 2042,
+          "previous_notice_copy": "tools/provenance/evidence/shrota-tiny-v9/LICENSE-MODELS.previous.md",
+          "code_repository_commit": "60cd2c611d51a2655e4c7453c0ab95d7183f0a68",
+          "code_repository_commit_date_utc": "2026-12-23T16:43:11Z",
+          "model_repository_commit": "c91d7a7b70f05058adefa0d6a47df8bd2cf3f97e",
+          "model_repository_commit_date_utc": "2026-12-23T16:43:39Z",
+          "model_card_licence_tag_commit": "f7fa62d295f00c65f2fb58adaedbd96329ad3b62",
+          "model_card_licence_tag_commit_date_utc": "2026-12-23T16:45:01Z",
+          "statement_on_earlier_copies": "The same files were first published under the Shrota Model License 1.0. You may use those copies under CC BY 4.0 instead.",
+          "evidence_dir": "tools/provenance/evidence/shrota-tiny-v9",
+          "owner_approval_date_utc": "2026-12-25"
+        },
+        "files": [
+          {
+            "name": "model.int8.onnx",
+            "role": "model",
+            "label": "Model",
+            "bytes": 31131292,
+            "sha256": "5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201",
+            "changes": "none"
+          },
+          {
+            "name": "tokenizer.json",
+            "role": "tokenizer",
+            "label": "Tokenizer",
+            "bytes": 7774,
+            "sha256": "7315937d74e8b56b093c341907a2280f6088a7028d364d28365430b6e58b15de",
+            "changes": "none"
+          },
+          {
+            "name": "cmvn.json",
+            "role": "cmvn",
+            "label": "CMVN",
+            "bytes": 3235,
+            "sha256": "3f012f6f932cdd9c3c4a259e239ae7002c4584d0352e7924656d4454c572e04c",
+            "changes": "none"
+          },
+          {
+            "name": "LICENSE-MODELS.md",
+            "role": "licence-notice",
+            "label": "Upstream licence notice",
+            "bytes": 2426,
+            "sha256": "165d43a5a1946cecf78395be688d6b2632b66ff8ba1681fc3decac6d6d6b44c2",
+            "changes": "none"
+          }
+        ],
+        "upstream_files_not_bundled": [
+          {"name": "meta.json", "reason": "Settings of upstream's browser demo (decoder weights, download addresses, streaming cache sizes). Akshar reads none of it; the app holds its own constants. Upstream changed this file after the relicensing, so no checksum of it is pinned here."},
+          {"name": "lm.bin.gz", "reason": "Upstream's 29.6 MB 3-gram language model. Not used by Akshar."},
+          {"name": "model.stream.int8.onnx", "reason": "Streaming variant of the model. Not used by Akshar."},
+          {"name": "model.q8_0.gguf", "reason": "GGUF variant of the model, added by upstream on 2026-12-23. Not used by Akshar."}
+        ],
+        "changes": "none",
+        "attribution": "Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: none.",
+        "weights_policy": "The weights stay byte-identical to upstream for this release. No fine-tuned, re-quantised or converted model is built or distributed.",
+        "training_data_stated_by_upstream": [
+          {
+            "name": "OpenSLR 54 (Large Nepali ASR training data set)",
+            "url": "https://www.openslr.org/54/",
+            "licence": "CC BY-SA 4.0",
+            "credit": "Copyright 2016, 2017, 2018 Google, Inc."
+          },
+          {
+            "name": "FLEURS",
+            "url": "https://huggingface.co/datasets/google/fleurs",
+            "licence": "CC BY 4.0",
+            "credit": "Google"
+          },
+          {
+            "name": "IndicVoices",
+            "url": "https://huggingface.co/datasets/ai4bharat/IndicVoices",
+            "licence": "CC BY 4.0",
+            "credit": "AI4Bharat"
+          }
+        ],
+        "training_data_analysis": "docs/research/SHROTA_TRAINING_DATA_LICENCES.md"
+      }
     }
   ],
   "non_asset_bundled_attributions": [

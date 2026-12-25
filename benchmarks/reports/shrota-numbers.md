@@ -261,10 +261,12 @@ No training was started, the shipped weights were not touched, no compute was bo
   of this benchmark (recordings, not copies), with FLEURS dev and test for ordinary speech, and on a
   phone. Training on all takes leaves nothing clean to test on. With three estimated voices in `dev`
   (0.25 hours of recordings), the training set is very small.
-- **Rights.** The audio: Apache-2.0 tag, speakers and consent unknown (section 2). The model: the
-  written Shrota Model License 1.0 allows shipping the unmodified files and does not allow
-  redistributing fine-tuned weights; shipping a fine-tuned model needs the author's permission for
-  exactly that, in writing.
+- **Rights.** The audio: Apache-2.0 tag, speakers and consent unknown (section 2). The model: when
+  this was written, the Shrota Model License 1.0 allowed shipping the unmodified files and did not
+  allow redistributing fine-tuned weights. (Update 2026-12-25: the model files are under CC BY 4.0
+  since 2026-12-23. Fine-tuned weights may be redistributed with credit and a statement of the
+  change. The rights in the audio are unchanged, and the owner has decided not to fine-tune at this
+  stage.)
 - **Assessment.** The decoder change above gains 11.35 points on unseen takes without touching
   the weights. Fine-tuning on this set alone is not recommended; it becomes worth a trial only with the
   author's training setup, rewritten transcripts, and ordinary speech to mix in.

@@ -43,6 +43,39 @@ therefore stores a word of the starter lists as COMMON unless a stronger rule de
 a common entry as INFLECTED, which is what `WordRecognition` derives for the same form when it
 has no record (`docs/linguistics/VOCABULARY_PIPELINE.md`, section 4).
 
+### The recognition tail
+
+A word can be known without having a record. The binary lexicon may carry a recognition tail
+(Section 6 of the file, `docs/LANGUAGE_ENGINE.md` section 4.1): an exact set of words with no
+weight, no flags byte and no place in an index. Reading one costs a walk through an automaton, and
+storing one costs a fraction of a record.
+
+- `entry(word)` answers a tail word with weight 1 and the fixed flags `(7 shl 4) or 4`: tier
+  UNVERIFIED, extended vocabulary. Every feature therefore treats it by the UNVERIFIED row of the
+  table below with nothing written for it: recognized when typed, never replaced by autocorrect,
+  never predicted, completed, swiped or used as a correction.
+- `wordCount`, the indexes, the prefix scans and the swipe vocabulary are those of the records. A
+  tail word is not found by a Romanized, phonetic or skeleton key.
+- A tail word is not a root for the morphology unless
+  `LexiconEligibilityConfig.recognitionTailRoots` is set; the default is off, and the shipped
+  configuration leaves it off, because a form built on an unverified word would make more
+  non-words acceptable.
+- A stored record always wins over analysis, and the tail answers `entry`. The build therefore
+  leaves out of the tail every word the engine already recognises from a record
+  (`recognition_tail.py mark`): such a word keeps the tier of its root (INFLECTED, RARE) and is not
+  lowered to UNVERIFIED by being listed.
+- The membership is exact. A filter that can answer yes for a word it does not hold is not used
+  for recognition.
+
+The lexicon in the source tree has no tail yet: no pack holds a recognition list, so the build
+compiles none and the binary is unchanged. The measurements, and why the first list was not
+shipped, are in `docs/linguistics/VOCABULARY_PIPELINE.md`, section 2.3.
+
+Which words go into the tail is decided at build time from the cleared production list, pack by
+pack (`docs/linguistics/VOCABULARY_PIPELINE.md`): a word enters the list of the base file only when
+a source of the production class shows it, and a word that only share-alike sources show goes to
+the list of the `open-sa` pack.
+
 ## What each feature may do
 
 `recognized` means the entry counts as a known word: text that equals it is left alone. The
@@ -219,6 +252,29 @@ dictionary). `AksharDictionaryLoader.attachAliases(lexicon, content)` attaches i
 empty or damaged file leaves the lexicon as it was. An input is never offered as output, and an
 alias is followed only when its preferred form is a recognized word that is not blocked.
 The Android app reads the file once in `AksharLinguisticsStore` when the Nepali lexicon loads.
+
+## Seven properties, one lexicon
+
+The properties below are separate questions about a word. None of them has a dictionary of its
+own: each is read from the one lexicon object, from the policy, or is decided when the lexicon is
+built.
+
+| property | where it lives | read by |
+|---|---|---|
+| word recognition | the record table and the recognition tail of the lexicon file, the grammar rules, the personal words | `NepaliMorphology.recognise`: a record, a tail word, an analysed form of a record root or a personal word is known |
+| suggestion eligibility | the tier in the flags byte of a record; a tail word has the fixed tier UNVERIFIED; a form takes the tier of its root | `LexiconEligibilityPolicy` (the table above), per feature |
+| autocorrection eligibility, as a target | the same tier through the policy (only `normal` and `penalized` candidates), and the alias table for confirmed mistakes | `NepaliAutocorrectEngine`, `NepaliConservativeCorrector` |
+| autocorrection eligibility, as the typed word | a run-time rule: a recognized word is never replaced; an alias input of a correction kind and tiers FRAGMENT and MISSPELLING are correctable | the same engines; no stored list of "words to correct" other than the alias table |
+| contextual ranking | the pair table of the lexicon file and, when installed, a language model pack | `NepaliWordPredictor`, `NepaliTypingLanguageModel`; a model never makes a word eligible |
+| spelling confidence | decided at build time: the tier rules and the spelling repairs set the tier, the secondary-variant bit and the alias kind (`variant` for an accepted alternative, a correction kind for a confirmed mistake); for the recognition lists it is the `spelling` column of the production list | the policy and `LexiconAliasTable`; the level itself is not stored |
+| morphological validity | the grammar rules at run time; `engine_forms.tsv.gz` at build time, which records the stored forms the engine derives | `NepaliMorphology`, `WordRecognition` |
+| distribution eligibility | build time only: the `distribution` column of the production list and the class of each source decide whether a word may be in the base file, in a pack list, or nowhere; the record of origins is in `PROVENANCE.json` and in each pack's `recognition.json` | `production_list.py`, `recognition_tail.py`, `lexicon_manifest.py`; nothing in the binary |
+
+A confirmed incorrect form is an input of the alias table with a correction kind. It is never
+offered, it is not a word of the lexicon or of the tail (the build leaves every alias input out of
+the tail), and it is "known" only in the sense that the alias leads to its target. A contested or
+undecided spelling is the opposite case: it is recognised when typed, is never corrected away, and
+is not put forward as a correction of something else.
 
 ## Status
 

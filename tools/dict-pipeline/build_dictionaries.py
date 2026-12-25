@@ -34,6 +34,7 @@ if str(_PIPELINE_DIR) not in sys.path:
 import akd_compiler  # noqa: E402
 import corpus_counts  # noqa: E402
 import engine_forms  # noqa: E402
+import recognition_tail  # noqa: E402
 import lexicon_manifest  # noqa: E402
 import nepali_lexicon  # noqa: E402
 import orthography_repairs  # noqa: E402
@@ -466,8 +467,13 @@ def load_extra_nepali(paths: Sequence[Path]) -> List[Tuple[str, Optional[int], i
     return items
 
 
-NEPALI_TSV_HEADER = "# akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data"
-NEPALI_PAIRS_HEADER = "# akshar-bigrams-v1 locale=ne-NP license=LGPL-2.1-data"
+# The header names no licence for the file: its parts keep the licences of their sources, and the
+# record next to the file (PROVENANCE.json) states them source by source (owner decision of 2026-12-25).
+NEPALI_LICENCE_FIELDS = "license=per-source record=PROVENANCE.json"
+NEPALI_TSV_HEADER = "# akshar-dict-v1 locale=ne-NP " + NEPALI_LICENCE_FIELDS
+NEPALI_PAIRS_HEADER = "# akshar-bigrams-v1 locale=ne-NP " + NEPALI_LICENCE_FIELDS
+NEPALI_TRIGRAMS_HEADER = "# akshar-trigrams-v1 locale=ne-NP " + NEPALI_LICENCE_FIELDS
+NEPALI_ROMANIZED_HEADER = "# akshar-romanized-v1 locale=ne-NP " + NEPALI_LICENCE_FIELDS
 NEPALI_PAIRS_FILE = "akshar_ne_bigrams_v1.tsv"
 NEPALI_ALIASES_FILE = "akshar_ne_aliases_v1.tsv"
 NEPALI_CONFIGURATIONS = ("base", "base+open-sa", "experimental")
@@ -1025,7 +1031,7 @@ def verify_outputs(output_dir: Path) -> int:
         (
             "ne_NP",
             "akshar_ne_v1.tsv",
-            "# akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data",
+            NEPALI_TSV_HEADER,
             ["README_ne_NP.txt", "LICENSE_LGPL-2.1.txt"],
         ),
         (
@@ -1241,6 +1247,59 @@ def unreachable_key_report(
     return report
 
 
+def verify_recognition_tail(ne_dir: Path, entries: Dict[str, Tuple[int, int]], reader: "akd_compiler.AkdReader") -> List[str]:
+    """The recognition tail of the binary lexicon against the record and the packs' lists.
+
+    The tail must hold exactly the words that ``recognition_tail.tail_for_build`` gives for the
+    lists PROVENANCE.json names (each with the recorded sha256), every one of them reachable by a
+    lookup (contract C6.7), none of them an entry or an input of the alias table. A file without
+    a recorded tail must hold none.
+    """
+    akd_name = "akshar_ne_v1.akd"
+    try:
+        held = reader.tail_words()
+    except ValueError as exc:
+        return [f"{ne_dir / akd_name}: recognition tail unreadable ({exc})"]
+    prov_path = ne_dir / "PROVENANCE.json"
+    record: Dict[str, object] = {}
+    if prov_path.is_file():
+        outputs = json.loads(prov_path.read_text(encoding="utf-8")).get("outputs", {})
+        record = outputs.get(akd_name, {}).get("recognition_tail", {})
+    lists: Dict[str, Dict[str, str]] = dict(record.get("lists", {}))  # type: ignore[arg-type]
+    if not lists:
+        return [f"{ne_dir / akd_name}: holds {len(held)} recognition words that PROVENANCE.json does not record"] if held else []
+    errors: List[str] = []
+    repo_root = _PIPELINE_DIR.parent.parent
+    folders: Set[Path] = set()
+    for pack, item in lists.items():
+        path = repo_root / item["file"]
+        if not path.is_file():
+            errors.append(f"recognition list of pack {pack} is missing: {item['file']}")
+        elif sha256_file(path) != item["sha256"]:
+            errors.append(f"recognition list of pack {pack} is not the recorded file: {item['file']}")
+        folders.add(path.parent.parent)
+    if errors or len(folders) != 1:
+        return errors or ["the recorded recognition lists are not in one packs folder"]
+    try:
+        tail = recognition_tail_of(ne_dir, entries, list(lists), folders.pop())
+    except SystemExit as exc:
+        return [str(exc)]
+    wanted = tail.words if tail is not None else []
+    if held != wanted:
+        only_lists = sorted(set(wanted) - set(held))[:5]
+        only_binary = sorted(set(held) - set(wanted))[:5]
+        errors.append(
+            f"{ne_dir / akd_name}: recognition tail differs from the lists: {len(held)} words held, "
+            f"{len(wanted)} wanted, only in the lists {only_lists}, only in the binary {only_binary}"
+        )
+    if record.get("words") != len(held):
+        errors.append(f"{ne_dir / akd_name}: {len(held)} recognition words, PROVENANCE.json says {record.get('words')}")
+    count, examples = orthography_repairs.unreachable_keys(held)
+    if count:
+        errors.append(f"{ne_dir / akd_name}: recognition tail: {count} unreachable, for example {examples}")
+    return errors
+
+
 def verify_nepali_side_files(ne_dir: Path) -> List[str]:
     """Checks that tie the Nepali files to one another.
 
@@ -1279,6 +1338,7 @@ def verify_nepali_side_files(ne_dir: Path) -> List[str]:
         if fault is not None:
             errors.append(f"{akd_path}: {word!r}: {fault}")
             break
+    errors.extend(verify_recognition_tail(ne_dir, entries, reader))
 
     pairs_path = ne_dir / NEPALI_PAIRS_FILE
     if not pairs_path.exists():
@@ -1437,6 +1497,21 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument("--packs-dir", type=Path, default=PACKS_DIR, help="Folder with one folder per pack.")
     parser.add_argument(
+        "--no-recognition-tail", action="store_true",
+        help=(
+            "Do not compile the packs' recognition word lists (recognition_words.tsv.gz) into akshar_ne_v1.akd "
+            "(measurement builds, and the first pass of a rebuild that changes the entries). By default the list "
+            "of every pack of the configuration is compiled."
+        ),
+    )
+    parser.add_argument(
+        "--recognition-packs", default=None,
+        help=(
+            "With --rebuild-akd-only: the packs whose recognition lists are compiled, comma-separated (empty for "
+            "none). Default: the packs PROVENANCE.json records."
+        ),
+    )
+    parser.add_argument(
         "--internal-dir", type=Path, default=None,
         help="Folder outside the repository with tables of internal-class corpora (experimental configuration).",
     )
@@ -1489,12 +1564,48 @@ def _leipzig_tables() -> Dict[str, Path]:
     }
 
 
-def compile_public_nepali_akd(ne_dir: Path, provenance_tag: str = "") -> Tuple[Dict[str, object], Dict[str, object]]:
-    """Compiles ne_NP/akshar_ne_v1.akd from the two text files beside it and nothing else.
+def recognition_tail_of(
+    ne_dir: Path, entries: Dict[str, Tuple[int, int]], packs: Sequence[str], packs_dir: Path
+) -> Optional[recognition_tail.Tail]:
+    """The recognition tail a build with ``packs`` compiles: the words of the packs' recognition
+    lists that are not an entry, not an input of the alias table and not marked as read by the
+    engine. ``None`` when no named pack has a list. Marks made for another lexicon than the one in
+    ``ne_dir`` are refused: a mark says what the engine reads from the records of one lexicon."""
+    aliases_path = ne_dir / NEPALI_ALIASES_FILE
+    alias_inputs = [row[0] for row in orthography_repairs.read_alias_table(aliases_path)] if aliases_path.is_file() else []
+    tail = recognition_tail.tail_of_packs(packs_dir, packs, entries, alias_inputs)
+    if tail is None:
+        return None
+    stale = recognition_tail.stale_marks(packs_dir, packs, ne_dir / "akshar_ne_v1.tsv")
+    if stale:
+        raise SystemExit(
+            "the engine marks of the recognition list of pack(s) " + ", ".join(stale) + " were not made for this "
+            "akshar_ne_v1.tsv. Build with --no-recognition-tail, mark the lists again (recognition_tail.py: words, "
+            "the engine's check, mark), then run --rebuild-akd-only --recognition-packs " + ",".join(packs)
+        )
+    return tail
+
+
+def recognition_packs_of(prov: Dict[str, object]) -> List[str]:
+    """The packs whose recognition lists the recorded build compiled into the binary lexicon."""
+    akd = prov.get("outputs", {}).get("akshar_ne_v1.akd", {})  # type: ignore[union-attr]
+    return list(akd.get("recognition_tail", {}).get("packs", []))
+
+
+def compile_public_nepali_akd(
+    ne_dir: Path,
+    provenance_tag: str = "",
+    recognition_packs: Sequence[str] = (),
+    packs_dir: Path = PACKS_DIR,
+) -> Tuple[Dict[str, object], Dict[str, object]]:
+    """Compiles ne_NP/akshar_ne_v1.akd from the text files beside it and the recognition lists.
 
     The entries, their weights (the file value scaled exactly as the Kotlin loader scales it) and
     their flags come from akshar_ne_v1.tsv; the continuation table from akshar_ne_bigrams_v1.tsv.
-    The full build and ``--rebuild-akd-only`` both end here, so they give the same bytes.
+    The recognition tail is the words of ``<packs>/<pack>/recognition_words.tsv.gz`` of the named
+    packs that are not an entry and not an input of akshar_ne_aliases_v1.tsv
+    (``recognition_tail.tail_for_build``). The full build and ``--rebuild-akd-only`` both end
+    here, so they give the same bytes.
     """
     entries = read_nepali_tsv(ne_dir / "akshar_ne_v1.tsv")
     pairs = read_nepali_pairs(ne_dir / NEPALI_PAIRS_FILE)
@@ -1502,10 +1613,19 @@ def compile_public_nepali_akd(ne_dir: Path, provenance_tag: str = "") -> Tuple[D
     faults = unreachable_key_report(ne_dir, entries, pairs)
     if faults:
         raise SystemExit("unreachable keys, the dictionary is not built:\n  " + "\n  ".join(faults))
+    tail = recognition_tail_of(ne_dir, entries, recognition_packs, packs_dir)
+    tail_words: List[str] = tail.words if tail is not None else []
     tag = provenance_tag or "akshar_ne_v1;pipeline=2;base=mpp-ne-np-lgpl2.1;weights=production-corpora"
-    akd_bytes, akd_stats = akd_compiler.compile_akd_bytes(entries=entries, mwe_transitions=pairs, provenance_tag=tag)
+    akd_bytes, akd_stats = akd_compiler.compile_akd_bytes(
+        entries=entries, mwe_transitions=pairs, provenance_tag=tag, recognition_tail=tail_words,
+    )
     if akd_stats["word_count"] != len(entries):
         raise SystemExit("akshar_ne_v1.tsv holds entries that are not in normal form")
+    if akd_stats["recognition_tail_words"] != len(tail_words) or akd_stats["recognition_tail_skipped"]:
+        raise SystemExit("the recognition tail holds a word the binary lexicon cannot store")
+    # Exactness: the words the compiled tail accepts are the words it was given, and no other.
+    if akd_compiler.AkdReader(akd_bytes).tail_words() != tail_words:
+        raise SystemExit("the compiled recognition tail does not accept exactly the words it was given")
     ne_akd_path = ne_dir / "akshar_ne_v1.akd"
     ne_akd_path.write_bytes(akd_bytes)
     akd_verify = akd_compiler.verify_akd(ne_akd_path)
@@ -1522,6 +1642,29 @@ def compile_public_nepali_akd(ne_dir: Path, provenance_tag: str = "") -> Tuple[D
         "foss_only": True,
         "compiled_from": ["akshar_ne_v1.tsv", NEPALI_PAIRS_FILE],
     }
+    if tail is not None:
+        repo_root = _PIPELINE_DIR.parent.parent
+        lists: Dict[str, Dict[str, object]] = {}
+        for pack in recognition_packs:
+            path = packs_dir / pack / recognition_tail.LIST_FILE
+            if path.is_file():
+                lists[pack] = {"file": lexicon_manifest.repo_path(path, repo_root), "sha256": sha256_file(path)}
+        akd_meta["compiled_from"] = ["akshar_ne_v1.tsv", NEPALI_PAIRS_FILE, NEPALI_ALIASES_FILE] + [
+            str(record["file"]) for record in lists.values()
+        ]
+        akd_meta["recognition_tail"] = {
+            "meaning": (
+                "Words the keyboard knows as words and never offers: not suggested, not completed, not a target "
+                "of autocorrection, and not corrected away when typed. Exact: a word is in the tail or it is not."
+            ),
+            "packs": list(lists),
+            "lists": lists,
+            "words": len(tail_words),
+            "words_per_pack": tail.by_pack,
+            "left_out_of_the_lists": tail.left_out,
+            "bytes": akd_stats["recognition_tail_bytes"],
+            "words_per_source": tail.sources,
+        }
     leipzig = _leipzig_tables()
     ext_meta: Dict[str, object] = {
         "foss_only": True,
@@ -1582,13 +1725,32 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ne_dir = output_dir / "ne_NP"
         prov_path = ne_dir / "PROVENANCE.json"
         prov = json.loads(prov_path.read_text(encoding="utf-8"))
-        akd_meta, ext_meta = compile_public_nepali_akd(ne_dir)
+        packs = (
+            [p for p in args.recognition_packs.split(",") if p] if args.recognition_packs is not None
+            else recognition_packs_of(prov)
+        )
+        manifest = prov.get("lexicon_manifest")
+        if isinstance(manifest, dict):
+            # The record names the sources of the recognition words per pack; it is written by the full build.
+            unrecorded = [p for p in packs if not manifest.get("packs", {}).get(p, {}).get("recognition_words")]
+            if unrecorded:
+                raise SystemExit(
+                    f"[FAIL] the record has no recognition word sources for {unrecorded}: run the full build, "
+                    "which reads the packs' manifests"
+                )
+            fresh = lexicon_manifest.recognition_record(packs, manifest.get("packs", {}))
+            if fresh:
+                manifest["recognition_words"] = fresh
+            else:
+                manifest.pop("recognition_words", None)
+        akd_meta, ext_meta = compile_public_nepali_akd(ne_dir, recognition_packs=packs, packs_dir=args.packs_dir)
         prov["generated_date_utc"] = today_utc
         prov["extended_akd_sources"] = ext_meta
         prov["outputs"]["akshar_ne_v1.akd"] = akd_meta
         write_json_pretty(prov_path, prov)
         print(
             f"[OK] Rebuilt akshar_ne_v1.akd: {akd_meta['entries']:,} words, "
+            f"{akd_meta.get('recognition_tail', {}).get('words', 0):,} recognition words, "  # type: ignore[union-attr]
             f"{akd_meta['mwe_and_bigram_heads']:,} pair heads, "
             f"raw={akd_meta['bytes']/1024:.1f} KB, gzip9={akd_meta['gzip_bytes']/1024:.1f} KB"
         )
@@ -1687,7 +1849,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         },
     }
 
-    akd_meta, ext_meta = compile_public_nepali_akd(ne_dir)
+    recognition_packs = [] if args.no_recognition_tail else [
+        g.name for g in inputs.groups
+        if g.name != "internal" and (args.packs_dir / g.name / recognition_tail.LIST_FILE).is_file()
+    ]
+    akd_meta, ext_meta = compile_public_nepali_akd(ne_dir, recognition_packs=recognition_packs, packs_dir=args.packs_dir)
     ne_outputs_meta["akshar_ne_v1.akd"] = akd_meta
 
     if args.extra_trigrams:
@@ -1695,7 +1861,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         trigram_path = ne_dir / "akshar_ne_trigrams_v1.tsv"
         write_trigram_tsv(
             trigram_path,
-            "# akshar-trigrams-v1 locale=ne-NP license=LGPL-2.1-data",
+            NEPALI_TRIGRAMS_HEADER,
             trigram_rows,
         )
         ne_outputs_meta["akshar_ne_trigrams_v1.tsv"] = {
@@ -1709,7 +1875,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         romanized_path = ne_dir / "akshar_ne_romanized_v1.tsv"
         write_romanized_tsv(
             romanized_path,
-            "# akshar-romanized-v1 locale=ne-NP license=LGPL-2.1-data",
+            NEPALI_ROMANIZED_HEADER,
             romanized_rows,
         )
         ne_outputs_meta["akshar_ne_romanized_v1.tsv"] = {
@@ -1748,6 +1914,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         },
         internal_statistics=any(g.name == "internal" for g in inputs.groups),
         quarantined=QUARANTINED_LISTS,
+        recognition_packs=recognition_packs,
     )
     licence_fields = lexicon_manifest.top_level_licence_fields(manifest, ne_src)
     ne_provenance = {

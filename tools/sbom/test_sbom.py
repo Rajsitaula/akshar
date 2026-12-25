@@ -98,6 +98,35 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             self.assertEqual(full_props["akshar:voice_typing_included"], "true")
             self.assertNotEqual(off_bom["serialNumber"], full_bom["serialNumber"])
 
+            # The voice model travels with its own licence, credit and checksums, and only in voice editions.
+            asset_prov = json.loads((REPO_ROOT / "docs" / "ASSET_PROVENANCE.json").read_text(encoding="utf-8"))
+            model_record = next(
+                g["model_record"] for g in asset_prov["bundled_asset_groups"] if g["id"] == "shrota-tiny-v9-model"
+            )
+            self.assertFalse(
+                [c for c in off_bom["components"] if c["bom-ref"].startswith("data:shrota-")],
+                "the Strict Offline SBOM must not list Shrota files",
+            )
+            model_comp = next(c for c in full_bom["components"] if c["bom-ref"].startswith("data:shrota-tiny-v9-model@"))
+            self.assertEqual(model_comp["licenses"], [{"license": {"id": "CC-BY-4.0"}}])
+            self.assertEqual(model_comp["copyright"], "Copyright (c) 2026 Nikit Hamal")
+            model_props = val.props_to_dict(model_comp)
+            self.assertEqual(model_props["akshar:license_status"], "verified-open")
+            self.assertEqual(model_props["akshar:changes"], "none")
+            self.assertEqual(model_props["akshar:attribution"], model_record["attribution"])
+            self.assertEqual(
+                model_props["akshar:upstream:model_revision"],
+                model_record["verified_against"]["model_repository_revision"],
+            )
+            self.assertEqual(
+                {f["name"]: f["hashes"][0]["content"] for f in model_comp["components"]},
+                {f["name"]: f["sha256"] for f in model_record["files"]},
+            )
+            rules_comp = next(c for c in full_bom["components"] if c["bom-ref"].startswith("data:shrota-boundary-rules@"))
+            self.assertEqual(rules_comp["licenses"], [{"license": {"id": "MIT"}}])
+            root_licences = full_bom["metadata"]["component"].get("licenses", [])
+            self.assertIn({"license": {"id": "Apache-2.0"}}, root_licences, "the app itself stays Apache-2.0")
+
     def test_gradle_resolved_graph_and_aboutlibraries_integration(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)

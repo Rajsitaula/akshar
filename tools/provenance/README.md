@@ -82,7 +82,38 @@ the pipeline is in progress and a rebuild takes minutes. `--strict-code` makes i
 | :--- | :--- |
 | `sync.py` | the tool |
 | `test_sync.py` | its tests, and the test that the repository is in step |
-| `templates/NOTICE.template` | the hand-written part of `NOTICE`; the lexicon section is inserted |
+| `templates/NOTICE.template` | the hand-written part of `NOTICE`; the lexicon section and the voice section are inserted |
+| `voice_model.py` | the same idea for the bundled voice model (below) |
+| `test_voice_model.py` | its tests, and the test that the repository is in step |
+| `evidence/shrota-tiny-v9/` | upstream's checksum list, the earlier licence notice and the file listings behind the record |
 | `history.json` | superseded entry counts and the last release that shipped the quarantined lists |
 | `owner_decisions.json` | licence decisions only the owner can take; empty means open |
 | `known_mentions.json` | where an old count may stand, with reasons |
+
+## The voice model: a second record, the same rule
+
+The Shrota Tiny v9 model files have a record of their own: `model_record` in the group
+`shrota-tiny-v9-model` of `docs/ASSET_PROVENANCE.json` (and `file_record` in `shrota-boundary-rules`). It
+states the licence (CC BY 4.0), the credit line, the upstream revisions with their dates, the SHA-256 and
+size of every bundled file, whether anything was changed, the datasets upstream names as training data, and
+the evidence of the relicensing of 2026-12-23.
+
+| | |
+| :--- | :--- |
+| Regenerate everything derived | `python3 tools/provenance/voice_model.py`, then `python3 tools/provenance/sync.py` (which writes `NOTICE`) |
+| Prove everything is in step | `python3 tools/provenance/voice_model.py --check` |
+| Unit tests | `python3 -B -m unittest -v tools/provenance/test_voice_model.py` |
+
+Derived from it: the two in-app Third-party licenses entries and their licence entry, the voice section of
+`NOTICE` and of its copy in the APK, the row and the credit block of `THIRD_PARTY_NOTICES.md`, the blocks of
+`docs/architecture/VOICE_MODEL_DISTRIBUTION.md` and `docs/LICENSING.md`, the row of `wiki/Licensing.md`. Blocks
+are marked `AKSHAR:VOICE-MODEL:START id="..."` and single values `<!--voice:key-->...<!--/voice-->`. The SBOM
+generator and `tools/sbom/validate_compliance.py` read the record directly.
+
+The check also proves that the bundled bytes and the evidence files are the recorded ones, that upstream's
+checksum list gives the same digests, that `ShrotaModelPack.kt` states the same constants, and that the
+superseded licence is named nowhere outside the historical records listed in `HISTORY_FILES` of the tool.
+
+If the model is ever changed (fine-tuned, re-quantised, converted): set `changes` in the record and in each
+file entry, update the checksums, and write the change into the credit line. The check fails until the
+credit line says what `changes` says.

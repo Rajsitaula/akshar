@@ -79,7 +79,7 @@ Sizes are of the files in the repository. "Words" is the number of unique words.
 | Word lists inside engine rules | 2,036 | 977 | in code | Apache-2.0 | Suffixes, closed classes and exceptions. Fragments are expected here |
 | Word lists inside `build_dictionaries.py` | 682 | 682 | in code | Apache-2.0 | Frequency tiers, expansion roots, added words |
 | `ime/emoji/akshar_emoji_ne.tsv` | 1,553 | 727 | 50,614 B | Unicode-3.0 (CLDR) plus Akshar | Emoji search only |
-| `voice/shrota/boundary-rules.v1.json` | 5,406 | 3,428 | 145,921 B | Shrota Model License | Joins words in voice typing output (voice editions). SHA-256 pinned, read only |
+| `voice/shrota/boundary-rules.v1.json` | 5,406 | 3,428 | 145,921 B | MIT; derived by upstream from the Shrota language model (CC BY 4.0) | Joins words in voice typing output (voice editions). SHA-256 pinned, read only |
 
 Also looked at and not counted as vocabulary: `corpus/datasets/` holds 20 Unicode test vectors
 and three empty community manifests; the quarantine and raw data directories were empty; there is

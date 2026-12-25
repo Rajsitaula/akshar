@@ -222,7 +222,12 @@ To respect both Android APK budgets and **iOS's strict 30-60 MB Keyboard Extensi
    - **Section 5 (Devanagari Phonetic Skeleton Index):** Canonicalized Devanagari confusable skeletons (`श/ष->स`, `व->ब`, `ण/ञ/ङ->न`, `ट/त`, `ड/द`, vowel-length folding, matra/virama stripping; capped at top 96 words/bucket) powering O(1) candidate lookup for `NepaliAutocorrectEngine` instead of scanning the entire lexicon.
 4. **Section 4 - Multi-Word Expression (MWE) Continuation Table:**
    - Front-coded `first_word -> (next_word, weight)` transitions that boost multi-word Nepali expressions in contextual prediction and transliteration without polluting single-word dictionary validity checks.
-5. **Measured `AKD1` v1 Footprint & Latency (ARM64 Linux JVM Eval, 215-item `0.1.0-seed` + 490-item `0.2.0-expanded` Benchmark Suites):**
+5. **Section 6 - Recognition Tail (optional, header flag bit 4, offset at header byte 44):**
+   - Words that are known and nothing more: no weight, no flags byte, no place in any index. The section is a minimal acyclic automaton over a one-byte character code (`U+0900..U+097F` as the low byte, `U+200C` as `0x80`, `U+200D` as `0x81`): 12 bytes (`tailWordCount`, `transitionCount`, `rootIndex`), then four bytes a transition (label in the high byte, bit 23 a word ends here, bit 22 last transition of the state, low 22 bits the first transition of the target state).
+   - Membership is exact: a lookup walks the automaton character by character and answers yes only for a stored word. It is not a probabilistic filter; the build reads the section back and compares it with the list word for word, and `MorphologyStorageCli tail` probes it with one-edit neighbours of every word.
+   - A tail word answers `entry(word)` with weight 1 and the fixed flags of tier UNVERIFIED (`RECOGNITION_TAIL_FLAGS`): it is recognized when typed, is found by an exact Romanization only through the engine's own analysis, and is never a prediction, completion, correction target or glide word. `wordCount` and every index stay those of the word table. The same file serves both views, so there is no second dictionary in memory.
+   - A file without the section is read as before, and the flag and the offset must agree or the file is refused. The section lies inside the checksummed payload. Reading a file with a tail by a reader from before the section existed was not tested.
+6. **Measured `AKD1` v1 Footprint & Latency (ARM64 Linux JVM Eval, 215-item `0.1.0-seed` + 490-item `0.2.0-expanded` Benchmark Suites):**
 
 | Configuration | Words | Raw `.akd` / Gzip-9 | Cold-Start p50 | Heap RSS | Romanized Word p50 / p95 | Autocorrect p50 / p95 | Romanized Sent. Top-1 / WER |
 | :--- | ---: | :---: | :---: | :---: | :---: | :---: | :---: |

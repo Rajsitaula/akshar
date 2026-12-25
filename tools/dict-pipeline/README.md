@@ -101,7 +101,7 @@ Akshar maintains strict license boundary separation between application source c
 
 | Asset Directory / File | Upstream Source | License | Separation Rule |
 | :--- | :--- | :--- | :--- |
-| `app/src/main/assets/ime/dict/ne_NP/*` | Madan Puraskar Pustakalaya (MPP) Nepali Hunspell `ne_NP` (Release 1.1, 2006-10-17) via LibreOffice dictionaries | **LGPL-2.1** (`LGPL-2.1-only`) | Shipped strictly as a separable linguistic data pack accompanied by `README_ne_NP.txt`, full verbatim `LICENSE_LGPL-2.1.txt`, `PROVENANCE.json`, and AboutLibraries entries (`nepali-hunspell-mpp.json`, `lgpl-2.1.json`). **Never** copy LGPL-2.1 lexicon rows into `Apache-2.0` Kotlin/Swift source files. |
+| `app/src/main/assets/ime/dict/ne_NP/*` | Several sources, each named in `PROVENANCE.json` (`lexicon_manifest`): the vocabulary of the Madan Puraskar Pustakalaya (MPP) Nepali Hunspell `ne_NP` (Release 1.1, 2006-10-17, via LibreOffice dictionaries, `LGPL-2.1-only`), the project's own lists (`Apache-2.0`), words admitted on the evidence of open sources, and weights and word pairs computed from aggregate counts of open corpora | **No single licence for the combined file.** Each part keeps the licence and attribution of its source (owner decision of 2026-12-25); the file headers say `license=per-source record=PROVENANCE.json` | Shipped as a separable linguistic data pack with `README_ne_NP.txt`, the verbatim `LICENSE_LGPL-2.1.txt` for the MPP part, `PROVENANCE.json`, the generated `NOTICE` section and the AboutLibraries entries. The statements about sources and licences are written by `tools/provenance/sync.py` from the record of the build, never by hand. **Never** copy lexicon rows into `Apache-2.0` Kotlin/Swift source files. |
 | `app/src/main/assets/ime/dict/en_US/*` & `app/src/main/assets/ime/dict/data.json` | SCOWL `en_US` Size 60 (Version 2020.12.07, Kevin Atkinson) + Ispell BSD `en_US.aff` via LibreOffice dictionaries | **SCOWL Permissive (MIT/BSD-style)** | Replaces upstream FlorisBoard's unattributed `data.json` with a 100% SCOWL-derived, license-audited English lexicon accompanied by `README_en_US.txt`, `PROVENANCE.json`, and AboutLibraries entry (`scowl-en-us.json`). |
 | `tools/dict-pipeline/*` & Kotlin/Swift code | Akshar Contributors | **Apache-2.0** | Build scripts and runtime engine code remain `Apache-2.0`, loading data packs cleanly at runtime from assets. |
 
@@ -111,7 +111,7 @@ Akshar maintains strict license boundary separation between application source c
 - Encoding: UTF-8 (no BOM), Unix `\n` line endings, Unicode **NFC**.
 - Line 1 header:
   ```text
-  # akshar-dict-v1 locale=ne-NP license=LGPL-2.1-data
+  # akshar-dict-v1 locale=ne-NP license=per-source record=PROVENANCE.json
   ```
 - Data rows (`word<TAB>freq<TAB>flags`), deterministically sorted by `(-freq, word)`:
   - `word`: valid NFC Devanagari (`U+0900..U+097F` plus a medial `U+200D` in the eyelash `र्‍`).

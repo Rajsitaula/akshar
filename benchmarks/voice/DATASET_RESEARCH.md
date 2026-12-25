@@ -35,8 +35,8 @@ How to read our FLEURS number:
 - Common Voice is not listed as training data.
 
 The local read-only clone (commit `53151b0`) does not contain this training data section. Upstream added it on
-2026-12-23 when it relicensed the models from the Shrota Model License 1.0 to CC BY 4.0. The owner may want to
-update Akshar's bundled notices; that is outside this survey.
+2026-12-23 when it relicensed the models from the Shrota Model License 1.0 to CC BY 4.0. Akshar's bundled notices
+were updated to CC BY 4.0 on 2026-12-25 (`docs/architecture/VOICE_MODEL_DISTRIBUTION.md`).
 
 ## Summary
 

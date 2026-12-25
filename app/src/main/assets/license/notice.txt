@@ -120,11 +120,12 @@ Additional Attribution Notices
      - Wikidata: every label and alias in language ne. License: CC0 1.0.
      - Wikidata lexemes, Nepali (Q33823): lemmas and forms. License: CC0 1.0.
 
-   No share-alike source (CC BY-SA, ODbL) is in the file. Each part keeps its
-   own licence and attribution (LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND
-   LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT). Under which
-   single licence the combined file is offered has not been decided by the
-   owner.
+   No share-alike source (CC BY-SA, ODbL) is in the file. Licence of the
+   combined file (owner decision of 2026-12-25): The combined file is offered
+   under no single licence. Every part keeps the licence and the attribution
+   of its source, and the record names them source by source; a word list or
+   a count table carries the terms of the source it was taken from, and no
+   label on the file replaces them.
 
    The Academy-derived word lists (a third-party dump of the Nepali Brihat
    Shabdakosh, no licence found for the data) are quarantined: they are not
@@ -162,20 +163,37 @@ Additional Attribution Notices
    and THIRD_PARTY_NOTICES.md.
 
 8. Shrota ASR On-Device Nepali Voice Typing (Offline Voice and Full Editions)
-   Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr,
-   commit 53151b0284a223083e7c70c63807cb37c5250645). These editions port
-   Shrota's feature extraction, greedy CTC decoding and word-boundary
-   post-processing to Kotlin and bundles its unmodified
-   data/boundary-rules.v1.json, Copyright (c) 2026 Nikit Hamal, under the MIT
-   License. They also bundle the unmodified Shrota Tiny v9
-   model files (model.int8.onnx, tokenizer.json, cmvn.json) together with
-   their license file under assets/voice/shrota/. The model files are not
-   open source: they are Copyright (c) 2026 Nikit Hamal and are distributed
-   under the Shrota Model License 1.0
-   (https://github.com/NikitHamal/asr/blob/main/LICENSE-MODELS.md), with the
-   author's permission for use in Project Akshar. Inference uses ONNX Runtime,
-   Copyright (c) Microsoft Corporation, under the MIT License. The Strict
-   Offline Edition contains no voice typing code, runtime, or permission.
+   Code (MIT License). These editions port Shrota's feature extraction, greedy
+   CTC decoding and word-boundary post-processing to Kotlin and bundle its
+   unmodified data/boundary-rules.v1.json, from
+   https://github.com/NikitHamal/asr at commit
+   53151b0284a223083e7c70c63807cb37c5250645, Copyright (c) 2026 Nikit Hamal,
+   under the MIT License.
+   Model files (CC BY 4.0, not Apache-2.0). The Shrota Tiny v9 model files
+   model.int8.onnx, tokenizer.json and cmvn.json under assets/voice/shrota/ are
+   Copyright (c) 2026 Nikit Hamal and are licensed under the Creative Commons
+   Attribution 4.0 International License
+   (https://creativecommons.org/licenses/by/4.0/). They are a separate work
+   from Akshar's Apache-2.0 code: Akshar's licence does not apply to them and
+   their licence does not apply to Akshar's code. Upstream's licence notice is
+   bundled next to them as LICENSE-MODELS.md.
+   Credit: Powered by Shrota ASR by Nikit Hamal
+   (https://github.com/NikitHamal/asr), licensed under CC BY 4.0
+   (https://creativecommons.org/licenses/by/4.0/). Changes: none.
+   The files are byte-identical to
+   https://huggingface.co/NikitHamal/shrota-tiny-v9 at revision
+   2aedf7a838cb6a9c8d33944a6df924af78ae92b4. They come without warranties, as
+   section 5 of the licence sets out. This credit does not mean that Shrota or
+   Nikit Hamal endorses Project Akshar.
+   Training data, as upstream states it: OpenSLR 54 (Large Nepali ASR training
+   data set), Copyright 2016, 2017, 2018 Google, Inc., CC BY-SA 4.0
+   (https://www.openslr.org/54/); FLEURS, Google, CC BY 4.0
+   (https://huggingface.co/datasets/google/fleurs); IndicVoices, AI4Bharat, CC
+   BY 4.0 (https://huggingface.co/datasets/ai4bharat/IndicVoices). The datasets
+   are not part of the model files or of Akshar and keep their own licences.
+   Inference uses ONNX Runtime, Copyright (c) Microsoft Corporation, under the
+   MIT License. The Strict Offline Edition contains no voice typing code,
+   runtime, model or permission.
 
 9. Third-Party Dependencies, Native Crates & Dataset Provenance
    For the complete inventory of third-party software libraries, Rust Cargo

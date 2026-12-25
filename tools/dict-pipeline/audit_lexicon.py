@@ -546,7 +546,7 @@ def load_sources(root: Path) -> Dict[str, Source]:
         data = json.loads(voice_path.read_text(encoding="utf-8"))
         voice = Source(
             "voice_boundary_rules", "auxiliary", "word-joining lists applied to voice typing output",
-            "derived from the Shrota language model (Shrota Model License)", [VOICE_RULES], in_vocabulary=False,
+            "MIT; derived by upstream from the Shrota language model (CC BY 4.0)", [VOICE_RULES], in_vocabulary=False,
         )
         for key in sorted(data):
             if isinstance(data[key], list):

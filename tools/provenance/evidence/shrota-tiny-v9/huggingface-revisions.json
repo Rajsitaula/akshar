@@ -1,0 +1,246 @@
+{
+  "what": "File listings of the Hugging Face model repository NikitHamal/shrota-tiny-v9 at the revisions that matter for the licence, as returned by the public API (https://huggingface.co/api/models/NikitHamal/shrota-tiny-v9/revision/<revision>?blobs=true). Large files carry the SHA-256 the repository stores for them; small files carry their git blob id.",
+  "retrieved_utc": "2026-12-25",
+  "commits": [
+    {
+      "commit": "2aedf7a838cb6a9c8d33944a6df924af78ae92b4",
+      "date_utc": "2026-12-23T19:16:15Z",
+      "title": "Update meta.json checksum"
+    },
+    {
+      "commit": "cfe1a72341855659d2d4aac1e1542e221f13fc97",
+      "date_utc": "2026-12-23T19:11:48Z",
+      "title": "Add rev so browsers pick up new model files"
+    },
+    {
+      "commit": "4df5ae0c6b1b82dfe76d50df0a0a0ef1edea31c3",
+      "date_utc": "2026-12-23T17:28:15Z",
+      "title": "Upload GGUF q8_0 model weights and enable GGUF-first metadata"
+    },
+    {
+      "commit": "b60c0fc5e6063afca3907331ba9b0dbb3174b11f",
+      "date_utc": "2026-12-23T16:53:05Z",
+      "title": "Update meta.json checksum"
+    },
+    {
+      "commit": "e275be25c45fe1840dff18b8eb0a2a4c72839ca4",
+      "date_utc": "2026-12-23T16:52:53Z",
+      "title": "Fix language model URL"
+    },
+    {
+      "commit": "f7fa62d295f00c65f2fb58adaedbd96329ad3b62",
+      "date_utc": "2026-12-23T16:45:01Z",
+      "title": "License model under CC BY 4.0"
+    },
+    {
+      "commit": "27cb31a69d13d9fcd634c8b564c426868c487d53",
+      "date_utc": "2026-12-23T16:44:02Z",
+      "title": "Update license checksum"
+    },
+    {
+      "commit": "c91d7a7b70f05058adefa0d6a47df8bd2cf3f97e",
+      "date_utc": "2026-12-23T16:43:39Z",
+      "title": "License model under CC BY 4.0"
+    },
+    {
+      "commit": "22a973c98308d55b3f2f2f74489411e4755b7af8",
+      "date_utc": "2026-12-20T20:12:33Z",
+      "title": "Publish shrota-tiny-v9 model weights, configs, and model card"
+    },
+    {
+      "commit": "a4794f693169e07b5b8218f100b547877f7f722b",
+      "date_utc": "2026-12-20T20:12:29Z",
+      "title": "initial commit"
+    }
+  ],
+  "revisions": {
+    "first_publication": {
+      "revision": "22a973c98308d55b3f2f2f74489411e4755b7af8",
+      "licence_tag": "other",
+      "files": {
+        ".gitattributes": {
+          "bytes": 1519,
+          "git_blob": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+        },
+        "LICENSE-MODELS.md": {
+          "bytes": 2042,
+          "git_blob": "cbc9e9788c83dea96484866cddf965a04c9c9152"
+        },
+        "README.md": {
+          "bytes": 3420,
+          "git_blob": "a33849a8124306f9fe44b12d3acf267a2c9103c9"
+        },
+        "SHA256SUMS.txt": {
+          "bytes": 564,
+          "git_blob": "24856584fd3053e9d480fa02082a2acd510767fe"
+        },
+        "cmvn.json": {
+          "bytes": 3235,
+          "git_blob": "d9bc40cc977d95f5f2d687f71228a77bb03f23a2"
+        },
+        "lm.bin.gz": {
+          "bytes": 29609669,
+          "sha256": "badd22e49f73cf29394c948e0ce9e260b278dec021d5481b0379d0da244ca19b"
+        },
+        "meta.json": {
+          "bytes": 657,
+          "git_blob": "b4446f7c6f1c4e9ce0d02f576d9ab588319e9b14"
+        },
+        "model.int8.onnx": {
+          "bytes": 31131292,
+          "sha256": "5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201"
+        },
+        "model.stream.int8.onnx": {
+          "bytes": 30987538,
+          "sha256": "577a757f7f1494ff396693cb10510aa68a1e0a31bdd3f7f95388eef5cfbb23ff"
+        },
+        "tokenizer.json": {
+          "bytes": 7774,
+          "git_blob": "74e340197dfb2187994996a3bbed6dc17b24d71e"
+        }
+      }
+    },
+    "relicensing": {
+      "revision": "c91d7a7b70f05058adefa0d6a47df8bd2cf3f97e",
+      "licence_tag": "other",
+      "files": {
+        ".gitattributes": {
+          "bytes": 1519,
+          "git_blob": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+        },
+        "LICENSE-MODELS.md": {
+          "bytes": 2426,
+          "git_blob": "a786984d0d18d7c8d4ca8b6d81f8815c1385adca"
+        },
+        "README.md": {
+          "bytes": 3420,
+          "git_blob": "a33849a8124306f9fe44b12d3acf267a2c9103c9"
+        },
+        "SHA256SUMS.txt": {
+          "bytes": 564,
+          "git_blob": "24856584fd3053e9d480fa02082a2acd510767fe"
+        },
+        "cmvn.json": {
+          "bytes": 3235,
+          "git_blob": "d9bc40cc977d95f5f2d687f71228a77bb03f23a2"
+        },
+        "lm.bin.gz": {
+          "bytes": 29609669,
+          "sha256": "badd22e49f73cf29394c948e0ce9e260b278dec021d5481b0379d0da244ca19b"
+        },
+        "meta.json": {
+          "bytes": 657,
+          "git_blob": "b4446f7c6f1c4e9ce0d02f576d9ab588319e9b14"
+        },
+        "model.int8.onnx": {
+          "bytes": 31131292,
+          "sha256": "5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201"
+        },
+        "model.stream.int8.onnx": {
+          "bytes": 30987538,
+          "sha256": "577a757f7f1494ff396693cb10510aa68a1e0a31bdd3f7f95388eef5cfbb23ff"
+        },
+        "tokenizer.json": {
+          "bytes": 7774,
+          "git_blob": "74e340197dfb2187994996a3bbed6dc17b24d71e"
+        }
+      }
+    },
+    "licence_tag": {
+      "revision": "f7fa62d295f00c65f2fb58adaedbd96329ad3b62",
+      "licence_tag": "cc-by-4.0",
+      "files": {
+        ".gitattributes": {
+          "bytes": 1519,
+          "git_blob": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+        },
+        "LICENSE-MODELS.md": {
+          "bytes": 2426,
+          "git_blob": "a786984d0d18d7c8d4ca8b6d81f8815c1385adca"
+        },
+        "README.md": {
+          "bytes": 3288,
+          "git_blob": "d1372e959817eddfe331b960050ecd5c9c9d44f3"
+        },
+        "SHA256SUMS.txt": {
+          "bytes": 564,
+          "git_blob": "bbd5d75fa22a50714197128f59e0e50d3c9ce9b5"
+        },
+        "cmvn.json": {
+          "bytes": 3235,
+          "git_blob": "d9bc40cc977d95f5f2d687f71228a77bb03f23a2"
+        },
+        "lm.bin.gz": {
+          "bytes": 29609669,
+          "sha256": "badd22e49f73cf29394c948e0ce9e260b278dec021d5481b0379d0da244ca19b"
+        },
+        "meta.json": {
+          "bytes": 657,
+          "git_blob": "b4446f7c6f1c4e9ce0d02f576d9ab588319e9b14"
+        },
+        "model.int8.onnx": {
+          "bytes": 31131292,
+          "sha256": "5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201"
+        },
+        "model.stream.int8.onnx": {
+          "bytes": 30987538,
+          "sha256": "577a757f7f1494ff396693cb10510aa68a1e0a31bdd3f7f95388eef5cfbb23ff"
+        },
+        "tokenizer.json": {
+          "bytes": 7774,
+          "git_blob": "74e340197dfb2187994996a3bbed6dc17b24d71e"
+        }
+      }
+    },
+    "verified_head": {
+      "revision": "2aedf7a838cb6a9c8d33944a6df924af78ae92b4",
+      "licence_tag": "cc-by-4.0",
+      "files": {
+        ".gitattributes": {
+          "bytes": 1571,
+          "git_blob": "30265befdadc5562d57bb82d9277d25922058067"
+        },
+        "LICENSE-MODELS.md": {
+          "bytes": 2426,
+          "git_blob": "a786984d0d18d7c8d4ca8b6d81f8815c1385adca"
+        },
+        "README.md": {
+          "bytes": 3288,
+          "git_blob": "d1372e959817eddfe331b960050ecd5c9c9d44f3"
+        },
+        "SHA256SUMS.txt": {
+          "bytes": 646,
+          "git_blob": "6b43c7c0d12821dadbd1327b954970486f9de073"
+        },
+        "cmvn.json": {
+          "bytes": 3235,
+          "git_blob": "d9bc40cc977d95f5f2d687f71228a77bb03f23a2"
+        },
+        "lm.bin.gz": {
+          "bytes": 29609669,
+          "sha256": "badd22e49f73cf29394c948e0ce9e260b278dec021d5481b0379d0da244ca19b"
+        },
+        "meta.json": {
+          "bytes": 806,
+          "git_blob": "fcc40ec203de066ebfaaccc3011ff49aca0abe00"
+        },
+        "model.int8.onnx": {
+          "bytes": 31131292,
+          "sha256": "5f19f9a840ef3befa2654d43e9e05293b8696272d2f17a17e36344a403acf201"
+        },
+        "model.q8_0.gguf": {
+          "bytes": 30561632,
+          "sha256": "4709cbf8534ac94acfcae30ad892c39f52e52a30dc6057b04d8b5a136932b4f5"
+        },
+        "model.stream.int8.onnx": {
+          "bytes": 30987538,
+          "sha256": "577a757f7f1494ff396693cb10510aa68a1e0a31bdd3f7f95388eef5cfbb23ff"
+        },
+        "tokenizer.json": {
+          "bytes": 7774,
+          "git_blob": "74e340197dfb2187994996a3bbed6dc17b24d71e"
+        }
+      }
+    }
+  }
+}

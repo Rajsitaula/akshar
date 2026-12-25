@@ -1253,6 +1253,40 @@ def generate_android_sbom(
             "externalReferences": [{"type": "website", "url": grp["source_url"]}] if grp.get("source_url") else [],
             "properties": props_list,
         }
+        model_record = grp.get("model_record")
+        if isinstance(model_record, dict):
+            # A bundled model with a record of its own: the credit, the upstream revision and the
+            # evidence of its licence travel with the component (tools/provenance/voice_model.py).
+            comp["copyright"] = model_record["copyright_notice"]
+            comp["externalReferences"] = [
+                {"type": "vcs", "url": model_record["code_repository"]},
+                {"type": "distribution", "url": model_record["model_repository"]},
+                {"type": "license", "url": model_record["licence"]["url"]},
+            ]
+            props_list.extend([
+                {"name": "akshar:attribution", "value": model_record["attribution"]},
+                {"name": "akshar:changes", "value": model_record["changes"]},
+                {"name": "akshar:upstream:bundled_from_commit", "value": model_record["bundled_from"]["commit"]},
+                {"name": "akshar:upstream:model_revision", "value": model_record["verified_against"]["model_repository_revision"]},
+                {"name": "akshar:upstream:model_revision_date_utc", "value": model_record["verified_against"]["model_repository_revision_date_utc"]},
+                {"name": "akshar:licence:relicensing_commit", "value": model_record["relicensing"]["code_repository_commit"]},
+                {"name": "akshar:licence:relicensing_date_utc", "value": model_record["relicensing"]["code_repository_commit_date_utc"]},
+                {"name": "akshar:licence:notice_sha256", "value": next(f["sha256"] for f in model_record["files"] if f["role"] == "licence-notice")},
+            ])
+            comp["components"] = [
+                {
+                    "type": "file",
+                    "bom-ref": f"file:{gid}/{entry['name']}@{version}",
+                    "name": entry["name"],
+                    "hashes": [{"alg": "SHA-256", "content": entry["sha256"]}],
+                    "licenses": lic_list,
+                    "properties": [
+                        {"name": "akshar:role", "value": entry["role"]},
+                        {"name": "akshar:changes", "value": entry["changes"]},
+                    ],
+                }
+                for entry in model_record["files"]
+            ]
         # Attach cryptographic SHA-256 directly from built APK bytes when available (else PROVENANCE.json)
         apk_assets = apk_info["asset_hashes"] if apk_info is not None else {}
         if gid == "nepali-hunspell-mpp-base":

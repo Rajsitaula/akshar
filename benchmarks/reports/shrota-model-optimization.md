@@ -9,9 +9,13 @@ The upstream model is already dynamically quantized to INT8 (115 `MatMulInteger`
 pruned, distilled, or converted:
 
 - Quantizing an already quantized graph again cannot shrink it further and can only cost accuracy.
-- The written Shrota Model License forbids redistributing modified or converted weights. The owner
-  has the author's permission to optimize the model for Akshar, but no measured gain justifies a
-  modified file yet, so the bundled model is the upstream file.
+- When this was measured, the written Shrota Model License forbade redistributing modified or
+  converted weights. The owner has the author's permission to optimize the model for Akshar, but no
+  measured gain justifies a modified file yet, so the bundled model is the upstream file.
+  (Update 2026-12-25: upstream relicensed the model files to CC BY 4.0 on 2026-12-23, which allows
+  redistributing changed weights with credit and a statement of the change. The owner's decision is
+  unchanged: the weights stay as upstream publishes them for this release. See
+  `docs/architecture/VOICE_MODEL_DISTRIBUTION.md`.)
 - Loading the upstream bytes unchanged is what makes SHA-256 pinning meaningful.
 
 ## Variant comparison

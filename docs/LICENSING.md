@@ -53,6 +53,26 @@ Every statement in this document separates **verified codebase/primary-source fa
 > [!IMPORTANT]
 > **Upstream AI Policy Boundary**: Akshar is an independent downstream derivative hosted at `https://github.com/Rajsitaula/akshar`. Akshar does **not** submit AI-assisted patches back to `florisboard/florisboard`, thereby respecting upstream's `AI_POLICY.md`. If Akshar retains or references upstream `AI_POLICY.md`, CC-BY-4.0 attribution is preserved; Akshar's own contributor guidelines govern `Rajsitaula/akshar` independently.
 
+### 1.3 Akshar's Code and the Shrota Voice Model Files **[VERIFIED]**
+
+The Offline Voice and Full Editions carry two kinds of material from the Shrota ASR project, under different
+licences. The table is written from the record of the model in [`ASSET_PROVENANCE.json`](ASSET_PROVENANCE.json)
+by `tools/provenance/voice_model.py`; details are in
+[`architecture/VOICE_MODEL_DISTRIBUTION.md`](architecture/VOICE_MODEL_DISTRIBUTION.md).
+
+<!-- AKSHAR:VOICE-MODEL:START id="separation" -->
+| Part | Where | Holder | Licence |
+| --- | --- | --- | --- |
+| Akshar's code, including the Kotlin port of Shrota's feature extraction, decoding and word-boundary post-processing | `app/`, `core/`, `sdk/`, `tools/` | The Akshar Contributors (FlorisBoard Contributors in derived files; the ported algorithms are Copyright (c) 2026 Nikit Hamal, MIT) | **Apache-2.0** (ported parts keep their MIT notice) |
+| Shrota Tiny v9 model files: `model.int8.onnx`, `tokenizer.json` and `cmvn.json` | `app/src/shrota/assets/voice/shrota/` | Copyright (c) 2026 Nikit Hamal | **CC BY 4.0** (`CC-BY-4.0`) |
+| Word-boundary rules `boundary-rules.v1.json` | `app/src/shrota/assets/voice/shrota/` | Copyright (c) 2026 Nikit Hamal | **MIT** |
+| ONNX Runtime | Maven dependency of the voice editions | Microsoft Corporation | **MIT** |
+
+The model files are data that the app loads at run time. They are a separate work: the Apache-2.0 licence of the code does not apply to them, and their licence does not apply to the code. Anyone who redistributes an Akshar voice APK passes on both, each under its own licence, and must keep the credit for the model files: "Powered by Shrota ASR by Nikit Hamal (https://github.com/NikitHamal/asr), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: none."
+<!-- AKSHAR:VOICE-MODEL:END id="separation" -->
+
+The Strict Offline Edition contains neither the model files nor the voice code.
+
 ---
 
 ## 2. Verified Direct Maven Dependencies (`2a44855c`)
