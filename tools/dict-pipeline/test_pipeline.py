@@ -77,7 +77,18 @@ class DictionaryAssetsTest(unittest.TestCase):
             self.assertTrue(p.exists(), f"Expected required file to exist: {p}")
 
         prov = json.loads(prov_path.read_text(encoding="utf-8"))
-        self.assertEqual(prov["license"], "LGPL-2.1")
+        # The licence fields are written from the record of the build (lexicon_manifest): the file is no
+        # longer LGPL-2.1 vocabulary alone, and the Hunspell part stays LGPL-2.1-only.
+        record = prov["lexicon_manifest"]
+        parts = record["licence"]["spdx_expression_of_the_parts"]
+        self.assertEqual(prov["license_spdx"], parts)
+        self.assertIn("LGPL-2.1-only", parts.split(" AND "))
+        self.assertEqual(record["hunspell_vocabulary"]["licence_spdx"], "LGPL-2.1-only")
+        self.assertIn("LGPL-2.1-only", prov["license"])
+        self.assertEqual(record["licence"]["share_alike_packs_in_the_file"], [])
+        self.assertEqual(record["entries"]["total"], prov["outputs"]["akshar_ne_v1.akd"]["entries"])
+        self.assertEqual(sum(record["entries"]["per_origin"].values()), record["entries"]["total"])
+        self.assertEqual(sum(p["total"] for p in record["entries"]["per_pack"].values()), record["entries"]["total"])
         self.assertFalse(prov["provisional_frequencies"])
         self.assertEqual(prov["configuration"], "base")
         for name in (

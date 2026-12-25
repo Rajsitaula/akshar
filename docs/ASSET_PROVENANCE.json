@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "project": "Akshar (अक्षर)",
   "project_license_spdx": "Apache-2.0",
-  "audit_date_utc": "2026-12-24",
+  "audit_date_utc": "2026-12-25",
   "description": "Canonical machine-readable provenance inventory covering 100% of bundled Android assets under app/src/main/assets/, required in-app AboutLibraries entries, fonts/stickers status, and forbidden asset checks.",
   "required_aboutlibraries_ids": [
     "florisboard-upstream",
@@ -12,6 +12,7 @@
     "unicode-cldr-v48",
     "nepali-hunspell-mpp",
     "leipzig-nepali-corpora",
+    "akshar-nepali-lexicon-sources",
     "scowl-en-us",
     "rust-jni-rs",
     "shrota-asr",
@@ -115,16 +116,17 @@
     },
     {
       "id": "nepali-hunspell-mpp-base",
-      "name": "Akshar Nepali Lexicon, text form (vocabulary from the Madan Puraskar Pustakalaya ne_NP Hunspell dictionary)",
+      "name": "Akshar Nepali Lexicon, text form (akshar_ne_v1.tsv), with the licence text and README of its Hunspell vocabulary",
       "asset_globs": [
         "ime/dict/ne_NP/akshar_ne_v1.tsv",
         "ime/dict/ne_NP/LICENSE_LGPL-2.1.txt",
         "ime/dict/ne_NP/README_ne_NP.txt",
         "ime/dict/ne_NP/PROVENANCE.json"
       ],
-      "license_spdx": "LGPL-2.1-only",
-      "license_status": "verified-open-separable",
-      "copyright": "Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal",
+      "license_spdx": null,
+      "license_name": "Each part keeps its own licence; the Hunspell vocabulary is LGPL-2.1-only. The parts and their licences are recorded in lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json and are carried as components of the SBOM",
+      "license_status": "verified-open-composite",
+      "copyright": "Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal (Hunspell vocabulary); every other source and its attribution: lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
       "source_url": "https://github.com/LibreOffice/dictionaries/tree/master/ne_NP",
       "provenance_file": "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
       "editions": ["offline", "voice", "full"],
@@ -139,56 +141,14 @@
         "ime/dict/ne_NP/akshar_ne_aliases_v1.tsv"
       ],
       "license_spdx": null,
-      "license_name": "Composite of open licences: LGPL-2.1-only (MPP vocabulary) with weights and word pairs computed from aggregate counts of CC-BY-4.0 (Leipzig), CC-BY-3.0 (Global Voices), CC BY 2.0 FR (Tatoeba) and CC0-1.0 (Common Voice sentence text) corpora",
+      "license_name": "Each part keeps its own licence. The parts and their licences are recorded in lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json and are carried as components of the SBOM; no single licence has been chosen for the combined file",
       "license_status": "verified-open-composite",
-      "copyright": "Madan Puraskar Pustakalaya (LGPL-2.1); University of Leipzig (CC-BY-4.0); Global Voices and OPUS (CC-BY-3.0); Tatoeba contributors (CC BY 2.0 FR); Mozilla Common Voice contributors (CC0-1.0); The Akshar Contributors (Apache-2.0, project word lists and rules)",
+      "copyright": "Every source and its attribution: lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json (readable form: docs/LEXICON_PROVENANCE.md)",
       "source_url": "https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
       "provenance_file": "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json",
       "editions": ["offline", "voice", "full"],
-      "aboutlibraries_id": "nepali-hunspell-mpp",
-      "component_datasets": [
-        {
-          "id": "nepali-hunspell-mpp-component",
-          "name": "Madan Puraskar Pustakalaya Nepali Hunspell dictionary (word list and affix rules)",
-          "license_spdx": "LGPL-2.1-only",
-          "license_status": "verified-open-separable",
-          "source_url": "https://github.com/LibreOffice/dictionaries/tree/master/ne_NP",
-          "aboutlibraries_id": "nepali-hunspell-mpp"
-        },
-        {
-          "id": "leipzig-nep-news-2020-100k",
-          "name": "University of Leipzig Nepali News 2020 100K (aggregate word counts and word-pair weights only)",
-          "license_spdx": "CC-BY-4.0",
-          "license_status": "verified-open",
-          "source_url": "https://downloads.wortschatz-leipzig.de/corpora/nep_news_2020_100K.tar.gz",
-          "aboutlibraries_id": "leipzig-nepali-corpora"
-        },
-        {
-          "id": "opus-globalvoices-ne",
-          "name": "Global Voices Nepali text, OPUS v2018q4 (aggregate word and word-pair counts only)",
-          "license_spdx": "CC-BY-3.0",
-          "license_status": "verified-open",
-          "source_url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/mono/ne.txt.gz",
-          "count_table_corpus_id": "opus-globalvoices-ne"
-        },
-        {
-          "id": "tatoeba-npi",
-          "name": "Tatoeba Nepali sentences (aggregate word and word-pair counts only)",
-          "license_spdx": null,
-          "license_name": "CC BY 2.0 FR (Creative Commons Attribution 2.0 France)",
-          "license_status": "verified-open",
-          "source_url": "https://downloads.tatoeba.org/exports/per_language/npi/",
-          "count_table_corpus_id": "tatoeba-npi"
-        },
-        {
-          "id": "common-voice-sentences-ne",
-          "name": "Mozilla Common Voice Nepali sentence prompts (aggregate word and word-pair counts only)",
-          "license_spdx": "CC0-1.0",
-          "license_status": "verified-open",
-          "source_url": "https://github.com/common-voice/common-voice/tree/main/server/data/ne-NP",
-          "count_table_corpus_id": "common-voice-sentences-ne"
-        }
-      ],
+      "aboutlibraries_id": "akshar-nepali-lexicon-sources",
+      "component_datasets_from": "lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json: tools/sbom/generate_sbom.py writes one component per pack the build read and one per source of such a pack",
       "quarantined_sources_not_included": {
         "note": "Word lists taken from a third-party dump of the Pragya Nepali Brihat Shabdakosh (Nepal Academy), for whose data no licence was found, were quarantined by the owner on 2026-12-24. They are not in the repository at this commit and no build step reads them. Releases made before that date contain them and were not changed.",
         "former_component_ids": ["nepali-extended-headwords", "nepali-extended-definition-words"]

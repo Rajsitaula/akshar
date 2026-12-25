@@ -34,6 +34,7 @@ if str(_PIPELINE_DIR) not in sys.path:
 import akd_compiler  # noqa: E402
 import corpus_counts  # noqa: E402
 import engine_forms  # noqa: E402
+import lexicon_manifest  # noqa: E402
 import nepali_lexicon  # noqa: E402
 import orthography_repairs  # noqa: E402
 import tiers  # noqa: E402
@@ -1720,6 +1721,35 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ne_src = sources["locales"]["ne_NP"]
     corpora_used = ne_stats.pop("corpora_used")
     weight_model = ne_stats.pop("weight_model")
+    # The record every other statement about the lexicon is written from (tools/provenance/sync.py).
+    repo_root = _PIPELINE_DIR.parent.parent
+    manifest = lexicon_manifest.describe(
+        configuration=args.configuration,
+        packs_in_build=[g.name for g in inputs.groups if g.name != "internal"],
+        names_pack_read=inputs.names_path is not None,
+        packs_dir=args.packs_dir,
+        repo_root=repo_root,
+        pipeline_dir=_PIPELINE_DIR,
+        entry_tags={e.word: e.sources for e in build.entries.values()},
+        pairs=len(pair_rows),
+        aliases=alias_count,
+        hunspell={
+            ne_src["files"][key]["filename"]: input_hashes["ne_NP"][key] for key in ("dic", "aff")
+        },
+        hunspell_source=ne_src,
+        own_files={"offensive_list": OFFENSIVE_LIST, "engine_forms_table": ENGINE_FORMS_TABLE},
+        kotlin_words=inputs.kotlin_words,
+        extra={
+            "extra_nepali": [p.name for p in args.extra_nepali],
+            "extra_bigrams": [p.name for p in args.extra_bigrams],
+            "extra_admitted": [p.name for p in args.extra_admitted],
+            "blocklist": [p.name for p in args.blocklist],
+            "with_names_pack": ["yes"] if args.with_names_pack else [],
+        },
+        internal_statistics=any(g.name == "internal" for g in inputs.groups),
+        quarantined=QUARANTINED_LISTS,
+    )
+    licence_fields = lexicon_manifest.top_level_licence_fields(manifest, ne_src)
     ne_provenance = {
         "schema_version": "2.0",
         "lexicon_pipeline": nepali_lexicon.PIPELINE_VERSION,
@@ -1728,10 +1758,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "generated_date_utc": today_utc,
         "generator": "tools/dict-pipeline/build_dictionaries.py",
         "configuration": args.configuration,
-        "license": ne_src["license"],
-        "license_spdx": ne_src["license_spdx"],
-        "license_boundary": ne_src["license_boundary"],
-        "attribution": ne_src["attribution"],
+        "license": licence_fields["license"],
+        "license_spdx": licence_fields["license_spdx"],
+        "license_boundary": licence_fields["license_boundary"],
+        "attribution": licence_fields["attribution"],
         "provisional_frequencies": False,
         "frequency_note": (
             "Every weight is one function of corpus counts: per corpus an additively smoothed relative "
@@ -1766,6 +1796,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "extra_inputs": [str(p) for p in args.extra_nepali],
         "counts": ne_stats,
         "outputs": ne_outputs_meta,
+        "lexicon_manifest": manifest,
     }
     if args.extra_bigrams:
         ne_provenance["extra_bigrams_inputs"] = [str(p) for p in args.extra_bigrams]
@@ -1777,6 +1808,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print(
         f"[OK] Built ne_NP ({len(ne_rows):,} entries, {len(pair_rows):,} pairs, {alias_count:,} aliases; "
         f"tiers {ne_stats['entries_per_tier']})"
+    )
+    print(
+        "[next] PROVENANCE.json now holds the record of this lexicon. When these files replace the ones in the "
+        "app, run: python3 tools/provenance/sync.py (then --check)"
     )
     if args.nepali_only:
         return 0

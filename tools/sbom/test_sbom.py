@@ -268,6 +268,67 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             self.assertTrue(any("quarantined data component" in e for e in errs), f"Expected quarantine error, got {errs}")
             self.assertTrue(any("lexicon input without a licence" in e for e in errs), f"Expected licence error, got {errs}")
 
+    def test_lexicon_packs_and_sources_come_from_the_record_of_the_build(self) -> None:
+        """The SBOM carries every pack the lexicon build read, with the licence of the pack manifest."""
+        prov = json.loads(
+            (REPO_ROOT / "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json").read_text(encoding="utf-8")
+        )
+        record = prov["lexicon_manifest"]
+        read_packs = {name: pack for name, pack in record["packs"].items() if pack["read_by_this_build"]}
+        self.assertTrue(read_packs)
+        off_bom = gen.generate_android_sbom(REPO_ROOT, "offline", "debug", "0.4.0-alpha.1", "2026-12-19T12:00:00Z")
+        full_bom = gen.generate_android_sbom(REPO_ROOT, "full", "debug", "0.4.0-alpha.1", "2026-12-19T12:00:00Z")
+        by_ref = {c["bom-ref"]: c for c in off_bom["components"]}
+        version = prov["dictionary_version"]
+
+        packs = {
+            val.props_to_dict(c)["akshar:lexicon_pack:id"]: c
+            for c in off_bom["components"]
+            if val.props_to_dict(c).get("akshar:asset_category") == "lexicon-pack"
+        }
+        self.assertEqual(set(packs), set(read_packs))
+        for name, pack in read_packs.items():
+            comp = packs[name]
+            self.assertEqual(comp["bom-ref"], f"data:akshar-lexicon-pack-{name}@{version}")
+            self.assertEqual(comp["licenses"], gen.make_license_list(pack["licence_spdx"]))
+            self.assertEqual(comp["hashes"][0]["content"], pack["pack_manifest"]["sha256"])
+            self.assertEqual(
+                val.props_to_dict(comp)["akshar:lexicon_pack:entries"], str(pack["entries"]["total"])
+            )
+        # A pack the build did not read is not part of the file and is not listed.
+        for name, pack in record["packs"].items():
+            if not pack["read_by_this_build"]:
+                self.assertNotIn(f"data:akshar-lexicon-pack-{name}@{version}", by_ref)
+
+        # Every source of a read pack is a component with a licence.
+        source_count = sum(
+            len(pack["vocabulary_sources"]) + len(pack["sources"]) + len(pack["word_evidence_sources"])
+            for pack in read_packs.values()
+        )
+        inputs = [
+            c for c in off_bom["components"]
+            if val.props_to_dict(c).get("akshar:asset_category") == "compiled-lexicon-input"
+        ]
+        self.assertEqual(len(inputs), source_count)
+        self.assertTrue(all(c.get("licenses") for c in inputs))
+        for stable_ref in ("data:nepali-hunspell-mpp-component@", "data:leipzig-nep-news-2020-100k@"):
+            self.assertTrue(any(ref.startswith(stable_ref) for ref in by_ref), stable_ref)
+
+        # The lexicon itself lists the licences of its parts and its entry count from the same record.
+        lexicon = by_ref[f"data:nepali-compiled-akd1-lexicon@{version}"]
+        self.assertEqual(lexicon["licenses"], [{"expression": record["licence"]["spdx_expression_of_the_parts"]}])
+        self.assertEqual(val.props_to_dict(lexicon)["akshar:akd1_word_count"], str(record["entries"]["total"]))
+        self.assertEqual(val.validate_android_sbom_pair(off_bom, full_bom), [])
+
+        # Tamper: a pack loses its licence, and another pack disappears.
+        first, *rest = sorted(packs)
+        packs[first]["licenses"] = []
+        errs = val.validate_android_sbom_pair(off_bom, full_bom)
+        self.assertTrue(any("lexicon pack without a licence" in e for e in errs), errs)
+        off_bom["components"] = [c for c in off_bom["components"] if c is not packs[first]]
+        errs = val.validate_android_sbom_pair(off_bom, full_bom)
+        self.assertTrue(any("is read by the build but is not a component" in e for e in errs), errs)
+
     def test_validator_rejects_gpl_only_and_dangling_dependency_ref(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "bad.cdx.json"

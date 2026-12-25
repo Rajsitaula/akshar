@@ -88,7 +88,23 @@ class TestFdroidComplianceAndRepoBuilder(unittest.TestCase):
             self.assertEqual(akd1, akd2, "Pure-FOSS AKD1 build must be byte-for-byte reproducible")
 
             prov = json.loads((d1 / "ne_NP" / "PROVENANCE.json").read_text(encoding="utf-8"))
-            self.assertEqual(prov["outputs"]["akshar_ne_v1.akd"]["entries"], 50000)
+            # What this guards: the pure-FOSS binary holds the rows of the open list and nothing else. The
+            # expected number is not written here; it is read from the record of the committed lexicon
+            # (lexicon_manifest in PROVENANCE.json), so a rebuild of the lexicon needs no edit of this test.
+            committed = json.loads((src_dict / "ne_NP" / "PROVENANCE.json").read_text(encoding="utf-8"))
+            expected_entries = committed["lexicon_manifest"]["entries"]["total"]
+            open_rows = sum(
+                1
+                for line in (d1 / "ne_NP" / "akshar_ne_v1.tsv").read_text(encoding="utf-8").split("\n")
+                if line and not line.startswith("#")
+            )
+            self.assertEqual(open_rows, expected_entries)
+            self.assertEqual(prov["outputs"]["akshar_ne_v1.akd"]["entries"], open_rows)
+            self.assertEqual(
+                akd1,
+                (src_dict / "ne_NP" / "akshar_ne_v1.akd").read_bytes(),
+                "The committed binary lexicon must be the pure-FOSS build, byte for byte",
+            )
             self.assertTrue(prov["outputs"]["akshar_ne_v1.akd"]["foss_only"])
             self.assertNotIn("headword_only_vocabulary", prov["extended_akd_sources"])
             self.assertTrue(prov["extended_akd_sources"]["foss_only"])
