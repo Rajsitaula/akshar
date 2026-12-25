@@ -21,10 +21,12 @@ Rules (documented in ``docs/CORPUS_GOVERNANCE.md``, section 8):
                  machine (it is never committed, and matched text is never printed)
 
 The packaging rules of ``packaged_assets.py`` (``unexpected-asset``, ``forbidden-asset``,
-``raw-resource``, ``data-file``) are applied to the asset folders of the tracked tree in the default
-mode and to the packaged files in ``--archives`` mode: nothing is packaged that the asset record
-(``docs/ASSET_PROVENANCE.json``) does not declare, and a model, count or table file is packaged only
-with a manifest whose distribution class may ship.
+``raw-resource``, ``data-file``, ``recorded-file``) are applied to the asset folders of the tracked
+tree in the default mode and to the packaged files in ``--archives`` mode: nothing is packaged that
+the asset record (``docs/ASSET_PROVENANCE.json``) does not declare, a model, count or table file is
+packaged only with a manifest whose distribution class may ship, and a file whose checksum the record
+states (the voice model, its tokenizer, statistics and licence notice, the boundary rules) is packaged
+only with exactly those bytes.
 
 Python standard library only. Exit status 0: clean, 1: findings, 2: usage or environment error.
 """
@@ -429,6 +431,7 @@ def check_archive(
         return path.read_bytes() if path.is_file() else None
 
     entries = 0
+    assets: Set[str] = set()
     try:
         archive = zipfile.ZipFile(archive_path)
     except (zipfile.BadZipFile, OSError) as error:
@@ -446,8 +449,14 @@ def check_archive(
             for finding in check_file(info.filename, data, fingerprints, identifiers):
                 findings.append(Finding(finding.rule, f"{label}!{finding.where}", finding.detail))
             if record is not None:
+                asset = packaged_assets.archive_asset(info.filename)
+                if asset is not None:
+                    assets.add(asset)
                 for problem in packaged_assets.check_archive_entry(info.filename, lambda: data, record, read_repo_file):
                     findings.append(Finding(problem.rule, where, problem.detail))
+    if record is not None:
+        for rel, problem in packaged_assets.check_complete(assets, record):
+            findings.append(Finding(problem.rule, f"{label}!assets/{rel}", problem.detail))
     return findings, entries
 
 

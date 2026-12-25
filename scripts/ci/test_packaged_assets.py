@@ -24,6 +24,13 @@ EXPORT_ITEM = "".join(["<item><wp", ":post_id>7</wp", ":post_id><content", ":enc
 
 TABLE = b"word\t12\n"
 MODEL = b"AKLM-invented-bytes"
+# An invented voice model whose group describes its own files, as the record does for the real one.
+VOICE = {
+    "voice/x/model.onnx": b"ONNX-invented-weights",
+    "voice/x/tokens.json": b'{"tokens": ["a"]}',
+    "voice/x/NOTICE.md": b"Invented model, licence notice.\n",
+    "voice/x/rules.json": b'{"rules": []}',
+}
 
 
 def sha(data):
@@ -52,9 +59,36 @@ def record_json(**changes):
                 "manifest_file": "tools/lm/open.manifest.json",
                 "distribution_class": "pack",
             },
+            {
+                "id": "voice-model",
+                "asset_globs": ["voice/x/model.onnx", "voice/x/tokens.json", "voice/x/NOTICE.md"],
+                "distribution_class": "production",
+                "model_record": {"files": [
+                    {"name": name.split("/")[-1], "bytes": len(VOICE[name]), "sha256": sha(VOICE[name])}
+                    for name in ("voice/x/model.onnx", "voice/x/tokens.json", "voice/x/NOTICE.md")
+                ]},
+            },
+            {
+                "id": "voice-rules",
+                "asset_globs": ["voice/x/rules.json"],
+                "file_record": {"name": "rules.json", "sha256": sha(VOICE["voice/x/rules.json"])},
+            },
         ],
     }
     data.update(changes)
+    return data
+
+
+def record_with_group(group_id, **changes):
+    """The small record with one group changed; a value of None removes the key."""
+    data = record_json()
+    for group in data["bundled_asset_groups"]:
+        if group["id"] == group_id:
+            for key, value in changes.items():
+                if value is None:
+                    group.pop(key, None)
+                else:
+                    group[key] = value
     return data
 
 
@@ -87,6 +121,7 @@ class Tree:
             "tools/lm/open.manifest.json": json.dumps(model or model_manifest()).encode(),
             "app/src/main/res/raw/keep.xml": b"<resources/>",
         }
+        self.files.update({f"app/src/voice/assets/{rel}": data for rel, data in VOICE.items()})
 
     def read(self, rel_path):
         return self.files.get(rel_path)
@@ -216,6 +251,47 @@ class TreeRuleTests(unittest.TestCase):
         self.assertEqual(tree.rules_found(), ["data-file"])
         self.assertIn("differs from the checksum", tree.details())
 
+    def test_a_recorded_file_that_differs_from_the_record_is_refused_whatever_its_type(self):
+        for rel in VOICE:
+            tree = Tree()
+            tree.files[f"app/src/voice/assets/{rel}"] = VOICE[rel] + b"x"
+            self.assertEqual(tree.rules_found(), ["recorded-file"], rel)
+            self.assertIn(f"app/src/voice/assets/{rel}: group voice-", tree.details())
+            self.assertIn("differs from the checksum the record states", tree.details())
+
+    def test_a_group_that_describes_its_files_needs_no_manifest_but_a_class(self):
+        self.assertEqual(Tree().rules_found(), [])
+        tree = Tree(record=record_with_group("voice-model", distribution_class=None))
+        self.assertEqual(tree.rules_found(), ["data-file"])
+        self.assertIn("voice/x/model.onnx: group voice-model: no distribution class that may ship", tree.details())
+
+    def test_a_model_file_its_group_record_does_not_state_is_refused(self):
+        record = record_with_group("voice-model", model_record={"files": [
+            {"name": "tokens.json", "sha256": sha(VOICE["voice/x/tokens.json"])},
+            {"name": "NOTICE.md", "sha256": sha(VOICE["voice/x/NOTICE.md"])},
+        ]})
+        tree = Tree(record=record)
+        self.assertEqual(tree.rules_found(), ["data-file"])
+        self.assertIn("states no checksum for this file", tree.details())
+
+    def test_a_tree_with_the_model_but_without_its_notice_is_refused(self):
+        tree = Tree()
+        del tree.files["app/src/voice/assets/voice/x/NOTICE.md"]
+        self.assertEqual(tree.rules_found(), ["recorded-file"])
+        self.assertIn("assets/voice/x/NOTICE.md: group voice-model: other files of the group are present", tree.details())
+
+    def test_a_tree_without_any_voice_file_is_clean(self):
+        tree = Tree()
+        for rel in VOICE:
+            del tree.files[f"app/src/voice/assets/{rel}"]
+        self.assertEqual(tree.problems(), [])
+
+    def test_recorded_files_reads_both_shapes(self):
+        record = Tree().record()
+        self.assertEqual(sorted(record.recorded), sorted(VOICE))
+        self.assertEqual(record.recorded["voice/x/rules.json"], [("voice-rules", sha(VOICE["voice/x/rules.json"]))])
+        self.assertEqual(rules.recorded_files({"model_record": {"files": "no list"}, "file_record": {"name": "a"}}), {})
+
     def test_declared_classes_reads_the_three_manifest_shapes(self):
         self.assertEqual(rules.declared_classes(lexicon_manifest("pack", internal=True)), ["pack", "internal"])
         self.assertEqual(rules.declared_classes({"source_class": "pack", "sources": [{"class": "production"}]}), ["pack", "production"])
@@ -243,6 +319,8 @@ GOOD_ENTRIES = {
     "assets/lm/open.aklm": MODEL,
     "assets/dexopt/baseline.prof": b"pro\x00",
 }
+# GOOD_ENTRIES is a package of an edition without voice typing; this one holds the voice files too.
+VOICE_ENTRIES = dict(GOOD_ENTRIES, **{f"assets/{rel}": data for rel, data in VOICE.items()})
 
 
 class PackageScanTests(unittest.TestCase):
@@ -261,6 +339,39 @@ class PackageScanTests(unittest.TestCase):
     def test_a_package_of_declared_files_is_clean(self):
         self.assertEqual(self.scan(GOOD_ENTRIES), [])
         self.assertEqual(self.scan(GOOD_ENTRIES, prefix="base/"), [])
+
+    def test_a_voice_package_with_the_recorded_files_is_clean(self):
+        self.assertEqual(self.scan(VOICE_ENTRIES), [])
+        self.assertEqual(self.scan(VOICE_ENTRIES, prefix="base/"), [])
+
+    def test_a_voice_package_with_a_changed_model_byte(self):
+        model = bytearray(VOICE["voice/x/model.onnx"])
+        model[5] ^= 0x01
+        for prefix in ("", "base/"):
+            findings = self.scan(dict(VOICE_ENTRIES, **{"assets/voice/x/model.onnx": bytes(model)}), prefix=prefix)
+            self.assertEqual([(f.rule, f.where) for f in findings], [
+                ("recorded-file", f"app.{'aab' if prefix else 'apk'}!{prefix}assets/voice/x/model.onnx"),
+            ])
+            self.assertIn("group voice-model: the file differs from the checksum the record states", findings[0].detail)
+
+    def test_a_voice_package_with_a_changed_licence_notice(self):
+        notice = VOICE["voice/x/NOTICE.md"].replace(b"licence notice", b"another notice")
+        for prefix in ("", "base/"):
+            findings = self.scan(dict(VOICE_ENTRIES, **{"assets/voice/x/NOTICE.md": notice}), prefix=prefix)
+            self.assertEqual([(f.rule, f.where) for f in findings], [
+                ("recorded-file", f"app.{'aab' if prefix else 'apk'}!{prefix}assets/voice/x/NOTICE.md"),
+            ])
+
+    def test_a_voice_package_with_a_changed_tokenizer_or_rules_file(self):
+        for rel in ("voice/x/tokens.json", "voice/x/rules.json"):
+            findings = self.scan(dict(VOICE_ENTRIES, **{f"assets/{rel}": b"{}"}))
+            self.assertEqual([(f.rule, f.where) for f in findings], [("recorded-file", f"app.apk!assets/{rel}")])
+
+    def test_a_voice_package_without_the_licence_notice(self):
+        entries = {name: data for name, data in VOICE_ENTRIES.items() if not name.endswith("NOTICE.md")}
+        findings = self.scan(entries)
+        self.assertEqual([(f.rule, f.where) for f in findings], [("recorded-file", "app.apk!assets/voice/x/NOTICE.md")])
+        self.assertIn("this one is missing", findings[0].detail)
 
     def test_an_undeclared_model_in_an_apk_and_in_a_bundle(self):
         for prefix in ("", "base/"):
@@ -336,7 +447,22 @@ class RepositoryTests(unittest.TestCase):
             self.assertTrue(groups, rel)
             for group in groups:
                 self.assertIn(group.get("distribution_class"), record.shippable, rel)
-                self.assertTrue(group.get("manifest_file") or group.get("provenance_file"), rel)
+                stated_in_the_record = rel.split("/")[-1] in rules.recorded_files(group)
+                self.assertTrue(group.get("manifest_file") or group.get("provenance_file") or stated_in_the_record, rel)
+
+    def test_the_voice_files_of_the_repository_are_compared_with_the_record(self):
+        record = rules.load_record(REPO)
+        expected = {
+            f"voice/shrota/{name}"
+            for name in ("model.int8.onnx", "tokenizer.json", "cmvn.json", "LICENSE-MODELS.md", "boundary-rules.v1.json")
+        }
+        self.assertEqual(expected - set(record.recorded), set())
+        for rel in sorted(expected):
+            data = (REPO / "app/src/shrota/assets" / rel).read_bytes()
+            self.assertEqual(rules.check_recorded_file(rel, data, record), [], rel)
+            self.assertEqual(
+                [p.rule for p in rules.check_recorded_file(rel, data + b"\n", record)], ["recorded-file"], rel
+            )
 
     def test_the_command_line_scans_a_package_and_fails_on_an_undeclared_asset(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -347,6 +473,24 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertIn("unexpected-asset: app.apk!assets/lm/undeclared.aklm", done.stderr)
         self.assertIn("data-file: app.apk!assets/lm/undeclared.aklm", done.stderr)
+
+    def test_the_command_line_fails_on_a_changed_voice_licence_notice_and_on_a_model_shipped_without_its_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "app.apk"
+            path.write_bytes(package({
+                "assets/license/notice.txt": b"n",
+                "assets/voice/shrota/LICENSE-MODELS.md": b"A notice that is not the recorded one.\n",
+            }))
+            script = str(REPO / "scripts" / "ci" / "check_private_corpus.py")
+            done = subprocess.run([sys.executable, "-B", script, "--archives", str(path)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(
+            "recorded-file: app.apk!assets/voice/shrota/LICENSE-MODELS.md: group shrota-tiny-v9-model: the file differs",
+            done.stderr,
+        )
+        for name in ("model.int8.onnx", "tokenizer.json", "cmvn.json"):
+            self.assertIn(f"recorded-file: app.apk!assets/voice/shrota/{name}: group shrota-tiny-v9-model: other files", done.stderr)
+        self.assertNotIn("boundary-rules", done.stderr)
 
 
 if __name__ == "__main__":

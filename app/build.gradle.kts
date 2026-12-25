@@ -615,11 +615,13 @@ val verifyPackagedAssets = tasks.register("verifyPackagedAssets") {
     inputs.file(recordFile)
     inputs.files(assetDirs)
     doLast {
-        val problems = undeclaredFiles.files.map { "not declared: ${it.path}" } +
-            refusedFiles.files.map { "forbidden kind: ${it.path}" }
+        // A folder that does not exist yields no files: an edition without voice assets cannot fail here.
+        val undeclared = undeclaredFiles.files.map { "unexpected-asset: ${it.path} (no group declares it)" }
+        val forbidden = refusedFiles.files.map { "forbidden-asset: ${it.path} (forbidden pattern or export type)" }
+        val problems = undeclared + forbidden
         if (problems.isNotEmpty()) {
             throw GradleException(
-                "Assets that must not be packaged (docs/ASSET_PROVENANCE.json):\n" +
+                "Assets that must not be packaged; rule, file and reason (record: docs/ASSET_PROVENANCE.json):\n" +
                     problems.sorted().joinToString("\n")
             )
         }
