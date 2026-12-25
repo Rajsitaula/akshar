@@ -1242,6 +1242,7 @@
     <string name="akshar__studio__send_blend">Send blend of {first} and {second}</string>
     <string name="akshar__studio__send_saved">Send saved blend</string>
     <string name="akshar__studio__saved">Saved blends</string>
+    <string name="akshar__studio__nepali">Nepali blends</string>
     <string name="akshar__studio__saved_empty">Blends you send appear here. Tap the star on a blend to keep it.</string>
     <string name="akshar__studio__favourites">Favourites</string>
     <string name="akshar__studio__recent">Recent</string>

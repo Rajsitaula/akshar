@@ -310,6 +310,25 @@ class EmojiStudioTest {
         }
     }
 
+    @Test
+    fun `every ready-made Nepali blend can be made from the pack and is offered for its pair`() {
+        assertEquals(10, StudioPresets.NEPALI.size, "a name that cannot be read would be dropped silently")
+        assertEquals(StudioPresets.NEPALI.size, StudioPresets.NEPALI.map { it.key }.toSet().size)
+        assertNotNull(pack.index.byId(StudioPresets.NEPALI_TAB_EMOJI))
+        val pictures = HashSet<Long>()
+        for (spec in StudioPresets.NEPALI) {
+            val base = assertNotNull(pack.emoji(spec.baseId), spec.key)
+            val donor = assertNotNull(pack.emoji(spec.donorId), spec.key)
+            val made = assertNotNull(StudioComposer.compose(spec, base, donor), spec.key)
+            assertTrue(made.ops.isNotEmpty(), spec.key)
+            pictures.add(made.signature)
+            // The same blend is what the two pickers give for this pair, so a preset is no special case.
+            val offered = StudioComposer.suggest(base, donor, limit = 12).map { it.spec }
+            assertTrue(spec in offered, "${spec.key} is among $offered")
+        }
+        assertEquals(StudioPresets.NEPALI.size, pictures.size, "no two presets look the same")
+    }
+
     // ----- drawing
 
     @Test

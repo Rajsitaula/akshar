@@ -24,6 +24,11 @@ is listed in [What was checked](#what-was-checked). It has not yet been run on a
 5. A pair without a meaningful blend says so ("These two do not blend yet. Try a face with a hat, a
    heart, a fruit or an animal."). Nothing is placed side by side to fill the gap.
 
+A tab with a mountain, **Nepali blends**, offers ten ready-made blends of everyday Nepali things: a
+momo and a bowl of bhat with faces, a cup of chiya, a himal with sunglasses, a kite, a madal, a
+heart of diyo lamps, a heart of momos, a red flower and a rhinoceros among flowers. They are names of
+blends only (`StudioPresets`), made from the pack like every other blend, so they add no artwork.
+
 If the text field does not accept pictures, the panel says so and offers to insert the two emoji as
 text. In password, PIN, sensitive and Incognito fields the panel is switched off, like the sticker
 panel.
@@ -161,7 +166,7 @@ The pack is rebuilt, or proven unchanged, with `tools/emoji-studio/build_pack.py
 
 Checked here, without an Android SDK:
 
-- 22 unit tests of the composer, the pack reader, history, cache rules and search
+- 23 unit tests of the composer, the pack reader, history, cache rules and search
   (`EmojiStudioTest`), run on a desktop JVM against the pack in the tree. They draw with a small test
   canvas written in Kotlin, not with Android's.
 - 27 tests of the pack tools and of the committed pack (`tools/emoji-studio/test_build_pack.py`),
@@ -192,17 +197,28 @@ Only a phone can show:
 - Skin tone variants are not offered (people are left out).
 - There is no animation.
 
-## Proposal: Nepali cultural blends
+## Nepali cultural blends
 
-This section is a proposal for the owner. Nothing in it is implemented beyond what the pack already
-does, and no artwork has been drawn.
+**In the app** (the "Nepali blends" tab): ten blends made only from emoji the pack already holds, so
+no artwork was added. The list is `StudioPresets.NEPALI`; a unit test makes every one of them from the
+pack. The choice is a first set and easy to change: it is ten names of blends.
 
-**Already possible with the pack** (checked on rendered sheets): a smiling dumpling (`🥟` + a face) as a
-momo with a face, a heart filled with small diya lamps (`🪔` + `❤️`) for Tihar, a red blossom (`🌼` +
-`❤️`), a snow-capped mountain with sunglasses (`🏔️` + `😎`), a kite with a face (`🪁`) for Dashain, a
-tea cup with a face (`🍵`), a long drum with a face (`🪘`), a rhinoceros covered in blossoms (`🦏` +
-`🌼`). These could be offered as a ready row of suggestions, "Nepali", in the Saved tab or as a seventh
-group, built only from names of blends (no new asset).
+| Blend | Made from |
+| --- | --- |
+| Momo with a face | `🥟` + `🥰` |
+| Bowl of bhat with a face | `🍚` + `😋` |
+| Cup of chiya | `🍵` + `☺️` |
+| Himal with sunglasses | `🏔️` + `😎` |
+| Kite (Dashain) | `🪁` + `😀` |
+| Madal | `🪘` + `😉` |
+| Heart of diyo lamps (Tihar) | `❤️` filled with `🪔` |
+| Heart of momos | `❤️` filled with `🥟` |
+| Red flower | `🌼` in the red of `❤️` |
+| Rhinoceros among flowers | `🦏` filled with `🌼` |
+
+### Proposal for the owner: original Nepali parts
+
+The rest of this section is a proposal. Nothing in it is implemented and no artwork has been drawn.
 
 **Needs original artwork**, drawn for Akshar by its contributors and licensed like the existing
 character stickers (Apache-2.0), in the same flat style and the same pack format:

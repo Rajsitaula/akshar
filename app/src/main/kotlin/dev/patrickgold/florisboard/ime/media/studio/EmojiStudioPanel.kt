@@ -106,6 +106,15 @@ private val VariantSize = 74.dp
 private val TileMinSize = 44.dp
 private val TabRowHeight = 34.dp
 
+/** What the lower part of the panel shows: saved blends, the Nepali presets, or one group of emoji. */
+private sealed interface StudioPage {
+    data object Saved : StudioPage
+
+    data object Nepali : StudioPage
+
+    data class Group(val group: StudioGroup) : StudioPage
+}
+
 /** The emoji whose picture stands for a group on its tab. */
 private val GROUP_TABS: List<Pair<StudioGroup, String>> = listOf(
     StudioGroup.SMILEYS to "1f600",
@@ -166,7 +175,7 @@ fun EmojiStudioPanel(
     var activeSlot by remember { mutableIntStateOf(0) }
     var mixes by remember { mutableStateOf<List<StudioMix>?>(null) }
     var refused by remember(activeInfo) { mutableStateOf(false) }
-    var group by remember { mutableStateOf<StudioGroup?>(StudioGroup.SMILEYS) }
+    var page by remember { mutableStateOf<StudioPage>(StudioPage.Group(StudioGroup.SMILEYS)) }
     var isSearchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
 
@@ -356,15 +365,14 @@ fun EmojiStudioPanel(
 
         StudioTabRow(
             index = loadedIndex,
-            group = group,
+            page = page,
             palette = palette,
-            onGroup = { group = it },
+            onPage = { page = it },
             onSearch = { isSearchOpen = true },
         )
 
-        val shown = group
-        if (shown == null) {
-            StudioSavedGrid(
+        when (val shown = page) {
+            StudioPage.Saved -> StudioSavedGrid(
                 history = history,
                 palette = palette,
                 modifier = Modifier.weight(1f),
@@ -374,22 +382,31 @@ fun EmojiStudioPanel(
                     scope.launch { prefs.emoji.studioHistory.set(history.withoutRecent().encode()) }
                 },
             )
-        } else {
-            val entries = remember(loadedIndex, shown) { loadedIndex.inGroup(shown) }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(TileMinSize),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(vertical = 2.dp),
-            ) {
-                items(entries, key = { it.id }) { entry ->
-                    StudioEmojiTile(
-                        entry = entry,
-                        isPicked = entry.id == first?.id || entry.id == second?.id,
-                        palette = palette,
-                        onClick = { pick(entry) },
-                    )
+            StudioPage.Nepali -> StudioPresetGrid(
+                presets = StudioPresets.NEPALI,
+                history = history,
+                palette = palette,
+                modifier = Modifier.weight(1f),
+                onSend = { send(it) },
+                onToggleFavourite = { toggleFavourite(it) },
+            )
+            is StudioPage.Group -> {
+                val entries = remember(loadedIndex, shown.group) { loadedIndex.inGroup(shown.group) }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(TileMinSize),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(vertical = 2.dp),
+                ) {
+                    items(entries, key = { it.id }) { entry ->
+                        StudioEmojiTile(
+                            entry = entry,
+                            isPicked = entry.id == first?.id || entry.id == second?.id,
+                            palette = palette,
+                            onClick = { pick(entry) },
+                        )
+                    }
                 }
             }
         }
@@ -460,13 +477,13 @@ private fun StudioChip(text: String, palette: UtilitiesPalette, onClick: () -> U
     }
 }
 
-/** The groups of the pack, the saved blends before them and the search after them. */
+/** The groups of the pack, the saved blends and the Nepali presets before them, the search after them. */
 @Composable
 private fun StudioTabRow(
     index: StudioIndex,
-    group: StudioGroup?,
+    page: StudioPage,
     palette: UtilitiesPalette,
-    onGroup: (StudioGroup?) -> Unit,
+    onPage: (StudioPage) -> Unit,
     onSearch: () -> Unit,
 ) {
     val inputFeedbackController = LocalInputFeedbackController.current
@@ -484,31 +501,46 @@ private fun StudioTabRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StudioTab(
-                isSelected = group == null,
+                isSelected = page == StudioPage.Saved,
                 description = stringRes(R.string.akshar__studio__saved),
                 palette = palette,
                 onClick = {
                     inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
-                    onGroup(null)
+                    onPage(StudioPage.Saved)
                 },
             ) {
                 Icon(
                     imageVector = Icons.Default.Star,
                     contentDescription = null,
-                    tint = if (group == null) palette.accent else palette.muted,
+                    tint = if (page == StudioPage.Saved) palette.accent else palette.muted,
                     modifier = Modifier.size(18.dp),
                 )
+            }
+            // The Nepali presets are offered only when the pack holds the emoji that stands for them.
+            val nepaliIcon = remember(index) { index.byId(StudioPresets.NEPALI_TAB_EMOJI) }
+            if (nepaliIcon != null && StudioPresets.NEPALI.isNotEmpty()) {
+                StudioTab(
+                    isSelected = page == StudioPage.Nepali,
+                    description = stringRes(R.string.akshar__studio__nepali),
+                    palette = palette,
+                    onClick = {
+                        inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
+                        onPage(StudioPage.Nepali)
+                    },
+                ) {
+                    StudioEmojiImage(entry = nepaliIcon, size = 20.dp)
+                }
             }
             for ((tab, iconId) in GROUP_TABS) {
                 val icon = remember(index, tab) { index.byId(iconId) ?: index.inGroup(tab).firstOrNull() }
                 if (icon != null) {
                     StudioTab(
-                        isSelected = group == tab,
+                        isSelected = page == StudioPage.Group(tab),
                         description = stringRes(groupLabel(tab)),
                         palette = palette,
                         onClick = {
                             inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
-                            onGroup(tab)
+                            onPage(StudioPage.Group(tab))
                         },
                     ) {
                         StudioEmojiImage(entry = icon, size = 20.dp)
@@ -717,6 +749,29 @@ private fun StudioSavedGrid(
             items(recent, key = { "r" + it.key }) { spec ->
                 StudioSavedTile(spec, isFavourite = false, palette, onSend, onToggleFavourite)
             }
+        }
+    }
+}
+
+/** Ready-made blends ([StudioPresets]): a tap sends one, the star keeps it with the favourites. */
+@Composable
+private fun StudioPresetGrid(
+    presets: List<StudioMixSpec>,
+    history: StudioHistory,
+    palette: UtilitiesPalette,
+    modifier: Modifier,
+    onSend: (StudioMix) -> Unit,
+    onToggleFavourite: (StudioMixSpec) -> Unit,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(VariantSize),
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items(presets, key = { it.key }) { spec ->
+            StudioSavedTile(spec, isFavourite = history.isFavourite(spec), palette, onSend, onToggleFavourite)
         }
     }
 }
