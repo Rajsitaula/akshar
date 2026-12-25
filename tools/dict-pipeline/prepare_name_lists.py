@@ -16,13 +16,18 @@ Evidence kinds (column 2 of the table, comma separated, sorted):
 
 Sources and their licences are recorded in ``sources.json`` beside the table (the ``names`` pack).
 
+No list that was compiled from voter rolls or candidate lists is read, whatever its licence (owner
+decision of 2026-12-24). A surname list of that origin was a source of this table until
+2026-12-25 and was removed: a word it alone attested has no row any more, and a word that another
+source attests keeps the evidence of that source only. Do not add such a list back, and do not
+replace it with another list of the same origin.
+
 Python standard library only.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import datetime
 import gzip
 import hashlib
@@ -76,14 +81,6 @@ SOURCES: Dict[str, Dict[str, str]] = {
         "licence_url": "https://github.com/sagautam5/local-states-nepal/blob/master/LICENSE",
         "duty": "Keep the MIT notice (Copyright (c) Sagar Gautam).",
         "raw_dir": "local-states-nepal",
-    },
-    "surnames": {
-        "title": "Thar: Nepali surnames (surname strings only)",
-        "url": "https://github.com/amitness/thar",
-        "licence_spdx": "MIT",
-        "licence_url": "https://github.com/amitness/thar/blob/HEAD/LICENSE",
-        "duty": "Keep the MIT notice (Copyright (c) 2015 Amit Chaudhary).",
-        "raw_dir": "thar-surnames",
     },
 }
 
@@ -195,14 +192,6 @@ def read_sources(raw_dir: Path) -> Tuple[Dict[str, Set[str]], Dict[str, Dict[str
         for _name, data in _tar_members(ls, ("districts/np.json", "municipalities/np.json", "provinces/np.json")):
             for text in _json_strings(json.loads(data.decode("utf-8"))):
                 add_label(table, "local-states", text)
-
-    th = raw_dir / SOURCES["surnames"]["raw_dir"] / "repo.tar.gz"
-    if th.is_file():
-        note("surnames", th)
-        for _name, data in _tar_members(th, ("surnames_np.csv",)):
-            for row in csv.reader(io.StringIO(data.decode("utf-8"))):
-                for cell in row:
-                    add_label(table, "surnames", cell)
     return table, inputs
 
 

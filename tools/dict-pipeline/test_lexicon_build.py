@@ -586,6 +586,16 @@ class PreparationTest(unittest.TestCase):
             self.assertEqual(path.read_bytes(), first)
             self.assertEqual(names.read_names_table(path)["पोखरा"], ("wikidata:label", "wikidata:part"))
 
+    def test_the_names_pack_reads_no_list_compiled_from_voter_rolls(self) -> None:
+        """Owner decision of 2026-12-24: the surname list of that origin was removed and must not come back."""
+        self.assertNotIn("surnames", names.SOURCES)
+        pack = bd.PACKS_DIR / "names"
+        recorded = json.loads((pack / "sources.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(recorded["sources"]), set(names.SOURCES))
+        table = names.read_names_table(pack / "names.tsv.gz")
+        self.assertLessEqual({kind.split(":")[0] for kinds in table.values() for kind in kinds}, set(names.SOURCES))
+        for name in ("PACK.json", "ATTRIBUTION.md", "sources.json", "LICENSES/MIT.txt"):
+            self.assertNotIn("amitness", (pack / name).read_text(encoding="utf-8"), name)
 
 
 SMALL_DIC = [

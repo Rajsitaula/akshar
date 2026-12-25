@@ -303,14 +303,6 @@
       "url": "https://github.com/sagautam5/local-states-nepal"
     },
     {
-      "title": "Thar: Nepali surnames (surname strings only)",
-      "pack": "names",
-      "role": "name marks",
-      "licence": "MIT",
-      "attribution": "Thar: Nepali surnames (surname strings only) (https://github.com/amitness/thar)",
-      "url": "https://github.com/amitness/thar"
-    },
-    {
       "title": "Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries)",
       "pack": "names",
       "role": "name marks",

@@ -73,9 +73,6 @@ Additional Attribution Notices
      - local-states-nepal: provinces, districts and local levels
      (https://github.com/sagautam5/local-states-nepal) License: MIT. Keep the
      MIT notice (Copyright (c) Sagar Gautam).
-     - Thar: Nepali surnames (surname strings only)
-     (https://github.com/amitness/thar) License: MIT. Keep the MIT notice
-     (Copyright (c) 2015 Amit Chaudhary).
      - Wikidata Nepali labels and aliases (entities of Nepal, people, given
      names, surnames, countries) (https://query.wikidata.org/sparql) License:
      CC0-1.0. None (public domain dedication).

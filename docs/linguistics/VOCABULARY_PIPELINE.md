@@ -30,7 +30,7 @@ A **pack** is a folder of files built only from sources of one licence group. Th
 | --- | --- | --- |
 | `base` | LGPL-2.1 vocabulary, CC BY and CC0 evidence | count tables of Global Voices, Tatoeba and Common Voice; the words admitted on `production` evidence |
 | `open-sa` | CC BY-SA 4.0 | count tables of Nepali Wikipedia, Wikibooks and OpenSLR 54; the words admitted with share-alike evidence |
-| `names` | CC0, CC BY 4.0, MIT | name words from Wikidata labels, GeoNames, the local-level lists and a surname list |
+| `names` | CC0, CC BY 4.0, MIT | name words from Wikidata labels, GeoNames and the local-level lists. No list compiled from voter rolls or candidate lists is read (a surname list of that origin was removed on 2026-12-25) |
 | `osm` | ODbL 1.0 | not built yet |
 
 Rules that the code and the tests enforce:
