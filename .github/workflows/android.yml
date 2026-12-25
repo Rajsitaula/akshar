@@ -138,6 +138,9 @@ jobs:
           # The voice model: licence, credit, upstream revisions and checksums, from its one record.
           python3 -B tools/provenance/voice_model.py --check
           python3 -B -m unittest -v tools/provenance/test_voice_model.py
+          # The transliteration model of neural builds: the same, from its own record.
+          python3 -B tools/provenance/translit_model.py --check
+          python3 -B -m unittest -v tools/provenance/test_translit_model.py
 
       - name: Verify CycloneDX 1.5 SBOM tooling, asset provenance & notice compliance
         run: |
@@ -486,6 +489,142 @@ jobs:
               if not err_lines:
                   print("::notice title=CI Failure Diagnostic::No JUnit XML or compiler error lines captured.")
           PY
+
+  android-neural-debug-build:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    name: Build Akshar Debug Neural (Offline Voice & Strict Offline, neural transliteration on)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: 17
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with:
+          validate-wrappers: true
+
+      - name: Set up Android SDK, Build Tools, CMake and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "cmake;4.1.2" \
+            "ndk;29.0.14206865"
+
+      - name: Set up Rust 1.93.0 toolchain and Android targets
+        run: |
+          rustup toolchain install 1.93.0 --profile minimal
+          rustup default 1.93.0
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+
+      # The model files are in the repository: nothing is downloaded. The property is the whole switch.
+      - name: Build Offline Voice & Strict Offline Debug APKs with neural transliteration
+        run: bash scripts/ci/gradlew-retry.sh --log-file build/ci-logs/neural-apk-build.log -- -Pakshar.neural=true assembleVoiceDebug assembleOfflineDebug --stacktrace
+
+      - name: Private corpus guard & packaging rules over every file inside the neural APKs
+        run: |
+          python3 -B scripts/ci/check_private_corpus.py --archives \
+            app/build/outputs/apk/voice/debug/app-voice-debug.apk \
+            app/build/outputs/apk/offline/debug/app-offline-debug.apk
+
+      - name: Verify permissions, application ID, name and model files of the neural APKs
+        run: |
+          set -euo pipefail
+          AAPT2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          VOICE_APK="app/build/outputs/apk/voice/debug/app-voice-debug.apk"
+          OFF_APK="app/build/outputs/apk/offline/debug/app-offline-debug.apk"
+          MERGED_OFFLINE=$(find app/build/intermediates/merged_manifests/offlineDebug -name AndroidManifest.xml | head -n 1)
+          MERGED_VOICE=$(find app/build/intermediates/merged_manifests/voiceDebug -name AndroidManifest.xml | head -n 1)
+          test -n "$MERGED_OFFLINE"
+          test -n "$MERGED_VOICE"
+          if grep -q "android.permission.INTERNET" "$MERGED_OFFLINE" "$MERGED_VOICE"; then
+            echo "ERROR: INTERNET permission in a neural debug manifest!"
+            exit 1
+          fi
+          if grep -q "android.permission.RECORD_AUDIO" "$MERGED_OFFLINE"; then
+            echo "ERROR: RECORD_AUDIO permission in the Strict Offline neural debug manifest!"
+            exit 1
+          fi
+          grep -q "android.permission.RECORD_AUDIO" "$MERGED_VOICE"
+          for APK in "$VOICE_APK" "$OFF_APK"; do
+            echo "=== $APK ==="
+            "$AAPT2" dump permissions "$APK" | tee build/neural-permissions.txt
+            if grep -q "android.permission.INTERNET" build/neural-permissions.txt; then
+              echo "ERROR: $APK declares INTERNET!"
+              exit 1
+            fi
+            "$AAPT2" dump badging "$APK" > build/neural-badging.txt
+            grep -m1 "^package:" build/neural-badging.txt
+            grep -m1 "^application-label:" build/neural-badging.txt
+            grep -q "^package: name='org.projectakshar.keyboard.debug.neural'" build/neural-badging.txt
+            grep -q "^application-label:'Akshar Debug Neural'" build/neural-badging.txt
+            for NAME in encoder.int8.onnx decoder.int8.onnx vocab.json config.json LICENSE; do
+              unzip -l "$APK" "assets/ime/translit/tlm-v8-compact/$NAME" > /dev/null
+            done
+            unzip -l "$APK" "lib/arm64-v8a/libonnxruntime.so" > /dev/null
+          done
+          if "$AAPT2" dump permissions "$OFF_APK" | grep -q "android.permission.RECORD_AUDIO"; then
+            echo "ERROR: the Strict Offline neural APK declares RECORD_AUDIO!"
+            exit 1
+          fi
+          if unzip -l "$OFF_APK" | grep -q " assets/voice/"; then
+            echo "ERROR: the Strict Offline neural APK contains voice assets!"
+            exit 1
+          fi
+          # Bytes of every recorded file, no file without a record, no uncleared upstream file,
+          # the inference runtime in Strict Offline only together with the complete model.
+          python3 -B tools/sbom/validate_compliance.py --offline-apk "$OFF_APK" --voice-apk "$VOICE_APK"
+          mkdir -p build/neural
+          cp "$VOICE_APK" build/neural/akshar-debug-neural-voice.apk
+          cp "$OFF_APK" build/neural/akshar-debug-neural-offline.apk
+          {
+            echo "### Akshar Debug Neural"
+            echo '```text'
+            sha256sum build/neural/*.apk
+            ls -l build/neural/*.apk
+            unzip -lv "$VOICE_APK" | grep -E "libonnxruntime|libfl_native|assets/ime/translit/" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Akshar Debug Neural APK (Offline Voice)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          retention-days: 14
+          name: akshar-debug-neural-voice-apk
+          path: build/neural/akshar-debug-neural-voice.apk
+
+      - name: Upload Akshar Debug Neural APK (Strict Offline)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          retention-days: 14
+          name: akshar-debug-neural-offline-apk
+          path: build/neural/akshar-debug-neural-offline.apk
+
+      # After the uploads: the APKs for the device comparison exist even when a test fails, and the job
+      # still fails.
+      - name: Run Android App Unit Tests of the neural builds (Offline Voice & Strict Offline)
+        run: bash scripts/ci/gradlew-retry.sh --log-file build/ci-logs/neural-unit-tests.log -- -Pakshar.neural=true :app:testVoiceDebugUnitTest :app:testOfflineDebugUnitTest --stacktrace
+
+      - name: Surface build failure diagnostics
+        if: failure()
+        run: |
+          for LOG in build/ci-logs/neural-*.log; do
+            test -f "$LOG" || continue
+            grep -E "^e: |^FAILURE:|^\* What went wrong:|: error:" "$LOG" | head -n 20 | while read -r LINE; do
+              echo "::error title=Neural Build Failure::${LINE:0:400}"
+            done
+          done
 
   ios-kmp-verify:
     needs: changes

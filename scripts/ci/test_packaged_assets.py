@@ -464,6 +464,63 @@ class RepositoryTests(unittest.TestCase):
                 [p.rule for p in rules.check_recorded_file(rel, data + b"\n", record)], ["recorded-file"], rel
             )
 
+    TRANSLIT_DIR = "ime/translit/tlm-v8-compact"
+    TRANSLIT_NAMES = ("encoder.int8.onnx", "decoder.int8.onnx", "vocab.json", "config.json", "LICENSE")
+
+    def test_the_transliteration_model_files_of_the_repository_are_compared_with_the_record(self):
+        record = rules.load_record(REPO)
+        expected = {f"{self.TRANSLIT_DIR}/{name}" for name in self.TRANSLIT_NAMES}
+        self.assertEqual(expected - set(record.recorded), set())
+        for rel in sorted(expected):
+            data = (REPO / "app/src/neuralModel/assets" / rel).read_bytes()
+            self.assertEqual(rules.check_recorded_file(rel, data, record), [], rel)
+            self.assertEqual(
+                [p.rule for p in rules.check_recorded_file(rel, data + b"\n", record)], ["recorded-file"], rel
+            )
+
+    def test_a_neural_package_with_the_recorded_files_is_clean_and_one_without_the_licence_text_is_not(self):
+        entries = {"assets/license/notice.txt": b"n"}
+        for name in self.TRANSLIT_NAMES:
+            entries[f"assets/{self.TRANSLIT_DIR}/{name}"] = (
+                REPO / "app/src/neuralModel/assets" / self.TRANSLIT_DIR / name
+            ).read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            whole = Path(tmp) / "neural.apk"
+            whole.write_bytes(package(entries))
+            findings, _ = guard.check_archive(whole, REPO, NO_PRINTS, NO_IDS)
+            self.assertEqual([f.render() for f in findings], [])
+            del entries[f"assets/{self.TRANSLIT_DIR}/LICENSE"]
+            bare = Path(tmp) / "bare.apk"
+            bare.write_bytes(package(entries))
+            findings, _ = guard.check_archive(bare, REPO, NO_PRINTS, NO_IDS)
+        self.assertEqual(
+            [(f.rule, f.where) for f in findings],
+            [("recorded-file", f"bare.apk!assets/{self.TRANSLIT_DIR}/LICENSE")],
+        )
+        self.assertIn("this one is missing", findings[0].detail)
+
+    def test_the_command_line_fails_on_a_changed_transliteration_model_and_on_an_uncleared_upstream_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "app.apk"
+            path.write_bytes(package({
+                "assets/license/notice.txt": b"n",
+                f"assets/{self.TRANSLIT_DIR}/LICENSE": b"A licence text that is not the recorded one.\n",
+                f"assets/{self.TRANSLIT_DIR}/lex_ne.tsv": b"word\t1\n",
+                f"assets/{self.TRANSLIT_DIR}/ctx.int8.onnx": b"ONNX",
+                f"assets/{self.TRANSLIT_DIR}/model.q8_0.gguf": b"GGUF",
+            }))
+            script = str(REPO / "scripts" / "ci" / "check_private_corpus.py")
+            done = subprocess.run([sys.executable, "-B", script, "--archives", str(path)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        group = "group transliteration-lm-v8-compact"
+        self.assertIn(
+            f"recorded-file: app.apk!assets/{self.TRANSLIT_DIR}/LICENSE: {group}: the file differs", done.stderr
+        )
+        for name in ("encoder.int8.onnx", "decoder.int8.onnx", "vocab.json", "config.json"):
+            self.assertIn(f"recorded-file: app.apk!assets/{self.TRANSLIT_DIR}/{name}: {group}: other files", done.stderr)
+        for name in ("lex_ne.tsv", "ctx.int8.onnx", "model.q8_0.gguf"):
+            self.assertIn(f"forbidden-asset: app.apk!assets/{self.TRANSLIT_DIR}/{name}", done.stderr)
+
     def test_the_command_line_scans_a_package_and_fails_on_an_undeclared_asset(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "app.apk"

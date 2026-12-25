@@ -20,6 +20,7 @@ package dev.patrickgold.florisboard.app
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import dev.patrickgold.florisboard.BuildConfig
 import dev.patrickgold.florisboard.app.settings.theme.ColorPreferenceSerializer
 import dev.patrickgold.florisboard.app.settings.theme.DisplayKbdAfterDialogs
 import dev.patrickgold.florisboard.app.settings.theme.SnyggLevel
@@ -217,6 +218,17 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         )
         val showWindowResizeHandleBoundaries = boolean(
             key = "devtools__show_window_resize_handle_boundaries",
+            default = false,
+        )
+
+        /**
+         * Keeps a local record of what Romanized typing did with each word (rule candidates, neural
+         * candidates, the row shown, timings) in the app's private storage. Off by default. Nothing
+         * is recorded in password, incognito, no-learning or other sensitive fields, and nothing
+         * leaves the device unless the user exports the file by hand.
+         */
+        val transliterationDiagnostics = boolean(
+            key = "devtools__transliteration_diagnostics",
             default = false,
         )
     }
@@ -729,6 +741,16 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         val devanagariDigitCandidate = boolean(
             key = "suggestion__devanagari_digit_candidate",
             default = false,
+        )
+
+        /**
+         * Romanized Nepali: the bundled neural transliteration model adds its spellings to the
+         * candidate row, after the rule-based row is shown. On by default only in a build made with
+         * `-Pakshar.neural=true`; it does nothing in a build that carries no model.
+         */
+        val neuralTransliteration = boolean(
+            key = "suggestion__neural_transliteration",
+            default = BuildConfig.HAS_NEURAL_TRANSLITERATION,
         )
         val displayMode = enum(
             key = "suggestion__display_mode",

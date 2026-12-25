@@ -73,6 +73,27 @@ The model files are data that the app loads at run time. They are a separate wor
 
 The Strict Offline Edition contains neither the model files nor the voice code.
 
+### 1.4 Akshar's Code and the TransliterationLM Model Files **[VERIFIED]**
+
+A build made with neural transliteration (`-Pakshar.neural=true`, today only the "Akshar Debug Neural" build) carries
+the model files of TransliterationLM next to Akshar's own code that runs them. The table is written from the record of
+the model in [`ASSET_PROVENANCE.json`](ASSET_PROVENANCE.json) by `tools/provenance/translit_model.py`; details are in
+[`architecture/NEURAL_TRANSLITERATION_RUNTIME.md`](architecture/NEURAL_TRANSLITERATION_RUNTIME.md).
+
+<!-- AKSHAR:TRANSLIT-MODEL:START id="separation" -->
+| Part | Where | Holder | Licence |
+| --- | --- | --- | --- |
+| Akshar's code that runs the model: beam search, lifecycle, row merging | `core/nepali-linguistics/`, `app/src/main/kotlin/.../ime/nlp/nepali/neural/`, `app/src/neuralOrt/` | The Akshar Contributors | **Apache-2.0** |
+| TransliterationLM v8_compact model files: `encoder.int8.onnx`, `decoder.int8.onnx`, `vocab.json` and `config.json` | `app/src/neuralModel/assets/ime/translit/tlm-v8-compact/` | Copyright (c) 2026 Nikit Hamal | **MIT** |
+| Upstream's licence text `LICENSE` | `app/src/neuralModel/assets/ime/translit/tlm-v8-compact/` | Copyright (c) 2026 Nikit Hamal | **MIT** |
+| ONNX Runtime | Maven dependency of the builds that run a model | Microsoft Corporation | **MIT** |
+
+The model files are data that the app loads at run time. They are a separate work: the Apache-2.0 licence of the code does not apply to them, and their licence does not apply to the code. The two are kept apart in the tree as well: no Akshar source file lies in the model folder, and the model folder holds nothing but upstream's files. Anyone who redistributes a build that contains them passes on both, each under its own licence, and keeps upstream's copyright line and licence text: "TransliterationLM v8_compact by Nikit Hamal (https://huggingface.co/NikitHamal/transliteration-lm), Copyright (c) 2026 Nikit Hamal, licensed under the MIT License. Changes: none."
+<!-- AKSHAR:TRANSLIT-MODEL:END id="separation" -->
+
+A build made without the property contains neither the model files nor, in the Strict Offline Edition, ONNX Runtime.
+Upstream's lexicons, counts and context resources are not cleared and are in no build.
+
 ---
 
 ## 2. Verified Direct Maven Dependencies (`2a44855c`)

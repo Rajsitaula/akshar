@@ -16,18 +16,24 @@
 
 package dev.patrickgold.florisboard.app.devtools
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import dev.patrickgold.florisboard.BuildConfig
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.LocalNavController
 import dev.patrickgold.florisboard.app.Routes
 import dev.patrickgold.florisboard.extensionManager
 import dev.patrickgold.florisboard.ime.dictionary.DictionaryManager
 import dev.patrickgold.florisboard.ime.dictionary.FlorisUserDictionaryDatabase
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralDeviceReport
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.TransliterationDiagnostics
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickActionArrangement
 import dev.patrickgold.florisboard.lib.compose.FlorisConfirmDeleteDialog
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
@@ -35,6 +41,7 @@ import dev.patrickgold.jetpref.datastore.model.collectAsState
 import dev.patrickgold.jetpref.datastore.ui.Preference
 import dev.patrickgold.jetpref.datastore.ui.PreferenceGroup
 import dev.patrickgold.jetpref.datastore.ui.SwitchPreference
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.florisboard.lib.android.AndroidSettings
 import org.florisboard.lib.android.AndroidVersion
@@ -56,6 +63,32 @@ fun DevtoolsScreen() = FlorisScreen {
     val scope = rememberCoroutineScope()
 
     val (showDialog, setShowDialog) = remember { mutableStateOf(false) }
+
+    val (neuralStatus, setNeuralStatus) = remember { mutableStateOf(NeuralTransliteration.statusText()) }
+    // The export is started by the user and goes to the place the user picks. Nothing else in the
+    // app sends the diagnostics anywhere.
+    val exportDiagnostics = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                val written = runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        // First the device report (timings and memory, no typed text), as comment
+                        // lines; then the diagnostics log, which is empty unless it was switched on.
+                        val report = NeuralTransliteration.deviceReport(context, neuralBuildLabel())
+                        out.write(NeuralDeviceReport.asExportHeader(report).toByteArray(Charsets.UTF_8))
+                        TransliterationDiagnostics.log(context).exportTo(out)
+                    }
+                }.getOrNull()
+                if (written != null) {
+                    context.showLongToast(R.string.devtools__neural__export__toast_success)
+                } else {
+                    context.showLongToast(R.string.devtools__neural__export__toast_failure)
+                }
+            }
+        }
+    }
 
     content {
         SwitchPreference(
@@ -143,6 +176,42 @@ fun DevtoolsScreen() = FlorisScreen {
                 summaryOn = "This impacts your performance and may trigger the all keys invisible bug!",
                 summaryOff = "Recommended to keep this off!",
                 enabledIf = { prefs.devtools.enabled isEqualTo true },
+            )
+        }
+
+        // Not tied to "Enable developer tools": these are the controls of an experimental feature
+        // of the build, and the switch for it has to be reachable in every build that carries it.
+        PreferenceGroup(title = stringRes(R.string.devtools__group_neural__title)) {
+            SwitchPreference(
+                prefs.suggestion.neuralTransliteration,
+                title = stringRes(R.string.devtools__neural__enabled__label),
+                summary = stringRes(R.string.devtools__neural__enabled__summary),
+            )
+            Preference(
+                title = stringRes(R.string.devtools__neural__status__label),
+                summary = neuralStatus,
+                onClick = { setNeuralStatus(NeuralTransliteration.statusText()) },
+            )
+            SwitchPreference(
+                prefs.devtools.transliterationDiagnostics,
+                title = stringRes(R.string.devtools__neural__diagnostics__label),
+                summary = stringRes(R.string.devtools__neural__diagnostics__summary),
+            )
+            Preference(
+                title = stringRes(R.string.devtools__neural__export__label),
+                summary = stringRes(R.string.devtools__neural__export__summary),
+                onClick = { exportDiagnostics.launch("akshar-transliteration-diagnostics.txt") },
+            )
+            Preference(
+                title = stringRes(R.string.devtools__neural__clear__label),
+                summary = stringRes(R.string.devtools__neural__clear__summary),
+                onClick = {
+                    scope.launch(Dispatchers.IO) {
+                        TransliterationDiagnostics.log(context).clear()
+                        NeuralTransliteration.resetMeasurements()
+                        context.showLongToast(R.string.devtools__neural__clear__toast_success)
+                    }
+                },
             )
         }
 
@@ -263,4 +332,15 @@ fun DevtoolsScreen() = FlorisScreen {
             )
         }
     }
+}
+
+/** The edition and build type of this build, for the device report of neural transliteration. */
+private fun neuralBuildLabel(): String {
+    val edition = when {
+        !BuildConfig.IS_OFFLINE_EDITION -> "full edition"
+        BuildConfig.HAS_ONDEVICE_VOICE -> "offline voice edition"
+        else -> "strict offline edition"
+    }
+    val neural = if (BuildConfig.HAS_NEURAL_TRANSLITERATION) "neural build" else "build without the model"
+    return "$edition, ${BuildConfig.BUILD_TYPE}, $neural"
 }

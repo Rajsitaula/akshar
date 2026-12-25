@@ -768,7 +768,9 @@ def inspect_apk_actual_contents(apk_path: Path) -> Dict[str, Any]:
                     "ime/dict/data.json",
                     "ime/emoji/akshar_emoji_ne.tsv",
                     "ime/emoji/PROVENANCE.json",
-                ):
+                ) or rel.startswith("ime/translit/"):
+                    # The transliteration model of a neural build is hashed too: the SBOM lists it
+                    # exactly when the package holds every recorded file of it.
                     asset_hashes[rel] = hashlib.sha256(zf.read(name)).hexdigest()
             elif name.startswith("META-INF/") and name.endswith(".version"):
                 coord_key = name[len("META-INF/") : -len(".version")]
@@ -1226,7 +1228,12 @@ def generate_android_sbom(
     akd_ref = f"data:nepali-compiled-akd1-lexicon@{ne_prov['dictionary_version']}"
     for grp in asset_prov.get("bundled_asset_groups", []):
         if edition not in grp.get("editions", list(ANDROID_EDITIONS)):
-            continue
+            # A group that only a build property adds (the transliteration model of a neural build) is
+            # part of the SBOM exactly when the built APK holds every file of it.
+            packaged = apk_info["asset_hashes"] if apk_info is not None else {}
+            globs = grp.get("asset_globs", [])
+            if not (grp.get("build_property") and globs and all(g in packaged for g in globs)):
+                continue
         gid = grp["id"]
         if gid == "akshar-project-license-and-notice":
             continue
@@ -1254,7 +1261,38 @@ def generate_android_sbom(
             "properties": props_list,
         }
         model_record = grp.get("model_record")
-        if isinstance(model_record, dict):
+        if isinstance(model_record, dict) and model_record.get("schema") == "akshar-translit-model-record-v1":
+            # The transliteration model (tools/provenance/translit_model.py): the same idea, its own record.
+            comp["copyright"] = model_record["copyright_notice"]
+            comp["externalReferences"] = [
+                {"type": "vcs", "url": model_record["code_repository"]},
+                {"type": "distribution", "url": model_record["model_repository"]},
+                {"type": "license", "url": model_record["licence"]["url"]},
+            ]
+            props_list.extend([
+                {"name": "akshar:attribution", "value": model_record["attribution"]},
+                {"name": "akshar:changes", "value": model_record["changes"]},
+                {"name": "akshar:build_property", "value": grp.get("build_property", "")},
+                {"name": "akshar:upstream:model_revision", "value": model_record["model_repository_revision"]},
+                {"name": "akshar:upstream:model_revision_date_utc", "value": model_record["model_repository_revision_date_utc"]},
+                {"name": "akshar:training_data_verified", "value": "true" if model_record["training_data"]["verified"] else "false"},
+                {"name": "akshar:licence:notice_sha256", "value": next(f["sha256"] for f in model_record["files"] if f["role"] == "licence-notice")},
+            ])
+            comp["components"] = [
+                {
+                    "type": "file",
+                    "bom-ref": f"file:{gid}/{entry['name']}@{version}",
+                    "name": entry["name"],
+                    "hashes": [{"alg": "SHA-256", "content": entry["sha256"]}],
+                    "licenses": lic_list,
+                    "properties": [
+                        {"name": "akshar:role", "value": entry["role"]},
+                        {"name": "akshar:changes", "value": entry["changes"]},
+                    ],
+                }
+                for entry in model_record["files"]
+            ]
+        elif isinstance(model_record, dict):
             # A bundled model with a record of its own: the credit, the upstream revision and the
             # evidence of its licence travel with the component (tools/provenance/voice_model.py).
             comp["copyright"] = model_record["copyright_notice"]

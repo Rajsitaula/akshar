@@ -3,7 +3,7 @@
   "project": "Akshar (अक्षर)",
   "project_license_spdx": "Apache-2.0",
   "audit_date_utc": "2026-12-25",
-  "description": "Canonical machine-readable provenance inventory covering 100% of bundled Android assets under app/src/main/assets/, required in-app AboutLibraries entries, fonts/stickers status, and forbidden asset checks.",
+  "description": "Canonical machine-readable provenance inventory covering 100% of bundled Android assets under app/src/main/assets/, app/src/shrota/assets/ and app/src/neuralModel/assets/, required in-app AboutLibraries entries, fonts/stickers status, and forbidden asset checks.",
   "required_aboutlibraries_ids": [
     "florisboard-upstream",
     "aosp-components",
@@ -17,6 +17,7 @@
     "rust-jni-rs",
     "shrota-asr",
     "shrota-tiny-v9-model",
+    "transliteration-lm-v8-compact",
     "microsoft-fluent-emoji"
   ],
   "forbidden_aboutlibraries_ids": [
@@ -40,7 +41,14 @@
     "**/normalized-documents*",
     "**/cleaned-documents*",
     "**/private-identifiers.txt",
-    "**/private-provenance.json"
+    "**/private-provenance.json",
+    "**/lex_ne.tsv",
+    "**/lex_hi.tsv",
+    "**/subword_lm.tsv",
+    "**/ctx_vocab.txt",
+    "**/ctx.int8.onnx",
+    "**/direct_ne.tsv",
+    "ime/translit/**/*.gguf"
   ],
   "raw_export_file_globs": [
     "**/*.xml",
@@ -375,6 +383,174 @@
           }
         ],
         "training_data_analysis": "docs/research/SHROTA_TRAINING_DATA_LICENCES.md"
+      }
+    },
+    {
+      "id": "transliteration-lm-v8-compact",
+      "name": "TransliterationLM v8_compact Romanized Nepali transliteration model (encoder.int8.onnx, decoder.int8.onnx, vocab.json, config.json, LICENSE)",
+      "asset_globs": [
+        "ime/translit/tlm-v8-compact/encoder.int8.onnx",
+        "ime/translit/tlm-v8-compact/decoder.int8.onnx",
+        "ime/translit/tlm-v8-compact/vocab.json",
+        "ime/translit/tlm-v8-compact/config.json",
+        "ime/translit/tlm-v8-compact/LICENSE"
+      ],
+      "license_spdx": "MIT",
+      "license_status": "verified-open",
+      "copyright": "Copyright (c) 2026 Nikit Hamal. TransliterationLM v8_compact model files, MIT License, bundled unmodified (Changes: none). Source: https://huggingface.co/NikitHamal/transliteration-lm. The upstream revision, the checksums and the licence evidence are in model_record of docs/ASSET_PROVENANCE.json.",
+      "source_url": "https://huggingface.co/NikitHamal/transliteration-lm",
+      "distribution_class": "production",
+      "editions": [],
+      "build_property": "akshar.neural",
+      "editions_with_build_property": [
+        "offline",
+        "voice",
+        "full"
+      ],
+      "aboutlibraries_id": "transliteration-lm-v8-compact",
+      "model_record": {
+        "schema": "akshar-translit-model-record-v1",
+        "display_name": "TransliterationLM v8_compact",
+        "profile": "v8_compact",
+        "status": "experimental: packaged only by a build made with -Pakshar.neural=true; an ordinary build of any edition contains none of these files",
+        "author": "Nikit Hamal",
+        "copyright_notice": "Copyright (c) 2026 Nikit Hamal",
+        "code_repository": "https://github.com/NikitHamal/transliteration",
+        "model_repository": "https://huggingface.co/NikitHamal/transliteration-lm",
+        "model_repository_revision": "ac9a8b83b795b9c981a8db4250cb46d893c03b25",
+        "model_repository_revision_date_utc": "2026-12-23T19:32:56Z",
+        "asset_dir": "app/src/neuralModel/assets/ime/translit/tlm-v8-compact",
+        "asset_path_in_package": "assets/ime/translit/tlm-v8-compact",
+        "licence": {
+          "spdx": "MIT",
+          "name": "MIT License",
+          "short_name": "MIT",
+          "url": "https://opensource.org/license/mit",
+          "upstream_notice_file": "LICENSE",
+          "upstream_notice_pinned_url": "https://huggingface.co/NikitHamal/transliteration-lm/blob/ac9a8b83b795b9c981a8db4250cb46d893c03b25/LICENSE",
+          "basis": "The model card of the pinned revision declares 'license: mit', and the repository holds the MIT licence text (LICENSE, Copyright (c) 2026 Nikit Hamal) at the same revision. The code repository https://github.com/NikitHamal/transliteration is MIT as well.",
+          "open_points": "Upstream does not say which files of the model repository the MIT statement covers file by file; Akshar bundles only the model files of one profile and the licence text. Lexicons, counts and context resources of the repository are not bundled (see upstream_files_not_bundled)."
+        },
+        "files": [
+          {
+            "name": "encoder.int8.onnx",
+            "role": "encoder",
+            "label": "Encoder",
+            "upstream_path": "v8_compact/encoder.int8.onnx",
+            "bytes": 3910940,
+            "sha256": "d790134761480575315fff371177ab568631d05d0d86bf9c5f13cf75451a0798",
+            "checksum_source": "huggingface-lfs-sha256",
+            "changes": "none"
+          },
+          {
+            "name": "decoder.int8.onnx",
+            "role": "decoder",
+            "label": "Decoder",
+            "upstream_path": "v8_compact/decoder.int8.onnx",
+            "bytes": 2684506,
+            "sha256": "ad3e11ca7295abc54aa0eb6ca14a39d5de8d12890aaa04f46adc76d5933fb511",
+            "checksum_source": "huggingface-lfs-sha256",
+            "changes": "none"
+          },
+          {
+            "name": "vocab.json",
+            "role": "vocabulary",
+            "label": "Symbol tables",
+            "upstream_path": "v8_compact/vocab.json",
+            "bytes": 732,
+            "sha256": "3807453c8ae5968fdb6af2825db1759692d81767e352419ae7679d2c6636af24",
+            "checksum_source": "computed-from-download",
+            "git_blob_id": "8f931596f772c737c8168e79d4de39500a23fcbe",
+            "changes": "none"
+          },
+          {
+            "name": "config.json",
+            "role": "config",
+            "label": "Model settings",
+            "upstream_path": "v8_compact/config.json",
+            "bytes": 5795,
+            "sha256": "05c1e4741f884e626af608b180684862f5b9bcf0b223a70837b79f3d8d304d4c",
+            "checksum_source": "computed-from-download",
+            "git_blob_id": "66d7c88b323d7d77e1657ce84e8c3deb34288a2e",
+            "changes": "none"
+          },
+          {
+            "name": "LICENSE",
+            "role": "licence-notice",
+            "label": "Upstream licence text",
+            "upstream_path": "LICENSE",
+            "bytes": 1068,
+            "sha256": "428ea913b32bb7f1f3b9a3b75cd3125004b2831475bfe2883b4df13cb399ab1f",
+            "checksum_source": "computed-from-download",
+            "git_blob_id": "c0b0eb1c4d180ef00187c9636901b4805d991912",
+            "changes": "none"
+          }
+        ],
+        "checksums": {
+          "statement": "Upstream's SHA256SUMS.txt at the pinned revision does not list these files (of this profile it names only model.q8_0.gguf), so the SHA-256 values here are Akshar's own. For the two model files they are the SHA-256 that the Hugging Face LFS metadata of the pinned revision states, and the downloaded bytes have that digest. For the three small files they were computed over the downloaded bytes, whose git blob ids equal the ones the file listing of the pinned revision states.",
+          "evidence_dir": "tools/provenance/evidence/transliteration-lm",
+          "listing_file": "huggingface-model-info.json",
+          "listing_file_sha256": "1a3b40859c49571ce5f706d7178745dc064098a2488872aaff10b375933d2ef3",
+          "model_card_file": "MODEL_CARD.md",
+          "model_card_file_sha256": "f2975f11f66a686b05f5e2d2b5dede57efc339e6d4f56ddc97a44219952c2d48",
+          "upstream_checksums_file": "SHA256SUMS.upstream.txt",
+          "upstream_checksums_file_sha256": "ee51b584436bdc0b8845eb75c41a0c07536f18b19b433bcd50591af56468fa37",
+          "retrieved_utc": "2026-12-25T08:46:55Z",
+          "files_downloaded_utc": "2026-12-25T09:21:38Z"
+        },
+        "verified_date_utc": "2026-12-25",
+        "changes": "none",
+        "attribution": "TransliterationLM v8_compact by Nikit Hamal (https://huggingface.co/NikitHamal/transliteration-lm), Copyright (c) 2026 Nikit Hamal, licensed under the MIT License. Changes: none.",
+        "weights_policy": "The files stay byte-identical to upstream. No fine-tuned, re-quantised or converted model is built or distributed.",
+        "training_data": {
+          "stated_by_upstream": false,
+          "verified": false,
+          "statement": "Not stated by upstream (not verified). The model card and the repositories do not say what the weights were trained on, and Akshar has not established it."
+        },
+        "config_fields_read": [
+          "max_src",
+          "rev",
+          "d",
+          "cfg.h"
+        ],
+        "config_note": "config.json is bundled unchanged. Besides the four values Akshar reads it holds upstream's own ranking settings (keep, suffixes, join, hybrid) and the names of resource files that Akshar does not bundle; Akshar uses none of that.",
+        "runtime": {
+          "name": "ONNX Runtime",
+          "version": "1.22.0",
+          "licence_spdx": "MIT",
+          "holder": "Microsoft Corporation"
+        },
+        "upstream_files_not_bundled": [
+          {
+            "name": "lex_ne.tsv, lex_hi.tsv",
+            "reason": "Not cleared: origin and rights of the lexicons are not established (upstream's commit message calls them Reddit-mined). Never bundled; the packaging guard forbids them by name."
+          },
+          {
+            "name": "subword_lm.tsv",
+            "reason": "Not cleared: derived counts of unknown origin. Never bundled; forbidden by name."
+          },
+          {
+            "name": "ctx_vocab.txt, ctx.int8.onnx, ctx.q8_0.gguf",
+            "reason": "Not cleared: sentence-context scorer and its word list, origin not established. Never bundled; forbidden by name."
+          },
+          {
+            "name": "direct_ne.tsv",
+            "reason": "Upstream's alias table. Not bundled as a file; forbidden by name. (An earlier, filtered subset lives in Akshar's code under MIT, see THIRD_PARTY_NOTICES.md.)"
+          },
+          {
+            "name": "model.q8_0.gguf",
+            "reason": "GGUF copy of the same model. Not used by Akshar."
+          },
+          {
+            "name": "v8_pro, v7_ultra_tiny, v6_pro, v5_pro, v5_tiny, a4kd, m2 and the files at the top level",
+            "reason": "Other profiles. Only the default profile is bundled; the others are measured on a desktop machine and are not part of any package."
+          },
+          {
+            "name": "SHA256SUMS.txt",
+            "reason": "Upstream's checksum list does not cover the bundled files; a copy is kept as evidence, not as an asset."
+          }
+        ],
+        "owner_approval_date_utc": "2026-12-25"
       }
     },
     {

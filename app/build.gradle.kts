@@ -63,6 +63,17 @@ val projectVersionNameSuffix = projectVersionName.substringAfter("-", "").let { 
     }
 }
 
+// Experimental neural transliteration build: -Pakshar.neural=true. It bundles the recorded
+// TransliterationLM model files (src/neuralModel/assets), links ONNX Runtime into the Strict Offline
+// Edition as well, switches neural transliteration on by default, and gives the debug build its own
+// application ID and name so that it installs next to the ordinary debug build. Without the
+// property nothing of this is packaged and the build is the ordinary one. It adds no permission.
+// Decision record: docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md
+val aksharNeural: Boolean = providers.gradleProperty("akshar.neural").orNull == "true"
+val neuralModelAssetRoot = "src/neuralModel/assets"
+val neuralModelAssetDir = "ime/translit/tlm-v8-compact"
+val neuralModelFiles = listOf("encoder.int8.onnx", "decoder.int8.onnx", "vocab.json", "config.json", "LICENSE")
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_11)
@@ -100,6 +111,8 @@ configure<ApplicationExtension> {
         buildConfigField("String", "BUILD_COMMIT_HASH", "\"${getGitCommitHash().get()}\"")
         buildConfigField("String", "FLADDONS_API_VERSION", "\"v~draft2\"")
         buildConfigField("String", "FLADDONS_STORE_URL", "\"beta.addons.florisboard.org\"")
+        // Default of the "neural transliteration" setting. A build without the model keeps it off.
+        buildConfigField("boolean", "HAS_NEURAL_TRANSLITERATION", aksharNeural.toString())
 
         sourceSets {
             maybeCreate("main").apply {
@@ -115,6 +128,17 @@ configure<ApplicationExtension> {
                     targetFile.parentFile.mkdirs()
                     srcFile.copyTo(targetFile, overwrite = true)
                     assets.directories += overlayDir.path
+                }
+                if (aksharNeural) {
+                    val missing = neuralModelFiles.filter {
+                        !file("$neuralModelAssetRoot/$neuralModelAssetDir/$it").isFile
+                    }
+                    require(missing.isEmpty()) {
+                        "akshar.neural=true needs the recorded model files in " +
+                            "app/$neuralModelAssetRoot/$neuralModelAssetDir; missing: $missing. " +
+                            "See tools/provenance/README.md (translit_model.py --fetch)."
+                    }
+                    assets.directories += neuralModelAssetRoot
                 }
             }
         }
@@ -182,7 +206,18 @@ configure<ApplicationExtension> {
             maybeCreate(edition).apply {
                 kotlin.directories += "src/shrota/kotlin"
                 assets.directories += "src/shrota/assets"
+                // Neural transliteration runs on the ONNX Runtime these editions link already.
+                kotlin.directories += "src/neuralOrt/kotlin"
             }
+        }
+        // The Strict Offline Edition links an inference runtime only in the neural build. Otherwise
+        // it gets a placeholder that reports "no runtime", and no ONNX Runtime class or library.
+        maybeCreate("offline").apply {
+            kotlin.directories += if (aksharNeural) "src/neuralOrt/kotlin" else "src/neuralNone/kotlin"
+        }
+        // Name of the debug build ("Akshar Debug", or "Akshar Debug Neural" for the neural build).
+        maybeCreate("debug").apply {
+            res.directories += if (aksharNeural) "src/debugName/neural/res" else "src/debugName/plain/res"
         }
     }
 
@@ -210,7 +245,8 @@ configure<ApplicationExtension> {
 
     buildTypes {
         named("debug") {
-            applicationIdSuffix = ".debug"
+            // The neural debug build has its own ID: it installs next to the ordinary debug build.
+            applicationIdSuffix = if (aksharNeural) ".debug.neural" else ".debug"
             versionNameSuffix = "-debug+${getGitCommitHash(short = true).get()}"
 
             isDebuggable = true
@@ -334,6 +370,11 @@ dependencies {
     // Strict Offline Edition never links an inference runtime.
     "voiceImplementation"(libs.onnxruntime.android)
     "fullImplementation"(libs.onnxruntime.android)
+    // Neural transliteration build only: the same runtime for the Strict Offline Edition. It
+    // declares no permission, and the edition still has neither INTERNET nor RECORD_AUDIO.
+    if (aksharNeural) {
+        "offlineImplementation"(libs.onnxruntime.android)
+    }
 
     testImplementation(libs.kotest.assertions.core)
     testImplementation(libs.kotest.property)
@@ -559,11 +600,13 @@ abstract class ExportSbomDependencyGraphTask : DefaultTask() {
 
 extensions.configure<ApplicationAndroidComponentsExtension> {
     onVariants { variant ->
-        if (variant.flavorName == "full" || variant.flavorName == "voice") {
+        val linksOnnxRuntime = variant.flavorName == "full" || variant.flavorName == "voice" ||
+            (aksharNeural && variant.flavorName == "offline")
+        if (linksOnnxRuntime) {
             // ONNX Runtime is a large native library. Store native libraries compressed in the
-            // voice-capable APKs and ship the runtime for ARM devices only; on other ABIs voice typing
-            // reports itself as unsupported. Pass -Pakshar.voice.x86=true to keep the x86
-            // libraries for emulator testing.
+            // APKs that carry it and ship the runtime for ARM devices only; on other ABIs voice typing
+            // and neural transliteration report themselves as unsupported. Pass
+            // -Pakshar.voice.x86=true to keep the x86 libraries for emulator testing.
             variant.packaging.jniLibs.useLegacyPackaging.set(true)
             if (providers.gradleProperty("akshar.voice.x86").orNull != "true") {
                 variant.packaging.jniLibs.excludes.addAll(
@@ -609,7 +652,7 @@ val verifyPackagedAssets = tasks.register("verifyPackagedAssets") {
         .map { it.toString() }
     val refused = ((record["forbidden_asset_globs"] as List<*>) + (record["raw_export_file_globs"] as List<*>))
         .map { it.toString() }
-    val assetDirs = listOf("src/main/assets", "src/shrota/assets").map { file(it) }
+    val assetDirs = listOf("src/main/assets", "src/shrota/assets", neuralModelAssetRoot).map { file(it) }
     val undeclaredFiles = files(assetDirs.map { fileTree(it) { exclude(declared) } })
     val refusedFiles = files(assetDirs.map { fileTree(it) { include(refused) } })
     inputs.file(recordFile)

@@ -150,7 +150,9 @@ Additional Attribution Notices
    subset of desktop data from https://github.com/NikitHamal/transliteration
    (commit a555f6d3eb253aa35449f85121d07bf9aeda4722), Copyright (c) 2026 Nikit
    Hamal, under the MIT License. The full MIT license text is reproduced in
-   THIRD_PARTY_NOTICES.md. No model weights (s2s.tlmw / ONNX) are bundled.
+   THIRD_PARTY_NOTICES.md. These rules contain no model weights. The model
+   files of builds made with neural transliteration are a separate work and
+   are described in section 9.
 
 7. Devanagari Artistic Display Fonts (SIL Open Font License 1.1)
    Three unmodified open-source Devanagari display fonts from Google Fonts
@@ -195,7 +197,33 @@ Additional Attribution Notices
    MIT License. The Strict Offline Edition contains no voice typing code,
    runtime, model or permission.
 
-9. Fluent Emoji, Flat style (artwork of Emoji Studio)
+9. TransliterationLM Neural Transliteration Model (Neural Builds Only)
+   Model files (MIT License, not Apache-2.0). The TransliterationLM v8_compact
+   model files encoder.int8.onnx, decoder.int8.onnx, vocab.json and config.json
+   under assets/ime/translit/tlm-v8-compact/ are Copyright (c) 2026 Nikit Hamal
+   and are licensed under the MIT License. They are a separate work from
+   Akshar's Apache-2.0 code: Akshar's licence does not apply to them and their
+   licence does not apply to Akshar's code. Upstream's licence text, with its
+   copyright line, is bundled next to them as LICENSE and is shown in Settings
+   -> About -> Third-party licenses.
+   Credit: TransliterationLM v8_compact by Nikit Hamal
+   (https://huggingface.co/NikitHamal/transliteration-lm), Copyright (c) 2026
+   Nikit Hamal, licensed under the MIT License. Changes: none.
+   The files are byte-identical to
+   https://huggingface.co/NikitHamal/transliteration-lm at revision
+   ac9a8b83b795b9c981a8db4250cb46d893c03b25. They are provided "as is", without
+   warranty of any kind, as the MIT License sets out. This credit does not mean
+   that Nikit Hamal endorses Project Akshar.
+   Training data of the model: not stated by upstream (not verified). The model
+   card and the repositories do not say what the weights were trained on, and
+   Akshar has not established it.
+   Only builds made with neural transliteration (-Pakshar.neural=true) contain
+   these files; every other build of every edition contains none of them.
+   Inference uses ONNX Runtime, Copyright (c) Microsoft Corporation, under the
+   MIT License. Upstream's lexicons, counts and context resources are not
+   bundled.
+
+10. Fluent Emoji, Flat style (artwork of Emoji Studio)
    Emoji Studio draws its blended stickers on the device from the outlines of
    Fluent Emoji (Flat style), https://github.com/microsoft/fluentui-emoji
    (commit 1ffb34c752ecf5d402f04cfb4b392c77f57c54bc), Copyright (c) Microsoft
@@ -205,7 +233,7 @@ Additional Attribution Notices
    PROVENANCE.json there; licence text: LICENSE-FLUENT-EMOJI.txt there and
    THIRD_PARTY_NOTICES.md). Microsoft does not endorse Akshar.
 
-10. Third-Party Dependencies, Native Crates & Dataset Provenance
+11. Third-Party Dependencies, Native Crates & Dataset Provenance
    For the complete inventory of third-party software libraries, Rust Cargo
    crates, bundled datasets and CycloneDX SBOM artifacts, see Settings ->
    About -> Third-party licenses, THIRD_PARTY_NOTICES.md, docs/LICENSING.md,

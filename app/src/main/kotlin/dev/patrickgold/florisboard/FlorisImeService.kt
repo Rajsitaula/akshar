@@ -54,6 +54,7 @@ import dev.patrickgold.florisboard.ime.landscapeinput.LandscapeInputUiMode
 import dev.patrickgold.florisboard.ime.lifecycle.LifecycleInputMethodService
 import dev.patrickgold.florisboard.ime.media.studio.EmojiStudioRepository
 import dev.patrickgold.florisboard.ime.nlp.NlpInlineAutofill
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
 import dev.patrickgold.florisboard.ime.theme.WallpaperChangeReceiver
 import dev.patrickgold.florisboard.ime.voice.VoicePanelModel
 import dev.patrickgold.florisboard.ime.voice.VoiceSessionRegistry
@@ -385,12 +386,16 @@ class FlorisImeService : LifecycleInputMethodService() {
         super.onTrimMemory(level)
         // The cached speech model is the largest thing the keyboard can give back at once.
         ShrotaVoiceController.trimMemory()
+        // The transliteration model follows the level: remembered spellings go first, the model
+        // itself when memory is critical or the process is in the background. It loads again on use.
+        NeuralTransliteration.trimMemory(level)
         EmojiStudioRepository.trimMemory()
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
         ShrotaVoiceController.trimMemory()
+        NeuralTransliteration.onLowMemory()
         EmojiStudioRepository.trimMemory()
     }
 
@@ -465,12 +470,15 @@ class FlorisImeService : LifecycleInputMethodService() {
         super.onFinishInputView(finishingInput)
         // The field is gone or the keyboard is closing: end any dictation and free the microphone.
         VoiceSessionRegistry.stopActive()
+        // And nothing the transliteration model derived from this field's text is kept.
+        nlpManager.onInputSessionEnded()
         editorInstance.handleFinishInputView()
     }
 
     override fun onFinishInput() {
         flogInfo { "(no args)" }
         super.onFinishInput()
+        nlpManager.onInputSessionEnded()
         editorInstance.handleFinishInput()
         NlpInlineAutofill.clearInlineSuggestions()
     }
@@ -488,6 +496,7 @@ class FlorisImeService : LifecycleInputMethodService() {
     override fun onWindowHidden() {
         super.onWindowHidden()
         VoiceSessionRegistry.stopActive()
+        nlpManager.onInputSessionEnded()
         if (windowController.onWindowHidden()) {
             flogInfo(LogTopic.IMS_EVENTS)
             activeState.batchEdit {

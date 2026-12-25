@@ -31,14 +31,34 @@ import dev.patrickgold.florisboard.ime.nlp.SpellingResult
 import dev.patrickgold.florisboard.ime.nlp.SuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.SuggestionProvider
 import dev.patrickgold.florisboard.ime.nlp.WordSuggestionCandidate
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralBeam
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralLifecycleListener
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralWordPolicy
+import dev.patrickgold.florisboard.ime.nlp.nepali.neural.TransliterationDiagnostics
 import dev.patrickgold.florisboard.ime.smartbar.AksharCandidatePresentation
 import dev.patrickgold.florisboard.ime.text.gestures.AksharSwipeTypingPolicy
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.nlpManager
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.RomanizedNepaliTransliterator
+import org.akshar.linguistics.TransliterationCandidate
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.neural.NeuralHypothesis
 import org.akshar.linguistics.numbers.NepaliNumberEngine
+
+/**
+ * What Romanized typing offers for one request: the row that is ready at once, and, when the
+ * neural transliteration model may still improve that row, the step that waits for the model.
+ *
+ * @property first the rule-based row, or the merged row when the model's answer was remembered.
+ * @property refine waits for the model and returns the merged row; `null` from it means "keep
+ *   [first]" (the request went stale, the model is not available, or it had nothing to add).
+ */
+class StagedSuggestions(
+    val first: List<SuggestionCandidate>,
+    val refine: (suspend () -> List<SuggestionCandidate>?)?,
+)
 
 /**
  * Offline Romanized Nepali transliteration and suggestion provider powered by the
@@ -55,6 +75,9 @@ class NepaliRomanizedProvider(
 ) : SpellingProvider, SuggestionProvider {
     companion object {
         const val ProviderId = "org.akshar.nlp.providers.nepali.romanized"
+
+        /** Longest row [suggest] builds, and the row length used when a neural answer is merged. */
+        private const val SUGGESTION_ROW_LIMIT = 8
 
         /**
          * Pure helper applying Romanized preference learning for an accepted candidate.
@@ -173,6 +196,16 @@ class NepaliRomanizedProvider(
         AksharLinguisticsStore.ensureLoaded(context)
         AksharLinguisticsStore.syncedOverlay(subtype.primaryLocale)
         ensureGlideVocabulary(includePersonalData = false)
+        if (prefs.suggestion.neuralTransliteration.get()) {
+            // Returns at once: the model is loaded and run once on its own thread, so that the
+            // first typed word does not wait for it.
+            val appContext = context.applicationContext ?: context
+            NeuralTransliteration.lifecycleListener = NeuralLifecycleListener { event, detail, millis ->
+                TransliterationDiagnostics.recordModelEvent(appContext, event, detail, millis)
+            }
+            TransliterationDiagnostics.enabled = prefs.devtools.transliterationDiagnostics.get()
+            NeuralTransliteration.controller(context).warmUp()
+        }
     }
 
     override suspend fun destroy() {
@@ -216,7 +249,38 @@ class NepaliRomanizedProvider(
         allowPossiblyOffensive: Boolean,
         isPrivateSession: Boolean,
         canUsePersonalData: Boolean,
-    ): List<SuggestionCandidate> {
+    ): List<SuggestionCandidate> = suggestStaged(
+        subtype = subtype,
+        content = content,
+        maxCandidateCount = maxCandidateCount,
+        allowPossiblyOffensive = allowPossiblyOffensive,
+        isPrivateSession = isPrivateSession,
+        canUsePersonalData = canUsePersonalData,
+        neuralToken = 0L,
+    ).first
+
+    /**
+     * [suggest] in two steps. The rule-based row is returned at once and is complete on its own.
+     * When neural transliteration is on and the typed word is one the model reads, the result also
+     * carries a step that waits for the model on the model's own thread and returns the merged row.
+     *
+     * The model is never asked in a password, e-mail or non-text field (those return no row at
+     * all), for a number, an address, a shortcut or any token with a character outside `a` to `z`.
+     * In a private session the model may still be asked, but its answer is neither remembered nor
+     * looked up, and nothing is written to the diagnostics.
+     *
+     * @param neuralToken from `NeuralTransliteration.newRequest`, taken by the caller in typing
+     *   order; `0` asks for no waiting step.
+     */
+    suspend fun suggestStaged(
+        subtype: Subtype,
+        content: EditorContent,
+        maxCandidateCount: Int,
+        allowPossiblyOffensive: Boolean,
+        isPrivateSession: Boolean,
+        canUsePersonalData: Boolean,
+        neuralToken: Long,
+    ): StagedSuggestions {
         val keyVariation = keyboardManager.activeState.keyVariation
         val inputAttributes = editorInstance.activeInfo.inputAttributes
         val inputType = inputAttributes.type
@@ -225,7 +289,7 @@ class NepaliRomanizedProvider(
             AksharInputPolicy.isPasswordField(keyVariation, inputVariation) ||
             AksharInputPolicy.isEmailField(keyVariation, inputVariation)
         ) {
-            return emptyList()
+            return StagedSuggestions(emptyList(), null)
         }
         val allowAutoCommit = AksharInputPolicy.isAutoCommitAllowedForField(
             keyVariation = keyVariation,
@@ -237,15 +301,15 @@ class NepaliRomanizedProvider(
         // loaded, when no pack is installed, and in every field that takes no suggestions.
         AksharLanguageModels.ensureLoadedInBackground(context)
         val languageModel = AksharLanguageModels.typingModelFor(keyVariation, inputVariation, inputType)
-        val limit = maxCandidateCount.coerceIn(1, 8)
+        val limit = maxCandidateCount.coerceIn(1, SUGGESTION_ROW_LIMIT)
         val raw = content.composingText
         val overlay = if (canUsePersonalData) AksharLinguisticsStore.syncedOverlay(subtype.primaryLocale) else null
         if (raw.isBlank()) {
             val textBefore = content.textBeforeSelection
-            if (!textBefore.endsWith(' ')) return emptyList()
+            if (!textBefore.endsWith(' ')) return StagedSuggestions(emptyList(), null)
             val (prevWord, prevPrevWord) = extractPreviousTwoWords(textBefore, "")
             lastContextWordForLearn = if (isPrivateSession) null else prevWord
-            if (prevWord == null) return emptyList()
+            if (prevWord == null) return StagedSuggestions(emptyList(), null)
             val nextWords = AksharLinguisticsStore.nepaliPredictor.predictNextWords(
                 previousNepaliWord = prevWord,
                 maxCandidates = limit,
@@ -254,7 +318,7 @@ class NepaliRomanizedProvider(
                 previousPreviousNepaliWord = prevPrevWord,
                 languageModel = languageModel,
             )
-            return nextWords.map { candidate ->
+            val predictions = nextWords.map { candidate ->
                 WordSuggestionCandidate(
                     text = candidate.text,
                     secondaryText = null,
@@ -264,6 +328,7 @@ class NepaliRomanizedProvider(
                     sourceProvider = this,
                 )
             }
+            return StagedSuggestions(predictions, null)
         }
         val (prevWord, prevPrevWord) = extractPreviousTwoWords(content.textBeforeSelection, raw)
         lastContextWordForLearn = if (isPrivateSession) null else prevWord
@@ -277,6 +342,74 @@ class NepaliRomanizedProvider(
             previousPreviousNepaliWord = prevPrevWord,
             languageModel = languageModel,
         )
+        val query = neuralQueryOrNull(raw, overlay)
+            ?: return StagedSuggestions(toRow(candidates, raw, allowAutoCommit, limit), null)
+        TransliterationDiagnostics.enabled = prefs.devtools.transliterationDiagnostics.get()
+        val controller = NeuralTransliteration.controller(context)
+        val remembered = if (isPrivateSession) null else controller.cached(query)
+        if (remembered != null) {
+            val merged = mergeNeural(raw, candidates, remembered, limit, overlay, allowPossiblyOffensive)
+            TransliterationDiagnostics.recordWord(
+                context, isPrivateSession, raw, query, candidates, remembered, merged,
+                outcome = "merged", waitMillis = 0.0, inferenceMillis = 0.0, servedFromCache = true,
+            )
+            return StagedSuggestions(toRow(merged, raw, allowAutoCommit, limit), null)
+        }
+        val first = toRow(candidates, raw, allowAutoCommit, limit)
+        if (neuralToken == 0L) return StagedSuggestions(first, null)
+        return StagedSuggestions(first) {
+            val answer = controller.beam(query, neuralToken, mayRemember = !isPrivateSession)
+            if (answer !is NeuralBeam.Ready || answer.hypotheses.isEmpty()) {
+                null
+            } else {
+                val merged = mergeNeural(
+                    raw, candidates, answer.hypotheses, limit, overlay, allowPossiblyOffensive,
+                )
+                TransliterationDiagnostics.recordWord(
+                    context, isPrivateSession, raw, query, candidates, answer.hypotheses, merged,
+                    outcome = "merged", waitMillis = answer.waitMillis,
+                    inferenceMillis = answer.inferenceMillis, servedFromCache = false,
+                )
+                toRow(merged, raw, allowAutoCommit, limit)
+            }
+        }
+    }
+
+    /**
+     * The lowercase word the neural model is asked about, or `null` when it is not asked: neural
+     * transliteration is off or was given up for this process, or [raw] is not a plain word.
+     */
+    private fun neuralQueryOrNull(raw: String, overlay: UserLexiconOverlay?): String? {
+        if (!prefs.suggestion.neuralTransliteration.get()) return null
+        if (NeuralTransliteration.existing()?.isUsable == false) return null
+        if (AksharLinguisticsStore.romanizedTransliterator.isBypassedToken(raw)) return null
+        if (overlay?.expansionFor(raw) != null) return null
+        val query = AksharLinguisticsStore.neuralFusion.neuralQueryFor(raw)
+        return query.takeIf { NeuralWordPolicy.isModelInput(it) }
+    }
+
+    private fun mergeNeural(
+        raw: String,
+        ruleCandidates: List<TransliterationCandidate>,
+        beam: List<NeuralHypothesis>,
+        limit: Int,
+        overlay: UserLexiconOverlay?,
+        allowPossiblyOffensive: Boolean,
+    ): List<TransliterationCandidate> = AksharLinguisticsStore.neuralFusion.fuseWithNeural(
+        romanizedWord = raw,
+        stage1Candidates = ruleCandidates,
+        neuralBeam = beam.map { it.text to it.logProbability },
+        maxCandidates = limit,
+        overlay = overlay,
+        allowPossiblyOffensive = allowPossiblyOffensive,
+    )
+
+    private fun toRow(
+        candidates: List<TransliterationCandidate>,
+        raw: String,
+        allowAutoCommit: Boolean,
+        limit: Int,
+    ): List<SuggestionCandidate> {
         val row = candidates.map { candidate ->
             WordSuggestionCandidate(
                 text = candidate.text,
@@ -336,11 +469,20 @@ class NepaliRomanizedProvider(
         if (raw.isBlank()) return null
         val (prevWord, prevPrevWord) = extractPreviousTwoWords(content.textBeforeSelection, raw)
         lastContextWordForLearn = if (isPrivateSession) null else prevWord
-        val autoCandidate = AksharLinguisticsStore.romanizedTransliterator.transliterate(
+        val overlay = if (canUsePersonalData) AksharLinguisticsStore.userOverlay else null
+        // A remembered answer of the neural model is merged in, so that Space commits what the row
+        // showed. The model itself is never run here: this path must answer at once.
+        val remembered = if (isPrivateSession) {
+            null
+        } else {
+            neuralQueryOrNull(raw, overlay)?.let { NeuralTransliteration.existing()?.cached(it) }
+        }
+        val rowLimit = if (remembered != null) SUGGESTION_ROW_LIMIT else 4
+        val ruleCandidates = AksharLinguisticsStore.romanizedTransliterator.transliterate(
             romanizedWord = raw,
             previousNepaliWord = prevWord,
-            maxCandidates = 4,
-            overlay = if (canUsePersonalData) AksharLinguisticsStore.userOverlay else null,
+            maxCandidates = rowLimit,
+            overlay = overlay,
             allowPossiblyOffensive = allowPossiblyOffensive,
             englishEngine = AksharLinguisticsStore.englishEngine,
             previousPreviousNepaliWord = prevPrevWord,
@@ -350,7 +492,13 @@ class NepaliRomanizedProvider(
                 inputVariation = inputAttributes.variation,
                 inputType = inputAttributes.type,
             ),
-        ).firstOrNull { it.isAutoCommit } ?: return null
+        )
+        val ranked = if (remembered != null) {
+            mergeNeural(raw, ruleCandidates, remembered, rowLimit, overlay, allowPossiblyOffensive)
+        } else {
+            ruleCandidates
+        }
+        val autoCandidate = ranked.firstOrNull { it.isAutoCommit } ?: return null
         return WordSuggestionCandidate(
             text = autoCandidate.text,
             secondaryText = AksharCandidatePresentation.romanizedSecondaryText(
@@ -415,6 +563,14 @@ class NepaliRomanizedProvider(
             transliterator = AksharLinguisticsStore.romanizedTransliterator,
             epochDay = AksharLinguisticsStore.currentEpochDay(),
         )
+        // Opt-in diagnostics: which candidate was taken for a typed word. This point is reached only
+        // where the keyboard may learn, so never in a password, incognito or no-learning field.
+        val typed = (candidate as? WordSuggestionCandidate)?.rawTypedText?.toString()?.trim()
+        if (!typed.isNullOrEmpty()) {
+            TransliterationDiagnostics.recordCommit(
+                context, isPrivateSession = false, typed = typed, chosen = accepted, auto = isAutoCommitted,
+            )
+        }
     }
 
     override suspend fun notifySuggestionReverted(subtype: Subtype, candidate: SuggestionCandidate) {
