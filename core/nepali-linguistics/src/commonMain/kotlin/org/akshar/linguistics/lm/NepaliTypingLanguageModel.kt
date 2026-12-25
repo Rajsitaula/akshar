@@ -58,10 +58,17 @@ data class TypingLanguageModelConfig(
     val romanContextCap: Double = DEFAULT_ROMAN_CONTEXT_CAP,
     /** Only the best candidates by their own score are looked at. */
     val romanContextCandidates: Int = 16,
+    /**
+     * A spelling replacement made without the user asking stands only when the model finds the
+     * replacement more probable here than the word as typed, by at least this much (natural log).
+     * Zero asks only that the typed word is not the more probable of the two.
+     */
+    val replacementMargin: Double = DEFAULT_REPLACEMENT_MARGIN,
 ) {
     companion object {
         const val DEFAULT_ROMAN_CONTEXT_WEIGHT: Double = 0.0
         const val DEFAULT_ROMAN_CONTEXT_CAP: Double = 4.0
+        const val DEFAULT_REPLACEMENT_MARGIN: Double = 0.0
 
         /** Next-word slots are filled; Romanized candidates are left alone. */
         val DEFAULT: TypingLanguageModelConfig = TypingLanguageModelConfig()
@@ -187,6 +194,33 @@ class NepaliTypingLanguageModel(
             val evidence = minOf(contextEvidence(state, word), cap)
             if (evidence > 0.0) scores[word] = scores.getValue(word) + weight * evidence
         }
+    }
+
+    /**
+     * Whether the words before the cursor let [replacement] take the place of [typed] without the
+     * user asking: the model must find the replacement more probable after them than the typed
+     * word, by [TypingLanguageModelConfig.replacementMargin]. A word the model does not know is
+     * scored as an unknown word, and with no previous word the two are compared with no history.
+     *
+     * This is asked only about a replacement the spelling corrector has already decided on. It
+     * proposes nothing and ranks nothing, so the most probable word is never preferred to a word
+     * the lexicon recognizes.
+     */
+    fun replacementStands(
+        typed: String,
+        replacement: String,
+        previous: String?,
+        previousPrevious: String?,
+    ): Boolean {
+        val state = stateAfter(previousPrevious, previous)
+        val gain = logProbOf(state, replacement) - logProbOf(state, typed)
+        return gain.toDouble() >= config.replacementMargin
+    }
+
+    private fun logProbOf(state: Long, word: String): Float {
+        val id = model.wordId(word)
+        if (id == NepaliLanguageModel.UNKNOWN) return model.unknownWordLogProb(state, word)
+        return model.logProb(state, id)
     }
 
     companion object {

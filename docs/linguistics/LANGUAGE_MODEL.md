@@ -31,6 +31,7 @@ voice recognition) and section 9 what has not.
 9. [What is not done](#9-what-is-not-done)
 10. [Typing: next words and Romanized candidates](#10-typing-next-words-and-romanized-candidates)
 11. [Romanized keys with two readings: the kind of the previous word](#11-romanized-keys-with-two-readings-the-kind-of-the-previous-word)
+12. [A spelling replacement and the words before it](#12-a-spelling-replacement-and-the-words-before-it)
 
 ## 1. Data policy: packs
 
@@ -971,8 +972,9 @@ Records that change against no pack:
 
 ### 10.5 What does not ask the model
 
-- **Autocorrect.** Not connected. Its decision rests on the eligibility policy and on tiers
-  that are being revised elsewhere; a context term there needs its own measurement.
+- **Autocorrect.** The app does not hand the model to the spelling corrector. The corrector
+  accepts one since section 12, and then the model can only withhold a replacement; which word
+  is recognised and which words are offered still rests on the eligibility policy and the tiers.
 - **Devanagari word completion.** `predictCompletions` hands the model on only when the prefix
   is empty, which is next-word prediction. The completions of a typed prefix do not ask it; a
   context term there was not built or measured.
@@ -1414,3 +1416,160 @@ shipped configuration or a private field, the transliterator's ranking),
 `ContextPairTableBuilderTest` (a decision row, every-row tables, one document or one group is
 not enough, share and ratio, a rare second reading, the lists, the count) and
 `SpellingDifferenceTest`.
+
+## 12. A spelling replacement and the words before it
+
+The spelling corrector for Devanagari typed directly (`NepaliAutocorrectEngine`) can be handed the
+typing model. The model does one thing there: it can keep a replacement from being made. It is
+implemented and tested, and **nothing in the app uses it**: the app never opts in to automatic
+replacement and passes no model to the corrector, so every result of the keyboard is what it was.
+
+### 12.1 Two confidences, kept apart
+
+- **Is the word as typed a spelling?** `NepaliAutocorrectEngine.spellingConfidence(word)` gives
+  one of three levels: `RECOGNISED` (no correction is looked for), `WEAK` (a word with little
+  behind it: kept, and only a much more common close neighbour is shown next to it),
+  `UNRECOGNISED` (corrections are looked for). It reads what the lexicon already holds of a word
+  (tier, flags, weight, the alias table, the forms the morphology derives). It is not a second
+  dictionary, and it knows nothing of the sentence.
+- **Is this replacement right here?** `Correction.confidence` comes from the distance, the kind of
+  confusion, the weight of the candidate, a close runner-up and the alias table. A replacement is
+  made without the user asking only above `autoCommitThreshold`, with the opt-in, and through the
+  other gates of the class.
+
+The second never overrules the first: a recognised word is not corrected however likely a
+neighbour is in the sentence. A frequent spelling is therefore never preferred to a word the
+lexicon recognises, and a rare, regional or literary word that the lexicon holds is left alone.
+
+### 12.2 The rule
+
+`suggest(..., languageModel = typing)` asks the model about one replacement, the one every other
+gate has let through:
+
+```text
+gain = ln P(replacement | words before) - ln P(typed word | words before)
+the replacement is made when gain >= replacementMargin, else it is withheld
+```
+
+- `TypingLanguageModelConfig.replacementMargin` is 0 by default: the typed word must not be the
+  more probable of the two. A word the model does not know is scored as an unknown word. With no
+  word before, the two are compared with no history.
+- A withheld replacement keeps its place as the first suggestion with the same confidence. The
+  list is the same; only the commit is left to the user. So the first suggestion of every
+  benchmark record is unchanged by construction, and the count of words replaced can only fall.
+- A correction the alias table records (`Correction.isRecorded`) is dictionary evidence and is
+  not put to the model.
+- The model proposes nothing and ranks nothing here. Without a model, or without the opt-in,
+  the method returns what it returned before.
+
+### 12.3 Measurements
+
+Raspberry Pi 5, desktop JVM 17, development material only; nothing measured on Android or iOS.
+Tool: `AksharBenchmarkCli spelling-study` (12.5). The corrector is called as a caller with the
+opt-in would call it, for every word of running text with the two words before it.
+
+**False replacements.** A word counts as attested when it stands in five or more documents of the
+text the base and open-sa models were built from and nothing records it as a misspelling. The
+texts are the four shared development slices (20,000 words each at most), which no model and no
+list was built from.
+
+| Text | Attested words | Not recognised | Replaced: corrector alone | Margin 0 | Margin 2 | Margin 4 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Conversational | 1,388 | 48 | 18 | 15 | 6 | 3 |
+| Spoken | 10,889 | 553 | 88 | 72 | 24 | 10 |
+| Encyclopedic | 16,426 | 1,268 | 245 | 217 | 109 | 38 |
+| Literary | 15,075 | 1,727 | 236 | 214 | 115 | 35 |
+| All four | 43,778 | 3,596 | 587 (1.34 %) | 518 | 254 | 86 |
+
+The margins are those of the gate with the base model and the open-sa pack together. With the base
+model alone the four texts give 468, 355 and 306. "Not recognised" is the level `UNRECOGNISED` of
+12.1: every false replacement starts there, with a word that is in use and that the lexicon does
+not hold. For 1,980 more of those tokens another word is listed first without a replacement; the
+gate does not change that list. The 587 by the kind of change: length of `i` 235, halant or
+conjunct 99, length of `u` 83, `ब`/`व` 74, sibilants 35, chandrabindu or anusvara 23, a longer
+word 21, other 11, `न`/`ण` 5, a missing or extra character 1. By the tier of the replacement:
+common 413, rare 111, an inflected form 63.
+
+The same texts hold 241 tokens that the alias table or a rule records as misspelt. The corrector
+alone replaces 82 of them; with the gate 79 at margin 0, 29 at margin 2 and 17 at margin 4. A
+margin above zero therefore withholds right replacements at about the rate at which it withholds
+false ones: the model has seen frequent misspellings as words, and cannot tell a recorded mistake
+from a valid form the lexicon lacks. That is why the default is zero, and why the alias table,
+not the model, is what lets a replacement through unasked.
+
+**Synthetic errors.** One error is made by rule in every fourth recognised word of the same
+texts, one class of confusion at a time. These errors are synthetic: they say how the corrector
+handles a class of error, not how often people make it.
+
+| Error made by rule | Errors | The error is a recognised word | Right word first | Replaced by the right word: corrector alone | Margin 0 | Margin 2 | Margin 4 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Length of `i` | 2,116 | 261 | 94.9 % | 1,552 | 1,548 | 1,472 | 1,219 |
+| Length of `u` | 1,074 | 213 | 93.5 % | 788 | 785 | 730 | 670 |
+| Sibilant | 1,497 | 100 | 94.0 % | 1,160 | 1,158 | 1,149 | 1,114 |
+| `न` / `ण` | 2,229 | 23 | 94.8 % | 1,598 | 1,598 | 1,597 | 1,590 |
+| `ब` / `व` | 917 | 94 | 94.2 % | 664 | 662 | 643 | 517 |
+| Chandrabindu / anusvara | 233 | 62 | 93.1 % | 180 | 180 | 173 | 139 |
+| Halant dropped | 2,485 | 41 | 94.3 % | 1,624 | 1,624 | 1,622 | 1,604 |
+| A character missing | 5,170 | 1,237 | 37.1 % | 0 | 0 | 0 | 0 |
+| A consonant doubled | 6,326 | 80 | 89.3 % | 0 | 0 | 0 | 0 |
+| All | 22,047 | 2,111 | 79.5 % | 7,566 | 7,555 | 7,386 | 6,853 |
+
+The gate costs 11 right replacements of 7,566 at margin 0 and 713 at margin 4; the right word
+stays first in every case. Replaced by a wrong word: 211 alone, 207, 199 and 159 with the gate. A
+missing or doubled character is a general edit, which the corrector never replaces by itself.
+
+Two words written as one and one word written as two are not operations of the corrector. Of
+4,332 pairs joined by rule, 271 are accepted as a word, for 90 a single word is listed first and
+3 are replaced by one. Of 4,644 words split by rule, both parts are recognised words for 1,138, a
+part is replaced for 124, and the whole word is the first suggestion for 386.
+
+**Benchmark records** (`spelling_correction`, `seed` and `v2_realworld`): the corrector alone
+has the right word first for 19 of the 20 errors of `seed` (11 replaced, 8 listed first, one
+missed) and for all 60 of `v2_realworld` (44 replaced, 16 listed first); of the valid words 18 of
+20 and 50 of 50 are kept as typed and none is replaced. With the gate at margin 0 no record
+changes, for the base model, base with open-sa, or a third file beside them. At margin 2 with
+base and open-sa one record (`sc-016`) is no longer replaced and stays first; at margin 4 nine
+are (`sc-012`, `sc-016`, `sc-017`, `sc-020`, `sc2-006`, `sc2-008`, `sc2-009`, `sc2-022`,
+`sc2-050`). No record loses its first place at any margin and no valid word is replaced. The
+whole benchmark run, which passes no model, gives the same 215 and 490 predictions as before.
+
+**What these numbers are not.** The reference list and the open-sa model were built from the same
+text, so a word of the list is by construction a word that model has seen; the list says a word
+is in use, not that it is right. A second reference list and a second development text from an
+additional internal corpus, which the open models never saw, gave the same order of the
+conditions; those numbers are not published. No list here was checked by a person.
+
+### 12.4 Measured and not built
+
+Each of these was worked out in the tool on the same texts and left out of the engine:
+
+- **Ordering the corrector's list by the model alone.** The right word was first for 76.6 % of
+  the synthetic errors against 79.7 % for the corrector alone, and benchmark records moved from
+  first to listed (2 of `seed`, 6 to 8 of `v2_realworld`, by model set). Dropped.
+- **Adding 0.3 times the model's log probability to the corrector's own score.** The right word
+  was first for 82.4 % of the synthetic errors against 79.5 %, and no benchmark record changed.
+  Not built: the only evidence is errors made by rule, and a change of order needs errors that
+  people made.
+- **A replacement stands only when the model does not know the typed word at all.** No false
+  replacement was left on the list above (7 of 387 on the second list), and a quarter of the
+  right replacements of synthetic errors went with them (5,806 of 7,566 left). Not built.
+- **A replacement stands only when the model has not seen the typed word after the words before
+  it.** 467 of the 587 false replacements stay. Not built.
+
+### 12.5 Tool and tests
+
+`AksharBenchmarkCli spelling-study --mode scan|inject|bench|recognise` (`SpellingStudyCli`): `scan`
+counts, per condition, the words of a text for which the corrector lists another word first or
+replaces the word, split by how well a reference list attests the typed word (`--attested`, rows
+`word<TAB>count<TAB>documents[<TAB>m]`), by the class of the change (`SpellingDifference`) and by
+the tiers of both words; `inject` makes the synthetic errors; `bench` runs the benchmark records
+under every condition and lists each record whose outcome differs; `recognise` writes what the
+engine knows of each word of a list. Conditions: the corrector alone, with the two words before,
+and for every `--lm-sets name=a.aklm,b.aklm` the engine with that model at every
+`--gate-margins` value (`name/gate/<margin>`); the rules of 12.4 are worked out in the tool
+(`--lm-weights`, `--margins`). A path that names the held-out suite is refused.
+
+Tests: `NepaliTypingLanguageModelTest` (a replacement the words before do not support is withheld
+and stays first with the same list; one they support, a model that knows neither word, no opt-in
+and a recognised word give exactly what the corrector gives alone; the margin; a correction the
+alias table records is not put to the model).

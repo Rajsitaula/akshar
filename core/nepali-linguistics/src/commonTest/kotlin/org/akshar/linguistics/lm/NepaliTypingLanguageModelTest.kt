@@ -20,9 +20,12 @@ import org.akshar.linguistics.AksharDictionaryLoader
 import org.akshar.linguistics.CandidateUse
 import org.akshar.linguistics.DevanagariUnicodeComposer
 import org.akshar.linguistics.LexiconFeature
+import org.akshar.linguistics.NepaliAutocorrectEngine
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.NepaliWordPredictor
 import org.akshar.linguistics.RomanizedNepaliTransliterator
+import org.akshar.linguistics.TieredTestLexicons
+import org.akshar.linguistics.TransliterationCandidate
 import org.akshar.linguistics.UserLexiconOverlay
 import org.akshar.linguistics.morph.NepaliMorphology
 import kotlin.math.abs
@@ -287,11 +290,106 @@ class NepaliTypingLanguageModelTest {
         assertTrue(config.romanContextWeight * config.romanContextCap < 1.0)
     }
 
+    // ---- A spelling replacement and the words before it ---------------------------------------
+
+    private val corrector = NepaliAutocorrectEngine()
+
+    /** A model that finds [likely] probable and [unlikely] improbable, alone and after [CONTEXT]. */
+    private fun replacementModel(likely: String, unlikely: String): NepaliTypingLanguageModel =
+        replacementModel(likely, unlikely, TypingLanguageModelConfig.DEFAULT)
+
+    private fun replacementModel(
+        likely: String,
+        unlikely: String,
+        config: TypingLanguageModelConfig,
+    ): NepaliTypingLanguageModel = NepaliTypingLanguageModel(
+        PairModel(
+            words = listOf(CONTEXT, likely, unlikely),
+            single = mapOf(likely to -2f, unlikely to -9f),
+            pairs = mapOf((CONTEXT to likely) to -1f, (CONTEXT to unlikely) to -8f),
+        ),
+        config,
+    )
+
+    private fun replaced(previous: String?, typing: NepaliTypingLanguageModel?): List<TransliterationCandidate> =
+        corrector.suggest(MISSPELT, previous, conservativeAutocorrectOptIn = true, languageModel = typing)
+
+    @Test
+    fun aReplacementTheWordsBeforeDoNotSupportIsWithheldAndStaysFirst() {
+        assertEquals(NepaliAutocorrectEngine.SpellingConfidence.UNRECOGNISED, corrector.spellingConfidence(MISSPELT))
+        assertEquals(NepaliAutocorrectEngine.SpellingConfidence.RECOGNISED, corrector.spellingConfidence(CORRECTED))
+        assertFalse(corrector.corrections(MISSPELT).first().isRecorded, "the test needs a correction found by distance")
+        val against = replacementModel(likely = MISSPELT, unlikely = CORRECTED)
+        for (previous in listOf(null, CONTEXT)) {
+            val alone = replaced(previous, null)
+            assertEquals(CORRECTED, alone.first().text)
+            assertTrue(alone.first().isAutoCommit, "the test needs a word the corrector replaces by itself")
+            val withheld = replaced(previous, against)
+            assertTrue(withheld.none { it.isAutoCommit }, "after $previous")
+            // The same words in the same places with the same confidence: only the commit is withheld.
+            assertEquals(alone.map { it.copy(isAutoCommit = false) }, withheld, "after $previous")
+        }
+    }
+
+    @Test
+    fun aReplacementTheWordsBeforeSupportIsMadeAsItWasWithoutAModel() {
+        val supporting = replacementModel(likely = CORRECTED, unlikely = MISSPELT)
+        // A model that knows neither word has nothing to say, and a model is not asked without the opt-in.
+        val silent = NepaliTypingLanguageModel(PairModel(listOf(CONTEXT), emptyMap(), emptyMap()))
+        val against = replacementModel(likely = MISSPELT, unlikely = CORRECTED)
+        for (previous in listOf(null, CONTEXT)) {
+            assertEquals(replaced(previous, null), replaced(previous, supporting), "after $previous")
+            assertEquals(replaced(previous, null), replaced(previous, silent), "after $previous")
+            assertEquals(
+                corrector.suggest(MISSPELT, previous),
+                corrector.suggest(MISSPELT, previous, languageModel = against),
+                "after $previous",
+            )
+        }
+        // A recognized word is not looked at again, whatever the model would prefer.
+        assertEquals(
+            corrector.suggest(CORRECTED, CONTEXT, conservativeAutocorrectOptIn = true),
+            corrector.suggest(CORRECTED, CONTEXT, conservativeAutocorrectOptIn = true, languageModel = against),
+        )
+    }
+
+    @Test
+    fun theMarginSaysHowMuchMoreProbableTheReplacementMustBe() {
+        // The model of the test finds the replacement more probable by exactly 7.
+        val enough = replacementModel(CORRECTED, MISSPELT, TypingLanguageModelConfig(replacementMargin = 7.0))
+        val notEnough = replacementModel(CORRECTED, MISSPELT, TypingLanguageModelConfig(replacementMargin = 7.5))
+        assertTrue(enough.replacementStands(MISSPELT, CORRECTED, CONTEXT, null))
+        assertFalse(notEnough.replacementStands(MISSPELT, CORRECTED, CONTEXT, null))
+        assertTrue(replaced(CONTEXT, enough).first().isAutoCommit)
+        assertTrue(replaced(CONTEXT, notEnough).none { it.isAutoCommit })
+        assertEquals(CORRECTED, replaced(CONTEXT, notEnough).first().text)
+        assertEquals(0.0, TypingLanguageModelConfig.DEFAULT.replacementMargin)
+    }
+
+    @Test
+    fun aCorrectionTheAliasTableRecordsIsNotPutToTheModel() {
+        val recorded = AksharDictionaryLoader.attachAliases(
+            NepaliCoreLexicon.default(),
+            TieredTestLexicons.aliasFile(Triple(MISSPELT, CORRECTED, "misspelling")),
+        )
+        val engine = NepaliAutocorrectEngine(recorded)
+        assertTrue(engine.corrections(MISSPELT).first().isRecorded)
+        val against = replacementModel(likely = MISSPELT, unlikely = CORRECTED)
+        val alone = engine.suggest(MISSPELT, CONTEXT, conservativeAutocorrectOptIn = true)
+        assertTrue(alone.first().isAutoCommit)
+        assertEquals(
+            alone,
+            engine.suggest(MISSPELT, CONTEXT, conservativeAutocorrectOptIn = true, languageModel = against),
+        )
+    }
+
     private companion object {
         const val CONTEXT = "झिलिमिली"
         const val OFFENSIVE = "गालीशब्द"
         const val UNLISTED = "टटठठडड"
         const val ROMAN_CONTEXT = "पोखरा"
         const val ROMAN_KEY = "jana"
+        const val MISSPELT = "बिद्यार्थी"
+        const val CORRECTED = "विद्यार्थी"
     }
 }

@@ -83,6 +83,10 @@ object AksharBenchmarkCli {
             TypingContextCli.run(parseArgs(args.copyOfRange(1, args.size)))
             return
         }
+        if (args.firstOrNull() == SpellingStudyCli.COMMAND) {
+            SpellingStudyCli.run(parseArgs(args.copyOfRange(1, args.size)))
+            return
+        }
         val opts = parseArgs(args)
         val datasetsDir = File(opts["suite-dir"] ?: opts["datasets-dir"] ?: "benchmarks/datasets")
         val predictionsOut = File(opts["predictions-out"] ?: "build/benchmark/predictions.jsonl")
