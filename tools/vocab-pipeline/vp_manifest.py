@@ -321,15 +321,44 @@ def _dirty() -> List[str]:
 
 
 def _rows_and_header(path: Path) -> Tuple[int, List[str]]:
+    """(lines that are data, the header): leading comment lines and the header line are not data."""
     n = 0
-    first = ""
+    lead = 0
     header: List[str] = []
     with vc.open_read(path) as f:
         for line in f:
-            if n == 0 or (n == 1 and first.startswith("#")):
-                first, header = line, header_of(line)
+            if n == lead and line.startswith("#"):
+                lead += 1
+            elif n == lead:
+                header = header_of(line)
             n += 1
-    return n, header
+    return n - lead - (1 if header else 0), header
+
+
+def aliases_section(outputs: Dict[str, object]) -> Dict[str, object]:
+    """What a row of aliases.tsv is, and which rows are corrections."""
+    stats = outputs.get("aliases", {}) if isinstance(outputs.get("aliases"), dict) else {}
+    return {
+        "file": "aliases.tsv: a first line # akshar-aliases-v1, a comment line that names the columns, then one row "
+                "per input, sorted by input, without a header row",
+        "column_order": ["input", "preferred", "kind", "source_class"],
+        "columns": {
+            "input": "a spelling that is not a row of the production list",
+            "preferred": "the validated spelling it points to",
+            "kind": "misspelling, joiner, conjunct-order, eyelash or variant: how the two differ",
+            "source_class": "what the input is, the value of spelling_alternative of the input in research.tsv.gz: "
+                            "mistake, candidate, weaker, accepted, open or -",
+        },
+        "corrections": "only the rows whose source_class is mistake are corrections: a rule or the engine names the "
+                       "input as a mistake and the target as its spelling. Every other row is a fact for recognition "
+                       "and for review (a rarer spelling and the most used spelling of its cluster) and is not to be "
+                       "applied as a correction",
+        "three_column_readers": "the first three columns are those of the three-column table of tools/dict-pipeline; "
+                                "its reader takes exactly three fields and refuses this file, so a build cuts the "
+                                "mistake rows to three columns first",
+        "rows_by_source_class": stats.get("by_source_class", "NOT_MEASURED"),
+        "rows": stats.get("rows", "NOT_MEASURED"),
+    }
 
 
 def column_notes(headers: Dict[str, List[str]]) -> Dict[str, object]:
@@ -364,8 +393,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     for p in sorted(run.out.iterdir()):
         if p.is_file() and p.name != "MANIFEST.json" and not p.name.endswith(".part"):
             rows, header = _rows_and_header(p) if p.suffix in (".gz", ".tsv") else (None, [])
-            files[p.name] = {"sha256": vc.sha256_file(p), "bytes": p.stat().st_size,
-                             "data_rows": (rows - 1 if rows else rows)}
+            files[p.name] = {"sha256": vc.sha256_file(p), "bytes": p.stat().st_size, "data_rows": rows}
             if header:
                 files[p.name]["columns"] = header  # type: ignore[index]
                 headers[p.name] = header
@@ -379,6 +407,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         "registers": registers(sources, run.read_stats("attest")),
         "tiers": tiers_section(run.read_stats("properties"), run.read_stats("outputs")),
         "validity_readings": readings_section(run.read_stats("properties"), run.read_stats("outputs")),
+        "aliases": aliases_section(run.read_stats("outputs")),
         "production_list": PRODUCTION_GUIDE,
         "started_from": vc.compared_base(run) or "nothing: a full run",
         "rules": {

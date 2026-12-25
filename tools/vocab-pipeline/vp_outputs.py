@@ -16,7 +16,8 @@
                          ``distribution`` separates the cleared list (``eligible``) from the larger one
                          that also counts words only sources with unresolved bulk terms attest
     aliases              a misspelling, a secondary variant or a far weaker spelling of a cluster, and
-                         the validated spelling a rule or the cluster's widest member points to
+                         the validated spelling a rule or the cluster's widest member points to; the
+                         fourth column says what the input is, and only ``mistake`` is a correction
     ambiguous-queue      the undecided cases, the most frequent first
 
 The production list carries the evidence the ranking work needs: the count and the document count
@@ -113,6 +114,33 @@ def literary_share(row: Sequence[str]) -> float:
     counts = [int(x) for x in row[C["detail_counts_all"]].split(",")]
     total = sum(counts)
     return counts[LIT] / total if total else 0.0
+
+
+ALIAS_HEADER = "# akshar-aliases-v1"
+ALIAS_COLUMNS = ("input", "preferred", "kind", "source_class")
+ALIAS_COLUMNS_LINE = ("# columns: " + ", ".join(ALIAS_COLUMNS) + ". Only a row whose source_class is mistake is a "
+                      "correction; every other row says which spelling of a cluster is the most used one")
+
+
+def write_aliases(path: Path, rows: Sequence[Tuple[str, str, str, str]]) -> int:
+    """The alias table with the class of its input as a fourth column.
+
+    The first three columns and the first line are those of the three-column table of
+    ``orthography_repairs.write_alias_table``; the second line is a comment that names the columns.
+    The class is the value of ``spelling_alternative`` of the input: ``mistake`` when a rule or the
+    engine names the mistake, else ``candidate``, ``weaker``, ``accepted``, ``open`` or ``-``.
+    """
+    seen = set()
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(ALIAS_HEADER + "\n" + ALIAS_COLUMNS_LINE + "\n")
+        for source, preferred, kind, source_class in sorted(rows):
+            if kind not in repairs.ALIAS_KINDS:
+                raise ValueError("unknown alias kind: " + kind)
+            if source in seen:
+                raise ValueError("two preferred forms for one alias input: " + source)
+            seen.add(source)
+            f.write(f"{source}\t{preferred}\t{kind}\t{source_class}\n")
+    return len(seen)
 
 
 def alias_kind(source: str, target: str, level: str) -> str:
@@ -275,9 +303,10 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     for row in vc.rows(run.out / "validated.tsv.gz", skip_header=True):
         if row[0] in targets and row[4] in vp.CORRECT_LEVELS and row[0] not in alias_candidates:
             good.add(row[0])
-    alias_rows: List[Tuple[str, str, str]] = []
+    alias_rows: List[Tuple[str, str, str, str]] = []
     alias_by_kind: Dict[str, int] = {}
     alias_by_alternative: Dict[str, int] = {}
+    alias_by_class: Dict[str, int] = {}
     dropped = 0
     for source in sorted(alias_candidates):
         target, level = alias_candidates[source]
@@ -289,12 +318,13 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
             dropped += 1
             continue
         kind = alias_kind(source, target, level)
-        alias_rows.append((source, target, kind))
+        alias_rows.append((source, target, kind, alias_alternatives[source]))
         alias_by_kind[kind] = alias_by_kind.get(kind, 0) + 1
+        alias_by_class[alias_alternatives[source]] = alias_by_class.get(alias_alternatives[source], 0) + 1
         key = f"{kind} / {level} / {alias_alternatives[source]}"
         alias_by_alternative[key] = alias_by_alternative.get(key, 0) + 1
     part = run.out / "aliases.tsv.part"
-    repairs.write_alias_table(part, alias_rows)
+    write_aliases(part, alias_rows)
     part.replace(run.out / "aliases.tsv")
     del targets, good, alias_candidates
 
@@ -319,10 +349,16 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
         "proper_nouns_by_kind": dict(sorted(names_by_kind.items())),
         "rare_literary_by_reason": dict(sorted(rare_why.items())),
         "aliases": {"rows": len(alias_rows), "by_kind": dict(sorted(alias_by_kind.items())),
+                    "columns": list(ALIAS_COLUMNS),
+                    "by_source_class": dict(sorted(alias_by_class.items())),
+                    "corrections": alias_by_class.get(vp.ALT_MISTAKE, 0),
                     "by_kind_spelling_level_and_spelling_alternative": dict(sorted(alias_by_alternative.items())),
-                    "note": "a row whose input has spelling_alternative candidate points from a rarer spelling to "
-                            "the most used one of its cluster on the spread alone: no rule calls the input a "
-                            "mistake, so it is not a correction a keyboard should apply by itself",
+                    "note": "only a row whose source_class is mistake is a correction: a rule or the engine names "
+                            "the input as a mistake and the target as its spelling. A row whose input is a "
+                            "candidate, weaker or accepted spelling points from a rarer spelling to the most used "
+                            "one of its cluster on the spread alone; it is a fact for recognition and for review, "
+                            "not a correction a keyboard applies. source_class - is an input whose level is "
+                            "suspect: a defect is suspected and nothing is decided",
                     "candidates_dropped_because_the_target_is_not_a_validated_spelling": dropped},
         "queue": {"rows": len(queue.heap), "cap": QUEUE_CAP, "cases_found_by_reason": dict(sorted(queue.offered.items())),
                   "rows_by_reason": dict(sorted(queue_reasons.items()))},

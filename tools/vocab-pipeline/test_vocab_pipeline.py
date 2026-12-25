@@ -1165,8 +1165,13 @@ class SmallRun(unittest.TestCase):
             # aliases: the misspelling points to the validated spelling; the suspicion does not
             aliases = (run.out / "aliases.tsv").read_text(encoding="utf-8").splitlines()
             self.assertEqual(aliases[0], "# akshar-aliases-v1")
+            self.assertTrue(aliases[1].startswith("# columns: input, preferred, kind, source_class"), aliases[1])
+            rows = [a.split("\t") for a in aliases[2:]]
+            self.assertTrue(all(len(r) == 4 for r in rows), "every alias row has the class of its input")
+            for source, _preferred, _kind, source_class in rows:
+                self.assertEqual(source_class, research[source][C["spelling_alternative"]], source)
             if research["घरहरू"][C["validity_band"]] in vp.VALIDATED_BANDS:
-                self.assertIn("घरहरु\tघरहरू\tmisspelling", aliases)
+                self.assertIn("घरहरु\tघरहरू\tmisspelling\tmistake", aliases)
             self.assertFalse([a for a in aliases if a.startswith("राष्टिय\t")])
             production = self.table(run.out / "production-cleared.tsv.gz")
             for bad in ("घरहरु", "गर्दैछ", "राष्टिय", "abc", "कखगघ", "राष्ट्रिथ"):
@@ -1228,6 +1233,12 @@ class SmallRun(unittest.TestCase):
                              list(vp_outputs.PRODUCTION_COLUMNS))
             self.assertEqual(manifest["files"]["research.tsv.gz"]["columns"], list(vp.COLUMNS))
             self.assertNotIn("columns", manifest["files"]["aliases.tsv"])
+            self.assertEqual(manifest["files"]["aliases.tsv"]["data_rows"], len(aliases) - 2)
+            self.assertEqual(manifest["aliases"]["column_order"], list(vp_outputs.ALIAS_COLUMNS))
+            self.assertEqual(sorted(manifest["aliases"]["columns"]), sorted(vp_outputs.ALIAS_COLUMNS))
+            self.assertIn("only the rows whose source_class is mistake", manifest["aliases"]["corrections"])
+            self.assertEqual(sum(manifest["aliases"]["rows_by_source_class"].values()), len(aliases) - 2)
+            self.assertEqual(manifest["files"]["validated.tsv.gz"]["data_rows"], len(listed))
             self.assertNotIn("NOT_DOCUMENTED", json.dumps(manifest["columns"]))
             self.assertIn("index", manifest["columns"]["in_one_file_only"]["registry.tsv"])
             registers = manifest["registers"]

@@ -134,6 +134,8 @@ The column `spelling_alternative` keeps accepted alternative spellings (`accepte
 the spread of its cluster calls the weaker one and that differs from the most used spelling by
 the nasal sign, vowel length, ब/व, a sibilant or a final halanta alone. The column `spelling` is
 unchanged. Section 22 of the report counts them and the alias rows that start from them.
+`aliases.tsv` carries the same value for its input in a fourth column, `source_class`: only the
+rows with `mistake` are corrections, every other row is a fact for recognition and review.
 
 ## What is never read
 
@@ -160,7 +162,7 @@ Each data file is `word<TAB>...`, sorted, with a header line.
 | `production-cleared.tsv.gz` | validated, acceptable spelling, eligible; root or form, storage mark, `w_cleared`, four pairs of tier and flags (all sources or cleared sources; doubted spellings kept or held back), spelling level; `distribution` separates the cleared list (`eligible`) from the larger one (`eligible:unresolved-only` too); counts and document counts per register (`detail_*`, in the order of `vp_common.DETAIL_REGISTERS`) and the rates per million (`pm_*`) |
 | `rejected-malformed.tsv.gz` | mechanical rejects with reason codes |
 | `ambiguous-queue.tsv` | cases worth a review, the most frequent first, at most 20,000 |
-| `aliases.tsv` | `# akshar-aliases-v1`: `input<TAB>preferred<TAB>kind` |
+| `aliases.tsv` | `# akshar-aliases-v1`, a comment line with the columns, then `input<TAB>preferred<TAB>kind<TAB>source_class`; only `source_class` `mistake` is a correction |
 | `registry.tsv`, `origin-groups.json` | the sources as used, and why sources count as one origin |
 | `samples/review-sample.tsv` | the stratified sample; `samples/review.tsv` is the review of it |
 | `MANIFEST.json` | inputs with checksums, code commit, counts of every stage, parameters, file checksums |

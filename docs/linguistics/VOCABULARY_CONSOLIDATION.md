@@ -259,10 +259,16 @@ signs and nasal letters before a stop, the three sibilants, ब and व, न and
 that one member breaks and its twin passes, य written for ए in a verb form, or a pair the skill
 accepts both ways. Everything else is `undecided` and nothing is preferred.
 
-`aliases.tsv` (`# akshar-aliases-v1`, `input<TAB>preferred<TAB>kind`) holds rule-decided
-pairs, and the far weaker spelling of a cluster with the most widely used one as its target
-(kind `variant`: reported, never forced), in both cases only when the target is itself a
-validated word with an acceptable spelling.
+`aliases.tsv` (`# akshar-aliases-v1`, a comment line that names the columns, then
+`input<TAB>preferred<TAB>kind<TAB>source_class`) holds rule-decided pairs, and the far weaker
+spelling of a cluster with the most widely used one as its target (kind `variant`: reported,
+never forced), in both cases only when the target is itself a validated word with an
+acceptable spelling. The fourth column is the value of `spelling_alternative` of the input.
+Only a row with `mistake` is a correction; a row with `candidate`, `weaker` or `accepted` says
+which spelling of a cluster is the most used one and is for recognition and review, and `-`
+is an input whose level is `suspect` (nothing decided). The first three columns are those of
+the three-column table of the dictionary pipeline, whose reader takes exactly three fields: a
+build keeps the `mistake` rows and cuts them to three columns.
 
 Accepted alternatives and confirmed mistakes are kept apart in the column
 `spelling_alternative`. `accepted`: a rule accepts the spelling beside another one (levels
@@ -276,9 +282,9 @@ cannot tell them from a slip: such a word is a candidate for an accepted alterna
 called a mistake. `weaker`: the same level with a difference in another class. The column
 `spelling` and the row sets are unchanged by this: a candidate still has the level
 `weaker-variant`, is not a row of the production list, and `aliases.tsv` still names the most
-used spelling as its target. A build that follows "recognised, never corrected" for such
-spellings takes them from `validated.tsv.gz` and leaves out the alias rows whose input is a
-candidate. What would turn a candidate into an accepted alternative: a rule of the grammar skill
+used spelling as its target, with `candidate` in its fourth column. A build that follows
+"recognised, never corrected" for such spellings takes them from `validated.tsv.gz` and
+applies only the alias rows whose `source_class` is `mistake`. What would turn a candidate into an accepted alternative: a rule of the grammar skill
 for the pair or its class, both spellings as headwords of independent dictionaries compiled by
 people, the spelling kept through whole documents or registers, or a reader.
 
