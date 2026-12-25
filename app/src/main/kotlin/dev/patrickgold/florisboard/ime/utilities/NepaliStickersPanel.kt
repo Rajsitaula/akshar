@@ -156,6 +156,22 @@ object NepaliStickerSender {
         }
     }
 
+    /**
+     * Sends a picture another part of the keyboard draws (a blend of Emoji Studio) through the same
+     * steps as every sticker: [render] is asked for each format the host app takes, best first and
+     * off the main thread, until the app accepts one. Still formats only.
+     */
+    suspend fun sendRendered(
+        editorInstance: EditorInstance,
+        description: String,
+        isPrivacyBlocked: Boolean,
+        render: (StickerDeliveryFormat) -> Uri?,
+    ): StickerSendOutcome {
+        if (isPrivacyBlocked) return StickerSendOutcome.PRIVACY_BLOCKED
+        val plan = editorInstance.stickerDeliveryPlan(preferAnimated = false)
+        return deliver(editorInstance, plan, description, render)
+    }
+
     /** Sends a sticker and shows a short toast for any outcome other than [StickerSendOutcome.SENT]. */
     suspend fun sendWithFeedback(
         context: Context,

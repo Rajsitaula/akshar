@@ -529,7 +529,6 @@ private fun OfflineNepaliEmojiSearchView(
     onEmojiSelect: (Emoji) -> Unit,
 ) {
     val inputFeedbackController = LocalInputFeedbackController.current
-    var useDevanagariKeypad by remember { mutableStateOf(false) }
 
     val results = remember(engine, query) {
         if (query.isBlank()) {
@@ -705,64 +704,78 @@ private fun OfflineNepaliEmojiSearchView(
             }
         }
 
-        // Compact offline bilingual search keypad (Romanized/English <-> Devanagari)
-        val rows = if (useDevanagariKeypad) DevanagariSearchKeypadRows else RomanSearchKeypadRows
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 3.dp, vertical = 2.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            for ((rowIdx, keys) in rows.withIndex()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (rowIdx == 2) {
-                        SearchKeypadButton(
-                            label = if (useDevanagariKeypad) "ABC" else "नेपाली",
-                            modifier = Modifier.weight(1.6f),
-                            onClick = { useDevanagariKeypad = !useDevanagariKeypad },
-                        )
-                    }
-                    for (keyLabel in keys) {
-                        SearchKeypadButton(
-                            label = keyLabel,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
-                                onQueryChange(query + keyLabel)
-                            },
-                        )
-                    }
-                    if (rowIdx == 2) {
-                        SnyggBox(
-                            elementName = FlorisImeUi.Key.elementName,
-                            modifier = Modifier
-                                .weight(1.4f)
-                                .height(32.dp),
-                            clickAndSemanticsModifier = Modifier
-                                .semantics {
-                                    contentDescription = "Backspace"
-                                    role = Role.Button
+        EmojiSearchKeypad(query = query, onQueryChange = onQueryChange)
+    }
+}
+
+/**
+ * The compact keypad of the offline emoji search: Latin letters for Romanized Nepali and English, or
+ * Devanagari. A search inside the keyboard cannot be typed with the keyboard itself, so it has its own
+ * keys. Emoji Studio uses the same keypad for its two pickers.
+ */
+@Composable
+internal fun EmojiSearchKeypad(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    val inputFeedbackController = LocalInputFeedbackController.current
+    var useDevanagariKeypad by remember { mutableStateOf(false) }
+    val rows = if (useDevanagariKeypad) DevanagariSearchKeypadRows else RomanSearchKeypadRows
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 3.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        for ((rowIdx, keys) in rows.withIndex()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(32.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (rowIdx == 2) {
+                    SearchKeypadButton(
+                        label = if (useDevanagariKeypad) "ABC" else "नेपाली",
+                        modifier = Modifier.weight(1.6f),
+                        onClick = { useDevanagariKeypad = !useDevanagariKeypad },
+                    )
+                }
+                for (keyLabel in keys) {
+                    SearchKeypadButton(
+                        label = keyLabel,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
+                            onQueryChange(query + keyLabel)
+                        },
+                    )
+                }
+                if (rowIdx == 2) {
+                    SnyggBox(
+                        elementName = FlorisImeUi.Key.elementName,
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .height(32.dp),
+                        clickAndSemanticsModifier = Modifier
+                            .semantics {
+                                contentDescription = "Backspace"
+                                role = Role.Button
+                            }
+                            .clickable(role = Role.Button) {
+                                if (query.isNotEmpty()) {
+                                    inputFeedbackController.keyPress(TextKeyData.DELETE)
+                                    onQueryChange(query.dropLast(1))
                                 }
-                                .clickable(role = Role.Button) {
-                                    if (query.isNotEmpty()) {
-                                        inputFeedbackController.keyPress(TextKeyData.DELETE)
-                                        onQueryChange(query.dropLast(1))
-                                    }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            SnyggIcon(
-                                modifier = Modifier.size(16.dp),
-                                imageVector = Icons.AutoMirrored.Outlined.Backspace,
-                                contentDescription = null,
-                            )
-                        }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SnyggIcon(
+                            modifier = Modifier.size(16.dp),
+                            imageVector = Icons.AutoMirrored.Outlined.Backspace,
+                            contentDescription = null,
+                        )
                     }
                 }
             }

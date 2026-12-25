@@ -103,7 +103,10 @@ class EmojiGridSizingTest {
     @Test
     fun `media panel opens on Emoji with Stickers as a top-level sibling tab`() {
         assertEquals(MediaPanelTab.EMOJI, MediaPanelTab.DEFAULT)
-        assertEquals(listOf(MediaPanelTab.EMOJI, MediaPanelTab.STICKERS), MediaPanelTab.ordered)
+        assertEquals(
+            listOf(MediaPanelTab.EMOJI, MediaPanelTab.STICKERS, MediaPanelTab.STUDIO),
+            MediaPanelTab.ordered,
+        )
         assertEquals(MediaPanelTab.entries.toSet(), MediaPanelTab.ordered.toSet())
     }
 }
