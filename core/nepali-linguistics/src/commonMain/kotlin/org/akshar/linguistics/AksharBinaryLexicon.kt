@@ -142,19 +142,16 @@ class AksharBinaryLexicon private constructor(
     }
 
     /**
-     * The glide typing vocabulary of the binary lexicon: up to [limit] entries that
-     * [LexiconFeature.GLIDE_TYPING] may produce, ordinary candidates first by weight, penalized
-     * candidates after them. Entries glide typing must never produce are left out (offensive
-     * words unless [allowOffensive]).
+     * Up to [limit] entries that [LexiconFeature.GLIDE_TYPING] may produce, ordered by class and
+     * then by weight: ordinary candidates first by weight, penalized candidates after them. Entries
+     * glide typing must never produce are left out (offensive words unless [allowOffensive]).
+     *
+     * In a large lexicon the ordinary entries alone exceed any practical [limit], so no penalized
+     * entry is ever returned. Swipe typing therefore takes its vocabulary from [swipeEntries].
      * Uses O(wordCount) bucket counting over [wordMetaTable] so only selected words are decoded.
      */
     fun topEntries(limit: Int, allowOffensive: Boolean = false): List<NepaliCoreLexicon.Entry> {
-        if (limit <= 0 || wordCount == 0) return emptyList()
-        val meta = wordMetaTable
-        val cap = minOf(limit, wordCount)
         val maxFreq = AksharDictionaryLoader.MAX_FREQUENCY
-        val maxScore = maxFreq * 2
-        val counts = IntArray(maxScore + 1)
         // Score offset per flags byte: -1 never produced, 0 penalized, maxFreq ordinary.
         val offsets = IntArray(256) { flags ->
             when (eligibility.of(LexiconFeature.GLIDE_TYPING, flags, allowOffensive).use) {
@@ -163,17 +160,61 @@ class AksharBinaryLexicon private constructor(
                 else -> -1
             }
         }
+        return selectByScore(limit, maxFreq * 2) { freq, flags ->
+            val offset = offsets[flags]
+            if (offset < 0) -1 else freq + offset
+        }
+    }
+
+    /**
+     * The entries swipe typing can decode, chosen by what each entry is and not by its place in a
+     * count: every entry [LexiconFeature.GLIDE_TYPING] may produce (ordinary or penalized) whose
+     * weight is at least [minFrequency]. They come by weight, an ordinary entry before a penalized
+     * one of the same weight. [limit] only bounds memory: when it binds, the entries left out are
+     * the ones with the least weight, whatever their tier.
+     */
+    fun swipeEntries(
+        limit: Int,
+        minFrequency: Int,
+        allowOffensive: Boolean = false,
+    ): List<NepaliCoreLexicon.Entry> {
+        // Tie-break bit per flags byte: -1 never produced, 0 penalized, 1 ordinary.
+        val bits = IntArray(256) { flags ->
+            when (eligibility.of(LexiconFeature.GLIDE_TYPING, flags, allowOffensive).use) {
+                CandidateUse.NORMAL -> 1
+                CandidateUse.PENALIZED -> 0
+                else -> -1
+            }
+        }
+        return selectByScore(limit, AksharDictionaryLoader.MAX_FREQUENCY * 2 + 1) { freq, flags ->
+            val bit = bits[flags]
+            if (bit < 0 || freq < minFrequency) -1 else freq * 2 + bit
+        }
+    }
+
+    /**
+     * The [limit] entries with the highest [score] (0..[maxScore]; negative leaves the entry out),
+     * best first, entries of one score in word table order. O(wordCount) bucket counting over
+     * [wordMetaTable], so only the selected words are decoded.
+     */
+    private inline fun selectByScore(
+        limit: Int,
+        maxScore: Int,
+        score: (freq: Int, flags: Int) -> Int,
+    ): List<NepaliCoreLexicon.Entry> {
+        if (limit <= 0 || wordCount == 0) return emptyList()
+        val meta = wordMetaTable
+        val cap = minOf(limit, wordCount)
+        val maxFreq = AksharDictionaryLoader.MAX_FREQUENCY
+        val counts = IntArray(maxScore + 1)
         for (id in 0 until wordCount) {
             val packed = meta[id]
-            val offset = offsets[packed and 0xFF]
-            if (offset < 0) continue
-            val freq = (packed ushr 8).coerceIn(1, maxFreq)
-            val score = freq + offset
-            counts[score]++
+            val s = score((packed ushr 8).coerceIn(1, maxFreq), packed and 0xFF)
+            if (s >= 0) counts[s]++
         }
         var remaining = cap
         var minScore = maxScore
-        while (minScore > 1 && remaining > counts[minScore]) {
+        while (minScore > 0 && remaining > counts[minScore]) {
             remaining -= counts[minScore]
             minScore--
         }
@@ -181,20 +222,18 @@ class AksharBinaryLexicon private constructor(
         var tiesAllowed = remaining
         for (id in 0 until wordCount) {
             val packed = meta[id]
-            val offset = offsets[packed and 0xFF]
-            if (offset < 0) continue
-            val freq = (packed ushr 8).coerceIn(1, maxFreq)
-            val score = freq + offset
-            if (score > minScore) {
-                buckets.getOrPut(score) { ArrayList() }.add(id)
-            } else if (score == minScore && tiesAllowed > 0) {
-                buckets.getOrPut(score) { ArrayList() }.add(id)
+            val s = score((packed ushr 8).coerceIn(1, maxFreq), packed and 0xFF)
+            if (s < 0) continue
+            if (s > minScore) {
+                buckets.getOrPut(s) { ArrayList() }.add(id)
+            } else if (s == minScore && tiesAllowed > 0) {
+                buckets.getOrPut(s) { ArrayList() }.add(id)
                 tiesAllowed--
             }
         }
         val selected = ArrayList<NepaliCoreLexicon.Entry>(cap)
-        for (score in maxScore downTo minScore) {
-            val ids = buckets[score] ?: continue
+        for (s in maxScore downTo minScore) {
+            val ids = buckets[s] ?: continue
             for (id in ids) {
                 selected.add(entryAt(id))
                 if (selected.size >= cap) return selected

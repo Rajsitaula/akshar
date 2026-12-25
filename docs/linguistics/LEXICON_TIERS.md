@@ -101,10 +101,11 @@ allowOffensive, overlay)` gives the same answer without the analysis.
 | autocorrect | `NepaliAutocorrectEngine` | a recognized typed word is never replaced; a candidate must be `normal` or `penalized`, and a penalized one must make up `correctionMargin`; a typed word that is correctable (misspelling, fragment) is replaced, first of all by its alias |
 | finished text (speech) | `NepaliConservativeCorrector` | the same rule; a penalized candidate also needs a longer word |
 | next word | `NepaliWordPredictor.predictNextWords` | only `normal` words, listed or forms; a word that is neither comes from the user's own text and is kept |
+| next word, filled from the language model | `NepaliTypingLanguageModel.fillNextWords`, only when a language model pack is installed and only in the slots the row above leaves empty | the same question (`NEXT_WORD_PREDICTION`) and the same answer for a listed word or a form; a word the model knows and the lexicon does not is not offered, because it has no tier and no offensive flag, and a word on the user's block list is not offered (`docs/linguistics/LANGUAGE_MODEL.md`, section 10.2) |
 | completion | `NepaliWordPredictor.predictCompletions`, the completions of autocorrect and of transliteration | `normal` and `penalized` (minus the completion margin) |
 | transliteration | `RomanizedNepaliTransliterator` | `exact` entries only when the typed letters are the word's own romanization (with or without long vowels and the final `a`), never through a phonetic, skeleton or typo match; `penalized` entries minus `transliterationMargin` |
 | neural re-ranking | `HybridTransliterationCoordinator` | a neural guess is never an exact reading, so `exact` and `never` entries are dropped; unlisted words stay |
-| glide | `NepaliCoreLexicon.topEntries(limit, allowOffensive)`; `AksharSwipeTypingPolicy` for the attestation bonus | the candidate list holds `normal` entries by weight, then `penalized` ones; the bonus is the full one for a `normal` word, a smaller one for a form that is not stored and a small one for a `penalized` word |
+| glide | `NepaliCoreLexicon.swipeEntries(limit, allowOffensive)` for the vocabulary; `AksharSwipeTypingPolicy` for the attestation bonus | the vocabulary holds every `normal` and `penalized` entry that text attests (weight above the floor), the most frequent first whatever its tier, and the starter words; the bonus is the full one for a `normal` word, a smaller one for a form that is not stored and a small one for a `penalized` word, except that a `penalized` word that is the only reading of the swiped letters is treated as the exact reading (section "The swipe vocabulary") |
 | voice | `ShrotaCoreLexicon.bonusShare(word)` | 1 for `normal`, `voicePenalizedBonus` for `penalized`, 0 otherwise, for listed words and for forms. Never a ban |
 | lookup | `NepaliCoreLexicon.lookup(text, overlay)` | is it a word, its tier, weight, variant, offensive and compound flags, whether it is a personal word, the preferred form of an alias, and for a form (`isForm`) its `root` |
 | text repair | `NepaliWordForms.describe`, `NepaliPadayog`, `NepaliGrammarPostProcessor`, `NepaliSpeechPostProcessor` | `isRecognized` or `recognise`: a fragment or a misspelling is not a word and not a stem |
@@ -112,6 +113,70 @@ allowOffensive, overlay)` gives the same answer without the analysis.
 `NepaliCoreLexicon.contains` still answers "is listed" and is for tools only. `isRecognized(word,
 overlay)` answers "is a listed or personal word": false for a fragment or a misspelling, and false
 for a form that is not stored, which only `recognise` knows.
+
+## The swipe vocabulary
+
+Swipe typing can only produce a word whose Roman spelling is in its vocabulary, so what the
+vocabulary admits decides what a person can swipe. Until the tier rebuild it was "the first
+28,000 entries of `topEntries`", which orders by class first: every `normal` entry by weight,
+then the `penalized` ones. That was harmless while the lexicon had 50,000 entries of one class.
+In the rebuilt lexicon (165,474 entries) it meant:
+
+| | Entries | In the old cut |
+|---|---:|---:|
+| COMMON | 5,191 | 5,191 |
+| INFLECTED with corpus evidence | 16,126 | 16,126 |
+| INFLECTED at the weight floor (stored, no text attests it) | 110,867 | 6,658, the first in dictionary order |
+| RARE with corpus evidence | 8,184 | 0 |
+| RARE at the weight floor | 22,139 | 0 |
+| PROPER_NOUN | 33 | 25 |
+| BOUND_MARKER | 15 | 0 |
+
+A RARE word of weight 81 could not be swiped while an unattested form beginning with the first
+letters of the alphabet could, and where the cut fell among the floor forms depended on how
+many entries the tier rules had lifted. RARE says "no evidence of common use", not "known to
+be rare", and it holds many everyday nouns.
+
+`NepaliCoreLexicon.swipeEntries(limit, allowOffensive, minFrequency)` chooses by rule instead:
+
+1. Only what `LexiconEligibilityPolicy` lets glide typing produce (`normal` and `penalized`;
+   no fragment, misspelling or unverified entry, no offensive word unless the user allows it).
+2. Only entries above the weight floor (`SWIPE_MIN_FREQUENCY`, one above `MorphWeights.FLOOR`):
+   text attests them. The starter words are always in.
+3. Ordered by weight, the tier only breaking a tie. `limit` is a memory bound
+   (`AksharSwipeTypingPolicy.DEFAULT_MAX_GLIDE_LEXICON_ENTRIES`, 32,000) and not the selection:
+   the bundled lexicon has 29,541 such entries, so the bound cuts nothing, and a test fails if
+   it ever does. Moving one word to another tier changes no other entry of the vocabulary.
+
+The floor forms are out as a class (110,867 would not fit and no evidence orders them). A
+regular form of a starter verb is still reachable, because the policy builds those itself.
+
+The second rule is in the fusion step of `AksharSwipeTypingPolicy`. The transliterator ranks a
+`penalized` reading below a `normal` one by a margin, which is right for typed letters, where a
+longer common word is one key away. In a swipe the letters are the decoder's hypothesis and
+each word competes as a whole path. So when the swiped letters are spelled by a listed
+`penalized` entry (its own plain spellings, as the vocabulary builder writes them) and by no
+personal word, no curated alias and no `normal` entry, that entry is the exact reading: it is
+ranked first for that hypothesis and gets the bonus of a listed word. A `normal` entry that
+spells the same letters keeps its place.
+
+Measured with ideal paths over the key centres on the bundled lexicon (Raspberry Pi 5, desktop
+JVM 17, the real policy and matcher with stand-ins for the Android classes; nothing on a
+device, and an ideal path is not a finger):
+
+| Words swiped | Before: letters / word right | After: letters / word right |
+|---|---:|---:|
+| the 41 words of the regression test | 40 / 39 | 41 / 41 |
+| 400 of 19,738 attested `normal` entries | 344 / 323 | 344 / 322 |
+| 400 of 8,185 attested `penalized` entries | 111 / 81 | 325 / 288 |
+| 400 of 1,618 starter entries | 389 / 381 | 389 / 381 |
+| 400 of the 6,658 floor forms of the old cut | 374 / 368 | 91 / 96 |
+
+Vocabulary spellings 47,663 before and 50,534 after; mean time of one decode with fusion 24.5
+ms before and 28.9 ms after on that machine. The one attested `normal` word lost is a weight-9
+form whose path is the same line as a RARE word of weight 77 that is now in the vocabulary; the
+more frequent word wins. The floor forms lost are the price of rule 2. On a device: not
+measured.
 
 ## The numbers and the switch
 

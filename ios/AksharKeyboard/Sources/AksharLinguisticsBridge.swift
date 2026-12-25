@@ -380,7 +380,8 @@ public final class KmpAksharLinguisticsBridge: AksharLinguisticsEngine {
             allowPossiblyOffensive: allowPossiblyOffensive,
             englishEngine: englishEngine,
             previousPreviousNepaliWord: nil,
-            languageModel: nil
+            languageModel: nil,
+            contextRule: nil
         ).map(Self.mapCandidate)
     }
 

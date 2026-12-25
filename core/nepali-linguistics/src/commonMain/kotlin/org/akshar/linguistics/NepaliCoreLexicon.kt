@@ -16,6 +16,7 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.morph.MorphWeights
 import org.akshar.linguistics.morph.NepaliMorphology
 import org.akshar.linguistics.morph.RecognitionCache
 import kotlin.math.exp
@@ -364,14 +365,17 @@ class NepaliCoreLexicon private constructor(
         romanIndex.romanization[word] ?: if (binaryIndex?.contains(word) == true) NepaliPhonetics.romanize(word) else null
 
     /**
-     * The vocabulary for glide (swipe) typing: up to [limit] entries across both the core [entries]
-     * list and the compact [binaryIndex] (when loaded), deduplicated by word.
+     * Up to [limit] entries glide (swipe) typing may produce, across both the core [entries] list
+     * and the compact [binaryIndex] (when loaded), deduplicated by word and ordered by class first.
      *
-     * Eligibility for [LexiconFeature.GLIDE_TYPING] is applied here, so the caller needs no rule of
-     * its own: entries that glide typing must never produce (offensive words unless
-     * [allowOffensive], unverified words, fragments, misspellings) are left out, ordinary
-     * candidates come first by weight, and penalized candidates (rare, regional, bound markers)
-     * follow them.
+     * Eligibility for [LexiconFeature.GLIDE_TYPING] is applied here: entries that glide typing must
+     * never produce (offensive words unless [allowOffensive], unverified words, fragments,
+     * misspellings) are left out, ordinary candidates come first by weight, and penalized
+     * candidates (rare, regional, bound markers) follow them.
+     *
+     * Because every ordinary entry precedes every penalized one, a [limit] below the number of
+     * ordinary entries returns no penalized entry at all, however common the word. The swipe
+     * vocabulary is therefore taken from [swipeEntries], which selects by weight.
      */
     fun topEntries(limit: Int, allowOffensive: Boolean = false): List<Entry> {
         if (limit <= 0) return emptyList()
@@ -394,6 +398,53 @@ class NepaliCoreLexicon private constructor(
             .sortedWith(
                 compareByDescending<Entry> { use(it) == CandidateUse.NORMAL }
                     .thenByDescending { it.frequency }
+                    .thenBy { it.word },
+            )
+            .take(limit)
+    }
+
+    /**
+     * The swipe (glide) typing vocabulary: the entries a person is likely to swipe, chosen by what
+     * each entry is and not by its place in a count.
+     *
+     * An entry is taken when [LexiconFeature.GLIDE_TYPING] may produce it (ordinary or penalized;
+     * offensive words only with [allowOffensive]) and running text has shown it: its weight is at
+     * least [minFrequency], by default one step above the weight of a stored word that no corpus
+     * attests ([MorphWeights.FLOOR]). A starter word ([entries]) needs no such evidence, because
+     * the starter list is itself a list of everyday words. A penalized entry (rare, regional, bound
+     * marker) is in the vocabulary like any other; that it ranks below an ordinary candidate of
+     * similar fit is decided where the candidates are scored, not by leaving it out.
+     *
+     * The result is ordered by weight, an ordinary entry before a penalized one of the same
+     * weight, then by word. [limit] only bounds memory: when more entries qualify, the ones left
+     * out are the ones with the least weight, so changing the tier of one word moves that word and
+     * nothing else.
+     */
+    fun swipeEntries(
+        limit: Int,
+        allowOffensive: Boolean = false,
+        minFrequency: Int = SWIPE_MIN_FREQUENCY,
+    ): List<Entry> {
+        if (limit <= 0) return emptyList()
+        val bin = binaryIndex
+        fun use(entry: Entry): CandidateUse =
+            eligibility.of(LexiconFeature.GLIDE_TYPING, entry.flags, allowOffensive).use
+        val merged = LinkedHashMap<String, Entry>(minOf(limit, size.coerceAtLeast(16)) * 2)
+        for (entry in entries) {
+            // The dictionary asset may classify a starter word, so the merged entry is judged.
+            val whole = if (bin == null) entry else mergeEntry(entry, bin.entry(entry.word)) ?: entry
+            if (use(whole) >= CandidateUse.PENALIZED) merged[entry.word] = whole
+        }
+        if (bin != null) {
+            for (entry in bin.swipeEntries(limit, minFrequency, allowOffensive)) {
+                if (entry.word in merged || byWord.containsKey(entry.word)) continue
+                merged[entry.word] = entry
+            }
+        }
+        return merged.values
+            .sortedWith(
+                compareByDescending<Entry> { it.frequency }
+                    .thenByDescending { use(it) == CandidateUse.NORMAL }
                     .thenBy { it.word },
             )
             .take(limit)
@@ -741,6 +792,12 @@ class NepaliCoreLexicon private constructor(
 
     companion object {
         internal const val MIN_MATCH_QUALITY = 0.6
+
+        /**
+         * The least weight of a dictionary entry in the swipe vocabulary ([swipeEntries]): one step
+         * above [MorphWeights.FLOOR], the weight of a stored word that no corpus attests.
+         */
+        const val SWIPE_MIN_FREQUENCY: Int = MorphWeights.FLOOR + 1
 
         private const val BINARY_ROMAN_LIMIT = 64
         private const val BINARY_TYPO_LIMIT = 16

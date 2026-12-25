@@ -30,6 +30,7 @@ voice recognition) and section 9 what has not.
 8. [Measurements](#8-measurements)
 9. [What is not done](#9-what-is-not-done)
 10. [Typing: next words and Romanized candidates](#10-typing-next-words-and-romanized-candidates)
+11. [Romanized keys with two readings: the kind of the previous word](#11-romanized-keys-with-two-readings-the-kind-of-the-previous-word)
 
 ## 1. Data policy: packs
 
@@ -800,6 +801,46 @@ The same counts for the other two configurations with the rule that ships (lexic
 context): base alone `seed` 10 / 18, `v2_realworld` 21 / 33, `spoken.txt` 121 / 207,
 `conversational.txt` 89 / 163; base with the pruned file 12 / 21, 25 / 43, 298 / 514, 96 / 181.
 
+#### 10.2.1 Pairs written by hand against pairs counted in text
+
+The shipped list has two sources on one scale: 265 pairs written by hand (`LexiconBigrams`,
+weights 1 to 100) and the 489 pairs of the phrase table counted in text, which
+`NepaliWordPredictor.scaledPhraseWeight` puts on 15 to 80. One development record
+(`cp2-045`) has a hand-written pair in front of the word that was wanted. Whether that is a fault of the scale was measured over every next-word position of the
+development text (`typing-context --mode pairs`, 3 slots, no model, no user data; Raspberry Pi
+5, desktop JVM 17):
+
+| Text (positions) | Answered | Hand only / counted only / both | Both and they disagree: hand first right / counted first right |
+|---|---:|---:|---:|
+| `seed` sentences (94) | 65 | 28 / 14 / 23 | 21: 2 / 0 |
+| `v2_realworld` sentences (190) | 98 | 37 / 25 / 36 | 36: 3 / 2 |
+| `v2_realworld` contextual (45) | 42 | 31 / 0 / 11 | 9: 8 / 1 |
+| `spoken.txt` (8,165) | 1,996 | 262 / 1,395 / 339 | 337: 7 / 6 |
+| `conversational.txt` (1,334) | 530 | 128 / 225 / 177 | 174: 9 / 9 |
+
+First word right under other ways of putting the two on one scale (`seed` / `v2_realworld`
+sentences / contextual / `spoken.txt` / `conversational.txt`):
+
+| Order | First word right |
+|---|---|
+| as shipped | 9 / 16 / 41 / 126 / 47 |
+| every counted pair before every hand pair | 6 / 17 / 34 / 123 / 50 |
+| every hand pair before every counted pair | 8 / 18 / 41 / 124 / 50 |
+| hand weights times 0.75 | 8 / 15 / 41 / 125 / 46 |
+| hand weights times 0.5 | 8 / 15 / 41 / 126 / 46 |
+| hand weights times 0.35 | 8 / 15 / 41 / 126 / 47 |
+| hand weights times 0.25 | 6 / 17 / 40 / 127 / 49 |
+
+Where both sources answer and disagree, neither is right more often than the other (29 against
+18 over all five sets; 21 against 17 without the 45 contextual records, where hand pairs decide
+almost every position), and in more than nine of ten such positions neither first word is the
+word that was written. No order is better than the shipped one on every set: each gains a
+few positions on one text and loses as many on another. The mechanism is unchanged and the one
+record stays as it is. What the table does show is reach: in running text the counted pairs
+answer five times as many positions as the hand pairs (1,395 against 262 alone in
+`spoken.txt`), so more counted pairs, not a new scale, is where next-word accuracy without a
+pack would come from.
+
 ### 10.3 Romanized candidates in context
 
 One rule for every word, in `NepaliTypingLanguageModel.addContextEvidence`, applied to the
@@ -910,8 +951,16 @@ Records that change against no pack:
 - **Glide typing.** The gesture capture and its candidate list are unchanged, and the glide path
   does not pass the model. Reranking the glide list with the model was not run: the glide
   development records give no previous word, and the rule of 10.3 changes nothing without one,
-  so those results cannot move by construction; the app's glide tests need the Android build.
-  It stays off.
+  so those results cannot move by construction. It stays off. The same holds for the rule of
+  section 11. The glide regression lists in the app's tests are single words drawn as ideal
+  paths over the key centres; no record has a sentence before it. A contextual glide
+  development set would need, per record: the words written before the gesture, the gesture
+  as sampled points (recorded from people, or ideal paths with a stated noise model for
+  position, corner cutting and overshoot), the keyboard geometry it was drawn on, and the word
+  that was meant. It has to include gestures whose best geometric reading is wrong or tied,
+  because with ideal paths the first hypothesis is the typed key itself and a rerank would
+  only repeat the Romanized measurement of 10.3. None of that exists in the repository, so
+  nothing was measured and the gesture capture was not touched.
 
 ### 10.6 Cost
 
@@ -962,3 +1011,178 @@ cap, no context and unseen context leave scores alone and do not ask the model, 
 configuration), `Sha256Test` (common), `LanguageModelSharingTest` (JVM: the digest against the
 platform, pack loading, eight threads on one holder open the file once, a failed load is
 remembered until `release`), `AksharLanguageModelsTest` (app: which fields may use the model).
+
+## 11. Romanized keys with two readings: the kind of the previous word
+
+The rule of 10.3 needs a model that has seen the two words together, and the open models have
+not seen most pairs. This section is a second, smaller source of context that needs no model at
+run time: the **kind** of the previous word, which the engine can already compute. It is
+implemented, tested and **switched off** (`RomanContextConfig.DEFAULT_WEIGHT` is 0, no table is
+bundled, the app does not load one). The measurements below say why.
+
+### 11.1 Kinds
+
+`PreviousWordKinds.of(previous, lexicon)` (`core/nepali-linguistics`, common code) answers with
+one of four kinds, from parts the engine already has:
+
+| Kind | What it is | Who decides |
+|---|---|---|
+| `NUMBER` | digits, a number word, a quantifier | `NepaliDigits`, `NepaliNumberEngine.valueOf`, the numeral roots of `NominalMorphology` |
+| `MARKED` | a noun or pronoun with a case marker, a postposition or the plural, or a marker written alone | `NepaliMorphology.recognise`: a `CASE`, `POSTPOSITION` or `PLURAL` morph, or a marker root |
+| `VERB` | a verb form | `NepaliMorphology.recognise`: the analysis has verb features |
+| `OTHER` | everything else, including a word the engine does not know | |
+
+A copula that looks like a number word (`छ`) is not a number. A token such as `१०मा` is judged
+by its Devanagari tail. The start of a sentence is counted when the table is built, so the
+shares are right, but it is never stored and never applied: without a previous word nothing
+changes, which keeps isolated-word ranking exactly as it is.
+
+Known gap, found in the measurements: a numeral written together with another numeral or with
+an emphatic ending (three hundred as one word, "all three") is classified `OTHER`.
+
+### 11.2 The table
+
+`RomanContextClassTable` is a tiny asset, not a second dictionary. It stores no word: a row is
+the 32-bit FNV-1a hash of the word's lookup key and four signed bytes, one per kind, in
+sixteenths of a natural-log unit (-8 to +7.94). Layout, little endian: `AKCC`, version, number
+of kinds, steps per unit, a zero byte, the row count, the hashes in ascending unsigned order,
+the values, a CRC-32. Size: 16 bytes and 8 bytes a row. A damaged file is refused. Two words
+with the same hash are both left out when the table is written.
+
+The value of a word `w` for a kind `k` is how much more or less often than average the word
+follows that kind:
+
+```
+preference(w, k) = ln((n(w, k) + a * p(k)) / (n(w) + a)) - ln p(k)
+```
+
+with `n` the counts, `p(k)` the share of the kind among all counted words and `a` a
+pseudo-count (10) that keeps a word seen a few times near zero. A word gets a row when it was
+seen at least 20 times, the engine recognises it, some other counted word shares its loose
+Roman key (the table is for keys with more than one reading) and its largest preference is at
+least 0.5 in either direction.
+
+The generator is a build tool: `ContextClassTableBuilder` (JVM) and the subcommand
+`typing-context --mode build` of the benchmark jar. It reads the text the language-model
+pipeline already prepares (`corpus/<source>/train.txt`, numbers written as `<num>`), takes the
+sources of the named packs from `tools/lm/sources.json`, refuses a source whose class is not
+`production` or `pack`, and writes the table, a report with every row's counts and a manifest
+(sources, licences, counts, SHA-256). With `--number-against-rest true` the three kinds that
+are not `NUMBER` are pooled into one value ("after a number" against "after a word that is not
+a number").
+
+| Table | Text | Word tokens counted | Rows | Bytes |
+|---|---|---:|---:|---:|
+| base, four kinds | Common Voice sentences 5,506, Tatoeba 18,134, Global Voices 62,616 tokens (CC0, CC BY) | 84,969 | 37 | 312 |
+| base, number against rest | the same | 84,969 | 28 | 240 |
+| base + open-sa, four kinds | the above and Wikipedia 5,695,949, Wikibooks 304,793, OpenSLR 54 transcripts 202,380 tokens (CC BY-SA 4.0) | 6,060,666 | 2,919 | 23,368 |
+| base + open-sa, number against rest | the same | 6,060,666 | 2,462 | 19,712 |
+| base + open-sa, every word (no rival needed) | the same | 6,060,666 | 17,693 | 141,560 |
+
+Of the 6,060,666 counted words 5.0 % follow a number, 19.8 % a marked word, 11.0 % a verb form,
+56.1 % another word and 8.1 % start a sentence. A table made from open-sa text is CC BY-SA 4.0
+material and could ship only inside that pack, never in the base app.
+
+### 11.3 The rule
+
+`RomanContextRule.apply`, called by `RomanizedNepaliTransliterator.transliterate` after the
+model evidence of 10.3 when a rule is passed:
+
+```
+score(word) += weight * clamp(preference(word, kind of the previous word), -cap, +cap)
+```
+
+A candidate without a row is not moved. One score moves by `weight * cap` at most (0.5 in
+everything measured here), below a shipped pair of words (1.2 and more) and the alias and
+personal terms, so a strong lexical or personal match is not overturned. A second, table-free
+term (`numberFollowerBoost`) adds a constant to the number engine's followers after a number.
+`kinds` restricts the table to some kinds.
+
+### 11.4 Measurements
+
+Raspberry Pi 5, desktop JVM 17, development material only; nothing on Android. The round trip
+is the one of 10.3: machine-made Roman spellings, a tuning aid and not human typing. The
+operating point was to be picked on the first 6,000 words of `spoken.txt`, `encyclopedic.txt`
+and `literary.txt` (17,574 words typed back) by a rule fixed before the run: among the points
+with `weight * cap` at most 0.5 that gain at least twice what they lose, the largest gained
+minus lost. It was then to be judged on records nobody tuned on: the `seed` and `v2_realworld`
+sentences and the round trip of `conversational.txt` (1,639 words) and `fleurs-dev.txt` (2,497
+words).
+
+Tuning text, best point of each variant (gained / lost first candidates):
+
+| Variant | Best point | Gained / lost | Meets the rule |
+|---|---|---:|---|
+| base + open-sa, four kinds, all kinds asked | weight 0.05, cap 2 | 42 / 25 | no |
+| the same at weight 0.1 and above | | 53 / 59 (cap 1), 58 / 63 (cap 2) and worse | no |
+| base + open-sa, every word | weight 0.05, cap 2 | 48 / 28 | no |
+| base + open-sa, number against rest | weight 0.2, cap 1 | 20 / 12 | no |
+| base, four kinds | weight 0.05, cap 1 | 2 / 6 | no |
+| base, number against rest | any | 2 / 6 | no |
+| base + open-sa, only after a number | weight 0.1, cap 1 | 5 / 2 | yes |
+| base, only after a number | any | 0 / 3 | no |
+| follower constant alone, 0.2 to 0.8 | | 0 / 0 | no |
+
+By kind, the catch-all `OTHER` is where the full table loses (at weight 0.1: 24 gained, 43
+lost), and it is 56 % of all positions.
+
+The one point the rule allows, on the records nobody tuned on:
+
+| Not tuned on | Without the rule | Only after a number, weight 0.1, cap 1 |
+|---|---:|---:|
+| `seed` sentences (30) | 29 | 29, no change |
+| `v2_realworld` sentences (65) | 64 | 64, no change |
+| `conversational.txt` (1,639 words), gained / lost | | 0 / 0 |
+| `fleurs-dev.txt` (2,497 words), gained / lost | | 0 / 0 |
+| full benchmark, records that differ | | 0 of 215, 0 of 490 |
+
+It changes nothing there, so it is not shipped: the class "a classifier after a number", the
+clearest one, is already decided by the lexicon, which ranks the classifier first with or
+without a number.
+
+For the record, points that did not pass on tuning text, on the same untuned records: the
+base number-against-rest table (240 bytes) at weight 0.05 gains 4 and loses 0 (one `seed`
+sentence, 1 word of `conversational.txt`, 2 of `fleurs-dev.txt`), against 2 gained and 6 lost
+on tuning text; the base + open-sa number-against-rest table at weight 0.05 also gains 4 and
+loses 0, against 8 and 7 on tuning text; the base + open-sa four-kind table at weight 0.05 gains
+7 and loses 3, and at weight 0.1 gains 9 and loses 24. Read alone, the three small points with
+4 gained and 0 lost look like a pass. They are not shipped because the same points lose on the
+tuning text, which is four times as long and is development text too, and because counts this
+small and of both signs are not a result.
+
+Why it does not work as built, from the changed words:
+
+- It only acts on near-ties, and it then flips them on weak evidence. The values are real
+  (a common adverb is less usual after a number than the average word) but its rival on the
+  same key often has no row, so one side is moved and the other is not.
+- `OTHER` is too coarse to carry a preference.
+- The kind is sometimes wrong for numerals written as one word (11.1), which makes a
+  classifier after such a word count as a mistake.
+
+The probe `jana`. In the counted base + open-sa text the classifier reading occurs 2,341 times
+and the verb reading 722 times, which is why the lexicon ranks the classifier first. But 2,132
+of the 2,341 follow a number. After a word that is not a number the verb reading leads 717 to
+209 (77 %), and at the start of a sentence 16 to 10. The base text alone says the same: 36 of
+44 against 0 of 30 after a number, 8 against 30 elsewhere. So the order without a number
+before it should be the verb reading, and the present order comes from counting a classifier's
+number contexts into its weight. Every table variant above, even the 240-byte one, puts the
+verb reading first after `पोखरा` at weight 0.05 and so repairs the `seed` sentence that the
+rebuilt lexicon lost against main; none of them passed on tuning text, so the sentence stays
+as it is. The cleaner repair is in the dictionary build: weigh a word that mostly follows
+numbers by its uses elsewhere, and let the follower term of this rule lift it after a number.
+That is a change to the lexicon's weights and was not made here.
+
+### 11.5 Tool and tests
+
+`typing-context` (`TypingContextCli`) has the modes `build`, `grid` (sentences and round trip
+over points, gained and lost by kind, with examples), `kinds` (the distribution of kinds in a
+text), `probe` (one key after a given word) and `pairs` (the next-word comparison of 10.2.1).
+It refuses a path that contains the held-out set. `AksharBenchmarkCli` takes `--context-table`,
+`--context-weight`, `--context-cap`, `--context-kinds` and `--context-follower-boost` for the
+sentence suite.
+
+Tests: `RomanContextRuleTest` (common: the kinds, the table round trip and its size, rounding,
+damaged files, no previous word and the shipped configuration change nothing, the bound, the
+restriction to kinds, the follower term) and `ContextClassTableBuilderTest` (JVM: the counts,
+the pooled variant, the rival rule, class tokens, rare words, the same text gives the same
+file).

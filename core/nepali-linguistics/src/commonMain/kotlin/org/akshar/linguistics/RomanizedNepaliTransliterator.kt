@@ -16,6 +16,7 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.context.RomanContextRule
 import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import org.akshar.linguistics.morph.NepaliMorphology
 import org.akshar.linguistics.numbers.NepaliNumberEngine
@@ -39,6 +40,10 @@ import kotlin.math.sqrt
  *    bounded context evidence to the candidates when there are previous words
  *    ([NepaliTypingLanguageModel.addContextEvidence]). Without one, or without previous words,
  *    the ranking is exactly what it was.
+ * 7. **Kind of the previous word (optional)** – a call that is given a [RomanContextRule] adds a
+ *    bounded shift to candidates that the kind of the previous word (a number, a noun with a case
+ *    marker, a verb form) makes more or less likely. Without one, or without a previous word, the
+ *    ranking is exactly what it was.
  *
  * Phase 2 additions (all optional, Phase 1 behaviour is unchanged with the defaults):
  * - an [EnglishWordEngine] (constructor or per call) recognises real English words beyond the
@@ -105,6 +110,7 @@ class RomanizedNepaliTransliterator(
         englishEngine: EnglishWordEngine? = this.englishEngine,
         previousPreviousNepaliWord: String? = null,
         languageModel: NepaliTypingLanguageModel? = null,
+        contextRule: RomanContextRule? = null,
     ): List<TransliterationCandidate> {
         val token = romanizedWord.trim()
         if (token.isEmpty() || maxCandidates <= 0) return emptyList()
@@ -468,6 +474,10 @@ class RomanizedNepaliTransliterator(
         // per candidate, and none without previous words. Applied before the personal prefix
         // completions, which are placed relative to the leading candidate.
         languageModel?.addContextEvidence(scores, previous, prevPrev)
+
+        // The kind of the previous word (a number, a marked noun, a verb form): a bounded shift
+        // per candidate from a small table, and none without a previous word.
+        contextRule?.apply(scores, previous, lexicon)
 
         val isNepaliOnlyMode = enh.enabled && enh.mode == TransliterationMode.NEPALI_ONLY
         val confirmedVerbatimPref = !isNepaliOnlyMode && activeOverlay?.prefersVerbatimRoman(lower) == true
