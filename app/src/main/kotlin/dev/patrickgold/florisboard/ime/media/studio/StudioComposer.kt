@@ -120,7 +120,7 @@ object StudioComposer {
         val out = ArrayList<StudioMix>(limit)
         for ((style, base, donor) in candidates(first, second)) {
             if (out.size >= limit) break
-            val composition = compose(style, base, donor) ?: continue
+            val composition = composeOrNull(style, base, donor) ?: continue
             if (!seen.add(composition.signature)) continue
             out.add(StudioMix(StudioMixSpec(style, base.entry.id, donor.entry.id), composition))
         }
@@ -147,7 +147,20 @@ object StudioComposer {
     /** The blend [spec] names, or `null` when its rule does not apply to [base] and [donor]. */
     fun compose(spec: StudioMixSpec, base: StudioEmoji, donor: StudioEmoji): StudioComposition? {
         if (base.entry.id != spec.baseId || donor.entry.id != spec.donorId) return null
-        return compose(spec.style, base, donor)
+        return composeOrNull(spec.style, base, donor)
+    }
+
+    /**
+     * [compose], with every failure turned into "no blend": a rule that cannot cope with the outlines of
+     * one emoji must not take the other blends of the pair with it, and never the keyboard.
+     */
+    private fun composeOrNull(style: StudioStyle, base: StudioEmoji, donor: StudioEmoji): StudioComposition? {
+        val made = try {
+            compose(style, base, donor)
+        } catch (_: RuntimeException) {
+            null
+        }
+        return made?.takeIf { it.isDrawable }
     }
 
     /** The blend of [base] and [donor] in [style], or `null` when the rule of that style does not apply. */

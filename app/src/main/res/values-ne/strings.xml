@@ -1225,6 +1225,7 @@
     <string name="akshar__studio__send_blend">{first} र {second} को मिश्रण पठाउनुहोस्</string>
     <string name="akshar__studio__send_saved">राखिएको मिश्रण पठाउनुहोस्</string>
     <string name="akshar__studio__saved">राखिएका मिश्रण</string>
+    <string name="akshar__studio__nepali">नेपाली मिश्रण</string>
     <string name="akshar__studio__saved_empty">तपाईंले पठाएका मिश्रण यहाँ देखिन्छन्। कुनै मिश्रण राखिराख्न त्यसको तारा थिच्नुहोस्।</string>
     <string name="akshar__studio__favourites">मनपर्ने</string>
     <string name="akshar__studio__recent">हालका</string>

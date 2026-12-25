@@ -93,6 +93,7 @@ import dev.patrickgold.florisboard.ime.utilities.UtilitiesPalette
 import dev.patrickgold.florisboard.ime.utilities.rememberUtilitiesPalette
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.jetpref.datastore.model.collectAsState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.florisboard.lib.android.showShortToast
 import org.florisboard.lib.compose.stringRes
@@ -105,6 +106,15 @@ private val SlotSize = 50.dp
 private val VariantSize = 74.dp
 private val TileMinSize = 44.dp
 private val TabRowHeight = 34.dp
+
+/** What the lower part of the panel shows: saved blends, the Nepali presets, or one group of emoji. */
+private sealed interface StudioPage {
+    data object Saved : StudioPage
+
+    data object Nepali : StudioPage
+
+    data class Group(val group: StudioGroup) : StudioPage
+}
 
 /** The emoji whose picture stands for a group on its tab. */
 private val GROUP_TABS: List<Pair<StudioGroup, String>> = listOf(
@@ -157,30 +167,42 @@ fun EmojiStudioPanel(
     LaunchedEffect(Unit) {
         val loaded = EmojiStudioRepository.index(context)
         index = loaded
-        val engine = AksharEmojiSearchStore.ensureLoaded(context)
-        search = StudioSearch(loaded) { query, limit -> engine.search(query, limit).map { it.entry.emoji } }
+        // Without the keyboard's Nepali emoji words the English names of the pack still find every emoji.
+        val engine = try {
+            AksharEmojiSearchStore.ensureLoaded(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        search = StudioSearch(loaded) { query, limit ->
+            engine?.search(query, limit)?.map { it.entry.emoji }.orEmpty()
+        }
     }
 
     var first by remember { mutableStateOf<StudioEntry?>(null) }
     var second by remember { mutableStateOf<StudioEntry?>(null) }
     var activeSlot by remember { mutableIntStateOf(0) }
     var mixes by remember { mutableStateOf<List<StudioMix>?>(null) }
+    var isUnreadable by remember { mutableStateOf(false) }
     var refused by remember(activeInfo) { mutableStateOf(false) }
-    var group by remember { mutableStateOf<StudioGroup?>(StudioGroup.SMILEYS) }
+    var page by remember { mutableStateOf<StudioPage>(StudioPage.Group(StudioGroup.SMILEYS)) }
     var isSearchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
 
     LaunchedEffect(first, second) {
         mixes = null
+        isUnreadable = false
         val a = first
         val b = second
         if (a != null && b != null && a.id != b.id) {
             val one = EmojiStudioRepository.emoji(context, a)
             val two = EmojiStudioRepository.emoji(context, b)
-            mixes = if (one == null || two == null) {
-                emptyList()
+            if (one == null || two == null) {
+                isUnreadable = true
+                mixes = emptyList()
             } else {
-                EmojiStudioRepository.mixes(one, two, MAX_VARIANTS)
+                mixes = EmojiStudioRepository.mixes(one, two, MAX_VARIANTS)
             }
         }
     }
@@ -193,22 +215,38 @@ fun EmojiStudioPanel(
         if (activeSlot == 1 && first == null) activeSlot = 0
     }
 
+    /** Keeps [changed] on the device. A value that cannot be written is lost; the keyboard goes on. */
+    fun save(changed: StudioHistory) {
+        scope.launch {
+            try {
+                prefs.emoji.studioHistory.set(changed.encode())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     fun send(mix: StudioMix) {
         inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
         scope.launch {
             val glyphs = listOf(mix.spec.baseId, mix.spec.donorId).mapNotNull { index?.byId(it)?.glyph }
-            val outcome = NepaliStickerSender.sendRendered(
-                editorInstance = editorInstance,
-                description = glyphs.joinToString("").ifEmpty { "Emoji Studio" },
-                isPrivacyBlocked = isPrivacyBlocked,
-            ) { format -> EmojiStudioRepository.renderForDelivery(context, mix, format) }
+            val outcome = try {
+                NepaliStickerSender.sendRendered(
+                    editorInstance = editorInstance,
+                    description = glyphs.joinToString("").ifEmpty { "Emoji Studio" },
+                    isPrivacyBlocked = isPrivacyBlocked,
+                ) { format -> EmojiStudioRepository.renderForDelivery(context, mix, format) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                StickerSendOutcome.RENDER_FAILED
+            }
             when (outcome) {
                 StickerSendOutcome.SENT -> {
                     refused = false
                     // What was sent in a private field leaves no trace, and neither when history is off.
-                    if (historyEnabled && !isPrivacyBlocked) {
-                        prefs.emoji.studioHistory.set(history.used(mix.spec).encode())
-                    }
+                    if (historyEnabled && !isPrivacyBlocked) save(history.used(mix.spec))
                 }
                 StickerSendOutcome.UNSUPPORTED_APP -> refused = true
                 else -> outcome.feedbackRes?.let { res -> runCatching { context.showShortToast(res) } }
@@ -218,7 +256,7 @@ fun EmojiStudioPanel(
 
     fun toggleFavourite(spec: StudioMixSpec) {
         inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
-        scope.launch { prefs.emoji.studioHistory.set(history.toggleFavourite(spec).encode()) }
+        save(history.toggleFavourite(spec))
     }
 
     val loadedIndex = index
@@ -227,8 +265,19 @@ fun EmojiStudioPanel(
             .fillMaxWidth()
             .padding(horizontal = 6.dp),
     ) {
-        if (isSearchOpen && loadedIndex != null) {
-            StudioSearchView(
+        when {
+            // The list of emoji is still being read: an empty panel for a moment.
+            loadedIndex == null -> Unit
+            // No artwork, no Studio: one plain sentence instead of pickers that could not work.
+            loadedIndex.size == 0 -> Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                StudioMessage(stringRes(R.string.akshar__studio__pack_missing), palette)
+            }
+            isSearchOpen -> StudioSearchView(
                 search = search,
                 index = loadedIndex,
                 query = query,
@@ -244,152 +293,157 @@ fun EmojiStudioPanel(
                     query = ""
                 },
             )
-            return@Column
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(MixRowHeight),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StudioSlot(
-                entry = first,
-                isActive = activeSlot == 0,
-                label = stringRes(R.string.akshar__studio__slot_first),
-                palette = palette,
-                onClick = {
-                    if (activeSlot == 0 && first != null) first = null
-                    activeSlot = 0
-                },
-            )
-            Text(
-                text = "+",
-                color = palette.muted,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            StudioSlot(
-                entry = second,
-                isActive = activeSlot == 1,
-                label = stringRes(R.string.akshar__studio__slot_second),
-                palette = palette,
-                onClick = {
-                    if (activeSlot == 1 && second != null) second = null
-                    activeSlot = 1
-                },
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(MixRowHeight),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                val a = first
-                val b = second
-                val ready = mixes
-                when {
-                    loadedIndex != null && loadedIndex.size == 0 ->
-                        StudioMessage(stringRes(R.string.akshar__studio__pack_missing), palette)
-                    isPrivacyBlocked -> StudioMessage(stringRes(R.string.akshar__studio__privacy_blocked), palette)
-                    a == null || b == null -> StudioMessage(stringRes(R.string.akshar__studio__hint_pick), palette)
-                    a.id == b.id -> StudioMessage(stringRes(R.string.akshar__studio__hint_same), palette)
-                    ready == null -> StudioMessage(stringRes(R.string.akshar__studio__blending), palette)
-                    ready.isEmpty() -> StudioMessage(stringRes(R.string.akshar__studio__not_blendable), palette)
-                    else -> LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+            else -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(MixRowHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StudioSlot(
+                        entry = first,
+                        isActive = activeSlot == 0,
+                        label = stringRes(R.string.akshar__studio__slot_first),
+                        palette = palette,
+                        onClick = {
+                            if (activeSlot == 0 && first != null) first = null
+                            activeSlot = 0
+                        },
+                    )
+                    Text(
+                        text = "+",
+                        color = palette.muted,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                    StudioSlot(
+                        entry = second,
+                        isActive = activeSlot == 1,
+                        label = stringRes(R.string.akshar__studio__slot_second),
+                        palette = palette,
+                        onClick = {
+                            if (activeSlot == 1 && second != null) second = null
+                            activeSlot = 1
+                        },
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(MixRowHeight),
+                        contentAlignment = Alignment.CenterStart,
                     ) {
-                        items(ready, key = { it.spec.key }) { mix ->
-                            StudioMixTile(
-                                mix = mix,
-                                size = VariantSize,
-                                isFavourite = history.isFavourite(mix.spec),
-                                description = stringRes(
-                                    R.string.akshar__studio__send_blend,
-                                    "first" to a.name,
-                                    "second" to b.name,
-                                ),
-                                palette = palette,
-                                onSend = { send(mix) },
-                                onToggleFavourite = { toggleFavourite(mix.spec) },
-                            )
+                        val a = first
+                        val b = second
+                        val ready = mixes
+                        when {
+                            isPrivacyBlocked ->
+                                StudioMessage(stringRes(R.string.akshar__studio__privacy_blocked), palette)
+                            a == null || b == null ->
+                                StudioMessage(stringRes(R.string.akshar__studio__hint_pick), palette)
+                            a.id == b.id -> StudioMessage(stringRes(R.string.akshar__studio__hint_same), palette)
+                            ready == null -> StudioMessage(stringRes(R.string.akshar__studio__blending), palette)
+                            isUnreadable -> StudioMessage(stringRes(R.string.akshar__studio__pack_missing), palette)
+                            ready.isEmpty() -> StudioMessage(stringRes(R.string.akshar__studio__not_blendable), palette)
+                            else -> LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                items(ready, key = { it.spec.key }) { mix ->
+                                    StudioMixTile(
+                                        mix = mix,
+                                        size = VariantSize,
+                                        isFavourite = history.isFavourite(mix.spec),
+                                        description = stringRes(
+                                            R.string.akshar__studio__send_blend,
+                                            "first" to a.name,
+                                            "second" to b.name,
+                                        ),
+                                        palette = palette,
+                                        onSend = { send(mix) },
+                                        onToggleFavourite = { toggleFavourite(mix.spec) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        val a = first
-        val b = second
-        if ((refused || !acceptsStickers) && !isPrivacyBlocked && a != null && b != null) {
-            // The app in front takes no pictures from a keyboard. Say so, and offer the two emoji as text.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringRes(R.string.akshar__studio__unsupported_app),
-                    color = palette.muted,
-                    fontSize = 11.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                StudioChip(
-                    text = stringRes(R.string.akshar__studio__insert_as_text, "emoji" to (a.glyph + b.glyph)),
+                val a = first
+                val b = second
+                if ((refused || !acceptsStickers) && !isPrivacyBlocked && a != null && b != null) {
+                    // The app in front takes no pictures from a keyboard. Say so, and offer the two emoji as text.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringRes(R.string.akshar__studio__unsupported_app),
+                            color = palette.muted,
+                            fontSize = 11.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        StudioChip(
+                            text = stringRes(R.string.akshar__studio__insert_as_text, "emoji" to (a.glyph + b.glyph)),
+                            palette = palette,
+                            onClick = {
+                                inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
+                                editorInstance.commitText(a.glyph + b.glyph)
+                            },
+                        )
+                    }
+                }
+
+                StudioTabRow(
+                    index = loadedIndex,
+                    page = page,
                     palette = palette,
-                    onClick = {
-                        inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
-                        editorInstance.commitText(a.glyph + b.glyph)
-                    },
+                    onPage = { page = it },
+                    onSearch = { isSearchOpen = true },
                 )
-            }
-        }
 
-        if (loadedIndex == null) return@Column
-
-        StudioTabRow(
-            index = loadedIndex,
-            group = group,
-            palette = palette,
-            onGroup = { group = it },
-            onSearch = { isSearchOpen = true },
-        )
-
-        val shown = group
-        if (shown == null) {
-            StudioSavedGrid(
-                history = history,
-                palette = palette,
-                modifier = Modifier.weight(1f),
-                onSend = { send(it) },
-                onToggleFavourite = { toggleFavourite(it) },
-                onClearRecent = {
-                    scope.launch { prefs.emoji.studioHistory.set(history.withoutRecent().encode()) }
-                },
-            )
-        } else {
-            val entries = remember(loadedIndex, shown) { loadedIndex.inGroup(shown) }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(TileMinSize),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(vertical = 2.dp),
-            ) {
-                items(entries, key = { it.id }) { entry ->
-                    StudioEmojiTile(
-                        entry = entry,
-                        isPicked = entry.id == first?.id || entry.id == second?.id,
+                when (val shown = page) {
+                    StudioPage.Saved -> StudioSavedGrid(
+                        history = history,
                         palette = palette,
-                        onClick = { pick(entry) },
+                        modifier = Modifier.weight(1f),
+                        onSend = { send(it) },
+                        onToggleFavourite = { toggleFavourite(it) },
+                        onClearRecent = { save(history.withoutRecent()) },
                     )
+                    StudioPage.Nepali -> StudioPresetGrid(
+                        presets = StudioPresets.NEPALI,
+                        history = history,
+                        palette = palette,
+                        modifier = Modifier.weight(1f),
+                        onSend = { send(it) },
+                        onToggleFavourite = { toggleFavourite(it) },
+                    )
+                    is StudioPage.Group -> {
+                        val entries = remember(loadedIndex, shown.group) { loadedIndex.inGroup(shown.group) }
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(TileMinSize),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentPadding = PaddingValues(vertical = 2.dp),
+                        ) {
+                            items(entries, key = { it.id }) { entry ->
+                                StudioEmojiTile(
+                                    entry = entry,
+                                    isPicked = entry.id == first?.id || entry.id == second?.id,
+                                    palette = palette,
+                                    onClick = { pick(entry) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -460,13 +514,13 @@ private fun StudioChip(text: String, palette: UtilitiesPalette, onClick: () -> U
     }
 }
 
-/** The groups of the pack, the saved blends before them and the search after them. */
+/** The groups of the pack, the saved blends and the Nepali presets before them, the search after them. */
 @Composable
 private fun StudioTabRow(
     index: StudioIndex,
-    group: StudioGroup?,
+    page: StudioPage,
     palette: UtilitiesPalette,
-    onGroup: (StudioGroup?) -> Unit,
+    onPage: (StudioPage) -> Unit,
     onSearch: () -> Unit,
 ) {
     val inputFeedbackController = LocalInputFeedbackController.current
@@ -484,31 +538,46 @@ private fun StudioTabRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StudioTab(
-                isSelected = group == null,
+                isSelected = page == StudioPage.Saved,
                 description = stringRes(R.string.akshar__studio__saved),
                 palette = palette,
                 onClick = {
                     inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
-                    onGroup(null)
+                    onPage(StudioPage.Saved)
                 },
             ) {
                 Icon(
                     imageVector = Icons.Default.Star,
                     contentDescription = null,
-                    tint = if (group == null) palette.accent else palette.muted,
+                    tint = if (page == StudioPage.Saved) palette.accent else palette.muted,
                     modifier = Modifier.size(18.dp),
                 )
+            }
+            // The Nepali presets are offered only when the pack holds the emoji that stands for them.
+            val nepaliIcon = remember(index) { index.byId(StudioPresets.NEPALI_TAB_EMOJI) }
+            if (nepaliIcon != null && StudioPresets.NEPALI.isNotEmpty()) {
+                StudioTab(
+                    isSelected = page == StudioPage.Nepali,
+                    description = stringRes(R.string.akshar__studio__nepali),
+                    palette = palette,
+                    onClick = {
+                        inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
+                        onPage(StudioPage.Nepali)
+                    },
+                ) {
+                    StudioEmojiImage(entry = nepaliIcon, size = 20.dp)
+                }
             }
             for ((tab, iconId) in GROUP_TABS) {
                 val icon = remember(index, tab) { index.byId(iconId) ?: index.inGroup(tab).firstOrNull() }
                 if (icon != null) {
                     StudioTab(
-                        isSelected = group == tab,
+                        isSelected = page == StudioPage.Group(tab),
                         description = stringRes(groupLabel(tab)),
                         palette = palette,
                         onClick = {
                             inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
-                            onGroup(tab)
+                            onPage(StudioPage.Group(tab))
                         },
                     ) {
                         StudioEmojiImage(entry = icon, size = 20.dp)
@@ -633,7 +702,7 @@ private fun StudioMixTile(
 ) {
     val px = with(LocalDensity.current) { (size - 10.dp).roundToPx() }.coerceIn(48, 256)
     val bitmap by produceState<ImageBitmap?>(initialValue = null, mix.spec.key, px) {
-        value = EmojiStudioRepository.preview(mix, px).asImageBitmap()
+        value = EmojiStudioRepository.preview(mix, px)?.asImageBitmap()
     }
     val starLabel = stringRes(
         if (isFavourite) R.string.akshar__studio__favourite_remove else R.string.akshar__studio__favourite_add,
@@ -721,6 +790,29 @@ private fun StudioSavedGrid(
     }
 }
 
+/** Ready-made blends ([StudioPresets]): a tap sends one, the star keeps it with the favourites. */
+@Composable
+private fun StudioPresetGrid(
+    presets: List<StudioMixSpec>,
+    history: StudioHistory,
+    palette: UtilitiesPalette,
+    modifier: Modifier,
+    onSend: (StudioMix) -> Unit,
+    onToggleFavourite: (StudioMixSpec) -> Unit,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(VariantSize),
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items(presets, key = { it.key }) { spec ->
+            StudioSavedTile(spec, isFavourite = history.isFavourite(spec), palette, onSend, onToggleFavourite)
+        }
+    }
+}
+
 @Composable
 private fun StudioSectionTitle(text: String, palette: UtilitiesPalette) {
     Text(
@@ -776,7 +868,11 @@ private fun ColumnScope.StudioSearchView(
     onPick: (StudioEntry) -> Unit,
 ) {
     val results = remember(search, index, query) {
-        if (query.isBlank()) index.entries.take(36) else search?.search(query, limit = 48).orEmpty()
+        when {
+            query.isBlank() -> index.entries.take(36)
+            // A word the search cannot cope with finds nothing; it does not close the keyboard.
+            else -> runCatching { search?.search(query, limit = 48) }.getOrNull().orEmpty()
+        }
     }
     val closeLabel = stringRes(R.string.akshar__emoji_search__close)
     val clearLabel = stringRes(R.string.akshar__emoji_search__clear)
