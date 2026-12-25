@@ -30,30 +30,59 @@ import org.akshar.linguistics.lm.Crc32
  * different words share a hash about once in four billion pairs; the builder leaves out words
  * that collide.
  *
- * File layout (little endian): `AKCC`, version (1 byte), kinds (1 byte), steps per unit of
- * natural logarithm (1 byte), 0, row count (4 bytes), the hashes ascending as unsigned numbers
- * (4 bytes each), the values (one byte per kind per row), CRC-32 of everything before (4 bytes).
+ * The same file and reader hold a second kind of row ([Rows.WORD_AFTER_WORD]): one value for a
+ * word after one previous word, `ln P(w | previous, key) - ln P(w | key)` among the readings of
+ * one Romanized key, counted by `ContextPairTableBuilder`. Such a row is stored under the hash of
+ * the two lookup forms and has one column. A table holds rows of one kind only, and asking it for
+ * the other kind answers 0.
+ *
+ * File layout (little endian): `AKCC`, version (1 byte), columns (1 byte), steps per unit of
+ * natural logarithm (1 byte), kind of rows (1 byte, [Rows]), row count (4 bytes), the hashes
+ * ascending as unsigned numbers (4 bytes each), the values (one byte per column per row), CRC-32
+ * of everything before (4 bytes).
  */
 class RomanContextClassTable private constructor(
     private val hashes: IntArray,
     private val values: ByteArray,
     private val kinds: Int,
     private val stepsPerUnit: Int,
+    /** What a row of this table is. */
+    val rows: Rows,
     /** The size of the file the table was read from. */
     val sizeBytes: Int,
 ) {
-    /** The number of words with a row. */
+    /** What one row says. The order is the number in the file header. */
+    enum class Rows {
+        /** A word, with one value per [PreviousWordKind]. */
+        WORD_BY_KIND,
+
+        /** A word after one previous word, with one value. */
+        WORD_AFTER_WORD,
+    }
+
+    /** The number of rows. */
     val size: Int get() = hashes.size
 
     /** The preference of [word] after a word of [kind] in natural-log units; 0 for a word without a row. */
     fun preference(word: String, kind: PreviousWordKind): Double {
-        if (kind.ordinal >= kinds) return 0.0
+        if (rows != Rows.WORD_BY_KIND || kind.ordinal >= kinds) return 0.0
         val row = rowOf(hashOf(word))
         return if (row < 0) 0.0 else values[row * kinds + kind.ordinal].toDouble() / stepsPerUnit
     }
 
-    /** `true` when [word] has a row. */
-    operator fun contains(word: String): Boolean = rowOf(hashOf(word)) >= 0
+    /**
+     * The preference of [word] directly after [previous] in natural-log units; 0 for a pair
+     * without a row. [previous] is a word, or [PreviousWordKinds.NUMBER_TOKEN] for a number
+     * written in digits ([PreviousWordKinds.contextToken] gives the form the builder counted).
+     */
+    fun pairPreference(previous: String, word: String): Double {
+        if (rows != Rows.WORD_AFTER_WORD) return 0.0
+        val row = rowOf(hashOfPair(previous, word))
+        return if (row < 0) 0.0 else values[row * kinds].toDouble() / stepsPerUnit
+    }
+
+    /** `true` when [word] has a row in a table of [Rows.WORD_BY_KIND]. */
+    operator fun contains(word: String): Boolean = rows == Rows.WORD_BY_KIND && rowOf(hashOf(word)) >= 0
 
     private fun rowOf(hash: Int): Int {
         val wanted = hash xor Int.MIN_VALUE
@@ -76,10 +105,22 @@ class RomanContextClassTable private constructor(
         private val MAGIC = byteArrayOf('A'.code.toByte(), 'K'.code.toByte(), 'C'.code.toByte(), 'C'.code.toByte())
 
         /** The hash a word is stored under: FNV-1a over the UTF-16 units of its lookup form. */
-        fun hashOf(word: String): Int {
-            val key = NepaliWordForms.lookupKey(word)
-            var hash = -0x7ee3623b
-            for (c in key) {
+        fun hashOf(word: String): Int = hashInto(FNV_START, NepaliWordForms.lookupKey(word))
+
+        /**
+         * The hash a pair is stored under: FNV-1a over the lookup form of [previous], one space
+         * (which no word holds) and the lookup form of [word].
+         */
+        fun hashOfPair(previous: String, word: String): Int {
+            val first = hashInto(FNV_START, NepaliWordForms.lookupKey(previous))
+            return hashInto(hashInto(first, " "), NepaliWordForms.lookupKey(word))
+        }
+
+        private const val FNV_START = -0x7ee3623b
+
+        private fun hashInto(start: Int, text: String): Int {
+            var hash = start
+            for (c in text) {
                 hash = (hash xor (c.code and 0xFF)) * 16777619
                 hash = (hash xor (c.code ushr 8)) * 16777619
             }
@@ -93,7 +134,11 @@ class RomanContextClassTable private constructor(
             require(bytes[4].toInt() == VERSION) { "context table: version ${bytes[4]}" }
             val kinds = bytes[5].toInt()
             val steps = bytes[6].toInt()
-            require(kinds in 1..PreviousWordKind.entries.size && steps > 0) { "context table: bad header" }
+            val rows = Rows.entries.getOrNull(bytes[7].toInt())
+            require(rows != null && kinds in 1..PreviousWordKind.entries.size && steps > 0) {
+                "context table: bad header"
+            }
+            require(rows != Rows.WORD_AFTER_WORD || kinds == 1) { "context table: a pair row has one value" }
             val count = int(bytes, 8)
             require(count >= 0 && bytes.size.toLong() == HEADER_BYTES + count.toLong() * (4 + kinds) + 4) {
                 "context table: length does not match $count rows"
@@ -105,7 +150,7 @@ class RomanContextClassTable private constructor(
                 require((hashes[i - 1] xor Int.MIN_VALUE) < (hashes[i] xor Int.MIN_VALUE)) { "context table: order" }
             }
             val values = bytes.copyOfRange(HEADER_BYTES + count * 4, end)
-            return RomanContextClassTable(hashes, values, kinds, steps, bytes.size)
+            return RomanContextClassTable(hashes, values, kinds, steps, rows, bytes.size)
         }
 
         /** As [load]; `null` for a file that cannot be used. */
@@ -136,20 +181,53 @@ class RomanContextClassTable private constructor(
                 }
             }
             for (hash in collided) byHash.remove(hash)
+            return file(Rows.WORD_BY_KIND, kinds, byHash.mapValues { rows.getValue(it.value) })
+        }
+
+        /**
+         * The file of a [Rows.WORD_AFTER_WORD] table for [rows]: per (previous word, word) its
+         * preference in natural-log units. Pairs whose hashes collide are left out and returned
+         * in [dropped].
+         */
+        fun writePairs(
+            rows: Map<Pair<String, String>, Double>,
+            dropped: MutableList<Pair<String, String>>? = null,
+        ): ByteArray {
+            fun formOf(pair: Pair<String, String>): Pair<String, String> =
+                NepaliWordForms.lookupKey(pair.first) to NepaliWordForms.lookupKey(pair.second)
+            val byHash = HashMap<Int, Pair<String, String>>()
+            val collided = HashSet<Int>()
+            for (pair in rows.keys.sortedWith(compareBy({ it.first }, { it.second }))) {
+                val hash = hashOfPair(pair.first, pair.second)
+                val other = byHash[hash]
+                if (other != null && formOf(other) != formOf(pair)) {
+                    collided.add(hash)
+                    dropped?.add(pair)
+                    if (other !in (dropped ?: emptyList())) dropped?.add(other)
+                } else if (other == null) {
+                    byHash[hash] = pair
+                }
+            }
+            for (hash in collided) byHash.remove(hash)
+            return file(Rows.WORD_AFTER_WORD, 1, byHash.mapValues { doubleArrayOf(rows.getValue(it.value)) })
+        }
+
+        private fun file(kind: Rows, columns: Int, byHash: Map<Int, DoubleArray>): ByteArray {
             val order = byHash.keys.sortedBy { it xor Int.MIN_VALUE }
-            val out = ByteArray(HEADER_BYTES + order.size * (4 + kinds) + 4)
+            val out = ByteArray(HEADER_BYTES + order.size * (4 + columns) + 4)
             for (i in MAGIC.indices) out[i] = MAGIC[i]
             out[4] = VERSION.toByte()
-            out[5] = kinds.toByte()
+            out[5] = columns.toByte()
             out[6] = STEPS_PER_UNIT.toByte()
+            out[7] = kind.ordinal.toByte()
             putInt(out, 8, order.size)
             for ((i, hash) in order.withIndex()) {
                 putInt(out, HEADER_BYTES + i * 4, hash)
-                val row = rows.getValue(byHash.getValue(hash))
-                require(row.size == kinds) { "context table: a row needs $kinds values" }
-                for (k in 0 until kinds) {
+                val row = byHash.getValue(hash)
+                require(row.size == columns) { "context table: a row needs $columns values" }
+                for (k in 0 until columns) {
                     val steps = kotlin.math.round(row[k] * STEPS_PER_UNIT).toInt().coerceIn(-128, 127)
-                    out[HEADER_BYTES + order.size * 4 + i * kinds + k] = steps.toByte()
+                    out[HEADER_BYTES + order.size * 4 + i * columns + k] = steps.toByte()
                 }
             }
             val end = out.size - 4

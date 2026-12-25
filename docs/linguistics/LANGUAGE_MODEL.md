@@ -1286,3 +1286,131 @@ only in one, 24 only in the other); the summary counts are 344 and 322 of 400 (i
 word) before and 347 and 327 after for attested ordinary entries, 325 and 288 both times for
 attested penalized entries, 91 and 96 both times for the unattested forms of the old cut, and
 389 and 381 before and 390 and 384 after for starter words.
+
+### 11.7 The previous word itself: a second kind of row
+
+Four kinds are coarse: many keys are decided by the word before them and not by its kind. The
+same file and the same reader therefore hold a second kind of row. It is implemented, tested
+and **switched off** (`RomanContextConfig.DEFAULT_PAIR_WEIGHT` is 0, no table is bundled, the
+app loads none). No word is named in code.
+
+**Format.** Byte 7 of the header, zero until now, names the kind of rows: 0 is the table of
+11.2, 1 is a table of pairs with one column. A row of a pair table is the FNV-1a hash of "lookup
+form of the previous word, a space, lookup form of the word" and one signed byte in the same
+sixteenths. Size: 16 bytes and 5 bytes a row. `RomanContextClassTable.load` refuses a kind it
+does not know, and a pair table answers 0 to the questions of 11.2. A number before the word is
+the token `<num>` (`PreviousWordKinds.contextToken`), as in the prepared text.
+
+**Which rows.** `ContextPairTableBuilder` (JVM; `typing-context --mode pair-build`) reads the
+prepared text of 11.2 under the same source rule. A key is the spelling the keyboard itself
+computes, `NepaliPhonetics.looseKey(NepaliPhonetics.romanize(word))`: it is **machine-spelled**
+and no evidence of how people write. A key takes part when two recognised words share it and
+the second is common too (at least 100 tokens and a tenth of the first). The reading with the
+most tokens is the default of its key. For a previous word and a key, the reading that leads
+there gets a row only when it is not the default (a row changes a decision; other rows could
+only repeat it), and only when that pair was seen at least 5 times, in at least 5 documents and,
+where the source names groups of documents, in at least 3. Optional limits: a minimum share of
+the lead among the key's tokens after that word, and a minimum ratio to the default. Lists
+handed to the tool keep words out (as a reading, as a previous word, as a pair, or name words on
+either side); the manifest records the size of each list and not its content. The value is
+
+```
+preference(previous, w) = ln((n(previous, w) + s * p(w)) / (n(previous, key) + s)) - ln p(w)
+```
+
+with `p(w)` the share of the reading among the tokens of its key and `s` a pseudo-count (5).
+
+**The rule.** `RomanContextRule(table, config, pairTable)` adds
+`pairWeight * min(preference, pairCap)` to a candidate that has a row after the previous word.
+It only raises, by `pairWeight * pairCap` at most, and asks nothing when the weight is 0.
+`RomanContextRule.forField(suggestionsAllowed)` gives the shipped rule without any table for a
+password, PIN or e-mail field, as the model is silent there.
+
+**Measured** on a Raspberry Pi 5, desktop JVM 17, development sets only; nothing on Android or
+iOS. Table from base and open-sa text (6,060,666 word tokens, 102,788 documents): 333 keys,
+422,519 tokens of those keys with a word before them.
+
+| Limits | Rows | Bytes |
+|---|---:|---:|
+| 5 times, 5 documents, 3 groups | 2,076 | 10,396 |
+| the same, lead share at least 0.8 | 1,576 | 7,896 |
+| the same, lead share at least 0.9 | 1,331 | 6,671 |
+| 3, 3, 2 | 4,990 | 24,966 |
+| 10, 10, 5 | 730 | 3,666 |
+| every leading reading, also where it is the default | 7,433 | 37,181 |
+
+First a count on text the table was not built from, with no keyboard involved: of the tokens
+of the 333 keys, how often the default reading is the word that was written, how often a row
+makes it right ("corrected") or wrong ("broken"). It is an upper bound for the rule.
+
+| Text (tokens of the keys) | Default right | With rows | Corrected | Broken | Share 0.8: corrected, broken |
+|---|---:|---:|---:|---:|---:|
+| conversational (227) | 69.60 % | 74.89 % | 13 | 1 | 12, 0 |
+| spoken (942) | 64.54 % | 68.47 % | 42 | 5 | 35, 0 |
+| encyclopedic (4,217) | 67.47 % | 72.63 % | 259 | 41 | 202, 5 |
+| development part of an additional internal corpus (90,816) | 63.58 % | 66.56 % | 3,431 | 722 | 2,680, 182 |
+
+Rows break where the previous word says little: after a verb form or a word of no kind the
+broken are 17 to 25 % of the corrected on the largest text, after a number 13 %, after a marked
+word 11 %; and nearly half of them fall on seven very frequent keys of the 211 that change. A
+minimum lead share of 0.8 removes three quarters of the broken for a fifth of the corrected; 0.9
+removes nine tenths for two fifths. Counting higher limits instead (10, 10, 5) loses a third of the corrected and keeps
+half of the broken.
+
+Then the keyboard, as in 11.4: the round trip over the 17,574-word tuning text (spoken,
+encyclopedic, literary), the conversational slice (1,639 words) and the two sentence suites,
+against the shipped rule. Gained and lost are first candidates.
+
+| Table, pair weight (cap 2) | Tuning text | Conversational | `seed` 30, `v2_realworld` 65 sentences |
+|---|---:|---:|---|
+| 5, 5, 3 at 0.1 | +6 -1 | +2 -0 | unchanged |
+| 5, 5, 3 at 0.5 | +7 -4 | +2 -0 | unchanged |
+| 5, 5, 3 at 1.0 | +10 -5 | +2 -0 | unchanged |
+| 5, 5, 3 at 2.0 | +13 -18 | +2 -1 | unchanged |
+| 5, 5, 3 at 5.0 | +15 -98 | +3 -5 | one `v2_realworld` record lost |
+| share 0.9 at 1.0 | +7 -1 | +2 -0 | unchanged |
+| share 0.9 at 2.0 | +10 -9 | +2 -0 | unchanged |
+| class table of 11.4 alone (0.05, cap 2) | +40 -22 | +0 -3 | unchanged |
+| share 0.9 at 1.0 with the class table | +45 -22 | +2 -3 | unchanged |
+| model rule of 10.3 alone (base + open-sa, 0.1, cap 4) | +57 -30 | +4 -0 | unchanged |
+| share 0.9 at 1.0 with the model rule | +60 -31 | +4 -0 | unchanged |
+| all three | +83 -49 | +4 -3 | unchanged |
+
+The keyboard realises little of the count: the lexicon's own pair evidence and weights already
+decide most of these keys, and a bounded term moves few of the rest. The rule for switching a
+term on is that it gains more than it loses on every set and loses no sentence record. The
+table from open text does not meet it at any point (the encyclopedic part gains nothing at the
+best one), so the weight stays 0. With the other two rules its gains and losses simply add.
+A table built the same way from more text can meet the rule; a table from an additional
+internal corpus is not part of this repository and is not described here.
+
+Cost with the table loaded (share 0.9, weight 1.0; 11,425 keys of the sentence suites typed key
+by key, five alternating passes): 0.339 ms a key with the rule against 0.352 ms without (median
+0.231 against 0.239), so no cost that this measurement can see; loading 11.7 ms; no measurable
+heap.
+
+**The other questions of Romanized typing**, on the same round trip (machine-spelled keys: the
+single-vowel spelling of each word of the tuning text, 14,177 of 17,574 first candidates right
+under the shipped rule). The classes name how a wrong first candidate differs from the word.
+
+| Question | What was measured |
+|---|---|
+| Vowel length | 1,204 of the 3,397 wrong first candidates differ from the word only in the length of `i` (266), `u` (171) or `a` (767). The key writes one vowel letter for both lengths, so this is the ambiguity by construction and not a rate of human error |
+| Nasal sounds | 81 of the 3,397 differ only in chandrabindu against anusvara |
+| Conjuncts | 95 differ only in a halant or a joiner |
+| Sibilants, `n`, `b` and `v` | 44, 29 and 65 |
+| Morphological suffixes | a word that carries a marker is right 3,167 of 3,470 times (91.3 %), a verb form 2,553 of 2,826 (90.3 %), a word of neither kind 8,126 of 10,930 (74.3 %) |
+| Sentence-level transliteration | `seed` 30 of 30 and `v2_realworld` 64 of 65 sentences exact under the shipped rule; no point above changes one below weight 5 |
+| Common informal Roman spellings | only the benchmark records of the category `romanized_variation`: 30 of 30 (`seed`) and 55 of 55 (`v2_realworld`, not human-verified) right at first under the shipped rule. Beyond them not investigated: no text written by people in Roman letters is among the sources, and machine spellings cannot stand in for it |
+| Word segmentation | not investigated: every key of the round trip is one word, and no source holds keys typed together |
+
+`typing-context --mode pair-build` also writes the keys with their readings, a report of every
+row with its counts, and the count above for `--eval-texts`; `--mode timing` measures the cost;
+grid points take a pair weight and cap (`label=weight:cap:kinds:boost:pairWeight:pairCap:lm`),
+`--baseline shipped` compares with the shipped rule and `--breakdown true` prints the classes
+above. Tests: `RomanContextRuleTest` (pair rows read back, an unknown kind of rows refused, the
+context token, the bounded raise after its previous word and nowhere else, nothing asked in the
+shipped configuration or a private field, the transliterator's ranking),
+`ContextPairTableBuilderTest` (a decision row, every-row tables, one document or one group is
+not enough, share and ratio, a rare second reading, the lists, the count) and
+`SpellingDifferenceTest`.

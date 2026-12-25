@@ -36,12 +36,15 @@ import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.NepaliWordPredictor
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.context.ContextClassTableBuilder
+import org.akshar.linguistics.context.ContextPairTableBuilder
+import org.akshar.linguistics.context.ContextPairTableCheck
 import org.akshar.linguistics.context.PreviousWordKind
 import org.akshar.linguistics.context.PreviousWordKinds
 import org.akshar.linguistics.context.RomanContextClassTable
 import org.akshar.linguistics.context.RomanContextConfig
 import org.akshar.linguistics.context.RomanContextRule
 import org.akshar.linguistics.lm.NepaliLmText
+import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import org.akshar.linguistics.lm.Sha256
 import org.akshar.linguistics.morph.NepaliMorphology
 import org.akshar.linguistics.numbers.NepaliNumberEngine
@@ -51,8 +54,9 @@ import java.security.MessageDigest
 
 /**
  * The build tool and the measurements of typing context that needs no language model
- * (`AksharBenchmarkCli typing-context --mode build|grid|probe|kinds|pairs|number-context`). It
- * reads development material only: a path that names the held-out suite is refused.
+ * (`AksharBenchmarkCli typing-context --mode build|pair-build|grid|timing|probe|kinds|pairs|
+ * number-context`). It reads development material only: a path that names the held-out suite is
+ * refused.
  *
  * - `number-context`: for the dictionary build (`tools/dict-pipeline/number_context.py`). Reads
  *   one prepared corpus (`--train`, one sentence a line) and writes, for every token that stands
@@ -64,11 +68,23 @@ import java.security.MessageDigest
  *   of `tools/lm/sources.json` and writes a [RomanContextClassTable], a readable report and a
  *   manifest with the sources, their licences and the counts. A source that is not of class
  *   production or pack is refused.
+ * - `pair-build`: counts, for the Romanized keys with two common readings, which reading stands
+ *   after which previous word ([ContextPairTableBuilder]) and writes one pair table per variant
+ *   of the limits, with a readable report, the keys and a manifest. With `--eval-texts` it also
+ *   counts on development text what each table would correct and break. Sources of class
+ *   production or pack are taken from `--packs`; any other source (`--sources`, also those of
+ *   `<data-dir>/sources.local.json`) needs `--internal true` and makes a table that is marked as
+ *   not shippable.
  * - `grid`: Romanized sentences of the given suites and a round trip over running text (every
  *   word typed in the keyboard's own romanization with single vowels, the words before it as
  *   context), for every operating point of the rule. Prints what gained and what lost its first
  *   place against the run without the rule, also per kind of previous word. The round-trip
- *   spellings are made by a rule and are not human typing.
+ *   spellings are made by a rule and are not human typing. A point can also name the weight of
+ *   a pair table (`--pair-table`) and ask for the language model of `--lm`. `--baseline shipped`
+ *   compares with the shipped rule and not with the engine without any rule. `--breakdown true`
+ *   adds, per point, how many words of each kind came first and how a wrong first candidate
+ *   differs from the word that was wanted ([SpellingDifference]).
+ * - `timing`: the cost of one key with and without the rule of `--context-*` and `--pair-*`.
  * - `probe`: one key after a given previous word, with the preference of every candidate.
  * - `kinds`: how the words of a text fall into the kinds, with examples.
  * - `pairs`: which next-word positions are decided by the hand-written pair list and which by
@@ -84,29 +100,44 @@ internal object TypingContextCli {
         return RomanContextClassTable.load(File(path).readBytes())
     }
 
+    fun pairTableOf(opts: Map<String, String>): RomanContextClassTable? {
+        val path = opts["pair-table"]?.takeIf { it.isNotBlank() && it != "none" } ?: return null
+        val table = RomanContextClassTable.load(File(path).readBytes())
+        require(table.rows == RomanContextClassTable.Rows.WORD_AFTER_WORD) { "--pair-table is not a pair table" }
+        return table
+    }
+
     private fun kindsOf(spec: String?): Set<PreviousWordKind> {
         if (spec.isNullOrBlank() || spec == "all") return RomanContextConfig.ALL_KINDS
         return spec.split('+').map { PreviousWordKind.valueOf(it.trim().uppercase()) }.toSet()
     }
 
     /**
-     * The rule of `--context-table`, `--context-weight`, `--context-cap`, `--context-kinds` and
-     * `--context-follower-boost`, or `null` (the shipped rule) when neither a weight nor a boost
-     * is given. `--context-follower-boost 0` without a weight is the rule switched off.
+     * The rule of `--context-table`, `--context-weight`, `--context-cap`, `--context-kinds`,
+     * `--context-follower-boost`, `--pair-table`, `--pair-weight` and `--pair-cap`, or `null`
+     * (the shipped rule) when no weight and no boost is given. `--context-follower-boost 0`
+     * without a weight is the rule switched off.
      */
     fun ruleOf(opts: Map<String, String>): RomanContextRule? {
-        if (opts["context-weight"] == null && opts["context-follower-boost"] == null) return null
+        if (opts["context-weight"] == null && opts["context-follower-boost"] == null && opts["pair-weight"] == null) {
+            return null
+        }
         val weight = opts["context-weight"]?.toDouble() ?: 0.0
         val boost = opts["context-follower-boost"]?.toDouble() ?: RomanContextConfig.DEFAULT_NUMBER_FOLLOWER_BOOST
+        val pairWeight = opts["pair-weight"]?.toDouble() ?: 0.0
         val table = tableOf(opts)
+        val pairTable = pairTableOf(opts)
         require(weight <= 0.0 || table != null) { "--context-weight needs --context-table" }
+        require(pairWeight <= 0.0 || pairTable != null) { "--pair-weight needs --pair-table" }
         val config = RomanContextConfig(
             weight = weight,
             cap = opts["context-cap"]?.toDouble() ?: RomanContextConfig.DEFAULT_CAP,
             kinds = kindsOf(opts["context-kinds"]),
             numberFollowerBoost = boost,
+            pairWeight = pairWeight,
+            pairCap = opts["pair-cap"]?.toDouble() ?: RomanContextConfig.DEFAULT_PAIR_CAP,
         )
-        return RomanContextRule(table, config)
+        return RomanContextRule(table, config, pairTable)
     }
 
     fun run(opts: Map<String, String>) {
@@ -122,12 +153,14 @@ internal object TypingContextCli {
         val out = StringBuilder()
         when (opts["mode"]) {
             "build" -> build(opts, lexicon, out)
+            "pair-build" -> pairBuild(opts, lexicon, out)
             "grid" -> grid(opts, lexicon, out)
+            "timing" -> timing(opts, lexicon, out)
             "probe" -> probe(opts, lexicon, out)
             "followers" -> followers(opts, lexicon, out)
             "kinds" -> kinds(opts, lexicon, out)
             "pairs" -> pairs(opts, lexicon, out)
-            else -> error("--mode build|grid|probe|kinds|pairs|number-context")
+            else -> error("--mode build|pair-build|grid|timing|probe|kinds|pairs|number-context")
         }
         print(out)
         opts["out-text"]?.let { write(it, out.toString()) }
@@ -304,29 +337,379 @@ internal object TypingContextCli {
     private fun JsonObject.text(key: String): String = this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
 
     // ---------------------------------------------------------------------------------------------
+    // pair-build
+
+    private class TextSource(val id: String, val entry: JsonObject, val shippable: Boolean)
+
+    /**
+     * The sources of `--packs` (class production or pack only) and of `--sources` (any class,
+     * also those of `<data-dir>/sources.local.json`, which are internal whatever they say).
+     */
+    private fun textSourcesOf(opts: Map<String, String>, dataDir: File): List<TextSource> {
+        val registry = json.parseToJsonElement(
+            File(opts["sources-json"] ?: "tools/lm/sources.json").readText(StandardCharsets.UTF_8),
+        ).jsonObject["sources"]!!.jsonArray.map { it.jsonObject }
+        val local = File(dataDir, "sources.local.json").takeIf { it.isFile }?.let { file ->
+            json.parseToJsonElement(file.readText(StandardCharsets.UTF_8)).jsonObject["sources"]!!.jsonArray
+                .map { it.jsonObject }
+        }.orEmpty()
+        val packs = list(opts, "packs").toSet()
+        val wanted = list(opts, "sources")
+        require(packs.isNotEmpty() || wanted.isNotEmpty()) { "--packs base[,open-sa] or --sources id[,id]" }
+        val chosen = ArrayList<TextSource>()
+        for (source in registry) {
+            if (source.text("pack") !in packs) continue
+            val cls = source.text("class")
+            require(cls == "production" || cls == "pack") { "source ${source.text("id")} is of class $cls: refused" }
+            chosen.add(TextSource(source.text("id"), source, true))
+        }
+        for (id in wanted) {
+            if (chosen.any { it.id == id }) continue
+            val listed = registry.firstOrNull { it.text("id") == id }
+            val entry = listed ?: local.firstOrNull { it.text("id") == id } ?: error("no source $id")
+            val cls = if (listed != null) entry.text("class") else "internal"
+            chosen.add(TextSource(id, entry, cls == "production" || cls == "pack"))
+        }
+        require(chosen.isNotEmpty()) { "no source chosen" }
+        require(chosen.all { it.shippable } || opts["internal"] == "true") {
+            "a source that is not of class production or pack needs --internal true"
+        }
+        return chosen
+    }
+
+    private fun wordList(opts: Map<String, String>, key: String): Set<String> {
+        val path = opts[key] ?: return emptySet()
+        return File(path).readLines(StandardCharsets.UTF_8).map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .map { NepaliWordForms.lookupKey(DevanagariUnicodeComposer.normalizeDevanagari(it)) }.toSet()
+    }
+
+    private fun pairList(opts: Map<String, String>, key: String): Set<Pair<String, String>> {
+        val path = opts[key] ?: return emptySet()
+        val pairs = HashSet<Pair<String, String>>()
+        for (line in File(path).readLines(StandardCharsets.UTF_8)) {
+            val words = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+                .map { NepaliWordForms.lookupKey(DevanagariUnicodeComposer.normalizeDevanagari(it)) }
+            // A longer line is a run of words: every adjacent pair of it is left out.
+            for (i in 0 until words.size - 1) pairs.add(words[i] to words[i + 1])
+        }
+        return pairs
+    }
+
+    private class Variant(val name: String, val options: ContextPairTableBuilder.Options)
+
+    /** `--variants "name=count:documents:groups:share:margin:rows;..."`; rows is `decision` or `all`. */
+    private fun variantsOf(opts: Map<String, String>, base: ContextPairTableBuilder.Options): List<Variant> {
+        val specs = list(opts, "variants", ';').ifEmpty { listOf("default=") }
+        return specs.map { spec ->
+            val parts = spec.substringAfter('=').split(':')
+            fun part(i: Int): String? = parts.getOrNull(i)?.takeIf { it.isNotBlank() }
+            Variant(
+                spec.substringBefore('='),
+                base.copy(
+                    minCount = part(0)?.toInt() ?: base.minCount,
+                    minDocuments = part(1)?.toInt() ?: base.minDocuments,
+                    minGroups = part(2)?.toInt() ?: base.minGroups,
+                    minShare = part(3)?.toDouble() ?: base.minShare,
+                    margin = part(4)?.toDouble() ?: base.margin,
+                    decisionRowsOnly = part(5) != "all",
+                ),
+            )
+        }
+    }
+
+    /** One pass over the prepared text of [source]: every sentence with its document number and group label. */
+    private fun eachSentence(
+        dataDir: File,
+        source: TextSource,
+        firstDocument: Long,
+        use: (List<String>, Long, String?) -> Unit,
+    ): Long {
+        val dir = File(dataDir, "corpus/${source.id}")
+        val text = File(dir, "train.txt")
+        require(text.isFile) { "prepared text not found: $text" }
+        val docs = File(dir, "train.docs").takeIf { it.isFile }?.bufferedReader(StandardCharsets.UTF_8)
+        val groups = File(dir, "train.groups").takeIf { it.isFile }?.bufferedReader(StandardCharsets.UTF_8)
+        var document = firstDocument
+        var last: String? = null
+        try {
+            text.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
+                for (line in lines) {
+                    val mark = docs?.readLine()
+                    val group = groups?.readLine()?.trim()?.takeIf { it.isNotEmpty() }
+                    // Without a document file every line is a document of its own.
+                    if (mark == null || mark != last) {
+                        document++
+                        last = mark
+                    }
+                    val sentence = line.trim().split(' ').filter { it.isNotEmpty() }
+                    if (sentence.isNotEmpty()) use(sentence, document, group?.let { "${source.id}/$it" })
+                }
+            }
+        } finally {
+            docs?.close()
+            groups?.close()
+        }
+        return document
+    }
+
+    private fun pairBuild(opts: Map<String, String>, lexicon: NepaliCoreLexicon, out: StringBuilder) {
+        val dataDir = File(opts.getValue("data-dir"))
+        val sources = textSourcesOf(opts, dataDir)
+        val shippable = sources.all { it.shippable }
+        val keyOptions = ContextPairTableBuilder.KeyOptions(
+            minWordCount = opts["min-word-count"]?.toInt() ?: 5,
+            minReadingCount = opts["min-reading-count"]?.toInt() ?: 100,
+            minReadingRatio = opts["min-reading-ratio"]?.toDouble() ?: 0.1,
+            excludedWords = wordList(opts, "exclude-words"),
+        )
+        val base = ContextPairTableBuilder.Options(
+            smoothing = opts["smoothing"]?.toDouble() ?: 5.0,
+            excludedPrevious = wordList(opts, "exclude-previous"),
+            nameWords = wordList(opts, "name-words"),
+            excludedPairs = pairList(opts, "exclude-pairs"),
+        )
+        val variants = variantsOf(opts, base)
+        val builder = ContextPairTableBuilder(lexicon)
+        val perSource = ArrayList<JsonObject>()
+        for (source in sources) {
+            val before = longArrayOf(builder.sentences, builder.tokens)
+            eachSentence(dataDir, source, 0) { sentence, _, _ -> builder.countWords(sentence) }
+            perSource.add(
+                buildJsonObject {
+                    put("id", source.id)
+                    put("pack", if (source.shippable) source.entry.text("pack") else "internal")
+                    put("class", if (source.shippable) source.entry.text("class") else "internal")
+                    put("licence_spdx", source.entry.text("licence_spdx"))
+                    put("attribution", source.entry.text("attribution"))
+                    put("slice", "corpus/${source.id}/train.txt")
+                    put("sentences", builder.sentences - before[0])
+                    put("tokens", builder.tokens - before[1])
+                },
+            )
+            out.append("source\t${source.id}\tshippable=${source.shippable}")
+                .append("\tsentences=${builder.sentences - before[0]}\ttokens=${builder.tokens - before[1]}\n")
+        }
+        val keyCount = builder.chooseKeys(keyOptions)
+        var document = 0L
+        var documents = 0L
+        for (source in sources) {
+            val end = eachSentence(dataDir, source, document) { sentence, doc, group ->
+                builder.countPairs(sentence, doc, group)
+            }
+            documents += end - document
+            document = end
+        }
+        out.append("keys_with_two_common_readings\t$keyCount\tpair_tokens\t${builder.pairTokens}")
+            .append("\tdocuments\t$documents\n")
+        val evalTexts = list(opts, "eval-texts")
+        val maxWords = opts["max-words"]?.toInt() ?: Int.MAX_VALUE
+        val evalLines = evalTexts.map { linesOf(it, maxWords) }
+        val outDir = opts["out-dir"]?.let { File(it).apply { mkdirs() } }
+        val breakKeys = opts["break-keys"]?.toInt() ?: 0
+        val kindNames = PreviousWordKind.entries.map { it.name }
+        var keysWritten = false
+        for (variant in variants) {
+            val result = builder.build(variant.options)
+            val table = RomanContextClassTable.load(result.bytes)
+            val o = variant.options
+            out.append("table\t${variant.name}\tcount=${o.minCount}\tdocuments=${o.minDocuments}")
+                .append("\tgroups=${o.minGroups}\tshare=${o.minShare}\tmargin=${o.margin}")
+                .append("\trows=${if (o.decisionRowsOnly) "decision" else "all"}")
+                .append("\tcontexts_with_evidence=${result.contextsWithEvidence}\ttable_rows=${table.size}")
+                .append("\tbytes=${result.bytes.size}\tdropped_by_lists=${result.droppedByLists}")
+                .append("\tcollisions=${result.droppedForCollision}\n")
+            val check = ContextPairTableCheck(result.keys, lexicon)
+            for ((index, lines) in evalLines.withIndex()) {
+                val counts = ContextPairTableCheck.Counts()
+                for (sentence in lines) check.count(sentence, table, counts)
+                val n = counts.tokens.coerceAtLeast(1)
+                fun share(count: Int): String = "$count (${"%.2f".format(100.0 * count / n)} %)"
+                out.append("check\t${variant.name}\t${File(evalTexts[index]).name}\ttokens=${counts.tokens}")
+                    .append("\tdefault_right=${share(counts.defaultRight)}")
+                    .append("\ttable_right=${share(counts.tableRight)}\twith_row=${counts.withRow}")
+                    .append("\tcorrected=${counts.corrected}\tbroken=${counts.broken}\tby_kind=")
+                for (kind in kindNames.indices) {
+                    out.append("${kindNames[kind]}:+${counts.correctedByKind[kind]}-${counts.brokenByKind[kind]} ")
+                }
+                out.append('\n')
+                if (breakKeys > 0) {
+                    val worst = counts.byKey.entries.sortedWith(
+                        compareByDescending<Map.Entry<String, IntArray>> { it.value[1] }.thenBy { it.key },
+                    )
+                    out.append("  keys with a change: ${counts.byKey.size}; keys that only break: ")
+                        .append(counts.byKey.values.count { it[0] == 0 && it[1] > 0 })
+                        .append("; most broken (key:+corrected-broken): ")
+                        .append(worst.take(breakKeys).joinToString(" ") { "${it.key}:+${it.value[0]}-${it.value[1]}" })
+                        .append('\n')
+                }
+            }
+            if (outDir == null) continue
+            File(outDir, "${variant.name}.akcc").writeBytes(result.bytes)
+            val text = StringBuilder("# previous\tword\tkey\tcount\tdocuments\tgroups\tcontext_count\tpreference\n")
+            for (row in result.rows) {
+                val cells = listOf(
+                    row.previous, row.word, row.key, row.count, row.documents, row.groups, row.contextCount,
+                    "%.2f".format(row.preference),
+                )
+                text.append(cells.joinToString("\t")).append('\n')
+            }
+            write(File(outDir, "${variant.name}.report.tsv").path, text.toString())
+            if (!keysWritten) {
+                keysWritten = true
+                val keyText = StringBuilder("# key\treadings from the most frequent (the default) with their counts\n")
+                for (key in result.keys) {
+                    keyText.append(key.key)
+                    for (i in key.readings.indices) {
+                        keyText.append('\t').append(key.readings[i]).append(':').append(key.counts[i])
+                    }
+                    keyText.append('\n')
+                }
+                write(File(outDir, "keys.tsv").path, keyText.toString())
+            }
+            val manifest = buildJsonObject {
+                put("format", "AKCC")
+                put("version", RomanContextClassTable.VERSION)
+                put("component", "roman-context-pairs")
+                put("rows_kind", RomanContextClassTable.Rows.WORD_AFTER_WORD.name)
+                put("shippable", shippable)
+                put("key_spelling", "machine: looseKey(romanize(word)); not human typing")
+                put("rows", table.size)
+                put("size_bytes", result.bytes.size)
+                put("sha256", Sha256.hex(result.bytes))
+                put("keys_with_two_common_readings", keyCount)
+                put("min_word_count", keyOptions.minWordCount)
+                put("min_reading_count", keyOptions.minReadingCount)
+                put("min_reading_ratio", keyOptions.minReadingRatio)
+                put("min_count", o.minCount)
+                put("min_documents", o.minDocuments)
+                put("min_groups", o.minGroups)
+                put("min_share", o.minShare)
+                put("margin", o.margin)
+                put("decision_rows_only", o.decisionRowsOnly)
+                put("smoothing", o.smoothing)
+                // The lists are handed in by the builder: only their sizes are recorded, never a path.
+                put("excluded_words", keyOptions.excludedWords.size)
+                put("excluded_previous_words", o.excludedPrevious.size)
+                put("name_words", o.nameWords.size)
+                put("excluded_pairs", o.excludedPairs.size)
+                put("dropped_by_lists", result.droppedByLists)
+                put("sentences", builder.sentences)
+                put("tokens", builder.tokens)
+                put("sources", buildJsonArray { perSource.forEach { add(it) } })
+            }
+            write(File(outDir, "${variant.name}.manifest.json").path, manifest.toString() + "\n")
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // timing
+
+    /**
+     * Types the Romanized sentences of `--suite-dirs` key by key, as the keyboard asks for
+     * candidates after each key, without any rule and with the rule of the options, in
+     * alternating passes.
+     */
+    private fun timing(opts: Map<String, String>, lexicon: NepaliCoreLexicon, out: StringBuilder) {
+        val transliterator = transliteratorOf(opts, lexicon)
+        val sentences = list(opts, "suite-dirs").flatMap { dir ->
+            val file = File(dir, "romanized_sentences.jsonl")
+            if (file.isFile) AksharBenchmarkCli.readJsonl(file) else emptyList()
+        }.map { it["input"]!!.jsonPrimitive.content }
+        val passes = opts["passes"]?.toInt() ?: 3
+        val off = RomanContextRule(null, RomanContextConfig(numberFollowerBoost = 0.0))
+        val heapBefore = AksharBenchmarkCli.measureUsedHeapMb()
+        val t0 = System.nanoTime()
+        val rule = requireNotNull(ruleOf(opts)) { "a rule is needed: --pair-weight or --context-weight" }
+        val loadMs = (System.nanoTime() - t0) / 1_000_000.0
+        val heapLoaded = AksharBenchmarkCli.measureUsedHeapMb()
+
+        fun pass(contextRule: RomanContextRule, keys: ArrayList<Double>?) {
+            for (sentence in sentences) {
+                var prev: String? = null
+                var prevPrev: String? = null
+                for (word in sentence.trim().split(Regex("\\s+"))) {
+                    var top = word
+                    for (end in 1..word.length) {
+                        val t = System.nanoTime()
+                        val candidates = transliterator.transliterate(
+                            romanizedWord = word.substring(0, end),
+                            previousNepaliWord = prev,
+                            maxCandidates = 5,
+                            previousPreviousNepaliWord = prevPrev,
+                            contextRule = contextRule,
+                        )
+                        keys?.add((System.nanoTime() - t) / 1_000_000.0)
+                        if (end == word.length) top = candidates.firstOrNull()?.text ?: word
+                    }
+                    prevPrev = prev
+                    prev = top
+                }
+            }
+        }
+        repeat(3) {
+            pass(off, null)
+            pass(rule, null)
+        }
+        val without = ArrayList<Double>()
+        val with = ArrayList<Double>()
+        repeat(passes) {
+            pass(off, without)
+            pass(rule, with)
+        }
+        for ((label, keys) in listOf("no rule" to without, "with rule" to with)) {
+            out.append("timing\t$label\tkeys=${keys.size}")
+                .append("\tkey_p50_ms=${"%.3f".format(AksharBenchmarkCli.percentile(keys, 50.0))}")
+                .append("\tkey_p95_ms=${"%.3f".format(AksharBenchmarkCli.percentile(keys, 95.0))}")
+                .append("\tkey_mean_ms=${"%.3f".format(keys.average())}\n")
+        }
+        out.append("tables\tcontext=${rule.table?.sizeBytes ?: 0} bytes")
+            .append("\tpairs=${rule.pairTable?.sizeBytes ?: 0} bytes")
+            .append("\tpair_rows=${rule.pairTable?.size ?: 0}\tload_ms=${"%.2f".format(loadMs)}")
+            .append("\theap_added_mb=${"%.2f".format(heapLoaded - heapBefore)}\n")
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // grid
 
-    private class Point(val label: String, val rule: RomanContextRule?)
+    private class Point(val label: String, val rule: RomanContextRule?, val model: NepaliTypingLanguageModel? = null)
 
-    /** `--points "label=weight:cap:kinds:boost;..."`; kinds is `all` or names joined by `+`. */
+    /**
+     * `--points "label=weight:cap:kinds:boost:pairWeight:pairCap:lm;..."`; kinds is `all` or
+     * names joined by `+`; the last three parts may be left out. `lm` is 1 for a point that also
+     * asks the language model of `--lm` (with `--lm-roman-weight`), 0 otherwise.
+     */
     private fun pointsOf(opts: Map<String, String>): List<Point> {
         val table = tableOf(opts)
+        val pairTable = pairTableOf(opts)
+        val model = LanguageModelTypingCli.typingModelOf(opts)
         val points = ArrayList<Point>()
         // "none" is the engine without the rule, not the shipped rule, so that a point with the
-        // shipped follower boost can be compared with it.
-        points.add(Point("none", RomanContextRule(null, RomanContextConfig(numberFollowerBoost = 0.0))))
+        // shipped follower boost can be compared with it. `--baseline shipped` compares with the
+        // shipped rule instead; the points then name the shipped boost themselves.
+        if (opts["baseline"] == "shipped") {
+            points.add(Point("shipped", RomanContextRule.DEFAULT))
+        } else {
+            points.add(Point("none", RomanContextRule(null, RomanContextConfig(numberFollowerBoost = 0.0))))
+        }
         for (spec in list(opts, "points", ';')) {
             val label = spec.substringBefore('=')
             val parts = spec.substringAfter('=').split(':')
             val weight = parts[0].toDouble()
+            val pairWeight = parts.getOrNull(4)?.toDouble() ?: 0.0
             val config = RomanContextConfig(
                 weight = weight,
                 cap = parts.getOrNull(1)?.toDouble() ?: RomanContextConfig.DEFAULT_CAP,
                 kinds = kindsOf(parts.getOrNull(2)),
                 numberFollowerBoost = parts.getOrNull(3)?.toDouble() ?: 0.0,
+                pairWeight = pairWeight,
+                pairCap = parts.getOrNull(5)?.toDouble() ?: RomanContextConfig.DEFAULT_PAIR_CAP,
             )
             require(weight <= 0.0 || table != null) { "point $label needs --context-table" }
-            points.add(Point(label, RomanContextRule(table, config)))
+            require(pairWeight <= 0.0 || pairTable != null) { "point $label needs --pair-table" }
+            val withModel = parts.getOrNull(6) == "1"
+            require(!withModel || model != null) { "point $label needs --lm" }
+            points.add(Point(label, RomanContextRule(table, config, pairTable), if (withModel) model else null))
         }
         return points
     }
@@ -334,7 +717,9 @@ internal object TypingContextCli {
     private fun grid(opts: Map<String, String>, lexicon: NepaliCoreLexicon, out: StringBuilder) {
         val transliterator = transliteratorOf(opts, lexicon)
         val points = pointsOf(opts)
-        out.append("# table=").append(opts["context-table"] ?: "none").append('\n')
+        out.append("# table=").append(opts["context-table"] ?: "none")
+            .append(" pair-table=").append(opts["pair-table"] ?: "none")
+            .append(" lm=").append(opts["lm"] ?: "none").append('\n')
         for (dir in list(opts, "suite-dirs")) {
             val file = File(dir, "romanized_sentences.jsonl")
             val records = if (file.isFile) AksharBenchmarkCli.readJsonl(file) else emptyList()
@@ -344,10 +729,11 @@ internal object TypingContextCli {
                     AksharBenchmarkCli.transliterateSentence(
                         transliterator = transliterator,
                         sentence = rec["input"]!!.jsonPrimitive.content,
+                        languageModel = point.model,
                         contextRule = point.rule,
                     ).first()
                 }
-                if (point.rule == null) reference = tops
+                if (point === points[0]) reference = tops
                 var right = 0
                 val changes = ArrayList<String>()
                 var gained = 0
@@ -376,6 +762,7 @@ internal object TypingContextCli {
         val maxWords = opts["max-words"]?.toInt() ?: 8000
         val maxExamples = opts["examples"]?.toIntOrNull() ?: 0
         val kindCount = PreviousWordKind.entries.size
+        val ownKinds = HashMap<String, Int>()
         for (path in list(opts, "texts")) {
             val lines = linesOf(path, maxWords)
             var reference = HashMap<Long, String>()
@@ -387,6 +774,11 @@ internal object TypingContextCli {
                 val lost = IntArray(kindCount)
                 val asked = IntArray(kindCount)
                 val examples = ArrayList<String>()
+                // What the typed word itself is, and how a wrong first candidate differs from it.
+                val ownTotal = IntArray(kindCount)
+                val ownRight = IntArray(kindCount)
+                val differences = IntArray(SpellingDifference.entries.size)
+                var notDevanagari = 0
                 for ((lineIndex, tokens) in lines.withIndex()) {
                     var prev: String? = null
                     var prevPrev: String? = null
@@ -404,6 +796,7 @@ internal object TypingContextCli {
                                 previousNepaliWord = prev,
                                 maxCandidates = 5,
                                 previousPreviousNepaliWord = prevPrev,
+                                languageModel = point.model,
                                 contextRule = point.rule,
                             ).firstOrNull()?.text.orEmpty()
                             val key = lineIndex.toLong() * 100_000 + index
@@ -412,6 +805,15 @@ internal object TypingContextCli {
                             val now = NepaliWordForms.lookupKey(top) == wanted
                             total++
                             if (now) right++
+                            val own = ownKinds.getOrPut(wanted) { PreviousWordKinds.of(wanted, lexicon).ordinal }
+                            ownTotal[own]++
+                            if (now) {
+                                ownRight[own]++
+                            } else if (!DevanagariUnicodeComposer.containsDevanagari(top)) {
+                                notDevanagari++
+                            } else {
+                                differences[SpellingDifference.of(wanted, NepaliWordForms.lookupKey(top)).ordinal]++
+                            }
                             val kind = prev?.let { PreviousWordKinds.of(it, lexicon).ordinal }
                             if (kind != null) asked[kind]++
                             val before = reference[key]
@@ -431,7 +833,7 @@ internal object TypingContextCli {
                         prev = token
                     }
                 }
-                if (point.rule == null) reference = tops
+                if (point === points[0]) reference = tops
                 out.append("roundtrip\t${File(path).name}\t${point.label}\tright=$right/$total")
                     .append("\tgained=${gained.sum()}\tlost=${lost.sum()}\tby_kind=")
                 for (kind in PreviousWordKind.entries) {
@@ -440,6 +842,17 @@ internal object TypingContextCli {
                 }
                 out.append('\n')
                 for (line in examples) out.append(line).append('\n')
+                if (opts["breakdown"] == "true") {
+                    out.append("  typed word, right of all:")
+                    for (kind in PreviousWordKind.entries) {
+                        out.append(" ${kind.name}=${ownRight[kind.ordinal]}/${ownTotal[kind.ordinal]}")
+                    }
+                    out.append("\n  wrong first candidate differs by: NOT_DEVANAGARI=$notDevanagari")
+                    for (kind in SpellingDifference.entries) {
+                        if (kind != SpellingDifference.SAME) out.append(" ${kind.name}=${differences[kind.ordinal]}")
+                    }
+                    out.append('\n')
+                }
             }
         }
     }

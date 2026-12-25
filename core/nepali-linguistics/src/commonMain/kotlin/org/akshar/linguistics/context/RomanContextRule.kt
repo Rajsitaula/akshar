@@ -43,14 +43,23 @@ data class RomanContextConfig(
      * its test reads [DEFAULT_NUMBER_FOLLOWER_BOOST] and [FREQUENCY_SCORE_WEIGHT] from this file).
      */
     val numberFollowerBoost: Double = DEFAULT_NUMBER_FOLLOWER_BOOST,
+    /**
+     * Score per unit of preference of a pair table (a word after one previous word, natural
+     * log). 0 turns that table off.
+     */
+    val pairWeight: Double = DEFAULT_PAIR_WEIGHT,
+    /** A pair preference is cut to this size, so one score rises by pairWeight times pairCap at most. */
+    val pairCap: Double = DEFAULT_PAIR_CAP,
 ) {
     /** `true` when the rule can change a score. */
-    val isActive: Boolean get() = weight > 0.0 || numberFollowerBoost > 0.0
+    val isActive: Boolean get() = weight > 0.0 || numberFollowerBoost > 0.0 || pairWeight > 0.0
 
     companion object {
         const val DEFAULT_WEIGHT: Double = 0.0
         const val DEFAULT_CAP: Double = 2.0
         const val DEFAULT_NUMBER_FOLLOWER_BOOST: Double = 0.1
+        const val DEFAULT_PAIR_WEIGHT: Double = 0.0
+        const val DEFAULT_PAIR_CAP: Double = 2.0
 
         /**
          * The weight of `frequencyNorm` in the score of a Romanized candidate: the scale on which
@@ -86,23 +95,42 @@ data class RomanContextConfig(
  * quantifier, a candidate that is a follower of numbers (a classifier or a unit) gets
  * [RomanContextConfig.numberFollowerBoost].
  *
+ * A third term reads a table of the other kind ([pairTable], rows for a word after one previous
+ * word, counted among the readings of one key): `score += pairWeight * min(preference, pairCap)`
+ * for a candidate with a row after the word before the cursor. It only raises a score, by
+ * `pairWeight * pairCap` at most, and it is off in the shipped configuration: no such table is
+ * bundled and the weight is 0.
+ *
  * Nothing changes without a previous word: the ranking of a word typed alone, or first in a
  * sentence, is what it is without the rule.
+ *
+ * A table is counted from text, so a rule that holds one is for fields where suggestions may be
+ * shown. For a password, PIN or email field callers take [forField], which is the shipped rule
+ * without any table, as they pass no language model there.
  */
 class RomanContextRule(
     val table: RomanContextClassTable?,
     val config: RomanContextConfig = RomanContextConfig.DEFAULT,
+    val pairTable: RomanContextClassTable? = null,
 ) {
+    /**
+     * This rule where suggestions may be shown, and the rule without any table ([DEFAULT]) in a
+     * field where they may not (the fields in which the keyboard gives no language model).
+     */
+    fun forField(suggestionsAllowed: Boolean): RomanContextRule = if (suggestionsAllowed) this else DEFAULT
+
     /** Adds the rule's shifts to [scores], in place. */
     fun apply(scores: MutableMap<String, Double>, previous: String?, lexicon: NepaliCoreLexicon) {
         if (previous == null || scores.size < 2 || !config.isActive) return
+        val pairs = if (config.pairWeight > 0.0) pairTable else null
+        val context = if (pairs != null) PreviousWordKinds.contextToken(previous) else null
         val useTable = config.weight > 0.0 && table != null
         // Without a table only "is it a number" is asked, which needs no analysis of the word.
         val kind = if (useTable) PreviousWordKinds.of(previous, lexicon) else null
         val asked = if (kind != null && kind in config.kinds) table else null
         val afterNumber = if (kind != null) kind == PreviousWordKind.NUMBER else PreviousWordKinds.isNumber(previous)
         val boostFollowers = config.numberFollowerBoost > 0.0 && afterNumber
-        if (asked == null && !boostFollowers) return
+        if (asked == null && !boostFollowers && context == null) return
         for (entry in scores.entries) {
             val word = entry.key
             if (!DevanagariUnicodeComposer.containsDevanagari(word)) continue
@@ -112,6 +140,10 @@ class RomanContextRule(
                 if (preference != 0.0) shift += config.weight * preference.coerceIn(-config.cap, config.cap)
             }
             if (boostFollowers && NepaliNumberEngine.isFollower(word)) shift += config.numberFollowerBoost
+            if (pairs != null && context != null) {
+                val preference = pairs.pairPreference(context, word)
+                if (preference > 0.0) shift += config.pairWeight * minOf(preference, config.pairCap)
+            }
             if (shift != 0.0) entry.setValue(entry.value + shift)
         }
     }

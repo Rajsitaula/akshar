@@ -77,6 +77,20 @@ object PreviousWordKinds {
     }
 
     /**
+     * The form under which a previous word is a context of a pair table
+     * ([RomanContextClassTable.Rows.WORD_AFTER_WORD]): [NUMBER_TOKEN] for a number written in
+     * digits, the normalised lookup form of a Devanagari word, and `null` for anything else (a
+     * Latin word, punctuation, nothing). The keyboard and the tool that counts the table both
+     * ask here, so they cannot drift apart.
+     */
+    fun contextToken(previous: String): String? {
+        val text = lettersOf(previous) ?: return NUMBER_TOKEN
+        if (text.isEmpty()) return null
+        val word = NepaliWordForms.lookupKey(DevanagariUnicodeComposer.normalizeDevanagari(text))
+        return if (DevanagariUnicodeComposer.containsDevanagari(word)) word else null
+    }
+
+    /**
      * The letters of [previous] that decide its kind, empty when there are none, or `null` when
      * the token is a number written in digits (or the class token of one).
      */
