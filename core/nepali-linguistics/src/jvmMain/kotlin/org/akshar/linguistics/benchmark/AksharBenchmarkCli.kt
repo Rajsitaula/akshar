@@ -39,6 +39,7 @@ import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.NepaliWordPredictor
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.TransliterationEnhancementConfig
+import org.akshar.linguistics.context.RomanContextRule
 import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import java.io.File
 import java.nio.charset.StandardCharsets
@@ -75,6 +76,10 @@ object AksharBenchmarkCli {
         }
         if (args.firstOrNull() == LanguageModelTypingCli.COMMAND) {
             LanguageModelTypingCli.run(parseArgs(args.copyOfRange(1, args.size)))
+            return
+        }
+        if (args.firstOrNull() == TypingContextCli.COMMAND) {
+            TypingContextCli.run(parseArgs(args.copyOfRange(1, args.size)))
             return
         }
         val opts = parseArgs(args)
@@ -148,6 +153,7 @@ object AksharBenchmarkCli {
         val predictor = NepaliWordPredictor(lexicon = lexicon)
         // Null without --lm: every call below then takes the path it took before the option existed.
         val typingModel = LanguageModelTypingCli.typingModelOf(opts)
+        val contextRule = TypingContextCli.ruleOf(opts)
         val nextWordLines = if (opts["next-word-out"] != null) ArrayList<String>(256) else null
 
         // Trigger lazy Romanized index build and autocorrect length buckets inside cold-start window.
@@ -207,6 +213,7 @@ object AksharBenchmarkCli {
                     sentence = input,
                     lexicon = if (applyGrammar) lexicon else null,
                     languageModel = typingModel,
+                    contextRule = contextRule,
                 )
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000.0
                 predictionLines.add(
@@ -414,6 +421,7 @@ object AksharBenchmarkCli {
         sentence: String,
         lexicon: NepaliCoreLexicon? = null,
         languageModel: NepaliTypingLanguageModel? = null,
+        contextRule: RomanContextRule? = null,
     ): List<String> {
         val rawTokens = sentence.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (rawTokens.isEmpty()) return listOf("")
@@ -445,6 +453,7 @@ object AksharBenchmarkCli {
                 maxCandidates = 5,
                 previousPreviousNepaliWord = prevPrevNepali,
                 languageModel = languageModel,
+                contextRule = contextRule,
             )
             val wrapped = if (cands.isEmpty()) {
                 listOf(rawToken)

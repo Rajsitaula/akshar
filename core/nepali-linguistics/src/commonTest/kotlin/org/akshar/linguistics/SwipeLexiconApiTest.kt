@@ -16,6 +16,7 @@
 
 package org.akshar.linguistics
 
+import org.akshar.linguistics.morph.MorphWeights
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -45,6 +46,87 @@ class SwipeLexiconApiTest {
         assertTrue(topMerged.any { it.word == "नेपाल" })
         assertTrue(topMerged.any { it.word == "राम्रो" })
         assertFalse(topMerged.any { it.word == "अपशब्द" })
+    }
+
+    private fun tiered(word: String, frequency: Int, tier: LexiconTier, low: Int = 0): DictionaryRow =
+        DictionaryRow(word, frequency = frequency, flags = LexiconTier.withTier(low, tier))
+
+    /** A dictionary shaped like the bundled one: far more ordinary forms than any limit. */
+    private fun swipeRows(rareTier: LexiconTier = LexiconTier.RARE): List<DictionaryRow> {
+        val floor = MorphWeights.FLOOR
+        val unattestedForms = (0 until 40).map {
+            tiered("नकालक" + "कखगघचछजझटठ"[it / 4] + "ािीुू"[it % 4], floor, LexiconTier.INFLECTED)
+        }
+        return unattestedForms + listOf(
+            tiered("नकालसाझा", 500, LexiconTier.COMMON),
+            tiered("नकालरूप", 300, LexiconTier.INFLECTED),
+            tiered("नकालदुर्लभ", 300, rareTier),
+            tiered("नकालठाउँ", 120, LexiconTier.REGIONAL),
+            tiered("नकालसुनिएको", floor, LexiconTier.RARE),
+            tiered("नकालअपुष्ट", 900, LexiconTier.UNVERIFIED),
+            tiered("नकालटुक्रा", 900, LexiconTier.FRAGMENT),
+            tiered("नकालअपशब्द", 1000, LexiconTier.COMMON, low = DictionaryRow.FLAG_POSSIBLY_OFFENSIVE),
+        )
+    }
+
+    @Test
+    fun swipeVocabularyIsChosenByWeightAndEvidenceNotByClassFirst() {
+        val binary = AksharBinaryLexicon.fromBytes(AksharBinaryLexicon.encode(swipeRows()))
+        val min = NepaliCoreLexicon.SWIPE_MIN_FREQUENCY
+        // The class-first list never reaches a penalized word once ordinary entries fill the limit.
+        assertFalse(binary.topEntries(limit = 10).any { it.word == "नकालदुर्लभ" })
+        // The swipe vocabulary holds every attested entry glide typing may produce, by weight, an
+        // ordinary entry before a penalized one of the same weight.
+        val attested = listOf("नकालसाझा", "नकालरूप", "नकालदुर्लभ", "नकालठाउँ")
+        assertEquals(attested, binary.swipeEntries(limit = 10, minFrequency = min).map { it.word })
+        // A larger limit adds nothing: the limit is a bound, not the rule.
+        assertEquals(attested, binary.swipeEntries(limit = 10_000, minFrequency = min).map { it.word })
+        // When the bound does bind, the least weight goes first, whatever the tier.
+        assertEquals(attested.take(3), binary.swipeEntries(limit = 3, minFrequency = min).map { it.word })
+        assertTrue(binary.swipeEntries(limit = 0, minFrequency = min).isEmpty())
+        // Offensive words only on request; unverified words and fragments never.
+        val withOffensive = binary.swipeEntries(limit = 10, minFrequency = min, allowOffensive = true).map { it.word }
+        assertEquals(listOf("नकालअपशब्द") + attested, withOffensive)
+        // Without the evidence floor every producible entry qualifies (44 forms and words here).
+        assertEquals(45, binary.swipeEntries(limit = 10_000, minFrequency = 1).size)
+    }
+
+    @Test
+    fun changingTheTierOfOneWordChangesNoOtherSwipeEntry() {
+        val min = NepaliCoreLexicon.SWIPE_MIN_FREQUENCY
+        val asRare = AksharBinaryLexicon.fromBytes(AksharBinaryLexicon.encode(swipeRows(LexiconTier.RARE)))
+        val asCommon = AksharBinaryLexicon.fromBytes(AksharBinaryLexicon.encode(swipeRows(LexiconTier.COMMON)))
+        for (limit in listOf(3, 4, 10)) {
+            assertEquals(
+                asRare.swipeEntries(limit, min).map { it.word }.toSet(),
+                asCommon.swipeEntries(limit, min).map { it.word }.toSet(),
+                "limit $limit",
+            )
+        }
+        // The class-first list is what a tier change reshuffles: here it swaps a whole word in.
+        assertFalse(asRare.topEntries(limit = 3).any { it.word == "नकालदुर्लभ" })
+        assertTrue(asCommon.topEntries(limit = 3).any { it.word == "नकालदुर्लभ" })
+    }
+
+    @Test
+    fun mergedSwipeVocabularyKeepsStarterWordsAndAttestedDictionaryWords() {
+        val binary = AksharBinaryLexicon.fromBytes(AksharBinaryLexicon.encode(swipeRows()))
+        val base = NepaliCoreLexicon.default()
+        val merged = base.withBinaryIndex(binary)
+        val words = merged.swipeEntries(limit = base.entries.size + 100).map { it.word }.toSet()
+        // Starter words need no corpus evidence; dictionary words need it.
+        assertTrue("घर" in words)
+        assertTrue(words.containsAll(listOf("नकालसाझा", "नकालरूप", "नकालदुर्लभ", "नकालठाउँ")))
+        assertFalse("नकालसुनिएको" in words)
+        assertFalse("नकालअपुष्ट" in words)
+        assertFalse("नकालटुक्रा" in words)
+        assertFalse("नकालअपशब्द" in words)
+        assertFalse(words.any { it.startsWith("नकालक") })
+        // Ordered by weight: no entry is followed by a heavier one.
+        val ordered = merged.swipeEntries(limit = 500)
+        for (i in 1 until ordered.size) {
+            assertTrue(ordered[i - 1].frequency >= ordered[i].frequency, "index $i")
+        }
     }
 
     @Test

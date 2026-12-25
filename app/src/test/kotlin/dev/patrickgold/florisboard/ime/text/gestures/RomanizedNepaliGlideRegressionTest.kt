@@ -20,7 +20,10 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import org.akshar.linguistics.AksharDictionaryLoader
+import org.akshar.linguistics.CandidateUse
 import org.akshar.linguistics.EnglishWordEngine
+import org.akshar.linguistics.LexiconEligibilityPolicy
+import org.akshar.linguistics.LexiconFeature
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.TransliterationEnhancementConfig
@@ -573,6 +576,38 @@ class RomanizedNepaliGlideRegressionTest {
                 "English glide mismatch for '$word': hyps=${trace.classifierHypotheses.take(4)}",
             )
             assertFalse(trace.resolvedResult.candidates.isEmpty())
+        }
+    }
+
+    @Test
+    fun `swipe vocabulary is chosen by evidence and the memory bound does not decide it`() {
+        val bound = AksharSwipeTypingPolicy.DEFAULT_MAX_GLIDE_LEXICON_ENTRIES
+        val selected = lexicon.swipeEntries(limit = Int.MAX_VALUE)
+        // If the dictionary grows past the bound, raise the bound or the evidence floor on purpose:
+        // a silent cut would again decide by rank which words can be swiped.
+        assertTrue(
+            selected.size < bound,
+            "The bundled dictionary selects ${selected.size} swipe entries; the bound is $bound",
+        )
+        assertEquals(selected.map { it.word }, lexicon.swipeEntries(limit = bound).map { it.word })
+
+        fun use(flags: Int) = LexiconEligibilityPolicy.of(LexiconFeature.GLIDE_TYPING, flags).use
+        // Rare, regional and bound-marker entries that running text has shown are part of the
+        // vocabulary; entries glide typing must never produce are not.
+        assertTrue(selected.count { use(it.flags) == CandidateUse.PENALIZED } > 1_000)
+        assertTrue(selected.all { use(it.flags) >= CandidateUse.PENALIZED })
+        // A dictionary entry without evidence is in the vocabulary only as a starter word.
+        val starter = NepaliCoreLexicon.default().entries.map { it.word }.toHashSet()
+        assertTrue(selected.all { it.frequency >= NepaliCoreLexicon.SWIPE_MIN_FREQUENCY || it.word in starter })
+        // By weight: no entry is followed by a heavier one.
+        for (i in 1 until selected.size) {
+            assertTrue(selected[i - 1].frequency >= selected[i].frequency, "index $i")
+        }
+        // Every basic spelling of a selected entry is a token of the vocabulary: the builder and
+        // the rule that reads a token back as its entry use one list of spellings.
+        for (entry in selected.filterIndexed { index, _ -> index % 50 == 0 }) {
+            val spellings = AksharSwipeTypingPolicy.swipeSpellings(entry.word, lexicon, richVariants = false)
+            assertTrue(romanizedVocab.keys.containsAll(spellings), "${entry.word}: $spellings")
         }
     }
 }

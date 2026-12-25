@@ -223,15 +223,7 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
     ): List<TransliterationCandidate> {
         val combined = lexicon.nextWordWeights(prevPrev, previous)
         for ((w, mw) in lexicon.mweNextWords(previous, maxCandidates * 2)) {
-            // Calibrate MWE weight (typically 1..100 from AKD1 compiler, up to uint8 255) into
-            // 15..80 so strong explicit bigrams/trigrams lead while natural phrase continuations surface.
-            val clamped = mw.coerceIn(1, 255)
-            val scaled = if (clamped <= 100) {
-                15 + (clamped * 50) / 100
-            } else {
-                65 + ((clamped - 100) * 15) / 155
-            }
-            combined[w] = (combined[w] ?: 0) + scaled
+            combined[w] = (combined[w] ?: 0) + scaledPhraseWeight(mw)
         }
         activeOverlay?.userNextWords(previous, maxCandidates * 2)?.forEach { (w, ubw) ->
             combined[w] = (combined[w] ?: 0) + ubw
@@ -285,8 +277,18 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
         return split.second in PARTICIPLE_SUFFIXES
     }
 
-    private companion object {
-        const val POOL_MARGIN = 32
+    internal companion object {
+        /**
+         * The weight of a counted pair of the dictionary file (typically 1..100 from the AKD1
+         * compiler, up to 255) on the scale of the pairs written in the source: 15..80, so strong
+         * explicit pairs and triples lead while natural phrase continuations surface.
+         */
+        internal fun scaledPhraseWeight(weight: Int): Int {
+            val clamped = weight.coerceIn(1, 255)
+            return if (clamped <= 100) 15 + (clamped * 50) / 100 else 65 + ((clamped - 100) * 15) / 155
+        }
+
+        private const val POOL_MARGIN = 32
 
         /**
          * The weight of the first number follower; each later one gets one less. Shipped bigram weights

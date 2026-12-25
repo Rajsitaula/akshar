@@ -131,6 +131,12 @@ internal object NominalMorphology {
     fun isNeverABase(word: String): Boolean =
         word in NOT_A_BASE && word !in NUMERALS || word in DIRECT_PRONOUNS || word in BOUND_MARKERS
 
+    /** `true` for the numerals and quantifiers the analyser reads as roots of [RootClass.NUMERAL]. */
+    fun isNumeralRoot(word: String): Boolean = word in NUMERALS
+
+    /** `true` for particles, conjunctions, copulas, markers and possessives: words nothing joins. */
+    fun isParticleOrCopula(word: String): Boolean = word in NOT_A_BASE
+
     /**
      * Postpositions that need a noun before them (`सम्म`, `देखि`), unlike `बीच` or `माथि`, which are also
      * words of place and time with cases of their own.

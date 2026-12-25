@@ -22,7 +22,11 @@ import dev.patrickgold.florisboard.ime.keyboard.extCoreLayout
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliDevanagariProvider
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliRomanizedProvider
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
+import org.akshar.linguistics.AksharBinaryLexicon
+import org.akshar.linguistics.AksharDictionaryLoader
+import org.akshar.linguistics.DictionaryRow
 import org.akshar.linguistics.EnglishWordEngine
+import org.akshar.linguistics.LexiconTier
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.TransliterationEnhancementConfig
@@ -375,5 +379,55 @@ class AksharSwipeTypingPolicyTest {
         assertEquals("ghar", trace.chosenRomanToken)
         assertEquals("घर", trace.finalOutput)
         assertEquals("घर", trace.resolvedResult.primaryCommitText)
+    }
+
+    /** A dictionary in which two everyday-looking words are stored as rare, as rates sometimes say. */
+    private fun tieredLexicon(): NepaliCoreLexicon {
+        fun row(word: String, frequency: Int, tier: LexiconTier) =
+            DictionaryRow(word, frequency = frequency, flags = LexiconTier.withTier(0, tier))
+        val rows = listOf(
+            row("झोल", 255, LexiconTier.RARE),
+            row("झोला", 365, LexiconTier.COMMON),
+            row("पानी", 300, LexiconTier.RARE),
+            row("पनि", 900, LexiconTier.COMMON),
+        )
+        return AksharDictionaryLoader.loadNepaliBinaryLexicon(AksharBinaryLexicon.encode(rows))
+    }
+
+    @Test
+    fun `swipeSpellings lists the spellings the vocabulary builder gives an entry`() {
+        val tiered = tieredLexicon()
+        // A final inherent a may be left out; a final aa may not.
+        val policy = AksharSwipeTypingPolicy
+        assertEquals(setOf("jhola", "jhol"), policy.swipeSpellings("झोल", tiered, richVariants = false))
+        assertEquals(setOf("jhola"), policy.swipeSpellings("झोला", tiered, richVariants = true))
+        val vocab = AksharSwipeTypingPolicy.buildRomanizedGlideVocabulary(lexicon = tiered)
+        for (word in listOf("झोल", "झोला", "पानी", "पनि")) {
+            val spellings = AksharSwipeTypingPolicy.swipeSpellings(word, tiered, richVariants = false)
+            assertTrue(spellings.isNotEmpty() && vocab.keys.containsAll(spellings), "$word: $spellings")
+        }
+    }
+
+    @Test
+    fun `a token only a penalized entry spells resolves to that entry`() {
+        val tiered = tieredLexicon()
+        val tieredTransliterator = RomanizedNepaliTransliterator(
+            lexicon = tiered,
+            englishEngine = englishEngine,
+            enhancementConfig = TransliterationEnhancementConfig.ARCHITECTURE_A,
+        )
+        fun resolve(vararg hypotheses: Pair<String, Double>) = AksharSwipeTypingPolicy.resolveScoredGlideSuggestions(
+            hypotheses = hypotheses.map { ScoredGlideHypothesis(it.first, it.second) },
+            routingMode = GlideRoutingMode.ROMANIZED_NEPALI,
+            transliterator = tieredTransliterator,
+            englishEngine = englishEngine,
+            lexicon = tiered,
+        )
+        // The path that ends on l is the rare word's own spelling; no ordinary word is spelled so.
+        assertEquals("झोल", resolve("jhol" to 1.0, "jhola" to 0.8).primaryCommitText)
+        // The path that goes on to a is the ordinary word, as before.
+        assertEquals("झोला", resolve("jhola" to 1.0, "jhol" to 0.8).primaryCommitText)
+        // An ordinary word that spells the token keeps its place before a rare one that also does.
+        assertEquals("पनि", resolve("pani" to 1.0).primaryCommitText)
     }
 }
