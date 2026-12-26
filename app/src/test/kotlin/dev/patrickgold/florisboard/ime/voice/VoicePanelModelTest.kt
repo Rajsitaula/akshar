@@ -44,6 +44,13 @@ class VoicePanelModelTest {
                 VoicePanelModel.screen(VoiceDecision.EnglishNotInEdition(true), permission),
             )
             assertEquals(
+                VoicePanelScreen.OnDeviceEnglishUnavailable(canDownloadModel = true, canDictateNepali = true),
+                VoicePanelModel.screen(
+                    VoiceDecision.OnDeviceEnglishUnavailable(canDownloadModel = true, canDictateNepali = true),
+                    permission,
+                ),
+            )
+            assertEquals(
                 VoicePanelScreen.OnDeviceUnsupported(canUseSystem = false),
                 VoicePanelModel.screen(VoiceDecision.OnDeviceUnsupported(false), permission),
             )
@@ -77,9 +84,17 @@ class VoicePanelModelTest {
             VoicePanelScreen.PermissionNeeded(
                 VoicePermissionStatus.DENIED,
                 VoicePermissionAction.REQUEST,
-                onDevice = false,
+                onDevice = true,
             ),
             VoicePanelModel.screen(systemOnDeviceStart, VoicePermissionStatus.DENIED),
+        )
+        assertEquals(
+            VoicePanelScreen.PermissionNeeded(
+                VoicePermissionStatus.NOT_REQUESTED,
+                VoicePermissionAction.REQUEST,
+                onDevice = false,
+            ),
+            VoicePanelModel.screen(systemDefaultStart, VoicePermissionStatus.NOT_REQUESTED),
         )
         assertEquals(
             VoicePanelScreen.PermissionNeeded(
@@ -152,6 +167,7 @@ class VoicePanelModelTest {
             permission,
             VoicePanelScreen.SystemConsent(VoiceLanguage.ENGLISH),
             VoicePanelScreen.EnglishNotInEdition(true),
+            VoicePanelScreen.OnDeviceEnglishUnavailable(canDownloadModel = true, canDictateNepali = true),
             VoicePanelScreen.OnDeviceUnsupported(true),
             VoicePanelScreen.SystemUnavailable(VoiceLanguage.ENGLISH, true),
         )
@@ -275,6 +291,14 @@ class VoicePanelModelTest {
         )
         // Only the on-device wording may promise that speech stays on the phone.
         assertFalse(VoicePanelStrings.PERMISSION_SYSTEM.contains("never sent"))
+        assertEquals(
+            VoicePanelStrings.ON_DEVICE_ENGLISH_MODEL_MISSING,
+            VoicePanelModel.onDeviceEnglishUnavailableMessage(canDownloadModel = true),
+        )
+        assertEquals(
+            VoicePanelStrings.ON_DEVICE_ENGLISH_UNAVAILABLE,
+            VoicePanelModel.onDeviceEnglishUnavailableMessage(canDownloadModel = false),
+        )
     }
 
     @Test

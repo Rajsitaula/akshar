@@ -13,14 +13,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License: Apache 2.0"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg" alt="Android 8.0+">
   <a href="https://github.com/Rajsitaula/akshar/actions/workflows/android.yml"><img src="https://github.com/Rajsitaula/akshar/actions/workflows/android.yml/badge.svg" alt="Akshar CI"></a>
-  <a href="https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.1"><img src="https://img.shields.io/badge/Alpha-v0.9.0--alpha.1-orange.svg" alt="Alpha: v0.9.0-alpha.1"></a>
+  <a href="https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.2"><img src="https://img.shields.io/badge/Alpha-v0.9.0--alpha.2-orange.svg" alt="Alpha: v0.9.0-alpha.2"></a>
   <a href="https://github.com/Rajsitaula/akshar/wiki"><img src="https://img.shields.io/badge/Wiki-English%20%2B%20%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%E0%A5%80-0969DA.svg" alt="Akshar Wiki"></a>
 </p>
 
 <p align="center">
   <a href="#google-play-closed-testing"><strong>Google Play Closed Testing</strong></a> &middot;
   <a href="#f-droid--obtainium"><strong>F-Droid &amp; Obtainium</strong></a> &middot;
-  <a href="https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.1"><strong>Download Android Alpha</strong></a> &middot;
+  <a href="https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.2"><strong>Download Android Alpha</strong></a> &middot;
   <a href="https://github.com/Rajsitaula/akshar/wiki"><strong>Wiki (EN / नेपाली)</strong></a> &middot;
   <a href="https://github.com/Rajsitaula/akshar/discussions"><strong>Community Discussions</strong></a> &middot;
   <a href="https://github.com/Rajsitaula/akshar/issues/new/choose"><strong>Report a Bug</strong></a>
@@ -28,7 +28,7 @@
 
 ---
 
-## Download Android Alpha (`v0.9.0-alpha.1`)
+## Download Android Alpha (`v0.9.0-alpha.2`)
 
 Install permanently signed Akshar on Android 8.0+ side-by-side with Gboard, Hamro Keyboard, or FlorisBoard (`org.projectakshar.keyboard`):
 
@@ -71,13 +71,13 @@ https://play.google.com/store/apps/details?id=org.projectakshar.keyboard
 
 | Edition | Direct APK Download | Permissions &amp; What Is Inside |
 | :--- | :--- | :--- |
-| **Strict Offline Edition** | **[Download `akshar-v0.9.0-alpha.1-offline.apk`](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.1/akshar-v0.9.0-alpha.1-offline.apk)** | **CI-verified zero `INTERNET` and zero `RECORD_AUDIO`.** Nepali &amp; English typing, neural Romanized transliteration, predictions, emoji search, stickers, Emoji Studio, and Nepali utilities, all on the device. It contains an inference runtime (ONNX Runtime) and the transliteration model, but no speech model and no microphone access. This is the edition in Akshar's self-hosted F-Droid repository. |
-| **Offline Complete Edition** | **[Download `akshar-v0.9.0-alpha.1-offline-complete.apk`](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.1/akshar-v0.9.0-alpha.1-offline-complete.apk)** | **CI-verified zero `INTERNET`;** `RECORD_AUDIO` for voice typing only. Everything in Strict Offline plus experimental on-device Nepali voice typing with the bundled Shrota model (audio never leaves the phone). This is the edition built for Google Play. |
-| **Full Edition** | **[Download `akshar-v0.9.0-alpha.1-full.apk`](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.1/akshar-v0.9.0-alpha.1-full.apk)** | Zero `INTERNET` today; `RECORD_AUDIO` for voice typing. Everything in Offline Complete plus voice typing through Android's own speech service (English dictation, and Nepali if you choose it). On a phone without an on-device recognizer that service may send audio to its provider; Akshar shows a notice before the first use. |
+| **Strict Offline Edition** | **[Download `akshar-v0.9.0-alpha.2-offline.apk`](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.2/akshar-v0.9.0-alpha.2-offline.apk)** | **CI-verified zero `INTERNET` and zero `RECORD_AUDIO`.** Nepali &amp; English typing (including authentic Preeti Half-Shift), neural Romanized transliteration, predictions, emoji search, stickers, Emoji Studio, and Nepali utilities, all on the device. It contains an inference runtime (ONNX Runtime) and the transliteration model, but no speech model and no microphone access. This is the edition in Akshar's self-hosted F-Droid repository. |
+| **Offline Complete Edition** | **[Download `akshar-v0.9.0-alpha.2-offline-complete.apk`](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.2/akshar-v0.9.0-alpha.2-offline-complete.apk)** | **CI-verified zero `INTERNET`;** `RECORD_AUDIO` for voice typing only. Everything in Strict Offline plus automatic on-device voice typing by active layout: bundled Shrota ASR for all Nepali layouts (including Romanized) and Android's built-in on-device speech recognizer for English (Android 12+, zero cloud fallback). This is the edition built for Google Play. |
+| **Full Edition** | **[Download `akshar-v0.9.0-alpha.2-full.apk`](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.2/akshar-v0.9.0-alpha.2-full.apk)** | Zero `INTERNET` today; `RECORD_AUDIO` for voice typing. Everything in Offline Complete plus optional Android system speech recognition fallback requiring explicit one-time user consent (and optional Android speech for Nepali). |
 
 *The three editions share one application ID and one signing key, so only one of them can be installed at a time, and Android installs another edition of the same or a newer version over it as an update. Offline Complete was called Offline Voice during development (its Gradle flavor is still `voice`). Release assets up to `v0.8.0-alpha.1` were named `akshar-<tag>-offline-release.apk` and `akshar-<tag>-full-release.apk`.*
 
-- **[Release Notes, SBOMs, Licence Notices, Build Provenance, Signing Cert &amp; `SHA256SUMS.txt` (`v0.9.0-alpha.1`)](https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.1)** &middot; **[Installation Guide](https://github.com/Rajsitaula/akshar/wiki/Installation)** &middot; **[नेपाली इन्स्टलेसन गाइड](https://github.com/Rajsitaula/akshar/wiki/Installation-ne)**
+- **[Release Notes, SBOMs, Licence Notices, Build Provenance, Signing Cert &amp; `SHA256SUMS.txt` (`v0.9.0-alpha.2`)](https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.2)** &middot; **[Installation Guide](https://github.com/Rajsitaula/akshar/wiki/Installation)** &middot; **[नेपाली इन्स्टलेसन गाइड](https://github.com/Rajsitaula/akshar/wiki/Installation-ne)**
 
 ### F-Droid &amp; Obtainium
 

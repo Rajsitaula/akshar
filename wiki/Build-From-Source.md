@@ -9,7 +9,7 @@ Every component of the **Akshar (अक्षर)** ecosystem - Android Keyboard
 <!-- AKSHAR:GENERATED:START id="android-toolchain" -->
 | Component | Version / Value | Source |
 | :--- | :--- | :--- |
-| **Version Name / Code** | `0.9.0-alpha.1` (`10`) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
+| **Version Name / Code** | `0.9.0-alpha.2` (`11`) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **Application ID** | `org.projectakshar.keyboard` (`.debug` on debug builds) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **Android SDK Levels** | `minSdk` `26` · `targetSdk` `36` · `compileSdk` `36` | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **Gradle Wrapper** | `9.6.0` | [`gradle/wrapper/gradle-wrapper.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle/wrapper/gradle-wrapper.properties) |

@@ -181,21 +181,26 @@ configure<ApplicationExtension> {
             dimension = "edition"
             buildConfigField("boolean", "IS_OFFLINE_EDITION", "true")
             buildConfigField("boolean", "HAS_ONDEVICE_VOICE", "false")
+            buildConfigField("boolean", "HAS_ONDEVICE_ENGLISH_VOICE", "false")
             buildConfigField("boolean", "HAS_SYSTEM_VOICE", "false")
         }
-        // Offline Complete: Strict Offline plus RECORD_AUDIO and on-device Shrota voice typing.
-        // Still no INTERNET, and it never talks to a system speech recognition service.
+        // Offline Complete (Google Play & GitHub): Strict Offline plus RECORD_AUDIO, on-device
+        // Shrota Nepali voice typing, and Android on-device English voice typing. Still zero
+        // INTERNET and never falls back to cloud speech recognition.
         create("voice") {
             dimension = "edition"
             buildConfigField("boolean", "IS_OFFLINE_EDITION", "true")
             buildConfigField("boolean", "HAS_ONDEVICE_VOICE", "true")
+            buildConfigField("boolean", "HAS_ONDEVICE_ENGLISH_VOICE", "true")
             buildConfigField("boolean", "HAS_SYSTEM_VOICE", "false")
         }
-        // Full: on-device voice typing plus the optional system speech recognizer.
+        // Full (GitHub): both on-device voice engines plus optional system speech recognition
+        // fallback requiring explicit user consent.
         create("full") {
             dimension = "edition"
             buildConfigField("boolean", "IS_OFFLINE_EDITION", "false")
             buildConfigField("boolean", "HAS_ONDEVICE_VOICE", "true")
+            buildConfigField("boolean", "HAS_ONDEVICE_ENGLISH_VOICE", "true")
             buildConfigField("boolean", "HAS_SYSTEM_VOICE", "true")
         }
     }

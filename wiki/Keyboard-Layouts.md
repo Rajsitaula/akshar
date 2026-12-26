@@ -25,7 +25,7 @@ Akshar treats Nepali typography as a first-class engineering discipline. Unlike 
 | `3` | `DIRECT_NEPALI_ALPHABET` | `ne-NP` | `nepali_alphabet` | `devanagari` | `devanagari-unicode` | `ne-alphabet` | `NepaliDevanagariProvider` |
 | `4` | `ENGLISH_QWERTY` | `en-US` | `qwerty` | `default` | `appender` | `en` | `LatinLanguageProvider` |
 | `5` | `UNICODE_PHONETIC` | `ne-NP` | `nepali_unicode_phonetic` | `devanagari` | `devanagari-unicode` | `ne-unicode-phonetic` | `NepaliDevanagariProvider` |
-| `6` | `PREETI_HALF_SHIFT` | `ne-NP` | `nepali_bakaman_preeti` | `devanagari` | `devanagari-unicode` | `ne-bakaman` | `NepaliDevanagariProvider` |
+| `6` | `PREETI_HALF_SHIFT` | `ne-NP` | `nepali_bakaman_preeti` | `devanagari` | `devanagari-unicode` | `ne-preeti` | `NepaliDevanagariProvider` |
 
 *Source: [`app/src/main/kotlin/dev/patrickgold/florisboard/ime/core/AksharDefaultSubtypes.kt`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/kotlin/dev/patrickgold/florisboard/ime/core/AksharDefaultSubtypes.kt)*
 
@@ -34,12 +34,13 @@ Akshar treats Nepali typography as a first-class engineering discipline. Unlike 
 | Group | Layout ID | Display Label | Direction | File |
 | :--- | :--- | :--- | :--- | :--- |
 | `characters` | `nepali_bakaman` | Nepali Traditional (बकमान) | `ltr` | [`nepali_bakaman.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/characters/nepali_bakaman.json) |
-| `characters` | `nepali_bakaman_preeti` | Nepali Bakaman (Preeti Half-Consonants) | `ltr` | [`nepali_bakaman_preeti.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/characters/nepali_bakaman_preeti.json) |
+| `characters` | `nepali_bakaman_preeti` | Nepali Preeti (Half-Shift) | `ltr` | [`nepali_bakaman_preeti.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/characters/nepali_bakaman_preeti.json) |
 | `characters` | `nepali_alphabet` | Nepali Alphabet (सरल वर्णमाला) | `ltr` | [`nepali_alphabet.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/characters/nepali_alphabet.json) |
 | `characters` | `nepali_romanized` | Nepali Romanized (रोमनाइज्ड) | `ltr` | [`nepali_romanized.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/characters/nepali_romanized.json) |
 | `characters` | `nepali_unicode_phonetic` | Nepali Unicode Phonetic (ट ौ े र त य) | `ltr` | [`nepali_unicode_phonetic.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/characters/nepali_unicode_phonetic.json) |
 | `characters` | `qwerty` | QWERTY | `ltr` | [`qwerty.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/characters/qwerty.json) |
 | `charactersMod` | `nepali_bakaman` | Nepali Bakaman | `ltr` | [`nepali_bakaman.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/charactersMod/nepali_bakaman.json) |
+| `charactersMod` | `nepali_bakaman_preeti` | Nepali Preeti Half-Shift | `ltr` | [`nepali_bakaman_preeti.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/charactersMod/nepali_bakaman_preeti.json) |
 | `charactersMod` | `nepali_alphabet` | Nepali Alphabet | `ltr` | [`nepali_alphabet.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/charactersMod/nepali_alphabet.json) |
 | `charactersMod` | `nepali_romanized` | Nepali Romanized | `ltr` | [`nepali_romanized.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/charactersMod/nepali_romanized.json) |
 | `numeric` | `nepali` | Nepali (Devanagari) | `ltr` | [`nepali.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/numeric/nepali.json) |

@@ -68,18 +68,19 @@ jobs:
             echo "ERROR: Unexpected android.permission.INTERNET found in ${EDITION}Release manifest!"
             exit 1
           fi
-          if grep -q "android.speech.RecognitionService" "$merged_manifest"; then
-            echo "ERROR: ${EDITION}Release manifest must not query system speech recognition services!"
-            exit 1
-          fi
           if [ "$EDITION" = "offline" ]; then
             if grep -q "android.permission.RECORD_AUDIO" "$merged_manifest"; then
               echo "ERROR: Unexpected android.permission.RECORD_AUDIO found in offlineRelease manifest!"
               exit 1
             fi
+            if grep -q "android.speech.RecognitionService" "$merged_manifest"; then
+              echo "ERROR: offlineRelease manifest must not query speech recognition services!"
+              exit 1
+            fi
           else
-            # Offline Complete: the microphone is the only added permission.
+            # Offline Complete: microphone + Android 11+ visibility for on-device English only; zero INTERNET.
             grep -q "android.permission.RECORD_AUDIO" "$merged_manifest"
+            grep -q "android.speech.RecognitionService" "$merged_manifest"
           fi
           # The permission matrix (scripts/ci/permission_matrix.json): the manifest that goes into the
           # bundle declares exactly the permissions listed for this edition, no more and no fewer.

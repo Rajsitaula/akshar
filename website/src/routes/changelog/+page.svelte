@@ -54,7 +54,7 @@
 	<article class="card stack-sm">
 		<div class="row-between">
 			<h2 class="release-title">
-				{CURRENT_RELEASE_TAG}: Three Editions, On-Device Nepali Voice Typing, Neural Transliteration, Emoji Studio, and a Dictionary From Open Sources
+				{CURRENT_RELEASE_TAG}: On-Device English Voice Typing for Offline Complete, Authentic Preeti Half-Shift, Typing Performance, and M3 Expressive Polish
 			</h2>
 			<div class="row-wrap">
 				<span class="badge badge-forest">{pickText(prefs.locale, 'Latest pre-release', 'नयाँ पूर्व-रिलिज')}</span>
@@ -67,6 +67,21 @@
 					{pickText(prefs.locale, 'GitHub Release', 'GitHub रिलिज')}
 				</a>
 			</div>
+		</div>
+		<ul class="clean-list">
+			<li><strong>Offline Complete (Google Play &amp; GitHub) now supports both Nepali and English on-device voice typing</strong> (<code>versionCode 11</code>): all Nepali layouts (including Romanized Nepali) automatically use Akshar's bundled Shrota ASR model, while English layouts automatically use Android's built-in on-device speech recognizer (Android 12+). Zero <code>INTERNET</code> permission and zero silent fallback to cloud speech; if offline English is unavailable, Akshar explains how to enable or install it.</li>
+			<li><strong>Authentic Preeti Half-Shift keyboard layout</strong> (<code>nepali_bakaman_preeti</code>): separated cleanly from Traditional Bakaman with direct Shift half-consonants, Reph/Paden/Halant composition, dedicated <code>ne-preeti</code> Alt-code conjunct popups, physical keyboard CapsLock parity, and website keyboard parity.</li>
+			<li><strong>Typing pipeline performance &amp; UI polish:</strong> single-pass neural encoding, zero-allocation edit-distance hot paths, smoother Android UI-thread input dispatch, compact default-off keypress popup, and Material 3 Expressive updates.</li>
+			<li><strong>Website Language Lab &amp; Voice Lab UX:</strong> streamlined 1-click <code>/moderate</code> queue, Stop-to-auto-send on <code>/voice</code>, session-scoped consent across lab forms, and built-in offline Romanized and Preeti typing helpers.</li>
+		</ul>
+	</article>
+
+	<article class="card stack-sm">
+		<div class="row-between">
+			<h2 class="release-title">
+				v0.9.0-alpha.1: Three Editions, On-Device Nepali Voice Typing, Neural Transliteration, Emoji Studio, and a Dictionary From Open Sources
+			</h2>
+			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
 		<ul class="clean-list">
 			<li><strong>Not yet tested on a phone by the project.</strong> Everything in this release (<code>versionCode 10</code>) was built and checked by automated tests; nothing in it has been tested on a physical Android device by the project. Voice typing, neural transliteration, and Emoji Studio are <strong>experimental</strong>.</li>

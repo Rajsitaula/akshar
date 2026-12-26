@@ -24,6 +24,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.speech.ModelDownloadListener
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -88,8 +90,11 @@ sealed interface VoiceState {
 }
 
 /**
- * Main-thread-safe wrapper around Android's [SpeechRecognizer] for in-IME voice typing. Full
- * Edition only: in every other edition [startListening] reports an error and touches nothing.
+ * Main-thread-safe wrapper around Android's [SpeechRecognizer] for in-IME voice typing.
+ * Full Edition permits both [SystemRecognizerMode.ON_DEVICE] and consented
+ * [SystemRecognizerMode.DEFAULT_PREFER_OFFLINE]; Offline Complete Edition permits strictly
+ * [SystemRecognizerMode.ON_DEVICE] for [VoiceLanguage.ENGLISH] and refuses every other mode
+ * or language; Strict Offline Edition refuses every call and touches nothing.
  *
  * Lifecycle guarantees:
  * - No recognizer exists while idle. One is created by [startListening] and destroyed as soon as
@@ -106,6 +111,12 @@ class VoiceInputController(context: Context) {
 
         /** After stop, the final result is awaited for this long. */
         const val FINISH_TIMEOUT_MS = 8_000L
+
+        /** Safety cleanup delay for an API 33 one-shot model download trigger. */
+        private const val MODEL_DOWNLOAD_DISPATCH_CLEANUP_MS = 3_000L
+
+        /** Safety cleanup timeout for an API 34+ model download listener. */
+        private const val MODEL_DOWNLOAD_TIMEOUT_MS = 15_000L
 
         const val MESSAGE_NOT_IN_EDITION =
             "यो संस्करणमा Android स्पिच छैन। " +
@@ -150,6 +161,25 @@ class VoiceInputController(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
             return runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
         }
+
+        /** Whether Android can trigger an on-device speech pack download directly (API 33+). */
+        fun isModelDownloadSupported(context: Context): Boolean =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && isOnDeviceRecognitionAvailable(context)
+
+        /** Settings screens where the user can enable or install offline speech recognition. */
+        fun speechSettingsIntents(): List<Intent> = listOf(
+            Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(Settings.ACTION_LOCALE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+
+        /** Opens Android's speech or language settings where offline English can be installed. */
+        fun openSpeechSettings(context: Context): Boolean {
+            for (intent in speechSettingsIntents()) {
+                if (runCatching { context.startActivity(intent) }.isSuccess) return true
+            }
+            return false
+        }
     }
 
     private val appContext = context.applicationContext
@@ -169,6 +199,8 @@ class VoiceInputController(context: Context) {
     private var onFinalResultCallback: ((String) -> Unit)? = null
     private var watchdog: Runnable? = null
     private var activeMode: SystemRecognizerMode? = null
+    private var downloadRecognizer: SpeechRecognizer? = null
+    private var downloadCleanup: Runnable? = null
 
     fun isRecognitionAvailable(context: Context): Boolean = Companion.isRecognitionAvailable(context)
 
@@ -179,7 +211,13 @@ class VoiceInputController(context: Context) {
      */
     fun startListening(language: VoiceLanguage, mode: SystemRecognizerMode, onFinalResult: (String) -> Unit) {
         runOnMain {
-            if (!BuildConfig.HAS_SYSTEM_VOICE) {
+            val allowed = when (mode) {
+                SystemRecognizerMode.ON_DEVICE ->
+                    BuildConfig.HAS_SYSTEM_VOICE ||
+                        (BuildConfig.HAS_ONDEVICE_ENGLISH_VOICE && language == VoiceLanguage.ENGLISH)
+                SystemRecognizerMode.DEFAULT_PREFER_OFFLINE -> BuildConfig.HAS_SYSTEM_VOICE
+            }
+            if (!allowed) {
                 fail(VoiceState.Error(MESSAGE_NOT_IN_EDITION))
                 return@runOnMain
             }
@@ -253,6 +291,87 @@ class VoiceInputController(context: Context) {
         }
     }
 
+    /**
+     * Asks Android's on-device speech service (API 33+) to download the offline model for
+     * [language]. Executed by Android's system speech provider; Akshar itself requires zero
+     * `INTERNET` permission. [onResult] runs on the main thread with `true` when Android
+     * accepted or scheduled the download, and `false` otherwise.
+     */
+    fun requestOnDeviceModelDownload(language: VoiceLanguage, onResult: (Boolean) -> Unit) {
+        runOnMain {
+            val allowed = BuildConfig.HAS_SYSTEM_VOICE ||
+                (BuildConfig.HAS_ONDEVICE_ENGLISH_VOICE && language == VoiceLanguage.ENGLISH)
+            if (!allowed || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                !isOnDeviceRecognitionAvailable(appContext)
+            ) {
+                onResult(false)
+                return@runOnMain
+            }
+            destroyDownloadRecognizerInternal()
+            val recognizer = runCatching {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
+            }.getOrNull()
+            if (recognizer == null) {
+                onResult(false)
+                return@runOnMain
+            }
+            downloadRecognizer = recognizer
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.localeTag)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language.localeTag)
+                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                var finished = false
+                fun finish(ok: Boolean) {
+                    if (finished) return
+                    finished = true
+                    if (downloadRecognizer === recognizer) {
+                        destroyDownloadRecognizerInternal()
+                    } else {
+                        runCatching { recognizer.destroy() }
+                    }
+                    onResult(ok)
+                }
+                val cleanup = Runnable { finish(false) }
+                downloadCleanup = cleanup
+                mainHandler.postDelayed(cleanup, MODEL_DOWNLOAD_TIMEOUT_MS)
+                val dispatched = runCatching {
+                    recognizer.triggerModelDownload(
+                        intent,
+                        ContextCompat.getMainExecutor(appContext),
+                        object : ModelDownloadListener {
+                            override fun onProgress(completedPercent: Int) = Unit
+                            override fun onSuccess() = finish(true)
+                            override fun onScheduled() = finish(true)
+                            override fun onError(error: Int) = finish(false)
+                        },
+                    )
+                }.isSuccess
+                if (!dispatched) finish(false)
+            } else {
+                val dispatched = runCatching {
+                    recognizer.triggerModelDownload(intent)
+                }.isSuccess
+                if (dispatched) {
+                    // Leave the binder alive briefly so Android's async service connection delivers
+                    // MSG_TRIGGER_MODEL_DOWNLOAD before the handle is torn down.
+                    val cleanup = Runnable {
+                        if (downloadRecognizer === recognizer) {
+                            destroyDownloadRecognizerInternal()
+                        }
+                    }
+                    downloadCleanup = cleanup
+                    mainHandler.postDelayed(cleanup, MODEL_DOWNLOAD_DISPATCH_CLEANUP_MS)
+                    onResult(true)
+                } else {
+                    destroyDownloadRecognizerInternal()
+                    onResult(false)
+                }
+            }
+        }
+    }
+
     /** Stops at once and discards everything that was not delivered yet. */
     fun cancel() {
         runOnMain {
@@ -262,8 +381,15 @@ class VoiceInputController(context: Context) {
         }
     }
 
-    /** Same as [cancel]. Kept as its own name because the panel calls it when it goes away. */
-    fun destroy() = cancel()
+    /** Releases any active recognizer and any pending model-download handle when the panel closes. */
+    fun destroy() {
+        runOnMain {
+            runCatching { speechRecognizer?.cancel() }
+            destroyRecognizerInternal()
+            destroyDownloadRecognizerInternal()
+            _state.value = VoiceState.Idle
+        }
+    }
 
     fun clearError() {
         runOnMain {
@@ -279,7 +405,7 @@ class VoiceInputController(context: Context) {
         } else {
             null
         }
-        SystemRecognizerMode.DEFAULT_PREFER_OFFLINE -> if (isRecognitionAvailable(appContext)) {
+        SystemRecognizerMode.DEFAULT_PREFER_OFFLINE -> if (BuildConfig.HAS_SYSTEM_VOICE && isRecognitionAvailable(appContext)) {
             SpeechRecognizer.createSpeechRecognizer(appContext)
         } else {
             null
@@ -332,6 +458,16 @@ class VoiceInputController(context: Context) {
         activeMode = null
         val recognizer = speechRecognizer
         speechRecognizer = null
+        if (recognizer != null) {
+            runCatching { recognizer.destroy() }
+        }
+    }
+
+    private fun destroyDownloadRecognizerInternal() {
+        downloadCleanup?.let { mainHandler.removeCallbacks(it) }
+        downloadCleanup = null
+        val recognizer = downloadRecognizer
+        downloadRecognizer = null
         if (recognizer != null) {
             runCatching { recognizer.destroy() }
         }

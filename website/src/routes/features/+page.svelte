@@ -152,8 +152,8 @@
 			),
 			desc: pickText(
 				prefs.locale,
-				'Pure-Kotlin offline handwriting and physical keyboard mapping. Voice typing is absent in Strict Offline, on-device Nepali in Offline Complete, and adds Android speech in Full.',
-				'अफलाइन हस्तलेखन र भौतिक किबोर्ड म्यापिङ। भ्वाइस टाइपिङ पूर्ण अफलाइनमा छैन, Offline Complete मा फोनमै नेपाली र पूर्ण संस्करणमा Android स्पिच थपिन्छ।'
+				'Pure-Kotlin offline handwriting and physical keyboard mapping. Voice typing is absent in Strict Offline, runs on-device for both Nepali (Shrota) and English (Android on-device) in Offline Complete, and adds consented system fallback in Full.',
+				'अफलाइन हस्तलेखन र भौतिक किबोर्ड म्यापिङ। भ्वाइस टाइपिङ पूर्ण अफलाइनमा छैन, Offline Complete मा फोनमै नेपाली (Shrota) र अङ्ग्रेजी (Android अन-डिभाइस) दुवै चल्छ, र पूर्ण संस्करणमा सहमतिमा प्रणाली स्पिच विकल्प थपिन्छ।'
 			)
 		},
 		{
@@ -238,7 +238,7 @@
 		{
 			capability: 'android.permission.RECORD_AUDIO',
 			offline: pickText(prefs.locale, 'Absent (no mic access)', 'छैन (माइक्रोफोन पहुँच छैन)'),
-			complete: pickText(prefs.locale, 'On mic tap only (on-device Nepali)', 'ट्यापमा मात्र (फोनमै नेपाली)'),
+			complete: pickText(prefs.locale, 'On mic tap only (on-device Nepali & English)', 'ट्यापमा मात्र (फोनमै नेपाली र अङ्ग्रेजी)'),
 			full: pickText(prefs.locale, 'On mic tap only', 'ट्यापमा मात्र')
 		},
 		{
@@ -260,10 +260,16 @@
 			full: pickText(prefs.locale, 'Included (audio never saved)', 'समावेश (आवाज बचत हुँदैन)')
 		},
 		{
-			capability: pickText(prefs.locale, 'Android system speech service', 'Android प्रणाली स्पिच सेवा'),
+			capability: pickText(prefs.locale, 'Android on-device English speech (API 31+)', 'Android अन-डिभाइस अङ्ग्रेजी स्पिच (API 31+)'),
+			offline: pickText(prefs.locale, 'Not included', 'समावेश छैन'),
+			complete: pickText(prefs.locale, 'Included (zero cloud fallback)', 'समावेश (क्लाउडमा जाँदैन)'),
+			full: pickText(prefs.locale, 'Included', 'समावेश')
+		},
+		{
+			capability: pickText(prefs.locale, 'Consented Android system speech fallback', 'सहमतिमा Android प्रणाली स्पिच विकल्प'),
 			offline: pickText(prefs.locale, 'Not included', 'समावेश छैन'),
 			complete: pickText(prefs.locale, 'Not included', 'समावेश छैन'),
-			full: pickText(prefs.locale, 'Optional (separate app policy)', 'ऐच्छिक (छुट्टै एप नीति)')
+			full: pickText(prefs.locale, 'Optional (explicit one-time consent)', 'ऐच्छिक (एकपटक स्पष्ट सहमति)')
 		},
 		{
 			capability: pickText(prefs.locale, 'Ads, trackers, keystroke telemetry', 'विज्ञापन, ट्र्याकर र टेलिमेट्री'),

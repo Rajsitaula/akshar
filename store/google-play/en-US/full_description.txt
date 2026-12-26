@@ -6,7 +6,7 @@
 <ul>
   <li><b>Six built-in layouts:</b> Traditional Nepali Bakaman, Preeti Half-Shift mode, Romanized Nepali (type <i>hamro</i> to get <i>हाम्रो</i>), Direct Unicode Phonetic, Direct Nepali Alphabet (वर्णमाला), and English QWERTY</li>
   <li><b>No internet permission:</b> the app cannot open a network connection. Zero ads, zero trackers, and zero mandatory accounts</li>
-  <li><b>Nepali voice typing on your phone (experimental):</b> tap the microphone key and speak Nepali. Speech is recognized on the device; audio is never saved and cannot leave the phone. The microphone opens only after your tap, and you can skip the permission</li>
+  <li><b>Nepali &amp; English voice typing on your phone (experimental):</b> tap the microphone key and speak. Nepali layouts (including Romanized Nepali) use our bundled on-device Shrota ASR model; English layouts use Android's built-in on-device speech recognizer (Android 12+, with offline English installed) and never silently fall back to cloud speech. Audio is never saved, the microphone opens only after your tap, and you can skip the permission</li>
   <li><b>Nepali Language Intelligence:</b> Offline Devanagari transliteration with an on-device neural model (experimental), mixed Nepali-English typing, suggestions, swipe typing, conservative autocorrection with 1-tap Undo, and personal dictionary management</li>
   <li><b>Devanagari-First Editing:</b> Step-by-step Devanagari Backspace, ZWJ/ZWNJ joiner key, the full stop key types । in Romanized Nepali, and Smartbar Flag Language Switch</li>
   <li><b>Nepali Utilities:</b> Bikram Sambat (BS) calendar and date widget, Nepali snippets, Devanagari-Latin numeral converter, and Preeti-to-Unicode converter</li>

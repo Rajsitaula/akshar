@@ -343,6 +343,10 @@ jobs:
             echo "ERROR: RECORD_AUDIO permission detected in Strict Offline debug manifest!"
             exit 1
           fi
+          if grep -q "android.speech.RecognitionService" "$MERGED_OFFLINE"; then
+            echo "ERROR: RecognitionService query detected in Strict Offline debug manifest!"
+            exit 1
+          fi
           MERGED_FULL=$(find app/build/intermediates/merged_manifests/fullDebug -name AndroidManifest.xml | head -n 1)
           echo "Checking merged Full manifest: $MERGED_FULL"
           test -n "$MERGED_FULL"
@@ -355,11 +359,8 @@ jobs:
             echo "ERROR: INTERNET permission detected in Offline Complete debug manifest!"
             exit 1
           fi
-          if grep -q "android.speech.RecognitionService" "$MERGED_VOICE"; then
-            echo "ERROR: Offline Complete debug manifest must not query system speech recognition services!"
-            exit 1
-          fi
-          echo "Verified: Strict Offline has zero INTERNET & zero RECORD_AUDIO; Offline Complete has RECORD_AUDIO and zero INTERNET; Full declares RECORD_AUDIO."
+          grep -q "android.speech.RecognitionService" "$MERGED_VOICE"
+          echo "Verified: Strict Offline has zero INTERNET, zero RECORD_AUDIO & zero RecognitionService; Offline Complete has RECORD_AUDIO, on-device RecognitionService visibility & zero INTERNET; Full declares RECORD_AUDIO."
 
       # Every edition carries the TransliterationLM model and ONNX Runtime; the debug builds also carry
       # the reference answers of the parity self-test. The files are in the repository: nothing is

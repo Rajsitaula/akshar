@@ -94,8 +94,8 @@
 			<p class="card-copy">
 				{pickText(
 					prefs.locale,
-					'Adds experimental on-device Nepali voice typing using the bundled Shrota model. Declares RECORD_AUDIO and never INTERNET. The microphone opens only after you tap the mic key, audio stays in memory only, is never written to storage, and voice typing is disabled in password, PIN, OTP, and payment fields.',
-					'सँगै आउने Shrota मोडेलबाट फोनमै नेपाली भ्वाइस टाइपिङ थप्छ। RECORD_AUDIO अनुमति छ, INTERNET कहिल्यै छैन। माइक्रोफोन कुञ्जी थिचेपछि मात्र खुल्छ, आवाज भण्डारणमा बचत हुँदैन र पासवर्ड, PIN, OTP तथा भुक्तानी फिल्डमा चल्दैन।'
+					'Adds experimental on-device Nepali and English voice typing: bundled Shrota ASR for all Nepali layouts (including Romanized) and Android’s built-in on-device speech recognizer (Android 12+) for English layouts. Declares RECORD_AUDIO and never INTERNET, and never silently falls back to cloud speech. The microphone opens only after you tap the mic key, audio is never saved, and voice typing is disabled in password, PIN, OTP, and payment fields.',
+					'प्रयोगात्मक फोनमै नेपाली र अङ्ग्रेजी भ्वाइस टाइपिङ थप्छ: रोमनाइज्डसहित सबै नेपाली लेआउटमा सँगै आउने Shrota मोडेल र अङ्ग्रेजी लेआउटमा Android को अन-डिभाइस स्पिच सेवा (Android 12+)। RECORD_AUDIO अनुमति छ, INTERNET कहिल्यै छैन, र क्लाउड स्पिचमा कहिल्यै आफैँ जाँदैन। माइक्रोफोन ट्यापमा मात्र खुल्छ, आवाज बचत हुँदैन र पासवर्ड, PIN, OTP तथा भुक्तानी फिल्डमा चल्दैन।'
 				)}
 			</p>
 		</section>
@@ -109,8 +109,8 @@
 			<p class="card-copy">
 				{pickText(
 					prefs.locale,
-					'Adds voice typing through your device’s Android system SpeechRecognizer. Akshar prefers the on-device recognizer first; if unavailable, the device’s default speech service operates under its own privacy terms only after a one-time notice.',
-					'तपाईंको फोनको Android प्रणाली SpeechRecognizer बाट भ्वाइस टाइपिङ थप्छ। अक्षरले पहिले अफलाइन सेवालाई प्राथमिकता दिन्छ; उपलब्ध नभएमा मात्र एकपटक सूचना स्वीकार गरेपछि प्रणाली स्पिच सेवा आफ्नै नीतिअनुसार चल्न सक्छ।'
+					'Includes both on-device engines plus optional Android system speech fallback (and optional Android speech for Nepali). Akshar prefers the on-device recognizer first; if unavailable, the device’s default speech service operates under its own privacy terms only after an explicit one-time notice.',
+					'दुवै अन-डिभाइस इन्जिनका साथै ऐच्छिक Android प्रणाली स्पिच विकल्प थप्छ। अक्षरले पहिले अफलाइन सेवालाई प्राथमिकता दिन्छ; उपलब्ध नभएमा मात्र एकपटक स्पष्ट सूचना स्वीकार गरेपछि प्रणाली स्पिच सेवा आफ्नै नीतिअनुसार चल्न सक्छ।'
 				)}
 			</p>
 		</section>

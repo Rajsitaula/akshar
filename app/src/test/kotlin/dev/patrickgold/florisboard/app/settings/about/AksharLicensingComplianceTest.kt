@@ -136,19 +136,23 @@ class AksharLicensingComplianceTest {
 
         assertFalse(baseManifest.contains("android.permission.INTERNET"), "Base/Offline manifest must not declare INTERNET")
         assertFalse(baseManifest.contains("android.permission.RECORD_AUDIO"), "Base/Offline manifest must not declare RECORD_AUDIO")
+        assertFalse(
+            baseManifest.contains("android.speech.RecognitionService"),
+            "Base/Offline manifest must not query speech recognition services",
+        )
         assertTrue(fullManifest.contains("android.permission.RECORD_AUDIO"), "Full manifest must declare RECORD_AUDIO")
         assertFalse(fullManifest.contains("android.permission.INTERNET"), "Full manifest must not declare INTERNET")
 
-        // Offline Complete Edition: the microphone only. No network and no route to a system recognizer.
+        // Offline Complete Edition: microphone + Android 11+ visibility for on-device English only; zero INTERNET.
         val voiceManifest = File(appDir, "src/voice/AndroidManifest.xml").readText(Charsets.UTF_8)
         assertTrue(
             voiceManifest.contains("android.permission.RECORD_AUDIO"),
             "Voice manifest must declare RECORD_AUDIO",
         )
         assertFalse(voiceManifest.contains("android.permission.INTERNET"), "Voice manifest must not declare INTERNET")
-        assertFalse(
+        assertTrue(
             voiceManifest.contains("android.speech.RecognitionService"),
-            "Voice manifest must not query system speech recognition services",
+            "Voice manifest must declare RecognitionService visibility for Android on-device English recognition",
         )
         assertFalse(File(appDir, "src/offline/AndroidManifest.xml").exists(), "Strict Offline must add no permissions")
     }

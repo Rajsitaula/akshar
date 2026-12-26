@@ -12,6 +12,7 @@ Official Android pre-release APKs and SHA-256 checksums for **Akshar (अक्�
 <!-- AKSHAR:GENERATED:START id="releases-table" -->
 | Tag | Channel | Expected Artifacts (per release notes) | Release Notes |
 | :--- | :--- | :--- | :--- |
+| `v0.9.0-alpha.2` | Pre-Release | `akshar-v0.9.0-alpha.2-full.apk`, `akshar-v0.9.0-alpha.2-offline-complete.apk`, `akshar-v0.9.0-alpha.2-offline.apk` | [`v0.9.0-alpha.2.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.2.md) |
 | `v0.9.0-alpha.1` | Pre-Release | `akshar-v0.9.0-alpha.1-full.apk`, `akshar-v0.9.0-alpha.1-offline-complete.apk`, `akshar-v0.9.0-alpha.1-offline.apk` | [`v0.9.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.1.md) |
 | `v0.8.0-alpha.1` | Pre-Release | `akshar-v0.8.0-alpha.1-full-release.apk`, `akshar-v0.8.0-alpha.1-offline-release.apk` | [`v0.8.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.8.0-alpha.1.md) |
 | `v0.7.1-alpha.1` | Pre-Release | `akshar-v0.7.1-alpha.1-full-release.apk`, `akshar-v0.7.1-alpha.1-offline-release.apk` | [`v0.7.1-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.7.1-alpha.1.md) |
@@ -39,10 +40,10 @@ From `v0.9.0-alpha.1` every Android release ships three clearly named APKs from 
    - Includes 100% offline Bakaman, Romanized Nepali, Direct Unicode Phonetic, Direct Alphabet, English QWERTY, Nepali + English dictionaries, personal dictionary, offline handwriting, text editing panel, Nepali utilities, neural Romanized Nepali transliteration and Emoji Studio.
    - Contains an inference runtime (ONNX Runtime) and a transliteration model; contains no speech model and cannot open the microphone. This is the edition in the Akshar F-Droid repository.
 2. **`akshar-<tag>-offline-complete.apk` (Offline Complete Edition; build name `voice`, called Offline Voice while it was being developed):**
-   - Everything in Strict Offline, plus on-device Nepali **voice typing** with the bundled Shrota Tiny v9 model (`RECORD_AUDIO` declared in `app/src/voice/AndroidManifest.xml`, used only after a tap on the microphone key, blocked in password fields).
+   - Everything in Strict Offline, plus on-device Nepali **voice typing** with the bundled Shrota Tiny v9 model (all Nepali layouts including Romanized) and Android built-in on-device English voice typing (Android 12+, zero cloud fallback; `RECORD_AUDIO` declared in `app/src/voice/AndroidManifest.xml`, used only after a tap on the microphone key, blocked in password fields).
    - This is the edition built for Google Play from `v0.9.0-alpha.1` on.
 3. **`akshar-<tag>-full.apk` (Full Edition):**
-   - Everything in Offline Complete, plus voice typing through the Android speech service (`RECORD_AUDIO` declared in `app/src/full/AndroidManifest.xml`), and serves as the home for future opt-in connected features.
+   - Everything in Offline Complete, plus optional Android system speech recognition fallback requiring explicit one-time user consent (`RECORD_AUDIO` declared in `app/src/full/AndroidManifest.xml`), and serves as the home for future opt-in connected features.
 
 Releases up to `v0.8.0-alpha.1` shipped two APKs named `akshar-<tag>-offline-release.apk` and `akshar-<tag>-full-release.apk`. On a fork without the signing key the workflow publishes debug builds named `akshar-<tag>-offline-debug.apk`, `akshar-<tag>-offline-complete-debug.apk` and `akshar-<tag>-full-debug.apk`.
 

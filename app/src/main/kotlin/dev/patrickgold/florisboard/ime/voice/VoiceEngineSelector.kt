@@ -21,7 +21,10 @@ enum class VoiceEngine {
     /** Akshar's bundled Shrota model. Nepali only. Audio never leaves the device. */
     ON_DEVICE,
 
-    /** Android's `SpeechRecognizer`. Full Edition only. */
+    /**
+     * Android's `SpeechRecognizer`. Offline Complete uses [SystemRecognizerMode.ON_DEVICE] for
+     * English layouts only; Full Edition also supports Nepali and consented fallback.
+     */
     SYSTEM,
 }
 
@@ -49,8 +52,10 @@ data class VoiceEnvironment(
     val systemOnDeviceAvailable: Boolean,
     /** Android's default recognizer exists on this device. */
     val systemDefaultAvailable: Boolean,
+    /** `BuildConfig.HAS_ONDEVICE_ENGLISH_VOICE` (Offline Complete and Full Editions). */
+    val hasOnDeviceEnglishVoice: Boolean = hasSystemVoice,
 ) {
-    val hasAnyVoice: Boolean get() = hasOnDeviceVoice || hasSystemVoice
+    val hasAnyVoice: Boolean get() = hasOnDeviceVoice || hasSystemVoice || hasOnDeviceEnglishVoice
     val hasAnySystemRecognizer: Boolean get() = hasSystemVoice && (systemOnDeviceAvailable || systemDefaultAvailable)
 }
 
@@ -90,8 +95,19 @@ sealed interface VoiceDecision {
     /** The only usable recognizer may send audio off the device and the user has not agreed yet. */
     data class NeedsSystemConsent(val language: VoiceLanguage) : VoiceDecision
 
-    /** English keyboard in an edition without a system recognizer. */
+    /** English keyboard in an edition without any English recognizer. */
     data class EnglishNotInEdition(val canDictateNepali: Boolean) : VoiceDecision
+
+    /**
+     * Offline Complete Edition on an English layout when Android's on-device English recognizer
+     * is unavailable or missing its offline speech pack. Never falls back to cloud recognition.
+     * [canDownloadModel] is true when the device exposes an on-device recognition service (API 31+)
+     * that could not serve English (typically because the offline English pack is not installed).
+     */
+    data class OnDeviceEnglishUnavailable(
+        val canDownloadModel: Boolean,
+        val canDictateNepali: Boolean,
+    ) : VoiceDecision
 
     /** The bundled model cannot run on this device. Akshar never moves to another engine by itself. */
     data class OnDeviceUnsupported(val canUseSystem: Boolean) : VoiceDecision
@@ -127,12 +143,28 @@ object VoiceEngineSelector {
         val language = request.choice?.language ?: languageFor(request.keyboardLanguage)
         val nepaliOnDeviceUsable = env.hasOnDeviceVoice && env.onDeviceSupported
         if (language == VoiceLanguage.ENGLISH) {
-            // The bundled model is Nepali only, so English always means the system recognizer.
-            if (!env.hasSystemVoice) return VoiceDecision.EnglishNotInEdition(canDictateNepali = nepaliOnDeviceUsable)
-            return decideSystem(env, request, language, canDictateNepali = nepaliOnDeviceUsable)
+            // The bundled Shrota model is Nepali only, so English uses Android's recognizer.
+            if (env.hasSystemVoice) {
+                return decideSystem(env, request, language, canDictateNepali = nepaliOnDeviceUsable)
+            }
+            if (!env.hasOnDeviceEnglishVoice) {
+                return VoiceDecision.EnglishNotInEdition(canDictateNepali = nepaliOnDeviceUsable)
+            }
+            // Offline Complete Edition: strictly Android's on-device recognizer for English,
+            // never falling back to DEFAULT_PREFER_OFFLINE or cloud speech.
+            val onDeviceUsable = env.systemOnDeviceAvailable &&
+                VoiceLanguage.ENGLISH !in request.systemOnDeviceFailedLanguages
+            return if (onDeviceUsable) {
+                VoiceDecision.Start(VoiceEngine.SYSTEM, VoiceLanguage.ENGLISH, SystemRecognizerMode.ON_DEVICE)
+            } else {
+                VoiceDecision.OnDeviceEnglishUnavailable(
+                    canDownloadModel = env.systemOnDeviceAvailable,
+                    canDictateNepali = nepaliOnDeviceUsable,
+                )
+            }
         }
         return when (preferredNepaliEngine(env, request)) {
-            VoiceEngine.ON_DEVICE -> if (env.onDeviceSupported) {
+            VoiceEngine.ON_DEVICE -> if (nepaliOnDeviceUsable) {
                 VoiceDecision.Start(VoiceEngine.ON_DEVICE, VoiceLanguage.NEPALI)
             } else {
                 VoiceDecision.OnDeviceUnsupported(canUseSystem = env.hasAnySystemRecognizer)
@@ -193,7 +225,7 @@ object VoiceEngineSelector {
         val wanted = request.choice?.engine
             ?: if (request.nepaliProvider == VoiceProvider.SYSTEM) VoiceEngine.SYSTEM else VoiceEngine.ON_DEVICE
         return when {
-            // The Offline Complete Edition has no system recognizer, whatever a restored preference says.
+            // Offline Complete Edition uses Shrota for Nepali, whatever a restored preference says.
             !env.hasSystemVoice -> VoiceEngine.ON_DEVICE
             !env.hasOnDeviceVoice -> VoiceEngine.SYSTEM
             else -> wanted

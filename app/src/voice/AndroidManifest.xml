@@ -2,11 +2,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        Offline Complete Edition: microphone permission for on-device voice typing only.
-        There is deliberately no network permission and no package-visibility entry for system
-        speech recognition services, so this edition can never hand audio to another app or service.
+        Offline Complete Edition (Google Play & GitHub): microphone permission for on-device
+        voice typing only (bundled Shrota ASR for Nepali + Android on-device recognizer for English).
+        Zero INTERNET permission; cloud/default recognition fallback is strictly blocked in code.
     -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!--
+        Android 11+ package visibility required by SpeechRecognizer.isOnDeviceRecognitionAvailable
+        and SpeechRecognizer.createOnDeviceSpeechRecognizer for on-device English dictation only.
+        Declares no extra permissions.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application>
         <!-- Transparent activity used to request RECORD_AUDIO permission from the IME -->

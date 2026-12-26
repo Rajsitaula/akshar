@@ -19,10 +19,10 @@ that is active when the key is tapped, and `VoiceEngineSelector.decide` is the w
 | Edition | Keyboard layout | What the tap does |
 | --- | --- | --- |
 | Strict Offline | any | A notice that this edition has no voice typing, with a button to the system voice keyboard. |
-| Offline Complete | Nepali (any `ne` layout) | On-device Shrota. |
-| Offline Complete | English | A short notice that English dictation is not part of this edition, with one button to dictate in Nepali. |
+| Offline Complete | Nepali (any `ne` layout, including Romanized Nepali) | On-device Shrota. |
+| Offline Complete | English | Android's built-in on-device `SpeechRecognizer` (`SystemRecognizerMode.ON_DEVICE`, API 31+). If unavailable or missing the offline English pack, shows a clear notice explaining how to enable/install it (with an Android 13+ download button or speech settings shortcut and a Nepali fallback button). Never falls back to cloud speech. |
 | Full | Nepali | The engine saved in `voice__nepali_provider`. The default is on-device Shrota. |
-| Full | English | Android's `SpeechRecognizer` for `en-US`, on-device when the device has one. |
+| Full | English | Android's `SpeechRecognizer` for `en-US`, on-device when the device has one, with optional consented default fallback. |
 
 Android's recognizer is created in one of two modes (`SystemRecognizerMode`):
 
@@ -46,8 +46,7 @@ combination of edition, device support, layout, saved engine, consent and choice
   language is remembered for the life of the process and the decision is made again: the consent
   notice appears, or, when the user accepted it earlier, the default recognizer starts and the
   privacy line under the waveform says that audio may be sent to the provider.
-- The Offline Complete Edition never reaches Android's recognizer, whatever a restored preference
-  says. It does not even ask the system whether a recognizer exists.
+- In the Offline Complete Edition, Nepali always uses on-device Shrota regardless of any restored preference, and English uses strictly Android's on-device recognizer (`SystemRecognizerMode.ON_DEVICE`). Offline Complete never starts `DEFAULT_PREFER_OFFLINE` and never silently falls back to cloud recognition.
 - Password, PIN, OTP and payment fields start nothing (`ShrotaVoice.isBlockedField`).
 
 Where a choice exists (Full Edition, supported device, a recognizer present) a small icon in the
@@ -337,13 +336,14 @@ words, because the microphone does not wait for it.
 | `INTERNET` | absent | absent | absent |
 | `RECORD_AUDIO` | absent | declared, asked in onboarding (skippable) or on first use | declared, asked in onboarding (skippable) or on first use |
 | Microphone step in the setup wizard | no | yes | yes |
-| On-device Nepali voice typing (Shrota) | no | yes | yes |
-| System speech recognizer, English dictation | no | no | yes: English layouts, and Nepali when the user picks it |
-| `<queries>` for speech recognition services | absent | absent | declared |
+| On-device Nepali voice typing (Shrota) | no | yes (all Nepali layouts, including Romanized) | yes |
+| Android on-device English voice typing (`ON_DEVICE`) | no | yes (English layouts only; zero cloud fallback) | yes |
+| Consented Android default speech fallback (`DEFAULT_PREFER_OFFLINE`) & system Nepali choice | no | no | yes (explicit one-time consent required) |
+| `<queries>` for speech recognition services | absent | declared (required by Android 11+ for `isOnDeviceRecognitionAvailable` / `createOnDeviceSpeechRecognizer`) | declared |
 | ONNX Runtime | linked, ARM ABIs only, for neural transliteration only | linked, ARM ABIs only | linked, ARM ABIs only |
 | Audio capture and inference code | stub (`src/offline`) | `src/shrota` | `src/shrota` |
 | Boundary rules and model weights | absent | bundled | bundled |
-| `BuildConfig` flags (`IS_OFFLINE_EDITION`, `HAS_ONDEVICE_VOICE`, `HAS_SYSTEM_VOICE`) | true, false, false | true, true, false | false, true, true |
+| `BuildConfig` flags (`IS_OFFLINE_EDITION`, `HAS_ONDEVICE_VOICE`, `HAS_ONDEVICE_ENGLISH_VOICE`, `HAS_SYSTEM_VOICE`) | true, false, false, false | true, true, true, false | false, true, true, true |
 | Where it ships | GitHub, self-hosted F-Droid | GitHub, Google Play bundle | GitHub |
 
 The edition-specific code sits behind `ShrotaRuntime`. `app/src/shrota/` is an extra source
@@ -352,8 +352,8 @@ directory that `app/build.gradle.kts` adds to the `voice` and `full` flavors onl
 provides a `ShrotaPlatform` that reports "unsupported". The Offline Complete Edition is the Strict
 Offline Edition plus the microphone: every other feature behaves as in Strict Offline.
 `tools/sbom/validate_compliance.py` fails the build if an offline APK contains anything under
-`assets/voice/`, and if the Offline Complete manifest gains
-`INTERNET` or a speech-service query. CI checks the same on the merged manifests and built APKs.
+`assets/voice/`, if Strict Offline gains `INTERNET`, `RECORD_AUDIO`, or a speech-service query,
+or if the Offline Complete manifest gains `INTERNET`. CI checks the same on the merged manifests and built APKs.
 
 ## Voice panel
 
@@ -372,7 +372,8 @@ pure Kotlin.
 | Permission needed | One sentence and one button: Allow microphone, or Open app settings after a permanent refusal | `RECORD_AUDIO` is not granted. |
 | Consent notice | What Android's speech service may send, Continue, Cancel | The selector answers `NeedsSystemConsent`. |
 | Blocked field | "Voice typing is off in password, PIN and payment fields" | `ShrotaVoice.isBlockedField`. |
-| English not in this edition | The notice, Dictate in Nepali | Offline Complete Edition on an English layout. |
+| On-device English unavailable | Explains how to enable/install offline English (Android 12+), with Download (API 33+) or Open speech settings, plus Dictate in Nepali | Offline Complete Edition on an English layout when Android's on-device English recognizer or pack is unavailable. |
+| English not in this edition | The notice, Dictate in Nepali | Edition without any English recognizer. |
 | On-device unsupported | The notice, Use Android speech (Full) or the system voice keyboard | `ShrotaPlatform.isSupported` is false. |
 | No speech service | The notice, Dictate in Nepali | Full Edition, no Android recognizer on the device. |
 | No voice in this edition | The notice, system voice keyboard | Strict Offline Edition. |
@@ -450,8 +451,8 @@ and the field is not sensitive (`VoicePanelModel.canCommit`).
 ## Onboarding
 
 The setup wizard of the Offline Complete and Full Editions has a microphone step between the
-notification step and the layout step (`SetupWizardStep.MICROPHONE`). It explains that Nepali
-voice typing recognizes speech on the phone, and offers "Allow microphone" and a clearly visible
+notification step and the layout step (`SetupWizardStep.MICROPHONE`). It explains that voice
+typing recognizes speech on the phone, and offers "Allow microphone" and a clearly visible
 "Skip". A permission the system already holds shows as done and is not asked again. Declining,
 dismissing the dialog, or skipping all move on, and the wizard does not come back to the step by
 itself (`voice__setup_microphone_state`). The Strict Offline Edition has no such step. The step
@@ -509,10 +510,7 @@ asked, its buttons, and its strings in both languages.
 
 - Not yet verified on a physical Android device; see
   `benchmarks/reports/shrota-android-evaluation.md`.
-- The recogniser writes no punctuation. The text stage adds the full stop (।) and, in clear
-  cases, a question mark; it places no commas. Numbers are written as the recognizer wrote them
-  unless the user chooses digits in "Numbers in dictation" (see `VOICE_TEXT_PROCESSING.md`). No
-  English or mixed-language recognition on device.
+- The Shrota model itself is Nepali only; English voice typing in Offline Complete and Full uses Android's built-in on-device speech recognizer (Android 12+, with the offline English pack installed on the phone). No mixed-language on-device recognition.
 - The decoder can use a word language model and a user word list, but `ShrotaVoiceController`
   passes neither yet, and the model that qualifies ships only as a separate pack. Nothing about
   it is measured on a phone.
