@@ -302,14 +302,13 @@ public final class KmpAksharLinguisticsBridge: AksharLinguisticsEngine {
     public func compose(
         precedingText: String,
         toInsert: String,
-        preetiIkarReorder: Bool,
-        preetiFullMode: Bool = false
+        preetiIkarReorder: Bool
     ) -> AksharComposeResult {
         let action = DevanagariUnicodeComposer.shared.compose(
             precedingText: precedingText,
             toInsert: toInsert,
             preetiIkarReorder: preetiIkarReorder,
-            preetiFullMode: preetiFullMode
+            preetiFullMode: false
         )
         return AksharComposeResult(
             deleteUtf16UnitsBeforeCursor: Int(action.deleteCharsBeforeCursor),
