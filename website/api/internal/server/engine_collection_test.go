@@ -1,10 +1,16 @@
 package server_test
 
 import (
+	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestSnapshotCarriesEveryModeAndTheVoiceManifest accepts one submission of each of the eight
@@ -139,4 +145,111 @@ func TestVoiceTaskKinds(t *testing.T) {
 	admin.want(task("voice-none", with(map[string]any{"kind": "romanized"})), 400)
 	admin.want(task("voice-latin", with(map[string]any{"kind": "romanized", "reference": "namaste"})), 400)
 	admin.want(task("voice-extra", with(map[string]any{"kind": "english", "reference": "नमस्ते"})), 400)
+}
+
+// TestGuestVoiceDbBlobFallbackAndAdminBridge proves the single-container production flow:
+// no disk voice dir (encrypted Postgres voice_audio_blobs fallback), guest recording with
+// HttpOnly receipt cookie, unauthenticated PUT refusal (401), site-admin cookie moderation,
+// snapshot export, and permanent deletion purging ciphertext from voice_audio_blobs.
+func TestGuestVoiceDbBlobFallbackAndAdminBridge(t *testing.T) {
+	const adminSecret = "test-admin-session-secret-32bytes!!"
+	a := newApp(t,
+		env("AKSHAR_VOICE_DIR", ""),
+		env("ADMIN_API_TOKEN", "test-admin-token-value"),
+		env("ADMIN_SESSION_SECRET", adminSecret),
+	)
+
+	guest := a.browser()
+	features := guest.want(guest.get("/api/v1/features"), 200)
+	if features.at("voice", "collection") != true || features.at("voice", "guestCollection") != true {
+		t.Fatalf("expected voice collection open with DB blob storage and admin credentials: %s", features.raw)
+	}
+
+	// Unauthenticated upload without session or guest cookie must still return 401.
+	guest.want(guest.send(request{
+		method: "PUT", path: "/api/v1/voice/recordings/" + zeroID + "/audio",
+		contentType: "audio/wav", body: tone(16000, 1),
+	}), 401)
+	guest.want(guest.get("/api/v1/me/recordings"), 401)
+
+	prompts := guest.want(guest.get("/api/v1/voice/prompts?limit=5"), 200)
+	taskID := prompts.str("prompts", 0, "id")
+	if taskID == "" {
+		t.Fatalf("no voice prompts returned for guest: %s", prompts.raw)
+	}
+	consent := guest.want(guest.get("/api/v1/voice/consent?locale=ne"), 200)
+	made := guest.want(guest.post("/api/v1/voice/recordings", map[string]any{
+		"taskId": taskID,
+		"consent": map[string]any{
+			"versionId": consent.str("consent", "versionId"), "locale": "ne",
+			"store": true, "trainingEval": true, "publicDataset": true, "adultConfirmed": true,
+		},
+	}), 201)
+	recID := made.str("recording", "id")
+
+	// Guest now has the signed HttpOnly receipt cookie and can upload, list, and play back.
+	wav := tone(16000, 2)
+	done := guest.want(guest.send(request{
+		method: "PUT", path: "/api/v1/voice/recordings/" + recID + "/audio",
+		contentType: "audio/wav", body: wav,
+	}), 200)
+	subID := done.str("submissionId")
+
+	if got := a.count(`SELECT COUNT(*) FROM voice_audio_blobs`); got != 1 {
+		t.Fatalf("expected 1 encrypted blob in Postgres, got %d", got)
+	}
+	var ciphertext []byte
+	if err := a.db.QueryRow(context.Background(), `SELECT ciphertext FROM voice_audio_blobs LIMIT 1`).Scan(&ciphertext); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(ciphertext, []byte("RIFF")) || bytes.Contains(ciphertext, []byte("WAVE")) {
+		t.Fatal("voice_audio_blobs holds unencrypted WAV bytes")
+	}
+
+	mine := guest.want(guest.get("/api/v1/me/recordings"), 200)
+	if len(mine.list("items")) != 1 {
+		t.Fatalf("guest recordings list: %s", mine.raw)
+	}
+	played := guest.want(guest.get("/api/v1/me/recordings/"+recID+"/audio"), 200)
+	if !bytes.Equal(played.raw, wav) {
+		t.Fatalf("decrypted playback mismatch: %d vs %d bytes", len(played.raw), len(wav))
+	}
+
+	// Another anonymous browser cannot read or delete the guest's recording.
+	stranger := a.browser()
+	stranger.want(stranger.get("/api/v1/me/recordings/"+recID+"/audio"), 401)
+	stranger.want(stranger.call("DELETE", "/api/v1/me/recordings/"+recID, nil), 401)
+
+	// Site admin cookie (exact SvelteKit akshar_admin_session format) bridges to /moderate & snapshots.
+	adminBrowser := a.browser()
+	payloadJSON, _ := json.Marshal(map[string]any{
+		"role":  "admin",
+		"exp":   time.Now().Add(time.Hour).Unix(),
+		"nonce": "test-nonce",
+	})
+	payloadB64 := base64.RawURLEncoding.EncodeToString(payloadJSON)
+	mac := hmac.New(sha256.New, []byte(adminSecret))
+	mac.Write([]byte(payloadB64))
+	adminBrowser.cookies["akshar_admin_session"] = payloadB64 + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	adminBrowser.session()
+
+	modAudio := adminBrowser.want(adminBrowser.get("/api/v1/mod/recordings/"+recID+"/audio"), 200)
+	if !bytes.Equal(modAudio.raw, wav) {
+		t.Fatalf("moderator playback mismatch")
+	}
+	adminBrowser.want(decision(adminBrowser, subID, "accept", 1), 200)
+
+	snap := adminBrowser.want(adminBrowser.post("/api/v1/admin/snapshots", map[string]any{
+		"name": "guest-voice", "modes": []string{"voice_prompt"}, "publicRelease": true,
+	}), 201)
+	if snap.num("snapshot", "manifest", "itemCount") != 1 {
+		t.Fatalf("guest voice missing from snapshot: %s", snap.raw)
+	}
+
+	// Guest permanently deletes their recording: ciphertext row vanishes from voice_audio_blobs.
+	guest.want(guest.call("DELETE", "/api/v1/me/recordings/"+recID, nil), 200)
+	if got := a.count(`SELECT COUNT(*) FROM voice_audio_blobs`); got != 0 {
+		t.Fatalf("expected 0 blobs after deletion, got %d", got)
+	}
+	guest.want(guest.get("/api/v1/me/recordings/"+recID+"/audio"), 404)
 }

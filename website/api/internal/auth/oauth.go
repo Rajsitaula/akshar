@@ -328,9 +328,12 @@ func (s *Service) fetchIdentity(ctx context.Context, conf *oauth2.Config, provid
 
 // Session answers GET /auth/session.
 func (s *Service) Session(w http.ResponseWriter, r *http.Request) error {
+	hasVoice := s.HasVoiceGuest != nil && s.HasVoiceGuest(r)
 	p := From(r)
 	if p == nil {
-		return httpx.JSON(w, http.StatusOK, map[string]any{"user": nil, "csrfToken": nil, "roles": []string{}})
+		return httpx.JSON(w, http.StatusOK, map[string]any{
+			"user": nil, "csrfToken": nil, "roles": []string{}, "hasVoiceSession": hasVoice,
+		})
 	}
 	var user struct {
 		ID               string  `json:"id"`
@@ -352,13 +355,17 @@ func (s *Service) Session(w http.ResponseWriter, r *http.Request) error {
 	if roles == nil {
 		roles = []string{}
 	}
-	return httpx.JSON(w, http.StatusOK, map[string]any{"user": user, "csrfToken": p.CSRF, "roles": roles})
+	return httpx.JSON(w, http.StatusOK, map[string]any{
+		"user": user, "csrfToken": p.CSRF, "roles": roles, "hasVoiceSession": true,
+	})
 }
 
 // Logout revokes the current session.
 func (s *Service) Logout(w http.ResponseWriter, r *http.Request) error {
-	if _, err := s.Store.Exec(r.Context(), `UPDATE sessions SET revoked_at = NOW() WHERE id = $1`, From(r).SessionID); err != nil {
-		return err
+	if sid := From(r).SessionID; sid != "" {
+		if _, err := s.Store.Exec(r.Context(), `UPDATE sessions SET revoked_at = NOW() WHERE id = $1`, sid); err != nil {
+			return err
+		}
 	}
 	s.Sessions.ClearCookie(w)
 	return httpx.JSON(w, http.StatusOK, nil)

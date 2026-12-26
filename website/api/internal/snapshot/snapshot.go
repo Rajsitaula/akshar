@@ -136,23 +136,25 @@ func labItems(ctx context.Context, tx pgx.Tx, f Filters, salt string) ([]item, e
 	// Voice is covered by each speaker's own consent, and carries no account identifier: a fresh
 	// pseudonym per snapshot, and a name only with the attribution box.
 	rows, err = tx.Query(ctx, `SELECT s.id, s.revision, s.group_key, s.variety, p.prompt_text, v.id, v.pcm_sha256,
-			v.duration_ms, v.sample_rate, v.user_id::text,
-			CASE WHEN c.allow_attribution AND NOT EXISTS (SELECT 1 FROM voice_requests q WHERE q.user_id = v.user_id
+			v.duration_ms, v.sample_rate, COALESCE(v.user_id::text, 'guest:' || v.contributor_hash),
+			CASE WHEN c.allow_attribution AND v.user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM voice_requests q WHERE q.user_id = v.user_id
 				AND q.kind = 'withdraw_attribution' AND (q.recording_id IS NULL OR q.recording_id = v.id))
 				THEN u.leaderboard_name END,
 			COALESCE(t.payload->>'kind', ''), COALESCE(t.payload->>'reference', ''), v.bytes, c.version_id,
-			c.allow_public_dataset AND NOT EXISTS (SELECT 1 FROM voice_requests q WHERE q.user_id = v.user_id
-				AND q.kind = 'withdraw_public' AND (q.recording_id IS NULL OR q.recording_id = v.id))
+			c.allow_public_dataset AND NOT EXISTS (SELECT 1 FROM voice_requests q WHERE (
+				(v.user_id IS NOT NULL AND q.user_id = v.user_id) OR (v.contributor_hash IS NOT NULL AND q.contributor_hash = v.contributor_hash)
+			) AND q.kind = 'withdraw_public' AND (q.recording_id IS NULL OR q.recording_id = v.id))
 		FROM lab_submissions s
 		JOIN lab_tasks t ON t.id = s.task_id
 		JOIN sub_voice_prompt p ON p.submission_id = s.id
 		JOIN voice_recordings v ON v.id = p.recording_id
 		JOIN voice_consents c ON c.id = v.consent_id
-		JOIN users u ON u.id = v.user_id
+		LEFT JOIN users u ON u.id = v.user_id
 		WHERE s.status = 'accepted' AND v.state = 'stored' AND c.allow_training_eval
 		  AND (NOT $1 OR c.allow_public_dataset)
-		  AND NOT EXISTS (SELECT 1 FROM voice_requests q WHERE q.user_id = v.user_id
-		      AND (q.recording_id IS NULL OR q.recording_id = v.id)
+		  AND NOT EXISTS (SELECT 1 FROM voice_requests q WHERE (
+		      (v.user_id IS NOT NULL AND q.user_id = v.user_id) OR (v.contributor_hash IS NOT NULL AND q.contributor_hash = v.contributor_hash)
+		  ) AND (q.recording_id IS NULL OR q.recording_id = v.id)
 		      AND (q.kind IN ('delete', 'withdraw_training') OR ($1 AND q.kind = 'withdraw_public')))
 		  AND NOT EXISTS (SELECT 1 FROM lab_reports x WHERE x.submission_id = s.id AND x.resolved_at IS NULL)`, f.PublicRelease)
 	if err != nil {

@@ -40,8 +40,9 @@ type Service struct {
 	Sessions  *Sessions
 	Limiter   *httpx.Limiter
 	Turnstile *turnstile.Verifier
-	Mail      mail.Sender
-	OAuth     *Providers
+	Mail          mail.Sender
+	OAuth         *Providers
+	HasVoiceGuest func(*http.Request) bool
 
 	sending sync.WaitGroup
 }
