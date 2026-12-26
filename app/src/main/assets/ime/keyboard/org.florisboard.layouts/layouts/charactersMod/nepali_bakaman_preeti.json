@@ -1,0 +1,107 @@
+[
+  [
+    {
+      "code": -11,
+      "label": "shift",
+      "type": "modifier"
+    },
+    {
+      "code": 0,
+      "type": "placeholder"
+    },
+    {
+      "code": -7,
+      "label": "delete",
+      "type": "enter_editing"
+    }
+  ],
+  [
+    {
+      "code": -202,
+      "label": "view_symbols",
+      "type": "system_gui"
+    },
+    {
+      "$": "variation_selector",
+      "default": {
+        "$": "case_selector",
+        "lower": {
+          "code": 44,
+          "label": ",",
+          "groupId": 1
+        },
+        "upper": {
+          "code": 63,
+          "label": "?",
+          "groupId": 1
+        }
+      },
+      "email": {
+        "code": 64,
+        "label": "@",
+        "groupId": 1
+      },
+      "uri": {
+        "code": 47,
+        "label": "/",
+        "groupId": 1
+      }
+    },
+    {
+      "code": -212,
+      "label": "ime_ui_mode_media",
+      "type": "system_gui"
+    },
+    {
+      "code": 32,
+      "label": "space"
+    },
+    {
+      "$": "case_selector",
+      "lower": {
+        "code": 2404,
+        "label": "।",
+        "groupId": 2
+      },
+      "upper": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2358,
+          2381,
+          2352
+        ],
+        "label": "श्र",
+        "groupId": 2
+      }
+    },
+    {
+      "$": "case_selector",
+      "lower": {
+        "code": 8205,
+        "label": "▸|◂",
+        "popup": {
+          "main": {
+            "code": 8204,
+            "label": "◂|▸"
+          }
+        }
+      },
+      "upper": {
+        "code": 8204,
+        "label": "◂|▸",
+        "popup": {
+          "main": {
+            "code": 8205,
+            "label": "▸|◂"
+          }
+        }
+      }
+    },
+    {
+      "code": 10,
+      "label": "enter",
+      "groupId": 3,
+      "type": "enter_editing"
+    }
+  ]
+]

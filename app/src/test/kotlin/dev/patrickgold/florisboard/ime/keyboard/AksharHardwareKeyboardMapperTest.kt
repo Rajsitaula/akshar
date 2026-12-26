@@ -29,6 +29,7 @@ class AksharHardwareKeyboardMapperTest {
         keyCode: Int,
         unicodeChar: Int = 0,
         isShiftPressed: Boolean = false,
+        isCapsLockOn: Boolean = false,
         hasShortcutModifier: Boolean = false,
         repeatCount: Int = 0,
         charactersLayoutId: String,
@@ -39,6 +40,7 @@ class AksharHardwareKeyboardMapperTest {
         keyCode = keyCode,
         unicodeChar = unicodeChar,
         isShiftPressed = isShiftPressed,
+        isCapsLockOn = isCapsLockOn,
         hasShortcutModifier = hasShortcutModifier,
         repeatCount = repeatCount,
         charactersLayoutId = charactersLayoutId,
@@ -82,19 +84,74 @@ class AksharHardwareKeyboardMapperTest {
     }
 
     @Test
-    fun bakamanPreetiAppliesHalfConsonantShiftOverrides() {
-        // Shift+S -> क्, Shift+D -> म्, Shift+G -> न्, Shift+; -> स्
+    fun bakamanPreetiMapsAllHalfConsonantsSpecialKeysConjunctsAndCapsLock() {
+        // Direct Shift half-consonants
+        val shiftHalfConsonants = listOf(
+            KeyEvent.KEYCODE_S to "क्",
+            KeyEvent.KEYCODE_V to "ख्",
+            KeyEvent.KEYCODE_U to "ग्",
+            KeyEvent.KEYCODE_R to "च्",
+            KeyEvent.KEYCODE_H to "ज्",
+            KeyEvent.KEYCODE_GRAVE to "ञ्",
+            KeyEvent.KEYCODE_T to "त्",
+            KeyEvent.KEYCODE_Y to "थ्",
+            KeyEvent.KEYCODE_W to "ध्",
+            KeyEvent.KEYCODE_G to "न्",
+            KeyEvent.KEYCODE_K to "प्",
+            KeyEvent.KEYCODE_A to "ब्",
+            KeyEvent.KEYCODE_E to "भ्",
+            KeyEvent.KEYCODE_D to "म्",
+            KeyEvent.KEYCODE_N to "ल्",
+            KeyEvent.KEYCODE_J to "व्",
+            KeyEvent.KEYCODE_Z to "श्",
+            KeyEvent.KEYCODE_SEMICOLON to "स्",
+            KeyEvent.KEYCODE_X to "ह्",
+        )
+        for ((code, expected) in shiftHalfConsonants) {
+            assertEquals(
+                HardwareKeyAction.CommitText(expected),
+                resolve(code, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"),
+                "Preeti Shift half-consonant mismatch for keyCode=$code",
+            )
+        }
+
+        // Special half-consonants, conjuncts, number row, reph, paden, halant, and hook
+        assertEquals(HardwareKeyAction.CommitText("ण्"), resolve(KeyEvent.KEYCODE_0, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("ष्"), resolve(KeyEvent.KEYCODE_I, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("क्ष्"), resolve(KeyEvent.KEYCODE_I, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("त्त"), resolve(KeyEvent.KEYCODE_Q, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("द्य"), resolve(KeyEvent.KEYCODE_B, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("श्र"), resolve(KeyEvent.KEYCODE_PERIOD, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("द्द"), resolve(KeyEvent.KEYCODE_2, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("द्ध"), resolve(KeyEvent.KEYCODE_4, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("१"), resolve(KeyEvent.KEYCODE_1, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("०"), resolve(KeyEvent.KEYCODE_0, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("र्"), resolve(KeyEvent.KEYCODE_LEFT_BRACKET, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("्"), resolve(KeyEvent.KEYCODE_BACKSLASH, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("्र"), resolve(KeyEvent.KEYCODE_BACKSLASH, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"))
+        assertEquals(HardwareKeyAction.CommitText("इ"), resolve(KeyEvent.KEYCODE_O, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"))
+
+        // Caps Lock inverts Shift on letter keys A..Z ONLY (never digits or punctuation)
         assertEquals(
             HardwareKeyAction.CommitText("क्"),
-            resolve(KeyEvent.KEYCODE_S, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"),
+            resolve(KeyEvent.KEYCODE_S, isShiftPressed = false, isCapsLockOn = true, charactersLayoutId = "nepali_bakaman_preeti"),
         )
         assertEquals(
-            HardwareKeyAction.CommitText("म्"),
-            resolve(KeyEvent.KEYCODE_D, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"),
+            HardwareKeyAction.CommitText("क"),
+            resolve(KeyEvent.KEYCODE_S, isShiftPressed = true, isCapsLockOn = true, charactersLayoutId = "nepali_bakaman_preeti"),
         )
         assertEquals(
-            HardwareKeyAction.CommitText("स्"),
-            resolve(KeyEvent.KEYCODE_SEMICOLON, isShiftPressed = true, charactersLayoutId = "nepali_bakaman_preeti"),
+            HardwareKeyAction.CommitText("ज्ञ"),
+            resolve(KeyEvent.KEYCODE_1, isShiftPressed = false, isCapsLockOn = true, charactersLayoutId = "nepali_bakaman_preeti"),
+        )
+        assertEquals(
+            HardwareKeyAction.CommitText("।"),
+            resolve(KeyEvent.KEYCODE_PERIOD, isShiftPressed = false, isCapsLockOn = true, charactersLayoutId = "nepali_bakaman_preeti"),
+        )
+        // Hardware Backspace is routed through Akshar IME deletion engine
+        assertEquals(
+            HardwareKeyAction.Backspace,
+            resolve(KeyEvent.KEYCODE_DEL, charactersLayoutId = "nepali_bakaman_preeti"),
         )
     }
 

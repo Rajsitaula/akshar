@@ -1090,6 +1090,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             keyboardMode = activeState.keyboardMode,
             keyVariation = activeState.keyVariation,
             inputVariation = editorInstance.activeInfo.inputAttributes.variation,
+            isCapsLockOn = event.isCapsLockOn,
         )
         return when (action) {
             AksharHardwareKeyboardMapper.HardwareKeyAction.Passthrough -> false

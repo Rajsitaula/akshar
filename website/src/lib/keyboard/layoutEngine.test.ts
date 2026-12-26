@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { composeDevanagari, mapHardwareKey } from './engineBridge';
 import { keyboardThemes } from './data';
 import {
 	LAYOUT_CYCLE_ORDER,
@@ -136,5 +137,138 @@ describe('Akshar native keyboard layoutEngine', () => {
 			expect(css).toContain('--kb-bg:');
 			expect(css).toContain('--kb-surface:');
 		}
+	});
+
+	it('separates Preeti Half-Shift from Traditional Bakaman on both normal and shifted layers with authentic hints, popups, aria labels, and composition', () => {
+		const bakNormal = buildKeyboardRows({
+			layoutId: 'nepali_bakaman',
+			mode: 'characters',
+			shiftState: 'unshifted',
+			fieldType: 'default',
+			showNumberRow: false
+		});
+		const bakShifted = buildKeyboardRows({
+			layoutId: 'nepali_bakaman',
+			mode: 'characters',
+			shiftState: 'shifted',
+			fieldType: 'default',
+			showNumberRow: false
+		});
+		const preetiNormal = buildKeyboardRows({
+			layoutId: 'nepali_bakaman_preeti',
+			mode: 'characters',
+			shiftState: 'unshifted',
+			fieldType: 'default',
+			showNumberRow: false
+		});
+		const preetiShifted = buildKeyboardRows({
+			layoutId: 'nepali_bakaman_preeti',
+			mode: 'characters',
+			shiftState: 'shifted',
+			fieldType: 'default',
+			showNumberRow: false
+		});
+
+		// Distinct faces on BOTH normal and shifted layers
+		expect(preetiNormal[0].map((k) => k.output)).not.toEqual(bakNormal[0].map((k) => k.output));
+		expect(preetiShifted[2].map((k) => k.output)).not.toEqual(bakShifted[2].map((k) => k.output));
+
+		// Preeti Row 0: ञ ज्ञ द्द घ द्ध छ ट ठ ड ढ ण्; shifted hints ञ् १..०
+		expect(preetiNormal[0].map((k) => k.output)).toEqual([
+			'ञ',
+			'ज्ञ',
+			'द्द',
+			'घ',
+			'द्ध',
+			'छ',
+			'ट',
+			'ठ',
+			'ड',
+			'ढ',
+			'ण्'
+		]);
+		expect(preetiNormal[0].map((k) => k.hint)).toEqual([
+			'ञ्',
+			'१',
+			'२',
+			'३',
+			'४',
+			'५',
+			'६',
+			'७',
+			'८',
+			'९',
+			'०'
+		]);
+
+		// Shifted home row displays direct half-consonants with spoken Nepali aria labels
+		const shiftedK = preetiShifted[2].find((k) => k.output === 'क्');
+		expect(shiftedK?.displayLabel).toBe('क्');
+		expect(shiftedK?.ariaLabel).toBe('आधा क');
+
+		const shiftedKsha = preetiShifted[1].find((k) => k.output === 'क्ष्');
+		expect(shiftedKsha?.ariaLabel).toBe('आधा क्ष');
+
+		// Bottom row danda key shows श्र hint and outputs श्र when shifted
+		const preetiDandaNormal = preetiNormal[4].find((k) => k.output === '।');
+		expect(preetiDandaNormal?.hint).toBe('श्र');
+		const preetiDandaShifted = preetiShifted[4].find((k) => k.output === 'श्र');
+		expect(preetiDandaShifted?.displayLabel).toBe('श्र');
+
+		// Section 6 long-press conjuncts are reachable on ne-preeti popup mappings
+		const ghaKey = preetiNormal[0].find((k) => k.output === 'घ');
+		expect(ghaKey?.popupItems.map((p) => p.output)).toContain('घ्');
+		const daKey = preetiNormal[3].find((k) => k.output === 'द');
+		expect(daKey?.popupItems.map((p) => p.output)).toEqual(
+			expect.arrayContaining(['द्य', 'द्व', 'द्र', 'द्द', 'द्ध'])
+		);
+		const taKey = preetiNormal[0].find((k) => k.output === 'ट');
+		expect(taKey?.popupItems.map((p) => p.output)).toEqual(expect.arrayContaining(['ट्ट', 'ट्ठ']));
+		const thaKey = preetiNormal[0].find((k) => k.output === 'ठ');
+		expect(thaKey?.popupItems.map((p) => p.output)).toEqual(expect.arrayContaining(['ठ्ठ']));
+
+		// End-to-end Kotlin/JS composition via engineBridge with preetiFullMode=true
+		const typePreetiPhysical = (keys: Array<[string, boolean]>): string => {
+			let out = '';
+			for (const [code, shift] of keys) {
+				const mapped = mapHardwareKey('nepali_bakaman_preeti', code, shift);
+				if (!mapped) continue;
+				const edit = composeDevanagari(out.slice(-12), mapped, true, true);
+				if (edit.deleteBefore > 0) out = out.slice(0, out.length - edit.deleteBefore);
+				out += edit.insert;
+			}
+			return out;
+		};
+
+		// wd{ -> धर्म
+		expect(
+			typePreetiPhysical([
+				['KeyW', false],
+				['KeyD', false],
+				['BracketLeft', true]
+			])
+		).toBe('धर्म');
+		// lIf -> क्षि
+		expect(
+			typePreetiPhysical([
+				['KeyL', false],
+				['KeyI', true],
+				['KeyF', false]
+			])
+		).toBe('क्षि');
+		// 0f -> ण
+		expect(
+			typePreetiPhysical([
+				['Digit0', false],
+				['KeyF', false]
+			])
+		).toBe('ण');
+		// km -> फ
+		expect(
+			typePreetiPhysical([
+				['KeyK', false],
+				['KeyM', false]
+			])
+		).toBe('फ');
 	});
 });

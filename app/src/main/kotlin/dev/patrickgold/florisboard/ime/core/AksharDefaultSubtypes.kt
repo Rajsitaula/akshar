@@ -151,7 +151,7 @@ object AksharDefaultSubtypes {
         composer = extCoreComposer("devanagari-unicode"),
         currencySet = extCoreCurrencySet("nepalese_rupee"),
         punctuationRule = extCorePunctuationRule("default"),
-        popupMapping = extCorePopupMapping("ne-bakaman"),
+        popupMapping = extCorePopupMapping("ne-preeti"),
         layoutMap = SubtypeLayoutMap(
             characters = extCoreLayout("nepali_bakaman_preeti"),
             symbols = extCoreLayout("nepali"),

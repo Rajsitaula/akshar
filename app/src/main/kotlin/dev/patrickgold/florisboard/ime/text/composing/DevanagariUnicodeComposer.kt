@@ -33,7 +33,7 @@ import org.akshar.linguistics.DevanagariUnicodeComposer as CoreDevanagariCompose
 object DevanagariUnicodeComposer : Composer {
     override val id = "devanagari-unicode"
     override val label = "Devanagari Unicode"
-    override val toRead = 8
+    override val toRead = 12
 
     /**
      * Preeti visual-order `ि` (hraswa-ikar) reordering is exclusively intended for traditional
@@ -45,6 +45,15 @@ object DevanagariUnicodeComposer : Composer {
         return charactersLayoutId == "nepali_bakaman" || charactersLayoutId == "nepali_bakaman_preeti"
     }
 
+    /**
+     * Full Preeti Half-Shift contextual composition (pre-base `ि`, post-base `{` reph, `0f`/`if`/`If`
+     * stem completion, composite vowels, and `m` hook transforms) is active exclusively on
+     * `nepali_bakaman_preeti`. Traditional Bakaman (`nepali_bakaman`) preserves logical Unicode entry.
+     */
+    fun usesPreetiFullMode(charactersLayoutId: String): Boolean {
+        return charactersLayoutId == "nepali_bakaman_preeti"
+    }
+
     override fun getActions(precedingText: String, toInsert: String): Pair<Int, String> {
         val preetiReorder = runCatching {
             val prefs by FlorisPreferenceStore
@@ -54,6 +63,7 @@ object DevanagariUnicodeComposer : Composer {
             precedingText = precedingText,
             toInsert = toInsert,
             preetiIkarReorder = preetiReorder,
+            preetiFullMode = false,
         )
         return action.deleteCharsBeforeCursor to action.insertText
     }
@@ -63,14 +73,16 @@ object DevanagariUnicodeComposer : Composer {
         toInsert: String,
         charactersLayoutId: String,
     ): Pair<Int, String> {
-        val preetiReorder = supportsPreetiIkarReorder(charactersLayoutId) && runCatching {
+        val fullPreeti = usesPreetiFullMode(charactersLayoutId)
+        val preetiReorder = fullPreeti || (supportsPreetiIkarReorder(charactersLayoutId) && runCatching {
             val prefs by FlorisPreferenceStore
             prefs.localization.preetiIkarReorder.get()
-        }.getOrDefault(false)
+        }.getOrDefault(false))
         val action = CoreDevanagariComposer.compose(
             precedingText = precedingText,
             toInsert = toInsert,
             preetiIkarReorder = preetiReorder,
+            preetiFullMode = fullPreeti,
         )
         return action.deleteCharsBeforeCursor to action.insertText
     }
