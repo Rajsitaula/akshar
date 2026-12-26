@@ -237,6 +237,10 @@ object VoiceSessionRegistry {
         _systemOnDeviceFailedLanguages.value = _systemOnDeviceFailedLanguages.value + language
     }
 
+    fun clearSystemOnDeviceFailed(language: VoiceLanguage) {
+        _systemOnDeviceFailedLanguages.value = _systemOnDeviceFailedLanguages.value - language
+    }
+
     /**
      * Called by the panel right before it opens the permission request, with the identity of the
      * field the microphone key was tapped in.

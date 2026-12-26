@@ -29,13 +29,24 @@ class VoiceEngineSelectorTest {
         onDeviceSupported = false,
         systemOnDeviceAvailable = false,
         systemDefaultAvailable = false,
+        hasOnDeviceEnglishVoice = false,
     )
     private val voice = VoiceEnvironment(
         hasOnDeviceVoice = true,
         hasSystemVoice = false,
         onDeviceSupported = true,
+        systemOnDeviceAvailable = true,
+        systemDefaultAvailable = false,
+        hasOnDeviceEnglishVoice = true,
+    )
+    private val voiceNoOnDeviceEnglish = voice.copy(systemOnDeviceAvailable = false)
+    private val voiceLegacyNoEnglish = VoiceEnvironment(
+        hasOnDeviceVoice = true,
+        hasSystemVoice = false,
+        onDeviceSupported = true,
         systemOnDeviceAvailable = false,
         systemDefaultAvailable = false,
+        hasOnDeviceEnglishVoice = false,
     )
     private val full = VoiceEnvironment(
         hasOnDeviceVoice = true,
@@ -43,6 +54,7 @@ class VoiceEngineSelectorTest {
         onDeviceSupported = true,
         systemOnDeviceAvailable = true,
         systemDefaultAvailable = true,
+        hasOnDeviceEnglishVoice = true,
     )
     private val fullDefaultOnly = full.copy(systemOnDeviceAvailable = false)
     private val fullNoRecognizer = full.copy(systemOnDeviceAvailable = false, systemDefaultAvailable = false)
@@ -93,18 +105,64 @@ class VoiceEngineSelectorTest {
     }
 
     @Test
-    fun `offline voice edition explains english and offers nepali`() {
-        assertEquals(VoiceDecision.EnglishNotInEdition(canDictateNepali = true), decide(voice, VoiceRequest("en")))
-        val unsupported = voice.copy(onDeviceSupported = false)
+    fun `offline complete edition uses android on-device recognizer for english without cloud fallback`() {
+        assertEquals(
+            VoiceDecision.Start(VoiceEngine.SYSTEM, VoiceLanguage.ENGLISH, SystemRecognizerMode.ON_DEVICE),
+            decide(voice, VoiceRequest("en")),
+        )
+        assertEquals(
+            VoiceDecision.Start(VoiceEngine.SYSTEM, VoiceLanguage.ENGLISH, SystemRecognizerMode.ON_DEVICE),
+            decide(voice, VoiceRequest("en-US", nepaliProvider = VoiceProvider.SYSTEM)),
+        )
+        // Missing offline English pack on an API 31+ device: never falls back to cloud or consent.
+        val voiceEvenWithDefault = voice.copy(systemDefaultAvailable = true)
+        assertEquals(
+            VoiceDecision.OnDeviceEnglishUnavailable(canDownloadModel = true, canDictateNepali = true),
+            decide(
+                voiceEvenWithDefault,
+                VoiceRequest(
+                    "en",
+                    systemConsentGiven = true,
+                    systemOnDeviceFailedLanguages = setOf(VoiceLanguage.ENGLISH),
+                ),
+            ),
+        )
+        // Device without on-device recognition service (API < 31 or disabled): never falls back to cloud.
+        assertEquals(
+            VoiceDecision.OnDeviceEnglishUnavailable(canDownloadModel = false, canDictateNepali = true),
+            decide(
+                voiceNoOnDeviceEnglish.copy(systemDefaultAvailable = true),
+                VoiceRequest("en", systemConsentGiven = true),
+            ),
+        )
+        // Unsupported Shrota device still reports canDictateNepali = false on English notice.
+        assertEquals(
+            VoiceDecision.OnDeviceEnglishUnavailable(canDownloadModel = false, canDictateNepali = false),
+            decide(voiceNoOnDeviceEnglish.copy(onDeviceSupported = false), VoiceRequest("en")),
+        )
+        // The one tap offered on that notice switches to Shrota Nepali.
+        val nepaliChoice = VoiceChoice(VoiceEngine.ON_DEVICE, VoiceLanguage.NEPALI)
+        assertEquals(
+            VoiceDecision.Start(VoiceEngine.ON_DEVICE, VoiceLanguage.NEPALI),
+            decide(voiceNoOnDeviceEnglish, VoiceRequest("en", choice = nepaliChoice)),
+        )
+    }
+
+    @Test
+    fun `edition without any english voice explains english and offers nepali`() {
+        assertEquals(
+            VoiceDecision.EnglishNotInEdition(canDictateNepali = true),
+            decide(voiceLegacyNoEnglish, VoiceRequest("en")),
+        )
+        val unsupported = voiceLegacyNoEnglish.copy(onDeviceSupported = false)
         assertEquals(
             VoiceDecision.EnglishNotInEdition(canDictateNepali = false),
             decide(unsupported, VoiceRequest("en")),
         )
-        // The one tap offered on that notice.
         val nepaliChoice = VoiceChoice(VoiceEngine.ON_DEVICE, VoiceLanguage.NEPALI)
         assertEquals(
             VoiceDecision.Start(VoiceEngine.ON_DEVICE, VoiceLanguage.NEPALI),
-            decide(voice, VoiceRequest("en", choice = nepaliChoice)),
+            decide(voiceLegacyNoEnglish, VoiceRequest("en", choice = nepaliChoice)),
         )
     }
 
@@ -226,8 +284,15 @@ class VoiceEngineSelectorTest {
         val failedSets = listOf(emptySet(), setOf(VoiceLanguage.ENGLISH), setOf(VoiceLanguage.NEPALI))
         var checked = 0
         for (onDeviceVoice in booleans) for (systemVoice in booleans) for (supported in booleans) {
-            for (sysOnDevice in booleans) for (sysDefault in booleans) {
-                val env = VoiceEnvironment(onDeviceVoice, systemVoice, supported, sysOnDevice, sysDefault)
+            for (sysOnDevice in booleans) for (sysDefault in booleans) for (onDeviceEnglish in booleans) {
+                val env = VoiceEnvironment(
+                    hasOnDeviceVoice = onDeviceVoice,
+                    hasSystemVoice = systemVoice,
+                    onDeviceSupported = supported,
+                    systemOnDeviceAvailable = sysOnDevice,
+                    systemDefaultAvailable = sysDefault,
+                    hasOnDeviceEnglishVoice = onDeviceEnglish,
+                )
                 for (code in listOf("ne", "en")) for (provider in VoiceProvider.entries) {
                     for (consent in booleans) for (blocked in booleans) for (choice in choices) {
                         for (failed in failedSets) {
@@ -240,12 +305,12 @@ class VoiceEngineSelectorTest {
                 }
             }
         }
-        assertEquals(32 * 2 * 2 * 2 * 2 * 4 * 3, checked)
+        assertEquals(64 * 2 * 2 * 2 * 2 * 4 * 3, checked)
     }
 
     private fun checkRules(env: VoiceEnvironment, request: VoiceRequest, decision: VoiceDecision) {
         val context = "$env $request -> $decision"
-        if (!env.hasOnDeviceVoice && !env.hasSystemVoice) {
+        if (!env.hasOnDeviceVoice && !env.hasSystemVoice && !env.hasOnDeviceEnglishVoice) {
             assertEquals(VoiceDecision.NoVoiceInEdition, decision, context)
         }
         if (decision !is VoiceDecision.Start) return
@@ -257,23 +322,29 @@ class VoiceEngineSelectorTest {
                 assertEquals(null, decision.systemMode, context)
             }
             VoiceEngine.SYSTEM -> {
-                assertTrue(env.hasSystemVoice, context)
                 when (decision.systemMode) {
                     SystemRecognizerMode.ON_DEVICE -> {
+                        val allowed = env.hasSystemVoice ||
+                            (env.hasOnDeviceEnglishVoice && decision.language == VoiceLanguage.ENGLISH)
+                        assertTrue(allowed, context)
                         assertTrue(env.systemOnDeviceAvailable, context)
                         assertFalse(decision.language in request.systemOnDeviceFailedLanguages, context)
                     }
                     SystemRecognizerMode.DEFAULT_PREFER_OFFLINE -> {
+                        // Offline Complete must NEVER reach DEFAULT_PREFER_OFFLINE / cloud fallback.
+                        assertTrue(env.hasSystemVoice, context)
                         assertTrue(env.systemDefaultAvailable, context)
                         assertTrue(request.systemConsentGiven, context)
                     }
                     null -> throw AssertionError("system engine without a mode: $context")
                 }
-                // Nepali reaches Android's recognizer only by a saved or explicit choice of it.
+                // Nepali reaches Android's recognizer only in Full Edition by a saved or explicit choice.
                 val askedForSystem = request.choice?.engine == VoiceEngine.SYSTEM ||
                     (request.choice == null && request.nepaliProvider == VoiceProvider.SYSTEM) ||
                     !env.hasOnDeviceVoice
-                if (decision.language == VoiceLanguage.NEPALI) assertTrue(askedForSystem, context)
+                if (decision.language == VoiceLanguage.NEPALI) {
+                    assertTrue(env.hasSystemVoice && askedForSystem, context)
+                }
             }
         }
     }

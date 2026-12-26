@@ -524,7 +524,7 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
     voice_manifest = repo_root / "app" / "src" / "voice" / "AndroidManifest.xml"
     if main_manifest.is_file():
         mtext = main_manifest.read_text(encoding="utf-8")
-        for forbidden in ("android.permission.INTERNET", "android.permission.RECORD_AUDIO"):
+        for forbidden in ("android.permission.INTERNET", "android.permission.RECORD_AUDIO", "android.speech.RecognitionService"):
             if forbidden in mtext:
                 errors.append(f"app/src/main/AndroidManifest.xml must not declare {forbidden}")
     if (repo_root / "app" / "src" / "offline" / "AndroidManifest.xml").is_file():
@@ -537,8 +537,10 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
             errors.append("Offline Complete manifest must declare android.permission.RECORD_AUDIO")
         if "android.permission.INTERNET" in vtext:
             errors.append("Offline Complete manifest must not declare android.permission.INTERNET")
-        if "<queries" in vtext or "android.speech.RecognitionService" in vtext:
-            errors.append("Offline Complete manifest must not query system speech recognition services")
+        if "android.speech.RecognitionService" not in vtext:
+            errors.append(
+                "Offline Complete manifest must declare android.speech.RecognitionService visibility for on-device English speech"
+            )
 
     prov_path = repo_root / "docs" / "ASSET_PROVENANCE.json"
     if not prov_path.is_file():

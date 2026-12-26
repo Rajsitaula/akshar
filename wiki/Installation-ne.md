@@ -27,7 +27,7 @@
 
 ## विकल्प १: अक्षरको बेटा परीक्षणमा सहभागी हुने तरिका (Google Play Closed Testing)
 
-`v0.9.0-alpha.1` देखि गुगल प्ले स्टोरमा अक्षरको **Offline Complete संस्करण** जान्छ (`org.projectakshar.keyboard`; `INTERNET` अनुमति छैन, र `RECORD_AUDIO` चाहिँ माइक्रोफोन कुञ्जी थिचेपछि फोनमै हुने नेपाली भ्वाइस टाइपिङका लागि मात्र हो)। `v0.8.0-alpha.1` सम्म Play मा Strict Offline संस्करण थियो। Play को अपडेट GitHub रिलिजपछि अपलोड हुने भएकाले परीक्षकहरूकहाँ केही ढिलो पुग्न सक्छ। माइक्रोफोन अनुमति नै नभएको संस्करण चाहनुहुन्छ भने GitHub Releases वा अक्षरको F-Droid रिपोजिटरीबाट Strict Offline APK इन्स्टल गर्नुहोस्।
+`v0.9.0-alpha.1` देखि गुगल प्ले स्टोरमा अक्षरको **Offline Complete संस्करण** जान्छ (`org.projectakshar.keyboard`; `INTERNET` अनुमति छैन, र `RECORD_AUDIO` चाहिँ माइक्रोफोन कुञ्जी थिचेपछि फोनमै हुने नेपाली Shrota र अङ्ग्रेजी Android अन-डिभाइस भ्वाइस टाइपिङका लागि मात्र हो; क्लाउडमा कहिल्यै आफैँ जाँदैन)। `v0.8.0-alpha.1` सम्म Play मा Strict Offline संस्करण थियो। Play को अपडेट GitHub रिलिजपछि अपलोड हुने भएकाले परीक्षकहरूकहाँ केही ढिलो पुग्न सक्छ। माइक्रोफोन अनुमति नै नभएको संस्करण चाहनुहुन्छ भने GitHub Releases वा अक्षरको F-Droid रिपोजिटरीबाट Strict Offline APK इन्स्टल गर्नुहोस्।
 
 १. सबैभन्दा पहिले तलको फाराम भर्नुहोस्।  
 https://forms.gle/YvtEwjhJ9dVjb53t5
@@ -60,7 +60,8 @@ https://play.google.com/store/apps/details?id=org.projectakshar.keyboard *(न�
 | **न्युरल रोमनाइज्ड रूपान्तरण** *(प्रयोगात्मक, सुरुदेखि नै खुला)* | समावेश: ONNX Runtime र रूपान्तरण मोडेल फोनमै चल्छन् | समावेश | समावेश |
 | **इमोजी स्टुडियो** *(प्रयोगात्मक)* | समावेश | समावेश | समावेश |
 | **फोनमै हुने नेपाली भ्वाइस टाइपिङ** *(प्रयोगात्मक, Shrota मोडेल)* | छैन *(बोली चिन्ने मोडेल छैन; एपले माइक्रोफोन खोल्न सक्दैन)* | समावेश *(ट्याप गरेपछि मात्र; पासवर्ड फिल्डमा बन्द)* | समावेश *(ट्याप गरेपछि मात्र; पासवर्ड फिल्डमा बन्द)* |
-| **Android को स्पिच सेवाबाट भ्वाइस टाइपिङ** *(अङ्ग्रेजी, र रोजेमा नेपाली)* | छैन | छैन | समावेश *(स्पिच सेवा छुट्टै एप हो र त्यसका आफ्नै गोपनीयता सर्त हुन्छन्)* |
+| **फोनमै अङ्ग्रेजी भ्वाइस टाइपिङ** *(Android अन-डिभाइस स्पिच, Android 12+)* | छैन | समावेश *(अङ्ग्रेजी लेआउटमा मात्र; क्लाउडमा जाँदैन)* | समावेश |
+| **सहमतिमा Android प्रणाली स्पिच विकल्प** *(ऐच्छिक)* | छैन | छैन | समावेश *(एकपटक स्पष्ट सहमतिपछि मात्र)* |
 | **विज्ञापन, ट्र्याकिङ र खाता** | **शून्य** | **शून्य** | **शून्य** |
 | **कहाँ पाइन्छ** | GitHub Releases, अक्षरको F-Droid रिपोजिटरी | GitHub Releases, Google Play Closed Testing | GitHub Releases |
 
@@ -72,11 +73,12 @@ https://play.google.com/store/apps/details?id=org.projectakshar.keyboard *(न�
 ## प्रमाणित रिलिज र सिधा डाउनलोड लिंकहरू
 
 <!-- AKSHAR:GENERATED:START id="installation-releases-ne" -->
-- **न्यूनतम आवश्यकता:** Android 8.0+ (API `26`+), वर्तमान स्रोत संस्करण `0.9.0-alpha.1` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन)।
+- **न्यूनतम आवश्यकता:** Android 8.0+ (API `26`+), वर्तमान स्रोत संस्करण `0.9.0-alpha.2` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन)।
 - **आधिकारिक रिलिज पृष्ठ:** [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) (रिलिज नोट्स: [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md))।
 
 | ट्याग | च्यानल | रिलिज नोट्स |
 | :--- | :--- | :--- |
+| `v0.9.0-alpha.2` | अल्फा प्रि-रिलिज | [`v0.9.0-alpha.2.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.2.md) |
 | `v0.9.0-alpha.1` | अल्फा प्रि-रिलिज | [`v0.9.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.1.md) |
 | `v0.8.0-alpha.1` | अल्फा प्रि-रिलिज | [`v0.8.0-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.8.0-alpha.1.md) |
 | `v0.7.1-alpha.1` | अल्फा प्रि-रिलिज | [`v0.7.1-alpha.1.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.7.1-alpha.1.md) |

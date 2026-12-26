@@ -35,6 +35,11 @@ sealed interface VoicePanelScreen {
 
     data class EnglishNotInEdition(val canDictateNepali: Boolean) : VoicePanelScreen
 
+    data class OnDeviceEnglishUnavailable(
+        val canDownloadModel: Boolean,
+        val canDictateNepali: Boolean,
+    ) : VoicePanelScreen
+
     data class OnDeviceUnsupported(val canUseSystem: Boolean) : VoicePanelScreen
 
     data class SystemUnavailable(val language: VoiceLanguage, val canDictateNepali: Boolean) : VoicePanelScreen
@@ -94,6 +99,8 @@ object VoicePanelStrings {
     const val DICTATE_NEPALI = "नेपालीमा बोल्नुहोस् / Dictate in Nepali"
     const val USE_ANDROID_SPEECH = "Android स्पिच प्रयोग गर्नुहोस् / Use Android speech"
     const val SWITCH_VOICE_KEYBOARD = "अर्को भ्वाइस किबोर्ड / Switch to system voice keyboard"
+    const val DOWNLOAD_OFFLINE_ENGLISH = "अफलाइन अङ्ग्रेजी डाउनलोड गर्नुहोस् / Download offline English"
+    const val OPEN_SPEECH_SETTINGS = "स्पिच सेटिङ खोल्नुहोस् / Open speech settings"
 
     const val BLOCKED_FIELD =
         "पासवर्ड, PIN र भुक्तानी फिल्डमा भ्वाइस टाइपिङ बन्द छ। " +
@@ -116,6 +123,18 @@ object VoicePanelStrings {
     const val ENGLISH_NOT_IN_EDITION =
         "यो संस्करणमा अङ्ग्रेजी भ्वाइस टाइपिङ छैन। " +
             "English dictation is not part of this edition."
+    const val ON_DEVICE_ENGLISH_MODEL_MISSING =
+        "यो फोनमा अफलाइन अङ्ग्रेजी स्पिच प्याक राखिएको छैन। Android सेटिङ (System -> Languages & input -> On-device speech recognition) बाट English (US) डाउनलोड गर्नुहोस्। अक्षर क्लाउड स्पिचमा जाँदैन। " +
+            "Offline English speech is not installed on this phone. Install English (US) in Android Settings (System -> Languages & input -> On-device speech recognition). Akshar will not switch to cloud speech."
+    const val ON_DEVICE_ENGLISH_UNAVAILABLE =
+        "यो फोनमा Android को अफलाइन अङ्ग्रेजी स्पिच सक्रिय वा उपलब्ध छैन (Android 12+)। समर्थित फोनमा Android सेटिङ (System -> Languages & input -> On-device speech recognition) बाट यसलाई खोल्नुहोस्। अक्षर क्लाउड स्पिचमा जाँदैन। " +
+            "Android's on-device English speech recognition (Android 12+) is unavailable or turned off on this phone. Where supported, enable or install English (US) in Android Settings (System -> Languages & input -> On-device speech recognition). Akshar will not switch to cloud speech."
+    const val DOWNLOAD_ENGLISH_REQUESTED =
+        "Android लाई अफलाइन अङ्ग्रेजी प्याक डाउनलोड गर्न अनुरोध पठाइयो। तयार भएपछि फेरि प्रयास गर्नुहोस्। " +
+            "Asked Android to download the offline English speech pack. Try again once it finishes."
+    const val DOWNLOAD_ENGLISH_FAILED =
+        "अफलाइन अङ्ग्रेजी डाउनलोड सुरु गर्न सकिएन। स्पिच सेटिङ खोलेर English (US) डाउनलोड गर्नुहोस्। " +
+            "Could not start the offline English download. Open speech settings to install English (US)."
     const val ON_DEVICE_UNSUPPORTED =
         "यो फोनमा अफलाइन आवाज टाइपिङ चल्दैन। " +
             "On-device voice typing is not supported on this device."
@@ -165,6 +184,10 @@ object VoicePanelModel {
             VoiceDecision.NoVoiceInEdition -> VoicePanelScreen.NoVoiceInEdition
             VoiceDecision.BlockedField -> VoicePanelScreen.BlockedField
             is VoiceDecision.EnglishNotInEdition -> VoicePanelScreen.EnglishNotInEdition(decision.canDictateNepali)
+            is VoiceDecision.OnDeviceEnglishUnavailable -> VoicePanelScreen.OnDeviceEnglishUnavailable(
+                canDownloadModel = decision.canDownloadModel,
+                canDictateNepali = decision.canDictateNepali,
+            )
             is VoiceDecision.OnDeviceUnsupported -> VoicePanelScreen.OnDeviceUnsupported(decision.canUseSystem)
             is VoiceDecision.SystemUnavailable ->
                 VoicePanelScreen.SystemUnavailable(decision.language, decision.canDictateNepali)
@@ -176,7 +199,11 @@ object VoicePanelModel {
             is VoiceDecision.Start -> if (granted) {
                 VoicePanelScreen.Capture(decision)
             } else {
-                permissionScreen(permission, onDevice = decision.engine == VoiceEngine.ON_DEVICE)
+                permissionScreen(
+                    permission,
+                    onDevice = decision.engine == VoiceEngine.ON_DEVICE ||
+                        decision.systemMode == SystemRecognizerMode.ON_DEVICE,
+                )
             }
         }
     }
@@ -267,6 +294,12 @@ object VoicePanelModel {
         start.engine == VoiceEngine.ON_DEVICE -> VoicePanelStrings.PRIVACY_ON_DEVICE
         start.systemMode == SystemRecognizerMode.ON_DEVICE -> VoicePanelStrings.PRIVACY_SYSTEM_ON_DEVICE
         else -> VoicePanelStrings.PRIVACY_SYSTEM_DEFAULT
+    }
+
+    fun onDeviceEnglishUnavailableMessage(canDownloadModel: Boolean): String = if (canDownloadModel) {
+        VoicePanelStrings.ON_DEVICE_ENGLISH_MODEL_MISSING
+    } else {
+        VoicePanelStrings.ON_DEVICE_ENGLISH_UNAVAILABLE
     }
 
     fun permissionMessage(screen: VoicePanelScreen.PermissionNeeded): String = when (screen.status) {

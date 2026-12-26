@@ -24,14 +24,14 @@
 <!-- AKSHAR:GENERATED:START id="home-status-ne" -->
 | विवरण | प्रमाणित वर्तमान अवस्था | स्रोत |
 | :--- | :--- | :--- |
-| **हालको संस्करण** | `0.9.0-alpha.1` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
+| **हालको संस्करण** | `0.9.0-alpha.2` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **एप्लिकेसन आईडी** | `org.projectakshar.keyboard` (डिबग बिल्डमा `.debug`) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **एन्ड्रोइड समर्थन** | Android 8.0+ (`minSdk` `26`, `targetSdk` `36`) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **कठोर अफलाइन अनुमति** | `INTERNET` र `RECORD_AUDIO` शून्य (2 अनुमति मात्र) | [`app/src/main/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/AndroidManifest.xml) |
 | **अफलाइन शब्दकोश** | <!--lex:entries-->165,474<!--/lex--> नेपाली (<!--lex:from-hunspell-->49,931<!--/lex--> MPP Hunspell शब्दकोशबाट, LGPL-2.1-only; <!--lex:from-own-lists-->303<!--/lex--> परियोजनाका आफ्नै सूचीबाट; <!--lex:from-admitted-->115,240<!--/lex--> खुला स्रोतको प्रमाणका आधारमा थपिएका; स्रोत र लाइसेन्स: [नेपाली शब्दभण्डारको स्रोत](https://github.com/Rajsitaula/akshar/blob/main/docs/LEXICON_PROVENANCE.md)) + 58,000 अंग्रेजी (SCOWL) | [`PROVENANCE.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json) |
-| **साझा KMP इन्जिन** | 51 सार्वजनिक API (`JVM` + `NepaliLinguisticsKit`) | [`core/nepali-linguistics/build.gradle.kts`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/build.gradle.kts) |
+| **साझा KMP इन्जिन** | 56 सार्वजनिक API (`JVM` + `NepaliLinguisticsKit`) | [`core/nepali-linguistics/build.gradle.kts`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/build.gradle.kts) |
 | **बेन्चमार्क बीज सेट** | 215 बीज परीक्षण उदाहरण (लक्ष्य: 5,000) | [`benchmarks/datasets/MANIFEST.json`](https://github.com/Rajsitaula/akshar/blob/main/benchmarks/datasets/MANIFEST.json) |
-| **स्वचालित परीक्षणहरू** | 153 परीक्षण फाइलहरू (1,653 परीक्षण केसहरू) | [`Akshar CI`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/android.yml) |
+| **स्वचालित परीक्षणहरू** | 176 परीक्षण फाइलहरू (1,829 परीक्षण केसहरू) | [`Akshar CI`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/android.yml) |
 <!-- AKSHAR:GENERATED:END id="home-status-ne" -->
 
 ---

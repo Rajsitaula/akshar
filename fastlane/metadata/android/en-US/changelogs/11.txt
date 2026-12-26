@@ -1,0 +1,5 @@
+[Alpha] v0.9.0-alpha.2
+- Offline Complete adds Android on-device English voice typing (Android 12+) alongside Shrota Nepali, selected automatically by active layout, with zero INTERNET permission and no cloud fallback
+- Authentic Preeti Half-Shift layout with direct Shift half-consonants and conjunct popups
+- Faster typing pipeline, compact default-off keypress popup, and Material 3 Expressive polish
+- Physical-device verification by the project is still pending

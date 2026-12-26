@@ -14,7 +14,7 @@
       "permissions": {
         "android.permission.VIBRATE": "key press vibration, when the user has it switched on",
         "android.permission.POST_NOTIFICATIONS": "the crash report notification (Android 13 and newer)",
-        "android.permission.RECORD_AUDIO": "on-device voice typing (Shrota), from the tap on the microphone key until dictation stops"
+        "android.permission.RECORD_AUDIO": "on-device Nepali voice typing (Shrota) and Android on-device English voice typing, from the tap on the microphone key until dictation stops"
       }
     },
     "full": {

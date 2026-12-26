@@ -190,9 +190,13 @@ jobs:
             echo "ERROR: Unexpected RECORD_AUDIO permission in Strict Offline merged manifest!"
             exit 1
           fi
-          echo "Verified: Strict Offline APK contains zero INTERNET and zero RECORD_AUDIO permissions."
+          if grep -q "android.speech.RecognitionService" "$MERGED"; then
+            echo "ERROR: Strict Offline merged manifest must not query speech recognition services!"
+            exit 1
+          fi
+          echo "Verified: Strict Offline APK contains zero INTERNET, zero RECORD_AUDIO, and zero RecognitionService queries."
 
-      - name: Verify Offline Complete APK (voice flavor) has RECORD_AUDIO, zero INTERNET & no system speech service query
+      - name: Verify Offline Complete APK (voice flavor) has RECORD_AUDIO, zero INTERNET & on-device English visibility
         run: |
           BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/36.0.0"
           if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
@@ -215,11 +219,8 @@ jobs:
             echo "ERROR: Unexpected INTERNET permission in Offline Complete merged manifest!"
             exit 1
           fi
-          if grep -q "android.speech.RecognitionService" "$MERGED"; then
-            echo "ERROR: Offline Complete merged manifest must not query system speech recognition services!"
-            exit 1
-          fi
-          echo "Verified: Offline Complete APK has RECORD_AUDIO, zero INTERNET, and no system speech service query."
+          grep -q "android.speech.RecognitionService" "$MERGED"
+          echo "Verified: Offline Complete APK has RECORD_AUDIO, zero INTERNET, and RecognitionService visibility for on-device English."
 
       # The permission matrix (scripts/ci/permission_matrix.json): each built APK declares exactly the
       # permissions listed for its edition, no more and no fewer.

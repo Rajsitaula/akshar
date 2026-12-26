@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardVoice
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
@@ -137,7 +138,6 @@ fun VoiceInputPanel(
 
     // Outlives recomposition, not the panel: released by the registry in onDispose below.
     val session = remember(context) { VoiceSessionRegistry.createSession(context) }
-    val environment = remember(context) { readVoiceEnvironment(context) }
     val waveformMode = rememberVoiceWaveformMode()
 
     val activeState by keyboardManager.activeState.collectAsState()
@@ -154,6 +154,9 @@ fun VoiceInputPanel(
 
     var chooserOpen by remember { mutableStateOf(false) }
     var permissionChecks by remember { mutableIntStateOf(0) }
+    var englishDownloadState by remember { mutableStateOf(EnglishDownloadState.IDLE) }
+    var returnedFromSpeechSettings by remember { mutableStateOf(false) }
+    val environment = remember(context, permissionChecks) { readVoiceEnvironment(context) }
 
     // Password, PIN, OTP, and payment fields never get voice input.
     val keyVariation = activeState.keyVariation
@@ -237,10 +240,18 @@ fun VoiceInputPanel(
         }
     }
 
-    // The keyboard window was hidden: stop at once. Coming back re-reads the permission, which
-    // may have changed in the system settings, but never starts anything.
+    // The keyboard window was hidden: stop at once. Coming back re-reads the permission and
+    // on-device recognizer availability, which may have changed in system settings, but never
+    // starts anything without a new tap.
     DisposableLifecycleEffect(
-        onResume = { permissionChecks++ },
+        onResume = {
+            permissionChecks++
+            if (returnedFromSpeechSettings) {
+                returnedFromSpeechSettings = false
+                englishDownloadState = EnglishDownloadState.IDLE
+                VoiceSessionRegistry.clearSystemOnDeviceFailed(VoiceLanguage.ENGLISH)
+            }
+        },
         onPause = { session.cancel() },
     )
 
@@ -264,6 +275,7 @@ fun VoiceInputPanel(
                 session.cancel()
                 session.choice = null
                 chooserOpen = false
+                englishDownloadState = EnglishDownloadState.IDLE
             }
     }
 
@@ -454,6 +466,66 @@ fun VoiceInputPanel(
                         primary = if (screen.canDictateNepali) dictateNepali else null,
                     )
 
+                    is VoicePanelScreen.OnDeviceEnglishUnavailable -> {
+                        val canTriggerDownload = screen.canDownloadModel &&
+                            VoiceInputController.isModelDownloadSupported(context) &&
+                            englishDownloadState == EnglishDownloadState.IDLE
+                        val message = when (englishDownloadState) {
+                            EnglishDownloadState.REQUESTED -> VoicePanelStrings.DOWNLOAD_ENGLISH_REQUESTED
+                            EnglishDownloadState.FAILED -> VoicePanelStrings.DOWNLOAD_ENGLISH_FAILED
+                            EnglishDownloadState.IDLE ->
+                                VoicePanelModel.onDeviceEnglishUnavailableMessage(screen.canDownloadModel)
+                        }
+                        val openSettings = VoiceNoticeAction(
+                            label = VoicePanelStrings.OPEN_SPEECH_SETTINGS,
+                            icon = Icons.Default.Settings,
+                            onClick = {
+                                session.startRequested = false
+                                returnedFromSpeechSettings = true
+                                VoiceInputController.openSpeechSettings(context)
+                            },
+                        )
+                        val retryEnglish = VoiceNoticeAction(
+                            label = VoicePanelStrings.RETRY,
+                            icon = Icons.Default.Mic,
+                            onClick = {
+                                englishDownloadState = EnglishDownloadState.IDLE
+                                VoiceSessionRegistry.clearSystemOnDeviceFailed(VoiceLanguage.ENGLISH)
+                                session.startRequested = true
+                            },
+                        )
+                        val primaryAction = when {
+                            englishDownloadState == EnglishDownloadState.REQUESTED -> retryEnglish
+                            canTriggerDownload -> VoiceNoticeAction(
+                                label = VoicePanelStrings.DOWNLOAD_OFFLINE_ENGLISH,
+                                icon = Icons.Default.Download,
+                                onClick = {
+                                    session.startRequested = false
+                                    session.system.requestOnDeviceModelDownload(VoiceLanguage.ENGLISH) { ok ->
+                                        englishDownloadState = if (ok) {
+                                            EnglishDownloadState.REQUESTED
+                                        } else {
+                                            EnglishDownloadState.FAILED
+                                        }
+                                    }
+                                },
+                            )
+                            else -> openSettings
+                        }
+                        val secondaryAction = when {
+                            screen.canDictateNepali -> dictateNepali
+                            primaryAction !== openSettings -> openSettings
+                            else -> null
+                        }
+                        VoiceNotice(
+                            icon = Icons.Default.MicOff,
+                            message = message,
+                            layout = layout,
+                            primary = primaryAction,
+                            secondary = secondaryAction,
+                        )
+                    }
+
                     is VoicePanelScreen.OnDeviceUnsupported -> VoiceNotice(
                         icon = Icons.Default.MicOff,
                         message = VoicePanelStrings.ON_DEVICE_UNSUPPORTED,
@@ -553,15 +625,25 @@ private fun observedTextBeforeCursor(editorInstance: EditorInstance): String? {
     return content.textBeforeSelection.takeLast(COMPOSER_CONTEXT_CHARS)
 }
 
+private enum class EnglishDownloadState {
+    IDLE,
+    REQUESTED,
+    FAILED,
+}
+
 private fun readVoiceEnvironment(context: Context): VoiceEnvironment {
     val hasSystemVoice = BuildConfig.HAS_SYSTEM_VOICE
+    val hasOnDeviceEnglishVoice = BuildConfig.HAS_ONDEVICE_ENGLISH_VOICE
     return VoiceEnvironment(
         hasOnDeviceVoice = BuildConfig.HAS_ONDEVICE_VOICE,
         hasSystemVoice = hasSystemVoice,
         onDeviceSupported = BuildConfig.HAS_ONDEVICE_VOICE && ShrotaPlatform.isSupported,
-        // The Offline Complete Edition cannot see speech services at all, so it does not ask.
-        systemOnDeviceAvailable = hasSystemVoice && VoiceInputController.isOnDeviceRecognitionAvailable(context),
+        // Strict Offline has neither system voice nor on-device English, so it never queries.
+        systemOnDeviceAvailable = (hasSystemVoice || hasOnDeviceEnglishVoice) &&
+            VoiceInputController.isOnDeviceRecognitionAvailable(context),
+        // Offline Complete never uses Android's default/cloud-capable recognizer.
         systemDefaultAvailable = hasSystemVoice && VoiceInputController.isRecognitionAvailable(context),
+        hasOnDeviceEnglishVoice = hasOnDeviceEnglishVoice,
     )
 }
 
