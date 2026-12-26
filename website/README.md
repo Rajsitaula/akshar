@@ -167,7 +167,7 @@ docker compose exec api /app/bin/akshar-api admin grant-role --email you@example
 ```
 
 A person cannot moderate their own submissions. Voice collection stays off until
-`AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED=true` and `AKSHAR_VOICE_MASTER_KEY` are set (only after the
+`AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED=signed-in` and `AKSHAR_VOICE_MASTER_KEY` are set (only after the
 consent wording has passed legal review) and a moderator exists.
 
 ## Environment Variables
@@ -199,7 +199,7 @@ consent wording has passed legal review) and a moderator exists.
 | `GITHUB_OAUTH_CLIENT_ID` / `_SECRET` | Disabled if empty | GitHub OAuth sign-in |
 | `AKSHAR_SMTP_HOST` / `_PORT` / `_USERNAME` / `_PASSWORD` / `_FROM` | Disabled if empty | Email magic-link / 6-digit OTP sign-in |
 | `PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Fails closed on anon writes | Turnstile anti-abuse verification |
-| `AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED` | `false` | Exact string `"true"` required (plus key, consent, moderators) to open Voice Lab uploads |
+| `AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED` | `false` | Use `signed-in` on Rajlab. Only `true` permits guests. All other values disable collection. |
 | `AKSHAR_VOICE_DIR` | `/var/lib/akshar/voice` | Private volume mount for encrypted `.wav.enc` files & deletion journal |
 | `AKSHAR_VOICE_MASTER_KEY` | Voice off if empty | 32-byte base64 key wrapping per-file AES-256-GCM keys (back up securely) |
 | `AKSHAR_VOICE_MAX_TOTAL_BYTES` | `5368709120` (5 GiB) | Total encrypted voice storage quota |

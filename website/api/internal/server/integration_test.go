@@ -485,10 +485,18 @@ func record(b *browser, attribution bool, audio []byte) (reply, string) {
 }
 
 func TestVoiceConsentUploadEncryptionAndDeletion(t *testing.T) {
-	a := newApp(t)
+	a := newApp(t, env("AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED", "signed-in"))
 	moderator := a.staff("mod@example.org", "moderator")
 	speaker := a.signIn("speaker@example.org")
 
+	guest := a.browser()
+	features := guest.want(guest.get("/api/v1/features"), 200)
+	if features.at("voice", "collection") != true || features.at("voice", "guestCollection") != false {
+		t.Fatal("wrong signed-in voice flags")
+	}
+	guest.want(guest.get("/api/v1/voice/prompts"), 401)
+	guest.want(guest.post("/api/v1/voice/recordings", map[string]any{}), 401)
+	guest.want(guest.send(request{method: "PUT", path: "/api/v1/voice/recordings/" + zeroID + "/audio", contentType: "audio/wav", body: tone(16000, 1)}), 401)
 	// Every required box, and nothing else, opens an upload.
 	prompts := speaker.want(speaker.get("/api/v1/voice/prompts"), 200)
 	consent := speaker.want(speaker.get("/api/v1/voice/consent"), 200)
@@ -497,6 +505,21 @@ func TestVoiceConsentUploadEncryptionAndDeletion(t *testing.T) {
 		"consent": map[string]any{"versionId": consent.str("consent", "versionId"), "locale": "en", "store": true, "trainingEval": true},
 	}), 400)
 
+	for _, field := range []string{"trainingEval", "store", "versionId"} {
+		c := map[string]any{"versionId": consent.str("consent", "versionId"), "locale": "en", "store": true, "trainingEval": true, "adultConfirmed": true}
+		if field == "versionId" {
+			c[field] = "stale-version"
+		} else {
+			c[field] = false
+		}
+		x := speaker.post("/api/v1/voice/recordings", map[string]any{"taskId": prompts.str("prompts", 0, "id"), "consent": c})
+		if x.status != 400 && x.status != 409 {
+			t.Fatalf("invalid consent %s: %d", field, x.status)
+		}
+	}
+	if a.count("SELECT COUNT(*) FROM voice_consents") != 0 {
+		t.Fatal("stored invalid consent")
+	}
 	audio := tone(16000, 3)
 	done, id := record(speaker, false, audio)
 	speaker.want(done, 200)

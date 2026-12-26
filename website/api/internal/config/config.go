@@ -41,6 +41,7 @@ type Config struct {
 	AdminSessionSecret string
 
 	VoiceCollectionFlag bool
+	VoiceSignedInOnly   bool
 	VoiceDir            string
 	VoiceMasterKey      []byte
 	VoiceMaxTotalBytes  int64
@@ -59,6 +60,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		return value
 	}
 
+	voiceMode := getenv("AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED")
 	c := &Config{
 		Addr:         or(get("AKSHAR_API_ADDR"), ":8080"),
 		DatabaseURL:  get("DATABASE_URL"),
@@ -72,12 +74,13 @@ func Load(getenv func(string) string) (*Config, error) {
 			Password: getenv("AKSHAR_SMTP_PASSWORD"),
 			From:     get("AKSHAR_SMTP_FROM"),
 		},
-		TurnstileSiteKey: get("PUBLIC_TURNSTILE_SITE_KEY"),
-		TurnstileSecret:  get("TURNSTILE_SECRET_KEY"),
+		TurnstileSiteKey:   get("PUBLIC_TURNSTILE_SITE_KEY"),
+		TurnstileSecret:    get("TURNSTILE_SECRET_KEY"),
 		AdminAPIToken:      get("ADMIN_API_TOKEN"),
 		AdminSessionSecret: get("ADMIN_SESSION_SECRET"),
-		// Only the exact string "true" turns collection on.
-		VoiceCollectionFlag: getenv("AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED") == "true",
+		// Older releases treat signed-in as disabled. Only true permits guest uploads.
+		VoiceCollectionFlag: voiceMode == "true" || voiceMode == "signed-in",
+		VoiceSignedInOnly:   voiceMode == "signed-in",
 		VoiceDir:            get("AKSHAR_VOICE_DIR"),
 		VoiceMaxTotalBytes:  5 << 30,
 	}

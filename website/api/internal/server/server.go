@@ -186,7 +186,7 @@ func (s *Server) features(w http.ResponseWriter, r *http.Request) error {
 		"signIn": map[string]bool{
 			"google": s.Cfg.GoogleEnabled(), "github": s.Cfg.GitHubEnabled(), "email": s.Cfg.EmailEnabled(),
 		},
-		"voice":            map[string]bool{"collection": voiceOpen, "guestCollection": voiceOpen},
+		"voice":            map[string]bool{"collection": voiceOpen, "guestCollection": voiceOpen && !s.Cfg.VoiceSignedInOnly},
 		"turnstileSiteKey": siteKey,
 	})
 }

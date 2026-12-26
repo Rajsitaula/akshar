@@ -53,9 +53,6 @@ function buildEmbeddedApiEnv() {
 	if (!env.AKSHAR_VOICE_MASTER_KEY?.trim() && fallbackSecret.length >= 16) {
 		env.AKSHAR_VOICE_MASTER_KEY = deriveKey(fallbackSecret, 'akshar-voice-master-v1', 32).toString('base64');
 	}
-	if (env.AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED === undefined) {
-		env.AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED = 'true';
-	}
 	return env;
 }
 
