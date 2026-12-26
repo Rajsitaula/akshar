@@ -427,7 +427,7 @@
 		font-family: var(--font-display);
 		font-size: clamp(2.45rem, 6vw, 4.85rem);
 		font-weight: 800;
-		line-height: 1.06;
+		line-height: 1.14;
 		color: var(--ink-primary);
 	}
 
@@ -467,9 +467,9 @@
 		align-items: center;
 		justify-content: center;
 		gap: 0.6rem;
-		padding: 0.45rem 0.85rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
+		padding: 0.5rem 0.95rem;
+		border-radius: var(--radius-lg);
+		background: var(--surface-container-low);
 		border: 1px solid var(--border-subtle);
 	}
 
@@ -581,9 +581,9 @@
 		align-items: stretch;
 		gap: 0.45rem;
 		padding: 0.45rem;
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-lg);
 		border: 1.5px solid var(--border-subtle);
-		background: var(--surface-elevated);
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		cursor: pointer;
 		text-align: center;
@@ -594,9 +594,11 @@
 			background-color var(--dur-micro) var(--ease-out);
 	}
 
-	.theme-tile:hover {
-		border-color: var(--border-control);
-		transform: translateY(-2px);
+	@media (hover: hover) and (pointer: fine) {
+		.theme-tile:hover {
+			border-color: var(--border-control);
+			background: var(--surface-container-low);
+		}
 	}
 
 	.theme-tile:active {
@@ -673,14 +675,15 @@
 		justify-content: center;
 		gap: 0.35rem;
 		padding: 0.85rem 0.5rem 0.65rem;
-		border-radius: 16px;
+		border-radius: var(--radius-xl);
 		border: 2px solid;
 		cursor: pointer;
+		touch-action: manipulation;
 		transition: transform var(--dur-micro) var(--ease-out);
 	}
 
-	.showcase-sticker:hover {
-		transform: translateY(-2px);
+	.showcase-sticker:active {
+		transform: scale(0.97);
 	}
 
 	.st-label {

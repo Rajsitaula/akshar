@@ -599,10 +599,9 @@ export function buildThemeCssStyle(theme: KeyboardTheme): string {
 	const popupFocus = c['--focused-popup-surface'] ?? surfaceVariant;
 	const keyBorder = c['--key-border'] ?? (theme.isNight ? 'rgba(255,255,255,0.06)' : 'rgba(27,42,74,0.08)');
 	const spacer = c['--spacer-color'] ?? (theme.isNight ? 'rgba(255,255,255,0.2)' : 'rgba(27,42,74,0.2)');
-	const keyShadow = theme.borderless
-		? 'none'
-		: theme.isNight
-			? '0 1.5px 0 rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.25)'
+	const keyShadow =
+		theme.borderless || theme.isNight
+			? 'none'
 			: '0 1.5px 0 rgba(27, 42, 74, 0.14), 0 1px 2px rgba(27, 42, 74, 0.06)';
 	const smartbarBg = c['--smartbar-background'] ?? 'transparent';
 

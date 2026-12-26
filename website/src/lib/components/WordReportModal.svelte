@@ -8,6 +8,11 @@
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
 	// Used only for this form: the account check when it opens, and the report the person sends.
 	import { ApiError, getSession, submit, type SubmissionInput } from '$lib/client/api';
+	import {
+		CC0_CONSENT_KEY,
+		readSessionConsent,
+		writeSessionConsent
+	} from '$lib/client/sessionConsent';
 	import { insertTextAtCursor } from '$lib/formHelpers';
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
@@ -131,7 +136,7 @@
 			selectedVariety = '';
 			editedContext = surroundingContext.normalize('NFC').trim().slice(0, 200);
 			includeContext = false;
-			cc0Consent = false;
+			cc0Consent = readSessionConsent(CC0_CONSENT_KEY);
 			turnstileToken = '';
 			touched = { roman: false, corrected: false, consent: false };
 			romanError = '';
@@ -272,6 +277,16 @@
 		if (correctedInputEl) {
 			correctedInputEl.focus();
 			correctedInputEl.setSelectionRange(nextCaret, nextCaret);
+		}
+	}
+
+	async function replaceHelperText(text: string) {
+		proposedCorrection = text;
+		if (touched.corrected) validateCorrectedField();
+		await tick();
+		if (correctedInputEl) {
+			correctedInputEl.focus();
+			correctedInputEl.setSelectionRange(text.length, text.length);
 		}
 	}
 
@@ -594,7 +609,7 @@
 								submittedId = null;
 								proposedCorrection = '';
 								explanationNote = '';
-								cc0Consent = false;
+								cc0Consent = readSessionConsent(CC0_CONSENT_KEY);
 								touched = { roman: false, corrected: false, consent: false };
 							}}
 						>
@@ -745,6 +760,7 @@
 							'प्रस्तावित सुधारमा थपिन्छ'
 						)}
 						onInsert={insertHelperChar}
+						onReplace={replaceHelperText}
 					/>
 
 					<div class="pair-grid">
@@ -871,6 +887,7 @@
 								aria-invalid={consentError ? 'true' : undefined}
 								aria-describedby="wr-consent-error"
 								onchange={() => {
+									writeSessionConsent(CC0_CONSENT_KEY, cc0Consent);
 									touched.consent = true;
 									validateConsentField();
 								}}
@@ -885,8 +902,8 @@
 								</strong>
 								{pickText(
 									prefs.locale,
-									' I confirm this submission contains no personal data and I dedicate it to the public domain under CC0-1.0 for open redistribution in Akshar datasets and offline dictionaries.',
-									' यस विवरणमा कुनै व्यक्तिगत जानकारी छैन भनी म पुष्टि गर्दछु र अक्षरको खुला डाटासेट तथा अफलाइन शब्दकोशका लागि यसलाई CC0-1.0 सार्वजनिक डोमेनमा समर्पण गर्दछु।'
+									' I confirm this submission contains no personal data and I dedicate it to the public domain under CC0-1.0 for open redistribution in Akshar datasets and offline dictionaries. (Remembered for this session — uncheck anytime.)',
+									' यस विवरणमा कुनै व्यक्तिगत जानकारी छैन भनी म पुष्टि गर्दछु र अक्षरको खुला डाटासेट तथा अफलाइन शब्दकोशका लागि यसलाई CC0-1.0 सार्वजनिक डोमेनमा समर्पण गर्दछु। (यो सत्रका लागि याद राखिन्छ — जुनसुकै बेला हटाउन सकिन्छ।)'
 								)}
 							</span>
 						</label>

@@ -3,9 +3,14 @@
   Licensed under the Apache License, Version 2.0
 -->
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import type { PageData } from './$types';
+	import {
+		CC0_CONSENT_KEY,
+		readSessionConsent,
+		writeSessionConsent
+	} from '$lib/client/sessionConsent';
 	import AlternativeSpellingsInput from '$lib/components/AlternativeSpellingsInput.svelte';
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import LabQuickNav from '$lib/components/LabQuickNav.svelte';
@@ -35,6 +40,9 @@
 	let contributorHandle = $state('');
 	let isAnonymous = $state(false);
 	let cc0Consent = $state(false);
+	onMount(() => {
+		cc0Consent = readSessionConsent(CC0_CONSENT_KEY);
+	});
 	let turnstileToken = $state('');
 	let turnstileResetKey = $state(0);
 
@@ -103,7 +111,6 @@
 				alternativeSpellings = [];
 				altDraft = '';
 				contextNote = '';
-				cc0Consent = false;
 			}
 		} catch {
 			errors = ['Network error while submitting contribution. Please try again.'];
@@ -419,7 +426,12 @@
 		</div>
 
 		<label class="checkbox-row">
-			<input type="checkbox" bind:checked={cc0Consent} required />
+			<input
+				type="checkbox"
+				bind:checked={cc0Consent}
+				onchange={() => writeSessionConsent(CC0_CONSENT_KEY, cc0Consent)}
+				required
+			/>
 			<span>
 				<strong>
 					{pickText(

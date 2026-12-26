@@ -19,6 +19,11 @@
 		type Features,
 		type SessionUser
 	} from '$lib/client/api';
+	import {
+		readSessionConsent,
+		voiceConsentKey,
+		writeSessionConsent
+	} from '$lib/client/sessionConsent';
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
 	import { REGION_OPTIONS } from '$lib/vocabTaxonomy';
@@ -46,12 +51,8 @@
 
 	let consent = $state<Consent | null>(null);
 	let consentState = $state<'loading' | 'ready' | 'failed'>('loading');
-	// Never pre-ticked.
-	let adult = $state(false);
-	let store = $state(false);
-	let training = $state(false);
-	let publicDataset = $state(false);
-	let attribution = $state(false);
+	// Single explicit consent checkbox placed directly above Submit; never pre-ticked.
+	let consentAccepted = $state(false);
 	let consentMissing = $state(false);
 
 	let prompts = $state<Prompt[]>([]);
@@ -75,7 +76,7 @@
 		Boolean(features?.signIn.google || features?.signIn.github || features?.signIn.email)
 	);
 	const current = $derived(prompts[0] ? { id: prompts[0].id, ...describePrompt(prompts[0].payload) } : null);
-	const consented = $derived(adult && store && training);
+	const consented = $derived(consentAccepted);
 
 	const kindLabels: Record<PromptKind, [string, string]> = {
 		nepali_sentence: ['Nepali sentence, Devanagari', 'नेपाली वाक्य, देवनागरी'],
@@ -123,6 +124,7 @@
 			const result = (await getVoiceConsent(locale)).consent;
 			if (request !== consentRequest) return;
 			consent = { versionId: result.versionId, locale, body: result.body };
+			consentAccepted = readSessionConsent(voiceConsentKey(result.versionId));
 			consentState = 'ready';
 		} catch {
 			if (request !== consentRequest) return;
@@ -150,10 +152,10 @@
 		const wait = formatNumber(Math.ceil((error.retryAfter ?? 60) / 60), prefs.locale);
 		const messages: Record<string, [string, string]> = {
 			consent_outdated: [
-				'The consent text has changed. Please read it and tick the boxes again.',
-				'सहमतिको पाठ बदलिएको छ। कृपया पढेर फेरि चिन्ह लगाउनुहोस्।'
+				'The consent wording has changed. Please review it and tick the consent box again.',
+				'सहमतिको पाठ बदलिएको छ। कृपया हेरेर सहमति बाकसमा फेरि चिन्ह लगाउनुहोस्।'
 			],
-			consent_required: ['The three required boxes must be ticked.', 'तीनवटै आवश्यक बाकसमा चिन्ह लगाउनुपर्छ।'],
+			consent_required: ['Tick the consent box above Submit before uploading.', 'अपलोड गर्नुअघि पठाउनुहोस् माथिको सहमति बाकसमा चिन्ह लगाउनुहोस्।'],
 			audio_rejected: [
 				'The server refused this recording. Please record it again.',
 				'सर्भरले यो रेकर्डिङ स्वीकार गरेन। कृपया फेरि रेकर्ड गर्नुहोस्।'
@@ -185,7 +187,7 @@
 		submitProblem = '';
 		consentMissing = !consented;
 		if (consentMissing) {
-			document.getElementById(!adult ? 'consent-adult' : !store ? 'consent-store' : 'consent-training')?.focus();
+			document.getElementById('voice-consent')?.focus();
 			return;
 		}
 		if (!consent) return;
@@ -207,11 +209,11 @@
 				consent: {
 					versionId: consent.versionId,
 					locale: consent.locale,
-					store,
-					trainingEval: training,
-					publicDataset,
-					attribution: user ? attribution : false,
-					adultConfirmed: adult
+					store: true,
+					trainingEval: true,
+					publicDataset: false,
+					attribution: false,
+					adultConfirmed: true
 				}
 			});
 			const result = await uploadRecording(recording.id, wav);
@@ -234,7 +236,8 @@
 				turnstileReset += 1;
 			}
 			if (error instanceof ApiError && error.code === 'consent_outdated') {
-				adult = store = training = publicDataset = attribution = false;
+				if (consent) writeSessionConsent(voiceConsentKey(consent.versionId), false);
+				consentAccepted = false;
 				void loadConsent(prefs.locale);
 			}
 		} finally {
@@ -358,60 +361,6 @@
 					<a href="/signin?returnTo=/voice">{t('Sign in', 'साइन इन')}</a>
 				</p>
 			{/if}
-			<section class="stack-md narrow" aria-labelledby="consent-heading">
-				<h2 id="consent-heading">
-					{consent?.body.title ?? t('Before you upload a recording', 'रेकर्डिङ पठाउनुअघि')}
-				</h2>
-				{#if consent}
-					<p lang={consent.locale}>{consent.body.intro}</p>
-					<fieldset lang={consent.locale} disabled={submitting} aria-describedby="consent-error">
-						<legend class="sr-only">{t('Consent', 'सहमति')}</legend>
-						<label class="checkbox-row">
-							<input id="consent-adult" type="checkbox" bind:checked={adult} required aria-invalid={consentMissing && !adult} />
-							<span>{consent.body.adultConfirmed} <span class="requirement">{t('Required', 'आवश्यक')}</span></span>
-						</label>
-						<label class="checkbox-row">
-							<input id="consent-store" type="checkbox" bind:checked={store} required aria-invalid={consentMissing && !store} />
-							<span>{consent.body.store} <span class="requirement">{t('Required', 'आवश्यक')}</span></span>
-						</label>
-						<label class="checkbox-row">
-							<input id="consent-training" type="checkbox" bind:checked={training} required aria-invalid={consentMissing && !training} />
-							<span>{consent.body.trainingEval} <span class="requirement">{t('Required', 'आवश्यक')}</span></span>
-						</label>
-						<label class="checkbox-row">
-							<input type="checkbox" bind:checked={publicDataset} />
-							<span>{consent.body.publicDataset} <span class="requirement">{t('Optional', 'ऐच्छिक')}</span></span>
-						</label>
-						{#if user}
-							<label class="checkbox-row">
-								<input type="checkbox" bind:checked={attribution} />
-								<span>{consent.body.attribution} <span class="requirement">{t('Optional', 'ऐच्छिक')}</span></span>
-							</label>
-						{/if}
-					</fieldset>
-					<p id="consent-error" class="field-error" role="alert">
-						{consentMissing && !consented
-							? t('Tick the three required boxes to submit.', 'पठाउन तीनवटै आवश्यक बाकसमा चिन्ह लगाउनुहोस्।')
-							: ''}
-					</p>
-					<p lang={consent.locale}>{consent.body.deletion}</p>
-				{:else if consentState === 'failed'}
-					<div class="callout callout-amber" role="alert">
-						<p>{t('The consent text could not be loaded, so nothing can be sent.', 'सहमतिको पाठ लोड हुन सकेन, त्यसैले केही पठाउन सकिँदैन।')}</p>
-						<button type="button" class="btn btn-outline btn-sm" onclick={() => loadConsent(prefs.locale)}>
-							{t('Try again', 'फेरि प्रयास गर्नुहोस्')}
-						</button>
-					</div>
-				{:else}
-					<p role="status">{t('Loading the consent text.', 'सहमतिको पाठ लोड हुँदैछ।')}</p>
-				{/if}
-				<p class="disclosure">
-					{t(
-						'Default recordings are non-public. You can request deletion or withdrawal anytime from your Profile, though already-trained model weights cannot be selectively unlearned.',
-						'रेकर्डिङ पूर्वनिर्धारित रूपमा सार्वजनिक हुँदैनन्। तपाईं आफ्नो प्रोफाइलबाट जुनसुकै बेला मेटाउन वा सहमति फिर्ता लिन अनुरोध गर्न सक्नुहुन्छ, तर पहिले नै तालिम पाइसकेको मोडेलबाट कुनै एक रेकर्डिङको प्रभाव हटाउन सकिँदैन।'
-					)}
-				</p>
-			</section>
 
 			<section class="card stack-md narrow" aria-labelledby="record-heading">
 				<h2 id="record-heading">{t('Read and record', 'पढ्नुहोस् र रेकर्ड गर्नुहोस्')}</h2>
@@ -494,6 +443,65 @@
 					{/if}
 
 					<div class="actions">
+						{#if consentState === 'failed'}
+							<div class="callout callout-amber" role="alert">
+								<p>{t('The consent wording could not be loaded, so nothing can be sent right now.', 'सहमतिको पाठ लोड हुन सकेन, त्यसैले अहिले केही पठाउन सकिँदैन।')}</p>
+								<button type="button" class="btn btn-outline btn-sm" onclick={() => loadConsent(prefs.locale)}>
+									{t('Try again', 'फेरि प्रयास गर्नुहोस्')}
+								</button>
+							</div>
+						{:else}
+							<div class="consent-inline">
+								<label class="checkbox-row">
+									<input
+										id="voice-consent"
+										type="checkbox"
+										bind:checked={consentAccepted}
+										disabled={submitting || !consent}
+										aria-invalid={consentMissing && !consentAccepted}
+										aria-describedby="consent-error"
+										onchange={() => {
+											if (consent) writeSessionConsent(voiceConsentKey(consent.versionId), consentAccepted);
+											if (consentAccepted) consentMissing = false;
+										}}
+									/>
+									<span>
+										{t(
+											'I am 18 or older and agree that Akshar may store my recordings from this session (non-public by default) and use them to train and evaluate Nepali speech technology. I can delete or withdraw any recording anytime. (Remembered for this session — uncheck anytime.)',
+											'म १८ वर्ष वा सोभन्दा माथिको छु र अक्षरले यस सत्रका मेरा रेकर्डिङहरू (पूर्वनिर्धारित रूपमा निजी) सुरक्षित राख्न तथा नेपाली बोली प्रविधिको तालिम र मूल्याङ्कनमा प्रयोग गर्न सहमति दिन्छु। म कुनै पनि रेकर्डिङ जुनसुकै बेला मेटाउन वा फिर्ता लिन सक्छु। (यो सत्रका लागि याद राखिन्छ — जुनसुकै बेला हटाउन सकिन्छ।)'
+										)}
+									</span>
+								</label>
+								{#if consentMissing && !consentAccepted}
+									<p id="consent-error" class="field-error" role="alert">
+										{t('Tick the consent box above before submitting.', 'पठाउनुअघि माथिको सहमति बाकसमा चिन्ह लगाउनुहोस्।')}
+									</p>
+								{:else}
+									<span id="consent-error" class="sr-only"></span>
+								{/if}
+								{#if consent}
+									<details class="consent-details" lang={consent.locale}>
+										<summary>{t('Read full consent & privacy details', 'पूर्ण सहमति र गोपनीयता विवरण पढ्नुहोस्')}</summary>
+										<div class="consent-details-body">
+											<p>{consent.body.intro}</p>
+											<ul>
+												<li>{consent.body.adultConfirmed}</li>
+												<li>{consent.body.store}</li>
+												<li>{consent.body.trainingEval}</li>
+											</ul>
+											<p>{consent.body.deletion}</p>
+											<p>
+												{t(
+													'Default recordings are non-public. Already-trained model weights cannot be selectively unlearned after training.',
+													'रेकर्डिङ पूर्वनिर्धारित रूपमा सार्वजनिक हुँदैनन्। पहिले नै तालिम पाइसकेको मोडेलबाट कुनै एक रेकर्डिङको प्रभाव हटाउन सकिँदैन।'
+												)}
+											</p>
+										</div>
+									</details>
+								{/if}
+							</div>
+						{/if}
+
 						{#if take && needsTurnstile && features?.turnstileSiteKey}
 							<TurnstileWidget
 								siteKey={features.turnstileSiteKey}
@@ -590,14 +598,11 @@
 		gap: 0.6rem;
 	}
 
-	fieldset {
+	.consent-inline {
+		width: 100%;
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		min-width: 0;
+		gap: 0.45rem;
 	}
 
 	.checkbox-row {
@@ -606,22 +611,42 @@
 		color: var(--ink-primary);
 	}
 
-	.requirement {
-		display: block;
+	.consent-details {
 		font-size: var(--type-meta);
 		color: var(--ink-muted);
 	}
 
-	.field-error {
-		min-height: 1lh;
-		color: var(--status-danger);
+	.consent-details summary {
+		cursor: pointer;
 		font-weight: 600;
+		color: var(--ink-secondary);
+		padding: 0.2rem 0;
 	}
 
-	.disclosure {
-		padding-top: 1rem;
-		border-top: 1px solid var(--border-subtle);
-		font-style: normal;
+	.consent-details-body {
+		margin-top: 0.45rem;
+		padding: 0.75rem 0.9rem;
+		border-radius: var(--radius-sm);
+		background: var(--surface-container-low);
+		border: 1px solid var(--border-subtle);
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+
+	.consent-details-body ul {
+		margin: 0;
+		padding-left: 1.2rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.field-error {
+		margin: 0;
+		color: var(--status-danger);
+		font-weight: 600;
+		font-size: var(--type-ui);
 	}
 
 	.prompt {

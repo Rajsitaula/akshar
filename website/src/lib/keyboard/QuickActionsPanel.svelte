@@ -2,12 +2,14 @@
 	import { STYLISH_TEXT_STYLES } from './engineBridge';
 
 	interface Props {
+		showKeyPressPopup: boolean;
 		showNumberRow: boolean;
 		preetiIkarReorder: boolean;
 		hardwareKeyMapping: boolean;
 		mobileVirtualOnly: boolean;
 		clipboardItems: string[];
 		composerText: string;
+		onToggleKeyPressPopup: () => void;
 		onToggleNumberRow: () => void;
 		onTogglePreetiIkar: () => void;
 		onToggleHardwareMapping: () => void;
@@ -19,12 +21,14 @@
 	}
 
 	let {
+		showKeyPressPopup,
 		showNumberRow,
 		preetiIkarReorder,
 		hardwareKeyMapping,
 		mobileVirtualOnly,
 		clipboardItems,
 		composerText,
+		onToggleKeyPressPopup,
 		onToggleNumberRow,
 		onTogglePreetiIkar,
 		onToggleHardwareMapping,
@@ -114,12 +118,34 @@
 				<button
 					type="button"
 					class="toggle-card"
+					class:on={showKeyPressPopup}
+					aria-pressed={showKeyPressPopup}
+					onpointerdown={keepFocus}
+					onclick={onToggleKeyPressPopup}
+				>
+					<div class="toggle-head">
+						<strong>Key press popup</strong>
+						<span class="state-pill" class:on={showKeyPressPopup}>
+							{showKeyPressPopup ? 'On' : 'Off'}
+						</span>
+					</div>
+					<span>{showKeyPressPopup ? 'Compact preview bubble on key tap' : 'Off by default (faster, cleaner typing)'}</span>
+				</button>
+
+				<button
+					type="button"
+					class="toggle-card"
 					class:on={showNumberRow}
 					aria-pressed={showNumberRow}
 					onpointerdown={keepFocus}
 					onclick={onToggleNumberRow}
 				>
-					<strong>Number row</strong>
+					<div class="toggle-head">
+						<strong>Number row</strong>
+						<span class="state-pill" class:on={showNumberRow}>
+							{showNumberRow ? 'On' : 'Off'}
+						</span>
+					</div>
 					<span>{showNumberRow ? 'Shown (१-० / 1-0)' : 'Hidden (long-press top row)'}</span>
 				</button>
 
@@ -131,7 +157,12 @@
 					onpointerdown={keepFocus}
 					onclick={onTogglePreetiIkar}
 				>
-					<strong>Preeti ikar reorder</strong>
+					<div class="toggle-head">
+						<strong>Preeti ikar reorder</strong>
+						<span class="state-pill" class:on={preetiIkarReorder}>
+							{preetiIkarReorder ? 'On' : 'Off'}
+						</span>
+					</div>
 					<span>{preetiIkarReorder ? 'On (ि before consonant on Bakaman)' : 'Off (logical Unicode order)'}</span>
 				</button>
 
@@ -143,7 +174,12 @@
 					onpointerdown={keepFocus}
 					onclick={onToggleHardwareMapping}
 				>
-					<strong>Physical keyboard mapping</strong>
+					<div class="toggle-head">
+						<strong>Physical keyboard mapping</strong>
+						<span class="state-pill" class:on={hardwareKeyMapping}>
+							{hardwareKeyMapping ? 'On' : 'Off'}
+						</span>
+					</div>
 					<span>{hardwareKeyMapping ? 'Maps hardware keys to active layout' : 'Native OS typing in direct layouts'}</span>
 				</button>
 
@@ -155,7 +191,12 @@
 					onpointerdown={keepFocus}
 					onclick={onToggleMobileVirtual}
 				>
-					<strong>Mobile input mode</strong>
+					<div class="toggle-head">
+						<strong>Mobile input mode</strong>
+						<span class="state-pill" class:on={mobileVirtualOnly}>
+							{mobileVirtualOnly ? 'On' : 'Off'}
+						</span>
+					</div>
 					<span>{mobileVirtualOnly ? 'Virtual Akshar only (inputmode="none")' : 'Allow phone OS keyboard'}</span>
 				</button>
 
@@ -250,7 +291,7 @@
 					<span>Material You wallpaper themes</span>
 					<span>Typing into every app</span>
 				</div>
-				<a href="/download" class="download-link">Compare Android editions →</a>
+				<a href="/download" class="download-link">Compare Android editions</a>
 			</div>
 		{/if}
 	</div>
@@ -344,14 +385,37 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 3px;
+		gap: 4px;
 		padding: 10px 12px;
-		border-radius: 11px;
+		border-radius: 14px;
 		border: 1.5px solid var(--kb-key-border);
 		background: var(--kb-surface-solid);
 		color: var(--kb-on-surface);
 		text-align: left;
 		cursor: pointer;
+	}
+
+	.toggle-head {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.state-pill {
+		font-size: 0.68rem;
+		font-weight: 700;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background: var(--kb-bg);
+		color: var(--kb-on-surface-variant);
+		flex-shrink: 0;
+	}
+
+	.state-pill.on {
+		background: var(--kb-primary);
+		color: var(--kb-on-primary);
 	}
 
 	.toggle-card.on {

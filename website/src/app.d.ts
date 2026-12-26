@@ -18,7 +18,7 @@ declare global {
 					sitekey: string;
 					callback: (token: string) => void;
 					'expired-callback': () => void;
-					'error-callback': () => void;
+					'error-callback': (code?: string) => void;
 				}
 			) => string;
 			reset: (id: string) => void;

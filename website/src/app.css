@@ -50,6 +50,11 @@
 	--surface-subtle: #f2ece2;
 	--surface-well: #eae2d6;
 	--surface-elevated: #fffdf9;
+	--surface-container-lowest: #fffdf9;
+	--surface-container-low: #f6f0e7;
+	--surface-container: #f0e9de;
+	--surface-container-high: #e9e0d3;
+	--surface-container-highest: #e2d7c8;
 	--surface-chrome: rgba(250, 246, 240, 0.88);
 	--surface-scrim: rgba(18, 27, 46, 0.44);
 
@@ -98,12 +103,15 @@
 	--gutter: clamp(1rem, 3vw, 2.25rem);
 
 	--radius-xs: 6px;
-	--radius-sm: 8px;
-	--radius-md: 11px;
-	--radius-lg: 16px;
-	--radius-xl: 20px;
+	--radius-sm: 10px;
+	--radius-md: 14px;
+	--radius-lg: 18px;
+	--radius-xl: 22px;
+	--radius-2xl: 28px;
+	--radius-pill: 999px;
 
 	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-spring-snappy: cubic-bezier(0.2, 1.15, 0.3, 1);
 	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 	--dur-instant: 0ms;
@@ -142,6 +150,11 @@
 		--surface-subtle: oklch(94.5% 0.0148 80.7);
 		--surface-well: oklch(91.58% 0.0183 78.2);
 		--surface-elevated: oklch(99.35% 0.0042 78.3);
+		--surface-container-lowest: oklch(99.35% 0.0042 78.3);
+		--surface-container-low: oklch(96.1% 0.011 79.4);
+		--surface-container: oklch(94.2% 0.0145 80.2);
+		--surface-container-high: oklch(91.8% 0.0175 78.6);
+		--surface-container-highest: oklch(89.5% 0.02 77.9);
 		--ink-primary: oklch(28.95% 0.0622 263.9);
 		--ink-secondary: oklch(42.44% 0.0573 263.7);
 		--ink-muted: oklch(47.04% 0.0509 263.3);
@@ -163,6 +176,11 @@
 	--surface-subtle: #162238;
 	--surface-well: #0e1626;
 	--surface-elevated: #18243c;
+	--surface-container-lowest: #0e1626;
+	--surface-container-low: #162136;
+	--surface-container: #1b2842;
+	--surface-container-high: #21304d;
+	--surface-container-highest: #283a5c;
 	--surface-chrome: rgba(18, 27, 46, 0.88);
 	--surface-scrim: rgba(6, 10, 18, 0.68);
 
@@ -203,6 +221,11 @@
 		--surface-subtle: oklch(25.6% 0.045 263.5);
 		--surface-well: oklch(20.13% 0.0345 263.4);
 		--surface-elevated: oklch(26.22% 0.0483 263.2);
+		--surface-container-lowest: oklch(20.13% 0.0345 263.4);
+		--surface-container-low: oklch(24.9% 0.043 263.6);
+		--surface-container: oklch(27.5% 0.049 263.2);
+		--surface-container-high: oklch(30.4% 0.054 262.8);
+		--surface-container-highest: oklch(33.6% 0.058 262.4);
 		--ink-primary: oklch(95.43% 0.0136 78.3);
 		--ink-secondary: oklch(84.97% 0.0256 263.3);
 		--ink-muted: oklch(72.86% 0.0446 261.7);
@@ -478,14 +501,16 @@ svg {
 	font-weight: 600;
 	line-height: 1.25;
 	white-space: nowrap;
-	padding: 0.6rem 1.2rem;
-	border-radius: var(--radius-md);
+	padding: 0.6rem 1.35rem;
+	border-radius: var(--radius-pill);
 	border: 1px solid transparent;
 	cursor: pointer;
 	text-decoration: none;
+	touch-action: manipulation;
 	transition:
 		background-color var(--dur-micro) var(--ease-out),
 		border-color var(--dur-micro) var(--ease-out),
+		border-radius var(--dur-short) var(--ease-spring-snappy),
 		transform var(--dur-micro) var(--ease-out);
 }
 
@@ -495,6 +520,7 @@ svg {
 
 .btn:active:not(:disabled) {
 	transform: scale(0.97);
+	border-radius: var(--radius-md);
 }
 
 .btn:disabled {
