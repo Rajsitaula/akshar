@@ -14,7 +14,8 @@ export declare interface TextEdit {
 export declare interface FullStopEdit extends TextEdit {
     isSwap: boolean;
 }
-export declare function composeDevanagari(textBefore: string, insert: string, preetiReorder?: boolean): TextEdit;
+export declare function composeDevanagari(textBefore: string, insert: string, preetiReorder?: boolean, preetiFullMode?: boolean): TextEdit;
+export declare function accessibleKeyDescription(label: string): Nullable<string>;
 export declare function deleteDevanagari(textBefore: string, preetiReorder?: boolean): Nullable<number>;
 export declare function applyFullStop(textBefore: string, fieldType: string, prevWasAutoFullStop: boolean): FullStopEdit;
 export declare function repairFullStop(textBefore: string, typed: string, prevWasAutoFullStop: boolean): Nullable<TextEdit>;

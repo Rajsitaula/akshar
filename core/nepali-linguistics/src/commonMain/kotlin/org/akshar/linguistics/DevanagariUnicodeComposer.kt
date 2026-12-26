@@ -40,28 +40,52 @@ import org.akshar.linguistics.DevanagariScript.isVowelModifier
  *   nukta typed after a matra or an anusvara typed before a matra is put into canonical order.
  * - **Double-virama guard**: a virama typed directly after a virama is swallowed (a ZWJ/ZWNJ in
  *   between is respected); a rakar `्र` typed after a virama becomes a plain `र`, yielding `क्र`.
- * - **Preeti ikar reorder** (opt-in): users of legacy Preeti/visual-order typing press `ि` *before*
+ * - **Preeti ikar reorder** (opt-in on Bakaman, always active in [compose] with
+ *   `preetiFullMode = true`): users of legacy Preeti/visual-order typing press `ि` *before*
  *   the consonant (cluster) it belongs to. The composer then keeps a pending `ि` and moves it behind
  *   the consonant cluster as the cluster is typed:
  *   `"" + "ि" = "ि"`, `"ि" + "स" = "सि"`, `"सि" + "्" = "स्ि"`, `"स्ि" + "त" = "स्ति"`,
- *   `"ि" + "क्ष" = "क्षि"`. When `ि` is pressed directly after a consonant it is held as a pending
- *   sign written as `ZWNJ + ि` (visibly detached) until the next consonant arrives:
+ *   `"ि" + "क्ष" = "क्षि"`. When `ि` is pressed directly after a consonant or matra it is held as a
+ *   pending sign written as `ZWNJ + ि` (visibly detached) until the next consonant arrives:
  *   `"व्य" + "ि" = "व्य\u200Cि"`, `"व्य\u200Cि" + "क" = "व्यकि"`.
+ * - **Preeti Half-Shift full mode** (`preetiFullMode = true`): additionally performs deterministic,
+ *   O(syllable) real-time Preeti contextual transformations without full-text rewrites:
+ *   half-consonant stem completion (`0f -> ण`, `if -> ष`, `If -> क्ष`, `lIf -> क्षि`), post-base
+ *   reph (`धम + र् -> धर्म`, `इ + र् -> ई`), composite vowels (`अा -> आ`, `आे -> ओ`, `आै -> औ`,
+ *   `एे -> ऐ`, `ाे -> ो`, `ाै -> ौ`), Preeti hook modifier (`km -> फ`, `Km -> फ्`, `em -> झ`,
+ *   `Em -> झ्`, `pm -> ऊ`, `qm -> क्र`, `Qm -> क्त`), and double-danda (`।। -> ॥`).
  */
 object DevanagariUnicodeComposer {
 
-    fun compose(precedingText: String, toInsert: String, preetiIkarReorder: Boolean = false): ComposeAction {
+    fun compose(
+        precedingText: String,
+        toInsert: String,
+        preetiIkarReorder: Boolean = false,
+        preetiFullMode: Boolean = false,
+    ): ComposeAction {
         if (toInsert.isEmpty()) return ComposeAction(0, "")
+        val effectivePreetiIkar = preetiIkarReorder || preetiFullMode
+
+        // Never let the internal Preeti hook sentinel enter an editor outside preetiFullMode.
+        if (toInsert.length == 1 && toInsert[0] == PreetiHalfShiftKeyMapper.HOOK_CHAR) {
+            return if (preetiFullMode) composePreetiHook(precedingText) else ComposeAction(0, "")
+        }
+
+        if (preetiFullMode) {
+            val preetiAction = composePreetiFull(precedingText, toInsert)
+            if (preetiAction != null) return preetiAction
+        }
+
         var insert = toInsert
 
         // Double-virama guard: never stack two viramas unless a ZWJ/ZWNJ separates them.
-        if (insert[0] == VIRAMA && endsWithVirama(precedingText, preetiIkarReorder)) {
+        if (insert[0] == VIRAMA && endsWithVirama(precedingText, effectivePreetiIkar)) {
             insert = insert.substring(1)
             if (insert.isEmpty()) return ComposeAction(0, "")
         }
 
-        if (preetiIkarReorder) {
-            val reordered = composePreeti(precedingText, insert)
+        if (effectivePreetiIkar) {
+            val reordered = composePreeti(precedingText, insert, preetiFullMode)
             if (reordered != null) return reordered
         }
         return composeCanonical(precedingText, insert)
@@ -165,7 +189,11 @@ object DevanagariUnicodeComposer {
         return i
     }
 
-    private fun composePreeti(precedingText: String, insert: String): ComposeAction? {
+    private fun composePreeti(
+        precedingText: String,
+        insert: String,
+        pendingAfterMarks: Boolean = false,
+    ): ComposeAction? {
         val len = precedingText.length
         val last = if (len > 0) precedingText[len - 1] else null
 
@@ -185,11 +213,164 @@ object DevanagariUnicodeComposer {
             return ComposeAction(1, insert + VOWEL_SIGN_I)
         }
 
-        // (3) ि pressed right after a consonant: hold it as a visibly pending sign for the next consonant.
-        if (insert.length == 1 && insert[0] == VOWEL_SIGN_I && len >= 1 && isAttachableBase(precedingText, len - 1)) {
-            return ComposeAction(0, "$ZWNJ$VOWEL_SIGN_I")
+        // (3) ि pressed right after a consonant (or in full Preeti mode, also after a dependent
+        // vowel / modifier): hold it as a visibly pending sign for the next consonant.
+        if (insert.length == 1 && insert[0] == VOWEL_SIGN_I && len >= 1) {
+            val holdPending = isAttachableBase(precedingText, len - 1) ||
+                (pendingAfterMarks && last != null && (isDependentVowel(last) || isVowelModifier(last)))
+            if (holdPending) {
+                return ComposeAction(0, "$ZWNJ$VOWEL_SIGN_I")
+            }
         }
         return null
+    }
+
+    /**
+     * Real-time Preeti Half-Shift contextual transforms (strictly O(syllable), zero regexes):
+     * - Half-consonant stem completion: `C् + ा -> C`, `C्ि + ा -> Cि` (`0f -> ण`, `if -> ष`, `If -> क्ष`, `lIf -> क्षि`).
+     * - Composite vowels & matras: `अ+ा -> आ`, `आ+े -> ओ`, `आ+ै -> औ`, `ए+े -> ऐ`, `ा+े -> ो`, `ा+ै -> ौ`, `े+ा -> ो`, `ै+ा -> ौ`.
+     * - Post-base reph (`toInsert == "र्"`): `इ+र् -> ई`, `...<syllable> + र् -> ...र्<syllable>`.
+     * - Double danda: `। + । -> ॥`.
+     */
+    private fun composePreetiFull(precedingText: String, toInsert: String): ComposeAction? {
+        val len = precedingText.length
+        if (len == 0) return null
+        val last = precedingText[len - 1]
+
+        // 1. Half-consonant completion & vowel/matra combinations triggered by `ा` (f key).
+        if (toInsert == "\u093E") {
+            return when {
+                // Half consonant + ा -> full consonant (0f=ण, if=ष, If=क्ष, Sf=क, ...).
+                last == VIRAMA && len >= 2 && isAttachableBase(precedingText, len - 2) ->
+                    ComposeAction(1, "")
+                // Pending pre-base ikar on a half consonant + ा -> full consonant + ि (lIf=क्षि, l0f=णि, lif=षि).
+                last == VOWEL_SIGN_I && len >= 3 && precedingText[len - 2] == VIRAMA &&
+                    isAttachableBase(precedingText, len - 3) ->
+                    ComposeAction(2, VOWEL_SIGN_I.toString())
+                // अ + ा -> आ (cf)
+                last == '\u0905' -> ComposeAction(1, "\u0906")
+                // े + ा -> ो, ै + ा -> ौ
+                last == '\u0947' -> ComposeAction(1, "\u094B")
+                last == '\u0948' -> ComposeAction(1, "\u094C")
+                else -> null
+            }
+        }
+
+        // 2. Matra `े` (] key): आ+े -> ओ (cf]), ए+े -> ऐ (P]), ा+े -> ो (f]).
+        if (toInsert == "\u0947") {
+            return when (last) {
+                '\u0906' -> ComposeAction(1, "\u0913") // ओ
+                '\u090F' -> ComposeAction(1, "\u0910") // ऐ
+                '\u093E' -> ComposeAction(1, "\u094B") // ो
+                else -> null
+            }
+        }
+
+        // 3. Matra `ै` (} key): आ+ै -> औ (cf}), ा+ै -> ौ (f}).
+        if (toInsert == "\u0948") {
+            return when (last) {
+                '\u0906' -> ComposeAction(1, "\u0914") // औ
+                '\u093E' -> ComposeAction(1, "\u094C") // ौ
+                else -> null
+            }
+        }
+
+        // 4. Double danda: । + । -> ॥ (..).
+        if (toInsert == "\u0964" && last == '\u0964') {
+            return ComposeAction(1, "\u0965")
+        }
+
+        // 5. Post-base reph `{` (`र्` = U+0930 U+094D).
+        if (toInsert == "\u0930\u094D") {
+            // O + { = इ + र् -> ई
+            if (last == '\u0907') {
+                return ComposeAction(1, "\u0908")
+            }
+            // Scan backwards across trailing combining marks and the consonant cluster of the last syllable.
+            var pos = len
+            while (pos > 0 && isCombiningMark(precedingText[pos - 1])) {
+                // Do not jump backwards over a trailing bare virama (half consonant with no full consonant yet).
+                if (precedingText[pos - 1] == VIRAMA && pos == len) return null
+                pos--
+            }
+            if (pos == 0 || !isConsonant(precedingText[pos - 1])) {
+                return null
+            }
+            // Walk across preceding consonants joined by virama (C + ् + C), stopping before an existing reph (र्).
+            var clusterStart = pos - 1
+            while (clusterStart >= 2 && precedingText[clusterStart - 1] == VIRAMA) {
+                val prevIdx = if (precedingText[clusterStart - 2] == NUKTA && clusterStart >= 3) {
+                    clusterStart - 3
+                } else {
+                    clusterStart - 2
+                }
+                if (prevIdx < 0 || !isConsonant(precedingText[prevIdx])) break
+                // Stop if prevIdx is already a reph `र + ्` (so we don't jump before an existing reph).
+                if (precedingText[prevIdx] == '\u0930' && prevIdx == clusterStart - 2) break
+                clusterStart = prevIdx
+            }
+            val syllable = precedingText.substring(clusterStart)
+            return ComposeAction(syllable.length, "\u0930\u094D$syllable")
+        }
+
+        return null
+    }
+
+    /**
+     * Preeti right-side hook modifier (`m` key = `\uE000`):
+     * `प -> फ`, `प् -> फ्`, `भ -> झ`, `भ् -> झ्`, `उ -> ऊ`, `त्र -> क्र`, `त्त -> क्त`,
+     * preserving a trailing `ि` (or other dependent vowel sign) so `lkm -> फि`, `lem -> झि`,
+     * `lqm -> क्रि`, `lQm -> क्ति` work seamlessly.
+     */
+    private fun composePreetiHook(precedingText: String): ComposeAction {
+        val len = precedingText.length
+        if (len == 0) return ComposeAction(0, "")
+
+        // Peel optional trailing dependent vowel signs (e.g. `ि` from pre-base `l` before `k/e/q/Q`).
+        var baseEnd = len
+        while (baseEnd > 0 && isDependentVowel(precedingText[baseEnd - 1])) {
+            baseEnd--
+        }
+        val trailingVowels = precedingText.substring(baseEnd)
+        if (baseEnd == 0) return ComposeAction(0, "")
+
+        // 3-char bases: त्र -> क्र (qm), त्त -> क्त (Qm)
+        if (baseEnd >= 3) {
+            val last3 = precedingText.substring(baseEnd - 3, baseEnd)
+            val replaced3 = when (last3) {
+                "\u0924\u094D\u0930" -> "\u0915\u094D\u0930" // त्र -> क्र
+                "\u0924\u094D\u0924" -> "\u0915\u094D\u0924" // त्त -> क्त
+                else -> null
+            }
+            if (replaced3 != null) {
+                return ComposeAction(3 + trailingVowels.length, replaced3 + trailingVowels)
+            }
+        }
+
+        // 2-char half bases: प् -> फ् (Km), भ् -> झ् (Em)
+        if (baseEnd >= 2 && precedingText[baseEnd - 1] == VIRAMA) {
+            val replaced2 = when (precedingText[baseEnd - 2]) {
+                '\u092A' -> "\u092B\u094D" // प् -> फ्
+                '\u092D' -> "\u091D\u094D" // भ् -> झ्
+                else -> null
+            }
+            if (replaced2 != null) {
+                return ComposeAction(2 + trailingVowels.length, replaced2 + trailingVowels)
+            }
+        }
+
+        // 1-char bases: प -> फ (km), भ -> झ (em), उ -> ऊ (pm)
+        val replaced1 = when (precedingText[baseEnd - 1]) {
+            '\u092A' -> "\u092B" // प -> फ
+            '\u092D' -> "\u091D" // भ -> झ
+            '\u0909' -> "\u090A" // उ -> ऊ
+            else -> null
+        }
+        if (replaced1 != null) {
+            return ComposeAction(1 + trailingVowels.length, replaced1 + trailingVowels)
+        }
+
+        return ComposeAction(0, "")
     }
 
     /** True if [index] holds a consonant, optionally followed by a nukta at [index]. */

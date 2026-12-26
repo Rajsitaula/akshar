@@ -72,7 +72,7 @@ class AksharMultiLayoutHeightConsistencyTest {
         LayoutFixture(
             id = "nepali_bakaman_preeti",
             subtype = AksharDefaultSubtypes.PREETI_HALF_SHIFT,
-            modifierId = "nepali_bakaman",
+            modifierId = "nepali_bakaman_preeti",
             numericRowId = "devanagari",
             expectedBaseRows = 5,
         ),

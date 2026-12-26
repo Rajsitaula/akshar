@@ -44,34 +44,42 @@ class NepaliHardwareKeyMapperTest {
     }
 
     @Test
-    fun bakamanTraditionalAndPreetiMatchBakamanKeyMapper() {
+    fun bakamanTraditionalAndPreetiMatchTheirRespectiveMappers() {
         for (k in BakamanKeyMapper.normalKeys + BakamanKeyMapper.shiftKeys) {
             assertEquals(
                 BakamanKeyMapper.mapAsciiKey(k, BakamanKeyMapper.Variant.MPP_TRADITIONAL),
                 NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_TRADITIONAL, k),
                 "Traditional Bakaman mismatch on '$k'",
             )
+        }
+        for (k in PreetiHalfShiftKeyMapper.normalKeys + PreetiHalfShiftKeyMapper.shiftKeys) {
             assertEquals(
-                BakamanKeyMapper.mapAsciiKey(k, BakamanKeyMapper.Variant.PREETI_HALF_CONSONANT),
+                PreetiHalfShiftKeyMapper.mapAsciiKey(k),
                 NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_PREETI, k),
-                "Preeti Bakaman mismatch on '$k'",
+                "Preeti Half-Shift mismatch on '$k'",
             )
         }
-        // Typing "नेपाल" on Bakaman: g(न) ](े) k(प) f(ा) n(ल)
+        // Typing "नेपाल" and "बकमान" on Traditional Bakaman remains untouched
         assertEquals("नेपाल", NepaliHardwareKeyMapper.simulateDirectTyping(Layout.BAKAMAN_TRADITIONAL, "g]kfn"))
-        // Typing "बकमान": a(ब) s(क) d(म) f(ा) g(न)
         assertEquals("बकमान", NepaliHardwareKeyMapper.simulateDirectTyping(Layout.BAKAMAN_TRADITIONAL, "asdfg"))
-        // Preeti half-consonant Shift+S = क्, Shift+N = ल्; plus Preeti ikar reorder: l(ि) + s(क) = कि
-        assertEquals("क्", NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_PREETI, 'S'))
+
+        // Traditional Bakaman and Preeti Half-Shift are distinct on both normal and shifted layers
+        assertEquals("०", NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_TRADITIONAL, '0'))
+        assertEquals("ण्", NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_PREETI, '0'))
+        assertEquals("ष", NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_TRADITIONAL, 'i'))
+        assertEquals("ष्", NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_PREETI, 'i'))
         assertEquals("ङ्क", NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_TRADITIONAL, 'S'))
-        assertEquals(
-            "कि",
-            NepaliHardwareKeyMapper.simulateDirectTyping(
-                Layout.BAKAMAN_PREETI,
-                "ls",
-                preetiIkarReorder = true,
-            ),
-        )
+        assertEquals("क्", NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_PREETI, 'S'))
+        assertEquals("त्त", NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_PREETI, 'Q'))
+        assertEquals("द्य", NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_PREETI, 'B'))
+        assertEquals("श्र", NepaliHardwareKeyMapper.mapDirectKey(Layout.BAKAMAN_PREETI, '>'))
+
+        // Preeti Half-Shift automatically runs full Preeti composition (pre-base ikar, reph, paden, +f completion)
+        assertEquals("कि", NepaliHardwareKeyMapper.simulateDirectTyping(Layout.BAKAMAN_PREETI, "ls"))
+        assertEquals("धर्म", NepaliHardwareKeyMapper.simulateDirectTyping(Layout.BAKAMAN_PREETI, "wd{"))
+        assertEquals("क्षि", NepaliHardwareKeyMapper.simulateDirectTyping(Layout.BAKAMAN_PREETI, "lIf"))
+        assertEquals("ण", NepaliHardwareKeyMapper.simulateDirectTyping(Layout.BAKAMAN_PREETI, "0f"))
+        assertEquals("हाम्रो भाषा, हाम्रो अक्षर।", NepaliHardwareKeyMapper.simulateDirectTyping(Layout.BAKAMAN_PREETI, "xfd|f] efiff, xfd|f] cIf/."))
     }
 
     @Test

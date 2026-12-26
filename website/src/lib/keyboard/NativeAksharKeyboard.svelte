@@ -403,8 +403,11 @@
 		const { start, end } = readSelection();
 		pushUndo();
 
-		// Full stop smart handling (`।` or `.`)
-		if (code === 2404 && isNepaliLayout(layoutId)) {
+		const isPreetiFull = layoutId === 'nepali_bakaman_preeti';
+
+		// Full stop smart handling (`।` or `.`) for Romanized / Bakaman / Alphabet / Phonetic.
+		// Preeti Half-Shift handles `.` -> `।`, `..` -> `॥`, and `=` -> `.` natively via composer.
+		if (code === 2404 && isNepaliLayout(layoutId) && !isPreetiFull) {
 			const before = value.slice(0, start);
 			const edit = applyFullStop(before, 'default', prevWasAutoFullStop);
 			prevWasAutoFullStop = !edit.isSwap && edit.insert === '।';
@@ -427,13 +430,12 @@
 
 		if (isDevanagariDirectLayout(layoutId)) {
 			const before = value.slice(0, start);
-			const usePreeti =
-				preetiIkarReorder &&
-				(layoutId === 'nepali_bakaman' || layoutId === 'nepali_bakaman_preeti');
-			const edit = composeDevanagari(before, output, usePreeti);
+			const usePreeti = isPreetiFull || (preetiIkarReorder && layoutId === 'nepali_bakaman');
+			const edit = composeDevanagari(before, output, usePreeti, isPreetiFull);
 			const delStart = Math.max(0, start - edit.deleteBefore);
 			replaceRange(delStart, end, edit.insert);
 		} else {
+			if (output === '\uE000') return;
 			replaceRange(start, end, output);
 		}
 	}
@@ -513,8 +515,8 @@
 		pushUndo();
 		const before = value.slice(0, start);
 		const usePreeti =
-			preetiIkarReorder &&
-			(layoutId === 'nepali_bakaman' || layoutId === 'nepali_bakaman_preeti');
+			layoutId === 'nepali_bakaman_preeti' ||
+			(preetiIkarReorder && layoutId === 'nepali_bakaman');
 		const delLen = computeDeleteCount(before, usePreeti);
 		replaceRange(Math.max(0, start - delLen), start, '');
 	}
@@ -795,7 +797,10 @@
 				handleSpace();
 				return;
 			}
-			const mapped = mapHardwareKey(layoutId, e.code, e.shiftKey);
+			const isLetterKey = /^Key[A-Z]$/.test(e.code);
+			const capsOn = Boolean(e.getModifierState?.('CapsLock'));
+			const effectiveShift = isLetterKey ? e.shiftKey !== capsOn : e.shiftKey;
+			const mapped = mapHardwareKey(layoutId, e.code, effectiveShift);
 			if (mapped) {
 				e.preventDefault();
 				handleDirectCharacter(mapped, mapped === '।' ? 2404 : undefined);

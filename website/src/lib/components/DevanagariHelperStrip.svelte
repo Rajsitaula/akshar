@@ -27,7 +27,7 @@
 	import { usePreferences } from '$lib/preferences.svelte';
 
 	type HelperTab = 'romanized' | 'preeti' | 'unicode';
-	type DirectLayout = 'nepali_bakaman' | 'nepali_unicode_phonetic';
+	type DirectLayout = 'nepali_bakaman_preeti' | 'nepali_bakaman' | 'nepali_unicode_phonetic';
 
 	const TAB_STORAGE_KEY = 'akshar:deva-helper-tab';
 
@@ -238,12 +238,16 @@
 
 		if (event.key === ' ' || event.key === 'Tab' || event.key.length > 1) return;
 
-		const mapped = mapHardwareKey(directLayout, event.code, event.shiftKey);
+		const isLetterKey = /^Key[A-Z]$/.test(event.code);
+		const capsOn = Boolean(event.getModifierState?.('CapsLock'));
+		const effectiveShift = isLetterKey ? event.shiftKey !== capsOn : event.shiftKey;
+		const mapped = mapHardwareKey(directLayout, event.code, effectiveShift);
 		if (!mapped) return;
 		event.preventDefault();
 		const before = directText.slice(0, start);
 		const after = directText.slice(end);
-		const edit = composeDevanagari(before, mapped, false);
+		const isPreetiFull = directLayout === 'nepali_bakaman_preeti';
+		const edit = composeDevanagari(before, mapped, isPreetiFull, isPreetiFull);
 		const kept = edit.deleteBefore > 0 ? before.slice(0, Math.max(0, before.length - edit.deleteBefore)) : before;
 		const nextText = kept + edit.insert + after;
 		const nextPos = kept.length + edit.insert.length;
@@ -453,6 +457,7 @@
 							aria-label={t('Physical keyboard Nepali layout', 'भौतिक किबोर्ड नेपाली लेआउट')}
 						>
 							<option value="nepali_bakaman">{t('Bakaman (बकमान)', 'बकमान (Bakaman)')}</option>
+							<option value="nepali_bakaman_preeti">{t('Preeti Half-Shift (प्रीति)', 'प्रीति हाफ-शिफ्ट (Preeti)')}</option>
 							<option value="nepali_unicode_phonetic">{t('Unicode Phonetic (ध्वन्यात्मक)', 'युनिकोड ध्वन्यात्मक')}</option>
 						</select>
 						<input

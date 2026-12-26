@@ -32,6 +32,7 @@ import dev.patrickgold.florisboard.ime.text.composing.Composer
 import dev.patrickgold.florisboard.ime.text.composing.DevanagariUnicodeComposer
 import org.akshar.linguistics.DevanagariDeletionEngine
 import org.akshar.linguistics.DevanagariUnicodeComposer as CoreDevanagariComposer
+import org.akshar.linguistics.PreetiHalfShiftKeyMapper
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.lib.ext.ExtensionComponentName
 import dev.patrickgold.florisboard.nlpManager
@@ -416,6 +417,7 @@ abstract class AbstractEditorInstance(context: Context) {
         val allowMultiCharComposer = composer is DevanagariUnicodeComposer &&
             CoreDevanagariComposer.containsDevanagari(char)
         if ((!isSingleChar && !allowMultiCharComposer) || selection.isNotValid || selection.isSelectionMode || activeInfo.isRawInputEditor) {
+            if (char == PreetiHalfShiftKeyMapper.HOOK_STRING) return true
             return commitTextInternal(char)
         }
         val ic = currentInputConnection() ?: return false

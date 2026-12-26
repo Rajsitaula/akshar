@@ -130,7 +130,7 @@ describe('generated layouts', () => {
 			'ne-alphabet',
 			'en',
 			'ne-unicode-phonetic',
-			'ne-bakaman'
+			'ne-preeti'
 		]);
 		expect(subtypes.map((s) => s.composer)).toEqual([
 			'devanagari-unicode',
@@ -226,7 +226,9 @@ describe('generated layouts', () => {
 		const joinerOf = (id: string) => {
 			const mod = keyboardLayouts.layouts.charactersMod[keyboardLayouts.layouts.characters[id].modifier!];
 			const row = mod.rows[1];
-			return row.find((k) => (k as any).$ === 'case_selector') as any;
+			return row.find(
+				(k) => (k as any).$ === 'case_selector' && (k as any).lower?.output === '\u200D'
+			) as any;
 		};
 		for (const id of [
 			'nepali_bakaman',
@@ -245,15 +247,26 @@ describe('generated layouts', () => {
 		}
 		for (const id of ['nepali_romanized', 'qwerty']) {
 			const mod = keyboardLayouts.layouts.charactersMod[keyboardLayouts.layouts.characters[id].modifier!];
-			expect(mod.rows[1].some((k) => (k as any).$ === 'case_selector'), id).toBe(false);
+			expect(
+				mod.rows[1].some((k) => (k as any).$ === 'case_selector' && (k as any).lower?.output === '\u200D'),
+				id
+			).toBe(false);
 		}
 	});
 
 	it('applies the danda / full stop rules per field type', () => {
 		const bottom = (mod: string) => keyboardLayouts.layouts.charactersMod[mod].rows[1];
-		// Bakaman family: always ।
+		// Traditional Bakaman: always ।
 		const bakamanStop = bottom('nepali_bakaman')[4] as KeyLeaf;
 		expect(bakamanStop.output).toBe('।');
+		// Preeti Half-Shift: unshifted ।, shifted श्र; comma shifts to ?
+		const preetiStop = bottom('nepali_bakaman_preeti')[4] as any;
+		expect(preetiStop.$).toBe('case_selector');
+		expect(preetiStop.lower.output).toBe('।');
+		expect(preetiStop.upper.output).toBe('श्र');
+		const preetiComma = bottom('nepali_bakaman_preeti')[1] as any;
+		expect(preetiComma.default.lower.output).toBe(',');
+		expect(preetiComma.default.upper.output).toBe('?');
 		// Romanized: ।, but . in e-mail / URL / password; password long-presses to ।
 		const rom = bottom('nepali_romanized')[4] as any;
 		expect(rom.$).toBe('variation_selector');
@@ -295,7 +308,15 @@ describe('generated layouts', () => {
 
 	it('includes every popup map with the same key sets as the source', () => {
 		const dir = path.join(IME, 'keyboard', 'org.florisboard.localization', 'popupMappings');
-		for (const id of ['ne-bakaman', 'ne-romanized', 'ne-alphabet', 'ne-unicode-phonetic', 'en', 'default']) {
+		for (const id of [
+			'ne-bakaman',
+			'ne-preeti',
+			'ne-romanized',
+			'ne-alphabet',
+			'ne-unicode-phonetic',
+			'en',
+			'default'
+		]) {
 			const source = readJson(path.join(dir, `${id}.json`));
 			const generated = keyboardLayouts.popupMappings[id];
 			expect(Object.keys(generated).sort(), id).toEqual(Object.keys(source).sort());

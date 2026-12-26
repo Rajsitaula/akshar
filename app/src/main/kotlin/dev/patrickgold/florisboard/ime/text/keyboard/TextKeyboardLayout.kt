@@ -93,6 +93,7 @@ import dev.patrickgold.florisboard.ime.text.key.KeyCode
 import dev.patrickgold.florisboard.ime.text.key.KeyType
 import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
 import dev.patrickgold.florisboard.ime.window.LocalWindowController
+import org.akshar.linguistics.PreetiHalfShiftKeyMapper
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.subtypeManager
 import dev.patrickgold.florisboard.lib.FlorisRect
@@ -372,7 +373,7 @@ private fun TextKeyButton(
         )
         keyCode == KeyCode.ZERO_WIDTH_JOINER -> stringRes(R.string.akshar__a11y__zwj)
         isNepaliJoinerKey -> stringRes(R.string.akshar__a11y__zwnj)
-        else -> null
+        else -> key.label?.let { PreetiHalfShiftKeyMapper.accessibleKeyDescription(it) }
     }
     SnyggBox(
         FlorisImeUi.Key.elementName,

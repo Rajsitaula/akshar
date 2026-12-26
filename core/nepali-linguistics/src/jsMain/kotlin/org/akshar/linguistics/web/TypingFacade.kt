@@ -23,6 +23,7 @@ import org.akshar.linguistics.DevanagariDeletionEngine
 import org.akshar.linguistics.DevanagariUnicodeComposer
 import org.akshar.linguistics.NepaliFullStopRules
 import org.akshar.linguistics.NepaliHardwareKeyMapper
+import org.akshar.linguistics.PreetiHalfShiftKeyMapper
 
 // The part of the facade a key press needs at once. It keeps no state and reads no dictionary, so
 // the page can call it on its main thread. Everything crossing to JavaScript is a plain object.
@@ -49,10 +50,25 @@ private fun edit(deleteBefore: Int, insert: String): TextEdit = plain {
 
 /** Composes [insert] with the Devanagari text before the cursor. */
 @JsExport
-fun composeDevanagari(textBefore: String, insert: String, preetiReorder: Boolean = false): TextEdit {
-    val action: ComposeAction = DevanagariUnicodeComposer.compose(textBefore, insert, preetiReorder)
+fun composeDevanagari(
+    textBefore: String,
+    insert: String,
+    preetiReorder: Boolean = false,
+    preetiFullMode: Boolean = false,
+): TextEdit {
+    val action: ComposeAction = DevanagariUnicodeComposer.compose(
+        precedingText = textBefore,
+        toInsert = insert,
+        preetiIkarReorder = preetiReorder,
+        preetiFullMode = preetiFullMode,
+    )
     return edit(action.deleteCharsBeforeCursor, action.insertText)
 }
+
+/** Accessible spoken Nepali description for half-consonants, reph, paden, halant, and matras. */
+@JsExport
+fun accessibleKeyDescription(label: String): String? =
+    PreetiHalfShiftKeyMapper.accessibleKeyDescription(label)
 
 /**
  * How many UTF-16 units one backspace deletes, or `null` when the last grapheme cluster goes.
