@@ -131,15 +131,15 @@ class PreetiHalfShiftLayoutAssetTest {
     fun preetiPopupMappingIncludesAllSection6AltCodeConjunctsAndIsWiredToSubtype() {
         assertEquals(
             "ne-preeti",
-            AksharDefaultSubtypes.PREETI_HALF_SHIFT.popupMapping.elementId,
+            AksharDefaultSubtypes.PREETI_HALF_SHIFT.popupMapping.componentId,
         )
         assertEquals(
             "nepali_bakaman_preeti",
-            AksharDefaultSubtypes.PREETI_HALF_SHIFT.layoutMap.characters.elementId,
+            AksharDefaultSubtypes.PREETI_HALF_SHIFT.layoutMap.characters.componentId,
         )
         assertEquals(
             "ne-bakaman",
-            AksharDefaultSubtypes.TRADITIONAL_BAKAMAN.popupMapping.elementId,
+            AksharDefaultSubtypes.TRADITIONAL_BAKAMAN.popupMapping.componentId,
         )
 
         val popupRaw = resolveAssetFile(
