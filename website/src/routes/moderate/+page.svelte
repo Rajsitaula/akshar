@@ -6,24 +6,35 @@
 	import AccountsUnavailable from '$lib/components/account/AccountsUnavailable.svelte';
 	import Notice from '$lib/components/account/Notice.svelte';
 	import Tabs from '$lib/components/account/Tabs.svelte';
+	import ModerationTermsPanel from '$lib/components/moderate/ModerationTermsPanel.svelte';
 	import QueuePanel from '$lib/components/moderate/QueuePanel.svelte';
 	import SnapshotsPanel from '$lib/components/moderate/SnapshotsPanel.svelte';
 	import TasksPanel from '$lib/components/moderate/TasksPanel.svelte';
+	import VoiceAdminPanel from '$lib/components/moderate/VoiceAdminPanel.svelte';
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
 
-	type TabId = 'queue' | 'tasks' | 'snapshots';
+	type TabId = 'queue' | 'voice_dashboard' | 'voice_config' | 'tasks' | 'snapshots';
 
 	let { data }: { data: PageData } = $props();
 	const prefs = usePreferences();
 	const t = (en: string, ne: string) => pickText(prefs.locale, en, ne);
 	let active = $state<TabId>('queue');
 
-	const tabs = $derived<{ id: TabId; label: string }[]>([
-		{ id: 'queue', label: t('Review queue', 'समीक्षा लाम') },
-		{ id: 'tasks', label: t('Tasks', 'कार्य') },
-		{ id: 'snapshots', label: t('Dataset snapshots', 'सङ्ग्रह स्न्यापसट') }
-	]);
+	const tabs = $derived<{ id: TabId; label: string }[]>(
+		session.isAdmin
+			? [
+					{ id: 'queue', label: t('Review queue', 'समीक्षा लाम') },
+					{ id: 'voice_dashboard', label: t('Voice Dashboard', 'आवाज ड्यासबोर्ड') },
+					{ id: 'voice_config', label: t('Moderation & Thresholds', 'मोडरेसन र सीमा') },
+					{ id: 'tasks', label: t('Tasks', 'कार्य') },
+					{ id: 'snapshots', label: t('Dataset snapshots', 'सङ्ग्रह स्न्यापसट') }
+				]
+			: [
+					{ id: 'queue', label: t('Review queue', 'समीक्षा लाम') },
+					{ id: 'voice_dashboard', label: t('Voice Dashboard', 'आवाज ड्यासबोर्ड') }
+				]
+	);
 
 	onMount(() => void session.start(data.apiConfigured));
 </script>
@@ -67,12 +78,22 @@
 			{t('Your account is not a moderator account.', 'तपाईंको खाता मोडरेटर खाता होइन।')}
 			<a href="/profile">{t('Open your profile', 'आफ्नो प्रोफाइल खोल्नुहोस्')}</a>
 		</Notice>
-	{:else if !session.isAdmin}
-		<QueuePanel />
 	{:else}
 		<Tabs {tabs} {active} label={t('Console sections', 'कन्सोल खण्ड')} onselect={(id) => (active = id)} />
 		<div class="panel" role="tabpanel" id="panel-{active}" aria-labelledby="tab-{active}" tabindex="0">
-			{#if active === 'queue'}<QueuePanel />{:else if active === 'tasks'}<TasksPanel />{:else}<SnapshotsPanel />{/if}
+			{#if active === 'queue'}
+				<QueuePanel />
+			{:else if active === 'voice_dashboard'}
+				<VoiceAdminPanel />
+			{:else if active === 'voice_config' && session.isAdmin}
+				<ModerationTermsPanel />
+			{:else if active === 'tasks' && session.isAdmin}
+				<TasksPanel />
+			{:else if session.isAdmin}
+				<SnapshotsPanel />
+			{:else}
+				<QueuePanel />
+			{/if}
 		</div>
 	{/if}
 </div>

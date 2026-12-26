@@ -10,9 +10,12 @@ export const MAX_BODY_BYTES = 512 * KIB;
 export const MAX_AUDIO_BODY_BYTES = 4 * KIB * KIB;
 
 const AUDIO_UPLOAD = /^\/api\/v1\/voice\/recordings\/[^/]+\/audio$/;
+const AUDIO_TRANSCRIBE = '/api/v1/voice/transcribe';
 
 export function bodyCapFor(method: string, pathname: string): number {
-	return method === 'PUT' && AUDIO_UPLOAD.test(pathname) ? MAX_AUDIO_BODY_BYTES : MAX_BODY_BYTES;
+	if (method === 'PUT' && AUDIO_UPLOAD.test(pathname)) return MAX_AUDIO_BODY_BYTES;
+	if (method === 'POST' && pathname === AUDIO_TRANSCRIBE) return MAX_AUDIO_BODY_BYTES;
+	return MAX_BODY_BYTES;
 }
 
 function failure(status: number, code: string, message: string): Response {

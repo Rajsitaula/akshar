@@ -59,6 +59,8 @@ func (s *Server) RunJobs(ctx context.Context) error {
 		{"challenges", func(ctx context.Context) error { return points.EnsureChallenges(ctx, s.Store, points.Today()) }},
 		{"voice", s.Voice.Jobs},
 		{"deletions", func(ctx context.Context) error { return account.RunDeletions(ctx, s.Store, s.Voice) }},
+		// Last, since a slow model may use up the time that is left.
+		{"voice-asr", func(ctx context.Context) error { return s.Voice.ASRProcessor().ProcessPending(ctx, 20) }},
 	}
 	var failed []error
 	for _, job := range jobs {
@@ -74,6 +76,7 @@ func (s *Server) Background(ctx context.Context) {
 	if s.Store == nil {
 		return
 	}
+	go s.Voice.RunASRWorker(ctx)
 	ticker := time.NewTicker(jobInterval)
 	defer ticker.Stop()
 	for {

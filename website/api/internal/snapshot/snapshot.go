@@ -150,7 +150,7 @@ func labItems(ctx context.Context, tx pgx.Tx, f Filters, salt string) ([]item, e
 		JOIN voice_recordings v ON v.id = p.recording_id
 		JOIN voice_consents c ON c.id = v.consent_id
 		LEFT JOIN users u ON u.id = v.user_id
-		WHERE s.status = 'accepted' AND v.state = 'stored' AND c.allow_training_eval
+		WHERE s.status = 'accepted' AND v.state = 'stored' AND v.lifecycle_state = 'TRAINING_APPROVED' AND c.allow_training_eval
 		  AND (NOT $1 OR c.allow_public_dataset)
 		  AND NOT EXISTS (SELECT 1 FROM voice_requests q WHERE (
 		      (v.user_id IS NOT NULL AND q.user_id = v.user_id) OR (v.contributor_hash IS NOT NULL AND q.contributor_hash = v.contributor_hash)

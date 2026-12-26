@@ -9,7 +9,9 @@
 		deleteRecording,
 		getMyRecordingAudio,
 		listMyRecordings,
-		withdrawVoice
+		withdrawVoice,
+		type VoiceLifecycleState,
+		type VoiceRecordingMode
 	} from '$lib/client/api';
 	import { pickText, type Locale } from '$lib/i18n';
 	import { formatNumber } from '$lib/voice/format';
@@ -26,7 +28,12 @@
 	interface Recording {
 		id: string;
 		state: 'awaiting_upload' | 'stored' | 'invalid' | 'withdrawn' | 'purged';
+		lifecycleState?: VoiceLifecycleState;
+		recordingMode?: VoiceRecordingMode;
 		promptText: string;
+		expectedTranscript?: string | null;
+		contributorTranscript?: string | null;
+		finalVerifiedTranscript?: string | null;
 		durationMs: number | null;
 		createdAt: string;
 		reviewStatus: string | null;
@@ -160,12 +167,53 @@
 		]
 	};
 
+	function displayTranscript(row: Recording): string {
+		return (
+			row.finalVerifiedTranscript ||
+			row.contributorTranscript ||
+			row.expectedTranscript ||
+			row.promptText ||
+			''
+		);
+	}
+
 	function statusLabel(row: Recording): string {
 		if (row.state === 'purged') return t('Deleted', 'मेटाइएको');
-		if (row.state === 'withdrawn' || row.reviewStatus === 'withdrawn') return t('Withdrawn', 'फिर्ता लिइएको');
-		if (row.reviewStatus === 'accepted') return t('Accepted', 'स्वीकृत');
-		if (row.reviewStatus === 'rejected') return t('Not accepted', 'अस्वीकृत');
-		return t('Waiting for review', 'समीक्षा पर्खिँदै');
+		if (row.state === 'withdrawn' || row.reviewStatus === 'withdrawn' || row.lifecycleState === 'WITHDRAWN') {
+			return t('Withdrawn', 'फिर्ता लिइएको');
+		}
+		switch (row.lifecycleState) {
+			case 'RAW':
+			case 'PROCESSING':
+				return t('Processing', 'प्रशोधन हुँदै');
+			case 'PENDING_VERIFICATION':
+			case 'NEEDS_ADDITIONAL_REVIEW':
+			case 'TRANSCRIPT_CORRECTION_REQUIRED':
+				return t('In Verification', 'प्रमाणीकरणमा');
+			case 'QUARANTINED':
+				return t('Under Review', 'समीक्षाधीन');
+			case 'HUMAN_VERIFIED':
+				return t('Human Verified', 'मानव प्रमाणित');
+			case 'TRAINING_APPROVED':
+			case 'EVALUATION_RESERVED':
+				return t('Training Approved', 'तालिम स्वीकृत');
+			case 'REJECTED':
+				return t('Not Accepted', 'अस्वीकृत');
+			default:
+				if (row.reviewStatus === 'accepted') return t('Human Verified', 'मानव प्रमाणित');
+				if (row.reviewStatus === 'rejected') return t('Not Accepted', 'अस्वीकृत');
+				return t('In Verification', 'प्रमाणीकरणमा');
+		}
+	}
+
+	function statusTone(row: Recording): string {
+		if (row.lifecycleState === 'TRAINING_APPROVED' || row.lifecycleState === 'EVALUATION_RESERVED' || row.lifecycleState === 'HUMAN_VERIFIED') {
+			return 'badge badge-forest';
+		}
+		if (row.lifecycleState === 'REJECTED' || row.state === 'withdrawn' || row.lifecycleState === 'WITHDRAWN') {
+			return 'badge badge-crimson';
+		}
+		return 'badge';
 	}
 
 	const date = (iso: string) =>
@@ -224,14 +272,18 @@
 	{:else}
 		<ul class="list">
 			{#each visible as row (row.id)}
+				{@const text = displayTranscript(row)}
 				<li>
-					<p class="prompt-text" lang={/[\u0900-\u097F]/.test(row.promptText) ? 'ne' : 'en'}>{row.promptText}</p>
+					<p class="prompt-text" lang={/[\u0900-\u097F]/.test(text) ? 'ne' : 'en'}>{text}</p>
 					<p class="meta">
 						<span>{date(row.createdAt)}</span>
 						{#if row.durationMs !== null}
 							<span>{formatNumber(row.durationMs / 1000, locale, { maximumFractionDigits: 1 })} {t('s', 'से.')}</span>
 						{/if}
-						<span class="badge">{statusLabel(row)}</span>
+						{#if row.recordingMode === 'natural_speech'}
+							<span class="badge">{t('Natural speech', 'स्वाभाविक बोली')}</span>
+						{/if}
+						<span class={statusTone(row)}>{statusLabel(row)}</span>
 					</p>
 					{#if audio[row.id]}
 						<audio controls src={audio[row.id]} aria-label={t('Your recording', 'तपाईंको रेकर्डिङ')}></audio>

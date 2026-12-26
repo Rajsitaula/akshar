@@ -96,7 +96,7 @@ type task struct {
 	DatasetVersion *string         `json:"datasetVersion"`
 }
 
-// Tasks answers GET /lab/tasks: published tasks the caller has not answered.
+// Tasks answers GET /lab/tasks: published tasks the caller has not answered, least-answered first.
 func (h *Handlers) Tasks(w http.ResponseWriter, r *http.Request) error {
 	mode, variety := r.URL.Query().Get("mode"), r.URL.Query().Get("variety")
 	if mode != "" && !slices.Contains(TextModes, mode) {
@@ -117,7 +117,9 @@ func (h *Handlers) Tasks(w http.ResponseWriter, r *http.Request) error {
 		  AND NOT EXISTS (SELECT 1 FROM lab_submissions s WHERE s.task_id = t.id
 		      AND (s.user_id = $3::uuid OR s.anon_fingerprint = $4
 		           OR EXISTS (SELECT 1 FROM lab_reviews v WHERE v.submission_id = s.id AND v.reviewer_key = $5)))
-		ORDER BY random() LIMIT $6`, mode, variety, userID, fingerprint, key, limit)
+		ORDER BY (SELECT COUNT(*) FROM lab_submissions s2
+			WHERE s2.task_id = t.id AND s2.status NOT IN ('rejected', 'withdrawn')) ASC, random()
+		LIMIT $6`, mode, variety, userID, fingerprint, key, limit)
 	if err != nil {
 		return err
 	}

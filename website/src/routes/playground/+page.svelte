@@ -8,6 +8,8 @@
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import NepaliUnicodePhoneticPreview from '$lib/components/NepaliUnicodePhoneticPreview.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
+	import VoiceStudio from '$lib/components/voice/VoiceStudio.svelte';
+	import VoiceVerifyPanel from '$lib/components/voice/VoiceVerifyPanel.svelte';
 	import {
 		ApiError,
 		getFeatures,
@@ -54,7 +56,7 @@
 		LEGACY_SENTENCE_TAGS,
 		needsRomanizedForm
 	} from '$lib/playground/legacy';
-	import { getStarterTasksForMode, VOICE_SAMPLE_PROMPTS } from '$lib/playground/starterTasks';
+	import { getStarterTasksForMode } from '$lib/playground/starterTasks';
 	import { usePreferences } from '$lib/preferences.svelte';
 	import { REGION_OPTIONS } from '$lib/vocabTaxonomy';
 
@@ -405,6 +407,15 @@
 		sessionCompleted += 1;
 		if (sessionCompleted === sessionGoal) {
 			sessionMilestoneReached = true;
+		}
+	}
+
+	async function refreshPoints() {
+		if (!sessionUser) return;
+		try {
+			points = await getMyPoints();
+		} catch {
+			// Keep existing points snapshot if refresh fails.
 		}
 	}
 
@@ -955,6 +966,10 @@
 									<svg viewBox="0 0 24 24" width="18" height="18"
 										><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3Z" /><path d="m9 12 2 2 4-4" /></svg
 									>
+								{:else if mode.icon === 'voice_verify'}
+									<svg viewBox="0 0 24 24" width="18" height="18"
+										><path d="M4 13a8 8 0 0 1 16 0" /><rect x="3" y="13" width="4" height="7" rx="1.5" /><rect x="17" y="13" width="4" height="7" rx="1.5" /><path d="m9.5 16.5 2 2 3.5-4" /></svg
+									>
 								{:else}
 									<svg viewBox="0 0 24 24" width="18" height="18"
 										><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" /></svg
@@ -974,7 +989,7 @@
 		</section>
 
 		<section class="container stage-section">
-			{#if activeMode !== 'voice_prompt' && (apiStatus === 'practice' || (activeTask?.isStarter && apiStatus === 'live'))}
+			{#if activeMode !== 'voice_prompt' && activeMode !== 'voice_verify' && (apiStatus === 'practice' || (activeTask?.isStarter && apiStatus === 'live'))}
 				<div class="practice-banner" role="status">
 					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
 						<circle cx="12" cy="12" r="9" />
@@ -1048,7 +1063,7 @@
 						</p>
 					</div>
 					<div class="stage-meta">
-						{#if currentTask && !ownMode && activeMode !== 'voice_prompt'}
+						{#if currentTask && !ownMode && activeMode !== 'voice_prompt' && activeMode !== 'voice_verify'}
 							<span class="meta-pill tabular">
 								{pickText(
 									prefs.locale,
@@ -1085,54 +1100,57 @@
 				</div>
 
 				{#if activeMode === 'voice_prompt'}
-					<div class="voice-stage">
-						<div class="prompt-well voice-well">
-							<div class="voice-intro">
-								<h3>
-									{pickText(
-										prefs.locale,
-										'Contribute spoken Nepali in the dedicated Voice Lab',
-										'अलग स्वर प्रयोगशालामा बोलिएको नेपाली योगदान गर्नुहोस्'
-									)}
-								</h3>
-								<p>
-									{pickText(
-										prefs.locale,
-										'Voice recording runs on its own page with microphone permission scoped exclusively to Voice Lab, 18+ explicit audio consent, and local playback before you decide to upload.',
-										'स्वर रेकर्डिङ आफ्नै अलग पृष्ठमा चल्छ, जसमा माइक्रोफोन अनुमति स्वर प्रयोगशालामा मात्र सीमित हुन्छ, १८ वर्षमाथिको स्पष्ट सहमति र पठाउनुअघि सुनेर जाँच्ने सुविधा हुन्छ।'
-									)}
-								</p>
-							</div>
-
-							<div class="voice-samples" aria-label={pickText(prefs.locale, 'Sample voice prompts', 'नमुना स्वर वाक्यहरू')}>
-								{#each VOICE_SAMPLE_PROMPTS as sample (sample.id)}
-									<div class="voice-sample-row">
-										<span class="sample-deva" lang="ne">{sample.text}</span>
-										<span class="sample-note">
-											{pickText(prefs.locale, sample.noteEn, sample.noteNe)}
-										</span>
-									</div>
-								{/each}
-							</div>
-
-							<div class="voice-actions">
-								<a href="/voice" class="btn btn-primary" data-sveltekit-reload>
-									{pickText(prefs.locale, 'Open Voice Lab', 'स्वर प्रयोगशाला खोल्नुहोस्')}
-								</a>
-								<button
-									type="button"
-									class="btn btn-outline"
-									onclick={() => void selectMode('transliteration')}
-								>
-									{pickText(prefs.locale, 'Stay on text modes (A to G)', 'पाठ अभ्यास (A देखि G) मै रहनुहोस्')}
-								</button>
-							</div>
-						</div>
-
-						<p class="mode-note">
-							{pickText(prefs.locale, activeSpec.noteEn ?? '', activeSpec.noteNe ?? '')}
-						</p>
-					</div>
+					<VoiceStudio
+						locale={prefs.locale}
+						{features}
+						user={sessionUser}
+						returnTo="/playground?mode=voice_prompt"
+						onSubmitted={(ev) => {
+							recordSessionCompletion();
+							feedback = {
+								tone: 'success',
+								text:
+									ev.pointsPending > 0
+										? pickText(
+												prefs.locale,
+												`Voice recording submitted (+${ev.pointsPending} pending points).`,
+												`आवाज रेकर्डिङ पठाइयो (+${formatNumber(ev.pointsPending)} प्रतीक्षारत अङ्क)।`
+											)
+										: pickText(
+												prefs.locale,
+												'Voice recording submitted for community verification.',
+												'आवाज रेकर्डिङ सामुदायिक प्रमाणीकरणका लागि पठाइयो।'
+											),
+								key: Date.now()
+							};
+							void refreshPoints();
+						}}
+						onSignedOut={() => {
+							sessionUser = null;
+							points = null;
+						}}
+						onCollectionClosed={() => {
+							if (features) features = { ...features, voice: { collection: false } };
+						}}
+						onSwitchToVerify={() => void selectMode('voice_verify')}
+					/>
+				{:else if activeMode === 'voice_verify'}
+					<VoiceVerifyPanel
+						locale={prefs.locale}
+						{features}
+						user={sessionUser}
+						onVerified={(ev) => {
+							if (ev.verdict !== 'skip') {
+								recordSessionCompletion();
+								void refreshPoints();
+							}
+						}}
+						onSignedOut={() => {
+							sessionUser = null;
+							points = null;
+						}}
+						onSwitchToRecord={() => void selectMode('voice_prompt')}
+					/>
 				{:else if loadingMode}
 					<div class="stage-empty" role="status" aria-live="polite">
 						{pickText(prefs.locale, 'Loading next prompt...', 'अर्को प्रश्न लोड हुँदैछ...')}
@@ -2554,63 +2572,6 @@
 		font-size: 0.88rem;
 		color: var(--ink-muted);
 		max-width: var(--prose-max);
-	}
-
-	/* Voice Challenge Mode Card */
-	.voice-stage {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-	}
-
-	.voice-well {
-		gap: 1.1rem;
-	}
-
-	.voice-intro h3 {
-		font-size: 1.25rem;
-		font-weight: 700;
-		margin-bottom: 0.35rem;
-	}
-
-	.voice-intro p {
-		margin: 0;
-		max-width: var(--prose-max);
-	}
-
-	.voice-samples {
-		display: flex;
-		flex-direction: column;
-		border-top: 1px solid var(--border-subtle);
-	}
-
-	.voice-sample-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 0.4rem 1rem;
-		padding: 0.75rem 0;
-		border-bottom: 1px solid var(--border-subtle);
-	}
-
-	.sample-deva {
-		font-family: var(--font-display);
-		font-size: 1.25rem;
-		font-weight: 600;
-		color: var(--ink-primary);
-		line-height: 1.5;
-	}
-
-	.sample-note {
-		font-size: 0.84rem;
-		color: var(--ink-muted);
-	}
-
-	.voice-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.65rem;
 	}
 
 	/* Consent, Error Slot & Action Footer */

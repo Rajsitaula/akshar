@@ -18,18 +18,20 @@ const REQUEST_HEADERS = [
 
 const KIB = 1024;
 const AUDIO_UPLOAD = /^\/api\/v1\/voice\/recordings\/[^/]+\/audio$/;
+const AUDIO_TRANSCRIBE = '/api/v1/voice/transcribe';
 
 /** Request body cap per route, matching the limits the API enforces itself. */
 export function _bodyCap(method: string, path: string): number {
 	if (method === 'PUT' && AUDIO_UPLOAD.test(path)) return 3 * KIB * KIB;
+	if (method === 'POST' && path === AUDIO_TRANSCRIBE) return 3 * KIB * KIB;
 	if (method === 'POST' && path === '/api/v1/admin/tasks') return 64 * KIB;
 	return 16 * KIB;
 }
 
 /** How long to wait for the whole exchange, in milliseconds. */
 export function _timeoutFor(path: string): number {
-	if (path.startsWith('/api/v1/admin/snapshots')) return 125_000;
-	if (path.endsWith('/audio')) return 65_000;
+	if (path.startsWith('/api/v1/admin/snapshots') || path.startsWith('/api/v1/admin/voice/exports')) return 125_000;
+	if (path.endsWith('/audio') || path === AUDIO_TRANSCRIBE) return 65_000;
 	// Export, account deletion and voice withdrawal may take up to 30 s in the API.
 	if (path === '/api/v1/me/export' || path === '/api/v1/me/deletion' || path.includes('/voice/') || path.includes('/recordings/')) {
 		return 35_000;

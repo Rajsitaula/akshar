@@ -17,6 +17,7 @@ import (
 	"github.com/Rajsitaula/akshar/website/api/internal/nepali"
 	"github.com/Rajsitaula/akshar/website/api/internal/points"
 	"github.com/Rajsitaula/akshar/website/api/internal/store"
+	"github.com/Rajsitaula/akshar/website/api/internal/voice"
 )
 
 var ruleModeration = httpx.Rule{Name: "moderation", Max: 300, Window: 10 * time.Minute}
@@ -301,6 +302,11 @@ func (h *Handlers) Decide(w http.ResponseWriter, r *http.Request) error {
 		}
 		if s.author != nil && *s.author == moderator {
 			return httpx.Fail(http.StatusForbidden, "self_moderation", "You cannot decide your own entry.")
+		}
+		if s.mode == "voice_prompt" {
+			if err := voice.SyncSubmissionDecision(ctx, tx, s.id, in.Decision, moderator, reason); err != nil {
+				return err
+			}
 		}
 		if status, err = decide(ctx, tx, s, in.Decision, reason, moderator); err != nil {
 			return err

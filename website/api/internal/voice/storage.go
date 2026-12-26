@@ -242,7 +242,10 @@ func (s *Storage) Sweep(ctx context.Context, referenced map[string]bool) error {
 	if s.DB != nil {
 		if _, err := s.DB.Exec(ctx, `DELETE FROM voice_audio_blobs b
 			WHERE b.created_at < NOW() - INTERVAL '1 hour'
-			  AND NOT EXISTS (SELECT 1 FROM voice_recordings v WHERE v.storage_key = b.storage_key)`); err != nil {
+			  AND NOT EXISTS (
+				SELECT 1 FROM voice_recordings v
+				WHERE v.storage_key = b.storage_key OR v.original_storage_key = b.storage_key
+			  )`); err != nil {
 			return err
 		}
 	}

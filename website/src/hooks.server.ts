@@ -2,9 +2,14 @@ import type { Handle } from '@sveltejs/kit';
 import { verifyAdminRequest } from '$lib/server/auth';
 import { bodyLimitFailure } from '$lib/server/bodyLimit';
 
-/** Routes that may ask for the microphone (Voice Lab). Everywhere else it stays blocked. */
+/** Routes that may ask for the microphone (Voice Lab and Playground). Everywhere else it stays blocked. */
 function allowsMicrophone(pathname: string): boolean {
-	return pathname === '/voice' || pathname.startsWith('/voice/');
+	return (
+		pathname === '/voice' ||
+		pathname.startsWith('/voice/') ||
+		pathname === '/playground' ||
+		pathname.startsWith('/playground/')
+	);
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
