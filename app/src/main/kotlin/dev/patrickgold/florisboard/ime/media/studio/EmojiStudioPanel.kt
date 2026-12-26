@@ -727,7 +727,7 @@ private fun StudioMixTile(
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .size(26.dp)
+                .size(34.dp)
                 .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onToggleFavourite)
                 .semantics { contentDescription = starLabel },

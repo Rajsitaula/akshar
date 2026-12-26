@@ -47,7 +47,7 @@ import org.florisboard.lib.compose.stringRes
 
 internal const val AKSHAR_HERO_TITLE = "अक्षर Akshar"
 
-private const val HERO_CORNER_RADIUS_DP = 16
+private const val HERO_CORNER_RADIUS_DP = 22
 private const val HERO_APP_ICON_SIZE_DP = 56
 private const val HERO_ICON_GAP_DP = 14
 

@@ -16,7 +16,6 @@
 
 package dev.patrickgold.florisboard.app.setup
 
-import android.provider.Settings
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -29,9 +28,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -42,34 +39,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import org.florisboard.lib.compose.DisposableLifecycleEffect
 
 /**
  * Returns `true` when Android's global animator duration scale is disabled (`0f`), indicating that
  * looping animations and pulsing highlights should be suppressed.
  */
 @Composable
-internal fun rememberReducedMotionEnabled(): Boolean {
-    val context = LocalContext.current
-    fun readReducedMotion(): Boolean = try {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) <= 0f
-    } catch (_: Exception) {
-        false
-    }
-
-    var reducedMotion by remember(context) { mutableStateOf(readReducedMotion()) }
-    DisposableLifecycleEffect(
-        onResume = { reducedMotion = readReducedMotion() },
-        onPause = {},
-    )
-    return reducedMotion
-}
+internal fun rememberReducedMotionEnabled(): Boolean =
+    org.florisboard.lib.compose.rememberReducedMotionEnabled()
 
 private class LastRectHolder(var rect: Rect? = null)
 

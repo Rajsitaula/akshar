@@ -111,16 +111,16 @@ val FlorisImeThemeBaseStyle = SnyggStylesheet.v2 {
     FlorisImeUi.KeyPopupBox.elementName {
         background = rgbaColor(117, 117, 117)
         foreground = `var`("--on-surface")
-        fontSize = fontSize(22.sp)
+        fontSize = fontSize(20.sp)
         shape = `var`("--shape")
-        shadowElevation = size(2.dp)
+        shadowElevation = size(3.dp)
     }
     FlorisImeUi.KeyPopupElement.elementName(selector = SnyggSelector.FOCUS) {
         background = rgbaColor(189, 189, 189)
         shape = `var`("--shape")
     }
     FlorisImeUi.KeyPopupExtendedIndicator.elementName {
-        fontSize = fontSize(16.sp)
+        fontSize = fontSize(11.sp)
     }
 
     FlorisImeUi.Smartbar.elementName {

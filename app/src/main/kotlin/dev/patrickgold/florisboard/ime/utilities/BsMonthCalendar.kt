@@ -185,7 +185,7 @@ internal fun BsMonthCalendar(
                 description = stringRes(R.string.akshar__calendar__previous_month),
                 enabled = previousMonth != null,
                 colors = colors,
-                size = if (compact) 32.dp else 40.dp,
+                size = if (compact) 36.dp else 44.dp,
                 onClick = {
                     yearsDropdownOpen = false
                     previousMonth?.let(onYearMonthChange)
@@ -270,7 +270,7 @@ internal fun BsMonthCalendar(
                 description = stringRes(R.string.akshar__calendar__next_month),
                 enabled = nextMonth != null,
                 colors = colors,
-                size = if (compact) 32.dp else 40.dp,
+                size = if (compact) 36.dp else 44.dp,
                 onClick = {
                     yearsDropdownOpen = false
                     nextMonth?.let(onYearMonthChange)

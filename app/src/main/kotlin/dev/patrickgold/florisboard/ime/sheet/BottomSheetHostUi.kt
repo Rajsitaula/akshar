@@ -17,7 +17,12 @@
 package dev.patrickgold.florisboard.ime.sheet
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -31,12 +36,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import org.florisboard.lib.compose.conditional
+import org.florisboard.lib.compose.rememberReducedMotionEnabled
 
 private val SheetOutOfBoundsBgColorInactive = Color(0x00000000)
 private val SheetOutOfBoundsBgColorActive = Color(0x52000000)
 
-private val DialogContentEnterTransition = slideInVertically { it }
-private val DialogContentExitTransition = slideOutVertically { it }
+private val DialogContentEnterTransition = slideInVertically(
+    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+) { it }
+private val DialogContentExitTransition = slideOutVertically(
+    animationSpec = spring(dampingRatio = 0.95f, stiffness = Spring.StiffnessMediumHigh),
+) { it }
 
 @Composable
 fun BottomSheetHostUi(
@@ -44,8 +54,11 @@ fun BottomSheetHostUi(
     onHide: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
     val bgColorOutOfBounds by animateColorAsState(
-        if (isShowing) SheetOutOfBoundsBgColorActive else SheetOutOfBoundsBgColorInactive
+        targetValue = if (isShowing) SheetOutOfBoundsBgColorActive else SheetOutOfBoundsBgColorInactive,
+        animationSpec = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMedium),
+        label = "bottomSheetScrim",
     )
     Column(Modifier.background(bgColorOutOfBounds)) {
         Box(
@@ -62,8 +75,8 @@ fun BottomSheetHostUi(
         )
         AnimatedVisibility(
             visible = isShowing,
-            enter = DialogContentEnterTransition,
-            exit = DialogContentExitTransition,
+            enter = if (reducedMotion) EnterTransition.None else DialogContentEnterTransition,
+            exit = if (reducedMotion) ExitTransition.None else DialogContentExitTransition,
             content = { content() },
         )
     }

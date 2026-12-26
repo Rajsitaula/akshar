@@ -1183,6 +1183,9 @@
     <string name="akshar__a11y__language_switch">भाषा बदल्नुहोस्, हालको लेआउट: {layout}</string>
     <string name="akshar__a11y__zwj">शून्य-चौडाइ योजक (ZWJ)। वियोजक (ZWNJ) का लागि लामो थिच्नुहोस् वा Shift थिच्नुहोस्।</string>
     <string name="akshar__a11y__zwnj">शून्य-चौडाइ वियोजक (ZWNJ)। योजक (ZWJ) का लागि लामो थिच्नुहोस्।</string>
+    <string name="akshar__a11y__navigate_back">पछाडि जानुहोस्</string>
+    <string name="akshar__a11y__back_to_keyboard">किबोर्डमा फर्कनुहोस्</string>
+    <string name="akshar__a11y__backspace">मेट्नुहोस्</string>
     <string name="akshar__undo_chip__label">पूर्ववत: {committed} -> {raw}</string>
     <string name="akshar__emoji_search__open">नेपाली र अङ्ग्रेजी इमोजी खोज्नुहोस्</string>
     <string name="akshar__emoji_search__close">इमोजी खोज बन्द गर्नुहोस्</string>

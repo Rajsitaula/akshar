@@ -51,12 +51,19 @@ fun rememberPopupUiController(
     key1: Any?,
     key2: Any?,
     boundsProvider: (key: Key) -> FlorisRect,
+    extCellSizeProvider: () -> Size = { Size.Zero },
     isSuitableForBasicPopup: (key: Key) -> Boolean,
     isSuitableForExtendedPopup: (key: Key) -> Boolean,
 ): PopupUiController {
     val context = LocalContext.current
     return remember(key1, key2) {
-        PopupUiController(context, boundsProvider, isSuitableForBasicPopup, isSuitableForExtendedPopup)
+        PopupUiController(
+            context = context,
+            boundsProvider = boundsProvider,
+            extCellSizeProvider = extCellSizeProvider,
+            isSuitableForBasicPopup = isSuitableForBasicPopup,
+            isSuitableForExtendedPopup = isSuitableForExtendedPopup,
+        )
     }
 }
 
@@ -74,6 +81,7 @@ val ExceptionsForKeyCodes = listOf(
 class PopupUiController(
     val context: Context,
     val boundsProvider: (key: Key) -> FlorisRect,
+    val extCellSizeProvider: () -> Size = { Size.Zero },
     val isSuitableForBasicPopup: (key: Key) -> Boolean,
     val isSuitableForExtendedPopup: (key: Key) -> Boolean,
 ) {
@@ -140,7 +148,14 @@ class PopupUiController(
         if (!isSuitableForExtendedPopup(key)) return
 
         val baseBounds = baseRenderInfo?.bounds ?: boundsProvider(key)
-        val keyPopupDiffX = (key.visibleBounds.width - baseBounds.width) / 2.0f
+        val extCell = extCellSizeProvider().let { provided ->
+            if (provided.width > 0f && provided.height > 0f) {
+                provided
+            } else {
+                Size(baseBounds.width, key.visibleBounds.height.coerceAtLeast(1f))
+            }
+        }
+        val keyPopupDiffX = (key.visibleBounds.width - extCell.width) / 2.0f
 
         // Anchor left if keyView is in left half of keyboardView, else anchor right
         val anchorLeft = key.visibleBounds.left < size.width / 2
@@ -183,11 +198,11 @@ class PopupUiController(
                 val availableSpace = when {
                     anchorLeft -> key.visibleBounds.left + keyPopupDiffX
                     anchorRight -> size.width -
-                        (key.visibleBounds.left + keyPopupDiffX + baseBounds.width)
+                        (key.visibleBounds.left + keyPopupDiffX + extCell.width)
                     else -> 0.0f
                 }
                 while (offset > 0) {
-                    if (availableSpace >= offset * baseBounds.width) {
+                    if (availableSpace >= offset * extCell.width) {
                         break
                     } else {
                         offset -= 1
@@ -274,29 +289,24 @@ class PopupUiController(
             ))
         }
 
-        // Calculate layout params
-        val extWidth = row0count * baseBounds.width
-        val extHeight = when {
-            row1count > 0 -> baseBounds.height * 0.4f * 2.0f
-            else -> baseBounds.height * 0.4f
-        }
-        val x = ((key.visibleBounds.width - baseBounds.width) / 2.0f) + when {
-            anchorLeft -> -anchorOffset * baseBounds.width
-            anchorRight -> -extWidth + baseBounds.width + anchorOffset * baseBounds.width
-            else -> 0.0f
-        } + key.visibleBounds.left
-        val y = -baseBounds.height - when {
-            row1count > 0 -> (baseBounds.height * 0.4f).toInt()
-            else -> 0
-        } + key.visibleBounds.bottom
-        val extBounds = FlorisRect.new(
-            left = x, top = y, right = x + extWidth, bottom = y + extHeight,
+        // Calculate layout params decoupled from compact PopupBaseBox dimensions
+        val extBounds = AksharPopupGeometry.computeExtPopupBounds(
+            keyBounds = key.visibleBounds,
+            cellWidth = extCell.width,
+            cellHeight = extCell.height,
+            row0Count = row0count,
+            row1Count = row1count,
+            anchorLeft = anchorLeft,
+            anchorOffset = anchorOffset,
+            keyboardWidth = size.width,
         )
 
         extRenderInfo = ExtRenderInfo(
             elements = elements,
             baseBounds = baseBounds,
             bounds = extBounds,
+            elemWidth = extCell.width,
+            elemHeight = extCell.height,
             anchorLeft = anchorLeft,
             anchorRight = anchorRight,
             anchorOffset = anchorOffset,
@@ -322,63 +332,34 @@ class PopupUiController(
         }
 
         val extRenderInfo = extRenderInfo ?: return false
-        val baseBounds = extRenderInfo.baseBounds
-        val keyPopupDiffX = (key.visibleBounds.width - baseBounds.width) / 2.0f
+        val extBounds = extRenderInfo.bounds
+        val cellWidth = extRenderInfo.elemWidth.coerceAtLeast(1f)
+        val cellHeight = extRenderInfo.elemHeight.coerceAtLeast(1f)
 
-        val x = xEvent - key.visibleBounds.left
-        val y = yEvent - key.visibleBounds.top
-        val kX = x / baseBounds.width
+        // Check if out of boundary on y-axis (generous vertical slack from above popup down to key bottom)
+        val minY = extBounds.top - cellHeight * 0.75f
+        val maxY = key.visibleBounds.bottom + cellHeight * 0.6f
+        if (yEvent < minY || yEvent > maxY) {
+            return false
+        }
 
-        // Check if out of boundary on y-axis
-        if (y < -baseBounds.height || y > 0.9f * baseBounds.height) {
+        // Check if out of boundary on x-axis
+        if (xEvent < extBounds.left - cellWidth || xEvent > extBounds.right + cellWidth) {
             return false
         }
 
         extRenderInfo.apply {
-            activeElementIndex = when {
-                anchorLeft -> when {
-                    // check if out of boundary on x-axis
-                    x < keyPopupDiffX - (anchorOffset + 1) * baseBounds.width ||
-                        x > (keyPopupDiffX + (row0count + 1 - anchorOffset) * baseBounds.width) -> {
-                        return false
-                    }
-                    // row 1
-                    y < 0 && row1count > 0 -> when {
-                        kX >= row1count - anchorOffset -> row1count - 1
-                        kX < -anchorOffset -> 0
-                        kX < 0 -> kX.toInt() - 1 + anchorOffset
-                        else -> kX.toInt() + anchorOffset
-                    }
-                    // row 0
-                    else -> when {
-                        kX >= row0count - anchorOffset -> row1count + row0count - 1
-                        kX < -anchorOffset -> row1count
-                        kX < 0 -> row1count + kX.toInt() - 1 + anchorOffset
-                        else -> row1count + kX.toInt() + anchorOffset
-                    }
+            val col = ((xEvent - extBounds.left) / cellWidth).toInt()
+            val inUpperRow = row1count > 0 && yEvent < (extBounds.top + cellHeight)
+            activeElementIndex = if (inUpperRow) {
+                if (anchorLeft) {
+                    col.coerceIn(0, row1count - 1)
+                } else {
+                    val emptyLead = (row0count - row1count).coerceAtLeast(0)
+                    (col - emptyLead).coerceIn(0, row1count - 1)
                 }
-                anchorRight -> when {
-                    // check if out of boundary on x-axis
-                    x > key.visibleBounds.width - keyPopupDiffX + (anchorOffset + 1) * baseBounds.width ||
-                        x < (key.visibleBounds.width - keyPopupDiffX - (row0count + 1 - anchorOffset) * baseBounds.width) -> {
-                        return false
-                    }
-                    // row 1
-                    y < 0 && row1count > 0 -> when {
-                        kX >= anchorOffset -> row1count - 1
-                        kX < -(row1count - 1 - anchorOffset) -> 0
-                        kX < 0 -> row1count - 2 + kX.toInt() - anchorOffset
-                        else -> row1count - 1 + kX.toInt() - anchorOffset
-                    }
-                    // row 0
-                    else -> when {
-                        kX >= anchorOffset -> row1count + row0count - 1
-                        kX < -(row0count - 1 - anchorOffset) -> row1count
-                        kX < 0 -> row1count + row0count - 2 + kX.toInt() - anchorOffset
-                        else -> row1count + row0count - 1 + kX.toInt() - anchorOffset
-                    }
-                }
-                else -> -1
+            } else {
+                row1count + col.coerceIn(0, row0count - 1)
             }
         }
 
@@ -448,24 +429,29 @@ class PopupUiController(
 
     @Composable
     fun RenderPopups(): Unit = with(LocalDensity.current) {
-        val attributes = mapOf(
-            FlorisImeUi.Attr.Mode to evaluator.keyboard.mode.toString(),
-            FlorisImeUi.Attr.ShiftState to evaluator.state.inputShiftState.toString(),
-        )
-        baseRenderInfo?.let { renderInfo ->
-            PopupBaseBox(
-                modifier = Modifier
-                    .requiredSize(renderInfo.bounds.size.toDpSize())
-                    .absoluteOffset { renderInfo.bounds.topLeft.toIntOffset() },
-                attributes = attributes,
-                key = renderInfo.key,
-                shouldIndicateExtendedPopups = renderInfo.shouldIndicateExtendedPopups && extRenderInfo == null,
+        val baseInfo = baseRenderInfo
+        val extInfo = extRenderInfo
+        if (baseInfo == null && extInfo == null) return@with
+
+        val modeStr = evaluator.keyboard.mode.toString()
+        val shiftStr = evaluator.state.inputShiftState.toString()
+        val attributes = remember(modeStr, shiftStr) {
+            mapOf(
+                FlorisImeUi.Attr.Mode to modeStr,
+                FlorisImeUi.Attr.ShiftState to shiftStr,
             )
         }
-        extRenderInfo?.let { renderInfo ->
-            val baseBounds = renderInfo.baseBounds
-            val elemWidth = baseBounds.width
-            val elemHeight = baseBounds.height * 0.4f
+        if (baseInfo != null && extInfo == null) {
+            PopupBaseBox(
+                modifier = Modifier
+                    .requiredSize(baseInfo.bounds.size.toDpSize())
+                    .absoluteOffset { baseInfo.bounds.topLeft.toIntOffset() },
+                attributes = attributes,
+                key = baseInfo.key,
+                shouldIndicateExtendedPopups = baseInfo.shouldIndicateExtendedPopups,
+            )
+        }
+        extInfo?.let { renderInfo ->
             PopupExtBox(
                 modifier = Modifier
                     .requiredSize(renderInfo.bounds.size.toDpSize())
@@ -477,8 +463,8 @@ class PopupUiController(
                 } else {
                     Arrangement.End
                 },
-                elemWidth = elemWidth.toDp(),
-                elemHeight = elemHeight.toDp(),
+                elemWidth = renderInfo.elemWidth.toDp(),
+                elemHeight = renderInfo.elemHeight.toDp(),
                 activeElementIndex = activeElementIndex,
             )
         }
@@ -494,6 +480,8 @@ class PopupUiController(
         val elements: List<List<Element>>,
         val baseBounds: FlorisRect,
         val bounds: FlorisRect,
+        val elemWidth: Float,
+        val elemHeight: Float,
         val anchorLeft: Boolean,
         val anchorRight: Boolean,
         val anchorOffset: Int,
