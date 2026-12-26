@@ -38,6 +38,16 @@ upload=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X PUT -H 'Content
 "${compose[@]}" stop api
 curl --fail --silent --show-error http://127.0.0.1:18090/api/health >/dev/null
 test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:18090/api/v1/health)" = 503
+# Test the Rajlab policy through the website proxy using a disposable key.
+export AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED=signed-in
+export AKSHAR_VOICE_MASTER_KEY="$(openssl rand -base64 32)"
+"${compose[@]}" up -d --no-deps --wait --wait-timeout 120 api
+voice=http://127.0.0.1:18090/api/v1/voice
+curl -fsS http://127.0.0.1:18090/api/v1/features | python3 -c 'import json,sys; v=json.load(sys.stdin)["voice"]; assert v["collection"] is True and v["guestCollection"] is False'
+test "$(curl -sS -o /dev/null -w '%{http_code}' "$voice/prompts")" = 401
+test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Origin: https://projectakshar.org' -H 'Content-Type: application/json' -d '{}' "$voice/recordings")" = 401
+test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT -H 'Origin: https://projectakshar.org' -H 'Content-Type: audio/wav' --data-binary RIFF "$voice/recordings/00000000-0000-0000-0000-000000000000/audio")" = 401
+"${compose[@]}" stop api
 # Migrations must be repeatable, and readiness must fail if the database is unavailable.
 "${compose[@]}" run --rm --no-deps website node db/migrate.mjs
 "${compose[@]}" stop postgres

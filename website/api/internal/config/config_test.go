@@ -23,7 +23,11 @@ func TestEmptyEnvironmentTurnsEverythingOff(t *testing.T) {
 }
 
 func TestVoiceFlagNeedsTheExactString(t *testing.T) {
-	for _, value := range []string{"TRUE", "1", "yes", " true", "True"} {
+	c := load(t, map[string]string{"AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED": "signed-in"})
+	if !c.VoiceCollectionFlag || !c.VoiceSignedInOnly {
+		t.Fatal("signed-in mode must require authentication")
+	}
+	for _, value := range []string{"signed-in ", "TRUE", "1", "yes", " true", "True"} {
 		if load(t, map[string]string{"AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED": value}).VoiceCollectionFlag {
 			t.Errorf("%q enabled collection", value)
 		}

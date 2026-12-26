@@ -164,6 +164,9 @@ func (s *Service) Consent(w http.ResponseWriter, r *http.Request) error {
 
 // Prompts answers GET /voice/prompts with published voice tasks the caller has not yet recorded.
 func (s *Service) Prompts(w http.ResponseWriter, r *http.Request) error {
+	if s.Cfg.VoiceSignedInOnly && auth.From(r) == nil {
+		return errUnauthorized
+	}
 	if !s.Enabled(r.Context()) {
 		return errDisabled
 	}
@@ -212,6 +215,9 @@ type consentInput struct {
 // Signed-in contributors attach to their account; guests must pass Cloudflare Turnstile and
 // receive a signed HttpOnly receipt cookie so they can listen, withdraw, or delete their audio.
 func (s *Service) Create(w http.ResponseWriter, r *http.Request) error {
+	if s.Cfg.VoiceSignedInOnly && auth.From(r) == nil {
+		return errUnauthorized
+	}
 	ctx := r.Context()
 	if !s.Enabled(ctx) {
 		return errDisabled
@@ -348,6 +354,9 @@ func (s *Service) Create(w http.ResponseWriter, r *http.Request) error {
 
 // Upload answers PUT /voice/recordings/{id}/audio: validate in memory, then encrypt and store.
 func (s *Service) Upload(w http.ResponseWriter, r *http.Request) error {
+	if s.Cfg.VoiceSignedInOnly && auth.From(r) == nil {
+		return errUnauthorized
+	}
 	a := s.actorFrom(r)
 	if a == nil {
 		return errUnauthorized
