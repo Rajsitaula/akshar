@@ -18,7 +18,6 @@ package dev.patrickgold.florisboard.ime.keyboard
 
 import dev.patrickgold.florisboard.ime.core.AksharDefaultSubtypes
 import dev.patrickgold.florisboard.ime.text.composing.DevanagariUnicodeComposer as AndroidDevanagariComposer
-import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
 import dev.patrickgold.florisboard.lib.io.loadJsonAsset
 import org.akshar.linguistics.PreetiHalfShiftKeyMapper
 import java.io.File
@@ -55,11 +54,11 @@ class PreetiHalfShiftLayoutAssetTest {
             row.map { key ->
                 when (key) {
                     is CaseSelector -> {
-                        val lower = (key.lower as TextKeyData).label
-                        val upper = (key.upper as TextKeyData).label
+                        val lower = (key.lower as KeyData).label
+                        val upper = (key.upper as KeyData).label
                         lower to upper
                     }
-                    is TextKeyData -> key.label to key.label
+                    is KeyData -> key.label to key.label
                     else -> key.toString() to key.toString()
                 }
             }
