@@ -22,12 +22,12 @@ import (
 
 var (
 	ruleSubmitAnon   = httpx.Rule{Name: "submit_anon", Max: 12, Window: 10 * time.Minute}
-	ruleSubmitSigned = httpx.Rule{Name: "submit_user", Max: 60, Window: 10 * time.Minute}
-	ruleReview       = httpx.Rule{Name: "review", Max: 45, Window: 10 * time.Minute}
+	ruleSubmitSigned = httpx.Rule{Name: "submit_user", Max: 120, Window: 1 * time.Minute}
+	ruleReview       = httpx.Rule{Name: "review", Max: 120, Window: 1 * time.Minute}
 	ruleReport       = httpx.Rule{Name: "report", Max: 10, Window: 10 * time.Minute}
 )
 
-const submissionsPerDay = 300
+const submissionsPerDay = 1000
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 

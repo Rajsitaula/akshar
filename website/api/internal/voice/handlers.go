@@ -28,15 +28,17 @@ import (
 
 const (
 	reservationLifetime = 15 * time.Minute
-	uploadsPerDay       = 30
-	bytesPerUser        = 100 << 20
+	uploadsPerDay       = 1000
+	bytesPerUser        = 1 << 30
 
 	guestCookieName    = "__Host-akshar_voice_guest"
 	devGuestCookieName = "akshar_voice_guest"
 	guestCookieMaxAge  = 30 * 24 * 60 * 60
 )
 
-var ruleUpload = httpx.Rule{Name: "voice_upload", Max: 10, Window: 10 * time.Minute}
+// Burst guard against automated flooding only; generous enough that a human recording sentences
+// back-to-back never hits a multi-minute lockout.
+var ruleUpload = httpx.Rule{Name: "voice_upload", Max: 60, Window: 1 * time.Minute}
 
 // Service holds what the endpoints, the jobs and account deletion share.
 type Service struct {
@@ -306,14 +308,14 @@ func (s *Service) Create(w http.ResponseWriter, r *http.Request) error {
 		var mine, total int64
 		if userID != nil {
 			if err := tx.QueryRow(ctx, `SELECT
-				(SELECT COUNT(*) FROM voice_recordings WHERE user_id = $1 AND created_at > NOW() - INTERVAL '1 day'),
+				(SELECT COUNT(*) FROM voice_recordings WHERE user_id = $1 AND state = 'stored' AND created_at > NOW() - INTERVAL '1 day'),
 				(SELECT COALESCE(SUM(bytes), 0) FROM voice_recordings WHERE user_id = $1 AND state = 'stored'),
 				(SELECT COALESCE(SUM(bytes), 0) FROM voice_recordings WHERE state = 'stored')`, *userID).Scan(&today, &mine, &total); err != nil {
 				return err
 			}
 		} else {
 			if err := tx.QueryRow(ctx, `SELECT
-				(SELECT COUNT(*) FROM voice_recordings WHERE contributor_hash = $1 AND created_at > NOW() - INTERVAL '1 day'),
+				(SELECT COUNT(*) FROM voice_recordings WHERE contributor_hash = $1 AND state = 'stored' AND created_at > NOW() - INTERVAL '1 day'),
 				(SELECT COALESCE(SUM(bytes), 0) FROM voice_recordings WHERE contributor_hash = $1 AND state = 'stored'),
 				(SELECT COALESCE(SUM(bytes), 0) FROM voice_recordings WHERE state = 'stored')`, *guestHash).Scan(&today, &mine, &total); err != nil {
 				return err
