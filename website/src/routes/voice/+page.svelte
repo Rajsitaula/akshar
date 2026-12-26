@@ -150,7 +150,9 @@
 
 	function explain(error: unknown): string {
 		if (!(error instanceof ApiError)) return t('Sending failed. Please try again.', 'पठाउन सकिएन। फेरि प्रयास गर्नुहोस्।');
-		const wait = formatNumber(Math.ceil((error.retryAfter ?? 60) / 60), prefs.locale);
+		const retrySec = Math.max(1, Math.ceil(error.retryAfter ?? 15));
+		const waitEn = retrySec < 60 ? `${formatNumber(retrySec, prefs.locale)} seconds` : `${formatNumber(Math.ceil(retrySec / 60), prefs.locale)} minutes`;
+		const waitNe = retrySec < 60 ? `${formatNumber(retrySec, prefs.locale)} सेकेन्ड` : `${formatNumber(Math.ceil(retrySec / 60), prefs.locale)} मिनेट`;
 		const messages: Record<string, [string, string]> = {
 			consent_outdated: [
 				'The consent wording has changed. Please tick the consent box again.',
@@ -165,7 +167,7 @@
 				'सर्भरले यो रेकर्डिङ स्वीकार गरेन। कृपया फेरि रेकर्ड गर्नुहोस्।'
 			],
 			duplicate: ['This exact recording was already uploaded.', 'ठ्याक्कै यही रेकर्डिङ पहिले नै अपलोड भइसकेको छ।'],
-			rate_limited: [`Too many uploads. Try again in about ${wait} minutes.`, `धेरै अपलोड भयो। करिब ${wait} मिनेटपछि प्रयास गर्नुहोस्।`],
+			rate_limited: [`Too many uploads. Try again in about ${waitEn}.`, `धेरै अपलोड भयो। करिब ${waitNe}पछि प्रयास गर्नुहोस्।`],
 			quota_exceeded: [
 				'Your recording storage is full. Delete a recording below to make room.',
 				'तपाईंको रेकर्डिङ भण्डारण भरियो। ठाउँ बनाउन तलबाट रेकर्डिङ मेटाउनुहोस्।'
