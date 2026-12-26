@@ -66,6 +66,20 @@ class OrtSeq2SeqRuntime(
     override val incremental: Boolean
     private val headWidth: Int = dModel / heads
 
+    // Precomputed layer tensor names & output sets (avoid per-step String/Set allocations).
+    private val caKNames: Array<String>
+    private val caVNames: Array<String>
+    private val pastKNames: Array<String>
+    private val pastVNames: Array<String>
+    private val presentKNames: Array<String>
+    private val presentVNames: Array<String>
+    private val wantedLogpOnly: Set<String> = setOf("logp")
+    private val wantedWithState: Set<String>
+
+    // Single-threaded reusable native direct ByteBuffers for decoder KV cache inputs.
+    private val pastKScratch: Array<ByteBuffer?>
+    private val pastVScratch: Array<ByteBuffer?>
+
     init {
         var first: OrtSession? = null
         try {
@@ -82,6 +96,25 @@ class OrtSeq2SeqRuntime(
         }
         layers = encoder.outputNames.count { it.startsWith("ca_k_") }
         incremental = layers > 0
+        caKNames = Array(layers) { "ca_k_$it" }
+        caVNames = Array(layers) { "ca_v_$it" }
+        pastKNames = Array(layers) { "past_k_$it" }
+        pastVNames = Array(layers) { "past_v_$it" }
+        presentKNames = Array(layers) { "present_k_$it" }
+        presentVNames = Array(layers) { "present_v_$it" }
+        wantedWithState = if (incremental) {
+            LinkedHashSet<String>(1 + layers * 2).apply {
+                add("logp")
+                for (l in 0 until layers) {
+                    add(presentKNames[l])
+                    add(presentVNames[l])
+                }
+            }
+        } else {
+            wantedLogpOnly
+        }
+        pastKScratch = arrayOfNulls(layers)
+        pastVScratch = arrayOfNulls(layers)
     }
 
     private class Encoded(
@@ -121,7 +154,7 @@ class OrtSeq2SeqRuntime(
                     return FloatArray(buffer.remaining()).also { buffer.get(it) }
                 }
                 return if (incremental) {
-                    Encoded(sourceIds, null, List(layers) { floats("ca_k_$it") }, List(layers) { floats("ca_v_$it") })
+                    Encoded(sourceIds, null, List(layers) { floats(caKNames[it]) }, List(layers) { floats(caVNames[it]) })
                 } else {
                     Encoded(sourceIds, floats("mem"), emptyList(), emptyList())
                 }
@@ -135,6 +168,18 @@ class OrtSeq2SeqRuntime(
     private fun direct(count: Int): FloatBuffer =
         ByteBuffer.allocateDirect(count * FLOAT_BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer()
 
+    private fun scratchFloatBuffer(pool: Array<ByteBuffer?>, layer: Int, floatCount: Int): FloatBuffer {
+        val neededBytes = floatCount * FLOAT_BYTES
+        var bb = pool[layer]
+        if (bb == null || bb.capacity() < neededBytes) {
+            bb = ByteBuffer.allocateDirect(maxOf(neededBytes, MIN_SCRATCH_BYTES)).order(ByteOrder.nativeOrder())
+            pool[layer] = bb
+        }
+        bb.clear()
+        bb.limit(neededBytes)
+        return bb.asFloatBuffer()
+    }
+
     private fun repeated(one: FloatArray, rows: Int): FloatBuffer {
         val buffer = direct(one.size * rows)
         repeat(rows) { buffer.put(one) }
@@ -147,17 +192,17 @@ class OrtSeq2SeqRuntime(
         if (e.tiledRows == rows) return e.tiled
         e.dropTiled()
         val sourceLength = e.ids.size.toLong()
-        val feed = LinkedHashMap<String, OnnxTensor>()
+        val feed = LinkedHashMap<String, OnnxTensor>(2 + layers * 2)
         try {
             val src = LongBuffer.allocate(rows * e.ids.size)
             repeat(rows) { src.put(e.ids) }
             src.rewind()
             feed["src"] = OnnxTensor.createTensor(env, src, longArrayOf(rows.toLong(), sourceLength))
             if (incremental) {
+                val shape = longArrayOf(rows.toLong(), heads.toLong(), sourceLength, headWidth.toLong())
                 for (l in 0 until layers) {
-                    val shape = longArrayOf(rows.toLong(), heads.toLong(), sourceLength, headWidth.toLong())
-                    feed["ca_k_$l"] = floatTensor(repeated(e.crossKeys[l], rows), *shape)
-                    feed["ca_v_$l"] = floatTensor(repeated(e.crossValues[l], rows), *shape)
+                    feed[caKNames[l]] = floatTensor(repeated(e.crossKeys[l], rows), *shape)
+                    feed[caVNames[l]] = floatTensor(repeated(e.crossValues[l], rows), *shape)
                 }
             } else {
                 val memory = e.memory ?: error("encoder output mem is missing")
@@ -182,8 +227,10 @@ class OrtSeq2SeqRuntime(
         wantState: Boolean,
     ): DecoderOutput {
         val e = encoded as Encoded
-        val feed = LinkedHashMap<String, OnnxTensor>(tile(e, rows))
-        val own = ArrayList<OnnxTensor>()
+        val tiled = tile(e, rows)
+        val feed = LinkedHashMap<String, OnnxTensor>(tiled.size + 1 + layers * 2)
+        feed.putAll(tiled)
+        val own = ArrayList<OnnxTensor>(1 + layers * 2)
         fun add(name: String, tensor: OnnxTensor) {
             feed[name] = tensor
             own.add(tensor)
@@ -198,29 +245,22 @@ class OrtSeq2SeqRuntime(
             if (incremental) {
                 // The first call has no cache yet: the model takes tensors of length zero.
                 val stride = heads * pastLength * headWidth
-                fun pastTensor(data: FloatArray?): OnnxTensor {
-                    val buffer = direct(rows * stride)
-                    if (data != null) {
+                val totalFloats = rows * stride
+                val pastShape = longArrayOf(rows.toLong(), heads.toLong(), pastLength.toLong(), headWidth.toLong())
+                fun pastTensor(pool: Array<ByteBuffer?>, layer: Int, data: FloatArray?): OnnxTensor {
+                    val buffer = scratchFloatBuffer(pool, layer, totalFloats)
+                    if (data != null && stride > 0) {
                         for (row in 0 until rows) buffer.put(data, (parents?.get(row) ?: row) * stride, stride)
                     }
                     buffer.rewind()
-                    return floatTensor(
-                        buffer, rows.toLong(), heads.toLong(), pastLength.toLong(), headWidth.toLong(),
-                    )
+                    return OnnxTensor.createTensor(env, buffer, pastShape)
                 }
                 for (l in 0 until layers) {
-                    add("past_k_$l", pastTensor(past?.keys?.get(l)))
-                    add("past_v_$l", pastTensor(past?.values?.get(l)))
+                    add(pastKNames[l], pastTensor(pastKScratch, l, past?.keys?.get(l)))
+                    add(pastVNames[l], pastTensor(pastVScratch, l, past?.values?.get(l)))
                 }
             }
-            val wanted = LinkedHashSet<String>()
-            wanted.add("logp")
-            if (incremental && wantState) {
-                for (l in 0 until layers) {
-                    wanted.add("present_k_$l")
-                    wanted.add("present_v_$l")
-                }
-            }
+            val wanted = if (incremental && wantState) wantedWithState else wantedLogpOnly
             decoder.run(feed, wanted).use { out ->
                 fun floats(name: String): FloatArray {
                     val buffer = (out.get(name).get() as OnnxTensor).floatBuffer
@@ -228,8 +268,8 @@ class OrtSeq2SeqRuntime(
                 }
                 val next = if (incremental && wantState) {
                     State(
-                        keys = List(layers) { floats("present_k_$it") },
-                        values = List(layers) { floats("present_v_$it") },
+                        keys = List(layers) { floats(presentKNames[it]) },
+                        values = List(layers) { floats(presentVNames[it]) },
                         length = pastLength + length,
                     )
                 } else {
@@ -243,6 +283,8 @@ class OrtSeq2SeqRuntime(
     }
 
     override fun close() {
+        pastKScratch.fill(null)
+        pastVScratch.fill(null)
         encoder.close()
         decoder.close()
         options.close()
@@ -250,5 +292,6 @@ class OrtSeq2SeqRuntime(
 
     private companion object {
         const val FLOAT_BYTES = 4
+        const val MIN_SCRATCH_BYTES = 1024
     }
 }

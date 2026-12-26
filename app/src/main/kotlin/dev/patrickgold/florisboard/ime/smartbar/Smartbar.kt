@@ -80,9 +80,12 @@ import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.core.AksharSubtypeDisplay
+import dev.patrickgold.florisboard.ime.editor.EditorRange
 import dev.patrickgold.florisboard.ime.input.LocalInputFeedbackController
 import dev.patrickgold.florisboard.ime.keyboard.FlorisImeSizing
 import dev.patrickgold.florisboard.ime.nlp.NlpInlineAutofill
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickAction
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickActionButton
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickActionsRow
@@ -99,6 +102,7 @@ import dev.patrickgold.jetpref.datastore.model.collectAsState
 import kotlinx.coroutines.launch
 import org.florisboard.lib.android.AndroidVersion
 import org.florisboard.lib.compose.horizontalTween
+import org.florisboard.lib.compose.rememberReducedMotionEnabled
 import org.florisboard.lib.compose.stringRes
 import org.florisboard.lib.compose.verticalTween
 import org.florisboard.lib.snygg.SnyggSelector
@@ -219,16 +223,31 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
     val sharedActionsExpanded by prefs.smartbar.sharedActionsExpanded.collectAsState()
     val extendedActionsExpanded by prefs.smartbar.extendedActionsExpanded.collectAsState()
 
-    val shouldAnimate by prefs.smartbar.sharedActionsExpandWithAnimation.collectAsState()
+    val shouldAnimatePref by prefs.smartbar.sharedActionsExpandWithAnimation.collectAsState()
+    val reducedMotion = rememberReducedMotionEnabled()
+    val shouldAnimate = shouldAnimatePref && !reducedMotion
 
     // Akshar: one-tap contextual Selection Actions (Sticker / Style / Translate / Convert).
     // Privacy-gated OFF for raw, password/PIN, number/phone/date and Incognito editors.
+    // Derive only selection range + text via distinctUntilChanged so ordinary typing without
+    // a text selection does not recompose SmartbarMainRow on every keystroke.
     val editorInstance by context.editorInstance()
-    val activeContent by editorInstance.activeContentFlow.collectAsState()
+    val selectionSnapshotFlow = remember(editorInstance) {
+        editorInstance.activeContentFlow
+            .map { content ->
+                if (content.selection.isSelectionMode) {
+                    content.selection to content.selectedText
+                } else {
+                    EditorRange.Unspecified to ""
+                }
+            }
+            .distinctUntilChanged()
+    }
+    val selectionSnapshot by selectionSnapshotFlow.collectAsState(initial = EditorRange.Unspecified to "")
     val activeInfo by editorInstance.activeInfoFlow.collectAsState()
     val activeState by keyboardManager.activeState.collectAsState()
     val selectionActionsContext = SelectionActionsContext(
-        selectedText = if (activeContent.selection.isSelectionMode) activeContent.selectedText else "",
+        selectedText = selectionSnapshot.second,
         isRawInputEditor = activeInfo.isRawInputEditor,
         isPasswordField = activeState.keyVariation == KeyVariation.PASSWORD ||
             SelectionActionsPolicy.isPasswordVariation(activeInfo.inputAttributes.variation),
@@ -237,7 +256,7 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
         noPersonalizedLearning = activeInfo.imeOptions.flagNoPersonalizedLearning,
     )
     val selectionActionsAllowed = SelectionActionsPolicy.isAllowed(selectionActionsContext)
-    val selectionKey = "${activeContent.selection.start}:${activeContent.selection.end}"
+    val selectionKey = "${selectionSnapshot.first.start}:${selectionSnapshot.first.end}"
     var dismissedSelectionKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(selectionActionsAllowed) {
         if (!selectionActionsAllowed) dismissedSelectionKey = null
@@ -272,14 +291,10 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
             } else {
                 Icons.AutoMirrored.Default.KeyboardArrowRight
             }
-            val incognitoIcon = ImageVector.vectorResource(id = R.drawable.ic_incognito)
             val incognitoDisplayMode = prefs.keyboard.incognitoDisplayMode.collectAsState()
             val isIncognitoMode = keyboardManager.activeState.isIncognitoMode
-            val icon = if (isIncognitoMode) {
-                when (incognitoDisplayMode.value) {
-                    IncognitoDisplayMode.REPLACE_SHARED_ACTIONS_TOGGLE -> incognitoIcon
-                    IncognitoDisplayMode.DISPLAY_BEHIND_KEYBOARD -> arrowIcon
-                }
+            val icon = if (isIncognitoMode && incognitoDisplayMode.value == IncognitoDisplayMode.REPLACE_SHARED_ACTIONS_TOGGLE) {
+                ImageVector.vectorResource(id = R.drawable.ic_incognito)
             } else {
                 arrowIcon
             }
@@ -476,7 +491,7 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
     }
 
     SideEffect {
-        if (!shouldAnimate) {
+        if (!shouldAnimatePref) {
             scope.launch {
                 prefs.smartbar.sharedActionsExpandWithAnimation.set(true)
             }

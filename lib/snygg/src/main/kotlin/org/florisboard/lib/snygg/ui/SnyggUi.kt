@@ -154,29 +154,38 @@ fun ProvideSnyggTheme(
     content: @Composable () -> Unit,
 ) {
     val (colorPalette, contrastLevel, specVersion) = materialYouFlags
-    val lightScheme = dynamicColorScheme(
-        primary = systemAccentOrDefault(dynamicAccentColor),
-        isDark = false,
-        style = colorPalette,
-        contrastLevel = contrastLevel.value,
-        specVersion = specVersion
-    )
-    val darkScheme = dynamicColorScheme(
-        primary = systemAccentOrDefault(dynamicAccentColor),
-        isDark = true,
-        style = colorPalette,
-        contrastLevel = contrastLevel.value,
-        specVersion = specVersion
-    )
+    val resolvedAccent = systemAccentOrDefault(dynamicAccentColor)
+    val lightScheme = remember(resolvedAccent, colorPalette, contrastLevel, specVersion) {
+        dynamicColorScheme(
+            primary = resolvedAccent,
+            isDark = false,
+            style = colorPalette,
+            contrastLevel = contrastLevel.value,
+            specVersion = specVersion,
+        )
+    }
+    val darkScheme = remember(resolvedAccent, colorPalette, contrastLevel, specVersion) {
+        dynamicColorScheme(
+            primary = resolvedAccent,
+            isDark = true,
+            style = colorPalette,
+            contrastLevel = contrastLevel.value,
+            specVersion = specVersion,
+        )
+    }
 
     val resolver = LocalFontFamilyResolver.current
     val customFontFamilies = remember(snyggTheme) {
-        runBlocking {
-            snyggTheme.fontFamilies.mapValues { (_, fontFamily) ->
-                runCatching { resolver.preload(fontFamily) }.fold(
-                    onSuccess = { fontFamily },
-                    onFailure = { FontFamily.Default },
-                )
+        if (snyggTheme.fontFamilies.isEmpty()) {
+            emptyMap()
+        } else {
+            runBlocking {
+                snyggTheme.fontFamilies.mapValues { (_, fontFamily) ->
+                    runCatching { resolver.preload(fontFamily) }.fold(
+                        onSuccess = { fontFamily },
+                        onFailure = { FontFamily.Default },
+                    )
+                }
             }
         }
     }

@@ -207,6 +207,15 @@ class NepaliCoreLexicon private constructor(
 
     private val romanIndex: RomanIndex get() = romanIndexLazy.value
 
+    /**
+     * Eagerly builds the lazy Romanized phonetic index and binary word metadata table off the
+     * typing path so the first Romanized keystroke does not stall.
+     */
+    fun warmUpIndexes() {
+        romanIndex
+        binaryIndex?.warmUpIndexes()
+    }
+
     /** Pool order of this lexicon: rank class, then weight, then the word. */
     private val entryOrder: Comparator<Entry> = entryOrder(eligibility)
 

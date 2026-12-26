@@ -203,7 +203,9 @@ class NepaliRomanizedProvider(
     override suspend fun preload(subtype: Subtype) {
         AksharLinguisticsStore.ensureLoaded(context)
         AksharLinguisticsStore.syncedOverlay(subtype.primaryLocale)
-        ensureGlideVocabulary(includePersonalData = false)
+        if (prefs.glide.enabled.get()) {
+            ensureGlideVocabulary(includePersonalData = false)
+        }
         if (prefs.suggestion.neuralTransliteration.get()) {
             // Returns at once: the model is loaded and run once on its own thread, so that the
             // first typed word does not wait for it. Nothing here may stop the keyboard from
@@ -217,6 +219,17 @@ class NepaliRomanizedProvider(
                 NeuralTransliteration.controller(context).warmUp()
             } catch (_: Exception) {
                 // See above.
+            }
+        }
+    }
+
+    fun trimMemory(level: Int) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            synchronized(glideVocabLock) {
+                cachedGlideVocabulary = emptyMap()
+                cachedGlideLexicon = null
+                cachedGlideEnglish = null
+                cachedGlideOverlayVersion = -1L
             }
         }
     }

@@ -88,19 +88,26 @@ class NeuralPrimaryCoordinator(
         val session: Long,
         val languageModel: NepaliTypingLanguageModel?,
         val contextRule: RomanContextRule?,
-        val rows: Map<String, List<TransliterationCandidate>>,
-    )
+        val shards: Array<AtomicReference<Map<String, List<TransliterationCandidate>>>> =
+            Array(CACHE_SHARDS) { AtomicReference(emptyMap()) },
+    ) {
+        fun totalSize(): Int {
+            var total = 0
+            for (shard in shards) total += shard.load().size
+            return total
+        }
+    }
 
-    // Bounded, oldest entry out first. Never touched in a private session or with personal data.
-    private val memory = AtomicReference(RowMemory(0L, null, null, emptyMap()))
+    // Bounded, oldest entry out first per shard. Never touched in a private session or with personal data.
+    private val memory = AtomicReference(RowMemory(0L, null, null))
 
-    fun cacheSize(): Int = memory.load().rows.size
+    fun cacheSize(): Int = memory.load().totalSize()
 
     /** Drops the remembered rows. A request that is running now will not store its row either. */
     fun clearCache() {
         while (true) {
             val before = memory.load()
-            if (memory.compareAndSet(before, RowMemory(before.session + 1, null, null, emptyMap()))) return
+            if (memory.compareAndSet(before, RowMemory(before.session + 1, null, null))) return
         }
     }
 
@@ -220,28 +227,39 @@ class NeuralPrimaryCoordinator(
             } else {
                 lower
             }
-            val beam = engine.beamSearch(query, config.beamWidth, config.beamWidth, cancelGen)
+            var deep: List<TransliterationCandidate> = emptyList()
+            var toScore: List<String> = emptyList()
+            val (beam, rawScores) = engine.beamAndScore(
+                roman = query,
+                beamSize = config.beamWidth,
+                maxResults = config.beamWidth,
+                cancelGen = cancelGen,
+            ) { foundBeam ->
+                // The rule engine once more, deeper than the row on screen: its candidates join the pool.
+                deep = if (maxCandidates >= config.ruleDepth + 1) {
+                    stage1.candidates
+                } else {
+                    transliterator.transliterate(
+                        romanizedWord = token,
+                        previousNepaliWord = previousNepaliWord,
+                        maxCandidates = config.ruleDepth + 1,
+                        overlay = activeOverlay,
+                        allowPossiblyOffensive = allowPossiblyOffensive,
+                        englishEngine = englishEngine,
+                        previousPreviousNepaliWord = previousPreviousNepaliWord,
+                        languageModel = languageModel,
+                        contextRule = contextRule,
+                    )
+                }
+                toScore = ranker.candidatesToScore(deep, foundBeam)
+                toScore
+            }
             if (stale(engine, cancelGen)) return cancelled(stage1)
             if (beam.isEmpty()) return ruleRow(stage1, neuralExecuted = true)
 
-            // The rule engine once more, deeper than the row on screen: its candidates join the pool.
-            val deep = transliterator.transliterate(
-                romanizedWord = token,
-                previousNepaliWord = previousNepaliWord,
-                maxCandidates = config.ruleDepth + 1,
-                overlay = activeOverlay,
-                allowPossiblyOffensive = allowPossiblyOffensive,
-                englishEngine = englishEngine,
-                previousPreviousNepaliWord = previousPreviousNepaliWord,
-                languageModel = languageModel,
-                contextRule = contextRule,
-            )
-            val toScore = ranker.candidatesToScore(deep, beam)
             val ruleScores = HashMap<String, Double>(toScore.size * 2)
-            if (toScore.isNotEmpty()) {
-                val scores = engine.scoreCandidates(query, toScore, cancelGen)
-                if (stale(engine, cancelGen)) return cancelled(stage1)
-                if (scores.size == toScore.size) for (i in toScore.indices) ruleScores[toScore[i]] = scores[i]
+            if (toScore.isNotEmpty() && rawScores.size == toScore.size) {
+                for (i in toScore.indices) ruleScores[toScore[i]] = rawScores[i]
             }
 
             val mixed = enhancementConfig.mode == TransliterationMode.BILINGUAL_MIXED
@@ -346,7 +364,7 @@ class NeuralPrimaryCoordinator(
     ): List<TransliterationCandidate>? {
         val now = memory.load()
         if (now.languageModel !== languageModel || now.contextRule !== contextRule) return null
-        return now.rows[key]
+        return now.shards[shardIndex(key)].load()[key]
     }
 
     private fun cachePut(
@@ -358,18 +376,41 @@ class NeuralPrimaryCoordinator(
     ) {
         val limit = config.maxCacheEntries
         if (limit <= 0) return
+        // Ensure the current RowMemory is bound to this (session, languageModel, contextRule) pair.
+        var target: RowMemory
         while (true) {
             val before = memory.load()
             if (before.session != session) return
-            val samePair = before.languageModel === languageModel && before.contextRule === contextRule
-            val rows = if (samePair) LinkedHashMap(before.rows) else LinkedHashMap()
-            rows.remove(key)
-            rows[key] = value
-            while (rows.size > limit) {
-                val eldest = rows.keys.firstOrNull() ?: break
-                rows.remove(eldest)
+            if (before.languageModel === languageModel && before.contextRule === contextRule) {
+                target = before
+                break
             }
-            if (memory.compareAndSet(before, RowMemory(session, languageModel, contextRule, rows))) return
+            val fresh = RowMemory(session, languageModel, contextRule)
+            if (memory.compareAndSet(before, fresh)) {
+                target = fresh
+                break
+            }
         }
+        val shardLimit = ((limit + CACHE_SHARDS - 1) / CACHE_SHARDS).coerceAtLeast(1)
+        val shardRef = target.shards[shardIndex(key)]
+        while (true) {
+            if (memory.load() !== target) return
+            val beforeShard = shardRef.load()
+            val updated = LinkedHashMap<String, List<TransliterationCandidate>>(beforeShard.size + 2)
+            updated.putAll(beforeShard)
+            updated.remove(key)
+            updated[key] = value
+            while (updated.size > shardLimit) {
+                val eldest = updated.keys.firstOrNull() ?: break
+                updated.remove(eldest)
+            }
+            if (shardRef.compareAndSet(beforeShard, updated)) return
+        }
+    }
+
+    private fun shardIndex(key: String): Int = (key.hashCode() and 0x7FFFFFFF) and (CACHE_SHARDS - 1)
+
+    private companion object {
+        const val CACHE_SHARDS = 16
     }
 }

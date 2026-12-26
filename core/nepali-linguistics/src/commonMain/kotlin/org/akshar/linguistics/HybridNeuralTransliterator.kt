@@ -64,6 +64,27 @@ interface NeuralFallbackEngine {
         candidates: List<String>,
         cancelGen: Long = 0L,
     ): DoubleArray
+
+    /**
+     * Runs [beamSearch] and then [scoreCandidates] for the extra candidates selected by
+     * [candidatesToScore] against the same encoded source so encoders run at most once per word.
+     * Returns `(beam, scores)` where `scores` corresponds 1-to-1 with the list returned by
+     * [candidatesToScore] (or empty when nothing needed scoring or the request was cancelled).
+     */
+    fun beamAndScore(
+        roman: String,
+        beamSize: Int = 3,
+        maxResults: Int = 5,
+        cancelGen: Long = 0L,
+        candidatesToScore: (List<Pair<String, Double>>) -> List<String>,
+    ): Pair<List<Pair<String, Double>>, DoubleArray> {
+        val beam = beamSearch(roman, beamSize, maxResults, cancelGen)
+        if (beam.isEmpty()) return emptyList<Pair<String, Double>>() to DoubleArray(0)
+        val extra = candidatesToScore(beam)
+        if (extra.isEmpty()) return beam to DoubleArray(0)
+        val scores = scoreCandidates(roman, extra, cancelGen)
+        return beam to scores
+    }
 }
 
 /**

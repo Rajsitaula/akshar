@@ -41,7 +41,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.florisboard.lib.kotlin.guardedByLock
 import kotlin.math.max
 import kotlin.math.min
 
@@ -103,28 +102,37 @@ abstract class AbstractEditorInstance(context: Context) {
         get() = LastCommitPosition(_lastCommitPosition)
     @Volatile
     private var lastObservedEditorComposing: EditorRange = EditorRange.Unspecified
+    @Volatile
+    private var lastStartInputHydrateMs: Long = 0L
 
     fun expectedContent(): EditorContent? {
-        return runBlocking { expectedContentQueue.peekNewestOrNull() }
+        return expectedContentQueue.peekNewestOrNull()
     }
 
     private fun currentInputConnection() = FlorisImeService.currentInputConnection()
 
     open fun handleStartInput(editorInfo: FlorisEditorInfo) {
-        runBlocking { expectedContentQueue.clear() }
+        expectedContentQueue.clear()
         _lastCommitPosition.reset()
         lastObservedEditorComposing = EditorRange.Unspecified
         activeInfo = editorInfo
         currentInputConnection()?.requestCursorUpdates(CursorUpdateAll)
         hydrateContentFromInputConnection(editorInfo, sync = true)
+        lastStartInputHydrateMs = SystemClock.uptimeMillis()
     }
 
     open fun handleStartInputView(editorInfo: FlorisEditorInfo, isRestart: Boolean) {
         if (isRestart) {
             reset() // Just to make sure our state is correct after a restart
         }
+        val recentlyHydratedSameField = !isRestart &&
+            activeInfo == editorInfo &&
+            activeContent != EditorContent.Unspecified &&
+            (SystemClock.uptimeMillis() - lastStartInputHydrateMs) < 250L
         activeInfo = editorInfo
-        hydrateContentFromInputConnection(editorInfo, sync = false)
+        if (!recentlyHydratedSameField) {
+            hydrateContentFromInputConnection(editorInfo, sync = false)
+        }
     }
 
     private fun hydrateContentFromInputConnection(editorInfo: FlorisEditorInfo, sync: Boolean) {
@@ -215,12 +223,10 @@ abstract class AbstractEditorInstance(context: Context) {
 
         _lastCommitPosition.handleUpdateSelection(newSelection)
         val useEditorSpan = shouldSendEditorComposingSpan(editorInfo)
-        val expected = runBlocking {
-            expectedContentQueue.popUntilOrNull {
-                val expectedSpan = if (useEditorSpan) it.composing else EditorRange.Unspecified
-                it.selection == newSelection && expectedSpan == composing &&
-                    it.textBeforeSelection.length >= NumCharsSafeMarginBeforeCursor.coerceAtMost(it.selection.start)
-            }
+        val expected = expectedContentQueue.popUntilOrNull {
+            val expectedSpan = if (useEditorSpan) it.composing else EditorRange.Unspecified
+            it.selection == newSelection && expectedSpan == composing &&
+                it.textBeforeSelection.length >= NumCharsSafeMarginBeforeCursor.coerceAtMost(it.selection.start)
         }
         if (expected != null) {
             activeCursorCapsMode = expected.cursorCapsMode()
@@ -266,7 +272,8 @@ abstract class AbstractEditorInstance(context: Context) {
         activeCursorCapsMode = InputAttributes.CapsMode.NONE
         activeContent = EditorContent.Unspecified
         lastObservedEditorComposing = EditorRange.Unspecified
-        runBlocking { expectedContentQueue.clear() }
+        lastStartInputHydrateMs = 0L
+        expectedContentQueue.clear()
         _lastCommitPosition.reset()
     }
 
@@ -403,9 +410,8 @@ abstract class AbstractEditorInstance(context: Context) {
     ): Boolean {
         val content = activeContent
         val selection = content.selection
-        val isSingleChar = runBlocking {
-            breakIterators.measureUChars(char, 1, subtypeManager.activeSubtype.primaryLocale)
-        } == char.length
+        val isSingleChar = (char.length == 1 && !char[0].isSurrogate()) ||
+            breakIterators.measureUCharsSync(char, 1, subtypeManager.activeSubtype.primaryLocale) == char.length
         val composer = determineComposer(subtypeManager.activeSubtype.composer)
         val allowMultiCharComposer = composer is DevanagariUnicodeComposer &&
             CoreDevanagariComposer.containsDevanagari(char)
@@ -703,11 +709,9 @@ abstract class AbstractEditorInstance(context: Context) {
      */
     fun EditorContent.getTextBeforeCursor(n: Int): String {
         if (n < 1 || text.isEmpty()) return ""
-        return runBlocking {
-            val text = textBeforeSelection
-            val length = breakIterators.measureLastUChars(text, n, subtypeManager.activeSubtype.primaryLocale)
-            text.takeLast(length)
-        }
+        val text = textBeforeSelection
+        val length = breakIterators.measureLastUCharsSync(text, n, subtypeManager.activeSubtype.primaryLocale)
+        return text.takeLast(length)
     }
 
     /**
@@ -722,11 +726,9 @@ abstract class AbstractEditorInstance(context: Context) {
      */
     fun EditorContent.getTextAfterCursor(n: Int): String {
         if (n < 1 || text.isEmpty()) return ""
-        return runBlocking {
-            val text = textAfterSelection
-            val length = breakIterators.measureUChars(text, n, subtypeManager.activeSubtype.primaryLocale)
-            text.take(length)
-        }
+        val text = textAfterSelection
+        val length = breakIterators.measureUCharsSync(text, n, subtypeManager.activeSubtype.primaryLocale)
+        return text.take(length)
     }
 
     /**
@@ -834,34 +836,27 @@ abstract class AbstractEditorInstance(context: Context) {
     }
 
     private class ExpectedContentQueue {
-        private val list = guardedByLock { mutableListOf<EditorContent>() }
+        private val lock = Any()
+        private val list = ArrayDeque<EditorContent>()
 
-        suspend fun popUntilOrNull(predicate: (EditorContent) -> Boolean): EditorContent? {
-            return list.withLock { list ->
-                while (list.isNotEmpty()) {
-                    val item = list.removeAt(0)
-                    if (predicate(item)) return@withLock item
-                }
-                return@withLock null
+        fun popUntilOrNull(predicate: (EditorContent) -> Boolean): EditorContent? = synchronized(lock) {
+            while (list.isNotEmpty()) {
+                val item = list.removeFirst()
+                if (predicate(item)) return@synchronized item
             }
+            null
         }
 
-        suspend fun push(item: EditorContent) {
-            list.withLock { list ->
-                list.add(item)
-            }
+        fun push(item: EditorContent) = synchronized(lock) {
+            list.addLast(item)
         }
 
-        suspend fun peekNewestOrNull(): EditorContent? {
-            return list.withLock { list ->
-                list.lastOrNull()
-            }
+        fun peekNewestOrNull(): EditorContent? = synchronized(lock) {
+            list.lastOrNull()
         }
 
-        suspend fun clear() {
-            list.withLock { list ->
-                list.clear()
-            }
+        fun clear() = synchronized(lock) {
+            list.clear()
         }
     }
 

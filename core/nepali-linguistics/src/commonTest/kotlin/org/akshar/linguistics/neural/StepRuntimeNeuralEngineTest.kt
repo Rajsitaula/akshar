@@ -97,6 +97,22 @@ class StepRuntimeNeuralEngineTest {
     }
 
     @Test
+    fun beamAndScoreEncodesOnceAndMatchesSeparateCalls() {
+        val loader = Loader()
+        val engine = StepRuntimeNeuralEngine(loader::load)
+        assertTrue(engine.ensureLoaded())
+        val runtime = loader.runtime!!
+        val encodesBefore = runtime.encodeCalls
+        val extras = listOf(StandInSeq2SeqRuntime.bestSpelling("nepal"), "ॐ")
+        val (beam, scores) = engine.beamAndScore("nepal", beamSize = 5, maxResults = 2) { extras }
+        assertEquals(encodesBefore + 1, runtime.encodeCalls, "beamAndScore must encode the source only once")
+        assertEquals(2, beam.size)
+        assertEquals(extras.size, scores.size)
+        assertTrue(kotlin.math.abs(scores[0] - beam[0].second) < 1e-4)
+        assertEquals(NeuralSeq2SeqModel.UNSCORABLE, scores[1])
+    }
+
+    @Test
     fun releasingClosesTheRuntimeAndAllowsALaterLoad() {
         val loader = Loader()
         val engine = StepRuntimeNeuralEngine(loader::load)

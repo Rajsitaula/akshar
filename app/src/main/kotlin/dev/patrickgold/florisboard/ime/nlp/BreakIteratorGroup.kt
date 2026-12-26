@@ -19,43 +19,67 @@ package dev.patrickgold.florisboard.ime.nlp
 import android.icu.text.BreakIterator
 import dev.patrickgold.florisboard.lib.FlorisLocale
 import io.github.reactivecircus.cache4k.Cache
-import org.florisboard.lib.kotlin.GuardedByLock
-import org.florisboard.lib.kotlin.guardedByLock
 
 open class BreakIteratorGroup {
-    private val charInstances = Cache.Builder<FlorisLocale, GuardedByLock<BreakIterator>>().build()
+    private class SyncBreakIterator(val iterator: BreakIterator)
 
-    private val wordInstances = Cache.Builder<FlorisLocale, GuardedByLock<BreakIterator>>().build()
+    private val charInstances = Cache.Builder<FlorisLocale, SyncBreakIterator>().build()
 
-    private val sentenceInstances = Cache.Builder<FlorisLocale, GuardedByLock<BreakIterator>>().build()
+    private val wordInstances = Cache.Builder<FlorisLocale, SyncBreakIterator>().build()
 
-    suspend fun <R> character(locale: FlorisLocale, action: (BreakIterator) -> R): R {
+    private val sentenceInstances = Cache.Builder<FlorisLocale, SyncBreakIterator>().build()
+
+    private fun <R> characterSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
         val instance = charInstances.get(locale) {
-            guardedByLock { BreakIterator.getCharacterInstance(locale.base) }
+            SyncBreakIterator(BreakIterator.getCharacterInstance(locale.base))
         }
-        return instance.withLock(null, action)
+        return synchronized(instance) { action(instance.iterator) }
     }
 
-    suspend fun <R> word(locale: FlorisLocale, action: (BreakIterator) -> R): R {
+    private fun <R> wordSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
         val instance = wordInstances.get(locale) {
-            guardedByLock { BreakIterator.getWordInstance(locale.base) }
+            SyncBreakIterator(BreakIterator.getWordInstance(locale.base))
         }
-        return instance.withLock(null, action)
+        return synchronized(instance) { action(instance.iterator) }
     }
 
-    suspend fun <R> sentence(locale: FlorisLocale, action: (BreakIterator) -> R): R {
+    private fun <R> sentenceSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
         val instance = sentenceInstances.get(locale) {
-            guardedByLock { BreakIterator.getSentenceInstance(locale.base) }
+            SyncBreakIterator(BreakIterator.getSentenceInstance(locale.base))
         }
-        return instance.withLock(null, action)
+        return synchronized(instance) { action(instance.iterator) }
     }
 
-    suspend fun measureUChars(
+    suspend fun <R> character(locale: FlorisLocale, action: (BreakIterator) -> R): R =
+        characterSync(locale, action)
+
+    suspend fun <R> word(locale: FlorisLocale, action: (BreakIterator) -> R): R =
+        wordSync(locale, action)
+
+    suspend fun <R> sentence(locale: FlorisLocale, action: (BreakIterator) -> R): R =
+        sentenceSync(locale, action)
+
+    /** Non-blocking synchronous grapheme count from the start of [text], with printable ASCII fast-path. */
+    fun measureUCharsSync(
         text: String,
         numUnicodeChars: Int,
         locale: FlorisLocale = FlorisLocale.default(),
     ): Int {
-        return character(locale) {
+        if (text.isEmpty() || numUnicodeChars <= 0) return 0
+        if (text.length == 1 && !text[0].isSurrogate()) return 1
+        val limit = minOf(numUnicodeChars, text.length)
+        var allSimpleAscii = true
+        for (i in 0 until limit) {
+            val c = text[i].code
+            if (c < 0x20 || c > 0x7E) {
+                allSimpleAscii = false
+                break
+            }
+        }
+        if (allSimpleAscii && (limit == text.length || text[limit].code in 0x20..0x7E)) {
+            return limit
+        }
+        return characterSync(locale) {
             it.setText(text)
             val start = it.first()
             var end: Int
@@ -67,12 +91,28 @@ open class BreakIteratorGroup {
         }.coerceIn(0, text.length)
     }
 
-    suspend fun measureLastUChars(
+    /** Non-blocking synchronous grapheme count from the end of [text], with printable ASCII fast-path. */
+    fun measureLastUCharsSync(
         text: String,
         numUnicodeChars: Int,
         locale: FlorisLocale = FlorisLocale.default(),
     ): Int {
-        return character(locale) {
+        if (text.isEmpty() || numUnicodeChars <= 0) return 0
+        if (text.length == 1 && !text[0].isSurrogate()) return 1
+        val limit = minOf(numUnicodeChars, text.length)
+        val startIdx = text.length - limit
+        var allSimpleAscii = true
+        for (i in startIdx until text.length) {
+            val c = text[i].code
+            if (c < 0x20 || c > 0x7E) {
+                allSimpleAscii = false
+                break
+            }
+        }
+        if (allSimpleAscii && (startIdx == 0 || text[startIdx - 1].code in 0x20..0x7E)) {
+            return limit
+        }
+        return characterSync(locale) {
             it.setText(text)
             val end = it.last()
             var start: Int
@@ -84,12 +124,24 @@ open class BreakIteratorGroup {
         }.coerceIn(0, text.length)
     }
 
+    suspend fun measureUChars(
+        text: String,
+        numUnicodeChars: Int,
+        locale: FlorisLocale = FlorisLocale.default(),
+    ): Int = measureUCharsSync(text, numUnicodeChars, locale)
+
+    suspend fun measureLastUChars(
+        text: String,
+        numUnicodeChars: Int,
+        locale: FlorisLocale = FlorisLocale.default(),
+    ): Int = measureLastUCharsSync(text, numUnicodeChars, locale)
+
     suspend fun measureUWords(
         text: String,
         numUnicodeWords: Int,
         locale: FlorisLocale = FlorisLocale.default(),
     ): Int {
-        return word(locale) {
+        return wordSync(locale) {
             it.setText(text)
             val start = it.first()
             var end: Int
@@ -107,7 +159,7 @@ open class BreakIteratorGroup {
         numUnicodeWords: Int,
         locale: FlorisLocale = FlorisLocale.default(),
     ): Int {
-        return word(locale) {
+        return wordSync(locale) {
             it.setText(text)
             val end = it.last()
             var start: Int

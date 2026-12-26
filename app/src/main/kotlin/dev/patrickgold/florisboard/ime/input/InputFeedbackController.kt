@@ -118,25 +118,31 @@ class InputFeedbackController private constructor(private val ims: InputMethodSe
         if (prefs.inputFeedback.hapticActivationMode.get() ==
             InputFeedbackActivationMode.RESPECT_SYSTEM_SETTINGS && !systemHapticEnabled) return
 
-        scope.launch {
-            if (prefs.inputFeedback.hapticVibrationMode.get() == HapticVibrationMode.USE_HAPTIC_FEEDBACK_INTERFACE) {
-                val view = ims.window?.window?.decorView ?: return@launch
+        // Perform View haptic feedback directly on the calling UI thread without a coroutine hop.
+        // Calling View.performHapticFeedback off the main thread is unsafe and adds allocation churn.
+        if (prefs.inputFeedback.hapticVibrationMode.get() == HapticVibrationMode.USE_HAPTIC_FEEDBACK_INTERFACE) {
+            val view = ims.window?.window?.decorView
+            if (view != null) {
                 val hfc = if (factor < 1.0 && AndroidVersion.ATLEAST_API27_O_MR1) {
                     HapticFeedbackConstants.TEXT_HANDLE_MOVE
                 } else {
                     HapticFeedbackConstants.KEYBOARD_TAP
                 }
-                val didPerform = view.performHapticFeedback(hfc,
+                val didPerform = view.performHapticFeedback(
+                    hfc,
                     HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING or
-                        HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+                        HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
                 )
-                if (didPerform) return@launch
-                // If not performed fall back to using the vibrator directly
+                if (didPerform) return
             }
+        }
 
+        val duration = prefs.inputFeedback.hapticVibrationDuration.get()
+        val strength = prefs.inputFeedback.hapticVibrationStrength.get()
+        scope.launch {
             vibrator.vibrate(
-                duration = prefs.inputFeedback.hapticVibrationDuration.get(),
-                strength = prefs.inputFeedback.hapticVibrationStrength.get(),
+                duration = duration,
+                strength = strength,
                 factor = factor,
             )
         }
