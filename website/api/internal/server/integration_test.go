@@ -2,10 +2,8 @@ package server_test
 
 import (
 	"context"
-	"encoding/binary"
 	"encoding/json"
 	"io/fs"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -447,14 +445,7 @@ func TestEveryTextModeAndReports(t *testing.T) {
 	}
 }
 
-func tone(rate int, seconds float64) []byte {
-	n := int(float64(rate) * seconds)
-	out := make([]byte, 2*n)
-	for i := 0; i < n; i++ {
-		binary.LittleEndian.PutUint16(out[2*i:], uint16(int16(9000*math.Sin(2*math.Pi*220*float64(i)/float64(rate)))))
-	}
-	return voice.Canonical(rate, out)
-}
+func tone(rate int, seconds float64) []byte { return speech(rate, seconds, 1) }
 
 func files(t *testing.T, dir string) []string {
 	t.Helper()
@@ -535,7 +526,7 @@ func TestVoiceConsentUploadEncryptionAndDeletion(t *testing.T) {
 	}
 	if a.count(`SELECT COUNT(*) FROM voice_recordings WHERE octet_length(wrapped_key) > 128`) != 0 ||
 		a.count(`SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'voice_recordings'
-			AND data_type = 'bytea' AND column_name NOT IN ('wrapped_key')`) != 0 {
+			AND data_type = 'bytea' AND column_name NOT IN ('wrapped_key', 'original_wrapped_key')`) != 0 {
 		t.Fatal("audio may be in the database")
 	}
 	mine := speaker.want(speaker.get("/api/v1/me/recordings/"+id+"/audio"), 200)

@@ -25,9 +25,11 @@ describe('request body caps', () => {
 		}
 	});
 
-	it('allows 4 MiB only for the audio upload', () => {
+	it('allows 4 MiB only for audio uploads and natural-speech draft transcription', () => {
 		expect(status('PUT', AUDIO, MAX_AUDIO_BODY_BYTES)).toBeNull();
 		expect(status('PUT', AUDIO, MAX_AUDIO_BODY_BYTES + 1)).toBe(413);
+		expect(status('POST', '/api/v1/voice/transcribe', MAX_AUDIO_BODY_BYTES)).toBeNull();
+		expect(status('POST', '/api/v1/voice/transcribe', MAX_AUDIO_BODY_BYTES + 1)).toBe(413);
 		expect(status('POST', AUDIO, MAX_BODY_BYTES + 1)).toBe(413);
 		expect(status('PUT', `${AUDIO}/extra`, MAX_BODY_BYTES + 1)).toBe(413);
 		expect(status('PUT', '/api/v1/voice/recordings/a/b/audio', MAX_BODY_BYTES + 1)).toBe(413);
@@ -67,11 +69,13 @@ describe('hooks', () => {
 		expect(response.headers.get('x-content-type-options')).toBe('nosniff');
 	});
 
-	it('lets the microphone be asked for on /voice only', async () => {
+	it('lets the microphone be asked for on /voice and /playground routes only', async () => {
 		const policy = async (path: string) =>
 			(await run(request('GET', path))).response.headers.get('permissions-policy');
-		expect(await policy('/voice')).toBe('camera=(), microphone=(self), geolocation=()');
-		for (const path of ['/', '/voicemail', '/playground', '/api/v1/features']) {
+		for (const path of ['/voice', '/voice/recordings', '/playground', '/playground/voice']) {
+			expect(await policy(path)).toBe('camera=(), microphone=(self), geolocation=()');
+		}
+		for (const path of ['/', '/voicemail', '/playgroundx', '/keyboard', '/api/v1/features']) {
 			expect(await policy(path)).toBe('camera=(), microphone=(), geolocation=()');
 		}
 	});

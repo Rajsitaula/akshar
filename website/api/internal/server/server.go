@@ -64,7 +64,8 @@ func New(cfg *config.Config, db *store.Store) *Server {
 	verifier := &turnstile.Verifier{Secret: cfg.TurnstileSecret, Dev: cfg.Dev}
 	voiceSvc := &voice.Service{
 		Cfg: cfg, Store: db, Limiter: limiter, Turnstile: verifier,
-		Storage: &voice.Storage{Dir: cfg.VoiceDir, Master: cfg.VoiceMasterKey, DB: db},
+		Storage:    &voice.Storage{Dir: cfg.VoiceDir, Master: cfg.VoiceMasterKey, DB: db},
+		PrimaryASR: voice.NewShrotaRunner(cfg), SecondaryASR: voice.NewSecondaryASRRunner(cfg),
 	}
 	authSvc := &auth.Service{
 		Cfg: cfg, Store: db, Sessions: sessions, Limiter: limiter, Turnstile: verifier,
@@ -137,8 +138,15 @@ func (s *Server) Routes() []Route {
 
 		r("GET", "/voice/consent", Anyone, 0, v.Consent),
 		r("GET", "/voice/prompts", Anyone, 0, v.Prompts),
+		within(60*time.Second, r("POST", "/voice/transcribe", User, voice.MaxBytes, v.Transcribe)),
 		r("POST", "/voice/recordings", Anyone, 8*kib, v.Create),
 		within(60*time.Second, r("PUT", "/voice/recordings/{id}/audio", Anyone, voice.MaxBytes, v.Upload)),
+		r("GET", "/voice/stats/diversity", Anyone, 0, v.DiversityStats),
+		r("GET", "/voice/verify/queue", User, 0, v.VerifyQueue),
+		within(30*time.Second, r("GET", "/voice/verify/{id}/audio", User, 0, v.VerifyAudio)),
+		within(10*time.Second, r("POST", "/voice/verify/{id}/vote", User, 8*kib, v.SubmitVote)),
+		r("GET", "/me/speaker-profile", User, 0, v.GetSpeakerProfile),
+		r("PUT", "/me/speaker-profile", User, 2*kib, v.UpdateSpeakerProfile),
 		r("GET", "/me/recordings", Anyone, 0, v.Mine),
 		within(30*time.Second, r("GET", "/me/recordings/{id}/audio", Anyone, 0, v.MyAudio)),
 		within(30*time.Second, r("DELETE", "/me/recordings/{id}", Anyone, 2*kib, v.Delete)),
@@ -148,6 +156,24 @@ func (s *Server) Routes() []Route {
 		r("GET", "/mod/submissions/{id}", Moderator, 0, mod.Submission),
 		r("POST", "/mod/submissions/{id}/decision", Moderator, 8*kib, mod.Decide),
 		within(30*time.Second, r("GET", "/mod/recordings/{id}/audio", Moderator, 0, v.ModeratorAudio)),
+
+		within(10*time.Second, r("GET", "/admin/voice/analytics", Moderator, 0, v.AdminAnalytics)),
+		r("GET", "/admin/voice/recordings", Moderator, 0, v.AdminListRecordings),
+		within(60*time.Second, r("POST", "/admin/voice/recordings/bulk", Moderator, 16*kib, v.AdminBulkAction)),
+		r("GET", "/admin/voice/recordings/{id}", Moderator, 0, v.AdminGetRecording),
+		within(30*time.Second, r("POST", "/admin/voice/recordings/{id}/state", Moderator, 4*kib, v.AdminSetState)),
+		r("PATCH", "/admin/voice/recordings/{id}/transcript", Moderator, 8*kib, v.AdminEditTranscript),
+
+		within(60*time.Second, r("POST", "/admin/voice/users/{id}/reevaluate", Admin, 4*kib, v.AdminReevaluateUser)),
+		r("GET", "/admin/voice/moderation-terms", Admin, 0, v.AdminModerationTerms),
+		r("POST", "/admin/voice/moderation-terms", Admin, 4*kib, v.AdminCreateModerationTerm),
+		r("PATCH", "/admin/voice/moderation-terms/{id}", Admin, 4*kib, v.AdminUpdateModerationTerm),
+		r("DELETE", "/admin/voice/moderation-terms/{id}", Admin, kib, v.AdminDeleteModerationTerm),
+		r("GET", "/admin/voice/config", Admin, 0, v.AdminGetConfig),
+		r("PATCH", "/admin/voice/config", Admin, 2*kib, v.AdminUpdateConfig),
+		r("GET", "/admin/voice/exports", Admin, 0, v.AdminListExports),
+		within(120*time.Second, r("POST", "/admin/voice/exports", Admin, 2*kib, v.AdminCreateExport)),
+		within(120*time.Second, r("GET", "/admin/voice/exports/{id}/download", Admin, 0, v.AdminDownloadExport)),
 
 		r("POST", "/admin/tasks", Admin, 64*kib, mod.CreateTask),
 		r("POST", "/admin/tasks/{id}/publish", Admin, kib, mod.TaskAction("publish")),

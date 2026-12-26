@@ -58,6 +58,10 @@ func Activity(ctx context.Context, tx pgx.Tx, userID string) error {
 
 // CreditPending adds the mode's pending points, within the daily caps, and returns what it added.
 func CreditPending(ctx context.Context, tx pgx.Tx, userID, submissionID, mode string, revision int) (int, error) {
+	return creditPending(ctx, tx, userID, submissionID, mode, revision, Base[mode])
+}
+
+func creditPending(ctx context.Context, tx pgx.Tx, userID, submissionID, mode string, revision, base int) (int, error) {
 	// The row lock makes the cap hold under concurrent submissions.
 	var created time.Time
 	if err := tx.QueryRow(ctx, `SELECT created_at FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&created); err != nil {
@@ -79,7 +83,7 @@ func CreditPending(ctx context.Context, tx pgx.Tx, userID, submissionID, mode st
 	if time.Since(created) < newAccountAge {
 		capTotal, capChoose = capTotal/2, capChoose/2
 	}
-	amount := min(Base[mode], capTotal-total)
+	amount := min(base, capTotal-total)
 	if slices.Contains(chooseOne, mode) {
 		amount = min(amount, capChoose-choose)
 	}
@@ -144,6 +148,57 @@ func ConfirmReviews(ctx context.Context, tx pgx.Tx, submissionID, verdict string
 	return nil
 }
 
+// Voice points. An upload earns little by itself; the rest is paid once people have verified it.
+const (
+	voicePending             = 2
+	voiceVerified            = 8
+	voiceReviewConfirmed     = 3
+	voiceCorrectionAccepted  = 5
+	voiceDiversityBonus      = 3
+	voiceRegionalBadgeStates = `('HUMAN_VERIFIED', 'TRAINING_APPROVED', 'EVALUATION_RESERVED')`
+)
+
+// CreditVoicePending adds the pending points of an upload, within the daily caps.
+func CreditVoicePending(ctx context.Context, tx pgx.Tx, userID, submissionID string, revision int) (int, error) {
+	return creditPending(ctx, tx, userID, submissionID, "voice_prompt", revision, voicePending)
+}
+
+// creditVoice pays one voice reward. Every row names the submission as its source, so Reverse
+// undoes all of them together; the revision in the key lets a reopened recording be paid again.
+func creditVoice(ctx context.Context, tx pgx.Tx, userID, submissionID, reason, key string, revision, delta int) (int, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO points_ledger
+		(user_id, bucket, delta, reason, source_type, source_id, idempotency_key, rule_version)
+		VALUES ($1, 'verified', $2, $3, 'submission', $4, $5, $6) ON CONFLICT (idempotency_key) DO NOTHING`,
+		userID, delta, reason, submissionID, fmt.Sprintf("voice:%s:r%d:%s", submissionID, revision, key), RuleVersion)
+	if err != nil || tag.RowsAffected() == 0 {
+		return 0, err
+	}
+	return delta, nil
+}
+
+// CreditVoiceVerified releases what is pending and pays the contributor of a verified recording.
+func CreditVoiceVerified(ctx context.Context, tx pgx.Tx, userID, submissionID string, revision int) (int, error) {
+	if err := Release(ctx, tx, userID, submissionID, revision); err != nil {
+		return 0, err
+	}
+	return creditVoice(ctx, tx, userID, submissionID, "voice_verified", "verified", revision, voiceVerified)
+}
+
+// CreditVoiceReviewConfirmed pays a reviewer whose independent vote matched the consensus.
+func CreditVoiceReviewConfirmed(ctx context.Context, tx pgx.Tx, userID, submissionID string, revision int) (int, error) {
+	return creditVoice(ctx, tx, userID, submissionID, "voice_review_confirmed", "review:"+userID, revision, voiceReviewConfirmed)
+}
+
+// CreditVoiceCorrectionAccepted pays the reviewer whose proposed transcript was verified by others.
+func CreditVoiceCorrectionAccepted(ctx context.Context, tx pgx.Tx, userID, submissionID string, revision int) (int, error) {
+	return creditVoice(ctx, tx, userID, submissionID, "voice_correction_accepted", "correction:"+userID, revision, voiceCorrectionAccepted)
+}
+
+// CreditVoiceDiversityBonus pays extra for a verified recording the dataset has little of.
+func CreditVoiceDiversityBonus(ctx context.Context, tx pgx.Tx, userID, submissionID string, revision int) (int, error) {
+	return creditVoice(ctx, tx, userID, submissionID, "voice_diversity_bonus", "diversity", revision, voiceDiversityBonus)
+}
+
 // Reverse negates every verified row a submission produced, then re-checks the badges affected.
 func Reverse(ctx context.Context, tx pgx.Tx, submissionID string) error {
 	rows, err := tx.Query(ctx, `SELECT l.id, l.user_id, l.delta FROM points_ledger l
@@ -174,6 +229,10 @@ type badgeRule struct {
 	Modes          []string `json:"modes"`
 	DistinctModes  int      `json:"distinct_modes"`
 	AccountAgeDays int      `json:"account_age_days"`
+
+	VoiceReviewsAgreed       int `json:"voice_reviews_agreed"`
+	VoiceCorrectionsAccepted int `json:"voice_corrections_accepted"`
+	VoiceRegionalVerified    int `json:"voice_regional_verified"`
 }
 
 // Badges awards and revokes badges from the user's currently accepted contributions.
@@ -194,6 +253,21 @@ func Badges(ctx context.Context, tx pgx.Tx, userID string) error {
 	var mode string
 	var count int
 	if _, err := pgx.ForEachRow(rows, []any{&mode, &count}, func() error { counts[mode] = count; return nil }); err != nil {
+		return err
+	}
+
+	// Ledger rows that were reversed no longer count, so a revoked approval revokes the badge.
+	var agreed, corrections, regional int
+	if err := tx.QueryRow(ctx, `SELECT
+			COUNT(*) FILTER (WHERE l.reason = 'voice_review_confirmed'),
+			COUNT(*) FILTER (WHERE l.reason = 'voice_correction_accepted'),
+			(SELECT COUNT(*) FROM voice_recordings v WHERE v.user_id = $1 AND v.state = 'stored'
+				AND v.lifecycle_state IN `+voiceRegionalBadgeStates+`
+				AND (v.prompt_category = 'regional' OR COALESCE(v.speaker_metadata->>'dialectAccent', '')
+					NOT IN ('', 'prefer_not_to_say', 'khas_central', 'kathmandu_valley')))
+		FROM points_ledger l WHERE l.user_id = $1 AND l.reason IN ('voice_review_confirmed', 'voice_correction_accepted')
+		  AND NOT EXISTS (SELECT 1 FROM points_ledger r WHERE r.reverses_id = l.id)`, userID).
+		Scan(&agreed, &corrections, &regional); err != nil {
 		return err
 	}
 
@@ -223,7 +297,9 @@ func Badges(ctx context.Context, tx pgx.Tx, userID string) error {
 			}
 		}
 		earned := total >= rule.Accepted && len(counts) >= rule.DistinctModes &&
-			time.Since(created) >= time.Duration(rule.AccountAgeDays)*24*time.Hour
+			time.Since(created) >= time.Duration(rule.AccountAgeDays)*24*time.Hour &&
+			agreed >= rule.VoiceReviewsAgreed && corrections >= rule.VoiceCorrectionsAccepted &&
+			regional >= rule.VoiceRegionalVerified
 		query := `UPDATE user_badges SET revoked_at = NOW() WHERE user_id = $1 AND badge_key = $2 AND revoked_at IS NULL`
 		if earned {
 			query = `INSERT INTO user_badges (user_id, badge_key) VALUES ($1, $2)

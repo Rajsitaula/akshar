@@ -45,20 +45,22 @@ const SERVER_ALLOWED_FIELDS: Record<TextMode, readonly string[]> = {
 	vocabulary_verify: ['word', 'verdict', 'correction', 'region']
 };
 
-describe('Language Lab 8-mode definitions', () => {
-	it('defines all 8 distinct modes (A through H) with 7 text modes and 1 voice mode', () => {
-		expect(GAME_MODES).toHaveLength(8);
+describe('Language Lab 9-mode definitions', () => {
+	it('defines all 9 distinct modes (A through I) with 7 text modes and 2 voice modes', () => {
+		expect(GAME_MODES).toHaveLength(9);
 		expect(TEXT_GAME_MODES).toHaveLength(7);
 
 		const ids = new Set(GAME_MODES.map((m) => m.id));
 		const codes = new Set(GAME_MODES.map((m) => m.code));
-		expect(ids.size).toBe(8);
-		expect(codes.size).toBe(8);
-		expect([...codes]).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
+		expect(ids.size).toBe(9);
+		expect(codes.size).toBe(9);
+		expect([...codes]).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']);
 
 		expect(GAME_MODES.filter((m) => isTextGameMode(m.id))).toHaveLength(7);
 		expect(isTextGameMode('voice_prompt')).toBe(false);
+		expect(isTextGameMode('voice_verify')).toBe(false);
 		expect(getModeSpec('voice_prompt').kind).toBe('voice');
+		expect(getModeSpec('voice_verify').kind).toBe('voice');
 	});
 
 	it('ships complete bilingual copy without em or en dashes', () => {
@@ -105,6 +107,10 @@ describe('Language Lab 8-mode definitions', () => {
 
 		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=translation'))).toBe('translation');
 		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=voice_prompt'))).toBe('voice_prompt');
+		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=voice'))).toBe('voice_prompt');
+		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=voice_verify'))).toBe('voice_verify');
+		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=verify_voice'))).toBe('voice_verify');
+		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=voice-verify'))).toBe('voice_verify');
 		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=unknown'))).toBe('transliteration');
 	});
 });

@@ -18,7 +18,7 @@ import type { LabTask, SubmissionInput, TextMode } from '$lib/client/api';
 import type { Locale } from '$lib/i18n';
 import { REGION_IDS } from '$lib/vocabTaxonomy';
 
-export type GameModeId = TextMode | 'voice_prompt';
+export type GameModeId = TextMode | 'voice_prompt' | 'voice_verify';
 
 export type SentenceIssueCategory =
 	| 'spelling'
@@ -35,7 +35,7 @@ export const SESSION_GOAL_DEFAULT = 8;
 
 export interface GameModeSpec {
 	id: GameModeId;
-	code: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H';
+	code: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I';
 	kind: 'text' | 'voice';
 	basePoints: number;
 	titleEn: string;
@@ -54,7 +54,8 @@ export interface GameModeSpec {
 		| 'suggestion'
 		| 'sentence'
 		| 'vocabulary'
-		| 'voice';
+		| 'voice'
+		| 'voice_verify';
 }
 
 export const GAME_MODES: readonly GameModeSpec[] = [
@@ -168,15 +169,30 @@ export const GAME_MODES: readonly GameModeSpec[] = [
 		code: 'H',
 		kind: 'voice',
 		basePoints: 8,
-		titleEn: 'Voice Challenge',
-		titleNe: 'स्वर चुनौती',
-		shortEn: 'Voice Lab',
-		shortNe: 'स्वर प्रयोगशाला',
-		instructionEn: 'Read short Nepali prompts aloud in the dedicated Voice Lab with explicit audio consent.',
-		instructionNe: 'स्पष्ट अडियो सहमतिसहित अलग स्वर प्रयोगशालामा छोटो नेपाली वाक्य पढेर योगदान गर्नुहोस्।',
+		titleEn: 'Voice Recording',
+		titleNe: 'आवाज रेकर्डिङ',
+		shortEn: 'Voice Recording',
+		shortNe: 'आवाज रेकर्डिङ',
+		instructionEn: 'Read Nepali sentences aloud or record natural conversational speech right here with explicit audio consent.',
+		instructionNe: 'स्पष्ट अडियो सहमतिसहित यहीँ नेपाली वाक्य पढेर वा स्वाभाविक बोली रेकर्ड गरेर योगदान गर्नुहोस्।',
 		noteEn: 'Prefer not to speak? Modes A through G remain completely text-based and available right here.',
-		noteNe: 'बोल्न नचाहेमा माथिका क देखि छ सम्मका सबै पाठ-आधारित अभ्यासहरू यहीँ पूर्ण रूपमा उपलब्ध छन्।',
+		noteNe: 'बोल्न नचाहेमा माथिका A देखि G सम्मका सबै पाठ-आधारित अभ्यासहरू यहीँ पूर्ण रूपमा उपलब्ध छन्।',
 		icon: 'voice'
+	},
+	{
+		id: 'voice_verify',
+		code: 'I',
+		kind: 'voice',
+		basePoints: 3,
+		titleEn: 'Voice Verification',
+		titleNe: 'आवाज प्रमाणीकरण',
+		shortEn: 'Voice Verify',
+		shortNe: 'आवाज प्रमाणीकरण',
+		instructionEn: 'Listen to community Nepali recordings and verify whether the spoken audio matches the written transcript.',
+		instructionNe: 'सामुदायिक नेपाली आवाज रेकर्डिङ सुन्नुहोस् र बोलिएको आवाज लिखित पाठसँग मिल्छ कि मिल्दैन प्रमाणित गर्नुहोस्।',
+		noteEn: 'Reviews are blind and independent. Judge what was actually spoken, not what you think was intended.',
+		noteNe: 'समीक्षा स्वतन्त्र र निष्पक्ष हुन्छ। वक्ताले के भन्न खोज्नुभएको होइन, वास्तवमा के बोल्नुभयो सो आधारमा जाँच्नुहोस्।',
+		icon: 'voice_verify'
 	}
 ] as const;
 
@@ -240,7 +256,7 @@ export const VOCAB_VERDICT_OPTIONS: readonly VocabVerdictOption[] = [
 ] as const;
 
 export function isTextGameMode(mode: GameModeId): mode is TextMode {
-	return mode !== 'voice_prompt';
+	return mode !== 'voice_prompt' && mode !== 'voice_verify';
 }
 
 export function getModeSpec(id: GameModeId): GameModeSpec {
@@ -258,6 +274,12 @@ export function isPhoneticQueryParam(params: URLSearchParams): boolean {
 
 export function resolveInitialModeFromUrl(params: URLSearchParams): GameModeId {
 	const raw = (params.get('mode') ?? '').toLowerCase().trim();
+	if (raw === 'voice_verify' || raw === 'verify_voice' || raw === 'voice-verify') {
+		return 'voice_verify';
+	}
+	if (raw === 'voice' || raw === 'voice_prompt' || raw === 'voice-prompt') {
+		return 'voice_prompt';
+	}
 	const found = GAME_MODES.find((m) => m.id === raw);
 	return found ? found.id : 'transliteration';
 }

@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, getReviewQueue, getSession, signInUrl, submit, uploadRecording } from './api';
+import {
+	ApiError,
+	getReviewQueue,
+	getSession,
+	listVoicePrompts,
+	signInUrl,
+	submit,
+	submitVoiceVote,
+	transcribeVoiceDraft,
+	uploadRecording,
+	voiceExportDownloadUrl
+} from './api';
 
 interface Call {
 	url: string;
@@ -68,5 +79,46 @@ describe('api client', () => {
 	it('builds sign-in links without fetching', () => {
 		expect(signInUrl('google', '/lab')).toBe('/api/v1/auth/google/start?returnTo=%2Flab');
 		expect(signInUrl('github', '/account', true)).toContain('link=1');
+	});
+
+	it('preserves bilingual errorsNe and reasonCode on ApiError', async () => {
+		stub([
+			422,
+			{
+				ok: false,
+				code: 'audio_rejected',
+				reasonCode: 'silent',
+				errors: ['Recording is too quiet.'],
+				errorsNe: ['रेकर्डिङ धेरै मधुरो छ।']
+			}
+		]);
+		const err = await uploadRecording('rec1', new Blob(['RIFF'])).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(ApiError);
+		expect(err).toMatchObject({
+			status: 422,
+			code: 'audio_rejected',
+			reasonCode: 'silent',
+			errors: ['Recording is too quiet.'],
+			errorsNe: ['रेकर्डिङ धेरै मधुरो छ।']
+		});
+	});
+
+	it('sends voice prompt filters, natural-speech transcribe, verification votes, and export URLs', async () => {
+		const calls = stub([200, { prompts: [] }], [200, { transcript: 'नमस्ते' }], [200, { verdict: 'exact_match' }]);
+		await listVoicePrompts({ mode: 'natural_speech', category: 'regional', limit: 10 });
+		expect(calls[0].url).toBe('/api/v1/voice/prompts?mode=natural_speech&category=regional&limit=10');
+
+		await transcribeVoiceDraft(new Blob(['RIFF']));
+		expect(calls[1].url).toBe('/api/v1/voice/transcribe');
+		expect(calls[1].init.method).toBe('POST');
+		expect(calls[1].init.headers).toMatchObject({ 'content-type': 'audio/wav' });
+
+		await submitVoiceVote('rec-1', { verdict: 'exact_match', listenMs: 2400, reviewDurationMs: 3200 });
+		expect(calls[2].url).toBe('/api/v1/voice/verify/rec-1/vote');
+		expect(calls[2].init.method).toBe('POST');
+
+		expect(voiceExportDownloadUrl('exp-1', 'hf_metadata')).toBe(
+			'/api/v1/admin/voice/exports/exp-1/download?format=hf_metadata'
+		);
 	});
 });

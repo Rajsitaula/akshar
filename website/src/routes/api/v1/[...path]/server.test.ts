@@ -129,10 +129,13 @@ describe('api forwarder', () => {
 
 	it('gives audio and long operations their own limits', () => {
 		expect(_bodyCap('PUT', '/api/v1/voice/recordings/abc/audio')).toBe(3 * 1024 * 1024);
+		expect(_bodyCap('POST', '/api/v1/voice/transcribe')).toBe(3 * 1024 * 1024);
 		expect(_bodyCap('POST', '/api/v1/voice/recordings/abc/audio')).toBe(16 * 1024);
 		expect(_bodyCap('POST', '/api/v1/admin/tasks')).toBe(64 * 1024);
 		expect(_timeoutFor('/api/v1/voice/recordings/abc/audio')).toBe(65_000);
+		expect(_timeoutFor('/api/v1/voice/transcribe')).toBe(65_000);
 		expect(_timeoutFor('/api/v1/admin/snapshots')).toBe(125_000);
+		expect(_timeoutFor('/api/v1/admin/voice/exports')).toBe(125_000);
 		expect(_timeoutFor('/api/v1/me/export')).toBe(35_000);
 		expect(_timeoutFor('/api/v1/features')).toBe(10_000);
 	});

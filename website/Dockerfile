@@ -32,6 +32,7 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=builder /app/build ./build
 COPY --from=builder /app/db ./db
 COPY --from=builder /app/scripts/start-container.mjs ./scripts/start-container.mjs
+COPY --from=builder /app/scripts/shrota-asr.mjs ./scripts/shrota-asr.mjs
 COPY package.json ./
 COPY --from=api /out/akshar-api /app/bin/akshar-api
 # Go reads the system roots for OAuth, SMTP and Turnstile; the slim base may not ship them.

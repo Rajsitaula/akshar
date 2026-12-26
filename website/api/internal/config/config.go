@@ -46,6 +46,14 @@ type Config struct {
 	VoiceMasterKey      []byte
 	VoiceMaxTotalBytes  int64
 
+	// Optional self-hosted Shrota ASR and secondary cross-validation ASR endpoints/commands.
+	// Left empty by default so zero audio ever leaves self-hosted infrastructure unconfigured.
+	ShrotaModelDir  string
+	ShrotaCmd       string
+	ShrotaURL       string
+	SecondaryASRCmd string
+	SecondaryASRURL string
+
 	// Warnings lists settings that were present but unusable.
 	Warnings []string
 }
@@ -83,6 +91,11 @@ func Load(getenv func(string) string) (*Config, error) {
 		VoiceSignedInOnly:   voiceMode == "signed-in",
 		VoiceDir:            get("AKSHAR_VOICE_DIR"),
 		VoiceMaxTotalBytes:  5 << 30,
+		ShrotaModelDir:      get("AKSHAR_SHROTA_MODEL_DIR"),
+		ShrotaCmd:           get("AKSHAR_SHROTA_CMD"),
+		ShrotaURL:           get("AKSHAR_SHROTA_URL"),
+		SecondaryASRCmd:     get("AKSHAR_SECONDARY_ASR_CMD"),
+		SecondaryASRURL:     get("AKSHAR_SECONDARY_ASR_URL"),
 	}
 
 	origin, err := url.Parse(c.PublicOrigin)
