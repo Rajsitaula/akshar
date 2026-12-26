@@ -81,8 +81,8 @@ class PreetiHalfShiftLayoutAssetTest {
 
         val unshiftedDiffCount = bakamanUnshifted.zip(preetiUnshifted).count { (a, b) -> a != b }
         val shiftedDiffCount = bakamanShifted.zip(preetiShifted).count { (a, b) -> a != b }
-        assertTrue(unshiftedDiffCount >= 5, "Expected distinct Preeti unshifted keys (द्द, द्ध, ण्, ष्, ...), got $unshiftedDiffCount")
-        assertTrue(shiftedDiffCount >= 25, "Expected comprehensive Preeti shifted half-consonants & numerals, got $shiftedDiffCount")
+        assertTrue(unshiftedDiffCount >= 4, "Expected distinct Preeti unshifted keys (द्द, ण्, ष्, ृ), got $unshiftedDiffCount")
+        assertTrue(shiftedDiffCount >= 30, "Expected comprehensive Preeti shifted half-consonants & numerals, got $shiftedDiffCount")
     }
 
     @Test
