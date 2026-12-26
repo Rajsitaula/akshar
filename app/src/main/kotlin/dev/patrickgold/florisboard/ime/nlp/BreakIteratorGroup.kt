@@ -18,33 +18,33 @@ package dev.patrickgold.florisboard.ime.nlp
 
 import android.icu.text.BreakIterator
 import dev.patrickgold.florisboard.lib.FlorisLocale
-import io.github.reactivecircus.cache4k.Cache
+import java.util.concurrent.ConcurrentHashMap
 
 open class BreakIteratorGroup {
     private class SyncBreakIterator(val iterator: BreakIterator)
 
-    private val charInstances = Cache.Builder<FlorisLocale, SyncBreakIterator>().build()
+    private val charInstances = ConcurrentHashMap<FlorisLocale, SyncBreakIterator>()
 
-    private val wordInstances = Cache.Builder<FlorisLocale, SyncBreakIterator>().build()
+    private val wordInstances = ConcurrentHashMap<FlorisLocale, SyncBreakIterator>()
 
-    private val sentenceInstances = Cache.Builder<FlorisLocale, SyncBreakIterator>().build()
+    private val sentenceInstances = ConcurrentHashMap<FlorisLocale, SyncBreakIterator>()
 
     private fun <R> characterSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
-        val instance = charInstances.get(locale) {
+        val instance = charInstances.computeIfAbsent(locale) {
             SyncBreakIterator(BreakIterator.getCharacterInstance(locale.base))
         }
         return synchronized(instance) { action(instance.iterator) }
     }
 
     private fun <R> wordSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
-        val instance = wordInstances.get(locale) {
+        val instance = wordInstances.computeIfAbsent(locale) {
             SyncBreakIterator(BreakIterator.getWordInstance(locale.base))
         }
         return synchronized(instance) { action(instance.iterator) }
     }
 
     private fun <R> sentenceSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
-        val instance = sentenceInstances.get(locale) {
+        val instance = sentenceInstances.computeIfAbsent(locale) {
             SyncBreakIterator(BreakIterator.getSentenceInstance(locale.base))
         }
         return synchronized(instance) { action(instance.iterator) }

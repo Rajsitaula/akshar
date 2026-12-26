@@ -45,7 +45,7 @@ private val DialogContentEnterTransition = slideInVertically(
     animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
 ) { it }
 private val DialogContentExitTransition = slideOutVertically(
-    animationSpec = spring(dampingRatio = 0.95f, stiffness = Spring.StiffnessMediumHigh),
+    animationSpec = spring(dampingRatio = 0.95f, stiffness = Spring.StiffnessHigh),
 ) { it }
 
 @Composable

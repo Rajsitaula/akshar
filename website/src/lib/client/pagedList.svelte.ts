@@ -52,4 +52,8 @@ export class PagedList<T extends { id: string }> {
 	replace(id: string, patch: Partial<T>): void {
 		this.items = this.items.map((item) => (item.id === id ? { ...item, ...patch } : item));
 	}
+
+	remove(id: string): void {
+		this.items = this.items.filter((item) => item.id !== id);
+	}
 }
