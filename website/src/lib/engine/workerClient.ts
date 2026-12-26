@@ -31,6 +31,7 @@ import type { EngineAnswer, EngineMessage, EngineReply, EngineRequest } from './
 import type { Candidate, EngineInfo, SentenceResult } from './generated/akshar-core';
 
 export {
+	accessibleKeyDescription,
 	applyDoubleSpace,
 	applyFullStop,
 	composeDevanagari,

@@ -59,7 +59,7 @@ fun FlorisButton(
     icon: ImageVector? = null,
     text: String,
     enabled: Boolean = true,
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = ButtonDefaults.shape,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
 ) {
@@ -91,7 +91,7 @@ fun FlorisOutlinedButton(
     icon: ImageVector? = null,
     text: String,
     enabled: Boolean = true,
-    shape: Shape = MaterialTheme.shapes.small,
+    shape: Shape = ButtonDefaults.outlinedShape,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
 ) {
@@ -156,6 +156,7 @@ fun FlorisIconButton(
     enabled: Boolean = true,
     iconModifier: Modifier = Modifier,
     iconColor: Color = Color.Unspecified,
+    contentDescription: String? = null,
 ) {
     IconButton(
         modifier = modifier,
@@ -170,7 +171,7 @@ fun FlorisIconButton(
             Icon(
                 modifier = iconModifier,
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = contentDescription,
             )
         }
     }

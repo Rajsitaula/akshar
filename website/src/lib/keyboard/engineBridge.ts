@@ -28,6 +28,7 @@
 
 import {
 	EngineClient,
+	accessibleKeyDescription,
 	applyDoubleSpace,
 	applyFullStop,
 	composeDevanagari,
@@ -54,6 +55,7 @@ import type { ToolsAnswer, ToolsMessage, ToolsReply, ToolsRequest } from './tool
 
 export {
 	EngineClient,
+	accessibleKeyDescription,
 	applyDoubleSpace,
 	applyFullStop,
 	composeDevanagari,

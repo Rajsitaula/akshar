@@ -20,6 +20,11 @@
 		type SessionUser,
 		type TextMode
 	} from '$lib/client/api';
+	import {
+		CC0_CONSENT_KEY,
+		readSessionConsent,
+		writeSessionConsent
+	} from '$lib/client/sessionConsent';
 	import engineManifest from '$lib/engine/generated/akshar-core.manifest.json';
 	import { insertTextAtCursor } from '$lib/formHelpers';
 	import { pickText } from '$lib/i18n';
@@ -128,7 +133,29 @@
 	// Input element references for DevanagariHelperStrip insertion
 	let primaryInputEl = $state<HTMLInputElement | HTMLTextAreaElement | null>(null);
 	let correctionInputEl = $state<HTMLInputElement | null>(null);
+	let ownDevaInputEl = $state<HTMLInputElement | HTMLTextAreaElement | null>(null);
 	let modeTabEls = $state<Record<string, HTMLButtonElement | null>>({});
+
+	type OwnDevaField = 'devanagari' | 'observed' | 'offered' | 'word' | 'sourceText' | 'original';
+	const activeOwnDevaField = $derived.by<OwnDevaField | null>(() => {
+		if (!ownMode) return null;
+		switch (activeMode) {
+			case 'reverse_transliteration':
+				return 'devanagari';
+			case 'word_correction':
+				return 'observed';
+			case 'best_suggestion':
+				return 'offered';
+			case 'vocabulary_verify':
+				return 'word';
+			case 'translation':
+				return ownPrompt.sourceLang === 'ne' ? 'sourceText' : null;
+			case 'sentence_improvement':
+				return 'original';
+			default:
+				return null;
+		}
+	});
 
 	const activeSpec = $derived(getModeSpec(activeMode));
 	const currentTextMode = $derived<TextMode | null>(isTextGameMode(activeMode) ? activeMode : null);
@@ -290,6 +317,7 @@
 	}
 
 	onMount(() => {
+		cc0Consent = readSessionConsent(CC0_CONSENT_KEY);
 		void bootstrap();
 	});
 
@@ -297,7 +325,6 @@
 		if (activeMode === next) return;
 		activeMode = next;
 		draft = createEmptyDraft();
-		cc0Consent = false;
 		formError = '';
 		queueExhausted = false;
 		ownMode = false;
@@ -329,7 +356,6 @@
 		ownPrompt = emptyOwnPrompt();
 		draft = createEmptyDraft();
 		romanizedForm = '';
-		cc0Consent = false;
 		formError = '';
 		promptEpoch += 1;
 	}
@@ -423,7 +449,6 @@
 				return;
 			}
 			recordSessionCompletion();
-			cc0Consent = false;
 			feedback = {
 				tone: 'success',
 				text: pickText(
@@ -508,7 +533,6 @@
 			});
 			const response = await submit(input);
 			recordSessionCompletion();
-			cc0Consent = false;
 			resetTurnstile();
 
 			if (points && response.pointsPending > 0) {
@@ -599,6 +623,16 @@
 		}
 	}
 
+	async function replacePrimary(text: string) {
+		draft = { ...draft, text };
+		formError = '';
+		await tick();
+		if (primaryInputEl) {
+			primaryInputEl.focus();
+			primaryInputEl.setSelectionRange(text.length, text.length);
+		}
+	}
+
 	async function insertIntoCorrection(char: string) {
 		const res = insertTextAtCursor(correctionInputEl, draft.correction, char);
 		draft = { ...draft, correction: res.value };
@@ -607,6 +641,41 @@
 		if (correctionInputEl) {
 			correctionInputEl.focus();
 			correctionInputEl.setSelectionRange(res.nextCaret, res.nextCaret);
+		}
+	}
+
+	async function replaceCorrection(text: string) {
+		draft = { ...draft, correction: text };
+		formError = '';
+		await tick();
+		if (correctionInputEl) {
+			correctionInputEl.focus();
+			correctionInputEl.setSelectionRange(text.length, text.length);
+		}
+	}
+
+	async function insertIntoOwnDeva(text: string) {
+		const field = activeOwnDevaField;
+		if (!field) return;
+		const res = insertTextAtCursor(ownDevaInputEl, ownPrompt[field], text);
+		ownPrompt = { ...ownPrompt, [field]: res.value };
+		formError = '';
+		await tick();
+		if (ownDevaInputEl) {
+			ownDevaInputEl.focus();
+			ownDevaInputEl.setSelectionRange(res.nextCaret, res.nextCaret);
+		}
+	}
+
+	async function replaceOwnDeva(text: string) {
+		const field = activeOwnDevaField;
+		if (!field) return;
+		ownPrompt = { ...ownPrompt, [field]: text };
+		formError = '';
+		await tick();
+		if (ownDevaInputEl) {
+			ownDevaInputEl.focus();
+			ownDevaInputEl.setSelectionRange(text.length, text.length);
 		}
 	}
 
@@ -1029,8 +1098,8 @@
 								<p>
 									{pickText(
 										prefs.locale,
-										'Voice recording runs on its own page with microphone permission scoped exclusively to Voice Lab, 18+ confirmation, five separate audio consent choices, and local playback before you decide to upload.',
-										'स्वर रेकर्डिङ आफ्नै अलग पृष्ठमा चल्छ, जसमा माइक्रोफोन अनुमति स्वर प्रयोगशालामा मात्र सीमित हुन्छ, १८ वर्षमाथिको पुष्टि, पाँचवटा अलग सहमति र पठाउनुअघि सुनेर जाँच्ने सुविधा हुन्छ।'
+										'Voice recording runs on its own page with microphone permission scoped exclusively to Voice Lab, 18+ explicit audio consent, and local playback before you decide to upload.',
+										'स्वर रेकर्डिङ आफ्नै अलग पृष्ठमा चल्छ, जसमा माइक्रोफोन अनुमति स्वर प्रयोगशालामा मात्र सीमित हुन्छ, १८ वर्षमाथिको स्पष्ट सहमति र पठाउनुअघि सुनेर जाँच्ने सुविधा हुन्छ।'
 									)}
 								</p>
 							</div>
@@ -1121,12 +1190,12 @@
 										{:else if activeMode === 'reverse_transliteration'}
 											<div class="form-field">
 												<label for="own-devanagari">{pickText(prefs.locale, 'Your Nepali text', 'तपाईंको नेपाली पाठ')}</label>
-												<input id="own-devanagari" type="text" lang="ne" class="answer-input deva-input" maxlength="500" autocomplete="off" spellcheck="false" bind:value={ownPrompt.devanagari} oninput={() => (formError = '')} />
+												<input id="own-devanagari" type="text" lang="ne" class="answer-input deva-input" maxlength="500" autocomplete="off" spellcheck="false" bind:this={ownDevaInputEl} bind:value={ownPrompt.devanagari} oninput={() => (formError = '')} />
 											</div>
 										{:else if activeMode === 'word_correction'}
 											<div class="form-field">
 												<label for="own-observed">{pickText(prefs.locale, 'Wrong Nepali spelling', 'गलत नेपाली हिज्जे')}</label>
-												<input id="own-observed" type="text" lang="ne" class="answer-input deva-input" maxlength="120" autocomplete="off" spellcheck="false" bind:value={ownPrompt.observed} oninput={() => (formError = '')} />
+												<input id="own-observed" type="text" lang="ne" class="answer-input deva-input" maxlength="120" autocomplete="off" spellcheck="false" bind:this={ownDevaInputEl} bind:value={ownPrompt.observed} oninput={() => (formError = '')} />
 											</div>
 											<div class="form-field">
 												<label for="own-observed-roman">{pickText(prefs.locale, 'What you typed (Romanized, optional)', 'तपाईंले टाइप गरेको (रोमन, ऐच्छिक)')}</label>
@@ -1139,12 +1208,12 @@
 											</div>
 											<div class="form-field">
 												<label for="own-offered">{pickText(prefs.locale, 'Suggestions the keyboard showed, separated by commas', 'किबोर्डले देखाएका सुझाव, अल्पविरामले छुट्याएर')}</label>
-												<input id="own-offered" type="text" lang="ne" class="answer-input deva-input" maxlength="600" autocomplete="off" spellcheck="false" bind:value={ownPrompt.offered} oninput={() => (formError = '')} />
+												<input id="own-offered" type="text" lang="ne" class="answer-input deva-input" maxlength="600" autocomplete="off" spellcheck="false" bind:this={ownDevaInputEl} bind:value={ownPrompt.offered} oninput={() => (formError = '')} />
 											</div>
 										{:else if activeMode === 'vocabulary_verify'}
 											<div class="form-field">
 												<label for="own-word">{pickText(prefs.locale, 'Nepali word', 'नेपाली शब्द')}</label>
-												<input id="own-word" type="text" lang="ne" class="answer-input deva-input" maxlength="80" autocomplete="off" spellcheck="false" bind:value={ownPrompt.word} oninput={() => (formError = '')} />
+												<input id="own-word" type="text" lang="ne" class="answer-input deva-input" maxlength="80" autocomplete="off" spellcheck="false" bind:this={ownDevaInputEl} bind:value={ownPrompt.word} oninput={() => (formError = '')} />
 											</div>
 										{:else if activeMode === 'translation'}
 											<div class="form-field">
@@ -1156,13 +1225,21 @@
 											</div>
 											<div class="form-field">
 												<label for="own-source">{pickText(prefs.locale, 'Sentence to translate', 'अनुवाद गर्ने वाक्य')}</label>
-												<textarea id="own-source" rows="2" lang={ownPrompt.sourceLang} class="answer-input" maxlength="500" bind:value={ownPrompt.sourceText} oninput={() => (formError = '')}></textarea>
+												<textarea id="own-source" rows="2" lang={ownPrompt.sourceLang} class={`answer-input ${ownPrompt.sourceLang === 'ne' ? 'deva-input' : ''}`} maxlength="500" bind:this={ownDevaInputEl} bind:value={ownPrompt.sourceText} oninput={() => (formError = '')}></textarea>
 											</div>
 										{:else if activeMode === 'sentence_improvement'}
 											<div class="form-field">
 												<label for="own-original">{pickText(prefs.locale, 'Sentence that needs work', 'सुधार चाहिने वाक्य')}</label>
-												<textarea id="own-original" rows="2" lang="ne" class="answer-input deva-input" maxlength="500" bind:value={ownPrompt.original} oninput={() => (formError = '')}></textarea>
+												<textarea id="own-original" rows="2" lang="ne" class="answer-input deva-input" maxlength="500" bind:this={ownDevaInputEl} bind:value={ownPrompt.original} oninput={() => (formError = '')}></textarea>
 											</div>
+										{/if}
+										{#if activeOwnDevaField}
+											<DevanagariHelperStrip
+												defaultOpen={true}
+												onInsert={insertIntoOwnDeva}
+												onReplace={replaceOwnDeva}
+												targetLabel={pickText(prefs.locale, 'Inserts into your Nepali prompt', 'तपाईंको नेपाली प्रश्नमा थपिन्छ')}
+											/>
 										{/if}
 										<p class="form-hint">
 											{pickText(
@@ -1311,7 +1388,9 @@
 										/>
 									</div>
 									<DevanagariHelperStrip
+										defaultOpen={true}
 										onInsert={insertIntoPrimary}
+										onReplace={replacePrimary}
 										targetLabel={pickText(prefs.locale, 'Inserts into your Nepali answer', 'तपाईंको नेपाली उत्तरमा थपिन्छ')}
 									/>
 								{:else if activeMode === 'reverse_transliteration'}
@@ -1358,7 +1437,9 @@
 									</div>
 									{#if parsedPrompt.sourceLang === 'en'}
 										<DevanagariHelperStrip
+											defaultOpen={true}
 											onInsert={insertIntoPrimary}
+											onReplace={replacePrimary}
 											targetLabel={pickText(prefs.locale, 'Inserts into your Nepali translation', 'तपाईंको नेपाली अनुवादमा थपिन्छ')}
 										/>
 									{/if}
@@ -1382,7 +1463,9 @@
 										/>
 									</div>
 									<DevanagariHelperStrip
+										defaultOpen={true}
 										onInsert={insertIntoPrimary}
+										onReplace={replacePrimary}
 										targetLabel={pickText(prefs.locale, 'Inserts into corrected spelling', 'सुधारिएको हिज्जेमा थपिन्छ')}
 									/>
 								{:else if activeMode === 'best_suggestion'}
@@ -1446,7 +1529,9 @@
 									</div>
 
 									<DevanagariHelperStrip
+										defaultOpen={true}
 										onInsert={insertIntoPrimary}
+										onReplace={replacePrimary}
 										targetLabel={pickText(prefs.locale, 'Inserts into improved sentence', 'सुधारिएको वाक्यमा थपिन्छ')}
 									/>
 
@@ -1548,7 +1633,9 @@
 												/>
 											</div>
 											<DevanagariHelperStrip
+												defaultOpen={true}
 												onInsert={insertIntoCorrection}
+												onReplace={replaceCorrection}
 												targetLabel={pickText(prefs.locale, 'Inserts into correction', 'शुद्ध हिज्जेमा थपिन्छ')}
 											/>
 										</div>
@@ -1587,13 +1674,16 @@
 										<input
 											type="checkbox"
 											bind:checked={cc0Consent}
-											onchange={() => (formError = '')}
+											onchange={() => {
+												writeSessionConsent(CC0_CONSENT_KEY, cc0Consent);
+												formError = '';
+											}}
 										/>
 										<span>
 											{pickText(
 												prefs.locale,
-												'I dedicate this language submission to the public domain under CC0-1.0 so it can improve open Nepali software and datasets.',
-												'खुला नेपाली सफ्टवेयर र भाषा तथ्याङ्क सुधार गर्न म यो योगदान CC0-1.0 सार्वजनिक समर्पणअन्तर्गत प्रदान गर्दछु।'
+												'I dedicate my language submissions in this session to the public domain under CC0-1.0 so they can improve open Nepali software and datasets. (Remembered for this session — uncheck anytime.)',
+												'खुला नेपाली सफ्टवेयर र भाषा तथ्याङ्क सुधार गर्न म यस सत्रका मेरा योगदानहरू CC0-1.0 सार्वजनिक समर्पणअन्तर्गत प्रदान गर्दछु। (यो सत्रका लागि याद राखिन्छ — जुनसुकै बेला हटाउन सकिन्छ।)'
 											)}
 										</span>
 									</label>

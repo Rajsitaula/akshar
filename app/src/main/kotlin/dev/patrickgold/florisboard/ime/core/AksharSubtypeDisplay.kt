@@ -216,7 +216,7 @@ object AksharSubtypeDisplay {
             "nepali_romanized" -> "hamro → हाम्रो · Type Nepali with English letters"
             "nepali_unicode_phonetic" -> "Community requested · ट ◌ौ ◌े र त य · Direct Unicode"
             "nepali_alphabet" -> "अ आ इ ई उ · Alphabetical Nepali keys"
-            "nepali_bakaman_preeti" -> "क् ख् ग् ब क · Preeti half-consonant Shift layer"
+            "nepali_bakaman_preeti" -> "क् ख् ग् ण् ष् · Authentic Preeti Half-Shift"
             else -> layoutLabel?.takeIf { it.isNotBlank() } ?: preset.preferred.characters.componentId
         }
     }

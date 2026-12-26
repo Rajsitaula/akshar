@@ -123,7 +123,10 @@ class ClipboardManager(
         cleanUpJob = ioScope.launch {
             while (isActive) {
                 delay(INTERVAL)
-                enforceExpiryDate(currentHistory)
+                val history = currentHistory
+                if (history.all.isNotEmpty()) {
+                    enforceExpiryDate(history)
+                }
             }
         }
     }
@@ -132,10 +135,8 @@ class ClipboardManager(
         ioScope.launch {
             if (clipHistoryDb == null) {
                 clipHistoryDb = ClipboardHistoryDatabase.new(context.applicationContext)
-                withContext(Dispatchers.Main) {
-                    clipHistoryDao?.getAllAsFlow()?.collect { items ->
-                        updateHistory(items)
-                    }
+                clipHistoryDao?.getAllAsFlow()?.collect { items ->
+                    updateHistory(items)
                 }
             }
         }

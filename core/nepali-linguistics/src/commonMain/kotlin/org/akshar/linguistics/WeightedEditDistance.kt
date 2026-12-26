@@ -41,21 +41,54 @@ internal object WeightedEditDistance {
         deletion: (c: Char, previous: Char?) -> Double,
         transposition: Double,
     ): Double {
+        val m = b.length
+        return distance(
+            a = a,
+            b = b,
+            maxCost = maxCost,
+            buf0 = DoubleArray(m + 1),
+            buf1 = DoubleArray(m + 1),
+            buf2 = DoubleArray(m + 1),
+            substitution = substitution,
+            insertion = insertion,
+            deletion = deletion,
+            transposition = transposition,
+        )
+    }
+
+    /**
+     * Zero-allocation variant of [distance] that reuses caller-provided row scratch buffers
+     * (`buf0`, `buf1`, `buf2`, each of length at least `b.length + 1`).
+     */
+    inline fun distance(
+        a: String,
+        b: String,
+        maxCost: Double,
+        buf0: DoubleArray,
+        buf1: DoubleArray,
+        buf2: DoubleArray,
+        substitution: (Char, Char) -> Double,
+        insertion: (c: Char, previous: Char?) -> Double,
+        deletion: (c: Char, previous: Char?) -> Double,
+        transposition: Double,
+    ): Double {
         val n = a.length
         val m = b.length
-        var prevPrev = DoubleArray(m + 1)
-        var prev = DoubleArray(m + 1)
-        var cur = DoubleArray(m + 1)
+        var prevPrev = buf0
+        var prev = buf1
+        var cur = buf2
         prev[0] = 0.0
         for (j in 1..m) prev[j] = prev[j - 1] + insertion(b[j - 1], if (j >= 2) b[j - 2] else null)
         for (i in 1..n) {
             val ca = a[i - 1]
-            cur[0] = prev[0] + deletion(ca, if (i >= 2) a[i - 2] else null)
+            val prevA = if (i >= 2) a[i - 2] else null
+            val delCost = deletion(ca, prevA)
+            cur[0] = prev[0] + delCost
             var rowMin = cur[0]
             for (j in 1..m) {
                 val cb = b[j - 1]
                 var best = prev[j - 1] + (if (ca == cb) 0.0 else substitution(ca, cb))
-                val del = prev[j] + deletion(ca, if (i >= 2) a[i - 2] else null)
+                val del = prev[j] + delCost
                 if (del < best) best = del
                 val ins = cur[j - 1] + insertion(cb, if (j >= 2) b[j - 2] else null)
                 if (ins < best) best = ins

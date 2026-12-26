@@ -145,6 +145,9 @@ object AksharLinguisticsStore {
             withContext(Dispatchers.IO) {
                 val appAssets = (context.applicationContext ?: context).assets
                 val loadedNepali = loadNepaliFromAssets(appAssets)
+                // Warm lazy binary wordMetaTable + Romanized phonetic indexes off the typing path
+                // so the first Romanized keystroke does not stall.
+                loadedNepali.warmUpIndexes()
 
                 val loadedEnglish = runCatching {
                     val tsv = appAssets.readText(ENGLISH_DICT_ASSET)

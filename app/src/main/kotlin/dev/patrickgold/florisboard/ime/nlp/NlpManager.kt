@@ -45,6 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -58,6 +59,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 private const val BLANK_STR_PATTERN = "^\\s*$"
+private const val NEURAL_STAGE2_DEBOUNCE_MS = 45L
 
 class NlpManager(context: Context) {
     private val blankStrRegex = Regex(BLANK_STR_PATTERN)
@@ -297,6 +299,7 @@ class NlpManager(context: Context) {
             NeuralTransliteration.cancel()
             0L
         }
+        lastSuggestionJob?.cancel()
         lastSuggestionJob = scope.launch {
             val emojiSuggestions = when {
                 prefs.emoji.suggestionEnabled.get() -> {
@@ -365,12 +368,13 @@ class NlpManager(context: Context) {
                     -1L
                 }
             }
-            // Second step: the rule-based row is on screen. Wait for the neural model on its own
-            // thread and replace the row only if no newer request, clearing or subtype change came
-            // in the meantime. Whatever goes wrong there, the row above stays.
+            // Second step: the rule-based row is on screen. Debounce briefly during rapid typing
+            // so intermediate prefix letters do not saturate the ONNX worker thread, then wait for
+            // the neural model on its own thread and replace the row only if still current.
             val refineStep = refine
             if (shouldAssemble && refineStep != null) {
-                if (!neuralRowGuard.isCurrent(rowTicket)) return@launch
+                delay(NEURAL_STAGE2_DEBOUNCE_MS)
+                if (!neuralRowGuard.isCurrent(rowTicket) || reqSeq != suggestionRequestSeq.get()) return@launch
                 val refined = refineStep() ?: return@launch
                 val replaced = internalSuggestionsGuard.withLock {
                     reqSeq == internalSuggestionsSeq &&
@@ -570,58 +574,54 @@ class NlpManager(context: Context) {
         return runBlocking { getSuggestionProvider(subtype).getFrequencyForWord(subtype, word, canUsePersonalData) }
     }
 
-    private fun assembleCandidates() {
-        runBlocking {
-            val isPasswordField = AksharInputPolicy.isPasswordField(
-                keyVariation = keyboardManager.activeState.keyVariation,
-                inputVariation = editorInstance.activeInfo.inputAttributes.variation,
-            )
-            val decision = currentPrivacyDecision()
-            val clipboardPrivate = !decision.canUsePersonalData ||
-                editorInstance.activeInfo.imeOptions.flagNoPersonalizedLearning
-            val candidates = when {
-                isPasswordField -> emptyList()
-                isSuggestionOn() -> {
-                    clipboardSuggestionProvider.suggest(
-                        subtype = Subtype.DEFAULT,
-                        content = editorInstance.activeContent,
-                        maxCandidateCount = 8,
-                        allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
-                        isPrivateSession = clipboardPrivate,
-                        canUsePersonalData = decision.canUsePersonalData,
-                    ).ifEmpty {
-                        buildList {
-                            internalSuggestionsGuard.withLock {
-                                if (internalSuggestionsSubtypeId == subtypeManager.activeSubtype.id) {
-                                    addAll(internalSuggestions)
-                                }
+    private suspend fun assembleCandidates() {
+        val isPasswordField = AksharInputPolicy.isPasswordField(
+            keyVariation = keyboardManager.activeState.keyVariation,
+            inputVariation = editorInstance.activeInfo.inputAttributes.variation,
+        )
+        val decision = currentPrivacyDecision()
+        val clipboardPrivate = !decision.canUsePersonalData ||
+            editorInstance.activeInfo.imeOptions.flagNoPersonalizedLearning
+        val candidates = when {
+            isPasswordField -> emptyList()
+            isSuggestionOn() -> {
+                clipboardSuggestionProvider.suggest(
+                    subtype = Subtype.DEFAULT,
+                    content = editorInstance.activeContent,
+                    maxCandidateCount = 8,
+                    allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
+                    isPrivateSession = clipboardPrivate,
+                    canUsePersonalData = decision.canUsePersonalData,
+                ).ifEmpty {
+                    buildList {
+                        internalSuggestionsGuard.withLock {
+                            if (internalSuggestionsSubtypeId == subtypeManager.activeSubtype.id) {
+                                addAll(internalSuggestions)
                             }
                         }
                     }
                 }
-                else -> emptyList()
             }
-            activeCandidates = candidates
-            autoExpandCollapseSmartbarActions(candidates, NlpInlineAutofill.suggestions.value)
+            else -> emptyList()
         }
+        activeCandidates = candidates
+        autoExpandCollapseSmartbarActions(candidates, NlpInlineAutofill.suggestions.value)
+    }
+
+    fun trimMemory(level: Int) {
+        nepaliRomanizedProvider.trimMemory(level)
     }
 
     fun autoExpandCollapseSmartbarActions(list1: List<*>?, list2: List<*>?) {
         if (!prefs.smartbar.enabled.get()) {// || !prefs.smartbar.sharedActionsAutoExpandCollapse.get()) {
             return
         }
-        // TODO: this is a mess and needs to be cleaned up in v0.5 with the NLP development
-        /*if (keyboardManager.inputEventDispatcher.isRepeatableCodeLastDown()
-            && !keyboardManager.inputEventDispatcher.isPressed(KeyCode.DELETE)
-            && !keyboardManager.inputEventDispatcher.isPressed(KeyCode.FORWARD_DELETE)
-            || keyboardManager.activeState.isActionsOverflowVisible
-        ) {
-            return // We do not auto switch if a repeatable action key was last pressed or if the actions overflow
-                   // menu is visible to prevent annoying UI changes
-        }*/
         val hasRevertableAutoCommit = editorInstance.lastCommittedCandidate?.isAutoCommitted == true
         val isSelection = editorInstance.activeContent.selection.isSelectionMode
         val isExpanded = (list1.isNullOrEmpty() && list2.isNullOrEmpty() && !hasRevertableAutoCommit) || isSelection
+        if (prefs.smartbar.sharedActionsExpanded.get() == isExpanded) {
+            return
+        }
         scope.launch {
             prefs.smartbar.sharedActionsExpandWithAnimation.set(false)
             prefs.smartbar.sharedActionsExpanded.set(isExpanded)

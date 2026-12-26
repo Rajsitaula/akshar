@@ -82,6 +82,7 @@ import dev.patrickgold.florisboard.ime.keyboard.FlorisImeSizing
 import dev.patrickgold.florisboard.ime.keyboard.KeyboardMode
 import dev.patrickgold.florisboard.ime.keyboard.SpaceBarMode
 import dev.patrickgold.florisboard.ime.popup.ExceptionsForKeyCodes
+import dev.patrickgold.florisboard.ime.popup.AksharPopupGeometry
 import dev.patrickgold.florisboard.ime.popup.PopupUiController
 import dev.patrickgold.florisboard.ime.popup.rememberPopupUiController
 import dev.patrickgold.florisboard.ime.text.gestures.AksharSwipeTypingPolicy
@@ -92,6 +93,7 @@ import dev.patrickgold.florisboard.ime.text.key.KeyCode
 import dev.patrickgold.florisboard.ime.text.key.KeyType
 import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
 import dev.patrickgold.florisboard.ime.window.LocalWindowController
+import org.akshar.linguistics.PreetiHalfShiftKeyMapper
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.subtypeManager
 import dev.patrickgold.florisboard.lib.FlorisRect
@@ -101,9 +103,6 @@ import dev.patrickgold.florisboard.lib.devtools.LogTopic
 import dev.patrickgold.florisboard.lib.devtools.flogDebug
 import dev.patrickgold.florisboard.lib.toIntOffset
 import dev.patrickgold.jetpref.datastore.model.collectAsState
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.onFailure
-import kotlinx.coroutines.isActive
 import org.florisboard.lib.android.isOrientationLandscape
 import org.florisboard.lib.compose.DisposableLifecycleEffect
 import org.florisboard.lib.compose.stringRes
@@ -142,12 +141,13 @@ fun TextKeyboardLayout(
 
     val controller = remember { TextKeyboardLayoutController(context) }.also {
         it.keyboard = keyboard
+    }
+    LaunchedEffect(glideEnabled) {
         if (!glideEnabled) {
-            it.clearGlideVisuals()
+            controller.clearGlideVisuals()
             glideTypingManager.onGlideCancelled()
         }
     }
-    val touchEventChannel = remember { Channel<MotionEvent>(64) }
 
     fun resetAllKeys() {
         try {
@@ -191,14 +191,9 @@ fun TextKeyboardLayout(
                     MotionEvent.ACTION_UP,
                     MotionEvent.ACTION_CANCEL,
                         -> {
-                        val clonedEvent = MotionEvent.obtain(event)
-                        touchEventChannel
-                            .trySend(clonedEvent)
-                            .onFailure {
-                                // Make sure to prevent MotionEvent memory leakage
-                                // in case the input channel is full
-                                clonedEvent.recycle()
-                            }
+                        // Dispatch directly on the UI thread with zero MotionEvent cloning
+                        // or coroutine Channel hop latency.
+                        controller.onTouchEventInternal(event)
                         return@pointerInteropFilter true
                     }
                 }
@@ -240,9 +235,11 @@ fun TextKeyboardLayout(
         val keyMarginH by remember { derivedStateOf { windowSpec.keyMarginH.toPx() } }
         val keyMarginV by remember { derivedStateOf { windowSpec.keyMarginV.toPx() } }
 
+        // Layout geometry depends strictly on keyboard structure and container dimensions —
+        // NOT on evaluator/shift state, so Shift taps never re-layout keys or reload glide vocab.
         val desiredKey = remember(
             keyboard, keyboardWidth, keyboardHeight, keyMarginH, keyMarginV,
-            keyboardRowBaseHeight, evaluator
+            keyboardRowBaseHeight,
         ) {
             val rowCount = keyboard.rowCount.coerceAtLeast(1)
             val rowBaseHeightPx = keyboardRowBaseHeight.toPx()
@@ -277,30 +274,25 @@ fun TextKeyboardLayout(
             }
         }
 
-        val desiredKeyHack = rememberUpdatedState(desiredKey) // TODO quick'n'dirty hack
+        val desiredKeyState = rememberUpdatedState(desiredKey)
+        val keyboardWidthState = rememberUpdatedState(keyboardWidth)
+        val isLandscapeState = rememberUpdatedState(configuration.isOrientationLandscape())
         val popupUiController = rememberPopupUiController(
             key1 = keyboard,
-            key2 = Unit, // TODO quick'n'dirty hack
+            key2 = Unit,
             boundsProvider = { key ->
-                val keyPopupWidth: Float
-                val keyPopupHeight: Float
-                when {
-                    configuration.isOrientationLandscape() -> {
-                        keyPopupWidth = desiredKeyHack.value.visibleBounds.width * 1.0f
-                        keyPopupHeight = desiredKeyHack.value.visibleBounds.height * 3.0f
-                    }
-                    else -> {
-                        keyPopupWidth = desiredKeyHack.value.visibleBounds.width * 1.1f
-                        keyPopupHeight = desiredKeyHack.value.visibleBounds.height * 2.5f
-                    }
-                }
-                val keyPopupDiffX = (key.visibleBounds.width - keyPopupWidth) / 2.0f
-                FlorisRect.new().apply {
-                    left = key.visibleBounds.left + keyPopupDiffX
-                    top = key.visibleBounds.bottom - keyPopupHeight
-                    right = left + keyPopupWidth
-                    bottom = top + keyPopupHeight
-                }
+                AksharPopupGeometry.computeCompactBaseBounds(
+                    keyBounds = key.visibleBounds,
+                    referenceKeyBounds = desiredKeyState.value.visibleBounds,
+                    keyboardWidth = keyboardWidthState.value,
+                    isLandscape = isLandscapeState.value,
+                )
+            },
+            extCellSizeProvider = {
+                AksharPopupGeometry.computeExtCellSize(
+                    referenceKeyBounds = desiredKeyState.value.visibleBounds,
+                    isLandscape = isLandscapeState.value,
+                )
             },
             isSuitableForBasicPopup = { key ->
                 if (key is TextKey) {
@@ -327,22 +319,22 @@ fun TextKeyboardLayout(
         popupUiController.keyHintConfiguration = prefs.keyboard.keyHintConfiguration()
         controller.popupUiController = popupUiController
         val debugShowTouchBoundaries by prefs.devtools.showKeyTouchBoundaries.collectAsState()
+        val spaceBarMode by prefs.keyboard.spaceBarMode.collectAsState()
+        val modeStr = evaluator.keyboard.mode.toString()
+        val shiftStr = evaluator.state.inputShiftState.toString()
         for (textKey in keyboard.keys()) {
             TextKeyButton(
-                textKey, evaluator, desiredKey,
-                debugShowTouchBoundaries,
+                key = textKey,
+                evaluator = evaluator,
+                desiredKey = desiredKey,
+                debugShowTouchBoundaries = debugShowTouchBoundaries,
+                spaceBarMode = spaceBarMode,
+                modeStr = modeStr,
+                shiftStr = shiftStr,
             )
         }
 
         popupUiController.RenderPopups()
-    }
-
-    LaunchedEffect(Unit) {
-        for (event in touchEventChannel) {
-            if (!isActive) break
-            controller.onTouchEventInternal(event)
-            event.recycle()
-        }
     }
 }
 
@@ -352,12 +344,18 @@ private fun TextKeyButton(
     evaluator: ComputingEvaluator,
     desiredKey: TextKey,
     debugShowTouchBoundaries: Boolean,
+    spaceBarMode: SpaceBarMode,
+    modeStr: String,
+    shiftStr: String,
 ) = with(LocalDensity.current) {
-    val attributes = mapOf(
-        FlorisImeUi.Attr.Code to key.computedData.code,
-        FlorisImeUi.Attr.Mode to evaluator.keyboard.mode.toString(),
-        FlorisImeUi.Attr.ShiftState to evaluator.state.inputShiftState.toString(),
-    )
+    val keyCode = key.computedData.code
+    val attributes = remember(keyCode, modeStr, shiftStr) {
+        mapOf(
+            FlorisImeUi.Attr.Code to keyCode,
+            FlorisImeUi.Attr.Mode to modeStr,
+            FlorisImeUi.Attr.ShiftState to shiftStr,
+        )
+    }
     val selector = when {
         !key.isEnabled -> SnyggSelector.DISABLED
         key.isPressed -> SnyggSelector.PRESSED
@@ -366,16 +364,16 @@ private fun TextKeyButton(
     val size = remember(key, desiredKey) {
         key.visibleBounds.size.toDpSize()
     }
-    val isNepaliJoinerKey = key.computedData.code == KeyCode.ZERO_WIDTH_JOINER ||
-        (key.computedData.code == KeyCode.HALF_SPACE && key.computedData.label != "half_space")
+    val isNepaliJoinerKey = keyCode == KeyCode.ZERO_WIDTH_JOINER ||
+        (keyCode == KeyCode.HALF_SPACE && key.computedData.label != "half_space")
     val customKeyA11y = when {
-        key.computedData.code == KeyCode.LANGUAGE_SWITCH -> stringRes(
+        keyCode == KeyCode.LANGUAGE_SWITCH -> stringRes(
             R.string.akshar__a11y__language_switch,
             "layout" to AksharSubtypeDisplay.accessibilityLabel(evaluator.subtype),
         )
-        key.computedData.code == KeyCode.ZERO_WIDTH_JOINER -> stringRes(R.string.akshar__a11y__zwj)
+        keyCode == KeyCode.ZERO_WIDTH_JOINER -> stringRes(R.string.akshar__a11y__zwj)
         isNepaliJoinerKey -> stringRes(R.string.akshar__a11y__zwnj)
-        else -> null
+        else -> key.label?.let { PreetiHalfShiftKeyMapper.accessibleKeyDescription(it) }
     }
     SnyggBox(
         FlorisImeUi.Key.elementName,
@@ -397,9 +395,7 @@ private fun TextKeyButton(
         key.label?.let { label ->
             var customLabel = label
             var isSubtleBrandWatermark = false
-            if (key.computedData.code == KeyCode.SPACE || key.computedData.code == KeyCode.CJK_SPACE) {
-                val prefs by FlorisPreferenceStore
-                val spaceBarMode by prefs.keyboard.spaceBarMode.collectAsState()
+            if (keyCode == KeyCode.SPACE || keyCode == KeyCode.CJK_SPACE) {
                 when (spaceBarMode) {
                     SpaceBarMode.NOTHING -> return@let
                     SpaceBarMode.BRAND_WATERMARK -> {

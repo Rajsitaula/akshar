@@ -979,18 +979,25 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             commitCharacterWithAutoCommit(text)
             return
         }
-        // getTextBeforeCursor is a member extension of the editor instance, hence the run block.
-        val textBefore = editorInstance.run { activeContent.getTextBeforeCursor(FULL_STOP_CONTEXT_LENGTH) }
-            .ifEmpty { editorInstance.effectiveContentForNlp().composingText }
-        val cursor = editorInstance.activeContent.selection.end
         if (text != NepaliFullStopSession.DANDA) {
-            if (fullStopSession.shouldRestorePeriod(textBefore, cursor, text)) {
-                editorInstance.deleteBackwards(OperationUnit.CHARACTERS)
-                editorInstance.commitText(NepaliFullStopSession.PERIOD)
+            // Fast path: skip getTextBeforeCursor (ICU BreakIterator) unless an automatic `।`
+            // was just inserted and might need restoring to `.` (e.g. `example.com`, `३.५`).
+            if (fullStopSession.hasPendingDanda()) {
+                val textBefore = editorInstance.run { activeContent.getTextBeforeCursor(FULL_STOP_CONTEXT_LENGTH) }
+                    .ifEmpty { editorInstance.effectiveContentForNlp().composingText }
+                val cursor = editorInstance.activeContent.selection.end
+                if (fullStopSession.shouldRestorePeriod(textBefore, cursor, text)) {
+                    editorInstance.deleteBackwards(OperationUnit.CHARACTERS)
+                    editorInstance.commitText(NepaliFullStopSession.PERIOD)
+                }
             }
             commitCharacterWithAutoCommit(text)
             return
         }
+        // getTextBeforeCursor is a member extension of the editor instance, hence the run block.
+        val textBefore = editorInstance.run { activeContent.getTextBeforeCursor(FULL_STOP_CONTEXT_LENGTH) }
+            .ifEmpty { editorInstance.effectiveContentForNlp().composingText }
+        val cursor = editorInstance.activeContent.selection.end
         val step = fullStopSession.onFullStopTap(textBefore, cursor, isProseField(), isConsecutiveTap)
         repeat(step.deleteBefore) { editorInstance.deleteBackwards(OperationUnit.CHARACTERS) }
         if (step.insert == NepaliFullStopSession.PERIOD) {
@@ -1083,6 +1090,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             keyboardMode = activeState.keyboardMode,
             keyVariation = activeState.keyVariation,
             inputVariation = editorInstance.activeInfo.inputAttributes.variation,
+            isCapsLockOn = event.isCapsLockOn,
         )
         return when (action) {
             AksharHardwareKeyboardMapper.HardwareKeyAction.Passthrough -> false

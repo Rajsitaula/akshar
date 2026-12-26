@@ -67,7 +67,7 @@ import dev.patrickgold.florisboard.lib.util.InputMethodUtils
 import dev.patrickgold.jetpref.datastore.ui.Preference
 import org.florisboard.lib.compose.stringRes
 
-private const val HOME_CARD_CORNER_RADIUS_DP = 16
+private const val HOME_CARD_CORNER_RADIUS_DP = 22
 private const val HOME_PREVIEW_ILLUSTRATION_HEIGHT_DP = 140
 
 private val WARNING_CONTAINER_LIGHT = Color(0xFFFFF0C2)

@@ -3,8 +3,13 @@
   Licensed under the Apache License, Version 2.0
 -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import type { PageData } from './$types';
+	import {
+		CC0_CONSENT_KEY,
+		readSessionConsent,
+		writeSessionConsent
+	} from '$lib/client/sessionConsent';
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import LabQuickNav from '$lib/components/LabQuickNav.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
@@ -35,6 +40,9 @@
 	let contributorHandle = $state('');
 	let isAnonymous = $state(true);
 	let cc0Consent = $state(false);
+	onMount(() => {
+		cc0Consent = readSessionConsent(CC0_CONSENT_KEY);
+	});
 	let turnstileToken = $state('');
 	let turnstileResetKey = $state(0);
 	let submitting = $state(false);
@@ -242,7 +250,12 @@
 			</div>
 		{/if}
 		<label class="checkbox-row">
-			<input type="checkbox" bind:checked={cc0Consent} required />
+			<input
+				type="checkbox"
+				bind:checked={cc0Consent}
+				onchange={() => writeSessionConsent(CC0_CONSENT_KEY, cc0Consent)}
+				required
+			/>
 			<span>
 				<strong>{t('CC0-1.0 Public Domain Consent (Required):', 'CC0-1.0 सार्वजनिक डोमेन सहमति (अनिवार्य):')}</strong>
 				{t(

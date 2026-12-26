@@ -16,6 +16,12 @@
 		/** Filled Record button while there is no take. Off where it is a secondary action. */
 		primary?: boolean;
 		disabled?: boolean;
+		/** When true, Stop immediately sends valid takes (label reflects Stop & send). */
+		autoSubmit?: boolean;
+		/** Hide the playback preview for valid takes while parent auto-submits. */
+		hideValidTake?: boolean;
+		/** Optional guard called before requesting the microphone; return false to block recording. */
+		beforeStart?: () => boolean;
 		onTake?: (take: EncodedRecording | null) => void;
 	}
 
@@ -25,6 +31,9 @@
 		maxSeconds = 0,
 		primary = false,
 		disabled = false,
+		autoSubmit = false,
+		hideValidTake = false,
+		beforeStart,
 		onTake
 	}: Props = $props();
 
@@ -70,6 +79,7 @@
 	}
 
 	async function start() {
+		if (beforeStart && !beforeStart()) return;
 		clearTake();
 		failure = null;
 		elapsed = 0;
@@ -144,12 +154,16 @@
 
 	const buttonLabel = $derived(
 		phase === 'recording'
-			? t('Stop', 'रोक्नुहोस्')
+			? autoSubmit
+				? t('Stop & send', 'रोकेर पठाउनुहोस्')
+				: t('Stop', 'रोक्नुहोस्')
 			: phase === 'starting'
 				? t('Cancel', 'रद्द गर्नुहोस्')
 				: phase === 'processing'
-					? t('Preparing audio', 'अडियो तयार हुँदै')
-					: phase === 'recorded'
+					? autoSubmit
+						? t('Sending…', 'पठाउँदै…')
+						: t('Preparing audio', 'अडियो तयार हुँदै')
+					: phase === 'recorded' && !(hideValidTake && take && take.errors.length === 0)
 						? t('Record again', 'फेरि रेकर्ड गर्नुहोस्')
 						: t('Record', 'रेकर्ड गर्नुहोस्')
 	);
@@ -158,13 +172,17 @@
 		phase === 'starting'
 			? t('Waiting for microphone permission.', 'माइक्रोफोन अनुमति पर्खिँदै।')
 			: phase === 'recording'
-				? t('Recording. The microphone is on.', 'रेकर्ड हुँदैछ। माइक्रोफोन खुला छ।')
-				: phase === 'recorded'
-					? t(
-							'Recording stopped and the microphone is off. Listen before you decide.',
-							'रेकर्डिङ रोकियो र माइक्रोफोन बन्द भयो। निर्णय गर्नुअघि सुन्नुहोस्।'
-						)
-					: ''
+				? autoSubmit
+					? t('Recording… Tap Stop & send when finished.', 'रेकर्ड हुँदैछ… सकिएपछि रोकेर पठाउनुहोस् थिच्नुहोस्।')
+					: t('Recording. The microphone is on.', 'रेकर्ड हुँदैछ। माइक्रोफोन खुला छ।')
+				: phase === 'processing' && autoSubmit
+					? t('Sending recording…', 'रेकर्डिङ पठाइँदैछ…')
+					: phase === 'recorded' && !(hideValidTake && take && take.errors.length === 0)
+						? t(
+								'Recording stopped and the microphone is off. Check below and try again.',
+								'रेकर्डिङ रोकियो र माइक्रोफोन बन्द भयो। तल हेरेर फेरि प्रयास गर्नुहोस्।'
+							)
+						: ''
 	);
 
 	const failureText: Record<RecorderErrorCode, [string, string]> = {
@@ -275,7 +293,7 @@
 		</div>
 	{/if}
 
-	{#if take && takeUrl}
+	{#if take && takeUrl && !(hideValidTake && take.errors.length === 0)}
 		<div class="take">
 			<audio controls src={takeUrl} aria-label={t('Your recording', 'तपाईंको रेकर्डिङ')}></audio>
 			<dl class="readout">

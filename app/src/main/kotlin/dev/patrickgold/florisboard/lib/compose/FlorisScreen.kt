@@ -17,6 +17,7 @@
 package dev.patrickgold.florisboard.lib.compose
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceModel
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.LocalNavController
@@ -47,6 +49,7 @@ import org.florisboard.lib.compose.FlorisAppBar
 import org.florisboard.lib.compose.FlorisIconButton
 import org.florisboard.lib.compose.autoMirrorForRtl
 import org.florisboard.lib.compose.florisVerticalScroll
+import org.florisboard.lib.compose.stringRes
 
 @Composable
 fun FlorisScreen(builder: @Composable FlorisScreenScope.() -> Unit) {
@@ -100,6 +103,7 @@ private class FlorisScreenScopeImpl : FlorisScreenScope {
             onClick = { navController.popBackStack() },
             modifier = Modifier.autoMirrorForRtl(),
             icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringRes(R.string.akshar__a11y__navigate_back),
         )
     }
 
@@ -131,14 +135,19 @@ private class FlorisScreenScopeImpl : FlorisScreenScope {
         val colorScheme = MaterialTheme.colorScheme
 
         SideEffect {
-            val window = (context as Activity).window
+            val window = (context as? Activity)?.window ?: return@SideEffect
             previewFieldController?.isVisible = previewFieldVisible
-            window.statusBarColor = Color.Transparent.toArgb()
-            if (AndroidVersion.ATLEAST_API29_Q) {
-                window.navigationBarColor = Color.Transparent.toArgb()
-                window.isNavigationBarContrastEnforced = true
-            } else {
-                window.navigationBarColor = colorScheme.scrim.toArgb()
+            if (Build.VERSION.SDK_INT < 35) {
+                @Suppress("DEPRECATION")
+                window.statusBarColor = Color.Transparent.toArgb()
+                if (AndroidVersion.ATLEAST_API29_Q) {
+                    @Suppress("DEPRECATION")
+                    window.navigationBarColor = Color.Transparent.toArgb()
+                    window.isNavigationBarContrastEnforced = true
+                } else {
+                    @Suppress("DEPRECATION")
+                    window.navigationBarColor = colorScheme.scrim.toArgb()
+                }
             }
         }
 

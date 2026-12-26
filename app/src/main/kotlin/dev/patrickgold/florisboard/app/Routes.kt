@@ -19,6 +19,7 @@ package dev.patrickgold.florisboard.app
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
+import org.florisboard.lib.compose.rememberReducedMotionEnabled
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -270,22 +272,40 @@ object Routes {
         navController: NavHostController,
         startDestination: KClass<*>,
     ) {
+        val reducedMotion = rememberReducedMotionEnabled()
         NavHost(
             modifier = modifier,
             navController = navController,
             startDestination = startDestination,
             enterTransition = {
-                slideIn { IntOffset(it.width, 0) } + fadeIn()
+                if (reducedMotion) {
+                    EnterTransition.None
+                } else {
+                    slideIn(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) {
+                        IntOffset(it.width / 3, 0)
+                    } + fadeIn(spring(stiffness = Spring.StiffnessMedium))
+                }
             },
             exitTransition = {
-                slideOut { IntOffset(-it.width, 0) } + fadeOut()
+                if (reducedMotion) {
+                    ExitTransition.None
+                } else {
+                    slideOut(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) {
+                        IntOffset(-it.width / 5, 0)
+                    } + fadeOut(spring(stiffness = Spring.StiffnessMedium))
+                }
             },
             popEnterTransition = { EnterTransition.None },
             popExitTransition = {
-                scaleOut(
-                    targetScale = 0.85F,
-                    transformOrigin = TransformOrigin(pivotFractionX = 0.8f, pivotFractionY = 0.5f)
-                ) + fadeOut(spring(stiffness = Spring.StiffnessMedium))
+                if (reducedMotion) {
+                    ExitTransition.None
+                } else {
+                    scaleOut(
+                        targetScale = 0.92f,
+                        transformOrigin = TransformOrigin(pivotFractionX = 0.8f, pivotFractionY = 0.5f),
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium),
+                    ) + fadeOut(spring(stiffness = Spring.StiffnessMedium))
+                }
             },
         ) {
             composable<Setup.Screen> { SetupScreen() }

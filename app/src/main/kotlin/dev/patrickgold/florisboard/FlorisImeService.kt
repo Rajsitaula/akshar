@@ -389,6 +389,7 @@ class FlorisImeService : LifecycleInputMethodService() {
         // The transliteration model follows the level: remembered spellings go first, the model
         // itself when memory is critical or the process is in the background. It loads again on use.
         NeuralTransliteration.trimMemory(level)
+        nlpManager.trimMemory(level)
         EmojiStudioRepository.trimMemory()
     }
 
@@ -396,6 +397,7 @@ class FlorisImeService : LifecycleInputMethodService() {
         super.onLowMemory()
         ShrotaVoiceController.trimMemory()
         NeuralTransliteration.onLowMemory()
+        nlpManager.trimMemory(TRIM_MEMORY_RUNNING_CRITICAL)
         EmojiStudioRepository.trimMemory()
     }
 

@@ -33,7 +33,7 @@ object NepaliHardwareKeyMapper {
         /** Traditional Nepali Bakaman (MPP / LTK Unicode, `nepali_bakaman`). */
         BAKAMAN_TRADITIONAL,
 
-        /** Bakaman with 11 Preeti half-consonant Shift overrides (`nepali_bakaman_preeti`). */
+        /** Authentic Preeti Half-Shift layout (`nepali_bakaman_preeti`). */
         BAKAMAN_PREETI,
 
         /** Direct Nepali Unicode Phonetic (`nepali_unicode_phonetic`, MPP mobile/desktop Romanized). */
@@ -273,7 +273,7 @@ object NepaliHardwareKeyMapper {
         Layout.BAKAMAN_TRADITIONAL ->
             BakamanKeyMapper.mapAsciiKey(asciiKey, BakamanKeyMapper.Variant.MPP_TRADITIONAL)
         Layout.BAKAMAN_PREETI ->
-            BakamanKeyMapper.mapAsciiKey(asciiKey, BakamanKeyMapper.Variant.PREETI_HALF_CONSONANT)
+            PreetiHalfShiftKeyMapper.mapAsciiKey(asciiKey)
         Layout.UNICODE_PHONETIC -> UNICODE_PHONETIC_MAP[asciiKey]
         Layout.DIRECT_ALPHABET -> DIRECT_ALPHABET_MAP[asciiKey]
         Layout.ROMANIZED,
@@ -283,16 +283,16 @@ object NepaliHardwareKeyMapper {
 
     /**
      * Simulates typing a physical ASCII key sequence on a direct Devanagari [layout], applying
-     * [DevanagariUnicodeComposer.compose] after each key (with optional [preetiIkarReorder]
-     * strictly restricted to Bakaman/Preeti layouts).
+     * [DevanagariUnicodeComposer.compose] after each key. [Layout.BAKAMAN_PREETI] always runs in
+     * full Preeti Half-Shift real-time mode; [Layout.BAKAMAN_TRADITIONAL] honours [preetiIkarReorder].
      */
     fun simulateDirectTyping(
         layout: Layout,
         asciiKeys: String,
         preetiIkarReorder: Boolean = false,
     ): String {
-        val allowPreeti = preetiIkarReorder &&
-            (layout == Layout.BAKAMAN_TRADITIONAL || layout == Layout.BAKAMAN_PREETI)
+        val fullPreeti = layout == Layout.BAKAMAN_PREETI
+        val allowPreeti = fullPreeti || (preetiIkarReorder && layout == Layout.BAKAMAN_TRADITIONAL)
         val sb = StringBuilder()
         for (key in asciiKeys) {
             val output = mapDirectKey(layout, key) ?: key.toString()
@@ -300,6 +300,7 @@ object NepaliHardwareKeyMapper {
                 precedingText = sb.toString(),
                 toInsert = output,
                 preetiIkarReorder = allowPreeti,
+                preetiFullMode = fullPreeti,
             )
             if (action.deleteCharsBeforeCursor > 0) {
                 sb.setLength((sb.length - action.deleteCharsBeforeCursor).coerceAtLeast(0))

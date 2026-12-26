@@ -3,8 +3,13 @@
   Licensed under the Apache License, Version 2.0
 -->
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import type { PageData } from './$types';
+	import {
+		CC0_CONSENT_KEY,
+		readSessionConsent,
+		writeSessionConsent
+	} from '$lib/client/sessionConsent';
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import LabQuickNav from '$lib/components/LabQuickNav.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
@@ -36,6 +41,9 @@
 	let view = $state<'open' | 'validated'>('open');
 	let includeOffensive = $state(false);
 	let cc0Consent = $state(false);
+	onMount(() => {
+		cc0Consent = readSessionConsent(CC0_CONSENT_KEY);
+	});
 	let turnstileToken = $state('');
 	let turnstileResetKey = $state(0);
 	let feedback = $state<{ ok: boolean; text: string } | null>(null);
@@ -212,7 +220,11 @@
 			<span>{t('Also show words marked offensive', 'अपशब्द भनी चिन्ह लगाइएका शब्द पनि देखाउनुहोस्')}</span>
 		</label>
 		<label class="checkbox-row">
-			<input type="checkbox" bind:checked={cc0Consent} />
+			<input
+				type="checkbox"
+				bind:checked={cc0Consent}
+				onchange={() => writeSessionConsent(CC0_CONSENT_KEY, cc0Consent)}
+			/>
 			<span>
 				<strong>{t('CC0-1.0 Public Domain Consent (Required):', 'CC0-1.0 सार्वजनिक डोमेन सहमति (अनिवार्य):')}</strong>
 				{t(

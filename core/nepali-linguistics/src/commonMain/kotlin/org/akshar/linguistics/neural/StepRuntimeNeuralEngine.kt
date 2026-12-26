@@ -16,7 +16,8 @@
 
 package org.akshar.linguistics.neural
 
-import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import org.akshar.linguistics.NeuralFallbackEngine
 
 /**
@@ -40,24 +41,24 @@ class LoadedNeuralModel(
  * scoring are those of [NeuralSeq2SeqModel], the same on every platform.
  *
  * Nothing typed is kept: the scores the model remembers while one word is ranked are dropped at the
- * end of every [beamSearch] and [scoreCandidates] call, so a result depends on its arguments only and
- * no input outlives the call.
+ * end of every [beamSearch], [scoreCandidates], and [beamAndScore] call, so a result depends on its
+ * arguments only and no input outlives the call.
  *
- * Threading: [ensureLoaded], [releaseMemory], [beamSearch] and [scoreCandidates] are called from one
- * worker thread, never at the same time. [cancelInFlight] and [currentGeneration] may be called from
- * any thread.
+ * Threading: [ensureLoaded], [releaseMemory], [beamSearch], [scoreCandidates], and [beamAndScore]
+ * are called from one worker thread, never at the same time. [cancelInFlight] and
+ * [currentGeneration] may be called from any thread.
  *
  * @param load opens the model files and returns the loaded model, or `null` when the files are absent
  *   or fail their check. It is called on the worker thread, at most once per load.
  */
+@OptIn(ExperimentalAtomicApi::class)
 class StepRuntimeNeuralEngine(
     private val load: () -> LoadedNeuralModel?,
 ) : NeuralFallbackEngine {
     private var loaded: LoadedNeuralModel? = null
     private var model: NeuralSeq2SeqModel? = null
 
-    @Volatile
-    private var generation: Long = 1L
+    private val generation = AtomicLong(1L)
 
     override val isLoaded: Boolean get() = model != null
 
@@ -78,13 +79,9 @@ class StepRuntimeNeuralEngine(
 
     override fun estimatedMemoryBytes(): Long = loaded?.memoryBytes ?: 0L
 
-    override fun cancelInFlight(): Long {
-        val next = generation + 1
-        generation = next
-        return next
-    }
+    override fun cancelInFlight(): Long = generation.addAndFetch(1L)
 
-    override fun currentGeneration(): Long = generation
+    override fun currentGeneration(): Long = generation.load()
 
     override fun beamSearch(
         roman: String,
@@ -93,7 +90,7 @@ class StepRuntimeNeuralEngine(
         cancelGen: Long,
     ): List<Pair<String, Double>> {
         val active = model ?: return emptyList()
-        if (roman.isEmpty() || beamSize <= 0 || maxResults <= 0) return emptyList()
+        if (roman.isEmpty() || beamSize <= 0 || maxResults <= 0 || stale(cancelGen)) return emptyList()
         val word = active.open(roman) { stale(cancelGen) }
         try {
             return word.beam(beamSize).take(maxResults).map { it.text to it.logProbability }
@@ -109,7 +106,7 @@ class StepRuntimeNeuralEngine(
         cancelGen: Long,
     ): DoubleArray {
         val active = model ?: return DoubleArray(0)
-        if (roman.isEmpty() || candidates.isEmpty()) return DoubleArray(0)
+        if (roman.isEmpty() || candidates.isEmpty() || stale(cancelGen)) return DoubleArray(0)
         val word = active.open(roman) { stale(cancelGen) }
         try {
             val scores = word.score(candidates)
@@ -120,5 +117,38 @@ class StepRuntimeNeuralEngine(
         }
     }
 
-    private fun stale(cancelGen: Long): Boolean = cancelGen != 0L && cancelGen != generation
+    override fun beamAndScore(
+        roman: String,
+        beamSize: Int,
+        maxResults: Int,
+        cancelGen: Long,
+        candidatesToScore: (List<Pair<String, Double>>) -> List<String>,
+    ): Pair<List<Pair<String, Double>>, DoubleArray> {
+        val active = model ?: return emptyList<Pair<String, Double>>() to DoubleArray(0)
+        if (roman.isEmpty() || beamSize <= 0 || maxResults <= 0 || stale(cancelGen)) {
+            return emptyList<Pair<String, Double>>() to DoubleArray(0)
+        }
+        val word = active.open(roman) { stale(cancelGen) }
+        try {
+            val beam = word.beam(beamSize).take(maxResults).map { it.text to it.logProbability }
+            if (beam.isEmpty() || stale(cancelGen)) {
+                return emptyList<Pair<String, Double>>() to DoubleArray(0)
+            }
+            val extra = candidatesToScore(beam)
+            if (extra.isEmpty() || stale(cancelGen)) {
+                return beam to DoubleArray(0)
+            }
+            val scores = word.score(extra)
+            return if (stale(cancelGen)) {
+                emptyList<Pair<String, Double>>() to DoubleArray(0)
+            } else {
+                beam to scores
+            }
+        } finally {
+            word.close()
+            active.clearScores()
+        }
+    }
+
+    private fun stale(cancelGen: Long): Boolean = cancelGen != 0L && cancelGen != generation.load()
 }

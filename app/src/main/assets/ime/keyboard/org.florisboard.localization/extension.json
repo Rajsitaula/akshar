@@ -67,6 +67,7 @@
     { "id": "nb", "authors": [ "patrickgold" ] },
     { "id": "ne-alphabet", "authors": [ "Akshar Contributors" ] },
     { "id": "ne-bakaman", "authors": [ "Akshar Contributors" ] },
+    { "id": "ne-preeti", "authors": [ "Akshar Contributors" ] },
     { "id": "ne-romanized", "authors": [ "Akshar Contributors" ] },
     { "id": "ne-unicode-phonetic", "authors": [ "Akshar Contributors" ] },
     { "id": "nn", "authors": [ "patrickgold" ] },
@@ -113,7 +114,7 @@
         "suggestion": "org.akshar.nlp.providers.nepali.devanagari"
       },
       "currencySet": "org.florisboard.currencysets:nepalese_rupee",
-      "popupMapping": "org.florisboard.localization:ne-bakaman",
+      "popupMapping": "org.florisboard.localization:ne-preeti",
       "preferred": {
         "characters": "org.florisboard.layouts:nepali_bakaman_preeti",
         "symbols": "org.florisboard.layouts:nepali",

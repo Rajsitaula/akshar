@@ -329,10 +329,10 @@
       },
       {
         "id": "nepali_bakaman_preeti",
-        "label": "Nepali Bakaman (Preeti Half-Consonants)",
+        "label": "Nepali Preeti (Half-Shift)",
         "authors": [ "Akshar Contributors" ],
         "direction": "ltr",
-        "modifier": "org.florisboard.layouts:nepali_bakaman"
+        "modifier": "org.florisboard.layouts:nepali_bakaman_preeti"
       },
       {
         "id": "nepali_alphabet",
@@ -604,6 +604,12 @@
       {
         "id": "nepali_bakaman",
         "label": "Nepali Bakaman",
+        "authors": [ "Akshar Contributors" ],
+        "direction": "ltr"
+      },
+      {
+        "id": "nepali_bakaman_preeti",
+        "label": "Nepali Preeti Half-Shift",
         "authors": [ "Akshar Contributors" ],
         "direction": "ltr"
       },

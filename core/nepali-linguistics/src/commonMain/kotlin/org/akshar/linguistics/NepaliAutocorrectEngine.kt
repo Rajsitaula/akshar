@@ -100,9 +100,13 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
     /** What [suggest] needs to know of the word as typed. */
     private class TypedWord(val valid: Boolean, val weak: Boolean, val weight: Int)
 
-    /** Lexicon words bucketed by length (in UTF-16 code units), built on first use. */
-    private val wordsByLength: Map<Int, List<NepaliCoreLexicon.Entry>> by lazy {
-        lexicon.entries.groupBy { it.word.length }
+    private class MaskedEntry(val entry: NepaliCoreLexicon.Entry, val loMask: Long, val hiMask: Long)
+
+    /** Lexicon words bucketed by length (in UTF-16 code units) with 128-bit Devanagari masks, built on first use. */
+    private val wordsByLength: Map<Int, List<MaskedEntry>> by lazy {
+        lexicon.entries.groupBy { it.word.length }.mapValues { (_, list) ->
+            list.map { e -> MaskedEntry(e, devaMaskLo(e.word), devaMaskHi(e.word)) }
+        }
     }
 
     /** Weighted edit cost between [typed] and [candidate] (both canonical Devanagari). */
@@ -188,6 +192,27 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             val alias: Boolean = false,
         )
         val hits = HashMap<String, Hit>()
+        var buf0 = DoubleArray(word.length + 8)
+        var buf1 = DoubleArray(word.length + 8)
+        var buf2 = DoubleArray(word.length + 8)
+        fun fastRawCost(a: String, b: String, budget: Double): Double {
+            val needed = b.length + 1
+            if (needed > buf0.size) {
+                buf0 = DoubleArray(needed)
+                buf1 = DoubleArray(needed)
+                buf2 = DoubleArray(needed)
+            }
+            return WeightedEditDistance.distance(
+                a, b, budget, buf0, buf1, buf2,
+                substitution = { x, y -> substitutionCost(x, y) },
+                insertion = { c, _ -> insertDeleteCost(c) },
+                deletion = { c, _ -> insertDeleteCost(c) },
+                transposition = GENERAL_EDIT_COST,
+            )
+        }
+        val wordLo = devaMaskLo(word)
+        val wordHi = devaMaskHi(word)
+        val mainMaxDistinct = (maxCost / PHONETIC_CONFUSION_COST + 1e-9).toInt()
         fun recordHit(candidate: String, cost: Double, freq: Int, personal: Boolean, penalized: Boolean) {
             val old = hits[candidate]
             if (old != null && old.alias) return
@@ -232,7 +257,7 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
                 if (e.word == word) continue
                 val penalized = penalizedOrNull(e) ?: continue
                 if (activeOverlay != null && activeOverlay.isBlocked(e.word)) continue
-                val d = rawCost(word, e.word, maxCost)
+                val d = fastRawCost(word, e.word, maxCost)
                 if (d == WeightedEditDistance.EXCEEDED) continue
                 val personal = activeOverlay?.isPersonalWord(e.word) == true
                 recordHit(e.word, d, e.frequency, personal, penalized)
@@ -242,10 +267,12 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         // Scan compact in-memory core entries bucketed by length (never scans 146k binary entries).
         val maxLengthDelta = (maxCost / VIRAMA_EDIT_COST).toInt().coerceAtMost(2)
         for (len in (word.length - maxLengthDelta)..(word.length + maxLengthDelta)) {
-            for (e in wordsByLength[len].orEmpty()) {
+            for (me in wordsByLength[len].orEmpty()) {
+                if (!devaMaskCompatible(wordLo, wordHi, me.loMask, me.hiMask, mainMaxDistinct)) continue
+                val e = me.entry
                 if (e.word == word) continue
                 if (activeOverlay != null && activeOverlay.isBlocked(e.word)) continue
-                val d = rawCost(word, e.word, maxCost)
+                val d = fastRawCost(word, e.word, maxCost)
                 if (d == WeightedEditDistance.EXCEEDED) continue
                 val penalized = penalizedOrNull(classified(e)) ?: continue
                 val personal = activeOverlay?.isPersonalWord(e.word) == true
@@ -295,12 +322,15 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
                 }
             }
             if (variantBudget > 0.0) {
+                val varLo = devaMaskLo(variant)
+                val varHi = devaMaskHi(variant)
+                val varMaxDistinct = (variantBudget / PHONETIC_CONFUSION_COST + 1e-9).toInt()
                 if (hasBinary) {
                     for (e in lexicon.devaSkeletonCandidates(variant, BINARY_VARIANT_SKELETON_POOL)) {
                         if (e.word == word || e.word == variant) continue
                         val penalized = penalizedOrNull(e) ?: continue
                         if (activeOverlay != null && activeOverlay.isBlocked(e.word)) continue
-                        val d = rawCost(variant, e.word, variantBudget)
+                        val d = fastRawCost(variant, e.word, variantBudget)
                         if (d == WeightedEditDistance.EXCEEDED) continue
                         val personal = activeOverlay?.isPersonalWord(e.word) == true
                         recordHit(e.word, CONJUNCT_CONFUSION_COST + d, e.frequency, personal, penalized)
@@ -308,10 +338,12 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
                 }
                 val vDelta = (variantBudget / VIRAMA_EDIT_COST).toInt().coerceAtMost(1)
                 for (len in (variant.length - vDelta)..(variant.length + vDelta)) {
-                    for (e in wordsByLength[len].orEmpty()) {
+                    for (me in wordsByLength[len].orEmpty()) {
+                        if (!devaMaskCompatible(varLo, varHi, me.loMask, me.hiMask, varMaxDistinct)) continue
+                        val e = me.entry
                         if (e.word == word || e.word == variant) continue
                         if (activeOverlay != null && activeOverlay.isBlocked(e.word)) continue
-                        val d = rawCost(variant, e.word, variantBudget)
+                        val d = fastRawCost(variant, e.word, variantBudget)
                         if (d == WeightedEditDistance.EXCEEDED) continue
                         val penalized = penalizedOrNull(classified(e)) ?: continue
                         val personal = activeOverlay?.isPersonalWord(e.word) == true
@@ -323,7 +355,7 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         activeOverlay?.snapshot?.personalWords?.forEach { p ->
             if (p.word == word || !DevanagariUnicodeComposer.containsDevanagari(p.word)) return@forEach
             if (activeOverlay.isBlocked(p.word)) return@forEach
-            val d = rawCost(word, p.word, maxCost)
+            val d = fastRawCost(word, p.word, maxCost)
             if (d == WeightedEditDistance.EXCEEDED) return@forEach
             recordHit(p.word, d, p.frequency, true, false)
         }
@@ -385,13 +417,23 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             typedEligibility.use < CandidateUse.NORMAL &&
             exactEntry.frequency <= policy.weakTypedWordMaxFrequency
         // A form that is not stored and has little behind it is treated the same way.
-        val typedForm = if (exactEntry == null && policy.weakFormMaxWeight > 0) {
-            NepaliMorphology.recognise(word, lexicon, activeOverlay, weakRoots = true).takeIf { it.isWeakForm }
+        val recognised = if (exactEntry == null) {
+            NepaliMorphology.recognise(word, lexicon, activeOverlay, weakRoots = true)
         } else {
             null
         }
+        val typedForm = if (recognised != null && policy.weakFormMaxWeight > 0) {
+            recognised.takeIf { it.isWeakForm }
+        } else {
+            null
+        }
+        val valid = if (recognised != null) {
+            NepaliNumberEngine.isProtected(word) || recognised.isKnown(Spelling.ALTERNATIVE, weakRoots = true)
+        } else {
+            isValidWord(word, activeOverlay)
+        }
         return TypedWord(
-            valid = isValidWord(word, activeOverlay),
+            valid = valid,
             weak = isWeakTypedWord || typedForm != null,
             weight = exactEntry?.frequency ?: typedForm?.weight ?: 0,
         )
@@ -742,6 +784,34 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
             return out.toList()
         }
 
+        private const val SUB_GENERAL: Byte = 0
+        private const val SUB_CONFUSABLE: Byte = 1
+        private const val SUB_ADJACENT: Byte = 2
+
+        /** Zero-boxing O(1) lookup table for Devanagari character pairs (`U+0900..U+097F`). */
+        private val DEVA_SUB_TABLE: ByteArray by lazy {
+            val table = ByteArray(128 * 128)
+            for (pairVal in ADJACENT) {
+                val x = ((pairVal ushr 16) and 0xFFFF).toInt()
+                val y = (pairVal and 0xFFFF).toInt()
+                if (x in 0x0900..0x097F && y in 0x0900..0x097F) {
+                    table[(x - 0x0900) * 128 + (y - 0x0900)] = SUB_ADJACENT
+                }
+            }
+            for (g in CONFUSION_GROUPS) {
+                for (x in g) {
+                    val xi = x.code - 0x0900
+                    if (xi !in 0..127) continue
+                    for (y in g) {
+                        if (x == y) continue
+                        val yi = y.code - 0x0900
+                        if (yi in 0..127) table[xi * 128 + yi] = SUB_CONFUSABLE
+                    }
+                }
+            }
+            table
+        }
+
         private val CONFUSABLE: Set<Long> = buildSet {
             for (g in CONFUSION_GROUPS) for (x in g) for (y in g) if (x != y) add(pair(x, y))
         }
@@ -751,16 +821,52 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
 
         private fun pair(x: Char, y: Char): Long = (x.code.toLong() shl 16) or y.code.toLong()
 
+        private fun devaMaskLo(word: String): Long {
+            var mask = 0L
+            for (i in word.indices) {
+                val off = word[i].code - 0x0900
+                if (off in 0..63) mask = mask or (1L shl off)
+            }
+            return mask
+        }
+
+        private fun devaMaskHi(word: String): Long {
+            var mask = 0L
+            for (i in word.indices) {
+                val off = word[i].code - 0x0940
+                if (off in 0..63) mask = mask or (1L shl off)
+            }
+            return mask
+        }
+
+        private fun devaMaskCompatible(aLo: Long, aHi: Long, bLo: Long, bHi: Long, maxDistinctDiff: Int): Boolean {
+            val onlyA = (aLo and bLo.inv()).countOneBits() + (aHi and bHi.inv()).countOneBits()
+            if (onlyA > maxDistinctDiff) return false
+            val onlyB = (bLo and aLo.inv()).countOneBits() + (bHi and aHi.inv()).countOneBits()
+            return onlyB <= maxDistinctDiff
+        }
+
         /** `true` when [x] and [y] are a known Nepali spelling confusion. */
         fun isPhoneticConfusion(x: Char, y: Char): Boolean = pair(x, y) in CONFUSABLE
 
         /** `true` when [x] and [y] are typed by neighbouring Bakaman keys. */
         fun isBakamanNeighbour(x: Char, y: Char): Boolean = pair(x, y) in ADJACENT
 
-        internal fun substitutionCost(x: Char, y: Char): Double = when {
-            pair(x, y) in CONFUSABLE -> PHONETIC_CONFUSION_COST
-            pair(x, y) in ADJACENT -> ADJACENT_KEY_COST
-            else -> GENERAL_EDIT_COST
+        internal fun substitutionCost(x: Char, y: Char): Double {
+            val xi = x.code - 0x0900
+            val yi = y.code - 0x0900
+            if (xi in 0..127 && yi in 0..127) {
+                return when (DEVA_SUB_TABLE[xi * 128 + yi]) {
+                    SUB_CONFUSABLE -> PHONETIC_CONFUSION_COST
+                    SUB_ADJACENT -> ADJACENT_KEY_COST
+                    else -> GENERAL_EDIT_COST
+                }
+            }
+            return when {
+                pair(x, y) in CONFUSABLE -> PHONETIC_CONFUSION_COST
+                pair(x, y) in ADJACENT -> ADJACENT_KEY_COST
+                else -> GENERAL_EDIT_COST
+            }
         }
 
         private val KEY_ROWS = listOf(

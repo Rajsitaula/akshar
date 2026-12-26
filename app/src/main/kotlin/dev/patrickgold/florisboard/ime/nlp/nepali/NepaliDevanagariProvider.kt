@@ -138,23 +138,27 @@ class NepaliDevanagariProvider(
             )
             // Offer conservative Devanagari spelling suggestions (e.g., बिकाश -> विकास) alongside
             // completions when the typed word is not yet in the lexicon, without auto-committing.
+            // Uses corrections() directly instead of suggest() so we never re-run isValidWord()
+            // or duplicate the wordsWithPrefix() scan already performed by predictCompletions().
             val combined = LinkedHashMap<String, TransliterationCandidate>()
             for (c in completions) {
                 combined[c.text] = c
             }
-            if (!AksharLinguisticsStore.nepaliAutocorrect.isValidWord(composing, overlay) && composing.length >= 2) {
-                val autocorrectSuggestions = AksharLinguisticsStore.nepaliAutocorrect.suggest(
+            if (composing.length >= 2 && !AksharLinguisticsStore.nepaliAutocorrect.isValidWord(composing, overlay)) {
+                val corrections = AksharLinguisticsStore.nepaliAutocorrect.corrections(
                     typed = composing,
-                    previousWord = prevWord,
                     maxCandidates = limit,
-                    conservativeAutocorrectOptIn = false,
                     allowPossiblyOffensive = allowPossiblyOffensive,
                     overlay = overlay,
-                    previousPreviousWord = prevPrevWord,
                 )
-                for (c in autocorrectSuggestions) {
-                    if (c.text != composing && !combined.containsKey(c.text)) {
-                        combined[c.text] = c.copy(isAutoCommit = false)
+                for (c in corrections) {
+                    if (c.word != composing && !combined.containsKey(c.word)) {
+                        combined[c.word] = TransliterationCandidate(
+                            text = c.word,
+                            confidence = c.confidence,
+                            isAutoCommit = false,
+                            isVerbatim = false,
+                        )
                     }
                 }
             }

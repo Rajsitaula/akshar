@@ -1,0 +1,1511 @@
+{
+  "all": {
+    "ञ": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2334,
+          2381
+        ],
+        "label": "ञ्"
+      },
+      "relevant": [
+        {
+          "code": 2329,
+          "label": "ङ"
+        },
+        {
+          "code": 2405,
+          "label": "॥"
+        },
+        {
+          "code": 2384,
+          "label": "ॐ"
+        },
+        {
+          "code": 8205,
+          "label": "ZWJ"
+        },
+        {
+          "code": 8204,
+          "label": "ZWNJ"
+        }
+      ]
+    },
+    "ज्ञ": {
+      "main": {
+        "code": 2407,
+        "label": "१"
+      },
+      "relevant": [
+        {
+          "code": 49,
+          "label": "1"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2358,
+            2381,
+            2352
+          ],
+          "label": "श्र"
+        }
+      ]
+    },
+    "द्द": {
+      "main": {
+        "code": 2408,
+        "label": "२"
+      },
+      "relevant": [
+        {
+          "code": 50,
+          "label": "2"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2357
+          ],
+          "label": "द्व"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2352
+          ],
+          "label": "द्र"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2350
+          ],
+          "label": "द्म"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2351
+          ],
+          "label": "द्य"
+        }
+      ]
+    },
+    "घ": {
+      "main": {
+        "code": 2409,
+        "label": "३"
+      },
+      "relevant": [
+        {
+          "code": 51,
+          "label": "3"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2328,
+            2381
+          ],
+          "label": "घ्"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2329,
+            2381,
+            2328
+          ],
+          "label": "ङ्घ"
+        }
+      ]
+    },
+    "द्ध": {
+      "main": {
+        "code": 2410,
+        "label": "४"
+      },
+      "relevant": [
+        {
+          "code": 52,
+          "label": "4"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2357
+          ],
+          "label": "द्व"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2351
+          ],
+          "label": "द्य"
+        },
+        {
+          "code": 2307,
+          "label": "ः"
+        }
+      ]
+    },
+    "छ": {
+      "main": {
+        "code": 2411,
+        "label": "५"
+      },
+      "relevant": [
+        {
+          "code": 53,
+          "label": "5"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2331,
+            2381
+          ],
+          "label": "छ्"
+        },
+        {
+          "code": 2365,
+          "label": "ऽ"
+        }
+      ]
+    },
+    "ट": {
+      "main": {
+        "code": 2412,
+        "label": "६"
+      },
+      "relevant": [
+        {
+          "code": 54,
+          "label": "6"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2335,
+            2381,
+            2335
+          ],
+          "label": "ट्ट"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2335,
+            2381,
+            2336
+          ],
+          "label": "ट्ठ"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2335,
+            2381
+          ],
+          "label": "ट्"
+        }
+      ]
+    },
+    "ठ": {
+      "main": {
+        "code": 2413,
+        "label": "७"
+      },
+      "relevant": [
+        {
+          "code": 55,
+          "label": "7"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2336,
+            2381,
+            2336
+          ],
+          "label": "ठ्ठ"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2336,
+            2381
+          ],
+          "label": "ठ्"
+        }
+      ]
+    },
+    "ड": {
+      "main": {
+        "code": 2414,
+        "label": "८"
+      },
+      "relevant": [
+        {
+          "code": 56,
+          "label": "8"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2337,
+            2381,
+            2337
+          ],
+          "label": "ड्ड"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2337,
+            2381,
+            2338
+          ],
+          "label": "ड्ढ"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2337,
+            2381
+          ],
+          "label": "ड्"
+        }
+      ]
+    },
+    "ढ": {
+      "main": {
+        "code": 2415,
+        "label": "९"
+      },
+      "relevant": [
+        {
+          "code": 57,
+          "label": "9"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2338,
+            2381,
+            2338
+          ],
+          "label": "ढ्ढ"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2338,
+            2381
+          ],
+          "label": "ढ्"
+        }
+      ]
+    },
+    "ण्": {
+      "main": {
+        "code": 2406,
+        "label": "०"
+      },
+      "relevant": [
+        {
+          "code": 48,
+          "label": "0"
+        },
+        {
+          "code": 2339,
+          "label": "ण"
+        },
+        {
+          "code": 2329,
+          "label": "ङ"
+        }
+      ]
+    },
+    "त्र": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2340,
+          2381,
+          2340
+        ],
+        "label": "त्त"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2325,
+            2381,
+            2352
+          ],
+          "label": "क्र"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2325,
+            2381,
+            2340
+          ],
+          "label": "क्त"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2381,
+            2352
+          ],
+          "label": "्र"
+        }
+      ]
+    },
+    "ध": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2343,
+          2381
+        ],
+        "label": "ध्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2343,
+            2381,
+            2352
+          ],
+          "label": "ध्र"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2337,
+            2381,
+            2338
+          ],
+          "label": "ड्ढ"
+        }
+      ]
+    },
+    "भ": {
+      "main": {
+        "code": 2333,
+        "label": "झ"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2349,
+            2381
+          ],
+          "label": "भ्"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2333,
+            2381
+          ],
+          "label": "झ्"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2349,
+            2381,
+            2352
+          ],
+          "label": "भ्र"
+        },
+        {
+          "code": 2320,
+          "label": "ऐ"
+        }
+      ]
+    },
+    "च": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2330,
+          2381
+        ],
+        "label": "च्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2330,
+            2381,
+            2330
+          ],
+          "label": "च्च"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2357
+          ],
+          "label": "द्व"
+        }
+      ]
+    },
+    "त": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2340,
+          2381
+        ],
+        "label": "त्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2340,
+            2381,
+            2340
+          ],
+          "label": "त्त"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2340,
+            2381,
+            2352
+          ],
+          "label": "त्र"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2335,
+            2381,
+            2335
+          ],
+          "label": "ट्ट"
+        }
+      ]
+    },
+    "थ": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2341,
+          2381
+        ],
+        "label": "थ्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2336,
+            2381,
+            2336
+          ],
+          "label": "ठ्ठ"
+        }
+      ]
+    },
+    "ग": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2327,
+          2381
+        ],
+        "label": "ग्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2327,
+            2381,
+            2352
+          ],
+          "label": "ग्र"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2329,
+            2381,
+            2327
+          ],
+          "label": "ङ्ग"
+        },
+        {
+          "code": 2314,
+          "label": "ऊ"
+        }
+      ]
+    },
+    "ष्": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2325,
+          2381,
+          2359,
+          2381
+        ],
+        "label": "क्ष्"
+      },
+      "relevant": [
+        {
+          "code": 2359,
+          "label": "ष"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2325,
+            2381,
+            2359
+          ],
+          "label": "क्ष"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2359,
+            2381,
+            2335
+          ],
+          "label": "ष्ट"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2359,
+            2381,
+            2336
+          ],
+          "label": "ष्ठ"
+        }
+      ]
+    },
+    "य": {
+      "main": {
+        "code": 2311,
+        "label": "इ"
+      },
+      "relevant": [
+        {
+          "code": 2312,
+          "label": "ई"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2351,
+            2381
+          ],
+          "label": "य्"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2381,
+            2351
+          ],
+          "label": "्य"
+        }
+      ]
+    },
+    "उ": {
+      "main": {
+        "code": 2314,
+        "label": "ऊ"
+      },
+      "relevant": [
+        {
+          "code": 2319,
+          "label": "ए"
+        },
+        {
+          "code": 2320,
+          "label": "ऐ"
+        },
+        {
+          "code": 2323,
+          "label": "ओ"
+        },
+        {
+          "code": 2324,
+          "label": "औ"
+        }
+      ]
+    },
+    "े": {
+      "main": {
+        "code": 2376,
+        "label": "ै"
+      },
+      "relevant": [
+        {
+          "code": 2379,
+          "label": "ो"
+        },
+        {
+          "code": 2380,
+          "label": "ौ"
+        },
+        {
+          "code": 2371,
+          "label": "ृ"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2352,
+            2381
+          ],
+          "label": "र्"
+        }
+      ]
+    },
+    "ब": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2348,
+          2381
+        ],
+        "label": "ब्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2348,
+            2381,
+            2352
+          ],
+          "label": "ब्र"
+        },
+        {
+          "code": 2310,
+          "label": "आ"
+        }
+      ]
+    },
+    "क": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2325,
+          2381
+        ],
+        "label": "क्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2325,
+            2381,
+            2352
+          ],
+          "label": "क्र"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2325,
+            2381,
+            2340
+          ],
+          "label": "क्त"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2325,
+            2381,
+            2325
+          ],
+          "label": "क्क"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2329,
+            2381,
+            2325
+          ],
+          "label": "ङ्क"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2325,
+            2381,
+            2359
+          ],
+          "label": "क्ष"
+        }
+      ]
+    },
+    "म": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2350,
+          2381
+        ],
+        "label": "म्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2329,
+            2381,
+            2327
+          ],
+          "label": "ङ्ग"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2361,
+            2381,
+            2350
+          ],
+          "label": "ह्म"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2350
+          ],
+          "label": "द्म"
+        }
+      ]
+    },
+    "ा": {
+      "main": {
+        "code": 2306,
+        "label": "ं"
+      },
+      "relevant": [
+        {
+          "code": 2305,
+          "label": "ँ"
+        },
+        {
+          "code": 2307,
+          "label": "ः"
+        },
+        {
+          "code": 2379,
+          "label": "ो"
+        },
+        {
+          "code": 2380,
+          "label": "ौ"
+        }
+      ]
+    },
+    "न": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2344,
+          2381
+        ],
+        "label": "न्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2344,
+            2381,
+            2344
+          ],
+          "label": "न्न"
+        },
+        {
+          "code": 2329,
+          "label": "ङ"
+        },
+        {
+          "code": 2334,
+          "label": "ञ"
+        }
+      ]
+    },
+    "ज": {
+      "main": {
+        "code": 2333,
+        "label": "झ"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2332,
+            2381
+          ],
+          "label": "ज्"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2333,
+            2381
+          ],
+          "label": "झ्"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2332,
+            2381,
+            2334
+          ],
+          "label": "ज्ञ"
+        }
+      ]
+    },
+    "व": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2357,
+          2381
+        ],
+        "label": "व्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2357
+          ],
+          "label": "द्व"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2360,
+            2381,
+            2357
+          ],
+          "label": "स्व"
+        },
+        {
+          "code": 2379,
+          "label": "ो"
+        }
+      ]
+    },
+    "प": {
+      "main": {
+        "code": 2347,
+        "label": "फ"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2346,
+            2381
+          ],
+          "label": "प्"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2347,
+            2381
+          ],
+          "label": "फ्"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2346,
+            2381,
+            2352
+          ],
+          "label": "प्र"
+        }
+      ]
+    },
+    "ि": {
+      "main": {
+        "code": 2368,
+        "label": "ी"
+      },
+      "relevant": [
+        {
+          "code": 2371,
+          "label": "ृ"
+        }
+      ]
+    },
+    "स": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2360,
+          2381
+        ],
+        "label": "स्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2360,
+            2381,
+            2340
+          ],
+          "label": "स्त"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2360,
+            2381,
+            2341
+          ],
+          "label": "स्थ"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2360,
+            2381,
+            2352
+          ],
+          "label": "स्र"
+        }
+      ]
+    },
+    "ु": {
+      "main": {
+        "code": 2370,
+        "label": "ू"
+      },
+      "relevant": [
+        {
+          "code": 2371,
+          "label": "ृ"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2352,
+            2369
+          ],
+          "label": "रु"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2352,
+            2370
+          ],
+          "label": "रू"
+        }
+      ]
+    },
+    "श": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2358,
+          2381
+        ],
+        "label": "श्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2358,
+            2381,
+            2352
+          ],
+          "label": "श्र"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2358,
+            2381,
+            2330
+          ],
+          "label": "श्च"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2358,
+            2381,
+            2357
+          ],
+          "label": "श्व"
+        }
+      ]
+    },
+    "ह": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2361,
+          2381
+        ],
+        "label": "ह्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2361,
+            2381,
+            2351
+          ],
+          "label": "ह्य"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2361,
+            2381,
+            2352
+          ],
+          "label": "ह्र"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2361,
+            2381,
+            2350
+          ],
+          "label": "ह्म"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2361,
+            2381,
+            2344
+          ],
+          "label": "ह्न"
+        }
+      ]
+    },
+    "अ": {
+      "main": {
+        "code": 2310,
+        "label": "आ"
+      },
+      "relevant": [
+        {
+          "code": 2323,
+          "label": "ओ"
+        },
+        {
+          "code": 2324,
+          "label": "औ"
+        },
+        {
+          "code": 2315,
+          "label": "ऋ"
+        },
+        {
+          "code": 2384,
+          "label": "ॐ"
+        }
+      ]
+    },
+    "ख": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2326,
+          2381
+        ],
+        "label": "ख्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2329,
+            2381,
+            2326
+          ],
+          "label": "ङ्ख"
+        },
+        {
+          "code": 2384,
+          "label": "ॐ"
+        }
+      ]
+    },
+    "द": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2342,
+          2381,
+          2351
+        ],
+        "label": "द्य"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2357
+          ],
+          "label": "द्व"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2352
+          ],
+          "label": "द्र"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2343
+          ],
+          "label": "द्ध"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2342
+          ],
+          "label": "द्द"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2342,
+            2381,
+            2350
+          ],
+          "label": "द्म"
+        }
+      ]
+    },
+    "ल": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2354,
+          2381
+        ],
+        "label": "ल्"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2354,
+            2381,
+            2354
+          ],
+          "label": "ल्ल"
+        }
+      ]
+    },
+    "ृ": {
+      "main": {
+        "code": 2306,
+        "label": "ं"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2352,
+            2381
+          ],
+          "label": "र्"
+        },
+        {
+          "code": 2307,
+          "label": "ः"
+        },
+        {
+          "code": 2329,
+          "label": "ङ"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2352,
+            2381,
+            8205
+          ],
+          "label": "र्‍"
+        }
+      ]
+    },
+    "्": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2381,
+          2352
+        ],
+        "label": "्र"
+      },
+      "relevant": [
+        {
+          "code": 2306,
+          "label": "ं"
+        },
+        {
+          "code": 2305,
+          "label": "ँ"
+        },
+        {
+          "code": 2307,
+          "label": "ः"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2352,
+            2381
+          ],
+          "label": "र्"
+        },
+        {
+          "code": 8205,
+          "label": "ZWJ"
+        },
+        {
+          "code": 8204,
+          "label": "ZWNJ"
+        }
+      ]
+    },
+    "र": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2352,
+          2369
+        ],
+        "label": "रु"
+      },
+      "relevant": [
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2352,
+            2370
+          ],
+          "label": "रू"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2352,
+            2381
+          ],
+          "label": "र्"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2352,
+            2381,
+            8205
+          ],
+          "label": "र्‍"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2381,
+            2352
+          ],
+          "label": "्र"
+        },
+        {
+          "$": "multi_text_key",
+          "codePoints": [
+            2358,
+            2381,
+            2352
+          ],
+          "label": "श्र"
+        }
+      ]
+    },
+    ",": {
+      "main": {
+        "code": 63,
+        "label": "?"
+      },
+      "relevant": [
+        {
+          "code": 2365,
+          "label": "ऽ"
+        },
+        {
+          "code": 59,
+          "label": ";"
+        },
+        {
+          "code": 58,
+          "label": ":"
+        },
+        {
+          "code": 45,
+          "label": "-"
+        },
+        {
+          "code": 33,
+          "label": "!"
+        }
+      ]
+    },
+    "~right": {
+      "main": {
+        "$": "multi_text_key",
+        "codePoints": [
+          2358,
+          2381,
+          2352
+        ],
+        "label": "श्र"
+      },
+      "relevant": [
+        {
+          "code": 2405,
+          "label": "॥"
+        },
+        {
+          "code": 46,
+          "label": "."
+        },
+        {
+          "code": 44,
+          "label": ","
+        },
+        {
+          "code": 63,
+          "label": "?"
+        },
+        {
+          "code": 33,
+          "label": "!"
+        },
+        {
+          "code": 8212,
+          "label": "—"
+        },
+        {
+          "code": 8230,
+          "label": "…"
+        },
+        {
+          "code": 8205,
+          "label": "ZWJ"
+        },
+        {
+          "code": 8204,
+          "label": "ZWNJ"
+        }
+      ]
+    }
+  },
+  "uri": {
+    "~right": {
+      "main": {
+        "code": -255,
+        "label": ".np"
+      },
+      "relevant": [
+        {
+          "code": -255,
+          "label": ".com.np"
+        },
+        {
+          "code": -255,
+          "label": ".gov.np"
+        },
+        {
+          "code": -255,
+          "label": ".edu.np"
+        },
+        {
+          "code": -255,
+          "label": ".org.np"
+        },
+        {
+          "code": -255,
+          "label": ".com"
+        },
+        {
+          "code": -255,
+          "label": ".org"
+        },
+        {
+          "code": -255,
+          "label": ".net"
+        }
+      ]
+    }
+  }
+}

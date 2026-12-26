@@ -23,40 +23,39 @@
 
 	interface Props {
 		id: string;
-		ondecided: (next: { id: string; status: SubmissionStatus; revision: number }) => void;
+		position?: string;
+		canSkip?: boolean;
+		onskip?: () => void;
+		ondecided: (next: { id: string; status: SubmissionStatus; revision: number; decision: Decision }) => void;
 	}
 
-	let { id, ondecided }: Props = $props();
+	let { id, position = '', canSkip = false, onskip, ondecided }: Props = $props();
 	const prefs = usePreferences();
 	const uid = $props.id();
 	const t = (en: string, ne: string) => pickText(prefs.locale, en, ne);
 
 	let detail = $state.raw<ModerationDetail | null>(null);
 	let error = $state.raw<unknown>(null);
-	let notice = $state('');
 	let reason = $state('');
 	let busy = $state(false);
 	let audioUrl = $state<string | null>(null);
 	let gone = false;
 
-	const DECISIONS: Record<Decision, { label: Bilingual; hint: Bilingual }> = {
-		accept: {
-			label: ['Accept', 'स्वीकार गर्नुहोस्'],
-			hint: ['Accept: pending points become verified.', 'स्वीकार: पर्खाइका अंक प्रमाणित हुन्छन्।']
-		},
-		reject: {
-			label: ['Reject', 'अस्वीकार गर्नुहोस्'],
-			hint: ['Reject: the author sees your reason and can appeal once.', 'अस्वीकार: योगदानकर्ताले कारण देख्छन् र एक पटक पुनरावेदन गर्न सक्छन्।']
-		},
-		release: {
-			label: ['Release', 'छोड्नुहोस्'],
-			hint: ['Release: hand it back to the queue undecided.', 'छोड्ने: निर्णय नगरी लाममा फर्काउने।']
-		},
-		reopen: {
-			label: ['Reopen', 'फेरि खोल्नुहोस्'],
-			hint: ['Reopen: reverse the verified points and decide again.', 'फेरि खोल्ने: प्रमाणित अंक फिर्ता गरी फेरि निर्णय गर्ने।']
-		}
+	const DEFAULT_REASONS: Record<Decision, string> = {
+		accept: 'Approved by moderator',
+		reject: 'Rejected by moderator',
+		release: 'Released back to queue',
+		reopen: 'Reopened for fresh review'
 	};
+
+	const QUICK_REJECT_REASONS: Array<{ label: Bilingual; reason: string; voiceOnly?: boolean }> = [
+		{ label: ['Wrong / inaccurate', 'गलत वा अशुद्ध'], reason: 'Incorrect or inaccurate Nepali submission' },
+		{ label: ['Unclear audio', 'अस्पष्ट आवाज'], reason: 'Audio is unclear, noisy, or cut off', voiceOnly: true },
+		{ label: ['Spam / nonsense', 'स्प्याम / अर्थहीन'], reason: 'Spam or nonsensical content' },
+		{ label: ['Personal info', 'व्यक्तिगत विवरण'], reason: 'Contains personal or private information (PII)' },
+		{ label: ['Wrong language', 'गलत भाषा'], reason: 'Does not match the requested language or prompt' }
+	];
+
 	const ACTORS: Record<string, Bilingual> = {
 		system: ['Automatic check', 'स्वचालित जाँच'],
 		community: ['Community review', 'सामुदायिक समीक्षा'],
@@ -82,8 +81,14 @@
 	const item = $derived(detail?.submission);
 	const own = $derived(item?.authorUserId != null && item.authorUserId === session.user?.id);
 	const decisions = $derived(item ? allowedDecisions(item.status) : []);
+	const canAccept = $derived(decisions.includes('accept'));
+	const canReject = $derived(decisions.includes('reject'));
+	const secondaryDecisions = $derived(decisions.filter((d) => d !== 'accept' && d !== 'reject'));
 	const recordingId = $derived(typeof item?.payload?.recordingId === 'string' ? item.payload.recordingId : null);
-	const reasonLength = $derived([...reason.trim()].length);
+	const isVoice = $derived(item?.mode === 'voice_prompt' || recordingId !== null);
+	const hasUrgentContext = $derived(
+		Boolean(detail && (detail.appeals.length > 0 || detail.reports.some((r) => !r.resolvedAt)))
+	);
 
 	async function load() {
 		try {
@@ -100,22 +105,25 @@
 		if (audioUrl) URL.revokeObjectURL(audioUrl);
 	});
 
-	async function decide(decision: Decision) {
-		if (!item) return;
+	async function decide(decision: Decision, overrideReason?: string) {
+		if (!item || busy) return;
 		busy = true;
 		error = null;
-		notice = '';
+		const custom = reason.trim();
+		const finalReason =
+			overrideReason ??
+			([...custom].length >= 3 ? custom : DEFAULT_REASONS[decision]);
 		try {
-			// The revision that was read: if the entry has moved on, the server refuses.
 			const { submission } = await decideSubmission(id, {
 				decision,
 				revision: item.revision,
-				reason: reason.trim()
+				reason: finalReason
 			});
 			reason = '';
-			notice = t('Decision saved.', 'निर्णय सुरक्षित भयो।');
-			ondecided(submission);
-			await load();
+			ondecided({ ...submission, decision });
+			if (!gone && submission.id === id) {
+				await load();
+			}
 		} catch (failure) {
 			session.noteFailure(failure);
 			if (isCode(failure, 'stale_revision') || isCode(failure, 'state_conflict')) await load();
@@ -139,200 +147,438 @@
 			busy = false;
 		}
 	}
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (busy || own || !item || event.metaKey || event.ctrlKey || event.altKey) return;
+		const target = event.target as HTMLElement | null;
+		if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+			return;
+		}
+		const key = event.key.toLowerCase();
+		if (key === 'a' && canAccept) {
+			event.preventDefault();
+			void decide('accept');
+		} else if (key === 'r' && canReject) {
+			event.preventDefault();
+			void decide('reject');
+		} else if (key === 's' && canSkip && onskip) {
+			event.preventDefault();
+			onskip();
+		}
+	}
 </script>
 
-<div class="review stack-md">
+<svelte:window onkeydown={handleKeydown} />
+
+<div class="review card stack-md">
 	{#if item && detail}
 		<div class="head">
-			<h2>{say(prefs.locale, MODE_LABELS[item.mode])}</h2>
-			<StatusChip status={item.status} />
+			<div class="head-left">
+				<span class="mode-pill">{say(prefs.locale, MODE_LABELS[item.mode])}</span>
+				<StatusChip status={item.status} />
+				{#if detail.reports.some((r) => !r.resolvedAt && r.reason === 'pii')}
+					<span class="badge badge-crimson">{t('Personal data report', 'व्यक्तिगत विवरण उजुरी')}</span>
+				{/if}
+			</div>
+			{#if position}
+				<span class="position">{position}</span>
+			{/if}
 		</div>
-		<EntryText mode={item.mode} payload={item.payload} />
+
+		<div class="entry-stage">
+			<EntryText mode={item.mode} payload={item.payload} />
+		</div>
 
 		{#if recordingId}
-			<div class="stack-sm">
+			<div class="audio-box">
 				{#if audioUrl}
 					<!-- svelte-ignore a11y_media_has_caption -->
-					<audio controls src={audioUrl}></audio>
+					<audio controls autoplay src={audioUrl}></audio>
 				{:else}
-					<div>
-						<button type="button" class="btn btn-outline btn-sm" disabled={busy} onclick={() => listen(recordingId)}>
-							{t('Load recording', 'रेकर्ड लोड गर्नुहोस्')}
-						</button>
-					</div>
+					<button type="button" class="btn btn-outline" disabled={busy} onclick={() => listen(recordingId)}>
+						▶ {t('Play recording', 'रेकर्ड सुन्नुहोस्')}
+					</button>
 				{/if}
 				<p class="small">
 					{t(
-						'Each time you load a recording, your name, the recording and the time go into the audit log. Reject it if you hear a second person or private information.',
-						'प्रत्येक पटक रेकर्ड लोड गर्दा तपाईंको नाम, रेकर्ड र समय अभिलेखमा लेखिन्छ। अर्को व्यक्ति वा निजी जानकारी सुनिए अस्वीकार गर्नुहोस्।'
+						'Playback is logged. Reject if you hear another person or private info.',
+						'सुनेको अभिलेख रहन्छ। अर्को व्यक्ति वा निजी कुरा सुनिए अस्वीकार गर्नुहोस्।'
 					)}
 				</p>
 			</div>
 		{/if}
 
-		<dl class="facts">
-			<div><dt>{t('Revision', 'संशोधन')}</dt><dd>{formatNumber(item.revision, prefs.locale)}</dd></div>
-			<div><dt>{t('Sent', 'पठाइएको')}</dt><dd>{formatDate(item.createdAt, prefs.locale, true)}</dd></div>
-			<div>
-				<dt>{t('Author', 'योगदानकर्ता')}</dt>
-				<dd>{item.authorUserId ? t('Signed in', 'साइन इन गरेको') : t('Anonymous', 'बेनामी')}</dd>
-			</div>
-			<div><dt>{t('Source', 'स्रोत')}</dt><dd>{item.sourceId}</dd></div>
-			{#if item.engineVersion}<div><dt>{t('Engine', 'इन्जिन')}</dt><dd>{item.engineVersion}</dd></div>{/if}
-			{#if item.datasetVersion}<div><dt>{t('Dataset', 'सङ्ग्रह')}</dt><dd>{item.datasetVersion}</dd></div>{/if}
-			<div class="wide"><dt>ID</dt><dd><code>{item.id}</code></dd></div>
-			{#if item.taskId}<div class="wide"><dt>{t('Task ID', 'कार्य ID')}</dt><dd><code>{item.taskId}</code></dd></div>{/if}
-		</dl>
+		{#if error}<Notice kind="error">{describeError(error, prefs.locale)}</Notice>{/if}
 
-		<section class="decision stack-sm" aria-labelledby="{uid}-decide">
-			<h3 id="{uid}-decide">{t('Decision', 'निर्णय')}</h3>
-			<div aria-live="polite">{#if notice}<Notice kind="ok">{notice}</Notice>{/if}</div>
-			{#if error}<Notice kind="error">{describeError(error, prefs.locale)}</Notice>{/if}
-			{#if own}
-				<Notice>
-					{t('This is your own entry, so another moderator has to decide it.', 'यो तपाईंकै प्रविष्टि हो, त्यसैले अर्को मोडरेटरले निर्णय गर्नुपर्छ।')}
-				</Notice>
-			{:else if decisions.length === 0}
-				<p class="small">
-					{t(
-						`No decision is possible while it is: ${STATUS_LABELS[item.status][0]}.`,
-						`यो अवस्थामा निर्णय गर्न मिल्दैन: ${STATUS_LABELS[item.status][1]}।`
-					)}
-				</p>
-			{:else}
-				<div class="form-field">
-					<label for="{uid}-reason">{t('Reason', 'कारण')}</label>
-					<textarea id="{uid}-reason" rows="3" maxlength="600" aria-describedby="{uid}-reason-hint" bind:value={reason}
-					></textarea>
-					<span class="form-hint" id="{uid}-reason-hint">
-						{t('3 to 600 characters. It is kept in the history and shown to the author.', '३ देखि ६०० अक्षर। इतिहासमा रहन्छ र योगदानकर्तालाई देखाइन्छ।')}
-					</span>
-				</div>
-				<ul class="hints">
-					{#each decisions as decision (decision)}<li>{say(prefs.locale, DECISIONS[decision].hint)}</li>{/each}
-				</ul>
-				<div class="row-wrap">
-					{#each decisions as decision, index (decision)}
+		{#if own}
+			<Notice>
+				{t('This is your own entry — another moderator must review it.', 'यो तपाईंकै प्रविष्टि हो — अर्को मोडरेटरले समीक्षा गर्नुपर्छ।')}
+			</Notice>
+			{#if canSkip && onskip}
+				<button type="button" class="btn btn-outline self-start" onclick={onskip}>
+					{t('Next entry →', 'अर्को प्रविष्टि →')}
+				</button>
+			{/if}
+		{:else if decisions.length === 0}
+			<p class="small">
+				{t(
+					`Already finalized (${STATUS_LABELS[item.status][0]}).`,
+					`पहिले नै टुङ्गिसकेको (${STATUS_LABELS[item.status][1]})।`
+				)}
+			</p>
+		{:else}
+			<div class="quick-actions">
+				<div class="primary-buttons">
+					{#if canAccept}
 						<button
 							type="button"
-							class="btn {index === 0 ? 'btn-primary' : 'btn-outline'}"
-							disabled={busy || reasonLength < 3}
+							class="btn btn-approve"
+							disabled={busy}
+							onclick={() => decide('accept')}
+						>
+							✓ {t('Approve', 'स्वीकार')}
+							<kbd class="shortcut">A</kbd>
+						</button>
+					{/if}
+					{#if canReject}
+						<button
+							type="button"
+							class="btn btn-reject"
+							disabled={busy}
+							onclick={() => decide('reject')}
+						>
+							✕ {t('Reject', 'अस्वीकार')}
+							<kbd class="shortcut">R</kbd>
+						</button>
+					{/if}
+					{#if canSkip && onskip}
+						<button type="button" class="btn btn-ghost" disabled={busy} onclick={onskip}>
+							{t('Skip →', 'छोड्नुहोस् →')}
+							<kbd class="shortcut">S</kbd>
+						</button>
+					{/if}
+				</div>
+
+				{#if canReject}
+					<div class="reject-chips" role="group" aria-label={t('One-tap reject reason', 'एक क्लिक अस्वीकार कारण')}>
+						<span class="chips-label">{t('Quick reject:', 'छिटो अस्वीकार:')}</span>
+						{#each QUICK_REJECT_REASONS.filter((r) => !r.voiceOnly || isVoice) as preset (preset.reason)}
+							<button
+								type="button"
+								class="chip-btn"
+								disabled={busy}
+								onclick={() => decide('reject', preset.reason)}
+							>
+								{say(prefs.locale, preset.label)}
+							</button>
+						{/each}
+					</div>
+				{/if}
+
+				<div class="note-row">
+					<label for="{uid}-reason" class="sr-only">{t('Optional note for author', 'योगदानकर्ताका लागि ऐच्छिक टिप्पणी')}</label>
+					<input
+						id="{uid}-reason"
+						type="text"
+						maxlength="600"
+						placeholder={t('Optional note (not required to approve or reject)…', 'ऐच्छिक टिप्पणी (स्वीकार वा अस्वीकार गर्न अनिवार्य छैन)…')}
+						bind:value={reason}
+					/>
+					{#each secondaryDecisions as decision (decision)}
+						<button
+							type="button"
+							class="btn btn-outline btn-sm"
+							disabled={busy}
 							onclick={() => decide(decision)}
 						>
-							{say(prefs.locale, DECISIONS[decision].label)}
+							{decision === 'release' ? t('Release', 'छोड्नुहोस्') : t('Reopen', 'फेरि खोल्नुहोस्')}
 						</button>
 					{/each}
 				</div>
-			{/if}
-		</section>
-
-		{#if detail.appeals.length > 0}
-			<section>
-				<h3>{t('Appeal', 'पुनरावेदन')}</h3>
-				<ul class="log">
-					{#each detail.appeals as appeal, i (i)}
-						<li>
-							<span>{appeal.statement ?? t('No statement', 'कुनै भनाइ छैन')}</span>
-							<span class="small">
-								{formatDate(appeal.createdAt, prefs.locale, true)}
-								{#if appeal.outcome}
-									{appeal.outcome === 'overturned'
-										? t('Decision overturned', 'निर्णय उल्टियो')
-										: t('Decision upheld', 'निर्णय कायम')}
-								{/if}
-							</span>
-						</li>
-					{/each}
-				</ul>
-			</section>
+			</div>
 		{/if}
 
-		{#if detail.reports.length > 0}
-			<section>
-				<h3>{t('Reports', 'उजुरी')}</h3>
-				<ul class="log">
-					{#each detail.reports as report, i (i)}
-						<li>
-							<span><strong>{label(REPORTS, report.reason)}</strong> {report.details ?? ''}</span>
-							<span class="small">
-								{formatDate(report.createdAt, prefs.locale, true)}
-								{report.resolvedAt ? t('Resolved', 'टुङ्गियो') : t('Open', 'बाँकी')}
-							</span>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
+		<!-- Technical metadata, reports, reviews and full audit trail tucked cleanly below -->
+		<details class="extra-details" open={hasUrgentContext}>
+			<summary>
+				{t('Details & history', 'विवरण र इतिहास')}
+				({formatNumber(detail.reviews.length, prefs.locale)} {t('reviews', 'समीक्षा')} ·
+				{formatNumber(detail.reports.length, prefs.locale)} {t('reports', 'उजुरी')} ·
+				{formatNumber(detail.events.length, prefs.locale)} {t('events', 'घटना')})
+			</summary>
 
-		<section>
-			<h3>{t('Reviews', 'समीक्षा')}</h3>
-			{#if detail.reviews.length === 0}
-				<p class="small">{t('No reviews yet.', 'अझै समीक्षा छैन।')}</p>
-			{:else}
-				<ul class="log">
-					{#each detail.reviews as review, i (i)}
-						<li>
-							<span><strong>{label(VERDICTS, review.verdict)}</strong> {review.comment ?? ''}</span>
-							<span class="small">
-								{t('Revision', 'संशोधन')}
-								{formatNumber(review.revision, prefs.locale)},
-								{review.signedIn ? t('signed in', 'साइन इन गरेको') : t('anonymous', 'बेनामी')},
-								{formatDate(review.createdAt, prefs.locale, true)}
-							</span>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</section>
+			<div class="details-body stack-md">
+				{#if detail.appeals.length > 0}
+					<section>
+						<h3>{t('Appeal', 'पुनरावेदन')}</h3>
+						<ul class="log">
+							{#each detail.appeals as appeal, i (i)}
+								<li>
+									<span>{appeal.statement ?? t('No statement', 'कुनै भनाइ छैन')}</span>
+									<span class="small">
+										{formatDate(appeal.createdAt, prefs.locale, true)}
+										{#if appeal.outcome}
+											{appeal.outcome === 'overturned'
+												? t('Decision overturned', 'निर्णय उल्टियो')
+												: t('Decision upheld', 'निर्णय कायम')}
+										{/if}
+									</span>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
 
-		<section>
-			<h3>{t('Audit trail', 'पूरा अभिलेख')}</h3>
-			<p class="small">{t('Lines are only ever added.', 'लाइन थपिन्छ मात्र, मेटिँदैन।')}</p>
-			<ol class="log">
-				{#each detail.events as event, i (i)}
-					<li>
-						<span>
-							<strong>{label(ACTORS, event.actorKind)}</strong>
-							{event.from
-								? t(
-										`changed ${STATUS_LABELS[event.from][0]} to ${STATUS_LABELS[event.to][0]}`,
-										`${STATUS_LABELS[event.from][1]} बाट ${STATUS_LABELS[event.to][1]}`
-									)
-								: say(prefs.locale, STATUS_LABELS[event.to])}
-						</span>
-						{#if event.reason}<span>{event.reason}</span>{/if}
-						<span class="small">
-							{formatDate(event.createdAt, prefs.locale, true)}
-							{#if event.actorKind === 'moderator' && event.actorUserId}<code>{event.actorUserId}</code>{/if}
-						</span>
-					</li>
-				{/each}
-			</ol>
-		</section>
+				{#if detail.reports.length > 0}
+					<section>
+						<h3>{t('Reports', 'उजुरी')}</h3>
+						<ul class="log">
+							{#each detail.reports as report, i (i)}
+								<li>
+									<span><strong>{label(REPORTS, report.reason)}</strong> {report.details ?? ''}</span>
+									<span class="small">
+										{formatDate(report.createdAt, prefs.locale, true)}
+										{report.resolvedAt ? t('Resolved', 'टुङ्गियो') : t('Open', 'बाँकी')}
+									</span>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+
+				{#if detail.reviews.length > 0}
+					<section>
+						<h3>{t('Community reviews', 'सामुदायिक समीक्षा')}</h3>
+						<ul class="log">
+							{#each detail.reviews as review, i (i)}
+								<li>
+									<span><strong>{label(VERDICTS, review.verdict)}</strong> {review.comment ?? ''}</span>
+									<span class="small">
+										{review.signedIn ? t('signed in', 'साइन इन') : t('anonymous', 'बेनामी')},
+										{formatDate(review.createdAt, prefs.locale, true)}
+									</span>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+
+				<dl class="facts">
+					<div><dt>{t('Sent', 'पठाइएको')}</dt><dd>{formatDate(item.createdAt, prefs.locale, true)}</dd></div>
+					<div>
+						<dt>{t('Author', 'योगदानकर्ता')}</dt>
+						<dd>{item.authorUserId ? t('Signed in', 'साइन इन') : t('Anonymous', 'बेनामी')}</dd>
+					</div>
+					<div><dt>{t('Revision', 'संशोधन')}</dt><dd>{formatNumber(item.revision, prefs.locale)}</dd></div>
+					<div><dt>{t('Source', 'स्रोत')}</dt><dd>{item.sourceId}</dd></div>
+					{#if item.engineVersion}<div><dt>{t('Engine', 'इन्जिन')}</dt><dd>{item.engineVersion}</dd></div>{/if}
+					{#if item.datasetVersion}<div><dt>{t('Dataset', 'सङ्ग्रह')}</dt><dd>{item.datasetVersion}</dd></div>{/if}
+					<div class="wide"><dt>ID</dt><dd><code>{item.id}</code></dd></div>
+				</dl>
+
+				<section>
+					<h3>{t('Audit trail', 'पूरा अभिलेख')}</h3>
+					<ol class="log">
+						{#each detail.events as event, i (i)}
+							<li>
+								<span>
+									<strong>{label(ACTORS, event.actorKind)}</strong>
+									{event.from
+										? t(
+												`changed ${STATUS_LABELS[event.from][0]} to ${STATUS_LABELS[event.to][0]}`,
+												`${STATUS_LABELS[event.from][1]} बाट ${STATUS_LABELS[event.to][1]}`
+											)
+										: say(prefs.locale, STATUS_LABELS[event.to])}
+								</span>
+								{#if event.reason}<span>{event.reason}</span>{/if}
+								<span class="small">{formatDate(event.createdAt, prefs.locale, true)}</span>
+							</li>
+						{/each}
+					</ol>
+				</section>
+			</div>
+		</details>
 	{:else if error}
 		<Notice kind="error">{describeError(error, prefs.locale)}</Notice>
 	{:else}
-		<p role="status">{t('Loading.', 'लोड हुँदै।')}</p>
+		<p role="status">{t('Loading entry…', 'प्रविष्टि लोड हुँदैछ…')}</p>
 	{/if}
 </div>
 
 <style>
+	.review {
+		padding: 1.25rem;
+	}
+
 	.head {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.6rem;
+		justify-content: space-between;
+		gap: 0.5rem 0.75rem;
 	}
 
-	h2 {
-		margin: 0;
-		font-size: var(--type-h3);
+	.head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.mode-pill {
+		font-weight: 700;
+		font-size: 0.92rem;
+		color: var(--ink-primary);
+	}
+
+	.position {
+		font-size: var(--type-meta);
+		color: var(--ink-muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.entry-stage {
+		padding: 1rem 1.1rem;
+		border-radius: var(--radius-md);
+		background: var(--surface-container-low, var(--surface-subtle));
+		border: 1px solid var(--border-subtle);
+	}
+
+	.audio-box {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.5rem;
+	}
+
+	audio {
+		width: 100%;
+	}
+
+	.quick-actions {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+
+	.primary-buttons {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.65rem;
+	}
+
+	.btn-approve,
+	.btn-reject {
+		min-height: 48px;
+		padding-inline: 1.25rem;
+		font-size: 1rem;
+		font-weight: 700;
+		gap: 0.45rem;
+	}
+
+	.btn-approve {
+		background: var(--status-success, #1f6f43);
+		color: #fff;
+		border: 1px solid transparent;
+	}
+
+	.btn-approve:hover:not(:disabled) {
+		filter: brightness(1.06);
+	}
+
+	.btn-reject {
+		background: color-mix(in srgb, var(--status-danger, #c8102e) 12%, transparent);
+		color: var(--status-danger, #c8102e);
+		border: 1px solid color-mix(in srgb, var(--status-danger, #c8102e) 45%, transparent);
+	}
+
+	.btn-reject:hover:not(:disabled) {
+		background: var(--status-danger, #c8102e);
+		color: #fff;
+	}
+
+	.shortcut {
+		font-family: inherit;
+		font-size: 0.72rem;
+		font-weight: 600;
+		padding: 0.1rem 0.35rem;
+		border-radius: 4px;
+		background: color-mix(in srgb, currentColor 14%, transparent);
+		opacity: 0.8;
+	}
+
+	@media (pointer: coarse) {
+		.shortcut {
+			display: none;
+		}
+	}
+
+	.reject-chips {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.chips-label {
+		font-size: var(--type-meta);
+		color: var(--ink-muted);
+		margin-right: 0.15rem;
+	}
+
+	.chip-btn {
+		padding: 0.35rem 0.65rem;
+		border-radius: 999px;
+		border: 1px solid var(--border-subtle);
+		background: transparent;
+		color: var(--ink-secondary);
+		font-size: 0.82rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.chip-btn:hover:not(:disabled) {
+		border-color: var(--status-danger, #c8102e);
+		color: var(--status-danger, #c8102e);
+	}
+
+	.note-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.note-row input {
+		flex: 1 1 14rem;
+		min-height: 40px;
+		font-size: 0.9rem;
+	}
+
+	.extra-details {
+		border-top: 1px solid var(--border-subtle);
+		padding-top: 0.75rem;
+		font-size: 0.88rem;
+		color: var(--ink-muted);
+	}
+
+	.extra-details summary {
+		cursor: pointer;
+		font-weight: 600;
+		color: var(--ink-secondary);
+		padding: 0.2rem 0;
+	}
+
+	.details-body {
+		padding-top: 0.85rem;
 	}
 
 	h3 {
-		margin-bottom: 0.4rem;
-		font-size: 1.05rem;
+		margin: 0 0 0.35rem;
+		font-size: 0.95rem;
 		font-weight: 700;
+		color: var(--ink-primary);
 	}
 
 	p {
@@ -341,19 +587,15 @@
 
 	.small {
 		color: var(--ink-muted);
-		font-size: 0.88rem;
-	}
-
-	audio {
-		width: 100%;
+		font-size: 0.85rem;
 	}
 
 	.facts {
 		margin: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
-		gap: 0.5rem 1rem;
-		font-size: 0.92rem;
+		grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+		gap: 0.45rem 0.9rem;
+		font-size: 0.86rem;
 	}
 
 	.facts .wide {
@@ -362,28 +604,16 @@
 
 	dt {
 		color: var(--ink-muted);
-		font-size: 0.85rem;
+		font-size: 0.78rem;
 	}
 
 	dd {
 		margin: 0;
+		color: var(--ink-primary);
 	}
 
 	code {
 		overflow-wrap: anywhere;
-	}
-
-	.decision {
-		padding: 1.1rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
-	}
-
-	.hints {
-		margin: 0;
-		padding-left: 1.1rem;
-		color: var(--ink-secondary);
-		font-size: 0.88rem;
 	}
 
 	.log {
@@ -395,9 +625,14 @@
 	.log li {
 		display: grid;
 		gap: 0.15rem;
-		padding: 0.6rem 0;
+		padding: 0.5rem 0;
 		border-top: 1px solid var(--border-subtle);
-		font-size: 0.93rem;
+		font-size: 0.88rem;
 		overflow-wrap: anywhere;
+		color: var(--ink-primary);
+	}
+
+	.self-start {
+		align-self: flex-start;
 	}
 </style>

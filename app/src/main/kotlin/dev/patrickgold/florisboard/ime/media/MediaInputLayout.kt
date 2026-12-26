@@ -62,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -125,11 +126,18 @@ fun MediaInputLayout(
                 .fillMaxWidth()
                 .height(FlorisImeSizing.keyboardRowBaseHeight * 0.8f),
         ) {
+            val backToKeyboardDesc = stringRes(R.string.akshar__a11y__back_to_keyboard)
+            val backspaceDesc = stringRes(R.string.akshar__a11y__backspace)
             KeyboardLikeButton(
                 elementName = FlorisImeUi.MediaBottomRowButton.elementName,
                 inputEventDispatcher = keyboardManager.inputEventDispatcher,
                 keyData = TextKeyData.IME_UI_MODE_TEXT,
-                modifier = Modifier.fillMaxHeight(),
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = backToKeyboardDesc
+                        role = Role.Button
+                    },
             ) {
                 Text(
                     text = "ABC",
@@ -147,7 +155,12 @@ fun MediaInputLayout(
                 elementName = FlorisImeUi.MediaBottomRowButton.elementName,
                 inputEventDispatcher = keyboardManager.inputEventDispatcher,
                 keyData = TextKeyData.DELETE,
-                modifier = Modifier.fillMaxHeight(),
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = backspaceDesc
+                        role = Role.Button
+                    },
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Outlined.Backspace, contentDescription = null)
             }

@@ -476,7 +476,7 @@ private fun SelectionBarIconButton(
             color = palette.surfaceVariant,
             contentColor = palette.onSurface,
             modifier = Modifier
-                .size(32.dp)
+                .size(38.dp)
                 .semantics {
                     this.contentDescription = description
                     role = Role.Button

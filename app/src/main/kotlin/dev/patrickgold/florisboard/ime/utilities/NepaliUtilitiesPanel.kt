@@ -219,6 +219,7 @@ fun NepaliUtilitiesPanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val backToKeyboardDesc = stringRes(R.string.akshar__a11y__back_to_keyboard)
             Surface(
                 onClick = { keyboardManager.activeState.imeUiMode = ImeUiMode.TEXT },
                 shape = CircleShape,
@@ -226,9 +227,9 @@ fun NepaliUtilitiesPanel(
                 contentColor = palette.onSurface,
                 border = BorderStroke(1.dp, palette.cardBorder),
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .semantics {
-                        contentDescription = "Back to keyboard"
+                        contentDescription = backToKeyboardDesc
                         role = Role.Button
                     },
             ) {

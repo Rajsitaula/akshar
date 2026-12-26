@@ -20,6 +20,7 @@
  */
 
 import { keyboardLayouts, keyboardThemes } from './data';
+import { accessibleKeyDescription } from './engineBridge';
 import type {
 	KeyDef,
 	KeyLeaf,
@@ -209,9 +210,15 @@ function computeCharacterHint(
 	showNumberRow: boolean,
 	leaf: KeyLeaf
 ): string | null {
-	if (leaf.code === 2404) return '.'; // Full stop `।` always hints `.`
+	if (leaf.code === 2404) return layoutId === 'nepali_bakaman_preeti' ? 'श्र' : '.';
 	if (leaf.code === 8205) return '◂|▸'; // ZWJ hints ZWNJ
 	if (leaf.code === 8204) return '▸|◂'; // ZWNJ hints ZWJ
+
+	// Authentic Preeti Half-Shift Row 0: col 0 (`) hints ञ्, cols 1..10 (1..0) hint Nepali digits १..०.
+	if (layoutId === 'nepali_bakaman_preeti' && !showNumberRow && rowIndex === 0) {
+		if (charColIndex === 0) return 'ञ्';
+		return DEVA_NUM_HINTS[charColIndex - 1] ?? null;
+	}
 
 	// Row 0 number hints when number row is hidden
 	if (!showNumberRow && rowIndex === 0 && charColIndex < 10) {
@@ -358,6 +365,8 @@ function getAriaLabel(leaf: KeyLeaf, displayLabel: string, subtype: KeyboardSubt
 	if (leaf.code === 8205) return 'Zero Width Joiner';
 	if (leaf.code === 8204) return 'Zero Width Non-Joiner';
 	if (leaf.code === 2404) return 'Purna Viram (Nepali full stop)';
+	const spoken = accessibleKeyDescription(stripDottedCircle(leaf.output ?? leaf.label ?? displayLabel));
+	if (spoken) return spoken;
 	return displayLabel || leaf.label || 'Key';
 }
 
@@ -560,7 +569,9 @@ export function buildKeyboardRows(options: {
 			if (leaf.action === 'IME_UI_MODE_MEDIA') continue;
 			const hint =
 				leaf.code === 2404
-					? '.'
+					? layoutId === 'nepali_bakaman_preeti'
+						? 'श्र'
+						: '.'
 					: leaf.code === 8205
 						? '◂|▸'
 						: leaf.code === 8204
@@ -599,10 +610,9 @@ export function buildThemeCssStyle(theme: KeyboardTheme): string {
 	const popupFocus = c['--focused-popup-surface'] ?? surfaceVariant;
 	const keyBorder = c['--key-border'] ?? (theme.isNight ? 'rgba(255,255,255,0.06)' : 'rgba(27,42,74,0.08)');
 	const spacer = c['--spacer-color'] ?? (theme.isNight ? 'rgba(255,255,255,0.2)' : 'rgba(27,42,74,0.2)');
-	const keyShadow = theme.borderless
-		? 'none'
-		: theme.isNight
-			? '0 1.5px 0 rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.25)'
+	const keyShadow =
+		theme.borderless || theme.isNight
+			? 'none'
 			: '0 1.5px 0 rgba(27, 42, 74, 0.14), 0 1px 2px rgba(27, 42, 74, 0.06)';
 	const smartbarBg = c['--smartbar-background'] ?? 'transparent';
 

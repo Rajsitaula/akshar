@@ -580,7 +580,7 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         )
         val popupEnabled = boolean(
             key = "keyboard__popup_enabled",
-            default = true,
+            default = false,
         )
         val mergeHintPopupsEnabled = boolean(
             key = "keyboard__merge_hint_popups_enabled",

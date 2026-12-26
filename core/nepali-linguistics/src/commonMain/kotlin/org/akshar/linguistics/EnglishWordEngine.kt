@@ -46,6 +46,7 @@ class EnglishWordEngine(
     private val freqs: IntArray
     private val flagBits: IntArray
     private val hasLowercaseForm: BooleanArray
+    private val charMasks: IntArray
     private val bigramsByPrevious: Map<String, Map<String, Int>>
 
     /** `true` when no external Latin rows were supplied and the built-in starter list is in use. */
@@ -78,6 +79,7 @@ class EnglishWordEngine(
         freqs = IntArray(keys.size) { agg.getValue(keys[it]).freq }
         flagBits = IntArray(keys.size) { agg.getValue(keys[it]).flags }
         hasLowercaseForm = BooleanArray(keys.size) { agg.getValue(keys[it]).lower }
+        charMasks = IntArray(keys.size) { asciiCharMask(keys[it]) }
 
         val bg = HashMap<String, MutableMap<String, Int>>()
         for (b in STARTER_BIGRAMS + bigrams) {
@@ -221,31 +223,88 @@ class EnglishWordEngine(
     /** Dictionary words within a small weighted edit distance of [lowerToken], cheapest first. */
     internal fun corrections(lowerToken: String, maxCost: Double, allowOffensive: Boolean, overlay: UserLexiconOverlay?): List<Correction> {
         val found = HashMap<Int, Double>()
+        val n = lowerToken.length
+        var buf0 = DoubleArray(n + 4)
+        var buf1 = DoubleArray(n + 4)
+        var buf2 = DoubleArray(n + 4)
         fun consider(i: Int) {
             if (i < 0 || keys[i] == lowerToken || found.containsKey(i)) return
             if (!allowed(i, allowOffensive, overlay)) return
-            val d = cost(lowerToken, keys[i], maxCost)
+            val w = keys[i]
+            val needed = w.length + 1
+            if (needed > buf0.size) {
+                buf0 = DoubleArray(needed)
+                buf1 = DoubleArray(needed)
+                buf2 = DoubleArray(needed)
+            }
+            val d = costWithScratch(lowerToken, w, maxCost, buf0, buf1, buf2)
             if (d <= maxCost) found[i] = d
         }
         // 1. All single edits (catches first-letter errors cheaply via binary search).
-        val n = lowerToken.length
-        for (p in 0 until n) consider(indexOf(lowerToken.removeRange(p, p + 1)))
-        for (p in 0 until n - 1) {
-            val c = lowerToken.toCharArray()
-            val t = c[p]; c[p] = c[p + 1]; c[p + 1] = t
-            consider(indexOf(c.concatToString()))
+        if (n > 1) {
+            val delBuf = CharArray(n - 1)
+            for (p in 0 until n) {
+                for (k in 0 until p) delBuf[k] = lowerToken[k]
+                for (k in p + 1 until n) delBuf[k - 1] = lowerToken[k]
+                consider(indexOf(delBuf.concatToString()))
+            }
         }
-        for (p in 0..n) for (ch in 'a'..'z') consider(indexOf(lowerToken.substring(0, p) + ch + lowerToken.substring(p)))
-        for (p in 0 until n) for (ch in 'a'..'z') {
-            if (ch != lowerToken[p]) consider(indexOf(lowerToken.substring(0, p) + ch + lowerToken.substring(p + 1)))
+        val swapBuf = lowerToken.toCharArray()
+        for (p in 0 until n - 1) {
+            val a = swapBuf[p]
+            val b = swapBuf[p + 1]
+            if (a != b) {
+                swapBuf[p] = b
+                swapBuf[p + 1] = a
+                consider(indexOf(swapBuf.concatToString()))
+                swapBuf[p] = a
+                swapBuf[p + 1] = b
+            }
+        }
+        val insBuf = CharArray(n + 1)
+        for (p in 0..n) {
+            for (k in 0 until p) insBuf[k] = lowerToken[k]
+            for (k in p until n) insBuf[k + 1] = lowerToken[k]
+            for (ch in 'a'..'z') {
+                insBuf[p] = ch
+                consider(indexOf(insBuf.concatToString()))
+            }
+        }
+        val subBuf = lowerToken.toCharArray()
+        for (p in 0 until n) {
+            val orig = subBuf[p]
+            for (ch in 'a'..'z') {
+                if (ch != orig) {
+                    subBuf[p] = ch
+                    consider(indexOf(subBuf.concatToString()))
+                }
+            }
+            subBuf[p] = orig
         }
         // 2. Longer tokens: bounded scan of words sharing the first letter (two edits allowed).
+        // Exact lower-bound bitmask prefilter: every distinct ASCII letter missing on either side
+        // costs at least MIN_EDIT_COST (0.6) to insert/delete/substitute, so > maxCost / 0.6
+        // distinct missing letters can never pass the cost threshold.
         if (n >= 5 && maxCost > 1.0) {
+            val firstChar = lowerToken[0]
             val first = lowerToken.substring(0, 1)
+            val tokenMask = asciiCharMask(lowerToken)
+            val maxDistinctDiff = (maxCost / MIN_EDIT_COST + 1e-9).toInt()
+            val minLen = n - 2
+            val maxLen = n + 2
             var i = lowerBound(keys, first)
-            while (i < keys.size && keys[i].startsWith(first)) {
-                val len = keys[i].length
-                if (len >= n - 2 && len <= n + 2) consider(i)
+            while (i < keys.size) {
+                val w = keys[i]
+                if (w.isEmpty() || w[0] != firstChar) break
+                val len = w.length
+                if (len in minLen..maxLen) {
+                    val m = charMasks[i]
+                    if ((tokenMask and m.inv()).countOneBits() <= maxDistinctDiff &&
+                        (m and tokenMask.inv()).countOneBits() <= maxDistinctDiff
+                    ) {
+                        consider(i)
+                    }
+                }
                 i++
             }
         }
@@ -409,10 +468,17 @@ class EnglishWordEngine(
         }
 
         // QWERTY rows used for neighbouring-key substitution costs.
+        private const val MIN_EDIT_COST: Double = 0.6
         private val QWERTY_ROWS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
 
-        /** 0.6 for horizontally neighbouring QWERTY keys, 0.8 for vertical neighbours, else 1.0. */
-        private fun qwertySubstitutionCost(a: Char, b: Char): Double {
+        /** Precomputed O(1) 26x26 substitution cost table for ASCII `'a'..'z'`. */
+        private val QWERTY_SUB_TABLE: DoubleArray = DoubleArray(26 * 26) { idx ->
+            val a = ('a'.code + idx / 26).toChar()
+            val b = ('a'.code + idx % 26).toChar()
+            computeQwertySubstitutionCost(a, b)
+        }
+
+        private fun computeQwertySubstitutionCost(a: Char, b: Char): Double {
             for ((r, row) in QWERTY_ROWS.withIndex()) {
                 val i = row.indexOf(a)
                 if (i < 0) continue
@@ -425,9 +491,41 @@ class EnglishWordEngine(
             return 1.0
         }
 
+        /** 0.6 for horizontally neighbouring QWERTY keys, 0.8 for vertical neighbours, else 1.0. */
+        private fun qwertySubstitutionCost(a: Char, b: Char): Double {
+            val ai = a.code - 'a'.code
+            val bi = b.code - 'a'.code
+            if (ai in 0..25 && bi in 0..25) return QWERTY_SUB_TABLE[ai * 26 + bi]
+            return 1.0
+        }
+
+        private fun asciiCharMask(word: String): Int {
+            var mask = 0
+            for (i in word.indices) {
+                val bit = word[i].code - 'a'.code
+                if (bit in 0..25) mask = mask or (1 shl bit)
+            }
+            return mask
+        }
+
         /** Weighted edit cost between lower-case [typed] and dictionary key [word]. */
         internal fun cost(typed: String, word: String, maxCost: Double): Double = WeightedEditDistance.distance(
             typed, word, maxCost,
+            substitution = { x, y -> qwertySubstitutionCost(x, y) },
+            insertion = { c, prev -> if (c == prev) 0.6 else 1.0 },
+            deletion = { c, prev -> if (c == prev) 0.6 else 1.0 },
+            transposition = 0.5,
+        )
+
+        private fun costWithScratch(
+            typed: String,
+            word: String,
+            maxCost: Double,
+            buf0: DoubleArray,
+            buf1: DoubleArray,
+            buf2: DoubleArray,
+        ): Double = WeightedEditDistance.distance(
+            typed, word, maxCost, buf0, buf1, buf2,
             substitution = { x, y -> qwertySubstitutionCost(x, y) },
             insertion = { c, prev -> if (c == prev) 0.6 else 1.0 },
             deletion = { c, prev -> if (c == prev) 0.6 else 1.0 },

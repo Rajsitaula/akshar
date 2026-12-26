@@ -49,62 +49,66 @@ object AksharHardwareKeyboardMapper {
     }
 
     /**
-     * Converts a physical US-QWERTY Android [keyCode] plus [isShiftPressed] into the corresponding
-     * ASCII keycap character, or `null` for non-character keys (arrows, navigation, function keys).
+     * Converts a physical US-QWERTY Android [keyCode] plus [isShiftPressed] (and optional
+     * [isCapsLockOn] for A..Z letter keys) into the corresponding ASCII keycap character, or
+     * `null` for non-character keys (arrows, navigation, function keys).
      */
-    fun keyCodeToUsAscii(keyCode: Int, isShiftPressed: Boolean): Char? = when (keyCode) {
-        KeyEvent.KEYCODE_GRAVE -> if (isShiftPressed) '~' else '`'
-        KeyEvent.KEYCODE_1 -> if (isShiftPressed) '!' else '1'
-        KeyEvent.KEYCODE_2 -> if (isShiftPressed) '@' else '2'
-        KeyEvent.KEYCODE_3 -> if (isShiftPressed) '#' else '3'
-        KeyEvent.KEYCODE_4 -> if (isShiftPressed) '$' else '4'
-        KeyEvent.KEYCODE_5 -> if (isShiftPressed) '%' else '5'
-        KeyEvent.KEYCODE_6 -> if (isShiftPressed) '^' else '6'
-        KeyEvent.KEYCODE_7 -> if (isShiftPressed) '&' else '7'
-        KeyEvent.KEYCODE_8 -> if (isShiftPressed) '*' else '8'
-        KeyEvent.KEYCODE_9 -> if (isShiftPressed) '(' else '9'
-        KeyEvent.KEYCODE_0 -> if (isShiftPressed) ')' else '0'
-        KeyEvent.KEYCODE_MINUS -> if (isShiftPressed) '_' else '-'
-        KeyEvent.KEYCODE_EQUALS -> if (isShiftPressed) '+' else '='
+    fun keyCodeToUsAscii(keyCode: Int, isShiftPressed: Boolean, isCapsLockOn: Boolean = false): Char? {
+        val letterShifted = isShiftPressed xor isCapsLockOn
+        return when (keyCode) {
+            KeyEvent.KEYCODE_GRAVE -> if (isShiftPressed) '~' else '`'
+            KeyEvent.KEYCODE_1 -> if (isShiftPressed) '!' else '1'
+            KeyEvent.KEYCODE_2 -> if (isShiftPressed) '@' else '2'
+            KeyEvent.KEYCODE_3 -> if (isShiftPressed) '#' else '3'
+            KeyEvent.KEYCODE_4 -> if (isShiftPressed) '$' else '4'
+            KeyEvent.KEYCODE_5 -> if (isShiftPressed) '%' else '5'
+            KeyEvent.KEYCODE_6 -> if (isShiftPressed) '^' else '6'
+            KeyEvent.KEYCODE_7 -> if (isShiftPressed) '&' else '7'
+            KeyEvent.KEYCODE_8 -> if (isShiftPressed) '*' else '8'
+            KeyEvent.KEYCODE_9 -> if (isShiftPressed) '(' else '9'
+            KeyEvent.KEYCODE_0 -> if (isShiftPressed) ')' else '0'
+            KeyEvent.KEYCODE_MINUS -> if (isShiftPressed) '_' else '-'
+            KeyEvent.KEYCODE_EQUALS -> if (isShiftPressed) '+' else '='
 
-        KeyEvent.KEYCODE_Q -> if (isShiftPressed) 'Q' else 'q'
-        KeyEvent.KEYCODE_W -> if (isShiftPressed) 'W' else 'w'
-        KeyEvent.KEYCODE_E -> if (isShiftPressed) 'E' else 'e'
-        KeyEvent.KEYCODE_R -> if (isShiftPressed) 'R' else 'r'
-        KeyEvent.KEYCODE_T -> if (isShiftPressed) 'T' else 't'
-        KeyEvent.KEYCODE_Y -> if (isShiftPressed) 'Y' else 'y'
-        KeyEvent.KEYCODE_U -> if (isShiftPressed) 'U' else 'u'
-        KeyEvent.KEYCODE_I -> if (isShiftPressed) 'I' else 'i'
-        KeyEvent.KEYCODE_O -> if (isShiftPressed) 'O' else 'o'
-        KeyEvent.KEYCODE_P -> if (isShiftPressed) 'P' else 'p'
-        KeyEvent.KEYCODE_LEFT_BRACKET -> if (isShiftPressed) '{' else '['
-        KeyEvent.KEYCODE_RIGHT_BRACKET -> if (isShiftPressed) '}' else ']'
-        KeyEvent.KEYCODE_BACKSLASH -> if (isShiftPressed) '|' else '\\'
+            KeyEvent.KEYCODE_Q -> if (letterShifted) 'Q' else 'q'
+            KeyEvent.KEYCODE_W -> if (letterShifted) 'W' else 'w'
+            KeyEvent.KEYCODE_E -> if (letterShifted) 'E' else 'e'
+            KeyEvent.KEYCODE_R -> if (letterShifted) 'R' else 'r'
+            KeyEvent.KEYCODE_T -> if (letterShifted) 'T' else 't'
+            KeyEvent.KEYCODE_Y -> if (letterShifted) 'Y' else 'y'
+            KeyEvent.KEYCODE_U -> if (letterShifted) 'U' else 'u'
+            KeyEvent.KEYCODE_I -> if (letterShifted) 'I' else 'i'
+            KeyEvent.KEYCODE_O -> if (letterShifted) 'O' else 'o'
+            KeyEvent.KEYCODE_P -> if (letterShifted) 'P' else 'p'
+            KeyEvent.KEYCODE_LEFT_BRACKET -> if (isShiftPressed) '{' else '['
+            KeyEvent.KEYCODE_RIGHT_BRACKET -> if (isShiftPressed) '}' else ']'
+            KeyEvent.KEYCODE_BACKSLASH -> if (isShiftPressed) '|' else '\\'
 
-        KeyEvent.KEYCODE_A -> if (isShiftPressed) 'A' else 'a'
-        KeyEvent.KEYCODE_S -> if (isShiftPressed) 'S' else 's'
-        KeyEvent.KEYCODE_D -> if (isShiftPressed) 'D' else 'd'
-        KeyEvent.KEYCODE_F -> if (isShiftPressed) 'F' else 'f'
-        KeyEvent.KEYCODE_G -> if (isShiftPressed) 'G' else 'g'
-        KeyEvent.KEYCODE_H -> if (isShiftPressed) 'H' else 'h'
-        KeyEvent.KEYCODE_J -> if (isShiftPressed) 'J' else 'j'
-        KeyEvent.KEYCODE_K -> if (isShiftPressed) 'K' else 'k'
-        KeyEvent.KEYCODE_L -> if (isShiftPressed) 'L' else 'l'
-        KeyEvent.KEYCODE_SEMICOLON -> if (isShiftPressed) ':' else ';'
-        KeyEvent.KEYCODE_APOSTROPHE -> if (isShiftPressed) '"' else '\''
+            KeyEvent.KEYCODE_A -> if (letterShifted) 'A' else 'a'
+            KeyEvent.KEYCODE_S -> if (letterShifted) 'S' else 's'
+            KeyEvent.KEYCODE_D -> if (letterShifted) 'D' else 'd'
+            KeyEvent.KEYCODE_F -> if (letterShifted) 'F' else 'f'
+            KeyEvent.KEYCODE_G -> if (letterShifted) 'G' else 'g'
+            KeyEvent.KEYCODE_H -> if (letterShifted) 'H' else 'h'
+            KeyEvent.KEYCODE_J -> if (letterShifted) 'J' else 'j'
+            KeyEvent.KEYCODE_K -> if (letterShifted) 'K' else 'k'
+            KeyEvent.KEYCODE_L -> if (letterShifted) 'L' else 'l'
+            KeyEvent.KEYCODE_SEMICOLON -> if (isShiftPressed) ':' else ';'
+            KeyEvent.KEYCODE_APOSTROPHE -> if (isShiftPressed) '"' else '\''
 
-        KeyEvent.KEYCODE_Z -> if (isShiftPressed) 'Z' else 'z'
-        KeyEvent.KEYCODE_X -> if (isShiftPressed) 'X' else 'x'
-        KeyEvent.KEYCODE_C -> if (isShiftPressed) 'C' else 'c'
-        KeyEvent.KEYCODE_V -> if (isShiftPressed) 'V' else 'v'
-        KeyEvent.KEYCODE_B -> if (isShiftPressed) 'B' else 'b'
-        KeyEvent.KEYCODE_N -> if (isShiftPressed) 'N' else 'n'
-        KeyEvent.KEYCODE_M -> if (isShiftPressed) 'M' else 'm'
-        KeyEvent.KEYCODE_COMMA -> if (isShiftPressed) '<' else ','
-        KeyEvent.KEYCODE_PERIOD -> if (isShiftPressed) '>' else '.'
-        KeyEvent.KEYCODE_SLASH -> if (isShiftPressed) '?' else '/'
+            KeyEvent.KEYCODE_Z -> if (letterShifted) 'Z' else 'z'
+            KeyEvent.KEYCODE_X -> if (letterShifted) 'X' else 'x'
+            KeyEvent.KEYCODE_C -> if (letterShifted) 'C' else 'c'
+            KeyEvent.KEYCODE_V -> if (letterShifted) 'V' else 'v'
+            KeyEvent.KEYCODE_B -> if (letterShifted) 'B' else 'b'
+            KeyEvent.KEYCODE_N -> if (letterShifted) 'N' else 'n'
+            KeyEvent.KEYCODE_M -> if (letterShifted) 'M' else 'm'
+            KeyEvent.KEYCODE_COMMA -> if (isShiftPressed) '<' else ','
+            KeyEvent.KEYCODE_PERIOD -> if (isShiftPressed) '>' else '.'
+            KeyEvent.KEYCODE_SLASH -> if (isShiftPressed) '?' else '/'
 
-        else -> null
+            else -> null
+        }
     }
 
     /**
@@ -127,6 +131,7 @@ object AksharHardwareKeyboardMapper {
         keyboardMode: KeyboardMode,
         keyVariation: KeyVariation,
         inputVariation: InputAttributes.Variation,
+        isCapsLockOn: Boolean = false,
     ): HardwareKeyAction {
         if (hasShortcutModifier) {
             return HardwareKeyAction.Passthrough
@@ -165,7 +170,7 @@ object AksharHardwareKeyboardMapper {
         }
 
         if (NepaliHardwareKeyMapper.isDirectDevanagariLayout(layout)) {
-            val ascii = keyCodeToUsAscii(keyCode, isShiftPressed) ?: return HardwareKeyAction.Passthrough
+            val ascii = keyCodeToUsAscii(keyCode, isShiftPressed, isCapsLockOn) ?: return HardwareKeyAction.Passthrough
             val mapped = NepaliHardwareKeyMapper.mapDirectKey(layout, ascii) ?: ascii.toString()
             return HardwareKeyAction.CommitText(mapped)
         }
@@ -173,7 +178,7 @@ object AksharHardwareKeyboardMapper {
         // Romanized Nepali: route printable characters through Akshar's composing + transliteration pipeline.
         val printable = when {
             unicodeChar >= 0x20 && unicodeChar != 0x7F -> unicodeChar.toChar()
-            else -> keyCodeToUsAscii(keyCode, isShiftPressed)
+            else -> keyCodeToUsAscii(keyCode, isShiftPressed, isCapsLockOn)
         } ?: return HardwareKeyAction.Passthrough
 
         return HardwareKeyAction.CommitText(printable.toString())

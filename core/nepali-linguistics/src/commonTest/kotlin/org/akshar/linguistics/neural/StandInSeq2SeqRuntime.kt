@@ -29,6 +29,7 @@ import kotlin.math.ln
  * @param incremental `true` imitates the cached decoder layout, `false` the whole-prefix layout.
  */
 class StandInSeq2SeqRuntime(override val incremental: Boolean) : Seq2SeqStepRuntime {
+    var encodeCalls = 0
     var decodeCalls = 0
     var lastRows = 0
     var openEncodings = 0
@@ -51,6 +52,7 @@ class StandInSeq2SeqRuntime(override val incremental: Boolean) : Seq2SeqStepRunt
     }
 
     override fun encode(sourceIds: LongArray): EncodedSource {
+        encodeCalls++
         openEncodings++
         return Encoded(IntArray(sourceIds.size - 1) { (sourceIds[it + 1] - FIRST_LETTER_ID).toInt() })
     }

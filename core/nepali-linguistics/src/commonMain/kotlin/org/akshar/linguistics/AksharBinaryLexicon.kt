@@ -130,6 +130,14 @@ class AksharBinaryLexicon private constructor(
 
     private val wordMetaTable: IntArray get() = wordMetaTableLazy.value
 
+    /**
+     * Eagerly materializes the compact [wordMetaTable] off the typing path so the first keystroke
+     * pays zero lazy-index initialization latency.
+     */
+    fun warmUpIndexes() {
+        wordMetaTable
+    }
+
     private fun buildWordMetaTable(): IntArray {
         val table = IntArray(wordCount)
         val blockCount = wordBlockOffsets.size

@@ -67,7 +67,8 @@
 	let actionsCollapsed = $state(false);
 	let showActionsWhileComposing = $state(false);
 
-	// Settings state
+	// Settings state (matches Android Akshar defaults: keypress popup off by default)
+	let showKeyPressPopup = $state(false);
 	let showNumberRow = $state(false);
 	let preetiIkarReorder = $state(false);
 	let hardwareKeyMapping = $state(true);
@@ -102,6 +103,12 @@
 
 	// Key press & long-press popup state
 	let pressedKeyId = $state<string | null>(null);
+	let activeKeyPreview = $state<{
+		label: string;
+		xPercent: number;
+		rowIdx: number;
+		rowCount: number;
+	} | null>(null);
 	let activePopup = $state<{
 		keyId: string;
 		items: ResolvedPopupItem[];
@@ -396,8 +403,11 @@
 		const { start, end } = readSelection();
 		pushUndo();
 
-		// Full stop smart handling (`।` or `.`)
-		if (code === 2404 && isNepaliLayout(layoutId)) {
+		const isPreetiFull = layoutId === 'nepali_bakaman_preeti';
+
+		// Full stop smart handling (`।` or `.`) for Romanized / Bakaman / Alphabet / Phonetic.
+		// Preeti Half-Shift handles `.` -> `।`, `..` -> `॥`, and `=` -> `.` natively via composer.
+		if (code === 2404 && isNepaliLayout(layoutId) && !isPreetiFull) {
 			const before = value.slice(0, start);
 			const edit = applyFullStop(before, 'default', prevWasAutoFullStop);
 			prevWasAutoFullStop = !edit.isSwap && edit.insert === '।';
@@ -420,13 +430,12 @@
 
 		if (isDevanagariDirectLayout(layoutId)) {
 			const before = value.slice(0, start);
-			const usePreeti =
-				preetiIkarReorder &&
-				(layoutId === 'nepali_bakaman' || layoutId === 'nepali_bakaman_preeti');
-			const edit = composeDevanagari(before, output, usePreeti);
+			const usePreeti = isPreetiFull || (preetiIkarReorder && layoutId === 'nepali_bakaman');
+			const edit = composeDevanagari(before, output, usePreeti, isPreetiFull);
 			const delStart = Math.max(0, start - edit.deleteBefore);
 			replaceRange(delStart, end, edit.insert);
 		} else {
+			if (output === '\uE000') return;
 			replaceRange(start, end, output);
 		}
 	}
@@ -506,8 +515,8 @@
 		pushUndo();
 		const before = value.slice(0, start);
 		const usePreeti =
-			preetiIkarReorder &&
-			(layoutId === 'nepali_bakaman' || layoutId === 'nepali_bakaman_preeti');
+			layoutId === 'nepali_bakaman_preeti' ||
+			(preetiIkarReorder && layoutId === 'nepali_bakaman');
 		const delLen = computeDeleteCount(before, usePreeti);
 		replaceRange(Math.max(0, start - delLen), start, '');
 	}
@@ -602,8 +611,19 @@
 	}
 
 	// -------------------------------------------------------------------------
-	// Pointer handling for keys (zero focus steal + 300ms long press)
+	// Pointer handling for keys (zero focus steal + optional compact M3E popup + 300ms long press)
 	// -------------------------------------------------------------------------
+	function isEligibleForKeyPressPopup(key: ResolvedKey): boolean {
+		return (
+			!key.isSpace &&
+			!key.isEnter &&
+			!key.isShift &&
+			!key.isDelete &&
+			!key.isModifier &&
+			Boolean(key.displayLabel)
+		);
+	}
+
 	function onKeyPointerDown(e: PointerEvent, key: ResolvedKey, rowIdx: number, colIdx: number, rowLen: number) {
 		e.preventDefault();
 		activePopup = null;
@@ -611,15 +631,38 @@
 		longPressTriggered = false;
 
 		if (e.button === 2 || (e.altKey && key.popupItems.length > 0)) {
+			activeKeyPreview = null;
 			openKeyPopup(key, rowIdx, colIdx, rowLen);
 			longPressTriggered = true;
 			return;
+		}
+
+		if (showKeyPressPopup && isEligibleForKeyPressPopup(key)) {
+			const btn = e.currentTarget as HTMLElement | null;
+			const stage = btn?.closest('.keys-stage') as HTMLElement | null;
+			let rawPercent = ((colIdx + 0.5) / Math.max(1, rowLen)) * 100;
+			if (btn && stage) {
+				const btnRect = btn.getBoundingClientRect();
+				const stageRect = stage.getBoundingClientRect();
+				if (stageRect.width > 0) {
+					rawPercent = ((btnRect.left + btnRect.width / 2 - stageRect.left) / stageRect.width) * 100;
+				}
+			}
+			activeKeyPreview = {
+				label: key.displayLabel,
+				xPercent: Math.min(96, Math.max(4, rawPercent)),
+				rowIdx,
+				rowCount: keyRows.length
+			};
+		} else {
+			activeKeyPreview = null;
 		}
 
 		if (key.popupItems.length > 0) {
 			clearTimers();
 			longPressTimer = setTimeout(() => {
 				longPressTriggered = true;
+				activeKeyPreview = null;
 				openKeyPopup(key, rowIdx, colIdx, rowLen);
 			}, 300);
 		}
@@ -629,6 +672,7 @@
 		e.preventDefault();
 		clearTimers();
 		pressedKeyId = null;
+		activeKeyPreview = null;
 		if (!longPressTriggered) {
 			handleVirtualKey(key);
 		}
@@ -638,6 +682,7 @@
 	function onKeyPointerCancel() {
 		clearTimers();
 		pressedKeyId = null;
+		activeKeyPreview = null;
 	}
 
 	function onKeyContextMenu(e: MouseEvent, key: ResolvedKey, rowIdx: number, colIdx: number, rowLen: number) {
@@ -692,6 +737,7 @@
 	// Physical Keyboard Integration (scoped ONLY to the focused composer!)
 	// -------------------------------------------------------------------------
 	function onComposerKeydown(e: KeyboardEvent) {
+		if (e.isComposing || e.keyCode === 229) return;
 		if (e.ctrlKey || e.metaKey || e.altKey) return;
 
 		if (e.key === 'Escape') {
@@ -751,7 +797,10 @@
 				handleSpace();
 				return;
 			}
-			const mapped = mapHardwareKey(layoutId, e.code, e.shiftKey);
+			const isLetterKey = /^Key[A-Z]$/.test(e.code);
+			const capsOn = Boolean(e.getModifierState?.('CapsLock'));
+			const effectiveShift = isLetterKey ? e.shiftKey !== capsOn : e.shiftKey;
+			const mapped = mapHardwareKey(layoutId, e.code, effectiveShift);
 			if (mapped) {
 				e.preventDefault();
 				handleDirectCharacter(mapped, mapped === '।' ? 2404 : undefined);
@@ -882,6 +931,7 @@
 
 	function resetDemo() {
 		clearComposer();
+		showKeyPressPopup = false;
 		showNumberRow = false;
 		preetiIkarReorder = false;
 		themeOverrideId = null;
@@ -1031,12 +1081,14 @@
 		{:else if activePanel === 'more'}
 			<div class="panel-stage">
 				<QuickActionsPanel
+					{showKeyPressPopup}
 					{showNumberRow}
 					{preetiIkarReorder}
 					{hardwareKeyMapping}
 					{mobileVirtualOnly}
 					clipboardItems={demoClipboard}
 					composerText={value}
+					onToggleKeyPressPopup={() => (showKeyPressPopup = !showKeyPressPopup)}
 					onToggleNumberRow={() => (showNumberRow = !showNumberRow)}
 					onTogglePreetiIkar={() => (preetiIkarReorder = !preetiIkarReorder)}
 					onToggleHardwareMapping={() => (hardwareKeyMapping = !hardwareKeyMapping)}
@@ -1393,6 +1445,20 @@
 					</div>
 				{/each}
 
+				<!-- Compact M3E Floating Keypress Preview Bubble (opt-in; off by default) -->
+				{#if activeKeyPreview && !activePopup}
+					{@const rowTopPct = (activeKeyPreview.rowIdx / Math.max(1, activeKeyPreview.rowCount)) * 100}
+					<div
+						class="key-press-bubble"
+						aria-hidden="true"
+						style:left={`${activeKeyPreview.xPercent}%`}
+						style:top={`calc(${rowTopPct}% - 48px)`}
+						lang={isNepaliLayout(layoutId) ? 'ne' : 'en'}
+					>
+						{activeKeyPreview.label}
+					</div>
+				{/if}
+
 				<!-- Long-press Floating Popup Box -->
 				{#if activePopup}
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1545,13 +1611,15 @@
 	}
 
 	.dock-btn {
-		padding: 0.22rem 0.62rem;
-		border-radius: var(--radius-xs);
+		min-width: 4.2rem;
+		padding: 0.24rem 0.72rem;
+		border-radius: var(--radius-pill);
 		border: 1px solid var(--border-subtle);
 		background: transparent;
 		color: var(--ink-primary);
 		font-size: 0.78rem;
 		font-weight: 600;
+		text-align: center;
 		cursor: pointer;
 	}
 
@@ -1924,14 +1992,16 @@
 		font-size: clamp(1rem, 1.9vw, 1.32rem);
 	}
 
-	.keycap:hover {
-		filter: brightness(0.985);
+	@media (hover: hover) and (pointer: fine) {
+		.keycap:hover {
+			filter: brightness(0.985);
+		}
 	}
 
 	.keycap.pressed,
 	.keycap:active {
 		background: var(--kb-surface-pressed);
-		transform: translateY(1px);
+		transform: translateY(1px) scale(0.98);
 	}
 
 	/* ONLY Enter is solid Crimson (#C8102E) with crisp white icon! */
@@ -1996,9 +2066,9 @@
 		font-family: var(--font-display);
 		font-size: clamp(0.76rem, 1.1vw, 0.92rem);
 		font-weight: 600;
-		letter-spacing: 0.08em;
+		letter-spacing: 0.02em;
 		color: var(--kb-on-surface-variant);
-		opacity: 0.42;
+		opacity: 0.44;
 	}
 
 	.space-watermark:lang(ne) {
@@ -2011,6 +2081,31 @@
 		stroke-width: 1.85;
 		stroke-linecap: round;
 		stroke-linejoin: round;
+	}
+
+	/* Compact M3E Floating Keypress Preview Bubble (opt-in; mirrors Android PopupBaseBox) */
+	.key-press-bubble {
+		position: absolute;
+		z-index: 22;
+		transform: translateX(-50%);
+		min-width: 44px;
+		height: 46px;
+		padding: 0 10px;
+		border-radius: 14px;
+		background: var(--kb-popup-bg);
+		color: var(--kb-on-surface);
+		border: 1px solid var(--kb-key-border);
+		box-shadow: var(--shadow-popover);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-family: var(--font-ui);
+		font-size: 1.38rem;
+		font-weight: 500;
+		line-height: 1.28;
+		white-space: nowrap;
+		overflow: visible;
+		pointer-events: none;
 	}
 
 	/* Long-press Popup Box */

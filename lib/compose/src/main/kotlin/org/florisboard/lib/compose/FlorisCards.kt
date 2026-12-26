@@ -61,7 +61,7 @@ object FlorisCardDefaults {
 }
 
 object BoxDefaults {
-    val OutlinedBoxShape = RoundedCornerShape(8.dp)
+    val OutlinedBoxShape = RoundedCornerShape(16.dp)
 
     val ContentPadding = PaddingValues(all = 0.dp)
 }
@@ -71,7 +71,7 @@ fun FlorisSimpleCard(
     modifier: Modifier = Modifier,
     text: String,
     secondaryText: String? = null,
-    backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     contentPadding: PaddingValues = FlorisCardDefaults.ContentPadding,
     icon: (@Composable () -> Unit)? = null,
@@ -81,14 +81,13 @@ fun FlorisSimpleCard(
         onClick = onClick ?: { },
         enabled = onClick != null,
         modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             contentColor = contentColor,
             containerColor = backgroundColor,
             disabledContainerColor = backgroundColor,
             disabledContentColor = contentColor,
-        )
-        //backgroundColor = backgroundColor,
-        //contentColor = contentColor,
+        ),
     ) {
         Row(
             modifier = Modifier.padding(contentPadding),
@@ -129,8 +128,8 @@ fun FlorisErrorCard(
 ) {
     FlorisSimpleCard(
         modifier = modifier,
-        backgroundColor = Color.Red,
-        contentColor = Color.White,
+        backgroundColor = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
         onClick = onClick,
         icon = if (showIcon) ({ Icon(
             modifier = Modifier
@@ -154,8 +153,8 @@ fun FlorisWarningCard(
 ) {
     FlorisSimpleCard(
         modifier = modifier,
-        backgroundColor = Color.Yellow,
-        contentColor = Color.Black,
+        backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         onClick = onClick,
         icon = if (showIcon) ({ Icon(
             modifier = Modifier

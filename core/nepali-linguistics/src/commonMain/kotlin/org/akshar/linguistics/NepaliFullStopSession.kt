@@ -65,6 +65,15 @@ class NepaliFullStopSession {
     }
 
     /**
+     * `true` when the last applied full-stop tap inserted an automatic `।` that might need to be
+     * restored to `.` on the next character (fast O(1) guard to avoid editor IPC on every keystroke).
+     */
+    fun hasPendingDanda(): Boolean {
+        val previous = lastStep ?: return false
+        return !previous.isSwap && previous.insert == DANDA
+    }
+
+    /**
      * Returns `true` when the `।` this key just inserted must become `.` before [typed] is
      * committed. A mark the user chose with a second tap is never changed.
      */

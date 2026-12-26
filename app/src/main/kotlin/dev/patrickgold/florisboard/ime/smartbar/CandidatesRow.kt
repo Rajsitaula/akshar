@@ -37,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -300,8 +301,13 @@ private fun CandidateItem(
     } else {
         FlorisImeUi.SmartbarCandidateWord
     }.elementName
-    val attributes = mapOf("auto-commit" to if (candidate.isEligibleForAutoCommit) 1 else 0)
+    val attributes = remember(candidate.isEligibleForAutoCommit) {
+        mapOf("auto-commit" to if (candidate.isEligibleForAutoCommit) 1 else 0)
+    }
     val selector = if (isPressed) SnyggSelector.PRESSED else SnyggSelector.NONE
+    val latestOnClick by rememberUpdatedState(onClick)
+    val latestOnLongPress by rememberUpdatedState(onLongPress)
+    val latestLongPressDelay by rememberUpdatedState(longPressDelay)
 
     SnyggRow(
         elementName = elementName,
@@ -313,26 +319,26 @@ private fun CandidateItem(
                 contentDescription = a11yDescription
                 role = Role.Button
             }
-            .pointerInput(candidate, longPressDelay) {
+            .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     isPressed = true
                     if (down.pressed != down.previousPressed) down.consume()
                     var upOrCancel: PointerInputChange? = null
                     try {
-                        upOrCancel = withTimeout(longPressDelay) {
+                        upOrCancel = withTimeout(latestLongPressDelay) {
                             waitForUpOrCancellation()
                         }
                         upOrCancel?.let { if (it.pressed != it.previousPressed) it.consume() }
                     } catch (_: PointerEventTimeoutCancellationException) {
-                        if (onLongPress()) {
+                        if (latestOnLongPress()) {
                             upOrCancel = null
                             isPressed = false
                         }
                         waitForUpOrCancellation()?.let { if (it.pressed != it.previousPressed) it.consume() }
                     }
                     if (upOrCancel != null) {
-                        onClick()
+                        latestOnClick()
                     }
                     isPressed = false
                 }

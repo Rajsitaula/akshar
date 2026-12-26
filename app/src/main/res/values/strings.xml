@@ -1202,6 +1202,9 @@
     <string name="akshar__a11y__language_switch">Switch language, current layout: {layout}</string>
     <string name="akshar__a11y__zwj">Zero-width joiner (ZWJ). Long press or Shift for zero-width non-joiner (ZWNJ).</string>
     <string name="akshar__a11y__zwnj">Zero-width non-joiner (ZWNJ). Long press for zero-width joiner (ZWJ).</string>
+    <string name="akshar__a11y__navigate_back">Navigate back</string>
+    <string name="akshar__a11y__back_to_keyboard">Back to keyboard</string>
+    <string name="akshar__a11y__backspace">Backspace</string>
     <string name="akshar__undo_chip__label">Undo: {committed} -> {raw}</string>
     <string name="akshar__emoji_search__open">Search Nepali and English emoji</string>
     <string name="akshar__emoji_search__close">Close emoji search</string>

@@ -1,0 +1,228 @@
+{
+  "$schema_version": "1.0.0",
+  "metadata": {
+    "id": "nepali_bakaman_preeti",
+    "name": "Nepali Preeti (Half-Shift)",
+    "native_name": "नेपाली · प्रीति (Preeti Half-Shift)",
+    "script": "Deva",
+    "locale": "ne-NP",
+    "version": "1.0.0",
+    "license": "Apache-2.0",
+    "project": "Akshar (अक्षर)",
+    "description": "Canonical single-source-of-truth machine-readable specification for Akshar's Preeti Half-Shift Nepali Unicode keyboard layout. Reproduces traditional Preeti (Remington) muscle memory including direct Shift half-consonants, visual-order pre-base ikar, post-base reph, paden, hook transforms, and composite vowels while outputting canonical NFC Nepali Unicode.",
+    "references": [
+      {
+        "id": "nepalityping_remington_preeti",
+        "name": "Nepali Keyboard Layout - Preeti / Remington Chart",
+        "url": "https://nepalityping.org/nepali-keyboard-layout",
+        "verified_date": "2026-12-26",
+        "notes": "Independently fetched and verified all 47 unshifted and 47 shifted US-QWERTY mappings."
+      },
+      {
+        "id": "akshar_preeti_converter",
+        "name": "Akshar PreetiUnicodeConverter clean-room reference",
+        "path": "core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/PreetiUnicodeConverter.kt",
+        "notes": "100% agreement across all 47 physical keys, composite vowels, hook glyphs, reph, and pre-base ikar."
+      },
+      {
+        "id": "nepalilanguagetools_alt_codes",
+        "name": "Nepali Typing Shortcut Keys & Alt Codes Reference",
+        "url": "https://nepalilanguagetools.com/blog/nepali-typing-shortcut-keys-alt-codes/",
+        "notes": "Cross-referenced against Preeti TTF glyph tables; conflicts documented in legacy_alt_codes."
+      }
+    ],
+    "conflict_resolutions": [
+      {
+        "key": "O (Shift+o) vs 3/# (घ / घ्)",
+        "resolution": "O maps to इ (U+0907, with O+{ -> ई), matching authentic Preeti and nepalityping.org. Shift+3 (#) maps to Nepali digit ३ (U+0969). घ् is entered via 3+\\ (घ+्) or long-press on घ.",
+        "reason": "Mapping O to घ् would make typing इ and ई impossible in Preeti."
+      },
+      {
+        "key": "m vs M",
+        "resolution": "Unshifted m is the traditional Preeti right-side hook modifier (km->फ, Km->फ्, em->झ, Em->झ्, pm->ऊ, qm->क्र, Qm->क्त); Shift+m (M) is visarga ः (U+0903). Raw hook marker is never emitted to the editor.",
+        "reason": "Matches authentic Preeti (Remington); Krutidev Hindi layouts put ब on m, which is NOT Nepali Preeti."
+      },
+      {
+        "key": "0, i, I half-consonants",
+        "resolution": "0 -> ण्, i -> ष्, I -> क्ष्, with contextual +f (ा) completion producing full ण, ष, क्ष (never malformed ण्ा, ष्ा, क्ष्ा).",
+        "reason": "Authentic Preeti forms full ण/ष/क्ष by appending the vertical stem ा (f)."
+      }
+    ]
+  },
+  "physical_hardware_mapping": {
+    "standard": "Traditional Nepali Preeti (Remington) 47-key US-QWERTY to Canonical Unicode",
+    "total_keys": 47,
+    "keys": [
+      { "normal_ascii": "`",  "shift_ascii": "~",  "key_code": "Backquote",    "normal": "ञ",  "shift": "ञ्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "1",  "shift_ascii": "!",  "key_code": "Digit1",       "normal": "ज्ञ", "shift": "१",   "category": "conjunct_digit" },
+      { "normal_ascii": "2",  "shift_ascii": "@",  "key_code": "Digit2",       "normal": "द्द", "shift": "२",   "category": "conjunct_digit" },
+      { "normal_ascii": "3",  "shift_ascii": "#",  "key_code": "Digit3",       "normal": "घ",  "shift": "३",   "category": "consonant_digit" },
+      { "normal_ascii": "4",  "shift_ascii": "$",  "key_code": "Digit4",       "normal": "द्ध", "shift": "४",   "category": "conjunct_digit" },
+      { "normal_ascii": "5",  "shift_ascii": "%",  "key_code": "Digit5",       "normal": "छ",  "shift": "५",   "category": "consonant_digit" },
+      { "normal_ascii": "6",  "shift_ascii": "^",  "key_code": "Digit6",       "normal": "ट",  "shift": "६",   "category": "consonant_digit" },
+      { "normal_ascii": "7",  "shift_ascii": "&",  "key_code": "Digit7",       "normal": "ठ",  "shift": "७",   "category": "consonant_digit" },
+      { "normal_ascii": "8",  "shift_ascii": "*",  "key_code": "Digit8",       "normal": "ड",  "shift": "८",   "category": "consonant_digit" },
+      { "normal_ascii": "9",  "shift_ascii": "(",  "key_code": "Digit9",       "normal": "ढ",  "shift": "९",   "category": "consonant_digit" },
+      { "normal_ascii": "0",  "shift_ascii": ")",  "key_code": "Digit0",       "normal": "ण्", "shift": "०",   "category": "half_consonant_digit" },
+      { "normal_ascii": "-",  "shift_ascii": "_",  "key_code": "Minus",        "normal": "(",  "shift": ")",   "category": "punctuation" },
+      { "normal_ascii": "=",  "shift_ascii": "+",  "key_code": "Equal",        "normal": ".",  "shift": "ं",   "category": "punctuation_modifier" },
+
+      { "normal_ascii": "q",  "shift_ascii": "Q",  "key_code": "KeyQ",         "normal": "त्र", "shift": "त्त", "category": "conjunct" },
+      { "normal_ascii": "w",  "shift_ascii": "W",  "key_code": "KeyW",         "normal": "ध",  "shift": "ध्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "e",  "shift_ascii": "E",  "key_code": "KeyE",         "normal": "भ",  "shift": "भ्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "r",  "shift_ascii": "R",  "key_code": "KeyR",         "normal": "च",  "shift": "च्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "t",  "shift_ascii": "T",  "key_code": "KeyT",         "normal": "त",  "shift": "त्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "y",  "shift_ascii": "Y",  "key_code": "KeyY",         "normal": "थ",  "shift": "थ्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "u",  "shift_ascii": "U",  "key_code": "KeyU",         "normal": "ग",  "shift": "ग्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "i",  "shift_ascii": "I",  "key_code": "KeyI",         "normal": "ष्", "shift": "क्ष्", "category": "half_consonant" },
+      { "normal_ascii": "o",  "shift_ascii": "O",  "key_code": "KeyO",         "normal": "य",  "shift": "इ",   "category": "consonant_vowel" },
+      { "normal_ascii": "p",  "shift_ascii": "P",  "key_code": "KeyP",         "normal": "उ",  "shift": "ए",   "category": "independent_vowel" },
+      { "normal_ascii": "[",  "shift_ascii": "{",  "key_code": "BracketLeft",  "normal": "ृ",  "shift": "र्",  "category": "vowel_reph" },
+      { "normal_ascii": "]",  "shift_ascii": "}",  "key_code": "BracketRight", "normal": "े",  "shift": "ै",   "category": "vowel_sign" },
+      { "normal_ascii": "\\", "shift_ascii": "|",  "key_code": "Backslash",    "normal": "्",  "shift": "्र",  "category": "halant_paden" },
+
+      { "normal_ascii": "a",  "shift_ascii": "A",  "key_code": "KeyA",         "normal": "ब",  "shift": "ब्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "s",  "shift_ascii": "S",  "key_code": "KeyS",         "normal": "क",  "shift": "क्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "d",  "shift_ascii": "D",  "key_code": "KeyD",         "normal": "म",  "shift": "म्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "f",  "shift_ascii": "F",  "key_code": "KeyF",         "normal": "ा",  "shift": "ँ",   "category": "vowel_modifier" },
+      { "normal_ascii": "g",  "shift_ascii": "G",  "key_code": "KeyG",         "normal": "न",  "shift": "न्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "h",  "shift_ascii": "H",  "key_code": "KeyH",         "normal": "ज",  "shift": "ज्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "j",  "shift_ascii": "J",  "key_code": "KeyJ",         "normal": "व",  "shift": "व्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "k",  "shift_ascii": "K",  "key_code": "KeyK",         "normal": "प",  "shift": "प्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "l",  "shift_ascii": "L",  "key_code": "KeyL",         "normal": "ि",  "shift": "ी",   "category": "vowel_sign_prebase" },
+      { "normal_ascii": ";",  "shift_ascii": ":",  "key_code": "Semicolon",    "normal": "स",  "shift": "स्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "'",  "shift_ascii": "\"", "key_code": "Quote",        "normal": "ु",  "shift": "ू",   "category": "vowel_sign" },
+
+      { "normal_ascii": "z",  "shift_ascii": "Z",  "key_code": "KeyZ",         "normal": "श",  "shift": "श्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "x",  "shift_ascii": "X",  "key_code": "KeyX",         "normal": "ह",  "shift": "ह्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "c",  "shift_ascii": "C",  "key_code": "KeyC",         "normal": "अ",  "shift": "ऋ",   "category": "independent_vowel" },
+      { "normal_ascii": "v",  "shift_ascii": "V",  "key_code": "KeyV",         "normal": "ख",  "shift": "ख्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "b",  "shift_ascii": "B",  "key_code": "KeyB",         "normal": "द",  "shift": "द्य", "category": "consonant_conjunct" },
+      { "normal_ascii": "n",  "shift_ascii": "N",  "key_code": "KeyN",         "normal": "ल",  "shift": "ल्",  "category": "consonant_half_shift" },
+      { "normal_ascii": "m",  "shift_ascii": "M",  "key_code": "KeyM",         "normal": "\uE000", "shift": "ः", "category": "preeti_hook_visarga", "normal_note": "Internal Preeti hook modifier (km->फ, Km->फ्, em->झ, Em->झ्, pm->ऊ, qm->क्र, Qm->क्त); never emitted raw." },
+      { "normal_ascii": ",",  "shift_ascii": "<",  "key_code": "Comma",        "normal": ",",  "shift": "?",   "category": "punctuation" },
+      { "normal_ascii": ".",  "shift_ascii": ">",  "key_code": "Period",       "normal": "।",  "shift": "श्र", "category": "punctuation_conjunct" },
+      { "normal_ascii": "/",  "shift_ascii": "?",  "key_code": "Slash",        "normal": "र",  "shift": "रु",  "category": "consonant_ligature" }
+    ]
+  },
+  "virtual_layout_rows": [
+    [
+      { "lower": "ञ",  "upper": "ञ्" },
+      { "lower": "ज्ञ", "upper": "१" },
+      { "lower": "द्द", "upper": "२" },
+      { "lower": "घ",  "upper": "३" },
+      { "lower": "द्ध", "upper": "४" },
+      { "lower": "छ",  "upper": "५" },
+      { "lower": "ट",  "upper": "६" },
+      { "lower": "ठ",  "upper": "७" },
+      { "lower": "ड",  "upper": "८" },
+      { "lower": "ढ",  "upper": "९" },
+      { "lower": "ण्", "upper": "०" }
+    ],
+    [
+      { "lower": "त्र", "upper": "त्त" },
+      { "lower": "ध",  "upper": "ध्" },
+      { "lower": "भ",  "upper": "भ्" },
+      { "lower": "च",  "upper": "च्" },
+      { "lower": "त",  "upper": "त्" },
+      { "lower": "थ",  "upper": "थ्" },
+      { "lower": "ग",  "upper": "ग्" },
+      { "lower": "ष्", "upper": "क्ष्" },
+      { "lower": "य",  "upper": "इ" },
+      { "lower": "उ",  "upper": "ए" },
+      { "lower": "े",  "upper": "ै" }
+    ],
+    [
+      { "lower": "ब",  "upper": "ब्" },
+      { "lower": "क",  "upper": "क्" },
+      { "lower": "म",  "upper": "म्" },
+      { "lower": "ा",  "upper": "ँ" },
+      { "lower": "न",  "upper": "न्" },
+      { "lower": "ज",  "upper": "ज्" },
+      { "lower": "व",  "upper": "व्" },
+      { "lower": "प",  "upper": "प्" },
+      { "lower": "ि",  "upper": "ी" },
+      { "lower": "स",  "upper": "स्" },
+      { "lower": "ु",  "upper": "ू" }
+    ],
+    [
+      { "lower": "श",  "upper": "श्" },
+      { "lower": "ह",  "upper": "ह्" },
+      { "lower": "अ",  "upper": "ऋ" },
+      { "lower": "ख",  "upper": "ख्" },
+      { "lower": "द",  "upper": "द्य" },
+      { "lower": "ल",  "upper": "ल्" },
+      { "lower": "ृ",  "upper": "र्" },
+      { "lower": "्",  "upper": "्र" },
+      { "lower": "र",  "upper": "रु" }
+    ]
+  ],
+  "popup_mapping": {
+    "id": "ne-preeti",
+    "all": {
+      "ञ":  { "main": "ञ्", "relevant": ["ङ", "॥", "ॐ", "ZWJ", "ZWNJ"] },
+      "ज्ञ": { "main": "१",  "relevant": ["1", "श्र"] },
+      "द्द": { "main": "२",  "relevant": ["2", "द्व", "द्र", "द्म", "द्य"] },
+      "घ":  { "main": "३",  "relevant": ["3", "घ्", "ङ्घ"] },
+      "द्ध": { "main": "४",  "relevant": ["4", "द्व", "द्य", "ः"] },
+      "छ":  { "main": "५",  "relevant": ["5", "छ्", "ऽ"] },
+      "ट":  { "main": "६",  "relevant": ["6", "ट्ट", "ट्ठ", "ट्"] },
+      "ठ":  { "main": "७",  "relevant": ["7", "ठ्ठ", "ठ्"] },
+      "ड":  { "main": "८",  "relevant": ["8", "ड्ड", "ड्ढ", "ड्"] },
+      "ढ":  { "main": "९",  "relevant": ["9", "ढ्ढ", "ढ्"] },
+      "ण्": { "main": "०",  "relevant": ["0", "ण", "ङ"] },
+      "त्र": { "main": "त्त", "relevant": ["क्र", "क्त", "्र"] },
+      "ध":  { "main": "ध्", "relevant": ["ध्र", "ड्ढ"] },
+      "भ":  { "main": "झ",  "relevant": ["भ्", "झ्", "भ्र", "ऐ"] },
+      "च":  { "main": "च्", "relevant": ["च्च", "द्व"] },
+      "त":  { "main": "त्", "relevant": ["त्त", "त्र", "ट्ट"] },
+      "थ":  { "main": "थ्", "relevant": ["ठ्ठ"] },
+      "ग":  { "main": "ग्", "relevant": ["ग्र", "ङ्ग", "ऊ"] },
+      "ष्": { "main": "क्ष्", "relevant": ["ष", "क्ष", "ष्ट", "ष्ठ"] },
+      "य":  { "main": "इ",  "relevant": ["ई", "य्", "्य"] },
+      "उ":  { "main": "ऊ",  "relevant": ["ए", "ऐ", "ओ", "औ"] },
+      "े":  { "main": "ै",  "relevant": ["ो", "ौ", "ृ", "र्"] },
+      "ब":  { "main": "ब्", "relevant": ["ब्र", "आ"] },
+      "क":  { "main": "क्", "relevant": ["क्र", "क्त", "क्क", "ङ्क", "क्ष"] },
+      "म":  { "main": "म्", "relevant": ["ङ्ग", "ह्म", "द्म"] },
+      "ा":  { "main": "ं",  "relevant": ["ँ", "ः", "ो", "ौ"] },
+      "न":  { "main": "न्", "relevant": ["न्न", "ङ", "ञ"] },
+      "ज":  { "main": "झ",  "relevant": ["ज्", "झ्", "ज्ञ"] },
+      "व":  { "main": "व्", "relevant": ["द्व", "स्व", "ो"] },
+      "प":  { "main": "फ",  "relevant": ["प्", "फ्", "प्र"] },
+      "ि":  { "main": "ी",  "relevant": ["ृ"] },
+      "स":  { "main": "स्", "relevant": ["स्त", "स्थ", "स्र"] },
+      "ु":  { "main": "ू",  "relevant": ["ृ", "रु", "रू"] },
+      "श":  { "main": "श्", "relevant": ["श्र", "श्च", "श्व"] },
+      "ह":  { "main": "ह्", "relevant": ["ह्य", "ह्र", "ह्म", "ह्न"] },
+      "अ":  { "main": "आ",  "relevant": ["ओ", "औ", "ऋ", "ॐ"] },
+      "ख":  { "main": "ख्", "relevant": ["ङ्ख", "ॐ"] },
+      "द":  { "main": "द्य", "relevant": ["द्व", "द्र", "द्ध", "द्द", "द्म"] },
+      "ल":  { "main": "ल्", "relevant": ["ल्ल"] },
+      "ृ":  { "main": "ं",  "relevant": ["र्", "ः", "ङ", "र्‍"] },
+      "्":  { "main": "्र", "relevant": ["ं", "ँ", "ः", "र्", "ZWJ", "ZWNJ"] },
+      "र":  { "main": "रु", "relevant": ["रू", "र्", "र्‍", "्र", "श्र"] },
+      ",":  { "main": "?",  "relevant": ["ऽ", ";", ":", "-", "!"] },
+      "~right": { "main": "श्र", "relevant": ["॥", ".", ",", "?", "!", "—", "…", "ZWJ", "ZWNJ"] }
+    }
+  },
+  "legacy_alt_codes": [
+    { "char": "घ्", "alt_code": "Alt+0200", "native_preeti_keys": "3\\", "virtual_long_press": "घ", "notes": "Half Gha; direct halant 3+\\ or long-press घ. (In raw Preeti TTF, 0200 varies across builds.)" },
+    { "char": "फ्", "alt_code": "Alt+0206", "native_preeti_keys": "Km or km\\", "virtual_long_press": "प", "notes": "Half Pha; direct Shift+k + m or long-press प. (Preeti TTF 0206 also maps to ङ्ख in some builds.)" },
+    { "char": "य्", "alt_code": "Alt+0173", "native_preeti_keys": "o\\", "virtual_long_press": "य", "notes": "Half Ya; direct o+\\ or long-press य." },
+    { "char": "द्द", "alt_code": "Alt+0204", "native_preeti_keys": "2", "virtual_long_press": "द", "notes": "Da+Da conjunct; directly on unshifted key 2 in Preeti, plus long-press द." },
+    { "char": "द्ध", "alt_code": "Alt+0165", "native_preeti_keys": "4", "virtual_long_press": "द", "notes": "Da+Dha conjunct; directly on unshifted key 4 in Preeti, plus long-press द. (Preeti TTF 0165 also maps to रू.)" },
+    { "char": "द्व", "alt_code": "Alt+0166", "native_preeti_keys": "b\\j", "virtual_long_press": "द", "notes": "Da+Va conjunct; direct b+\\+j or long-press द / द्द / व. (Preeti TTF also uses Alt+0229.)" },
+    { "char": "द्र", "alt_code": "Alt+0217", "native_preeti_keys": "b|", "virtual_long_press": "द", "notes": "Da+Ra paden; direct b+| (Shift+\\) or long-press द / द्द." },
+    { "char": "क्र", "alt_code": "Alt+0216", "native_preeti_keys": "s| or qm", "virtual_long_press": "क", "notes": "Ka+Ra paden; direct s+| or q+m or long-press क / त्र. (Preeti TTF 0216 also maps to ्य.)" },
+    { "char": "ट्ट", "alt_code": "Alt+0177", "native_preeti_keys": "6\\6", "virtual_long_press": "ट", "notes": "Tta+Tta conjunct; direct 6+\\+6 or long-press ट." },
+    { "char": "ठ्ठ", "alt_code": "Alt+0178", "native_preeti_keys": "7\\7", "virtual_long_press": "ठ", "notes": "Ttha+Ttha conjunct; direct 7+\\+7 or long-press ठ." },
+    { "char": "ड्ड", "alt_code": "Alt+0179", "native_preeti_keys": "8\\8", "virtual_long_press": "ड", "notes": "Dda+Dda conjunct; direct 8+\\+8 or long-press ड." },
+    { "char": "ढ्ढ", "alt_code": "Alt+0180", "native_preeti_keys": "9\\9", "virtual_long_press": "ढ", "notes": "Ddha+Ddha conjunct; direct 9+\\+9 or long-press ढ." },
+    { "char": "ह्य", "alt_code": "Alt+0222", "native_preeti_keys": "Xo", "virtual_long_press": "ह", "notes": "Ha+Ya conjunct; direct Shift+x + o or long-press ह." },
+    { "char": "ह्र", "alt_code": "Alt+0223", "native_preeti_keys": "x|", "virtual_long_press": "ह", "notes": "Ha+Ra paden; direct x+| (Shift+\\) or long-press ह. (Preeti TTF 0223 also maps to द्म, available on long-press द / म.)" },
+    { "char": "ङ",  "alt_code": "Alt+0170", "native_preeti_keys": "Long-press ञ / ण् / न", "virtual_long_press": "ञ", "notes": "Nga; exposed on long-press of ञ, ण्, न, and ृ." },
+    { "char": "ङ्क", "alt_code": "Alt+0205", "native_preeti_keys": "ङ+\\+s", "virtual_long_press": "क", "notes": "Nga+Ka conjunct; exposed on long-press क." },
+    { "char": "ङ्ग", "alt_code": "Alt+0203", "native_preeti_keys": "ङ+\\+u", "virtual_long_press": "ग", "notes": "Nga+Ga conjunct; exposed on long-press ग / म." }
+  ]
+}

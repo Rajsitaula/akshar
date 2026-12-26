@@ -496,6 +496,30 @@ class NeuralTransliterationController(
             touchOnWorker(finished)
             return scores
         }
+
+        override fun beamAndScore(
+            roman: String,
+            beamSize: Int,
+            maxResults: Int,
+            cancelGen: Long,
+            candidatesToScore: (List<Pair<String, Double>>) -> List<String>,
+        ): Pair<List<Pair<String, Double>>, DoubleArray> {
+            val started = nanoTime()
+            val result = try {
+                engine.beamAndScore(roman, beamSize, maxResults, cancelGen, candidatesToScore)
+            } catch (t: Throwable) {
+                meter?.failure = inferenceFailedOnWorker(t)
+                return emptyList<Pair<String, Double>>() to DoubleArray(0)
+            }
+            val finished = nanoTime()
+            meter?.let {
+                it.add(started, finished)
+                it.beam = result.first
+            }
+            if (result.first.isNotEmpty() || result.second.isNotEmpty()) firstWordRanOnWorker()
+            touchOnWorker(finished)
+            return result
+        }
     }
 
     /**
