@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Typing Pipeline Performance (Core & Android IME)
+- **Single-pass neural encoding (`beamAndScore`)**: eliminates duplicate ONNX/Seq2Seq encoder execution per Romanized word (`2.00 -> 1.00` encoder calls/word) across `StepRuntimeNeuralEngine`, `HybridNeuralTransliterator`, `NeuralPrimaryTransliterator`, and Android `NeuralTransliterationController`, paired with a 16-shard lock-free `RowMemory` cache and reusable direct native KV-cache buffers in `OrtSeq2SeqRuntime`.
+- **Zero-allocation spelling & edit-distance hot paths**: precomputed O(1) substitution tables (`QWERTY_SUB_TABLE`, 16 KB `DEVA_SUB_TABLE`), bitmask mathematical lower-bound prefilters, and scratch-buffer `WeightedEditDistance` overloads (0.00% accuracy delta across 215 seed and 490 v2 benchmark items; host ARM64 JVM 5,000-key burst throughput `+69.7%`, GC pauses `-79%`, seed spelling correction P50 `4.31 ms -> 0.64 ms`; physical Android device numbers remain `NOT_MEASURED`).
+- **Android UI-thread responsiveness**: removed the `Channel(64)` dispatch hop in `TextKeyboardLayout`, replaced `runBlocking` locks with `synchronized` in `InputEventDispatcher` and `ExpectedContentQueue`, skipped `runBlocking` font loads when empty in `SnyggUi`, added printable-ASCII fast-path cursor measurement and 250ms `handleStartInputView` IPC dedup, guarded `getTextBeforeCursor` with O(1) `hasPendingDanda()`, added stale job cancellation + 45ms Stage-2 neural debounce in `NlpManager`, and wired `trimMemory()`.
+
+### Compact Default-Off Keypress Popup & Material 3 Expressive UI (Android & Website)
+- **Keypress preview bubble off by default**: fresh Android installs (`keyboard__popup_enabled = false`) and web keyboard sessions (`QuickActionsPanel` `Key press popup = Off`) disable the keypress popup by default for cleaner, faster typing while keeping long-press extended character popups unaffected and preserving explicit user preferences.
+- **Compact Devanagari-safe opt-in popup**: redesigned `AksharPopupGeometry` + `PopupUi` (Android) and `.key-press-bubble` (Website) to be compact, edge-clamped, matra/conjunct-safe (`TextOverflow.Visible`), and centered directly over the pressed key.
+- **Material 3 Expressive polish & reduced motion**: adopted expressive shape and Devanagari-safe typography scales, 5-rung tonal `surfaceContainer*` hierarchy, TalkBack labels and touch targets across Android Settings/Setup/IME (preserving all 22 custom Snygg themes), `LocalReducedMotion` / `AksharMotionSpecs` honoring `ANIMATOR_DURATION_SCALE <= 0f`, and matching light/dark M3 Expressive tokens on the website.
+
+### Website Language Lab & Voice Lab UX
+- **Streamlined `/voice` consent & once-per-session persistence**: removed the top 4-checkbox wall on `/voice` in favor of a single explicit consent checkbox directly above Submit, and added browser-session (`sessionStorage`) consent persistence (`sessionConsent.ts`) across `/playground`, `/voice`, `WordReportModal`, and `/lab/*` (always unchecked on a new session, uncheckable anytime, and auto-resetting on `consent_outdated`).
+- **Built-in offline Nepali Typing & Preeti Converter (`DevanagariHelperStrip.svelte`)**: added 100%-local `Romanized -> नेपाली`, `Preeti -> युनिकोड`, and `नेपाली अक्षर / Bakaman` tabs powered by Akshar's compiled Kotlin/JS engine, wired into `/playground` Devanagari answer and custom-prompt inputs with zero network telemetry.
+- **Cloudflare Turnstile diagnostics**: surfaced Turnstile error codes and Retry feedback in `TurnstileWidget.svelte`.
+
 ---
 
 ## [0.9.0-alpha.1] - 2026-12-25

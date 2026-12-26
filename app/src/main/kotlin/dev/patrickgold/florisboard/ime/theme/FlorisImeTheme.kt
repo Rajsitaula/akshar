@@ -16,9 +16,8 @@
 
 package dev.patrickgold.florisboard.ime.theme
 
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -36,12 +35,11 @@ import dev.patrickgold.florisboard.themeManager
 import dev.patrickgold.jetpref.datastore.model.collectAsState
 import org.florisboard.lib.color.neutralDynamicColorScheme
 import org.florisboard.lib.color.systemAccentOrDefault
-import org.florisboard.lib.compose.AksharReducedMotionScheme
+import org.florisboard.lib.compose.LocalReducedMotion
 import org.florisboard.lib.compose.rememberReducedMotionEnabled
 import org.florisboard.lib.snygg.ui.ProvideSnyggTheme
 import org.florisboard.lib.snygg.ui.rememberSnyggTheme
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FlorisImeTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -94,16 +92,8 @@ fun FlorisImeTheme(content: @Composable () -> Unit) {
         }
     }
 
-    if (reducedMotion) {
-        MaterialExpressiveTheme(
-            colorScheme = imeColorScheme,
-            motionScheme = AksharReducedMotionScheme,
-            shapes = Shapes,
-            typography = Typography,
-            content = imeContent,
-        )
-    } else {
-        MaterialExpressiveTheme(
+    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+        MaterialTheme(
             colorScheme = imeColorScheme,
             shapes = Shapes,
             typography = Typography,

@@ -19,9 +19,9 @@ package dev.patrickgold.florisboard.app.apptheme
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -33,7 +33,7 @@ import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.jetpref.datastore.model.collectAsState
 import org.florisboard.lib.color.neutralDynamicColorScheme
 import org.florisboard.lib.color.systemAccentOrDefault
-import org.florisboard.lib.compose.AksharReducedMotionScheme
+import org.florisboard.lib.compose.LocalReducedMotion
 import org.florisboard.lib.compose.rememberReducedMotionEnabled
 
 
@@ -72,7 +72,6 @@ fun ColorScheme.amoled(): ColorScheme {
     return this.copy(background = Color.Black, surface = Color.Black)
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FlorisAppTheme(
     theme: AppTheme,
@@ -97,16 +96,8 @@ fun FlorisAppTheme(
         }
     }
 
-    if (reducedMotion) {
-        MaterialExpressiveTheme(
-            colorScheme = colors,
-            motionScheme = AksharReducedMotionScheme,
-            shapes = Shapes,
-            typography = Typography,
-            content = content,
-        )
-    } else {
-        MaterialExpressiveTheme(
+    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+        MaterialTheme(
             colorScheme = colors,
             shapes = Shapes,
             typography = Typography,

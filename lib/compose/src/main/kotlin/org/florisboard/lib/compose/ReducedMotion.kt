@@ -18,15 +18,21 @@ package org.florisboard.lib.compose
 
 import android.provider.Settings
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MotionScheme
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+
+/**
+ * Ambient reduced-motion state provided at the theme root (`FlorisAppTheme` and `FlorisImeTheme`).
+ */
+val LocalReducedMotion = staticCompositionLocalOf { false }
 
 /**
  * Returns `true` when Android's global animator duration scale is disabled (`<= 0f`), indicating
@@ -54,15 +60,18 @@ fun rememberReducedMotionEnabled(): Boolean {
 }
 
 /**
- * Instant-snap [MotionScheme] used automatically inside `MaterialExpressiveTheme` whenever the
- * user has disabled system animations (`ANIMATOR_DURATION_SCALE <= 0f`).
+ * Material 3 Expressive spring physics tokens with automatic reduced-motion snap fallback.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-object AksharReducedMotionScheme : MotionScheme {
-    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
-    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
-    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = snap()
-    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = snap()
-    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = snap()
-    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
+object AksharMotionSpecs {
+    fun <T> fastSpatial(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 0.8f, stiffness = 800f)
+
+    fun <T> defaultSpatial(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 0.8f, stiffness = 380f)
+
+    fun <T> fastEffects(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1600f)
+
+    fun <T> defaultEffects(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 800f)
 }
