@@ -507,17 +507,28 @@ func own(ctx context.Context, tx pgx.Tx, id, userID string) (status, mode string
 
 // Withdraw takes a submission back and undoes the points it earned.
 func Withdraw(ctx context.Context, tx pgx.Tx, userID, id, status string, revision int) error {
-	if err := Transition(ctx, tx, id, status, "withdrawn", "user", &userID, "withdrawn by the author"); err != nil {
+	return WithdrawByActor(ctx, tx, &userID, id, status, revision)
+}
+
+// WithdrawByActor withdraws a submission for either a signed-in user or a guest voice contributor.
+func WithdrawByActor(ctx context.Context, tx pgx.Tx, userID *string, id, status string, revision int) error {
+	if userID != nil && *userID == "" {
+		userID = nil
+	}
+	if err := Transition(ctx, tx, id, status, "withdrawn", "user", userID, "withdrawn by the author"); err != nil {
 		return err
 	}
-	if err := points.Release(ctx, tx, userID, id, revision); err != nil {
+	if userID == nil {
+		return nil
+	}
+	if err := points.Release(ctx, tx, *userID, id, revision); err != nil {
 		return err
 	}
 	// Otherwise accept, withdraw and resubmit would pay again and again.
 	if err := points.Reverse(ctx, tx, id); err != nil {
 		return err
 	}
-	return points.Badges(ctx, tx, userID)
+	return points.Badges(ctx, tx, *userID)
 }
 
 // WithdrawMine answers POST /me/submissions/{id}/withdraw.

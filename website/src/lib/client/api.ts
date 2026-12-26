@@ -44,7 +44,7 @@ export type SubmissionStatus =
 export interface Features {
 	accounts: boolean;
 	signIn: { google: boolean; github: boolean; email: boolean };
-	voice: { collection: boolean };
+	voice: { collection: boolean; guestCollection?: boolean };
 	turnstileSiteKey: string | null;
 }
 
@@ -63,6 +63,7 @@ export interface Session {
 	user: SessionUser | null;
 	csrfToken: string | null;
 	roles: string[];
+	hasVoiceSession?: boolean;
 }
 
 export interface LabTask {
@@ -318,7 +319,12 @@ export const listVoicePrompts = (limit?: number) =>
 		{ query: { limit } }
 	);
 
-export const createRecording = (input: { taskId: string; variety?: string; consent: VoiceConsentInput }) =>
+export const createRecording = (input: {
+	taskId: string;
+	variety?: string;
+	consent: VoiceConsentInput;
+	turnstileToken?: string;
+}) =>
 	call<{ recording: { id: string; uploadPath: string; expiresAt: string; maxBytes: number } }>(
 		'/voice/recordings',
 		{ method: 'POST', json: input }

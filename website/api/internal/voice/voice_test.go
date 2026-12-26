@@ -2,6 +2,7 @@ package voice
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"io/fs"
@@ -110,8 +111,9 @@ func TestStorageEncryptsAndDeletes(t *testing.T) {
 	if !s.Writable() {
 		t.Skip("volume has less than the required free space")
 	}
+	ctx := context.Background()
 	plain := wav(16000, tone(16000, 1, 0.3))
-	key, wrapped, err := s.Save(plain)
+	key, wrapped, err := s.Save(ctx, plain)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,35 +128,35 @@ func TestStorageEncryptsAndDeletes(t *testing.T) {
 	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
 		t.Errorf("mode %v", info.Mode())
 	}
-	got, err := s.Load(key, wrapped)
+	got, err := s.Load(ctx, key, wrapped)
 	if err != nil || !bytes.Equal(got, plain) {
 		t.Fatal("round trip failed", err)
 	}
-	if _, err := (&Storage{Dir: s.Dir, Master: bytes.Repeat([]byte{8}, 32)}).Load(key, wrapped); err == nil {
+	if _, err := (&Storage{Dir: s.Dir, Master: bytes.Repeat([]byte{8}, 32)}).Load(ctx, key, wrapped); err == nil {
 		t.Error("another master key opened the file")
 	}
-	other, _, err := s.Save(plain)
+	other, _, err := s.Save(ctx, plain)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Load(other, wrapped); err == nil {
+	if _, err := s.Load(ctx, other, wrapped); err == nil {
 		t.Error("a wrapped key opened another file")
 	}
 	old := time.Now().Add(-2 * time.Hour)
 	_ = os.Chtimes(filepath.Join(s.Dir, other[:2], other+".wav.enc"), old, old)
-	if err := s.Sweep(map[string]bool{key: true}); err != nil {
+	if err := s.Sweep(ctx, map[string]bool{key: true}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(s.Dir, other[:2], other+".wav.enc")); !errors.Is(err, fs.ErrNotExist) {
 		t.Error("orphan not swept")
 	}
-	if err := s.Delete(key); err != nil {
+	if err := s.Delete(ctx, key); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
 		t.Error("file survived deletion")
 	}
-	if _, err := s.Load("../../etc/passwd", wrapped); err == nil {
+	if _, err := s.Load(ctx, "../../etc/passwd", wrapped); err == nil {
 		t.Error("path traversal accepted")
 	}
 }

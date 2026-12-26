@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
+	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
 	import VoiceRecorder from '$lib/components/voice/VoiceRecorder.svelte';
 	import VoiceRecordings from '$lib/components/voice/VoiceRecordings.svelte';
 	import {
@@ -39,6 +40,9 @@
 	let ready = $state(false);
 	let features = $state<Features | null>(null);
 	let user = $state<SessionUser | null>(null);
+	let hasVoiceSession = $state(false);
+	let turnstileToken = $state('');
+	let turnstileReset = $state(0);
 
 	let consent = $state<Consent | null>(null);
 	let consentState = $state<'loading' | 'ready' | 'failed'>('loading');
@@ -64,7 +68,12 @@
 	let promptElement = $state<HTMLElement>();
 
 	const collection = $derived(features?.voice.collection === true);
-	const contributing = $derived(collection && user !== null);
+	const guestAllowed = $derived(features?.voice.guestCollection === true);
+	const contributing = $derived(collection && (user !== null || guestAllowed));
+	const needsTurnstile = $derived(!user && Boolean(features?.turnstileSiteKey));
+	const anySignInMethod = $derived(
+		Boolean(features?.signIn.google || features?.signIn.github || features?.signIn.email)
+	);
 	const current = $derived(prompts[0] ? { id: prompts[0].id, ...describePrompt(prompts[0].payload) } : null);
 	const consented = $derived(adult && store && training);
 
@@ -98,8 +107,11 @@
 		const [featureResult, sessionResult] = await Promise.allSettled([getFeatures(), getSession()]);
 		features = featureResult.status === 'fulfilled' ? featureResult.value : null;
 		user = sessionResult.status === 'fulfilled' ? sessionResult.value.user : null;
+		hasVoiceSession =
+			sessionResult.status === 'fulfilled' &&
+			(sessionResult.value.user !== null || sessionResult.value.hasVoiceSession === true);
 		ready = true;
-		if (features?.voice.collection && user) await loadPrompts();
+		if (features?.voice.collection && (user || features.voice.guestCollection)) await loadPrompts();
 	});
 
 	let consentRequest = 0;
@@ -155,6 +167,10 @@
 			task_unavailable: ['That prompt is no longer open. Skip to another one.', 'त्यो वाक्य अब खुला छैन। अर्कोमा जानुहोस्।'],
 			reservation_expired: ['The upload took too long. Press Submit again.', 'अपलोडमा धेरै समय लाग्यो। फेरि पठाउनुहोस्।'],
 			voice_collection_disabled: ['Voice collection has just been closed. Nothing was stored.', 'स्वर सङ्कलन भर्खरै बन्द भयो। केही पनि सुरक्षित भएन।'],
+			turnstile_failed: [
+				'Please complete the human verification check and press Submit again.',
+				'कृपया मानव प्रमाणीकरण पूरा गरेर फेरि पठाउनुहोस् थिच्नुहोस्।'
+			],
 			network_error: [
 				'The connection dropped. Check My voice recordings before sending again.',
 				'जडान टुट्यो। फेरि पठाउनुअघि मेरा स्वर रेकर्डिङ हेर्नुहोस्।'
@@ -173,6 +189,13 @@
 			return;
 		}
 		if (!consent) return;
+		if (needsTurnstile && !turnstileToken) {
+			submitProblem = t(
+				'Complete the anti-spam verification below before submitting.',
+				'पठाउनुअघि तलको स्प्याम-रोकथाम प्रमाणीकरण पूरा गर्नुहोस्।'
+			);
+			return;
+		}
 		submitting = true;
 		const taskId = current.id;
 		const wav = take.wav;
@@ -180,13 +203,14 @@
 			const { recording } = await createRecording({
 				taskId,
 				variety: variety || undefined,
+				turnstileToken: !user && turnstileToken ? turnstileToken : undefined,
 				consent: {
 					versionId: consent.versionId,
 					locale: consent.locale,
 					store,
 					trainingEval: training,
 					publicDataset,
-					attribution,
+					attribution: user ? attribution : false,
 					adultConfirmed: adult
 				}
 			});
@@ -194,12 +218,21 @@
 			sent = { points: result.pointsPending };
 			prompts = prompts.filter((prompt) => prompt.id !== taskId);
 			take = null;
+			hasVoiceSession = true;
 			refreshKey += 1;
+			if (!user) {
+				turnstileToken = '';
+				turnstileReset += 1;
+			}
 			await tick();
 			nextButton?.focus();
 		} catch (error) {
 			submitProblem = explain(error);
 			handleShared(error);
+			if (!user) {
+				turnstileToken = '';
+				turnstileReset += 1;
+			}
 			if (error instanceof ApiError && error.code === 'consent_outdated') {
 				adult = store = training = publicDataset = attribution = false;
 				void loadConsent(prefs.locale);
@@ -299,7 +332,7 @@
 					</p>
 				{/if}
 			</section>
-		{:else if !user}
+		{:else if !user && !guestAllowed}
 			<section class="card stack-sm narrow" aria-labelledby="signin-heading">
 				<h2 id="signin-heading">{t('Sign in to record', 'रेकर्ड गर्न साइन इन गर्नुहोस्')}</h2>
 				<p>
@@ -316,6 +349,15 @@
 		{/if}
 
 		{#if contributing}
+			{#if !user && anySignInMethod}
+				<p class="callout narrow">
+					{t(
+						'You can record right away as a guest. Sign in if you want to collect verified points and manage recordings across devices.',
+						'तपाईं अतिथिका रूपमा तुरुन्तै रेकर्ड गर्न सक्नुहुन्छ। प्रमाणित अङ्क जोड्न र अन्य उपकरणबाट रेकर्डिङ व्यवस्थापन गर्न चाहे साइन इन गर्नुहोस्।'
+					)}
+					<a href="/signin?returnTo=/voice">{t('Sign in', 'साइन इन')}</a>
+				</p>
+			{/if}
 			<section class="stack-md narrow" aria-labelledby="consent-heading">
 				<h2 id="consent-heading">
 					{consent?.body.title ?? t('Before you upload a recording', 'रेकर्डिङ पठाउनुअघि')}
@@ -340,10 +382,12 @@
 							<input type="checkbox" bind:checked={publicDataset} />
 							<span>{consent.body.publicDataset} <span class="requirement">{t('Optional', 'ऐच्छिक')}</span></span>
 						</label>
-						<label class="checkbox-row">
-							<input type="checkbox" bind:checked={attribution} />
-							<span>{consent.body.attribution} <span class="requirement">{t('Optional', 'ऐच्छिक')}</span></span>
-						</label>
+						{#if user}
+							<label class="checkbox-row">
+								<input type="checkbox" bind:checked={attribution} />
+								<span>{consent.body.attribution} <span class="requirement">{t('Optional', 'ऐच्छिक')}</span></span>
+							</label>
+						{/if}
 					</fieldset>
 					<p id="consent-error" class="field-error" role="alert">
 						{consentMissing && !consented
@@ -450,11 +494,18 @@
 					{/if}
 
 					<div class="actions">
+						{#if take && needsTurnstile && features?.turnstileSiteKey}
+							<TurnstileWidget
+								siteKey={features.turnstileSiteKey}
+								onToken={(tok) => (turnstileToken = tok)}
+								resetKey={turnstileReset}
+							/>
+						{/if}
 						{#if take}
 							<button
 								type="button"
 								class="btn btn-primary"
-								disabled={submitting || take.errors.length > 0 || !consent}
+								disabled={submitting || take.errors.length > 0 || !consent || (needsTurnstile && !turnstileToken)}
 								onclick={submit}
 							>
 								{submitting ? t('Sending', 'पठाउँदै') : t('Submit recording', 'रेकर्डिङ पठाउनुहोस्')}
@@ -487,9 +538,16 @@
 			</section>
 		{/if}
 
-		{#if user}
+		{#if user || hasVoiceSession}
 			<div class="narrow">
-				<VoiceRecordings locale={prefs.locale} {refreshKey} onSignedOut={() => (user = null)} />
+				<VoiceRecordings
+					locale={prefs.locale}
+					{refreshKey}
+					onSignedOut={() => {
+						user = null;
+						hasVoiceSession = false;
+					}}
+				/>
 			</div>
 		{/if}
 	{/if}

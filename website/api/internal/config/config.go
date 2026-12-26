@@ -37,6 +37,9 @@ type Config struct {
 	TurnstileSiteKey string
 	TurnstileSecret  string
 
+	AdminAPIToken      string
+	AdminSessionSecret string
+
 	VoiceCollectionFlag bool
 	VoiceDir            string
 	VoiceMasterKey      []byte
@@ -71,6 +74,8 @@ func Load(getenv func(string) string) (*Config, error) {
 		},
 		TurnstileSiteKey: get("PUBLIC_TURNSTILE_SITE_KEY"),
 		TurnstileSecret:  get("TURNSTILE_SECRET_KEY"),
+		AdminAPIToken:      get("ADMIN_API_TOKEN"),
+		AdminSessionSecret: get("ADMIN_SESSION_SECRET"),
 		// Only the exact string "true" turns collection on.
 		VoiceCollectionFlag: getenv("AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED") == "true",
 		VoiceDir:            get("AKSHAR_VOICE_DIR"),
@@ -128,4 +133,9 @@ func (c *Config) GitHubEnabled() bool {
 // EmailEnabled reports whether e-mail sign-in is offered.
 func (c *Config) EmailEnabled() bool {
 	return c.AccountsEnabled() && (c.Dev || (c.SMTP.Host != "" && c.SMTP.From != ""))
+}
+
+// AdminConfigured reports whether the site's existing admin session credentials are configured.
+func (c *Config) AdminConfigured() bool {
+	return c.AdminAPIToken != "" && len(c.AdminSessionSecret) >= 16
 }

@@ -21,6 +21,7 @@
  * strictly in browser memory.
  */
 
+import { applyFullStop } from '$lib/engine/generated/akshar-typing';
 import { transliterateSentence as syncTransliterateSentence } from '$lib/engine/transliterator';
 import type { Candidate, SentenceResult, SentenceToken } from '$lib/engine/workerClient';
 
@@ -181,6 +182,31 @@ function normalizeCandidates(rawCandidates: readonly Candidate[], selected: stri
 }
 
 /**
+ * Converts sentence-ending ASCII periods inside a punctuation separator token into the Nepali
+ * Purna Biram (`।`) using Akshar's compiled `NepaliFullStopRules` (`applyFullStop`).
+ * Ellipses (`..`, `...`), decimals/numbered lists (`1.`, `3.`), `www.`, and structured tokens
+ * (`isWord: true`) keep their literal periods.
+ */
+function convertFullStopsInSeparator(input: string, rawStart: number, raw: string): string {
+	if (!raw.includes('.')) return raw;
+	let out = '';
+	for (let k = 0; k < raw.length; k += 1) {
+		const ch = raw[k];
+		if (ch !== '.') {
+			out += ch;
+			continue;
+		}
+		if (raw[k - 1] === '.' || raw[k + 1] === '.') {
+			out += '.';
+			continue;
+		}
+		const before = input.slice(0, rawStart + k);
+		out += applyFullStop(before, 'text', false).insert;
+	}
+	return out;
+}
+
+/**
  * Aligns `SentenceResult` tokens back to exact `[rawStart, rawEnd)` offsets in the
  * Romanized input and `[outputStart, outputEnd)` offsets in the NFC Nepali output.
  */
@@ -206,7 +232,11 @@ export function alignSentenceTokens(
 		rawCursor = rawEnd;
 
 		const hasOverride = tok.isWord && Object.prototype.hasOwnProperty.call(overrides, i);
-		const chosenRaw = hasOverride ? overrides[i] : tok.selected;
+		const chosenRaw = tok.isWord
+			? hasOverride
+				? overrides[i]
+				: tok.selected
+			: convertFullStopsInSeparator(input, rawStart, tok.selected);
 		const selected = normalizeUnicodeText(chosenRaw);
 
 		const outputStart = outCursor;

@@ -105,6 +105,55 @@ describe('transliteration workspace: token alignment & preloaded example', () =>
 		expect(nepaliMetrics.words).toBe(4);
 		expect(nepaliMetrics.characters).toBeGreaterThan(10);
 	});
+
+	it('converts prose full stops (.) into Nepali Purna Biram (।) while preserving ellipses, decimals, URLs, and numbered lists', () => {
+		expect(createWorkspaceState('hamro bhasha hamro akshar.').output).toBe(
+			'हाम्रो भाषा हाम्रो अक्षर।'
+		);
+		expect(createWorkspaceState('bholi bihan office ma meeting chha.').output).toMatch(
+			/^भोलि बिहान office .+ meeting छ।$/
+		);
+		expect(createWorkspaceState('ma ghar janchhu. timi kaha chhau? thik chha.').output).toBe(
+			'म घर जान्छु। तिमी कहाँ छौ? ठिक छ।'
+		);
+		expect(createWorkspaceState('usle bhanyo "namaste."').output).toMatch(/"नमस्ते।"$/);
+		expect(createWorkspaceState('ma sochdai chhu...').output).toMatch(/\.\.\.$/);
+		expect(createWorkspaceState('thik chha..').output).toMatch(/\.\.$/);
+		expect(createWorkspaceState('mol 10.50 ra v0.9.0 ho.').output).toContain('10.50');
+		expect(createWorkspaceState('mol 10.50 ra v0.9.0 ho.').output).toContain('v0.9.0');
+		expect(createWorkspaceState('mol 10.50 ra v0.9.0 ho.').output.endsWith('हो।')).toBe(true);
+		expect(createWorkspaceState('mero https://projectakshar.org/lab ho.').output).toBe(
+			'मेरो https://projectakshar.org/lab हो।'
+		);
+		expect(createWorkspaceState('1. namaste.').output).toBe('1. नमस्ते।');
+		expect(createWorkspaceState('www.').output.endsWith('.')).toBe(true);
+
+		// Async worker results also convert trailing prose full stop to Purna Biram
+		const state = createWorkspaceState('mero ghar.');
+		const updated = applyEngineResult(state, 'mero ghar.', {}, {
+			output: 'मेरो घर.',
+			tokens: [
+				{
+					raw: 'mero',
+					isWord: true,
+					selected: 'मेरो',
+					candidates: [{ text: 'मेरो', confidence: 0.95, isAutoCommit: true, isVerbatim: false }]
+				},
+				{ raw: ' ', isWord: false, selected: ' ', candidates: [] },
+				{
+					raw: 'ghar',
+					isWord: true,
+					selected: 'घर',
+					candidates: [{ text: 'घर', confidence: 0.98, isAutoCommit: true, isVerbatim: false }]
+				},
+				{ raw: '.', isWord: false, selected: '.', candidates: [] }
+			]
+		});
+		expect(updated.output).toBe('मेरो घर।');
+		const dotTok = updated.tokens[updated.tokens.length - 1];
+		expect(updated.input.slice(dotTok.rawStart, dotTok.rawEnd)).toBe('.');
+		expect(updated.output.slice(dotTok.outputStart, dotTok.outputEnd)).toBe('।');
+	});
 });
 
 describe('transliteration workspace: candidate overrides & undo/redo stack', () => {

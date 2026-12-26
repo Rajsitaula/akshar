@@ -62,16 +62,19 @@ func New(cfg *config.Config, db *store.Store) *Server {
 	limiter := httpx.NewLimiter()
 	sessions := &auth.Sessions{Cfg: cfg, Store: db}
 	verifier := &turnstile.Verifier{Secret: cfg.TurnstileSecret, Dev: cfg.Dev}
+	voiceSvc := &voice.Service{
+		Cfg: cfg, Store: db, Limiter: limiter, Turnstile: verifier,
+		Storage: &voice.Storage{Dir: cfg.VoiceDir, Master: cfg.VoiceMasterKey, DB: db},
+	}
+	authSvc := &auth.Service{
+		Cfg: cfg, Store: db, Sessions: sessions, Limiter: limiter, Turnstile: verifier,
+		Mail: mail.New(cfg), OAuth: auth.DefaultProviders(),
+		HasVoiceGuest: voiceSvc.HasGuestSession,
+	}
 	return &Server{
 		Cfg: cfg, Store: db, Limiter: limiter, Sessions: sessions,
-		Auth: &auth.Service{
-			Cfg: cfg, Store: db, Sessions: sessions, Limiter: limiter, Turnstile: verifier,
-			Mail: mail.New(cfg), OAuth: auth.DefaultProviders(),
-		},
-		Voice: &voice.Service{
-			Cfg: cfg, Store: db, Limiter: limiter,
-			Storage: &voice.Storage{Dir: cfg.VoiceDir, Master: cfg.VoiceMasterKey},
-		},
+		Auth:  authSvc,
+		Voice: voiceSvc,
 	}
 }
 
@@ -133,13 +136,13 @@ func (s *Server) Routes() []Route {
 		r("GET", "/daily-challenges", Anyone, 0, score.DailyChallenges),
 
 		r("GET", "/voice/consent", Anyone, 0, v.Consent),
-		r("GET", "/voice/prompts", User, 0, v.Prompts),
-		r("POST", "/voice/recordings", User, 8*kib, v.Create),
-		within(60*time.Second, r("PUT", "/voice/recordings/{id}/audio", User, voice.MaxBytes, v.Upload)),
-		r("GET", "/me/recordings", User, 0, v.Mine),
-		within(30*time.Second, r("GET", "/me/recordings/{id}/audio", User, 0, v.MyAudio)),
-		within(30*time.Second, r("DELETE", "/me/recordings/{id}", User, 2*kib, v.Delete)),
-		within(30*time.Second, r("POST", "/me/voice/withdrawals", User, 2*kib, v.Withdraw)),
+		r("GET", "/voice/prompts", Anyone, 0, v.Prompts),
+		r("POST", "/voice/recordings", Anyone, 8*kib, v.Create),
+		within(60*time.Second, r("PUT", "/voice/recordings/{id}/audio", Anyone, voice.MaxBytes, v.Upload)),
+		r("GET", "/me/recordings", Anyone, 0, v.Mine),
+		within(30*time.Second, r("GET", "/me/recordings/{id}/audio", Anyone, 0, v.MyAudio)),
+		within(30*time.Second, r("DELETE", "/me/recordings/{id}", Anyone, 2*kib, v.Delete)),
+		within(30*time.Second, r("POST", "/me/voice/withdrawals", Anyone, 2*kib, v.Withdraw)),
 
 		r("GET", "/mod/queue", Moderator, 0, mod.Queue),
 		r("GET", "/mod/submissions/{id}", Moderator, 0, mod.Submission),
@@ -177,12 +180,13 @@ func (s *Server) features(w http.ResponseWriter, r *http.Request) error {
 		siteKey = s.Cfg.TurnstileSiteKey
 	}
 	w.Header().Set("Cache-Control", "public, max-age=60")
+	voiceOpen := s.Store != nil && s.Voice.Enabled(r.Context())
 	return httpx.JSON(w, http.StatusOK, map[string]any{
 		"accounts": s.Cfg.AccountsEnabled(),
 		"signIn": map[string]bool{
 			"google": s.Cfg.GoogleEnabled(), "github": s.Cfg.GitHubEnabled(), "email": s.Cfg.EmailEnabled(),
 		},
-		"voice":            map[string]bool{"collection": s.Store != nil && s.Voice.Enabled(r.Context())},
+		"voice":            map[string]bool{"collection": voiceOpen, "guestCollection": voiceOpen},
 		"turnstileSiteKey": siteKey,
 	})
 }

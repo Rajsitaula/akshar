@@ -50,11 +50,18 @@
 	{:else if !session.user}
 		<p>
 			{t(
-				'This console needs a named moderator account, so that every decision can be traced to a person.',
-				'प्रत्येक निर्णय कसले गरेको हो भन्ने थाहा होस् भनेर यहाँ मोडरेटरको आफ्नै खाता चाहिन्छ।'
+				'This console needs a moderator or site administrator session, so that every decision is audited.',
+				'प्रत्येक निर्णय अभिलेखमा रहोस् भनेर यहाँ मोडरेटर वा साइट प्रशासक सत्र चाहिन्छ।'
 			)}
 		</p>
-		<div><a class="btn btn-primary" href={signInPath('/moderate')}>{t('Sign in', 'साइन इन')}</a></div>
+		<div class="row-wrap">
+			{#if session.features?.signIn.google || session.features?.signIn.github || session.features?.signIn.email}
+				<a class="btn btn-primary" href={signInPath('/moderate')}>{t('Sign in', 'साइन इन')}</a>
+			{/if}
+			<a class="btn btn-outline" href="/admin">
+				{t('Sign in as site admin (/admin)', 'साइट प्रशासकका रूपमा साइन इन (/admin)')}
+			</a>
+		</div>
 	{:else if !session.isModerator}
 		<Notice>
 			{t('Your account is not a moderator account.', 'तपाईंको खाता मोडरेटर खाता होइन।')}

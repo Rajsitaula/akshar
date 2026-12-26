@@ -9,6 +9,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -27,6 +28,9 @@ const (
 	SessionCookie = "__Host-akshar_session"
 	// DevSessionCookie is used only for a plain-http loopback origin, where __Host- cannot be set.
 	DevSessionCookie = "akshar_session"
+	// AdminSessionCookie is the signed SvelteKit /admin login cookie, bridged when configured.
+	AdminSessionCookie = "akshar_admin_session"
+	siteAdminEmail     = "admin@local.akshar"
 
 	idleLifetime       = 14 * 24 * time.Hour
 	absoluteLifetime   = 30 * 24 * time.Hour
@@ -160,35 +164,114 @@ func (s *Sessions) Start(w http.ResponseWriter, r *http.Request, userID, method 
 // Load returns the caller for the request's cookie, or nil.
 func (s *Sessions) Load(r *http.Request) (*Principal, error) {
 	cookie, err := r.Cookie(s.cookieName())
-	if err != nil || cookie.Value == "" || len(cookie.Value) > 100 {
-		return nil, nil
-	}
-	p := &Principal{}
-	var lastSeen time.Time
-	err = s.Store.QueryRow(r.Context(), `
-		SELECT s.id, s.user_id, u.status, s.csrf_token, s.last_auth_at, s.last_seen_at
-		FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = $1 AND s.revoked_at IS NULL
-		  AND s.idle_expires_at > NOW() AND s.absolute_expires_at > NOW()
-		  AND u.status IN ('active', 'deletion_pending')`, hashToken(cookie.Value)).
-		Scan(&p.SessionID, &p.UserID, &p.Status, &p.CSRF, &p.LastAuthAt, &lastSeen)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if p.Roles, err = Roles(r.Context(), s.Store, p.UserID); err != nil {
-		return nil, err
-	}
-	if time.Since(lastSeen) > 5*time.Minute {
-		if _, err := s.Store.Exec(r.Context(), `UPDATE sessions SET last_seen_at = NOW(),
-			idle_expires_at = LEAST(absolute_expires_at, NOW() + make_interval(secs => $2)) WHERE id = $1`,
-			p.SessionID, idleLifetime.Seconds()); err != nil {
+	if err == nil && cookie.Value != "" && len(cookie.Value) <= 100 {
+		p := &Principal{}
+		var lastSeen time.Time
+		err = s.Store.QueryRow(r.Context(), `
+			SELECT s.id, s.user_id, u.status, s.csrf_token, s.last_auth_at, s.last_seen_at
+			FROM sessions s JOIN users u ON u.id = s.user_id
+			WHERE s.token_hash = $1 AND s.revoked_at IS NULL
+			  AND s.idle_expires_at > NOW() AND s.absolute_expires_at > NOW()
+			  AND u.status IN ('active', 'deletion_pending')`, hashToken(cookie.Value)).
+			Scan(&p.SessionID, &p.UserID, &p.Status, &p.CSRF, &p.LastAuthAt, &lastSeen)
+		if err == nil {
+			if p.Roles, err = Roles(r.Context(), s.Store, p.UserID); err != nil {
+				return nil, err
+			}
+			if time.Since(lastSeen) > 5*time.Minute {
+				if _, err := s.Store.Exec(r.Context(), `UPDATE sessions SET last_seen_at = NOW(),
+					idle_expires_at = LEAST(absolute_expires_at, NOW() + make_interval(secs => $2)) WHERE id = $1`,
+					p.SessionID, idleLifetime.Seconds()); err != nil {
+					return nil, err
+				}
+			}
+			return p, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 	}
-	return p, nil
+	return s.loadSiteAdmin(r)
+}
+
+// loadSiteAdmin bridges a verified SvelteKit akshar_admin_session cookie (issued by /admin login
+// with ADMIN_API_TOKEN) into an active admin Principal so site operators can use /moderate and
+// /api/v1/admin/* immediately even before OAuth or SMTP accounts are configured.
+func (s *Sessions) loadSiteAdmin(r *http.Request) (*Principal, error) {
+	if !s.Cfg.AdminConfigured() || s.Store == nil {
+		return nil, nil
+	}
+	cookie, err := r.Cookie(AdminSessionCookie)
+	if err != nil || cookie.Value == "" || len(cookie.Value) > 512 {
+		return nil, nil
+	}
+	payloadB64, providedSig, ok := strings.Cut(cookie.Value, ".")
+	if !ok || payloadB64 == "" || providedSig == "" {
+		return nil, nil
+	}
+	mac := hmac.New(sha256.New, []byte(s.Cfg.AdminSessionSecret))
+	mac.Write([]byte(payloadB64))
+	expectedSig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	if subtle.ConstantTimeCompare([]byte(providedSig), []byte(expectedSig)) != 1 {
+		return nil, nil
+	}
+	rawPayload, err := base64.RawURLEncoding.DecodeString(payloadB64)
+	if err != nil {
+		return nil, nil
+	}
+	var claims struct {
+		Role string `json:"role"`
+		Exp  int64  `json:"exp"`
+	}
+	if err := json.Unmarshal(rawPayload, &claims); err != nil {
+		return nil, nil
+	}
+	if claims.Role != "admin" || claims.Exp <= time.Now().Unix() {
+		return nil, nil
+	}
+	userID, err := s.ensureSiteAdminUser(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	csrf := base64.RawURLEncoding.EncodeToString(MAC([]byte(s.Cfg.AdminSessionSecret), "admin-csrf", cookie.Value))
+	return &Principal{
+		UserID:     userID,
+		SessionID:  "",
+		Status:     "active",
+		Roles:      []string{"admin"},
+		CSRF:       csrf,
+		LastAuthAt: time.Now().UTC(),
+	}, nil
+}
+
+func (s *Sessions) ensureSiteAdminUser(ctx context.Context) (string, error) {
+	var userID string
+	err := s.Store.QueryRow(ctx, `SELECT id FROM users WHERE lower(primary_email) = $1`, siteAdminEmail).Scan(&userID)
+	if err == nil {
+		_, err = s.Store.Exec(ctx, `INSERT INTO user_roles (user_id, role, granted_by)
+			VALUES ($1, 'admin', 'site-admin-bridge')
+			ON CONFLICT (user_id, role) WHERE revoked_at IS NULL DO NOTHING`, userID)
+		return userID, err
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	if err := s.Store.Tx(ctx, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `INSERT INTO users (primary_email, email_verified_at, display_name)
+			VALUES ($1, NOW(), 'Site Administrator')
+			ON CONFLICT (lower(primary_email)) WHERE primary_email IS NOT NULL
+			DO UPDATE SET display_name = COALESCE(users.display_name, EXCLUDED.display_name)
+			RETURNING id`, siteAdminEmail).Scan(&userID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO user_roles (user_id, role, granted_by)
+			VALUES ($1, 'admin', 'site-admin-bridge')
+			ON CONFLICT (user_id, role) WHERE revoked_at IS NULL DO NOTHING`, userID)
+		return err
+	}); err != nil {
+		return "", err
+	}
+	return userID, nil
 }
 
 // ClearCookie removes the session cookie from the browser.
