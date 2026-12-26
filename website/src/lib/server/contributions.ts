@@ -15,6 +15,7 @@ import type {
 	ContributionVoteRecord,
 	LabStats,
 	ModerationEventRecord,
+	PublicContribution,
 	VoteType
 } from './types';
 import {
@@ -28,6 +29,31 @@ import {
 export const COMMUNITY_VERIFY_THRESHOLD = 3;
 export const COMMUNITY_REJECT_THRESHOLD = 3;
 export const ABUSE_DISPUTE_THRESHOLD = 2;
+
+/** The only states an unauthenticated visitor may read. `disputed` can hold quarantined PII. */
+export const PUBLIC_STATUSES: readonly ContributionStatus[] = ['pending', 'verified'];
+
+export function isPublicStatus(status: ContributionStatus): boolean {
+	return PUBLIC_STATUSES.includes(status);
+}
+
+export function toPublicContribution(record: ContributionRecord): PublicContribution {
+	const { moderatorNote: _moderatorNote, contentHash: _contentHash, ...visible } = record;
+	return visible;
+}
+
+/**
+ * The response to a public vote or report. An entry that is no longer public is reduced to its
+ * state, so that knowing an id is not enough to read quarantined text back.
+ */
+export function toPublicOutcome(
+	record: ContributionRecord
+): PublicContribution | Pick<ContributionRecord, 'id' | 'kind' | 'status'> {
+	if (!isPublicStatus(record.status)) {
+		return { id: record.id, kind: record.kind, status: record.status };
+	}
+	return toPublicContribution(record);
+}
 
 export type ServiceError = {
 	ok: false;
@@ -102,6 +128,16 @@ export class ContributionService {
 
 	async listContributions(filter: ContributionFilter = {}): Promise<ContributionRecord[]> {
 		return this.store.listContributions(filter);
+	}
+
+	/**
+	 * Listing for a caller without an administrator session. `disputed` and `rejected` yield
+	 * nothing, and `all` means every public status.
+	 */
+	async listPublicContributions(filter: ContributionFilter = {}): Promise<PublicContribution[]> {
+		if (filter.status && filter.status !== 'all' && !isPublicStatus(filter.status)) return [];
+		const rows = await this.store.listContributions({ ...filter, statuses: PUBLIC_STATUSES });
+		return rows.map(toPublicContribution);
 	}
 
 	async getContribution(id: string): Promise<ContributionRecord | null> {

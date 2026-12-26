@@ -23,6 +23,8 @@ plugins {
     alias(libs.plugins.kotlinx.kover)
 }
 
+val webTarget = providers.gradleProperty("akshar.web").orNull == "true"
+
 kotlin {
     jvm {
         compilerOptions {
@@ -38,6 +40,21 @@ kotlin {
             baseName = "NepaliLinguisticsKit"
             isStatic = true
             xcf.add(this)
+        }
+    }
+
+    // The website's engine, only with -Pakshar.web=true: Android, iOS and F-Droid builds never
+    // configure a JavaScript target or look for Node. Built by scripts/web/build-core-js.sh.
+    if (webTarget) {
+        js {
+            nodejs()
+            useEsModules()
+            generateTypeScriptDefinitions()
+            binaries.library()
+            compilerOptions {
+                target.set("es2015")
+                freeCompilerArgs.add("-Xes-long-as-bigint")
+            }
         }
     }
 
@@ -69,4 +86,38 @@ tasks.register<JavaExec>("runBenchmark") {
     classpath(jvmMain.output.allOutputs, jvmMain.runtimeDependencyFiles)
     mainClass.set("org.akshar.linguistics.benchmark.AksharBenchmarkCli")
     workingDir = rootProject.projectDir
+}
+
+// The reference answers that hold every other build of the engine to the JVM's behaviour.
+// GoldenVectorsTest fails when they are out of date.
+tasks.register<JavaExec>("writeGoldenVectors") {
+    group = "verification"
+    description = "Write core/nepali-linguistics/testvectors/v1 from the JVM engine"
+    val jvmTest = kotlin.jvm().compilations.getByName("test")
+    dependsOn(jvmTest.compileTaskProvider)
+    classpath(jvmTest.output.allOutputs, jvmTest.runtimeDependencyFiles)
+    mainClass.set("org.akshar.linguistics.vectors.GoldenVectorsKt")
+    workingDir = rootProject.projectDir
+}
+
+if (webTarget) {
+    // ENGINE_VERSION of the web facade. The build script passes the hash of the engine sources.
+    val engineVersion = providers.gradleProperty("projectVersionName").get() +
+        "+core." + providers.gradleProperty("akshar.web.coreHash").getOrElse("dev")
+    val generateWebVersion = tasks.register("generateWebVersion") {
+        val outputDir = layout.buildDirectory.dir("generated/webVersion/kotlin")
+        inputs.property("engineVersion", engineVersion)
+        outputs.dir(outputDir)
+        doLast {
+            outputDir.get().file("EngineVersion.kt").asFile.writeText(
+                "package org.akshar.linguistics.web\n\ninternal const val ENGINE_VERSION: String = \"$engineVersion\"\n",
+            )
+        }
+    }
+    kotlin.sourceSets.named("jsMain") { kotlin.srcDir(generateWebVersion) }
+
+    // The Node.js on the PATH, not a second one downloaded by Gradle.
+    extensions.configure<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec> {
+        download.set(false)
+    }
 }

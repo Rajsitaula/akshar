@@ -22,6 +22,7 @@ import dev.patrickgold.florisboard.ime.keyboard.IncognitoMode
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliRomanizedProvider
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
 import org.akshar.linguistics.DevanagariScript
+import org.akshar.linguistics.NepaliFullStopRules
 
 /**
  * Single-source-of-truth input reliability and privacy policy shared across Akshar's IME
@@ -36,8 +37,6 @@ object AksharInputPolicy {
     private const val DEVANAGARI_ABBREVIATION_SIGN: Char = '\u0970'
 
     private val URL_SCHEMES: Set<String> = setOf("http", "https", "ftp", "mailto", "tel")
-
-    private val SENTENCE_END_CHARS: Set<Char> = setOf('.', '!', '?', '‽', '।', '॥')
 
     /**
      * Returns `true` when the active input field is any password or PIN field where suggestions,
@@ -233,21 +232,7 @@ object AksharInputPolicy {
      * (including Latin letters, digits, Romanized markers, and URL/email/handle chars so English
      * and structured tokens remain intact instead of splitting mid-token).
      */
-    fun isRomanizedTokenChar(ch: Char): Boolean {
-        return (ch in 'a'..'z') ||
-            (ch in 'A'..'Z') ||
-            (ch in '0'..'9') ||
-            ch == '\'' ||
-            ch == '*' ||
-            ch == '^' ||
-            ch == '@' ||
-            ch == '#' ||
-            ch == '.' ||
-            ch == '_' ||
-            ch == '-' ||
-            ch == ':' ||
-            ch == '/'
-    }
+    fun isRomanizedTokenChar(ch: Char): Boolean = NepaliFullStopRules.isRomanizedTokenChar(ch)
 
     /**
      * Guards against stale candidate leakage across subtype switches: an auto-commit candidate
@@ -367,11 +352,9 @@ object AksharInputPolicy {
         textBeforeCursor: String,
         activeLocaleLanguage: String,
         isProseField: Boolean = true,
-    ): String? {
-        if (textBeforeCursor.length < 2 || textBeforeCursor.last() != ' ') return null
-        val preceding = textBeforeCursor[textBeforeCursor.length - 2]
-        if (preceding.isWhitespace() || preceding in SENTENCE_END_CHARS) return null
-        val isNepali = activeLocaleLanguage.equals("ne", ignoreCase = true)
-        return if (isNepali && isProseField) "। " else ". "
-    }
+    ): String? = NepaliFullStopRules.doubleSpaceReplacement(
+        textBefore = textBeforeCursor,
+        languageCode = activeLocaleLanguage,
+        isProseField = isProseField,
+    )
 }

@@ -1,0 +1,23 @@
+Dictionaries of the Akshar keyboard, as shipped in the Android app
+https://github.com/Rajsitaula/akshar
+
+akshar_ne_v1, akshar_ne_aliases_v1 (Nepali)
+  Under no single licence: every part keeps the licence of its source.
+  LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT
+  Sources, licences and attribution: PROVENANCE.json. Text of the LGPL: LICENSE-LGPL-2.1.txt.
+  The same words as readable text, and the program that builds the files, are in the repository:
+  app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv and tools/dict-pipeline/.
+
+  Attribution:
+  - Madan Puraskar Pustakalaya (MPP), Patan Dhoka, Lalitpur, Nepal - Contributors: Amar Gurung, Bal Krishna Bal, Basanta Karki, Basanta Shrestha, Ishwor Sharma, Laxmi Prasad Khatiwada, Paras Pradhan, Prajol Shrestha, Subir Pradhanang.
+  - Global Voices (globalvoices.org); corpus prepared by OPUS (J. Tiedemann, 2012).
+  - Tatoeba contributors (tatoeba.org).
+  - Mozilla Common Voice contributors.
+  - Leipzig Corpora Collection (Leipzig University), nep_news_2020_100K. D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012.
+  - nepali-canonical: standardised local level names (https://github.com/ritushishir/nepali-canonical)
+  - GeoNames Nepal gazetteer, alternate names in Nepali (https://download.geonames.org/export/dump/)
+  - local-states-nepal: provinces, districts and local levels (https://github.com/sagautam5/local-states-nepal)
+  - Wikidata Nepali labels and aliases (entities of Nepal, people, given names, surnames, countries) (https://query.wikidata.org/sparql)
+
+akshar_en_v1 (English)
+  SCOWL and contributors: LICENSE-SCOWL.txt, PROVENANCE-en_US.json.

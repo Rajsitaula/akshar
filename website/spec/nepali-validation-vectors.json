@@ -1,0 +1,680 @@
+{
+	"description": "Shared parity vectors: run by website/api/internal/nepali (go test) and src/lib/server/nepaliVectors.test.ts (vitest).",
+	"words": [
+		{
+			"input": "नमस्ते",
+			"normalized": "नमस्ते",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "नमस्ते"
+		},
+		{
+			"input": "  नेपाली   भाषा ",
+			"normalized": "नेपाली भाषा",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "नेपालिभासा"
+		},
+		{
+			"input": "अाज",
+			"normalized": "आज",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "आज"
+		},
+		{
+			"input": "अोखर",
+			"normalized": "ओखर",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "ओखर"
+		},
+		{
+			"input": "अौजार",
+			"normalized": "औजार",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "औजार"
+		},
+		{
+			"input": "अेक",
+			"normalized": "एक",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "एक"
+		},
+		{
+			"input": "अैन",
+			"normalized": "ऐन",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "ऐन"
+		},
+		{
+			"input": "एेन",
+			"normalized": "ऐन",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "ऐन"
+		},
+		{
+			"input": "राम्रो",
+			"normalized": "राम्रो",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "राम्रो"
+		},
+		{
+			"input": "क्\u200dष",
+			"normalized": "क्\u200dष",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "क्स"
+		},
+		{
+			"input": "र्\u200dया",
+			"normalized": "र्\u200dया",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "र्या"
+		},
+		{
+			"input": "क\u200dख",
+			"normalized": "कख",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "कख"
+		},
+		{
+			"input": "\u200dनमस्ते\u200c",
+			"normalized": "नमस्ते",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "नमस्ते"
+		},
+		{
+			"input": "क्\u200d\u200cष",
+			"normalized": "क्\u200dष",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "क्स"
+		},
+		{
+			"input": "दुः:ख",
+			"normalized": "दुःःख",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "दुःःख"
+		},
+		{
+			"input": "दुः",
+			"normalized": "दुः",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "दुः"
+		},
+		{
+			"input": "अत:",
+			"normalized": "अतः",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "अतः"
+		},
+		{
+			"input": "घर–घर",
+			"normalized": "घर-घर",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "घरघर"
+		},
+		{
+			"input": "किंि",
+			"normalized": "कििं",
+			"entryError": "invalid_matra_sequence",
+			"judgedError": null,
+			"nearDuplicateKey": "कििं"
+		},
+		{
+			"input": "कंा",
+			"normalized": "कां",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "कां"
+		},
+		{
+			"input": "का़",
+			"normalized": "क़ा",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "क़ा"
+		},
+		{
+			"input": "क्ि",
+			"normalized": "क्ि",
+			"entryError": "halant_plus_matra",
+			"judgedError": null,
+			"nearDuplicateKey": "क्ि"
+		},
+		{
+			"input": "का्",
+			"normalized": "का्",
+			"entryError": "matra_plus_halant",
+			"judgedError": null,
+			"nearDuplicateKey": "का्"
+		},
+		{
+			"input": "क््",
+			"normalized": "क््",
+			"entryError": "double_halant",
+			"judgedError": null,
+			"nearDuplicateKey": "क््"
+		},
+		{
+			"input": "ा",
+			"normalized": "ा",
+			"entryError": "leading_combining_mark",
+			"judgedError": null,
+			"nearDuplicateKey": "ा"
+		},
+		{
+			"input": "्क",
+			"normalized": "्क",
+			"entryError": "leading_combining_mark",
+			"judgedError": null,
+			"nearDuplicateKey": "्क"
+		},
+		{
+			"input": "ंक",
+			"normalized": "ंक",
+			"entryError": "leading_combining_mark",
+			"judgedError": null,
+			"nearDuplicateKey": "ंक"
+		},
+		{
+			"input": "अ्",
+			"normalized": "अ्",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "अ्"
+		},
+		{
+			"input": "इ्",
+			"normalized": "इ्",
+			"entryError": "invalid_halant_sequence",
+			"judgedError": null,
+			"nearDuplicateKey": "इ्"
+		},
+		{
+			"input": "इा",
+			"normalized": "इा",
+			"entryError": "invalid_matra_sequence",
+			"judgedError": null,
+			"nearDuplicateKey": "इा"
+		},
+		{
+			"input": "अ़",
+			"normalized": "अ़",
+			"entryError": "invalid_nukta_sequence",
+			"judgedError": null,
+			"nearDuplicateKey": "अ़"
+		},
+		{
+			"input": "क१",
+			"normalized": "क१",
+			"entryError": "contains_digit",
+			"judgedError": "contains_punctuation_or_digit",
+			"nearDuplicateKey": "क१"
+		},
+		{
+			"input": "क1",
+			"normalized": "क1",
+			"entryError": "contains_digit",
+			"judgedError": "non_devanagari",
+			"nearDuplicateKey": "क1"
+		},
+		{
+			"input": "कabc",
+			"normalized": "कabc",
+			"entryError": "non_devanagari",
+			"judgedError": "non_devanagari",
+			"nearDuplicateKey": "कabc"
+		},
+		{
+			"input": "क।",
+			"normalized": "क।",
+			"entryError": "contains_punctuation",
+			"judgedError": "contains_punctuation_or_digit",
+			"nearDuplicateKey": "क।"
+		},
+		{
+			"input": "क॰",
+			"normalized": "क॰",
+			"entryError": "contains_punctuation",
+			"judgedError": null,
+			"nearDuplicateKey": "क॰"
+		},
+		{
+			"input": "ँ",
+			"normalized": "ँ",
+			"entryError": "leading_combining_mark",
+			"judgedError": null,
+			"nearDuplicateKey": "ं"
+		},
+		{
+			"input": "ॐ",
+			"normalized": "ॐ",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "ॐ"
+		},
+		{
+			"input": "ऽक",
+			"normalized": "ऽक",
+			"entryError": "leading_combining_mark",
+			"judgedError": null,
+			"nearDuplicateKey": "ऽक"
+		},
+		{
+			"input": "शब्द-कोश",
+			"normalized": "शब्द-कोश",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "सब्दकोस"
+		},
+		{
+			"input": "शब्द  कोश",
+			"normalized": "शब्द कोश",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "सब्दकोस"
+		},
+		{
+			"input": "ककककककककककककककककककककककककककककककककककककककककक",
+			"normalized": "ककककककककककककककककककककककककककककककककककककककककक",
+			"entryError": "too_long",
+			"judgedError": null,
+			"nearDuplicateKey": "ककककककककककककककककककककककककककककककककककककककककक"
+		},
+		{
+			"input": "कककककककककककककककककककककककककककककककककककककककक",
+			"normalized": "कककककककककककककककककककककककककककककककककककककककक",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "कककककककककककककककककककककककककककककककककककककककक"
+		},
+		{
+			"input": "कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख",
+			"normalized": "कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख कख",
+			"entryError": "too_long",
+			"judgedError": "too_long",
+			"nearDuplicateKey": "कखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकखकख"
+		},
+		{
+			"input": "वीर",
+			"normalized": "वीर",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "बिर"
+		},
+		{
+			"input": "बिर",
+			"normalized": "बिर",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "बिर"
+		},
+		{
+			"input": "ऊन",
+			"normalized": "ऊन",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "उन"
+		},
+		{
+			"input": "उन",
+			"normalized": "उन",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "उन"
+		},
+		{
+			"input": "ईश",
+			"normalized": "ईश",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "इस"
+		},
+		{
+			"input": "इष",
+			"normalized": "इष",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "इस"
+		},
+		{
+			"input": "चाँद",
+			"normalized": "चाँद",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "चांद"
+		},
+		{
+			"input": "चांद",
+			"normalized": "चांद",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "चांद"
+		},
+		{
+			"input": "बिद्यालय",
+			"normalized": "बिद्यालय",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "बिद्यालय"
+		},
+		{
+			"input": "विद्यालय",
+			"normalized": "विद्यालय",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "बिद्यालय"
+		},
+		{
+			"input": "\ufeffन\u200bम\u00adस्ते",
+			"normalized": "नमस्ते",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "नमस्ते"
+		},
+		{
+			"input": "",
+			"normalized": "",
+			"entryError": "empty",
+			"judgedError": "empty",
+			"nearDuplicateKey": ""
+		},
+		{
+			"input": "-क",
+			"normalized": "-क",
+			"entryError": "empty",
+			"judgedError": null,
+			"nearDuplicateKey": "क"
+		},
+		{
+			"input": "क-",
+			"normalized": "क-",
+			"entryError": "empty",
+			"judgedError": null,
+			"nearDuplicateKey": "क"
+		},
+		{
+			"input": "क\u00a0ख",
+			"normalized": "क ख",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "कख"
+		},
+		{
+			"input": "hello",
+			"normalized": "hello",
+			"entryError": "non_devanagari",
+			"judgedError": "non_devanagari",
+			"nearDuplicateKey": "hello"
+		},
+		{
+			"input": "ज़",
+			"normalized": "ज़",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "ज़"
+		},
+		{
+			"input": "कज़",
+			"normalized": "कज़",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "कज़"
+		},
+		{
+			"input": "ऱ",
+			"normalized": "ऱ",
+			"entryError": null,
+			"judgedError": null,
+			"nearDuplicateKey": "ऱ"
+		}
+	],
+	"texts": [
+		{
+			"input": "",
+			"normalizedText": "",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "नमस्ते साथी",
+			"normalizedText": "नमस्ते साथी",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "write to me at someone@example.com",
+			"normalizedText": "write to me at someone@example.com",
+			"pii": [
+				"email address"
+			],
+			"spam": null
+		},
+		{
+			"input": "मेरो नम्बर 9841234567 हो",
+			"normalizedText": "मेरो नम्बर 9841234567 हो",
+			"pii": [
+				"phone number"
+			],
+			"spam": null
+		},
+		{
+			"input": "मेरो नम्बर ९८४१२३४५६७ हो",
+			"normalizedText": "मेरो नम्बर ९८४१२३४५६७ हो",
+			"pii": [
+				"phone number"
+			],
+			"spam": null
+		},
+		{
+			"input": "+977-9801234567",
+			"normalizedText": "+977-9801234567",
+			"pii": [
+				"phone number",
+				"payment card or long numeric identifier"
+			],
+			"spam": null
+		},
+		{
+			"input": "call 00977 981 234 5678",
+			"normalizedText": "call 00977 981 234 5678",
+			"pii": [
+				"phone number",
+				"payment card or long numeric identifier"
+			],
+			"spam": null
+		},
+		{
+			"input": "फोन ०९७६-१२३-४५६७",
+			"normalizedText": "फोन ०९७६-१२३-४५६७",
+			"pii": [
+				"phone number"
+			],
+			"spam": null
+		},
+		{
+			"input": "+1 (415) 555-2671",
+			"normalizedText": "+1 (415) 555-2671",
+			"pii": [
+				"phone number"
+			],
+			"spam": null
+		},
+		{
+			"input": "415.555.2671",
+			"normalizedText": "415.555.2671",
+			"pii": [
+				"phone number"
+			],
+			"spam": null
+		},
+		{
+			"input": "4111 1111 1111 1111",
+			"normalizedText": "4111 1111 1111 1111",
+			"pii": [
+				"payment card or long numeric identifier"
+			],
+			"spam": null
+		},
+		{
+			"input": "४१११ १११११ १११११११ ११११११",
+			"normalizedText": "४१११ १११११ १११११११ ११११११",
+			"pii": [
+				"payment card or long numeric identifier"
+			],
+			"spam": null
+		},
+		{
+			"input": "123456789012",
+			"normalizedText": "123456789012",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "password: hunter2",
+			"normalizedText": "password: hunter2",
+			"pii": [
+				"password, secret, or API token"
+			],
+			"spam": null
+		},
+		{
+			"input": "API_KEY=abc123",
+			"normalizedText": "API_KEY=abc123",
+			"pii": [
+				"password, secret, or API token"
+			],
+			"spam": null
+		},
+		{
+			"input": "otp = 123456",
+			"normalizedText": "otp = 123456",
+			"pii": [
+				"password, secret, or API token"
+			],
+			"spam": null
+		},
+		{
+			"input": "ghp_abcdefghijklmnopqrstuvwxyz012345",
+			"normalizedText": "ghp_abcdefghijklmnopqrstuvwxyz012345",
+			"pii": [
+				"password, secret, or API token"
+			],
+			"spam": null
+		},
+		{
+			"input": "Bearer abcdefghijklmnopqrstuvwx",
+			"normalizedText": "Bearer abcdefghijklmnopqrstuvwx",
+			"pii": [
+				"password, secret, or API token"
+			],
+			"spam": null
+		},
+		{
+			"input": "आआआआआआआआ",
+			"normalizedText": "आआआआआआआआ",
+			"pii": [],
+			"spam": "Contains excessive repeated characters."
+		},
+		{
+			"input": "aaaaaaa",
+			"normalizedText": "aaaaaaa",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "aaaaaaaa",
+			"normalizedText": "aaaaaaaa",
+			"pii": [],
+			"spam": "Contains excessive repeated characters."
+		},
+		{
+			"input": "ab\ncccc\ncccc",
+			"normalizedText": "ab cccc cccc",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "see http://a.example",
+			"normalizedText": "see http://a.example",
+			"pii": [],
+			"spam": "Standalone links are not permitted as linguistic submissions."
+		},
+		{
+			"input": "http://a.example and www.b.example",
+			"normalizedText": "http://a.example and www.b.example",
+			"pii": [],
+			"spam": "Multiple URLs are not permitted in language submissions."
+		},
+		{
+			"input": "यो लामो वाक्यमा एउटा लिङ्क छ http://example.org/page हेर्नुहोस् है",
+			"normalizedText": "यो लामो वाक्यमा एउटा लिङ्क छ http://example.org/page हेर्नुहोस् है",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "bell\u0007",
+			"normalizedText": "bell\u0007",
+			"pii": [],
+			"spam": "Contains unsupported control characters."
+		},
+		{
+			"input": "tab\tand newline\n",
+			"normalizedText": "tab and newline",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "pin: 1",
+			"normalizedText": "pin: 1",
+			"pii": [
+				"password, secret, or API token"
+			],
+			"spam": null
+		},
+		{
+			"input": "spin: 1",
+			"normalizedText": "spin: 1",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "98412\u00a034567",
+			"normalizedText": "98412 34567",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "सन् २०८१ सालमा",
+			"normalizedText": "सन् २०८१ सालमा",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "काठमाडौँ   महानगर्््पालिका",
+			"normalizedText": "काठमाडौँ महानगर्पालिका",
+			"pii": [],
+			"spam": null
+		},
+		{
+			"input": "  धेरै\n\nखाली  ",
+			"normalizedText": "धेरै खाली",
+			"pii": [],
+			"spam": null
+		}
+	]
+}

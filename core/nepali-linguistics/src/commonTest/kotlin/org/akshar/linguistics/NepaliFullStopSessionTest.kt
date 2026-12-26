@@ -14,18 +14,17 @@
  * limitations under the License.
  */
 
-package dev.patrickgold.florisboard.ime.nlp
+package org.akshar.linguistics
 
-import dev.patrickgold.florisboard.ime.editor.InputAttributes
-import dev.patrickgold.florisboard.ime.text.key.KeyVariation
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.Test
 
 class NepaliFullStopSessionTest {
 
-    /** A tiny editor driven the way KeyboardManager drives the session. */
+    /** A tiny editor driven the way the keyboard drives the session. */
     private class FakeEditor(initial: String = "", private val isProseField: Boolean = true) {
         private val session = NepaliFullStopSession()
         val text = StringBuilder(initial)
@@ -40,7 +39,8 @@ class NepaliFullStopSessionTest {
         fun type(chars: String) = apply {
             for (ch in chars) {
                 if (session.shouldRestorePeriod(text, text.length, ch.toString())) {
-                    text.setCharAt(text.length - 1, '.')
+                    text.setLength(text.length - 1)
+                    text.append('.')
                 }
                 text.append(ch)
             }
@@ -51,7 +51,7 @@ class NepaliFullStopSessionTest {
         FakeEditor(textBefore, isProseField).fullStop().text.toString().removePrefix(textBefore)
 
     @Test
-    fun `Nepali sentence end, empty field and existing danda insert danda`() {
+    fun nepaliSentenceEndEmptyFieldAndExistingDandaInsertDanda() {
         assertEquals("।", after("म घर जान्छु"))
         assertEquals("।", after("ghar"))
         assertEquals("।", after(""))
@@ -63,7 +63,7 @@ class NepaliFullStopSessionTest {
     }
 
     @Test
-    fun `technical text keeps a literal period`() {
+    fun technicalTextKeepsALiteralPeriod() {
         for (before in listOf(
             "3", "version 1", "192.168", "192.168.1.1", "बिहान 3", "name@site", "name@site.com",
             "https://example", "www", "www.google", "google.com", "my_file",
@@ -73,31 +73,7 @@ class NepaliFullStopSessionTest {
     }
 
     @Test
-    fun `password, email, URI, number, phone and date fields keep a literal period`() {
-        fun prose(
-            key: KeyVariation = KeyVariation.NORMAL,
-            input: InputAttributes.Variation = InputAttributes.Variation.NORMAL,
-            type: InputAttributes.Type = InputAttributes.Type.TEXT,
-        ) = AksharInputPolicy.isAutoCommitAllowedForField(key, input, type)
-
-        val technical = listOf(
-            prose(key = KeyVariation.URI, input = InputAttributes.Variation.URI),
-            prose(key = KeyVariation.EMAIL_ADDRESS, input = InputAttributes.Variation.EMAIL_ADDRESS),
-            prose(key = KeyVariation.PASSWORD, input = InputAttributes.Variation.PASSWORD),
-            prose(type = InputAttributes.Type.NUMBER),
-            prose(type = InputAttributes.Type.PHONE),
-            prose(type = InputAttributes.Type.DATETIME),
-        )
-        for (isProse in technical) {
-            assertFalse(isProse)
-            assertEquals(".", after("", isProse))
-            assertEquals(".", after("ghar", isProse))
-        }
-        assertTrue(prose())
-    }
-
-    @Test
-    fun `example dot com and Devanagari decimals are repaired by the next character`() {
+    fun exampleDotComAndDevanagariDecimalsAreRepairedByTheNextCharacter() {
         assertEquals("example.com", FakeEditor("example").fullStop().type("com").text.toString())
         assertEquals("३.५", FakeEditor("३").fullStop().type("५").text.toString())
         assertEquals("192.168.1.1", FakeEditor("192").fullStop().type("168").fullStop().type("1")
@@ -106,7 +82,7 @@ class NepaliFullStopSessionTest {
     }
 
     @Test
-    fun `repair leaves real sentence ends alone`() {
+    fun repairLeavesRealSentenceEndsAlone() {
         assertEquals("घर। अब", FakeEditor("घर").fullStop().type(" अब").text.toString())
         assertEquals("phone। aba", FakeEditor("phone").fullStop().type(" aba").text.toString())
         assertEquals("घर।a", FakeEditor("घर").fullStop().type("a").text.toString())
@@ -116,7 +92,7 @@ class NepaliFullStopSessionTest {
     }
 
     @Test
-    fun `a quick second tap swaps the inserted mark once`() {
+    fun aQuickSecondTapSwapsTheInsertedMarkOnce() {
         val editor = FakeEditor("घर").fullStop()
         assertEquals("घर.", editor.fullStop(isConsecutiveTap = true).text.toString())
         // Further quick taps continue the run of periods (an ellipsis), never ".।".
@@ -131,7 +107,7 @@ class NepaliFullStopSessionTest {
     }
 
     @Test
-    fun `swap handles an auto-space and ignores a moved cursor`() {
+    fun swapHandlesAnAutoSpaceAndIgnoresAMovedCursor() {
         val session = NepaliFullStopSession()
         session.onStepApplied(NepaliFullStopSession.Step(0, "।"), 5)
         assertEquals(
@@ -142,5 +118,26 @@ class NepaliFullStopSessionTest {
             0,
             session.onFullStopTap("घर।", 3, isProseField = true, isConsecutiveTap = true).deleteBefore,
         )
+    }
+
+    @Test
+    fun fieldTypesByTheirHtmlNames() {
+        for (type in listOf("email", "url", "password", "number", "tel", "date", "datetime-local", " Email ")) {
+            assertFalse(NepaliFullStopRules.isProseFieldType(type), type)
+        }
+        for (type in listOf("text", "search", "textarea", "")) {
+            assertTrue(NepaliFullStopRules.isProseFieldType(type), type)
+        }
+    }
+
+    @Test
+    fun doubleSpaceEndsASentenceOnce() {
+        assertEquals("। ", NepaliFullStopRules.doubleSpaceReplacement("नेपाली ", "ne", isProseField = true))
+        assertEquals("। ", NepaliFullStopRules.doubleSpaceReplacement("25 ", "ne", isProseField = true))
+        assertEquals(". ", NepaliFullStopRules.doubleSpaceReplacement("hello ", "en", isProseField = true))
+        assertEquals(". ", NepaliFullStopRules.doubleSpaceReplacement("hello ", "ne", isProseField = false))
+        for (text in listOf("नेपाल। ", "hello. ", "hello? ", "नेपाल  ", " ", "नेपाल", "")) {
+            assertNull(NepaliFullStopRules.doubleSpaceReplacement(text, "ne", isProseField = true), text)
+        }
     }
 }

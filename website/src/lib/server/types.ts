@@ -99,8 +99,16 @@ export interface ContributionCreateInput {
 	cc0Consent: boolean;
 }
 
+/**
+ * A contribution as a caller without an administrator session may see it: never the maintainer's
+ * note, never the content hash.
+ */
+export type PublicContribution = Omit<ContributionRecord, 'moderatorNote' | 'contentHash'>;
+
 export interface ContributionFilter {
 	status?: ContributionStatus | 'all';
+	/** Restricts the result to these statuses; applied together with `status`. */
+	statuses?: readonly ContributionStatus[];
 	kind?: ContributionKind | 'all';
 	search?: string;
 	limit?: number;

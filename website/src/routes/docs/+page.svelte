@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
+	import { pickText } from '$lib/i18n';
+	import { usePreferences } from '$lib/preferences.svelte';
 	import { githubBlobUrl } from '$lib/releases';
 
 	interface Props {
@@ -7,129 +9,235 @@
 	}
 
 	let { data }: Props = $props();
+	const prefs = usePreferences();
+	let query = $state('');
 
-	const docGroups = [
+	const docGroups = $derived([
 		{
-			category: 'Architecture & Engineering',
+			category: pickText(prefs.locale, 'Architecture and engine', 'वास्तुकला र इन्जिन'),
 			items: [
 				{
 					title: 'ARCHITECTURE.md',
 					path: 'docs/ARCHITECTURE.md',
-					desc: 'End-to-end system architecture, KMP core boundaries, edition flavors, and IME composition pipeline.'
+					desc: pickText(
+						prefs.locale,
+						'End-to-end system architecture, KMP core boundaries, shared Kotlin/JS web worker, and edition flavors.',
+						'समग्र प्रणाली वास्तुकला, KMP कोर सीमा, साझा Kotlin/JS वेब वर्कर र संस्करण संरचना।'
+					)
 				},
 				{
 					title: 'LANGUAGE_ENGINE.md',
 					path: 'docs/LANGUAGE_ENGINE.md',
-					desc: 'Romanized transliteration lattice, phonetic keys, prediction scoring, and conservative autocorrection.'
+					desc: pickText(
+						prefs.locale,
+						'Romanized transliteration lattice, phonetic keys, prediction scoring, and conservative autocorrection.',
+						'रोमनाइज्ड रूपान्तरण ल्याटिस, ध्वन्यात्मक कुञ्जी, सुझाव स्कोरिङ र सुरक्षित सुधार।'
+					)
 				},
 				{
 					title: 'NEPALI_LAYOUTS.md',
 					path: 'docs/NEPALI_LAYOUTS.md',
-					desc: 'MPP/LTK Traditional Bakaman specification, Preeti half-consonant mode, and Direct Alphabet layout.'
+					desc: pickText(
+						prefs.locale,
+						'MPP/LTK Traditional Bakaman specification, Preeti half-consonant mode, Unicode Phonetic, and Alphabet layout.',
+						'परम्परागत बकमान, प्रीति अर्ध-व्यञ्जन मोड, युनिकोड ध्वन्यात्मक र वर्णमाला लेआउट विवरण।'
+					)
 				},
 				{
 					title: 'IOS.md',
 					path: 'docs/IOS.md',
-					desc: 'Apple XCFramework architecture, 30–60 MB Jetsam memory strategy, and no-Full-Access offline design.'
+					desc: pickText(
+						prefs.locale,
+						'Apple XCFramework architecture, memory strategy, and offline design without Full Access.',
+						'Apple XCFramework वास्तुकला, मेमोरी रणनीति र पूर्ण पहुँच बिना अफलाइन डिजाइन।'
+					)
 				}
 			]
 		},
 		{
-			category: 'Corpus, Lab & Benchmark Governance',
+			category: pickText(prefs.locale, 'Corpus, Lab, and Go /api/v1', 'भाषा कोष, ल्याब र Go /api/v1'),
 			items: [
 				{
 					title: 'CORPUS_GOVERNANCE.md',
 					path: 'docs/CORPUS_GOVERNANCE.md',
-					desc: 'Dataset provenance, CC0-1.0 rules, external LGPL-2.1 isolation, and quality review gates.'
+					desc: pickText(
+						prefs.locale,
+						'Dataset provenance, CC0-1.0 rules, separate source licenses, and quality review gates.',
+						'तथ्याङ्क स्रोत, CC0-1.0 नियम, स्रोतगत इजाजतपत्र र गुणस्तर समीक्षा चरण।'
+					)
 				},
 				{
 					title: 'BENCHMARK_METHODOLOGY.md',
 					path: 'docs/BENCHMARK_METHODOLOGY.md',
-					desc: 'Human-verified Nepali ground truth, held-out evaluation splits, and fair comparative testing protocol.'
+					desc: pickText(
+						prefs.locale,
+						'Human-verified Nepali ground truth, held-out evaluation splits, and reproducible testing protocol.',
+						'मानव-प्रमाणित नेपाली मूल्याङ्कन, अलग परीक्षण सेट र पुनरुत्पादनयोग्य जाँच विधि।'
+					)
 				},
 				{
 					title: 'LAB_MODERATION.md',
 					path: 'docs/LAB_MODERATION.md',
-					desc: 'Akshar Lab submission states, Turnstile & rate limits, PII filters, reviewer permissions, and export gate.'
+					desc: pickText(
+						prefs.locale,
+						'Language Lab submission states, Turnstile and rate limits, PII filters, and export gates.',
+						'भाषा ल्याब अवस्था, Turnstile र सीमा, PII फिल्टर र निकासी जाँच नियम।'
+					)
 				},
 				{
-					title: 'DATA_SOURCES.md',
-					path: 'docs/DATA_SOURCES.md',
-					desc: 'Complete audit of upstream and third-party linguistic resources (MPP ne_NP, SCOWL, Unicode CLDR v48).'
+					title: '04-backend-and-privacy-architecture.md',
+					path: 'docs/website-redesign/04-backend-and-privacy-architecture.md',
+					desc: pickText(
+						prefs.locale,
+						'Go /api/v1 backend boundary, optional accounts, Voice Lab consent model, and local-only typing rule.',
+						'Go /api/v1 ब्याकएन्ड सीमा, ऐच्छिक खाता, स्वर प्रयोगशाला सहमति र स्थानीय टाइपिङ नियम।'
+					)
 				}
 			]
 		},
 		{
-			category: 'Policies, Security & Community',
+			category: pickText(prefs.locale, 'Policies, security, and community', 'नीति, सुरक्षा र समुदाय'),
 			items: [
 				{
 					title: 'AI_POLICY.md',
 					path: 'AI_POLICY.md',
-					desc: '“Built with AI. Maintained by humans. Open to everyone.” - transparency, accountability, and upstream respect.'
+					desc: pickText(
+						prefs.locale,
+						'Built with AI. Maintained by humans. Open to everyone. Accountability and upstream respect.',
+						'AI को सहायतामा निर्मित, मानवद्वारा सञ्चालित, सबैका लागि खुला र उत्तरदायित्व नीति।'
+					)
 				},
 				{
 					title: 'THREAT_MODEL.md',
 					path: 'docs/THREAT_MODEL.md',
-					desc: 'IME threat model covering sensitive fields, clipboard hardening, .flex Zip-Slip/Zip-Bomb defense, and Lab security.'
+					desc: pickText(
+						prefs.locale,
+						'IME threat model covering sensitive fields, clipboard hardening, archive safety, and Lab security.',
+						'संवेदनशील फिल्ड, क्लिपबोर्ड सुरक्षा, आर्काइभ जाँच र ल्याब सुरक्षा मोडेल।'
+					)
 				},
 				{
-					title: 'LICENSING.md & UPSTREAM.md',
+					title: 'LICENSING.md',
 					path: 'docs/LICENSING.md',
-					desc: 'Apache-2.0 compliance, FlorisBoard attribution history, and third-party notices.'
+					desc: pickText(
+						prefs.locale,
+						'Apache-2.0 compliance, FlorisBoard attribution history, and third-party notices.',
+						'Apache-2.0 पालना, FlorisBoard श्रेय इतिहास र तेस्रो पक्षीय सूचनाहरू।'
+					)
 				},
 				{
 					title: 'CONTRIBUTING.md',
 					path: 'CONTRIBUTING.md',
-					desc: 'How to submit PRs, report Bakaman/Romanized bugs, and run automated checks.'
+					desc: pickText(
+						prefs.locale,
+						'How to submit pull requests, report layout bugs, and run automated checks.',
+						'pull request पठाउने, लेआउट त्रुटि रिपोर्ट गर्ने र स्वचालित परीक्षण चलाउने तरिका।'
+					)
 				}
 			]
 		}
-	];
+	]);
+
+	const normalizedQuery = $derived(query.trim().toLowerCase());
+	const filteredGroups = $derived(
+		docGroups
+			.map((group) => ({
+				category: group.category,
+				items: group.items.filter(
+					(item) =>
+						!normalizedQuery ||
+						item.title.toLowerCase().includes(normalizedQuery) ||
+						item.desc.toLowerCase().includes(normalizedQuery) ||
+						item.path.toLowerCase().includes(normalizedQuery)
+				)
+			}))
+			.filter((group) => group.items.length > 0)
+	);
 </script>
 
 <svelte:head>
-	<title>Documentation Hub · Akshar (अक्षर)</title>
+	<title>{pickText(prefs.locale, 'Documentation Hub: Akshar', 'कागजात केन्द्र: अक्षर')}</title>
+	<meta
+		name="description"
+		content={pickText(
+			prefs.locale,
+			'Search Akshar technical documentation covering architecture, shared Kotlin/JS core, Go /api/v1 backend, corpus governance, and security.',
+			'वास्तुकला, साझा Kotlin/JS कोर, Go /api/v1 ब्याकएन्ड, भाषा कोष शासन र सुरक्षासम्बन्धी अक्षर प्राविधिक कागजात खोज्नुहोस्।'
+		)}
+	/>
 </svelte:head>
 
 <section class="page-header">
 	<div class="container">
-		<span class="eyebrow">Open Technical Documentation</span>
-		<h1>Documentation Hub</h1>
+		<h1>{pickText(prefs.locale, 'Documentation Hub', 'कागजात केन्द्र')}</h1>
 		<p class="lead">
-			Every architectural decision, linguistic dataset provenance record, threat model, and
-			moderation policy is versioned transparently in our public GitHub repository.
+			{pickText(
+				prefs.locale,
+				'Architectural decisions, dataset provenance records, threat models, and moderation policies versioned openly in GitHub.',
+				'वास्तुकला निर्णय, तथ्याङ्क स्रोत अभिलेख, सुरक्षा मोडेल र मोडरेसन नीतिहरू GitHub मा खुला रूपमा व्यवस्थित छन्।'
+			)}
 		</p>
+		<div class="search-wrap">
+			<label for="docs-search" class="sr-only">
+				{pickText(prefs.locale, 'Filter documentation', 'कागजात खोज्नुहोस्')}
+			</label>
+			<input
+				id="docs-search"
+				type="search"
+				bind:value={query}
+				placeholder={pickText(
+					prefs.locale,
+					'Filter docs (for example: Bakaman, privacy, /api/v1)...',
+					'कागजात खोज्नुहोस् (जस्तै: बकमान, privacy, /api/v1)...'
+				)}
+			/>
+		</div>
 	</div>
 </section>
 
-<section class="container stack-lg">
-	{#each docGroups as group (group.category)}
-		<div class="stack-md">
-			<h2>{group.category}</h2>
-			<div class="grid-2">
-				{#each group.items as doc (doc.path)}
-					<a
-						href={githubBlobUrl(data.siteConfig.githubRepoUrl, doc.path)}
-						target="_blank"
-						rel="noopener noreferrer"
-						class="card doc-card stack-sm"
-					>
-						<div class="row-wrap" style="justify-content: space-between;">
-							<code>{doc.title}</code>
-							<span>↗</span>
-						</div>
-						<p style="margin: 0; font-size: 0.92rem;">{doc.desc}</p>
-					</a>
-				{/each}
-			</div>
+<div class="container stack-xl docs-body">
+	{#if filteredGroups.length === 0}
+		<div class="surface-note">
+			<p style="margin: 0; color: var(--ink-primary);">
+				{pickText(
+					prefs.locale,
+					`No documents matched "${query}".`,
+					`"${query}" सँग मिल्ने कुनै कागजात भेटिएन।`
+				)}
+			</p>
+			<button type="button" class="btn btn-outline btn-sm" onclick={() => (query = '')}>
+				{pickText(prefs.locale, 'Clear filter', 'खोज हटाउनुहोस्')}
+			</button>
 		</div>
-	{/each}
+	{:else}
+		{#each filteredGroups as group (group.category)}
+			<section class="stack-md">
+				<h2 style="margin: 0;">{group.category}</h2>
+				<div class="grid-2">
+					{#each group.items as doc (doc.path)}
+						<a
+							href={githubBlobUrl(data.siteConfig.githubRepoUrl, doc.path)}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="card doc-card stack-sm"
+						>
+							<code class="doc-title">{doc.title}</code>
+							<p class="doc-desc">{doc.desc}</p>
+							<span class="doc-path">{doc.path}</span>
+						</a>
+					{/each}
+				</div>
+			</section>
+		{/each}
+	{/if}
 
-	<div class="card stack-md">
-		<h2>Build From Source (Android &amp; Website)</h2>
+	<section class="card stack-md" aria-labelledby="build-heading">
+		<h2 id="build-heading" style="margin: 0;">
+			{pickText(prefs.locale, 'Build from source', 'स्रोत कोडबाट बिल्ड गर्नुहोस्')}
+		</h2>
 		<div class="grid-2">
 			<div class="stack-sm">
-				<h3>Android Keyboard &amp; KMP Core</h3>
+				<h3 style="margin: 0;">{pickText(prefs.locale, 'Android and KMP core', 'Android र KMP कोर')}</h3>
 				<pre><code>git clone {data.siteConfig.githubRepoUrl}.git
 cd akshar
 ./gradlew :core:nepali-linguistics:jvmTest
@@ -137,7 +245,7 @@ cd akshar
 ./gradlew :app:assembleFullDebug</code></pre>
 			</div>
 			<div class="stack-sm">
-				<h3>Akshar Website &amp; Language Lab</h3>
+				<h3 style="margin: 0;">{pickText(prefs.locale, 'Website and Language Lab', 'वेबसाइट र भाषा ल्याब')}</h3>
 				<pre><code>cd website
 cp .env.example .env
 npm install
@@ -145,18 +253,61 @@ npm run check &amp;&amp; npm test
 npm run dev</code></pre>
 			</div>
 		</div>
-	</div>
-</section>
+	</section>
+</div>
 
 <style>
+	.docs-body {
+		padding-bottom: 4rem;
+	}
+
+	.stack-xl {
+		display: flex;
+		flex-direction: column;
+		gap: 2.5rem;
+	}
+
+	.search-wrap {
+		margin-top: 1.25rem;
+		max-width: 34rem;
+	}
+
 	.doc-card {
 		color: inherit;
 		text-decoration: none;
-		transition: border-color 0.14s ease;
+		transition: border-color var(--dur-micro) var(--ease-out);
 	}
 
 	.doc-card:hover {
 		text-decoration: none;
-		border-color: var(--accent);
+		border-color: var(--border-control);
+	}
+
+	.doc-title {
+		align-self: flex-start;
+	}
+
+	.doc-desc {
+		margin: 0;
+		font-size: 0.94rem;
+		color: var(--ink-secondary);
+	}
+
+	.doc-path {
+		font-family: var(--font-mono);
+		font-size: 0.78rem;
+		color: var(--ink-muted);
+		word-break: break-all;
+	}
+
+	.surface-note {
+		padding: 1.35rem 1.5rem;
+		border-radius: var(--radius-lg);
+		background: var(--surface-subtle);
+		border-left: 3px solid var(--border-control);
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.75rem;
 	}
 </style>

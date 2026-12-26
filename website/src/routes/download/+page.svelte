@@ -9,12 +9,10 @@
 		PLAY_CLOSED_TESTING,
 		RELEASE_CHANNELS,
 		buildSha256VerifyCommands,
-		getFdroidQrPayload,
 		githubBlobUrl,
 		releaseDownloadUrl,
 		releasePageUrl
 	} from '$lib/releases';
-	import { encodeQrCode, renderQrSvgPath } from '$lib/qr';
 	import { HERO_COLLAGE_GRAPHIC } from '$lib/screenshots';
 
 	interface Props {
@@ -23,13 +21,15 @@
 
 	let { data }: Props = $props();
 	const prefs = usePreferences();
+	const isNe = $derived(prefs.locale === 'ne');
+
 	let copiedId = $state<string | null>(null);
 	let copiedVerifyCmd = $state(false);
 	let copiedFdroidUrl = $state(false);
 
 	const shaVerifySnippet = $derived(buildSha256VerifyCommands(DOWNLOAD_EDITIONS));
-	const fdroidQrPayload = getFdroidQrPayload(FDROID_DISTRIBUTION);
-	const fdroidQrSvg = renderQrSvgPath(encodeQrCode(fdroidQrPayload), 4);
+	const fdroidQrPayload = $derived(data.fdroidQrPayload);
+	const fdroidQrSvg = $derived(data.fdroidQrSvg);
 
 	async function copyFdroidRepoUrl() {
 		if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -37,7 +37,7 @@
 			copiedFdroidUrl = true;
 			setTimeout(() => {
 				copiedFdroidUrl = false;
-			}, 2000);
+			}, 2500);
 		}
 	}
 
@@ -47,7 +47,7 @@
 			copiedId = id;
 			setTimeout(() => {
 				if (copiedId === id) copiedId = null;
-			}, 2000);
+			}, 2500);
 		}
 	}
 
@@ -57,55 +57,76 @@
 			copiedVerifyCmd = true;
 			setTimeout(() => {
 				copiedVerifyCmd = false;
-			}, 2000);
+			}, 2500);
 		}
 	}
+
+	const cleanStatus = (text: string) => text.replaceAll(' · ', ', ');
 </script>
 
 <svelte:head>
-	<title>Download Akshar {CURRENT_RELEASE_TAG} · Akshar (अक्षर)</title>
+	<title>
+		{pickText(
+			prefs.locale,
+			`Download Akshar ${CURRENT_RELEASE_TAG}: Akshar`,
+			`अक्षर ${CURRENT_RELEASE_TAG} डाउनलोड: अक्षर`
+		)}
+	</title>
+	<meta
+		name="description"
+		content={pickText(
+			prefs.locale,
+			`Download Akshar ${CURRENT_RELEASE_TAG} for Android via Google Play Closed Testing, Akshar F-Droid repository, or signed GitHub Release APKs with SHA-256 checksums.`,
+			`गुगल प्ले क्लोज्ड टेस्टिङ, अक्षर F-Droid रिपोजिटरी वा SHA-256 चेकसमसहित हस्ताक्षरित GitHub Release APK बाट एन्ड्रोइडका लागि अक्षर ${CURRENT_RELEASE_TAG} डाउनलोड गर्नुहोस्।`
+		)}
+	/>
 </svelte:head>
 
 <section class="page-header">
 	<div class="container">
-		<span class="eyebrow">Android Alpha Pre-Release · {CURRENT_RELEASE_TAG}</span>
 		<h1>{pickText(prefs.locale, 'Download Akshar Keyboard', 'अक्षर किबोर्ड डाउनलोड गर्नुहोस्')}</h1>
 		<p class="lead">
 			{pickText(
 				prefs.locale,
-				'Join Google Play Closed Testing (Offline Complete Edition from this release on) or download signed GitHub Release APKs without any account: Strict Offline (no microphone), Offline Complete (adds on-device Nepali voice typing) or Full (adds voice typing through Android speech). No edition has the INTERNET permission. Always verify SHA-256 checksums for direct APKs.',
-				'गुगल प्ले क्लोज्ड टेस्टिङ (यस रिलिजदेखि Offline Complete संस्करण) मा सहभागी हुनुहोस् वा कुनै खाता बिना सिधै हस्ताक्षरित GitHub APK डाउनलोड गर्नुहोस्: पूर्ण अफलाइन (माइक्रोफोन छैन), Offline Complete (फोनमै नेपाली भ्वाइस टाइपिङ थपिएको) वा पूर्ण संस्करण (Android को स्पिच सेवाबाट भ्वाइस टाइपिङ थपिएको)। कुनै पनि संस्करणमा INTERNET अनुमति छैन। प्रत्यक्ष APK का लागि SHA-256 चेकसम अवश्य रुजु गर्नुहोस्।'
+				`Current release: ${CURRENT_RELEASE_TAG}. Join Google Play Closed Testing or download signed GitHub Release APKs without an account: Strict Offline (no microphone), Offline Complete (on-device Nepali voice typing), or Full (adds Android speech voice typing). No edition requests the INTERNET permission.`,
+				`हालको संस्करण: ${CURRENT_RELEASE_TAG}। गुगल प्ले क्लोज्ड टेस्टिङमा सहभागी हुनुहोस् वा खाता बिना हस्ताक्षरित GitHub APK डाउनलोड गर्नुहोस्: पूर्ण अफलाइन (माइक्रोफोन छैन), Offline Complete (फोनमै नेपाली भ्वाइस टाइपिङ) वा पूर्ण संस्करण (Android स्पिच सेवाबाट भ्वाइस टाइपिङ)। कुनै पनि संस्करणमा INTERNET अनुमति छैन।`
 			)}
 		</p>
+		<div class="row-wrap header-links">
+			<a href="#google-play-testing" class="btn btn-primary">
+				{pickText(prefs.locale, 'Google Play Closed Testing', 'गुगल प्ले क्लोज्ड टेस्टिङ')}
+			</a>
+			<a href="#fdroid" class="btn btn-outline">
+				{pickText(prefs.locale, 'F-Droid repository', 'F-Droid रिपोजिटरी')}
+			</a>
+			<a href="#apk-editions" class="btn btn-ghost">
+				{pickText(prefs.locale, 'Direct signed APKs', 'प्रत्यक्ष APK संस्करण')}
+			</a>
+		</div>
 	</div>
 </section>
 
-<section class="container stack-lg">
+<section class="container stack-xl download-body">
 	<div class="callout callout-amber">
-		<strong>Alpha Release Notice:</strong> <code>{CURRENT_RELEASE_TAG}</code> provides permanently signed
-		release APKs directly from GitHub Releases for Android 8.0+ (API 26+). Nothing in this release has been
-		tested on a physical device by the project yet. Google Play Closed Testing is open under the official
-		package ID (<code>{PLAY_CLOSED_TESTING.packageId}</code>); from this release the Play build is the Offline
-		Complete Edition, and its upload follows the GitHub release, so Play testers may still have the
-		previous release (Strict Offline Edition) for a while. Akshar does not replace your existing
-		keyboard; you choose it yourself in the Android settings.
+		<strong>{pickText(prefs.locale, 'Alpha release notice:', 'अल्फा रिलिज सूचना:')}</strong>
+		{#if isNe}
+			<code>{CURRENT_RELEASE_TAG}</code> Android 8.0+ (API 26+) का लागि GitHub Releases बाट स्थायी हस्ताक्षरित APK का रूपमा उपलब्ध छ। यस संस्करणमा रहेका सुविधा परियोजनाले अझै भौतिक फोनमा परीक्षण गरेको छैन। गुगल प्ले क्लोज्ड टेस्टिङ <code>{PLAY_CLOSED_TESTING.packageId}</code> अन्तर्गत खुला छ। अक्षरले तपाईंको हालको किबोर्ड आफैँ हटाउँदैन; सेटिङबाट तपाईंले आफैँ रोज्नुहुन्छ।
+		{:else}
+			<code>{CURRENT_RELEASE_TAG}</code> provides permanently signed release APKs directly from GitHub Releases for Android 8.0+ (API 26+). Nothing in this release has been tested on a physical device by the project yet. Google Play Closed Testing is open under <code>{PLAY_CLOSED_TESTING.packageId}</code>. Akshar does not replace your existing keyboard; you enable and choose it yourself in Android settings.
+		{/if}
 	</div>
 
-	<article id="google-play-testing" class="card stack-md play-testing-card">
-		<div class="row-wrap" style="justify-content: space-between;">
+	<article id="google-play-testing" class="card stack-md">
+		<div class="row-between">
 			<div class="row-wrap">
 				<span class="badge badge-forest">
-					{pickText(
-						prefs.locale,
-						'Google Play Closed Testing · Active',
-						'गुगल प्ले क्लोज्ड टेस्टिङ · सक्रिय'
-					)}
+					{pickText(prefs.locale, 'Google Play Closed Testing (Active)', 'गुगल प्ले क्लोज्ड टेस्टिङ (सक्रिय)')}
 				</span>
 				<span class="badge">
 					{pickText(
 						prefs.locale,
-						`Offline Complete Edition · ${PLAY_CLOSED_TESTING.packageId}`,
-						`Offline Complete संस्करण · ${PLAY_CLOSED_TESTING.packageId}`
+						`Offline Complete (${PLAY_CLOSED_TESTING.packageId})`,
+						`Offline Complete (${PLAY_CLOSED_TESTING.packageId})`
 					)}
 				</span>
 			</div>
@@ -117,14 +138,14 @@
 				{pickText(
 					prefs.locale,
 					'Join Akshar on Google Play Closed Testing',
-					'अक्षरको बेटा परीक्षणमा सहभागी हुने तरिका'
+					'गुगल प्ले क्लोज्ड टेस्टिङमा सहभागी हुने तरिका'
 				)}
 			</h2>
-			<p style="margin: 0; color: var(--text-muted);">
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
-					'Akshar Alpha is available through Google Play Closed Testing. From this release on the Play build is the Offline Complete Edition: zero INTERNET permission, and RECORD_AUDIO only for on-device Nepali voice typing after you tap the microphone key (earlier Play builds were the Strict Offline Edition). Prefer zero Google account or form signup, or no microphone permission at all? Use the direct signed GitHub APKs below.',
-					'अक्षरको अल्फा संस्करण गुगल प्ले क्लोज्ड टेस्टिङमा उपलब्ध छ। यस रिलिजदेखि Play मा Offline Complete संस्करण जान्छ: INTERNET अनुमति छैन, र RECORD_AUDIO चाहिँ माइक्रोफोन कुञ्जी थिचेपछि फोनमै हुने नेपाली भ्वाइस टाइपिङका लागि मात्र हो (यसअघि Play मा पूर्ण अफलाइन संस्करण थियो)। गुगल खाता बिना, वा माइक्रोफोन अनुमति नै नभएको संस्करण इन्स्टल गर्न तलका प्रत्यक्ष हस्ताक्षरित GitHub APK डाउनलोड गर्न सक्नुहुन्छ।'
+					'From this release on, the Play build is the Offline Complete Edition: zero INTERNET permission, and RECORD_AUDIO strictly for on-device Nepali voice typing after you tap the microphone key (earlier Play builds were Strict Offline). Prefer no Google account or no microphone permission? Use the signed GitHub APKs below.',
+					'यस रिलिजदेखि Play मा Offline Complete संस्करण जान्छ: INTERNET अनुमति छैन, र RECORD_AUDIO चाहिँ माइक्रोफोन कुञ्जी थिचेपछि फोनमै हुने नेपाली भ्वाइस टाइपिङका लागि मात्र हो (यसअघिका Play संस्करण पूर्ण अफलाइन थिए)। गुगल खाता वा माइक्रोफोन अनुमति बिना इन्स्टल गर्न तलका हस्ताक्षरित GitHub APK रोज्नुहोस्।'
 				)}
 			</p>
 		</div>
@@ -135,16 +156,11 @@
 					{pickText(
 						prefs.locale,
 						'1. Fill out the tester registration form first.',
-						'१. सबैभन्दा पहिले तलको फाराम भर्नुहोस्।'
+						'१. सबैभन्दा पहिले परीक्षक दर्ता फाराम भर्नुहोस्।'
 					)}
 				</strong>
-				<a
-					href={PLAY_CLOSED_TESTING.formUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-					class="step-link"
-				>
-					{PLAY_CLOSED_TESTING.formUrl} ↗
+				<a href={PLAY_CLOSED_TESTING.formUrl} target="_blank" rel="noopener noreferrer" class="step-link">
+					{PLAY_CLOSED_TESTING.formUrl}
 				</a>
 			</li>
 			<li>
@@ -168,16 +184,11 @@
 					{pickText(
 						prefs.locale,
 						'3. Opt in on Google Play (Join Testing).',
-						'३. सूचीमा इमेल थपिएपछि तलको लिङ्कमा गएर परीक्षणमा सहभागी हुनुहोस् (Join Testing)।'
+						'३. सूचीमा इमेल थपिएपछि तलको लिङ्कमा गएर Join Testing गर्नुहोस्।'
 					)}
 				</strong>
-				<a
-					href={PLAY_CLOSED_TESTING.optInUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-					class="step-link"
-				>
-					{PLAY_CLOSED_TESTING.optInUrl} ↗
+				<a href={PLAY_CLOSED_TESTING.optInUrl} target="_blank" rel="noopener noreferrer" class="step-link">
+					{PLAY_CLOSED_TESTING.optInUrl}
 				</a>
 			</li>
 			<li>
@@ -188,78 +199,58 @@
 						'४. त्यसपछि गुगल प्ले स्टोरबाट अक्षर किबोर्ड डाउनलोड गर्नुहोस्।'
 					)}
 				</strong>
-				<a
-					href={PLAY_CLOSED_TESTING.storeUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-					class="step-link"
-				>
-					{PLAY_CLOSED_TESTING.storeUrl} ↗
+				<a href={PLAY_CLOSED_TESTING.storeUrl} target="_blank" rel="noopener noreferrer" class="step-link">
+					{PLAY_CLOSED_TESTING.storeUrl}
 				</a>
 				<span class="step-note">
 					{pickText(
 						prefs.locale,
-						'Expected behavior: the Play Store listing shows "Not Found" until Steps 1-3 are completed.',
-						'सामान्य जानकारी: चरण १-३ पूरा हुनुअघि गुगल प्ले स्टोर लिङ्क "Not Found" देखिनु सामान्य हो।'
+						'Expected behavior: the Play Store listing shows "Not Found" until Steps 1 through 3 are completed.',
+						'सामान्य जानकारी: चरण १ देखि ३ पूरा हुनुअघि प्ले स्टोर लिङ्क "Not Found" देखिनु सामान्य हो।'
 					)}
 				</span>
 			</li>
 		</ol>
 
-		<div class="callout callout-forest" style="margin: 0;">
-			<p style="margin: 0 0 0.4rem;">
-				<strong>{pickText(prefs.locale, 'Important Note:', 'नोट:')}</strong>
+		<div class="callout callout-forest">
+			<p style="margin: 0;">
+				<strong>{pickText(prefs.locale, 'Important note:', 'नोट:')}</strong>
 				{pickText(
 					prefs.locale,
-					' Use the same Google account for both the signup form and Google Play Store. Participation is optional; your email is used only for Play Closed Testing allowlisting and is never accessed by the offline Akshar Keyboard app.',
-					' फाराम भर्दा र गुगल प्ले स्टोरमा एउटै गुगल खाता प्रयोग गर्नुहोला। किबोर्ड प्रयोग गर्नुहोस्, त्रुटिहरू औँल्याउनुहोस् र आफ्ना अमूल्य सुझावहरू दिनुहोस्। हाम्रो भाषा, हाम्रो अक्षर। 🇳🇵'
+					' Use the same Google account for the signup form and Google Play Store. Your email is used solely for Play allowlisting and is never accessed by the offline Akshar Keyboard app.',
+					' फाराम भर्दा र गुगल प्ले स्टोरमा एउटै गुगल खाता प्रयोग गर्नुहोला। तपाईंको इमेल केवल परीक्षक सूचीका लागि प्रयोग हुन्छ र अफलाइन अक्षर एपले कहिल्यै पहुँच पाउँदैन।'
 				)}
 			</p>
 		</div>
 
 		<div class="row-wrap">
-			<a
-				href={PLAY_CLOSED_TESTING.formUrl}
-				target="_blank"
-				rel="noopener noreferrer"
-				class="btn btn-primary"
-			>
-				{pickText(prefs.locale, 'Step 1: Fill Tester Form ↗', 'चरण १: फाराम भर्नुहोस् ↗')}
+			<a href={PLAY_CLOSED_TESTING.formUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+				{pickText(prefs.locale, 'Step 1: Fill tester form', 'चरण १: फाराम भर्नुहोस्')}
 			</a>
-			<a
-				href={PLAY_CLOSED_TESTING.optInUrl}
-				target="_blank"
-				rel="noopener noreferrer"
-				class="btn btn-secondary"
-			>
-				{pickText(prefs.locale, 'Step 3: Join Testing ↗', 'चरण ३: Join Testing ↗')}
+			<a href={PLAY_CLOSED_TESTING.optInUrl} target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+				{pickText(prefs.locale, 'Step 3: Join testing', 'चरण ३: Join Testing')}
 			</a>
-			<a
-				href={PLAY_CLOSED_TESTING.storeUrl}
-				target="_blank"
-				rel="noopener noreferrer"
-				class="btn btn-ghost"
-			>
-				{pickText(prefs.locale, 'Step 4: Open Play Store ↗', 'चरण ४: Google Play खोल्नुहोस् ↗')}
+			<a href={PLAY_CLOSED_TESTING.storeUrl} target="_blank" rel="noopener noreferrer" class="btn btn-ghost">
+				{pickText(prefs.locale, 'Step 4: Open Play Store', 'चरण ४: Google Play खोल्नुहोस्')}
 			</a>
 		</div>
 	</article>
 
-	<article id="fdroid" class="card stack-md fdroid-card">
-		<div class="row-wrap" style="justify-content: space-between;">
+	<article id="fdroid" class="card stack-md">
+		<div class="row-between">
 			<div class="row-wrap">
 				<span class="badge badge-forest">
 					{pickText(
 						prefs.locale,
-						'Akshar Official F-Droid Repo · GitHub Pages',
-						'अक्षर आधिकारिक F-Droid रिपोजिटरी · GitHub Pages'
+						'Akshar Official F-Droid Repo (GitHub Pages)',
+						'अक्षर आधिकारिक F-Droid रिपोजिटरी (GitHub Pages)'
 					)}
 				</span>
 				<span class="badge">
 					{pickText(
 						prefs.locale,
-						'Strict Offline · Zero Ads · Same Key as GitHub APKs',
-						'पूर्ण अफलाइन · शून्य विज्ञापन · GitHub APK सँग एउटै हस्ताक्षर'
+						'Strict Offline, same signing key as GitHub APKs',
+						'पूर्ण अफलाइन, GitHub APK सँग एउटै हस्ताक्षर'
 					)}
 				</span>
 			</div>
@@ -272,41 +263,35 @@
 					<h2 style="margin: 0;">
 						{pickText(
 							prefs.locale,
-							'Install via F-Droid (Self-Hosted Repo & Official Readiness)',
+							'Install via F-Droid',
 							'F-Droid बाट अक्षर इन्स्टल गर्नुहोस्'
 						)}
 					</h2>
-					<p style="margin: 0; color: var(--text-muted);">
+					<p class="muted-copy">
 						{pickText(
 							prefs.locale,
-							'Add Akshar\'s official self-hosted F-Droid repository on GitHub Pages to receive signed Strict Offline Edition updates directly inside the F-Droid app without any Google account. Our pure-FOSS build recipe for the main F-Droid.org repository is also prepared and awaiting compliance review and owner approval.',
-							'कुनै गुगल खाता बिना F-Droid एपबाट सिधै हस्ताक्षरित पूर्ण अफलाइन संस्करणका अपडेटहरू पाउन अक्षरको आधिकारिक F-Droid रिपोजिटरी थप्नुहोस्। मुख्य F-Droid.org का लागि शुद्ध FOSS बिल्ड रेसिपी पनि तयार भइसकेको छ।'
+							'Add Akshar’s self-hosted F-Droid repository on GitHub Pages to receive signed Strict Offline Edition updates inside F-Droid without a Google account.',
+							'कुनै गुगल खाता बिना F-Droid एपबाट सिधै हस्ताक्षरित पूर्ण अफलाइन संस्करणका अपडेटहरू पाउन अक्षरको आधिकारिक F-Droid रिपोजिटरी थप्नुहोस्।'
 						)}
 					</p>
 				</div>
 
 				<div class="stack-sm">
-					<div class="row-wrap" style="justify-content: space-between;">
-						<strong style="font-size: 0.85rem;">
+					<div class="row-between">
+						<strong class="label-sm">
 							{pickText(prefs.locale, 'Repository URL', 'रिपोजिटरी URL')}
 						</strong>
-						<button type="button" class="btn btn-sm btn-ghost" onclick={copyFdroidRepoUrl}>
-							{copiedFdroidUrl ? 'Copied ✓' : 'Copy Repo URL'}
+						<button type="button" class="btn btn-sm btn-ghost copy-btn" onclick={copyFdroidRepoUrl}>
+							{copiedFdroidUrl
+								? pickText(prefs.locale, 'Copied', 'कपी भयो')
+								: pickText(prefs.locale, 'Copy repo URL', 'URL कपी गर्नुहोस्')}
 						</button>
 					</div>
 					<div class="sha-box">{FDROID_DISTRIBUTION.repoUrl}</div>
 					{#if FDROID_DISTRIBUTION.repoFingerprint}
-						<div class="sha-box" style="font-size: 0.78rem;">
-							SHA-256 Fingerprint: {FDROID_DISTRIBUTION.repoFingerprint}
+						<div class="sha-box">
+							{pickText(prefs.locale, 'SHA-256 fingerprint:', 'SHA-256 फिंगरप्रिन्ट:')} {FDROID_DISTRIBUTION.repoFingerprint}
 						</div>
-					{:else}
-						<p class="form-hint" style="margin: 0;">
-							{pickText(
-								prefs.locale,
-								'One-time owner activation pending: once the GitHub Pages workflow publishes the first signed repo index, the permanent repository SHA-256 fingerprint is published at /fdroid/repo/fingerprint.txt and pinned into this QR code.',
-								'एकपटक सक्रियता बाँकी: GitHub Pages बाट पहिलो हस्ताक्षरित रिपोजिटरी प्रकाशित भएपछि स्थायी SHA-256 फिंगरप्रिन्ट /fdroid/repo/fingerprint.txt र यो QR कोडमा थपिनेछ।'
-							)}
-						</p>
 					{/if}
 				</div>
 
@@ -321,15 +306,15 @@
 					<li>
 						{pickText(
 							prefs.locale,
-							'Open F-Droid -> Settings -> Repositories -> "+" and scan the QR code or paste the Repository URL above.',
-							'F-Droid खोल्नुहोस् -> Settings -> Repositories -> "+" मा थिचेर QR कोड स्क्यान गर्नुहोस् वा माथिको URL पेस्ट गर्नुहोस्।'
+							'Open F-Droid, go to Settings, Repositories, tap "+", and scan the QR code or paste the URL above.',
+							'F-Droid खोली Settings, Repositories र "+" मा थिचेर QR कोड स्क्यान गर्नुहोस् वा माथिको URL पेस्ट गर्नुहोस्।'
 						)}
 					</li>
 					<li>
 						{pickText(
 							prefs.locale,
-							'Verify the repository SHA-256 fingerprint against fingerprint.txt and tap Add Repository.',
-							'fingerprint.txt सँग SHA-256 फिंगरप्रिन्ट रुजु गरी Add Repository मा ट्याप गर्नुहोस्।'
+							'Verify the repository SHA-256 fingerprint and tap Add Repository.',
+							'रिपोजिटरीको SHA-256 फिंगरप्रिन्ट रुजु गरी Add Repository मा ट्याप गर्नुहोस्।'
 						)}
 					</li>
 					<li>
@@ -342,16 +327,16 @@
 				</ol>
 
 				<div class="row-wrap">
-					<a href={fdroidQrPayload} class="btn btn-primary">
-						{pickText(prefs.locale, 'Open in F-Droid App ↗', 'F-Droid एपमा खोल्नुहोस् ↗')}
+					<a href={fdroidQrPayload} class="btn btn-outline">
+						{pickText(prefs.locale, 'Open in F-Droid app', 'F-Droid एपमा खोल्नुहोस्')}
 					</a>
 					<a
 						href={githubBlobUrl(data.siteConfig.githubRepoUrl, FDROID_DISTRIBUTION.docsPath)}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="btn btn-secondary"
+						class="btn btn-ghost"
 					>
-						{pickText(prefs.locale, 'F-Droid & Signing Docs ↗', 'F-Droid र हस्ताक्षर विवरण ↗')}
+						{pickText(prefs.locale, 'F-Droid and signing docs', 'F-Droid र हस्ताक्षर विवरण')}
 					</a>
 					<a
 						href={githubBlobUrl(data.siteConfig.githubRepoUrl, FDROID_DISTRIBUTION.recipePath)}
@@ -359,60 +344,68 @@
 						rel="noopener noreferrer"
 						class="btn btn-ghost"
 					>
-						{pickText(prefs.locale, 'Official fdroiddata Recipe ↗', 'आधिकारिक fdroiddata रेसिपी ↗')}
+						{pickText(prefs.locale, 'fdroiddata recipe', 'fdroiddata रेसिपी')}
 					</a>
 				</div>
 			</div>
 
 			<div class="qr-panel">
-				<div class="qr-frame" role="img" aria-label={`Scannable QR code for ${fdroidQrPayload}`}>
+				<div
+					class="qr-frame"
+					role="img"
+					aria-label={pickText(
+						prefs.locale,
+						`Scannable QR code for ${fdroidQrPayload}`,
+						`${fdroidQrPayload} का लागि स्क्यान गर्न मिल्ने QR कोड`
+					)}
+				>
 					<svg
 						viewBox={fdroidQrSvg.viewBox}
 						xmlns="http://www.w3.org/2000/svg"
 						shape-rendering="crispEdges"
 						class="qr-svg"
 					>
-						<rect width="100%" height="100%" fill="#ffffff" />
-						<path d={fdroidQrSvg.pathData} fill="#0f172a" />
+						<rect width="100%" height="100%" fill="var(--ink-on-accent)" />
+						<path d={fdroidQrSvg.pathData} fill="var(--ink-on-gold)" />
 					</svg>
 				</div>
 				<span class="qr-caption">
 					{pickText(
 						prefs.locale,
-						'Scan inside F-Droid -> Repositories -> +',
-						'F-Droid -> Repositories -> + बाट स्क्यान गर्नुहोस्'
+						'Scan in F-Droid Settings, Repositories, +',
+						'F-Droid Settings, Repositories, + बाट स्क्यान गर्नुहोस्'
 					)}
 				</span>
 				<code class="qr-uri">{fdroidQrPayload}</code>
 			</div>
 		</div>
 
-		<div class="callout callout-amber" style="margin: 0;">
+		<div class="callout callout-amber">
 			<strong>
 				{pickText(
 					prefs.locale,
-					'Official F-Droid.org Main Repository Status:',
+					'Official F-Droid.org main repository status:',
 					'आधिकारिक F-Droid.org मुख्य रिपोजिटरी स्थिति:'
 				)}
 			</strong>
 			{pickText(
 				prefs.locale,
 				' On hold. Akshar is not in the official repository at present, and nothing is submitted. The self-hosted repository above is the F-Droid channel.',
-				' रोकिएको छ। आधिकारिक रिपोजिटरीमा गरिएको पेस अस्वीकृत भयो; अहिले केही पेस गरिएको छैन र नयाँ पेसका लागि परियोजना मालिकको निर्णय चाहिन्छ। माथिको आफ्नै रिपोजिटरी नै F-Droid च्यानल हो।'
+				' रोकिएको छ। अक्षर हाल आधिकारिक मुख्य रिपोजिटरीमा छैन र नयाँ पेस गरिएको छैन। माथिको आफ्नै रिपोजिटरी नै F-Droid च्यानल हो।'
 			)}
 		</div>
 	</article>
 
-	<div class="card stack-md">
-		<div class="stack-sm">
-			<h3 style="margin: 0;">
+	<section class="stack-md" aria-labelledby="channels-heading">
+		<div class="stack-xs">
+			<h2 id="channels-heading" style="margin: 0;">
 				{pickText(
 					prefs.locale,
-					'Release Channels (Alpha, Beta & Stable) & Signing Compatibility',
-					'रिलिज च्यानलहरू (Alpha, Beta, Stable) र हस्ताक्षर अनुकूलता'
+					'Release channels and signing compatibility',
+					'रिलिज च्यानलहरू र हस्ताक्षर अनुकूलता'
 				)}
-			</h3>
-			<p style="margin: 0; color: var(--text-muted); font-size: 0.93rem;">
+			</h2>
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'All channels share package ID org.projectakshar.keyboard. Android requires matching signing certificates for in-place upgrades.',
@@ -423,139 +416,146 @@
 
 		<div class="grid-3">
 			{#each RELEASE_CHANNELS as channel (channel.id)}
-				<div class="channel-box">
-					<div class="row-wrap" style="justify-content: space-between;">
+				<div class="channel-well">
+					<div class="row-between">
 						<strong>{pickText(prefs.locale, channel.labelEn, channel.labelNe)}</strong>
 						<span class={`badge ${channel.active ? 'badge-amber' : ''}`}>
-							{pickText(prefs.locale, channel.statusEn, channel.statusNe)}
+							{cleanStatus(pickText(prefs.locale, channel.statusEn, channel.statusNe))}
 						</span>
 					</div>
-					<code style="font-size: 0.78rem;">{channel.tagPattern}</code>
-					<p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
-						{pickText(prefs.locale, channel.summaryEn, channel.summaryNe)}
-					</p>
+					<code class="tag-code">{channel.tagPattern}</code>
+					<p class="channel-copy">{pickText(prefs.locale, channel.summaryEn, channel.summaryNe)}</p>
 				</div>
 			{/each}
 		</div>
 
-		<div class="table-scroll">
-			<table class="compat-table">
+		<div class="table-wrap">
+			<table>
 				<thead>
 					<tr>
 						<th>{pickText(prefs.locale, 'Channel', 'च्यानल')}</th>
 						<th>{pickText(prefs.locale, 'Edition', 'संस्करण')}</th>
-						<th>{pickText(prefs.locale, 'APK Signer', 'APK हस्ताक्षर')}</th>
-						<th>{pickText(prefs.locale, 'In-Place Upgrades With', 'सिधा अपडेट मिल्ने')}</th>
+						<th>{pickText(prefs.locale, 'APK signer', 'APK हस्ताक्षर')}</th>
+						<th>{pickText(prefs.locale, 'In-place upgrades with', 'सिधा अपडेट मिल्ने')}</th>
 					</tr>
 				</thead>
 				<tbody>
 					<tr>
 						<td><strong>GitHub Releases</strong></td>
-						<td>Strict Offline, Offline Complete &amp; Full</td>
-						<td>Akshar Release Key (<code>98:98:BF:...</code>)</td>
-						<td>Akshar F-Droid Repo &amp; Obtainium</td>
+						<td>{pickText(prefs.locale, 'Strict Offline, Offline Complete, and Full', 'पूर्ण अफलाइन, Offline Complete र पूर्ण')}</td>
+						<td>{pickText(prefs.locale, 'Akshar Release Key', 'अक्षर रिलिज कुञ्जी')} (<code>98:98:BF:...</code>)</td>
+						<td>{pickText(prefs.locale, 'Akshar F-Droid repo and Obtainium', 'अक्षर F-Droid रिपोजिटरी र Obtainium')}</td>
 					</tr>
 					<tr>
 						<td><strong>Akshar F-Droid Repo</strong></td>
-						<td>Strict Offline only</td>
-						<td>Akshar Release Key (<code>98:98:BF:...</code>)</td>
-						<td>GitHub Releases &amp; Obtainium</td>
+						<td>{pickText(prefs.locale, 'Strict Offline only', 'पूर्ण अफलाइन मात्र')}</td>
+						<td>{pickText(prefs.locale, 'Akshar Release Key', 'अक्षर रिलिज कुञ्जी')} (<code>98:98:BF:...</code>)</td>
+						<td>{pickText(prefs.locale, 'GitHub Releases and Obtainium', 'GitHub Releases र Obtainium')}</td>
 					</tr>
 					<tr>
 						<td><strong>Google Play Closed Testing</strong></td>
-						<td>Offline Complete <em>(Strict Offline before this release)</em></td>
+						<td>{pickText(prefs.locale, 'Offline Complete (earlier builds were Strict Offline)', 'Offline Complete (यसअघिका संस्करण पूर्ण अफलाइन थिए)')}</td>
 						<td>Google Play App Signing</td>
-						<td>Google Play only <em>(back up, uninstall, reinstall to switch)</em></td>
+						<td>{pickText(prefs.locale, 'Google Play only (back up and reinstall to switch)', 'Google Play मात्र (बदल्न ब्याकअप लिएर पुनः इन्स्टल गर्नुहोस्)')}</td>
 					</tr>
 					<tr>
-						<td><strong>Official F-Droid.org</strong> <em>(planned)</em></td>
-						<td>Strict Offline (Pure-FOSS dict)</td>
-						<td>F-Droid Key <em>(or Akshar key if Reproducible Builds matches)</em></td>
-						<td>Official F-Droid.org only</td>
+						<td><strong>{pickText(prefs.locale, 'Official F-Droid.org (on hold)', 'आधिकारिक F-Droid.org (रोकिएको)')}</strong></td>
+						<td>{pickText(prefs.locale, 'Strict Offline (pure-FOSS dictionary)', 'पूर्ण अफलाइन (शुद्ध FOSS शब्दकोश)')}</td>
+						<td>{pickText(prefs.locale, 'F-Droid key (or Akshar key if reproducible)', 'F-Droid कुञ्जी (वा पुनरुत्पादन मिले अक्षर कुञ्जी)')}</td>
+						<td>{pickText(prefs.locale, 'Official F-Droid.org only', 'आधिकारिक F-Droid.org मात्र')}</td>
 					</tr>
 				</tbody>
 			</table>
 		</div>
-	</div>
+	</section>
 
-	<div class="grid-2">
-		{#each DOWNLOAD_EDITIONS as artifact (artifact.id)}
-			{@const url = releaseDownloadUrl(data.siteConfig.githubRepoUrl, artifact.filename)}
-			<article class="card stack-md">
-				<div class="row-wrap" style="justify-content: space-between;">
-					<span class={`badge ${artifact.internetPermission || artifact.recordAudioPermission ? 'badge-amber' : 'badge-forest'}`}>
-						{pickText(prefs.locale, artifact.badgeEn, artifact.badgeNe)}
-					</span>
-					<span class="badge">{CURRENT_RELEASE_TAG}</span>
-				</div>
+	<section id="apk-editions" class="stack-md" aria-labelledby="editions-heading">
+		<h2 id="editions-heading">
+			{pickText(prefs.locale, `Direct signed APKs (${CURRENT_RELEASE_TAG})`, `प्रत्यक्ष हस्ताक्षरित APK (${CURRENT_RELEASE_TAG})`)}
+		</h2>
+		<div class="grid-3">
+			{#each DOWNLOAD_EDITIONS as artifact (artifact.id)}
+				{@const url = releaseDownloadUrl(data.siteConfig.githubRepoUrl, artifact.filename)}
+				<article class="card edition-card">
+					<div class="stack-md">
+						<div class="row-between">
+							<span class={`badge ${artifact.recordAudioPermission ? 'badge-amber' : 'badge-forest'}`}>
+								{cleanStatus(pickText(prefs.locale, artifact.badgeEn, artifact.badgeNe))}
+							</span>
+							<span class="badge">{CURRENT_RELEASE_TAG}</span>
+						</div>
 
-				<div>
-					<h2>{pickText(prefs.locale, artifact.nameEn, artifact.nameNe)}</h2>
-					<code style="font-size: 0.8rem;">{artifact.filename}</code>
-				</div>
+						<div class="stack-xs">
+							<h3 style="margin: 0;">{pickText(prefs.locale, artifact.nameEn, artifact.nameNe)}</h3>
+							<code class="tag-code">{artifact.filename}</code>
+						</div>
 
-				<ul class="clean-list">
-					{#each pickText(prefs.locale, 'en', 'ne') === 'ne' ? artifact.highlightsNe : artifact.highlightsEn as point (point)}
-						<li>{point}</li>
-					{/each}
-				</ul>
+						<ul class="clean-list">
+							{#each isNe ? artifact.highlightsNe : artifact.highlightsEn as point (point)}
+								<li>{point}</li>
+							{/each}
+						</ul>
 
-				<div class="stack-sm">
-					<div class="row-wrap" style="justify-content: space-between;">
-						<strong style="font-size: 0.84rem;">SHA-256 Checksum</strong>
-						{#if artifact.sha256}
-							<button
-								type="button"
-								class="btn btn-sm btn-ghost"
-								onclick={() => copySha(artifact.id, artifact.sha256!)}
-							>
-								{copiedId === artifact.id ? 'Copied ✓' : 'Copy SHA-256'}
-							</button>
-						{:else}
-							<a
-								href={releaseDownloadUrl(data.siteConfig.githubRepoUrl, 'SHA256SUMS.txt')}
-								target="_blank"
-								rel="noopener noreferrer"
-								class="btn btn-sm btn-ghost"
-							>
-								SHA256SUMS.txt ↗
-							</a>
-						{/if}
+						<div class="stack-xs">
+							<div class="row-between">
+								<strong class="label-sm">{pickText(prefs.locale, 'SHA-256 checksum', 'SHA-256 चेकसम')}</strong>
+								{#if artifact.sha256}
+									<button
+										type="button"
+										class="btn btn-sm btn-ghost"
+										onclick={() => copySha(artifact.id, artifact.sha256!)}
+									>
+										{copiedId === artifact.id
+											? pickText(prefs.locale, 'Copied', 'कपी भयो')
+											: pickText(prefs.locale, 'Copy SHA-256', 'SHA-256 कपी')}
+									</button>
+								{:else}
+									<a
+										href={releaseDownloadUrl(data.siteConfig.githubRepoUrl, 'SHA256SUMS.txt')}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="text-action"
+									>
+										SHA256SUMS.txt
+									</a>
+								{/if}
+							</div>
+							<div class="sha-box">
+								{artifact.sha256 ??
+									pickText(
+										prefs.locale,
+										`Published in SHA256SUMS.txt alongside ${artifact.filename} and CycloneDX 1.5 SBOMs.`,
+										`${artifact.filename} र CycloneDX 1.5 SBOM सँगै SHA256SUMS.txt मा प्रकाशित।`
+									)}
+							</div>
+						</div>
 					</div>
-					<div class="sha-box">
-						{artifact.sha256 ?? `Published in SHA256SUMS.txt alongside ${artifact.filename} and CycloneDX 1.5 SBOMs`}
+
+					<div class="row-wrap edition-actions">
+						<a href={url} class="btn btn-outline btn-sm" rel="noopener noreferrer">
+							{pickText(prefs.locale, 'Download APK', 'APK डाउनलोड')}
+						</a>
+						<a
+							href={releasePageUrl(data.siteConfig.githubRepoUrl)}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="btn btn-ghost btn-sm"
+						>
+							{pickText(prefs.locale, 'Release notes', 'रिलिज विवरण')}
+						</a>
 					</div>
-				</div>
+				</article>
+			{/each}
+		</div>
+	</section>
 
-				<div class="row-wrap">
-					<a href={url} class="btn btn-primary" rel="noopener noreferrer">
-						{pickText(prefs.locale, 'Download APK ↓', 'APK डाउनलोड गर्नुहोस् ↓')}
-					</a>
-					<a
-						href={releasePageUrl(data.siteConfig.githubRepoUrl)}
-						target="_blank"
-						rel="noopener noreferrer"
-						class="btn btn-secondary"
-					>
-						{pickText(prefs.locale, 'Release Notes ↗', 'रिलिज विवरण ↗')}
-					</a>
-				</div>
-			</article>
-		{/each}
-	</div>
-
-	<figure class="preview-collage card stack-sm">
-		<div class="row-wrap" style="justify-content: space-between;">
-			<div class="row-wrap">
-				<span class="badge badge-forest">
-					{pickText(prefs.locale, 'Real Android Device Preview', 'वास्तविक एन्ड्रोइड उपकरण पूर्वावलोकन')}
-				</span>
-				<strong style="font-size: 0.96rem;">
-					{pickText(prefs.locale, 'What You Get Inside Akshar', 'अक्षरभित्र के-के पाउनुहुन्छ')}
-				</strong>
-			</div>
-			<a href="/features#screenshots" class="btn btn-sm btn-ghost">
-				{pickText(prefs.locale, 'Inspect all 7 screenshots ->', 'सबै ७ स्क्रिनसट हेर्नुहोस् ->')}
+	<figure class="preview-collage stack-sm">
+		<div class="row-between">
+			<strong class="preview-title">
+				{pickText(prefs.locale, 'Real Android device preview', 'वास्तविक एन्ड्रोइड उपकरण पूर्वावलोकन')}
+			</strong>
+			<a href="/features#screenshots" class="text-action">
+				{pickText(prefs.locale, 'Inspect all 7 screenshots', 'सबै ७ स्क्रिनसट हेर्नुहोस्')}
 			</a>
 		</div>
 		<div class="collage-wrap">
@@ -569,94 +569,154 @@
 				class="collage-img"
 			/>
 		</div>
-		<figcaption class="form-hint">
+		<figcaption class="caption-copy">
 			{pickText(prefs.locale, HERO_COLLAGE_GRAPHIC.captionEn, HERO_COLLAGE_GRAPHIC.captionNe)}
 		</figcaption>
 	</figure>
 
-	<div class="card stack-sm">
-		<div class="row-wrap" style="justify-content: space-between;">
-			<h3 style="margin: 0;">Verify Your Downloaded APK ({CURRENT_RELEASE_TAG})</h3>
-			<button type="button" class="btn btn-sm btn-secondary" onclick={copyVerifyCommands}>
-				{copiedVerifyCmd ? 'Copied ✓' : 'Copy sha256sum commands'}
+	<section class="card stack-sm" aria-labelledby="verify-apk-heading">
+		<div class="row-between">
+			<h2 id="verify-apk-heading" style="margin: 0;">
+				{pickText(
+					prefs.locale,
+					`Verify your downloaded APK (${CURRENT_RELEASE_TAG})`,
+					`डाउनलोड गरिएको APK रुजु गर्नुहोस् (${CURRENT_RELEASE_TAG})`
+				)}
+			</h2>
+			<button type="button" class="btn btn-sm btn-outline copy-btn" onclick={copyVerifyCommands}>
+				{copiedVerifyCmd
+					? pickText(prefs.locale, 'Copied', 'कपी भयो')
+					: pickText(prefs.locale, 'Copy sha256sum commands', 'कमान्ड कपी गर्नुहोस्')}
 			</button>
 		</div>
-		<p>On Linux, macOS, or Termux, verify the cryptographic SHA-256 hash before installing:</p>
+		<p class="muted-copy">
+			{pickText(
+				prefs.locale,
+				'On Linux, macOS, or Termux, verify the SHA-256 hash before installing:',
+				'इन्स्टल गर्नुअघि Linux, macOS वा Termux मा SHA-256 ह्यास रुजु गर्नुहोस्:'
+			)}
+		</p>
 		<pre><code>{shaVerifySnippet}</code></pre>
-		<p style="margin-bottom: 0;">
-			Official GitHub Release page:
-			<a
-				href={releasePageUrl(data.siteConfig.githubRepoUrl)}
-				target="_blank"
-				rel="noopener noreferrer"
-			>
+		<p class="muted-copy">
+			{pickText(prefs.locale, 'Official GitHub release page:', 'आधिकारिक GitHub रिलिज पृष्ठ:')}
+			<a href={releasePageUrl(data.siteConfig.githubRepoUrl)} target="_blank" rel="noopener noreferrer">
 				{releasePageUrl(data.siteConfig.githubRepoUrl)}
 			</a>
 		</p>
-	</div>
+	</section>
 
 	<div class="grid-2">
-		<div class="card stack-sm">
-			<span class="badge">iOS Status (Deferred - 0% Active Focus)</span>
-			<h3>iOS &amp; iPadOS - Deferred Until Android Maturity</h3>
-			<p>
-				There is <strong>no iOS download yet</strong>. Active engineering is prioritized on making
-				Akshar a rock-solid daily-driver keyboard on Android first (40% Android Keyboard + 35%
-				Akshar Engine).
+		<section class="card stack-sm">
+			<span class="badge">{pickText(prefs.locale, 'iOS deferred', 'iOS स्थगित')}</span>
+			<h2 style="margin: 0; font-size: var(--type-h2);">
+				{pickText(prefs.locale, 'iOS and iPadOS status', 'iOS र iPadOS स्थिति')}
+			</h2>
+			<p class="muted-copy">
+				{pickText(
+					prefs.locale,
+					'There is no iOS download yet. Engineering focus stays on making Akshar a reliable daily-driver Android keyboard first.',
+					'अहिले iOS डाउनलोड उपलब्ध छैन। हालको मुख्य ध्यान अक्षरलाई भरपर्दो दैनिक एन्ड्रोइड किबोर्ड बनाउनुमा छ।'
+				)}
 			</p>
-			<p style="margin-bottom: 0;">
-				Akshar’s shared Kotlin Multiplatform core (<code>:core:nepali-linguistics</code>) already
-				compiles and passes tests for Apple targets (<code>iosArm64</code> /
-				<code>iosSimulatorArm64</code>) so a future native Swift keyboard extension can launch cleanly
-				without requiring “Allow Full Access” once Android reaches v1.0 maturity. See the
-				<a href="/roadmap">Roadmap</a>.
+			<p class="muted-copy">
+				{pickText(
+					prefs.locale,
+					'The shared Kotlin Multiplatform core already compiles for Apple targets (iosArm64 and iosSimulatorArm64) for a future native offline Swift extension.',
+					'साझा Kotlin Multiplatform कोर Apple लक्ष्य (iosArm64 र iosSimulatorArm64) का लागि तयार छ, जसले भविष्यमा अफलाइन Swift किबोर्ड बनाउन सहज बनाउँछ।'
+				)}
 			</p>
-		</div>
+			<a href="/roadmap" class="text-action">
+				{pickText(prefs.locale, 'View roadmap', 'कार्ययोजना हेर्नुहोस्')}
+			</a>
+		</section>
 
-		<div class="card stack-sm">
-			<span class="badge badge-forest">Install &amp; Enable on Android</span>
-			<h3>Quick Setup Steps</h3>
+		<section class="card stack-sm">
+			<span class="badge badge-forest">{pickText(prefs.locale, 'Quick setup', 'छिटो सेटअप')}</span>
+			<h2 style="margin: 0; font-size: var(--type-h2);">
+				{pickText(prefs.locale, 'Install and enable on Android', 'एन्ड्रोइडमा इन्स्टल र सक्रिय गर्ने तरिका')}
+			</h2>
 			<ol class="clean-list">
-				<li>Download your preferred <code>{CURRENT_RELEASE_TAG}</code> APK above and verify its SHA-256 checksum.</li>
-				<li>Install the APK (allow installation from your browser/file manager if prompted).</li>
-				<li>Open <strong>Akshar</strong> -> follow the setup wizard to enable Akshar in Android System Settings.</li>
-				<li>Switch layouts anytime via the flag key: Traditional Bakaman, Preeti mode, Direct Unicode Phonetic, Romanized Nepali, Direct Alphabet, and English QWERTY.</li>
+				<li>
+					{pickText(
+						prefs.locale,
+						`Download your preferred ${CURRENT_RELEASE_TAG} APK above and verify its SHA-256 checksum.`,
+						`माथिबाट आफ्नो रुचिको ${CURRENT_RELEASE_TAG} APK डाउनलोड गरी SHA-256 चेकसम रुजु गर्नुहोस्।`
+					)}
+				</li>
+				<li>
+					{pickText(
+						prefs.locale,
+						'Install the APK (allow installation from your browser or file manager if prompted).',
+						'APK इन्स्टल गर्नुहोस् (ब्राउजर वा फाइल म्यानेजरबाट अनुमति मागेमा स्वीकार गर्नुहोस्)।'
+					)}
+				</li>
+				<li>
+					{pickText(
+						prefs.locale,
+						'Open Akshar and follow the setup wizard to enable it in Android System Settings.',
+						'अक्षर खोल्नुहोस् र सेटअप विचार्ड पछ्याएर एन्ड्रोइड प्रणाली सेटिङमा सक्रिय गर्नुहोस्।'
+					)}
+				</li>
+				<li>
+					{pickText(
+						prefs.locale,
+						'Switch layouts anytime with the flag key: Bakaman, Preeti mode, Unicode Phonetic, Romanized, Alphabet, and English QWERTY.',
+						'झण्डा कुञ्जीबाट बकमान, प्रीति शैली, युनिकोड ध्वन्यात्मक, रोमनाइज्ड, वर्णमाला र अङ्ग्रेजी लेआउट तुरुन्त बदल्नुहोस्।'
+					)}
+				</li>
 			</ol>
-		</div>
+		</section>
 	</div>
 </section>
 
 <style>
+	.download-body {
+		padding-bottom: 4rem;
+	}
+
+	.stack-xl {
+		display: flex;
+		flex-direction: column;
+		gap: 2.25rem;
+	}
+
+	.stack-xs {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.header-links {
+		margin-top: 1.25rem;
+	}
+
+	.row-between {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.65rem 1rem;
+	}
+
+	.muted-copy {
+		margin: 0;
+		color: var(--ink-secondary);
+		font-size: 0.95rem;
+	}
+
+	.label-sm {
+		font-size: 0.86rem;
+		color: var(--ink-primary);
+	}
+
 	.clean-list {
 		margin: 0;
 		padding-left: 1.2rem;
 		display: flex;
 		flex-direction: column;
-		gap: 0.42rem;
-		color: var(--text-muted);
+		gap: 0.45rem;
+		color: var(--ink-secondary);
 		font-size: 0.93rem;
-	}
-
-	.preview-collage {
-		margin: 0;
-		padding: 1.1rem;
-	}
-
-	.collage-wrap {
-		border-radius: var(--radius-sm);
-		overflow: hidden;
-		border: 1px solid var(--border);
-		background: #0f172a;
-	}
-
-	.collage-img {
-		display: block;
-		width: 100%;
-		height: auto;
-	}
-
-	.play-testing-card {
-		border-color: color-mix(in srgb, var(--accent-forest, #1f6f50) 35%, var(--border));
 	}
 
 	.play-steps {
@@ -664,65 +724,58 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 0.75rem;
+		gap: 0.65rem;
 	}
 
 	.play-steps li {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
-		padding: 0.75rem 0.9rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border);
-		background: var(--surface-subtle, var(--surface));
-		font-size: 0.93rem;
+		padding: 0.85rem 1rem;
+		border-radius: var(--radius-md);
+		background: var(--surface-subtle);
+		font-size: 0.94rem;
+		color: var(--ink-secondary);
+	}
+
+	.play-steps strong {
+		color: var(--ink-primary);
 	}
 
 	.step-link {
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-family: var(--font-mono);
 		font-size: 0.84rem;
 		word-break: break-all;
 	}
 
 	.step-note {
-		font-size: 0.83rem;
-		color: var(--text-muted);
-	}
-
-	.fdroid-card {
-		border-color: color-mix(in srgb, var(--accent-forest, #1f6f50) 30%, var(--border));
+		font-size: 0.84rem;
+		color: var(--ink-muted);
 	}
 
 	.fdroid-grid {
 		display: grid;
 		grid-template-columns: minmax(0, 1.6fr) minmax(220px, 260px);
-		gap: 1.25rem;
+		gap: 1.5rem;
 		align-items: start;
-	}
-
-	@media (max-width: 780px) {
-		.fdroid-grid {
-			grid-template-columns: 1fr;
-		}
 	}
 
 	.qr-panel {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 0.55rem;
-		padding: 0.9rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border);
-		background: var(--surface-subtle, var(--surface));
+		gap: 0.6rem;
+		padding: 1rem;
+		border-radius: var(--radius-md);
+		background: var(--surface-subtle);
 		text-align: center;
 	}
 
 	.qr-frame {
-		background: #ffffff;
+		background: var(--ink-on-accent);
 		padding: 8px;
-		border-radius: 10px;
-		border: 1px solid #cbd5e1;
+		border-radius: var(--radius-sm);
+		border: 1px solid var(--border-subtle);
 		width: 210px;
 		height: 210px;
 	}
@@ -734,54 +787,93 @@
 	}
 
 	.qr-caption {
-		font-size: 0.8rem;
+		font-size: 0.82rem;
 		font-weight: 600;
-		color: var(--text-muted);
+		color: var(--ink-primary);
 	}
 
 	.qr-uri {
 		font-size: 0.72rem;
 		word-break: break-all;
-		color: var(--text-muted);
+		color: var(--ink-muted);
 	}
 
-	.grid-3 {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 0.85rem;
-	}
-
-	@media (max-width: 780px) {
-		.grid-3 {
-			grid-template-columns: 1fr;
-		}
-	}
-
-	.channel-box {
+	.channel-well {
 		display: flex;
 		flex-direction: column;
-		gap: 0.4rem;
-		padding: 0.85rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border);
-		background: var(--surface-subtle, var(--surface));
+		gap: 0.45rem;
+		padding: 1.1rem;
+		border-radius: var(--radius-md);
+		background: var(--surface-subtle);
 	}
 
-	.table-scroll {
-		overflow-x: auto;
+	.channel-copy {
+		margin: 0;
+		font-size: 0.9rem;
+		color: var(--ink-secondary);
 	}
 
-	.compat-table {
+	.tag-code {
+		align-self: flex-start;
+		font-size: 0.78rem;
+		word-break: break-all;
+	}
+
+	.edition-card {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 1.25rem;
+	}
+
+	.edition-actions {
+		padding-top: 0.5rem;
+		border-top: 1px solid var(--border-subtle);
+	}
+
+	.preview-collage {
+		margin: 0;
+		padding-top: 0.5rem;
+		border-top: 1px solid var(--border-subtle);
+	}
+
+	.preview-title {
+		font-size: 1rem;
+		color: var(--ink-primary);
+	}
+
+	.collage-wrap {
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+		border: 1px solid var(--border-subtle);
+		background: var(--surface-well);
+	}
+
+	.collage-img {
+		display: block;
 		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.87rem;
+		height: auto;
 	}
 
-	.compat-table th,
-	.compat-table td {
-		text-align: left;
-		padding: 0.55rem 0.65rem;
-		border-bottom: 1px solid var(--border);
-		vertical-align: top;
+	.caption-copy {
+		font-size: 0.86rem;
+		color: var(--ink-muted);
+	}
+
+	.text-action {
+		font-size: 0.88rem;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	.copy-btn {
+		min-width: 9rem;
+	}
+
+	@media (max-width: 48.75rem) {
+		.fdroid-grid {
+			grid-template-columns: 1fr;
+		}
 	}
 </style>

@@ -9,6 +9,7 @@ on:
       - "deploy/rajlab/**"
       - "scripts/ci/publish-web.sh"
       - "scripts/ci/smoke-web.sh"
+      - "scripts/web/**"
       - "core/**"
       - "gradle/**"
       - "gradle.properties"
@@ -22,6 +23,7 @@ on:
       - "deploy/rajlab/**"
       - "scripts/ci/publish-web.sh"
       - "scripts/ci/smoke-web.sh"
+      - "scripts/web/**"
       - "core/**"
       - "gradle/**"
       - "gradle.properties"
@@ -48,6 +50,17 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: website/package-lock.json
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: website/api/go.mod
+          cache-dependency-path: website/api/go.sum
+      - name: Verify generated keyboard assets are up to date
+        run: node scripts/web/sync-keyboard-assets.mjs --check
+      - name: Vet and test Go API
+        working-directory: website/api
+        run: |
+          go vet ./...
+          go test -race ./...
       - name: Check, test and build website
         working-directory: website
         run: |

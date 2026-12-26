@@ -41,6 +41,7 @@ import dev.patrickgold.florisboard.ime.text.gestures.AksharSwipeTypingPolicy
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.nlpManager
 import org.akshar.linguistics.NepaliCoreLexicon
+import org.akshar.linguistics.NepaliTypingContext
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.Stage1Result
 import org.akshar.linguistics.TransliterationCandidate
@@ -722,19 +723,5 @@ class NepaliRomanizedProvider(
     private fun extractPreviousTwoWords(
         textBeforeSelection: String,
         currentComposing: String,
-    ): Pair<String?, String?> {
-        val prefix = textBeforeSelection.removeSuffix(currentComposing).trimEnd()
-        if (prefix.isEmpty()) return null to null
-        val breakChars = charArrayOf(' ', '\n', '\t', '.', '।', '॥', ',', '?', '!')
-        val lastBreak = prefix.lastIndexOfAny(breakChars)
-        val prev = (if (lastBreak >= 0) prefix.substring(lastBreak + 1) else prefix).takeIf { it.isNotBlank() }
-        if (prev == null || lastBreak <= 0) return prev to null
-        // Stop context across sentence-ending punctuation
-        if (prefix[lastBreak] in charArrayOf('.', '।', '॥', '?', '!', '\n')) return prev to null
-        val beforePrev = prefix.substring(0, lastBreak).trimEnd()
-        if (beforePrev.isEmpty()) return prev to null
-        val prevBreak = beforePrev.lastIndexOfAny(breakChars)
-        val prevPrev = (if (prevBreak >= 0) beforePrev.substring(prevBreak + 1) else beforePrev).takeIf { it.isNotBlank() }
-        return prev to prevPrev
-    }
+    ): Pair<String?, String?> = NepaliTypingContext.previousTwoWords(textBeforeSelection, currentComposing)
 }

@@ -5,7 +5,7 @@ export const load: PageServerLoad = async () => {
 	const service = getContributionService();
 	const [stats, recentVerified] = await Promise.all([
 		service.getStats(),
-		service.listContributions({ status: 'verified', limit: 6 })
+		service.listPublicContributions({ status: 'verified', limit: 6 })
 	]);
 	return { stats, recentVerified };
 };

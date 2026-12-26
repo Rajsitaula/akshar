@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { COPY } from '$lib/i18n';
+	import { onMount, tick } from 'svelte';
+	import { pickText, SITE_COPY } from '$lib/i18n';
+	import { session } from '$lib/client/session.svelte';
 	import { usePreferences } from '$lib/preferences.svelte';
 
 	interface Props {
@@ -9,261 +11,470 @@
 
 	let { githubRepoUrl }: Props = $props();
 	const prefs = usePreferences();
-	let mobileOpen = $state(false);
+	const t = $derived(SITE_COPY[prefs.locale]);
 
-	const t = $derived(COPY[prefs.locale]);
+	let drawerOpen = $state(false);
+	let drawerEl = $state<HTMLElement | null>(null);
+	let menuButton = $state<HTMLButtonElement | null>(null);
+
+	// Asks the server only if someone has signed in from this browser; guests cause no request.
+	onMount(() => session.loadIfKnown());
+	const profileLabel = $derived(pickText(prefs.locale, 'Profile', 'प्रोफाइल'));
+	const moderateLabel = $derived(pickText(prefs.locale, 'Moderate', 'मोडरेसन'));
+	/** First user-perceived character, so a Devanagari letter keeps its vowel sign. */
+	const initial = $derived.by(() => {
+		const name = session.user?.displayName?.trim();
+		if (!name) return 'अ';
+		const [first] = new Intl.Segmenter(prefs.locale, { granularity: 'grapheme' }).segment(name);
+		return first.segment;
+	});
 
 	const navItems = $derived([
-		{ href: '/download', label: t.nav.download },
-		{ href: '/features', label: t.nav.features },
+		{ href: '/', label: t.nav.home },
+		{ href: '/keyboard', label: t.nav.keyboard },
+		{ href: '/transliteration', label: t.nav.transliteration },
 		{ href: '/playground', label: t.nav.playground },
-		{ href: '/lab', label: t.nav.lab },
-		{ href: '/corpus', label: t.nav.corpus },
-		{ href: '/benchmark', label: t.nav.benchmark },
-		{ href: '/developers', label: t.nav.developers },
-		{ href: '/docs', label: t.nav.docs }
+		{ href: '/voice', label: t.nav.voice, reload: true },
+		{ href: '/community', label: t.nav.community }
+	]);
+
+	const supportLinks = $derived([
+		{ href: '/about', label: SITE_COPY[prefs.locale].footer.about },
+		{ href: '/changelog', label: SITE_COPY[prefs.locale].footer.releases },
+		{ href: '/developers', label: SITE_COPY[prefs.locale].footer.developers },
+		{ href: '/privacy', label: SITE_COPY[prefs.locale].footer.privacy },
+		{ href: '/support', label: SITE_COPY[prefs.locale].footer.support }
 	]);
 
 	function isActive(href: string): boolean {
 		const path = page.url.pathname;
-		return path === href || (href !== '/' && path.startsWith(href + '/'));
+		if (href === '/') return path === '/';
+		return path === href || path.startsWith(href + '/');
 	}
+
+	async function openDrawer() {
+		drawerOpen = true;
+		await tick();
+		drawerEl?.querySelector<HTMLElement>('a, button')?.focus();
+	}
+
+	function closeDrawer(returnFocus = true) {
+		drawerOpen = false;
+		if (returnFocus) menuButton?.focus();
+	}
+
+	function onDrawerKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			closeDrawer();
+			return;
+		}
+		if (event.key !== 'Tab' || !drawerEl) return;
+		const focusables = Array.from(
+			drawerEl.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+		);
+		if (focusables.length === 0) return;
+		const first = focusables[0];
+		const last = focusables[focusables.length - 1];
+		if (event.shiftKey && document.activeElement === first) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && document.activeElement === last) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
+
+	// Close on route change.
+	$effect(() => {
+		void page.url.pathname;
+		drawerOpen = false;
+	});
 </script>
 
+<a class="skip-link" href="#main">{t.skip}</a>
+
 <header class="site-header">
-	<div class="container header-inner">
-		<a href="/" class="brand" onclick={() => (mobileOpen = false)}>
-			<span class="brand-mark deva" aria-hidden="true">अ</span>
+	<div class="bar">
+		<a href="/" class="brand" aria-label="Akshar, home">
+			<img src="/brand/akshar-logo.svg" alt="" width="32" height="32" />
 			<span class="brand-text">
-				<strong>{t.brandName}</strong>
-				<span class="brand-sub deva">{t.brandDevanagari}</span>
+				<strong>Akshar</strong>
+				<span lang="ne">अक्षर</span>
 			</span>
 		</a>
 
-		<nav class="desktop-nav" aria-label="Primary navigation">
+		<nav class="desktop-nav" aria-label={t.nav.primary}>
 			{#each navItems as item (item.href)}
-				<a href={item.href} class:active={isActive(item.href)}>{item.label}</a>
+				<a
+					href={item.href}
+					class="nav-link"
+					class:active={isActive(item.href)}
+					aria-current={isActive(item.href) ? 'page' : undefined}
+					data-sveltekit-reload={item.reload ? '' : undefined}>{item.label}</a
+				>
 			{/each}
 		</nav>
 
-		<div class="header-actions">
+		<div class="utils">
 			<button
 				type="button"
-				class="pill-btn"
+				class="icon-btn lang"
 				onclick={() => prefs.toggleLocale()}
-				aria-label="Toggle language between English and Nepali"
-				title="Switch EN / नेपाली"
+				aria-label={t.nav.langToggle}
 			>
-				{prefs.locale === 'en' ? 'नेपाली' : 'EN'}
+				<span lang="ne">ने</span><span class="slash" aria-hidden="true">/</span><span lang="en"
+					>EN</span
+				>
 			</button>
 			<button
 				type="button"
-				class="pill-btn"
+				class="icon-btn"
 				onclick={() => prefs.toggleTheme()}
-				aria-label="Toggle light and dark theme"
-				title="Toggle Light / Dark theme"
+				aria-label={prefs.theme === 'dark' ? t.nav.themeToLight : t.nav.themeToDark}
 			>
-				{prefs.theme === 'light' ? '☾' : '☀'}
+				{#if prefs.theme === 'dark'}
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
+						><circle cx="12" cy="12" r="4.2" /><path
+							d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"
+						/></svg
+					>
+				{:else}
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
+						><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z" /></svg
+					>
+				{/if}
 			</button>
-			<a
-				href={githubRepoUrl}
-				target="_blank"
-				rel="noopener noreferrer"
-				class="pill-btn hide-sm"
-				aria-label="GitHub repository"
-			>
-				GitHub ↗
-			</a>
+			{#if session.user}
+				{#if session.isModerator}
+					<a href="/moderate" class="nav-link moderate" aria-current={isActive('/moderate') ? 'page' : undefined}
+						>{moderateLabel}</a
+					>
+				{/if}
+				<a href="/profile" class="nav-link profile hide-md" aria-current={isActive('/profile') ? 'page' : undefined}>
+					<span class="initial" aria-hidden="true">{initial}</span>{profileLabel}
+				</a>
+			{:else}
+				<a href="/signin" class="nav-link signin hide-md">{t.nav.signIn}</a>
+			{/if}
+			<a href="/download" class="btn btn-outline btn-sm get hide-sm">{t.nav.getAkshar}</a>
 			<button
 				type="button"
-				class="pill-btn menu-btn"
-				aria-expanded={mobileOpen}
-				aria-label="Toggle navigation menu"
-				onclick={() => (mobileOpen = !mobileOpen)}
+				class="icon-btn menu-btn"
+				bind:this={menuButton}
+				aria-expanded={drawerOpen}
+				aria-controls="mobile-drawer"
+				aria-label={drawerOpen ? t.nav.close : t.nav.menu}
+				onclick={() => (drawerOpen ? closeDrawer() : openDrawer())}
 			>
-				{mobileOpen ? '✕' : '☰'}
+				<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+					{#if drawerOpen}
+						<path d="M6 6l12 12M18 6L6 18" />
+					{:else}
+						<path d="M4 7h16M4 12h16M4 17h16" />
+					{/if}
+				</svg>
 			</button>
 		</div>
 	</div>
-
-	{#if mobileOpen}
-		<nav class="mobile-nav" aria-label="Mobile navigation">
-			<div class="container mobile-nav-inner">
-				{#each navItems as item (item.href)}
-					<a
-						href={item.href}
-						class:active={isActive(item.href)}
-						onclick={() => (mobileOpen = false)}
-					>
-						{item.label}
-					</a>
-				{/each}
-				<a href="/about" onclick={() => (mobileOpen = false)}>About</a>
-				<a href="/privacy" onclick={() => (mobileOpen = false)}>Privacy</a>
-				<a
-					href={githubRepoUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-					onclick={() => (mobileOpen = false)}
-				>
-					GitHub ↗
-				</a>
-			</div>
-		</nav>
-	{/if}
 </header>
+
+{#if drawerOpen}
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+	<div
+		id="mobile-drawer"
+		class="drawer"
+		role="dialog"
+		aria-modal="true"
+		aria-label={t.nav.primary}
+		tabindex="-1"
+		bind:this={drawerEl}
+		onkeydown={onDrawerKeydown}
+	>
+		<nav class="drawer-nav" aria-label={t.nav.primary}>
+			{#each navItems as item (item.href)}
+				<a
+					href={item.href}
+					class:active={isActive(item.href)}
+					aria-current={isActive(item.href) ? 'page' : undefined}
+					data-sveltekit-reload={item.reload ? '' : undefined}
+					onclick={() => closeDrawer(false)}>{item.label}</a
+				>
+			{/each}
+		</nav>
+		<div class="drawer-actions">
+			<a href="/download" class="btn btn-primary" onclick={() => closeDrawer(false)}
+				>{t.nav.getAkshar}</a
+			>
+			<a
+				href={session.user ? '/profile' : '/signin'}
+				class="btn btn-outline"
+				onclick={() => closeDrawer(false)}>{session.user ? profileLabel : t.nav.signIn}</a
+			>
+		</div>
+		<ul class="drawer-support">
+			{#if session.isModerator}
+				<li><a href="/moderate" onclick={() => closeDrawer(false)}>{moderateLabel}</a></li>
+			{/if}
+			{#each supportLinks as link (link.href)}
+				<li><a href={link.href} onclick={() => closeDrawer(false)}>{link.label}</a></li>
+			{/each}
+			<li><a href={githubRepoUrl} target="_blank" rel="noopener noreferrer">GitHub</a></li>
+		</ul>
+	</div>
+{/if}
 
 <style>
 	.site-header {
 		position: sticky;
 		top: 0;
-		z-index: 40;
-		background: color-mix(in srgb, var(--bg) 92%, transparent);
-		backdrop-filter: blur(10px);
-		border-bottom: 1px solid var(--border);
+		z-index: 50;
+		height: var(--nav-h);
+		background: var(--surface-chrome);
+		backdrop-filter: blur(18px) saturate(160%);
+		-webkit-backdrop-filter: blur(18px) saturate(160%);
+		border-bottom: 1px solid var(--border-subtle);
 	}
 
-	.header-inner {
+	@media (prefers-reduced-transparency: reduce) {
+		.site-header {
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
+		}
+	}
+
+	.bar {
+		height: 100%;
+		max-width: var(--container-max);
+		margin: 0 auto;
+		padding: 0 var(--gutter);
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: 1rem;
-		min-height: 64px;
 	}
 
 	.brand {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.62rem;
-		color: var(--text);
+		gap: 0.55rem;
+		color: var(--ink-primary);
 		text-decoration: none;
 		flex-shrink: 0;
-	}
-
-	.brand:hover {
-		text-decoration: none;
-	}
-
-	.brand-mark {
-		display: grid;
-		place-items: center;
-		width: 36px;
-		height: 36px;
-		border-radius: 10px;
-		background: var(--accent);
-		color: #faf7f2;
-		font-size: 1.35rem;
-		font-weight: 800;
-		line-height: 1;
 	}
 
 	.brand-text {
-		display: flex;
+		display: inline-flex;
 		align-items: baseline;
-		gap: 0.35rem;
-		font-size: 1.06rem;
+		gap: 0.4rem;
+		font-family: var(--font-display);
+		line-height: 1;
 	}
 
-	.brand-sub {
-		font-size: 0.86rem;
-		color: var(--text-muted);
-		font-weight: 600;
+	.brand-text strong {
+		font-size: 1.15rem;
+		font-weight: 700;
+	}
+
+	.brand-text span {
+		font-size: 1rem;
+		font-weight: 500;
+		color: var(--ink-muted);
 	}
 
 	.desktop-nav {
-		display: flex;
+		display: none;
 		align-items: center;
-		gap: 0.18rem;
-		overflow-x: auto;
+		gap: 0.1rem;
+		margin-left: 0.5rem;
 	}
 
-	.desktop-nav a {
-		color: var(--text-muted);
-		font-size: 0.9rem;
-		font-weight: 600;
-		padding: 0.42rem 0.62rem;
-		border-radius: 8px;
-		white-space: nowrap;
-		transition:
-			background-color 0.14s ease,
-			color 0.14s ease;
-	}
-
-	.desktop-nav a:hover {
-		color: var(--text);
-		background: var(--bg-subtle);
-		text-decoration: none;
-	}
-
-	.desktop-nav a.active {
-		color: var(--accent);
-		background: var(--accent-soft);
-	}
-
-	.header-actions {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		flex-shrink: 0;
-	}
-
-	.pill-btn {
+	.nav-link {
 		display: inline-flex;
 		align-items: center;
-		justify-content: center;
-		min-height: 34px;
-		padding: 0.25rem 0.68rem;
-		border-radius: 8px;
-		border: 1px solid var(--border-strong);
-		background: var(--bg-elevated);
-		color: var(--text);
-		font-family: inherit;
-		font-size: 0.83rem;
-		font-weight: 650;
-		cursor: pointer;
+		padding: 6px 7px;
+		border-radius: var(--radius-sm);
+		color: var(--ink-secondary);
+		font-size: 0.86rem;
+		font-weight: 500;
+		line-height: 1.25;
+		white-space: nowrap;
+		text-decoration: none;
+		transition: background-color var(--dur-micro) var(--ease-out);
+	}
+
+	.nav-link:hover {
+		background: var(--surface-subtle);
+		color: var(--ink-primary);
 		text-decoration: none;
 	}
 
-	.pill-btn:hover {
-		background: var(--bg-subtle);
-		text-decoration: none;
+	.nav-link.active {
+		color: var(--ink-primary);
+		box-shadow: inset 0 -2px 0 var(--accent-primary);
+		border-radius: 0;
 	}
 
-	.menu-btn {
+	.profile {
+		gap: 0.4rem;
+	}
+
+	.initial {
+		display: grid;
+		place-items: center;
+		width: 1.6rem;
+		height: 1.6rem;
+		border: 1px solid var(--border-control);
+		border-radius: var(--radius-xs);
+		color: var(--ink-primary);
+		font-size: 0.8rem;
+		font-weight: 700;
+		line-height: 1.5;
+	}
+
+	/* Below this width it lives in the drawer and on the profile page, so the bar never wraps. */
+	.moderate {
 		display: none;
 	}
 
-	.mobile-nav {
-		border-top: 1px solid var(--border);
-		background: var(--bg-elevated);
-	}
-
-	.mobile-nav-inner {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+	.utils {
+		margin-left: auto;
+		display: flex;
+		align-items: center;
 		gap: 0.35rem;
-		padding: 0.9rem 1.25rem 1.2rem;
 	}
 
-	.mobile-nav a {
-		color: var(--text);
+	.icon-btn {
+		display: inline-grid;
+		place-items: center;
+		min-width: 40px;
+		height: 40px;
+		padding: 0 0.5rem;
+		border-radius: var(--radius-md);
+		border: 1px solid transparent;
+		background: transparent;
+		color: var(--ink-primary);
+		cursor: pointer;
+		white-space: nowrap;
+		transition: background-color var(--dur-micro) var(--ease-out);
+	}
+
+	.icon-btn:hover {
+		background: var(--surface-subtle);
+	}
+
+	.icon-btn svg {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.75;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.lang {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.15rem;
+		font-size: 0.86rem;
 		font-weight: 600;
-		font-size: 0.94rem;
-		padding: 0.55rem 0.7rem;
-		border-radius: 8px;
 	}
 
-	.mobile-nav a.active {
-		background: var(--accent-soft);
-		color: var(--accent);
+	.slash {
+		color: var(--ink-muted);
+		font-weight: 400;
 	}
 
-	@media (max-width: 960px) {
-		.desktop-nav,
+	.get {
+		margin-left: 0.25rem;
+	}
+
+	.drawer {
+		position: fixed;
+		inset: var(--nav-h) 0 0 0;
+		z-index: 49;
+		height: calc(100dvh - var(--nav-h));
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		background: var(--surface-canvas);
+		padding: 1rem var(--gutter) 2rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
+
+	.drawer-nav {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.drawer-nav a {
+		display: flex;
+		align-items: center;
+		min-height: 48px;
+		font-family: var(--font-display);
+		font-size: 1.2rem;
+		font-weight: 600;
+		color: var(--ink-primary);
+		border-bottom: 1px solid var(--border-subtle);
+		text-decoration: none;
+	}
+
+	.drawer-nav a.active {
+		color: var(--accent-primary-text);
+	}
+
+	.drawer-actions {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.6rem;
+	}
+
+	.drawer-support {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem 1.2rem;
+	}
+
+	.drawer-support a {
+		display: inline-flex;
+		min-height: 44px;
+		align-items: center;
+		color: var(--ink-secondary);
+		font-size: 0.95rem;
+	}
+
+	@media (max-width: 39.99rem) {
 		.hide-sm {
 			display: none;
 		}
+	}
+
+	@media (max-width: 63.99rem) {
+		.hide-md {
+			display: none;
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.desktop-nav {
+			display: flex;
+		}
 		.menu-btn {
+			display: none;
+		}
+		.drawer {
+			display: none;
+		}
+	}
+
+	@media (min-width: 74rem) {
+		.nav-link {
+			padding: 6px 10px;
+			font-size: 0.9rem;
+		}
+		.moderate {
 			display: inline-flex;
 		}
 	}

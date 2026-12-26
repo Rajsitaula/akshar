@@ -17,6 +17,12 @@
 		untrack(() => data.initialTheme)
 	);
 
+	// First visit without a saved choice: follow the OS colour scheme (not persisted).
+	$effect(() => {
+		if (untrack(() => data.themeIsExplicit)) return;
+		if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) prefs.theme = 'dark';
+	});
+
 	$effect(() => {
 		if (typeof document !== 'undefined') {
 			document.documentElement.dataset.theme = prefs.theme;
@@ -43,7 +49,7 @@
 
 <div class="app-shell" data-theme={prefs.theme}>
 	<Header githubRepoUrl={data.siteConfig.githubRepoUrl} />
-	<main class="main-content">
+	<main class="main-content" id="main" tabindex="-1">
 		{@render children()}
 	</main>
 	<Footer githubRepoUrl={data.siteConfig.githubRepoUrl} />
@@ -51,12 +57,17 @@
 
 <style>
 	.app-shell {
-		min-height: 100vh;
+		min-height: 100svh;
 		display: flex;
 		flex-direction: column;
 	}
 
 	.main-content {
 		flex: 1;
+		min-width: 0;
+	}
+
+	.main-content:focus {
+		outline: none;
 	}
 </style>

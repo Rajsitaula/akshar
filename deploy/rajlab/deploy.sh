@@ -12,12 +12,32 @@ read_state() { [[ ! -f $state/$1 ]] || cat "$state/$1"; }
 write_state() { printf '%s\n' "$2" > "$state/$1.tmp"; mv -f "$state/$1.tmp" "$state/$1"; }
 valid_ref() { [[ $1 =~ ^ghcr\.io/rajsitaula/akshar-web@sha256:[0-9a-f]{64}$ ]]; }
 compose() { AKSHAR_IMAGE="$1" docker compose --project-name akshar-production --env-file /opt/akshar/production.env -f /opt/akshar/compose.yml "${@:2}"; }
-healthy() { curl --silent --show-error --fail --max-time 8 http://127.0.0.1:8090/api/health | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["ok"] and d["storage"]=="postgres"' && curl --silent --show-error --fail --max-time 8 http://127.0.0.1:8090/ >/dev/null; }
+# An image says whether it carries the API; images from before it did do not.
+has_api() { [[ $(docker image inspect --format '{{index .Config.Labels "org.projectakshar.api"}}' "$1") == 1 ]]; }
+compose_defines_api() { compose "$1" config --services | grep -qx api; }
+runs_api() { compose_defines_api "$1" && has_api "$1"; }
+healthy() {
+  curl --silent --show-error --fail --max-time 8 http://127.0.0.1:8090/api/health | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["ok"] and d["storage"]=="postgres"' || return 1
+  curl --silent --show-error --fail --max-time 8 http://127.0.0.1:8090/ >/dev/null || return 1
+  if runs_api "$1"; then
+    curl --silent --show-error --fail --max-time 8 http://127.0.0.1:8090/api/v1/health | python3 -c 'import json,sys; assert json.load(sys.stdin)["ok"]' || return 1
+  fi
+}
+# Dumps hold personal data: keep the newest one and any younger than 30 days, delete the rest.
+expire_backups() {
+  local newest
+  newest=$(find "$state/backups" -maxdepth 1 -type f -name '*.dump' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
+  find "$state/backups" -maxdepth 1 -type f \( -name '*.dump' -o -name '*.dump.tmp' \) -mmin +43200 ! -path "$newest" -delete
+}
 activate() {
   valid_ref "$1" || return 1
   docker image inspect "$1" >/dev/null 2>&1 || docker pull --platform linux/amd64 "$1" || return 1
-  compose "$1" up -d --no-deps --wait --wait-timeout 150 website || return 1
-  healthy
+  local services=(website)
+  if compose_defines_api "$1"; then
+    if has_api "$1"; then services+=(api); else compose "$1" rm -sf api || return 1; fi
+  fi
+  compose "$1" up -d --no-deps --wait --wait-timeout 150 "${services[@]}" || return 1
+  healthy "$1"
 }
 rollback() {
   local target=$1
@@ -27,8 +47,10 @@ rollback() {
   else
     log "No previous deployment; stopping failed website"
     compose "$repo:stable" stop website || return 1
+    if compose_defines_api "$repo:stable"; then compose "$repo:stable" stop api || return 1; fi
   fi
 }
+expire_backups
 current=$(read_state current)
 pending=$(read_state pending)
 if [[ -n $pending ]]; then
@@ -55,7 +77,7 @@ test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainer
 revision=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$candidate")
 [[ $revision =~ ^[0-9a-f]{40}$ ]]
 if [[ $candidate == "$current" ]]; then
-  healthy && { log "Already current and healthy"; exit 0; }
+  healthy "$current" && { log "Already current and healthy"; exit 0; }
   log "Current image unhealthy; attempting recovery"
   activate "$current"
   exit
@@ -74,8 +96,6 @@ if compose "$candidate" run --rm --no-deps website node db/migrate.mjs && activa
   write_state current "$candidate"
   write_state last-success "$(date -Is)"
   rm -f "$state/pending" "$state/failed"
-  # Keep the newest seven pre-deployment backups; copy off-host separately.
-  find "$state/backups" -maxdepth 1 -type f -name '*.dump' -printf '%T@ %p\n' | sort -nr | tail -n +8 | cut -d' ' -f2- | while IFS= read -r old; do rm -f -- "$old"; done
   log "Deployment healthy: $candidate"
 else
   log "Deployment failed: $candidate"

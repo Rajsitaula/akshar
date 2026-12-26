@@ -1,3 +1,11 @@
+# Local and self-hosted stack: PostgreSQL, a one-shot migration, the Go /api/v1 service and the
+# website. `docker compose up -d --build` starts all of it. Production on rajlab uses
+# deploy/rajlab/compose.yml instead. Every variable is described in .env.example.
+#
+# The defaults are for a machine only you can reach: the site listens on 127.0.0.1, the passwords
+# and AKSHAR_AUTH_SECRET are public, and voice collection is off. Set your own before anyone else
+# can connect.
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -8,24 +16,84 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-akshar_dev_change_me}
     volumes:
       - akshar_pg_data:/var/lib/postgresql/data
-      # Applied in name order on a new volume; use `npm run db:migrate` on an existing one.
-      - ./db/migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-akshar} -d ${POSTGRES_DB:-akshar_lab}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  website:
-    build:
+  # Applies db/migrations that are not yet recorded, on a new or an existing volume, then exits.
+  migrate:
+    build: &image
       context: .
       dockerfile: Dockerfile
-    restart: unless-stopped
+    image: ${AKSHAR_IMAGE:-akshar-web:local}
+    command: ["node", "db/migrate.mjs"]
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
+    environment:
+      DATABASE_URL: &database postgres://${POSTGRES_USER:-akshar}:${POSTGRES_PASSWORD:-akshar_dev_change_me}@postgres:5432/${POSTGRES_DB:-akshar_lab}
+
+  # /api/v1: accounts, Language Lab, moderation, datasets and Voice Lab. Not published to the host;
+  # the website forwards to it.
+  api:
+    build: *image
+    image: ${AKSHAR_IMAGE:-akshar-web:local}
+    command: ["/app/bin/akshar-api", "serve"]
+    restart: unless-stopped
+    init: true
+    user: "10001:10001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      # Encrypted recordings and the deletion journal. `compose down -v` destroys them.
+      - voice_data:/var/lib/akshar/voice
+    healthcheck:
+      test: ["CMD", "/app/bin/akshar-api", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 6
+    environment:
+      DATABASE_URL: *database
+      AKSHAR_PUBLIC_ORIGIN: ${ORIGIN:-http://localhost:3000}
+      AKSHAR_AUTH_SECRET: ${AKSHAR_AUTH_SECRET:-local-development-only-auth-secret-change-me}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+      AKSHAR_SMTP_HOST: ${AKSHAR_SMTP_HOST:-}
+      AKSHAR_SMTP_PORT: ${AKSHAR_SMTP_PORT:-587}
+      AKSHAR_SMTP_USERNAME: ${AKSHAR_SMTP_USERNAME:-}
+      AKSHAR_SMTP_PASSWORD: ${AKSHAR_SMTP_PASSWORD:-}
+      AKSHAR_SMTP_FROM: ${AKSHAR_SMTP_FROM:-}
+      PUBLIC_TURNSTILE_SITE_KEY: ${PUBLIC_TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED: ${AKSHAR_VOICE_PUBLIC_COLLECTION_ENABLED:-false}
+      AKSHAR_VOICE_DIR: /var/lib/akshar/voice
+      AKSHAR_VOICE_MASTER_KEY: ${AKSHAR_VOICE_MASTER_KEY:-}
+      AKSHAR_VOICE_MAX_TOTAL_BYTES: ${AKSHAR_VOICE_MAX_TOTAL_BYTES:-5368709120}
+
+  website:
+    build: *image
+    image: ${AKSHAR_IMAGE:-akshar-web:local}
+    restart: unless-stopped
+    init: true
+    # The site still serves, with /api/v1 answering 503, when the api service is down.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      api:
+        condition: service_started
     ports:
-      - "${PORT:-3000}:3000"
+      - "${AKSHAR_BIND:-127.0.0.1}:${PORT:-3000}:3000"
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -35,9 +103,13 @@ services:
       PUBLIC_GITHUB_REPO_URL: ${PUBLIC_GITHUB_REPO_URL:-https://github.com/Rajsitaula/akshar}
       PUBLIC_TURNSTILE_SITE_KEY: ${PUBLIC_TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
-      DATABASE_URL: postgres://${POSTGRES_USER:-akshar}:${POSTGRES_PASSWORD:-akshar_dev_change_me}@postgres:5432/${POSTGRES_DB:-akshar_lab}
+      DATABASE_URL: *database
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
       ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:-}
+      AKSHAR_API_ORIGIN: http://api:8080
+      # 4M for voice uploads (up to 3 MiB). hooks.server.ts keeps every other write at 512 KiB.
+      BODY_SIZE_LIMIT: 4M
 
 volumes:
   akshar_pg_data:
+  voice_data:
