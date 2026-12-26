@@ -189,6 +189,10 @@ class PostgresContributionStore implements ContributionStore {
 			values.push(filter.status);
 			where.push(`status = $${values.length}`);
 		}
+		if (filter.statuses) {
+			values.push([...filter.statuses]);
+			where.push(`status = ANY($${values.length}::text[])`);
+		}
 		if (filter.kind && filter.kind !== 'all') {
 			values.push(filter.kind);
 			where.push(`kind = $${values.length}`);
@@ -699,6 +703,7 @@ export class InMemoryContributionStore implements ContributionStore {
 		const search = filter.search?.trim().toLowerCase() ?? '';
 		const filtered = [...this.contributions.values()].filter((c) => {
 			if (filter.status && filter.status !== 'all' && c.status !== filter.status) return false;
+			if (filter.statuses && !filter.statuses.includes(c.status)) return false;
 			if (filter.kind && filter.kind !== 'all' && c.kind !== filter.kind) return false;
 			if (search) {
 				const haystack = [

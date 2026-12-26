@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "locale": "en-US",
+  "dictionary_version": "akshar_en_v1",
+  "generated_date_utc": "2026-12-25",
+  "generator": "tools/dict-pipeline/build_dictionaries.py",
+  "license": "SCOWL-Permissive",
+  "license_spdx": "MIT",
+  "license_boundary": "Permissive MIT/BSD-style SCOWL & Ispell wordlist replacing unattributed upstream FlorisBoard data.json.",
+  "attribution": "Copyright 2000-2018 by Kevin Atkinson (SCOWL) and contributors including Alan Beale (12Dicts/ENABLE) and Geoff Kuenning (Ispell BSD affix file).",
+  "provisional_frequencies": true,
+  "frequency_note": "Quantized 1..255 tiered frequency weighting boosting top everyday English words strictly within the SCOWL size-60 vocabulary (100% of emitted words originate from SCOWL en_US.dic + en_US.aff).",
+  "flags_bitmask": {
+    "1": "OFFENSIVE_OR_NOSUGGEST (derived from SCOWL '!' NOSUGGEST flag and optional --blocklist)"
+  },
+  "sources": {
+    "dic": {
+      "filename": "en_US.dic",
+      "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/en/en_US.dic",
+      "sha256": "f0b1a234bd178bdd01875b2a392a9647f888b8fe879f79c52aae62c2759b3647"
+    },
+    "aff": {
+      "filename": "en_US.aff",
+      "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/en/en_US.aff",
+      "sha256": "e746c882dd6f303c2c46e7452804b9201115a6942cfeb15f18f8edf774d2e24e"
+    },
+    "readme": {
+      "filename": "README_en_US.txt",
+      "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/en/README_en_US.txt",
+      "sha256": "168b4c01cb841f766a72f310b065c04d09cff46376c37a81d799593ce751c371"
+    }
+  },
+  "counts": {
+    "raw_dic_entries": 49568,
+    "rejected_dic_entries": 23,
+    "unique_valid_roots": 48215,
+    "affix_expanded_words": 9785,
+    "flagged_offensive_words": 37,
+    "total_words": 58000,
+    "data_json_words": 57963
+  },
+  "outputs": {
+    "akshar_en_v1.tsv": {
+      "sha256": "f852a0a6aeb36984a80d15d140ab02eb5061a786680ab3507472942635c5f49d",
+      "bytes": 843718,
+      "entries": 58000
+    },
+    "../data.json": {
+      "sha256": "554c569d5e525d3bebfdb7431d5d9930fad1cf9bf4a78dfc610fdc459fb1ae36",
+      "bytes": 843145,
+      "entries": 57963
+    },
+    "README_en_US.txt": {
+      "sha256": "168b4c01cb841f766a72f310b065c04d09cff46376c37a81d799593ce751c371",
+      "bytes": 15732
+    }
+  }
+}

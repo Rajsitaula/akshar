@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { COPY } from '$lib/i18n';
+	import { SITE_COPY } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
 
 	interface Props {
@@ -8,161 +8,213 @@
 
 	let { githubRepoUrl }: Props = $props();
 	const prefs = usePreferences();
-	const t = $derived(COPY[prefs.locale]);
+	const s = $derived(SITE_COPY[prefs.locale]);
+
+	const columns = $derived([
+		{
+			title: s.footer.product,
+			links: [
+				{ href: '/keyboard', label: s.nav.keyboard },
+				{ href: '/transliteration', label: s.nav.transliteration },
+				{ href: '/playground', label: s.nav.playground },
+				{ href: '/download', label: s.footer.download },
+				{ href: '/changelog', label: s.footer.releases }
+			]
+		},
+		{
+			title: s.footer.community,
+			links: [
+				{ href: '/community', label: s.nav.community },
+				{ href: '/voice', label: s.nav.voice, reload: true },
+				{ href: '/lab', label: s.footer.lab },
+				{ href: '/contributors', label: s.footer.contributors },
+				{ href: '/corpus', label: s.footer.corpus }
+			]
+		},
+		{
+			title: s.footer.project,
+			links: [
+				{ href: '/about', label: s.footer.about },
+				{ href: '/roadmap', label: s.footer.roadmap },
+				{ href: '/developers', label: s.footer.developers },
+				{ href: '/docs', label: s.footer.docs },
+				{ href: '/benchmark', label: s.footer.benchmark }
+			]
+		},
+		{
+			title: s.footer.legal,
+			links: [
+				{ href: '/privacy', label: s.footer.privacy },
+				{ href: '/security', label: s.footer.security },
+				{ href: '/licenses', label: s.footer.licenses }
+			]
+		}
+	]);
 </script>
 
 <footer class="site-footer">
-	<div class="container">
-		<div class="footer-grid">
-			<div class="footer-brand">
-				<div class="row-wrap">
-					<span class="footer-mark deva">अ</span>
-					<div>
-						<strong>Akshar · अक्षर</strong>
-						<div class="footer-tag">{t.tagline}</div>
-					</div>
-				</div>
-				<p class="footer-copy">{t.footer.upstreamCredit}</p>
-				<div class="badge badge-forest">{t.footer.privacyBadge}</div>
-			</div>
-
-			<div class="footer-col">
-				<h4>{t.footer.product}</h4>
-				<ul>
-					<li><a href="/download">{t.nav.download}</a></li>
-					<li><a href="/features">{t.nav.features}</a></li>
-					<li><a href="/playground">{t.nav.playground}</a></li>
-					<li><a href="/roadmap">Roadmap</a></li>
-					<li><a href="/changelog">Changelog</a></li>
-				</ul>
-			</div>
-
-			<div class="footer-col">
-				<h4>{t.footer.ecosystem}</h4>
-				<ul>
-					<li><a href="/lab">{t.nav.lab}</a></li>
-					<li><a href="/lab/verify">{t.common.verifyQueue}</a></li>
-					<li><a href="/corpus">{t.nav.corpus}</a></li>
-					<li><a href="/benchmark">{t.nav.benchmark}</a></li>
-					<li><a href="/developers">{t.nav.developers}</a></li>
-				</ul>
-			</div>
-
-			<div class="footer-col">
-				<h4>{t.footer.governance}</h4>
-				<ul>
-					<li><a href="/about">About Akshar</a></li>
-					<li><a href="/privacy">Privacy Policy</a></li>
-					<li><a href="/security">Security</a></li>
-					<li><a href="/licenses">Licenses &amp; Notices</a></li>
-					<li><a href="/contributors">Contributors</a></li>
-					<li><a href="/docs">{t.nav.docs}</a></li>
-					<li><a href="/admin">{t.common.admin}</a></li>
-				</ul>
-			</div>
+	<div class="inner">
+		<div class="brand-col">
+			<a href="/" class="brand" aria-label="Akshar, home">
+				<img src="/brand/akshar-logo.svg" alt="" width="36" height="36" loading="lazy" />
+				<span><strong>Akshar</strong> <span lang="ne">अक्षर</span></span>
+			</a>
+			<p class="tagline">{s.footer.tagline}</p>
+			<a href="/support" class="btn btn-outline btn-sm support">
+				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
+					><path
+						d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"
+					/></svg
+				>
+				{s.footer.support}
+			</a>
+			<p class="support-body">{s.footer.supportBody}</p>
 		</div>
 
-		<div class="footer-bottom">
-			<span>© 2026 The Akshar Contributors · Apache License 2.0 (Software) · CC0-1.0 (Lab Corpus)</span>
-			<div class="row-wrap">
-				<a href={githubRepoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
-				<span>·</span>
-				<a href="https://github.com/florisboard/florisboard" target="_blank" rel="noopener noreferrer">
-					Upstream FlorisBoard
-				</a>
+		{#each columns as column (column.title)}
+			<div class="col">
+				<h2>{column.title}</h2>
+				<ul>
+					{#each column.links as link (link.href)}
+						<li>
+							<a href={link.href} data-sveltekit-reload={link.reload ? '' : undefined}
+								>{link.label}</a
+							>
+						</li>
+					{/each}
+				</ul>
 			</div>
+		{/each}
+	</div>
+
+	<div class="bottom">
+		<p class="upstream">{s.footer.upstream}</p>
+		<div class="meta">
+			<span>{s.footer.copyright}</span>
+			<span>{s.footer.release}</span>
+			<a href={githubRepoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+			<a href="https://github.com/florisboard/florisboard" target="_blank" rel="noopener noreferrer"
+				>FlorisBoard (Apache-2.0)</a
+			>
 		</div>
 	</div>
 </footer>
 
 <style>
 	.site-footer {
-		margin-top: 4rem;
-		border-top: 1px solid var(--border);
-		background: var(--bg-subtle);
-		padding: 3rem 0 2rem;
+		border-top: 1px solid var(--border-subtle);
+		background: var(--surface-subtle);
+		padding: 2.75rem 0 1.75rem;
 	}
 
-	.footer-grid {
+	.inner,
+	.bottom {
+		max-width: var(--container-max);
+		margin: 0 auto;
+		padding: 0 var(--gutter);
+	}
+
+	.inner {
 		display: grid;
-		grid-template-columns: 1.7fr repeat(3, 1fr);
+		grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr));
 		gap: 2rem;
-		padding-bottom: 2rem;
-		border-bottom: 1px solid var(--border);
 	}
 
-	.footer-mark {
-		display: grid;
-		place-items: center;
-		width: 34px;
-		height: 34px;
-		border-radius: 9px;
-		background: var(--accent);
-		color: #faf7f2;
-		font-weight: 800;
-		font-size: 1.25rem;
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.55rem;
+		font-family: var(--font-display);
+		font-size: 1.15rem;
+		color: var(--ink-primary);
+		text-decoration: none;
 	}
 
-	.footer-tag {
-		font-size: 0.85rem;
-		color: var(--text-muted);
+	.brand span span {
+		color: var(--ink-muted);
+		font-weight: 500;
 	}
 
-	.footer-copy {
-		margin: 0.85rem 0 1rem;
+	.tagline {
+		margin: 0.75rem 0 1rem;
+		font-size: 0.92rem;
+		color: var(--ink-secondary);
+	}
+
+	.support svg {
+		fill: none;
+		stroke: var(--accent-primary);
+		stroke-width: 1.75;
+		stroke-linejoin: round;
+	}
+
+	.support-body {
+		margin: 0.5rem 0 0;
+		font-size: var(--type-meta);
+		color: var(--ink-muted);
+		max-width: 34ch;
+	}
+
+	.col h2 {
+		font-family: var(--font-ui);
 		font-size: 0.88rem;
-		max-width: 44ch;
+		font-weight: 600;
+		color: var(--ink-primary);
+		margin-bottom: 0.6rem;
 	}
 
-	.footer-col h4 {
-		font-size: 0.82rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: var(--text-muted);
-		margin-bottom: 0.75rem;
-	}
-
-	.footer-col ul {
+	.col ul {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.45rem;
+		gap: 0.15rem;
 	}
 
-	.footer-col a {
-		color: var(--text);
+	.col a {
+		display: inline-flex;
+		min-height: 32px;
+		align-items: center;
+		color: var(--ink-secondary);
 		font-size: 0.9rem;
 	}
 
-	.footer-col a:hover {
-		color: var(--accent);
+	.col a:hover {
+		color: var(--ink-primary);
 	}
 
-	.footer-bottom {
+	.bottom {
+		margin-top: 2rem;
+		padding-top: 1.25rem;
+		border-top: 1px solid var(--border-subtle);
+	}
+
+	.upstream {
+		font-size: var(--type-meta);
+		color: var(--ink-muted);
+		max-width: 90ch;
+		margin-bottom: 0.6rem;
+	}
+
+	.meta {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: space-between;
-		align-items: center;
-		gap: 0.75rem;
-		padding-top: 1.25rem;
-		font-size: 0.83rem;
-		color: var(--text-muted);
+		gap: 0.4rem 1.25rem;
+		font-size: var(--type-meta);
+		color: var(--ink-muted);
 	}
 
-	@media (max-width: 860px) {
-		.footer-grid {
-			grid-template-columns: 1fr 1fr;
+	.meta a {
+		color: var(--ink-secondary);
+	}
+
+	@media (max-width: 63.99rem) {
+		.inner {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
-		.footer-brand {
+		.brand-col {
 			grid-column: 1 / -1;
-		}
-	}
-
-	@media (max-width: 520px) {
-		.footer-grid {
-			grid-template-columns: 1fr;
 		}
 	}
 </style>

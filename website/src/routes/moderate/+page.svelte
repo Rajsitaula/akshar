@@ -1,0 +1,115 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import type { PageData } from './$types';
+	import { signInPath } from '$lib/client/account';
+	import { session } from '$lib/client/session.svelte';
+	import AccountsUnavailable from '$lib/components/account/AccountsUnavailable.svelte';
+	import Notice from '$lib/components/account/Notice.svelte';
+	import Tabs from '$lib/components/account/Tabs.svelte';
+	import QueuePanel from '$lib/components/moderate/QueuePanel.svelte';
+	import SnapshotsPanel from '$lib/components/moderate/SnapshotsPanel.svelte';
+	import TasksPanel from '$lib/components/moderate/TasksPanel.svelte';
+	import { pickText } from '$lib/i18n';
+	import { usePreferences } from '$lib/preferences.svelte';
+
+	type TabId = 'queue' | 'tasks' | 'snapshots';
+
+	let { data }: { data: PageData } = $props();
+	const prefs = usePreferences();
+	const t = (en: string, ne: string) => pickText(prefs.locale, en, ne);
+	let active = $state<TabId>('queue');
+
+	const tabs = $derived<{ id: TabId; label: string }[]>([
+		{ id: 'queue', label: t('Review queue', 'समीक्षा लाम') },
+		{ id: 'tasks', label: t('Tasks', 'कार्य') },
+		{ id: 'snapshots', label: t('Dataset snapshots', 'सङ्ग्रह स्न्यापसट') }
+	]);
+
+	onMount(() => void session.start(data.apiConfigured));
+</script>
+
+<svelte:head>
+	<title>{t('Moderation: Akshar', 'मोडरेसन: अक्षर')}</title>
+	<meta name="robots" content="noindex, nofollow" />
+</svelte:head>
+
+<div class="container moderate">
+	<header>
+		<h1>{t('Moderation', 'मोडरेसन')}</h1>
+		<nav aria-label={t('Older consoles', 'पुराना कन्सोल')}>
+			<a href="/admin">{t('Older Lab queue', 'पुरानो ल्याब लाम')}</a>
+			<a href="/admin/vocabulary">{t('Vocabulary console', 'शब्दावली कन्सोल')}</a>
+		</nav>
+	</header>
+
+	{#if !session.ready}
+		<p class="wait" role="status">{t('Checking your access.', 'पहुँच जाँच्दै।')}</p>
+		<noscript><p>{t('This page needs JavaScript.', 'यो पृष्ठलाई JavaScript चाहिन्छ।')}</p></noscript>
+	{:else if !session.accountsAvailable}
+		<AccountsUnavailable />
+	{:else if !session.user}
+		<p>
+			{t(
+				'This console needs a named moderator account, so that every decision can be traced to a person.',
+				'प्रत्येक निर्णय कसले गरेको हो भन्ने थाहा होस् भनेर यहाँ मोडरेटरको आफ्नै खाता चाहिन्छ।'
+			)}
+		</p>
+		<div><a class="btn btn-primary" href={signInPath('/moderate')}>{t('Sign in', 'साइन इन')}</a></div>
+	{:else if !session.isModerator}
+		<Notice>
+			{t('Your account is not a moderator account.', 'तपाईंको खाता मोडरेटर खाता होइन।')}
+			<a href="/profile">{t('Open your profile', 'आफ्नो प्रोफाइल खोल्नुहोस्')}</a>
+		</Notice>
+	{:else if !session.isAdmin}
+		<QueuePanel />
+	{:else}
+		<Tabs {tabs} {active} label={t('Console sections', 'कन्सोल खण्ड')} onselect={(id) => (active = id)} />
+		<div class="panel" role="tabpanel" id="panel-{active}" aria-labelledby="tab-{active}" tabindex="0">
+			{#if active === 'queue'}<QueuePanel />{:else if active === 'tasks'}<TasksPanel />{:else}<SnapshotsPanel />{/if}
+		</div>
+	{/if}
+</div>
+
+<style>
+	.moderate {
+		padding-top: 2.5rem;
+		padding-bottom: 4rem;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.25rem;
+	}
+
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.5rem 1.5rem;
+	}
+
+	h1,
+	p {
+		margin: 0;
+	}
+
+	nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 1.2rem;
+		font-size: 0.93rem;
+	}
+
+	nav a {
+		text-decoration: underline;
+	}
+
+	.wait {
+		min-height: 20rem;
+		color: var(--ink-muted);
+	}
+
+	.panel {
+		padding-top: 0.75rem;
+		min-height: 24rem;
+	}
+</style>

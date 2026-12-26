@@ -1,0 +1,100 @@
+{"id":"num-0001","op":"toNepali","input":"0","expect":"०"}
+{"id":"num-0002","op":"toInternational","input":"0","expect":"0"}
+{"id":"num-0003","op":"toNepali","input":"7","expect":"७"}
+{"id":"num-0004","op":"toInternational","input":"7","expect":"7"}
+{"id":"num-0005","op":"toNepali","input":"10","expect":"१०"}
+{"id":"num-0006","op":"toInternational","input":"10","expect":"10"}
+{"id":"num-0007","op":"toNepali","input":"999","expect":"९९९"}
+{"id":"num-0008","op":"toInternational","input":"999","expect":"999"}
+{"id":"num-0009","op":"toNepali","input":"1000","expect":"१०००"}
+{"id":"num-0010","op":"toInternational","input":"1000","expect":"1000"}
+{"id":"num-0011","op":"toNepali","input":"12345","expect":"१२३४५"}
+{"id":"num-0012","op":"toInternational","input":"12345","expect":"12345"}
+{"id":"num-0013","op":"toNepali","input":"123456","expect":"१२३४५६"}
+{"id":"num-0014","op":"toInternational","input":"123456","expect":"123456"}
+{"id":"num-0015","op":"toNepali","input":"1234567","expect":"१२३४५६७"}
+{"id":"num-0016","op":"toInternational","input":"1234567","expect":"1234567"}
+{"id":"num-0017","op":"toNepali","input":"12345678","expect":"१२३४५६७८"}
+{"id":"num-0018","op":"toInternational","input":"12345678","expect":"12345678"}
+{"id":"num-0019","op":"toNepali","input":"9007199254740993","expect":"९००७१९९२५४७४०९९३"}
+{"id":"num-0020","op":"toInternational","input":"9007199254740993","expect":"9007199254740993"}
+{"id":"num-0021","op":"toNepali","input":"9223372036854775807","expect":"९२२३३७२०३६८५४७७५८०७"}
+{"id":"num-0022","op":"toInternational","input":"9223372036854775807","expect":"9223372036854775807"}
+{"id":"num-0023","op":"toNepali","input":"9223372036854775808","expect":"९२२३३७२०३६८५४७७५८०८"}
+{"id":"num-0024","op":"toInternational","input":"9223372036854775808","expect":"9223372036854775808"}
+{"id":"num-0025","op":"toNepali","input":"-5","expect":"-५"}
+{"id":"num-0026","op":"toInternational","input":"-5","expect":"-5"}
+{"id":"num-0027","op":"toNepali","input":"-12345.67","expect":"-१२३४५.६७"}
+{"id":"num-0028","op":"toInternational","input":"-12345.67","expect":"-12345.67"}
+{"id":"num-0029","op":"toNepali","input":"1.5","expect":"१.५"}
+{"id":"num-0030","op":"toInternational","input":"1.5","expect":"1.5"}
+{"id":"num-0031","op":"toNepali","input":"1.50","expect":"१.५०"}
+{"id":"num-0032","op":"toInternational","input":"1.50","expect":"1.50"}
+{"id":"num-0033","op":"toNepali","input":"0.001","expect":"०.००१"}
+{"id":"num-0034","op":"toInternational","input":"0.001","expect":"0.001"}
+{"id":"num-0035","op":"toNepali","input":".5","expect":".५"}
+{"id":"num-0036","op":"toInternational","input":".5","expect":".5"}
+{"id":"num-0037","op":"toNepali","input":"5.","expect":"५."}
+{"id":"num-0038","op":"toInternational","input":"5.","expect":"5."}
+{"id":"num-0039","op":"toNepali","input":"1,23,456","expect":"१,२३,४५६"}
+{"id":"num-0040","op":"toInternational","input":"1,23,456","expect":"1,23,456"}
+{"id":"num-0041","op":"toNepali","input":"१२३४५","expect":"१२३४५"}
+{"id":"num-0042","op":"toInternational","input":"१२३४५","expect":"12345"}
+{"id":"num-0043","op":"toNepali","input":"१२३.४५","expect":"१२३.४५"}
+{"id":"num-0044","op":"toInternational","input":"१२३.४५","expect":"123.45"}
+{"id":"num-0045","op":"toNepali","input":"1२3","expect":"१२३"}
+{"id":"num-0046","op":"toInternational","input":"1२3","expect":"123"}
+{"id":"num-0047","op":"toNepali","input":"abc","expect":"abc"}
+{"id":"num-0048","op":"toInternational","input":"abc","expect":"abc"}
+{"id":"num-0049","op":"toNepali","input":"","expect":""}
+{"id":"num-0050","op":"toInternational","input":"","expect":""}
+{"id":"num-0051","op":"toNepali","input":" 42 ","expect":" ४२ "}
+{"id":"num-0052","op":"toInternational","input":" 42 ","expect":" 42 "}
+{"id":"num-0053","op":"toNepali","input":"1e5","expect":"१e५"}
+{"id":"num-0054","op":"toInternational","input":"1e5","expect":"1e5"}
+{"id":"num-0055","op":"toNepali","input":"1.2.3","expect":"१.२.३"}
+{"id":"num-0056","op":"toInternational","input":"1.2.3","expect":"1.2.3"}
+{"id":"num-0057","op":"toNepali","input":"+5","expect":"+५"}
+{"id":"num-0058","op":"toInternational","input":"+5","expect":"+5"}
+{"id":"num-0059","op":"toNepali","input":"--5","expect":"--५"}
+{"id":"num-0060","op":"toInternational","input":"--5","expect":"--5"}
+{"id":"num-0061","op":"toNepali","input":"वर्ष २०८३ को 15 गते","expect":"वर्ष २०८३ को १५ गते"}
+{"id":"num-0062","op":"toInternational","input":"वर्ष २०८३ को 15 गते","expect":"वर्ष 2083 को 15 गते"}
+{"id":"num-0063","op":"toNepali","input":"phone 9841000000","expect":"phone ९८४१००००००"}
+{"id":"num-0064","op":"toInternational","input":"phone 9841000000","expect":"phone 9841000000"}
+{"id":"num-0065","op":"toNepali","input":"10:30","expect":"१०:३०"}
+{"id":"num-0066","op":"toInternational","input":"10:30","expect":"10:30"}
+{"id":"num-0067","op":"toNepali","input":"no digits","expect":"no digits"}
+{"id":"num-0068","op":"toInternational","input":"no digits","expect":"no digits"}
+{"id":"num-0069","op":"toNepali","input":"५०% and 50%","expect":"५०% and ५०%"}
+{"id":"num-0070","op":"toInternational","input":"५०% and 50%","expect":"50% and 50%"}
+{"id":"num-0071","op":"format","input":"0","expect":"०"}
+{"id":"num-0072","op":"format","input":"7","expect":"७"}
+{"id":"num-0073","op":"format","input":"10","expect":"१०"}
+{"id":"num-0074","op":"format","input":"999","expect":"९९९"}
+{"id":"num-0075","op":"format","input":"1000","expect":"१०००"}
+{"id":"num-0076","op":"format","input":"12345","expect":"१२,३४५"}
+{"id":"num-0077","op":"format","input":"123456","expect":"१,२३,४५६"}
+{"id":"num-0078","op":"format","input":"1234567","expect":"१२,३४,५६७"}
+{"id":"num-0079","op":"format","input":"12345678","expect":"१,२३,४५,६७८"}
+{"id":"num-0080","op":"format","input":"9007199254740993","expect":"९,००,७१,९९,२५,४७,४०,९९३"}
+{"id":"num-0081","op":"format","input":"9223372036854775807","expect":"९२,२३,३७,२०,३६,८५,४७,७५,८०७"}
+{"id":"num-0082","op":"format","input":"9223372036854775808","expect":null}
+{"id":"num-0083","op":"format","input":"-5","expect":"-५"}
+{"id":"num-0084","op":"format","input":"-12345.67","expect":"-१२,३४५.६७"}
+{"id":"num-0085","op":"format","input":"1.5","expect":"१.५"}
+{"id":"num-0086","op":"format","input":"1.50","expect":"१.५०"}
+{"id":"num-0087","op":"format","input":"0.001","expect":"०.००१"}
+{"id":"num-0088","op":"format","input":".5","expect":null}
+{"id":"num-0089","op":"format","input":"5.","expect":null}
+{"id":"num-0090","op":"format","input":"1,23,456","expect":"१,२३,४५६"}
+{"id":"num-0091","op":"format","input":"१२३४५","expect":"१२,३४५"}
+{"id":"num-0092","op":"format","input":"१२३.४५","expect":"१२३.४५"}
+{"id":"num-0093","op":"format","input":"1२3","expect":null}
+{"id":"num-0094","op":"format","input":"abc","expect":null}
+{"id":"num-0095","op":"format","input":"","expect":null}
+{"id":"num-0096","op":"format","input":" 42 ","expect":"४२"}
+{"id":"num-0097","op":"format","input":"1e5","expect":null}
+{"id":"num-0098","op":"format","input":"1.2.3","expect":null}
+{"id":"num-0099","op":"format","input":"+5","expect":null}
+{"id":"num-0100","op":"format","input":"--5","expect":null}

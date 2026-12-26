@@ -12,265 +12,313 @@
 
 	const prefs = usePreferences();
 
-	const featureCards = [
+	const featureCards = $derived([
 		{
-			badge: 'Shipped · Layouts',
-			title: 'Traditional Nepali Bakaman (बकमान) & Preeti Mode',
-			desc: 'Faithful 4-row touch layout and 47-key hardware keyboard mapper aligned with the MPP/LTK Traditional Nepali specification, plus dedicated Preeti half-consonant shift mode (nepali_bakaman_preeti) emitting 100% standard Unicode Devanagari.'
+			badge: pickText(prefs.locale, 'Shipped: Layouts', 'उपलब्ध: लेआउट'),
+			title: pickText(
+				prefs.locale,
+				'Traditional Bakaman and Preeti Mode',
+				'परम्परागत बकमान र प्रीति शैली'
+			),
+			desc: pickText(
+				prefs.locale,
+				'Faithful 4-row touch layout and 47-key hardware keyboard mapper aligned with the MPP/LTK Traditional Nepali specification, plus dedicated Preeti half-consonant shift mode emitting standard Unicode Devanagari.',
+				'MPP/LTK परम्परागत नेपाली मापदण्डअनुसार ४-पङ्क्ति टच लेआउट र ४७-कुञ्जी भौतिक किबोर्ड म्यापर, र मानक युनिकोड देवनागरी दिने प्रीति अर्ध-व्यञ्जन शिफ्ट मोड।'
+			)
 		},
 		{
-			badge: 'Shipped · Community Requested',
-			title: 'Direct Nepali Unicode Phonetic (युनिकोड ध्वन्यात्मक)',
-			desc: 'MPP Nepali Unicode Romanized mobile 11-11-8 grid (nepali_unicode_phonetic) with 30 Normal + 30 Shift keys, visual-only dotted circles (zero U+25CC emitted), and visual layout preview cards inside Settings -> Languages & Layouts.'
+			badge: pickText(prefs.locale, 'Shipped: Layouts', 'उपलब्ध: लेआउट'),
+			title: pickText(
+				prefs.locale,
+				'Direct Nepali Unicode Phonetic',
+				'प्रत्यक्ष नेपाली युनिकोड ध्वन्यात्मक'
+			),
+			desc: pickText(
+				prefs.locale,
+				'MPP Nepali Unicode Romanized mobile 11-11-8 grid with 30 Normal and 30 Shift keys, visual-only dotted circles (zero U+25CC emitted), and layout preview cards in Settings.',
+				'३० सामान्य र ३० शिफ्ट कुञ्जीसहितको ११-११-८ मोबाइल ग्रिड, दृश्यका लागि मात्र थोप्ले गोला (U+25CC टाइप नहुने) र सेटिङभित्र लेआउट पूर्वावलोकन।'
+			)
 		},
 		{
-			badge: 'Shipped · AKD1 Engine',
-			title: 'Smart Romanized Nepali & Compact AKD1 Lexicon',
-			desc: 'Hybrid phonetic syllable lattice + AKD1 v1 compact binary lexicon (10.12 MB CI JVM heap, 604 ms cold start, O(1) phonetic autocorrect at 0% FAR) handling chat variants (chha/cha/xa, hunxa), vibhakti morphology, and English code-switching.'
+			badge: pickText(prefs.locale, 'Shipped: AKD1 Engine', 'उपलब्ध: AKD1 इन्जिन'),
+			title: pickText(
+				prefs.locale,
+				'Smart Romanized Nepali and AKD1 Lexicon',
+				'स्मार्ट रोमनाइज्ड नेपाली र AKD1 शब्दकोश'
+			),
+			desc: pickText(
+				prefs.locale,
+				'Hybrid phonetic syllable lattice and AKD1 v1 binary lexicon (10.12 MB CI JVM heap, 604 ms cold start, 0% seed FAR) handling chat variants (chha/cha/xa, hunxa), morphology, and English code-switching.',
+				'हाइब्रिड ध्वन्यात्मक ल्याटिस र AKD1 v1 बाइनरी शब्दकोश जसले च्याट हिज्जे (chha/cha/xa, hunxa), विभक्ति रूप र अङ्ग्रेजी मिश्रित लेखन सहजै बुझ्छ।'
+			)
 		},
 		{
-			badge: 'Shipped · Offline CLDR v48',
-			title: 'Offline Nepali Emoji Search (267 Emojis)',
-			desc: 'Search emojis completely offline using Devanagari, Romanized Nepali, or English keywords powered by bundled Unicode CLDR v48 annotations - zero network requests required.'
+			badge: pickText(prefs.locale, 'Shipped: CLDR v48', 'उपलब्ध: CLDR v48'),
+			title: pickText(
+				prefs.locale,
+				'Offline Nepali Emoji Search',
+				'अफलाइन नेपाली इमोजी खोज'
+			),
+			desc: pickText(
+				prefs.locale,
+				'Search 267 emojis completely offline using Devanagari, Romanized Nepali, or English keywords powered by bundled Unicode CLDR v48 annotations.',
+				'इन्टरनेट बिना नै देवनागरी, रोमनाइज्ड नेपाली वा अङ्ग्रेजी शब्दबाट २६७ इमोजी खोज्ने सुविधा (Unicode CLDR v48)।'
+			)
 		},
 		{
-			badge: 'Shipped · Ergonomics',
-			title: 'Consistent Height + Layout & Sizing Controls',
-			desc: 'Eliminates vertical keyboard jumping when switching across Bakaman, Preeti, Romanized, Unicode Phonetic, Alphabet, and English. Tune Portrait/Landscape height, width, one-handed, floating, and Resize sync under Settings -> Keyboard -> Layout & Sizing.'
+			badge: pickText(prefs.locale, 'Shipped: Ergonomics', 'उपलब्ध: सहजता'),
+			title: pickText(
+				prefs.locale,
+				'Consistent Height and Sizing Controls',
+				'स्थिर उचाइ र साइज नियन्त्रण'
+			),
+			desc: pickText(
+				prefs.locale,
+				'Prevents vertical keyboard jumping across all six layouts. Adjust portrait and landscape height, width, floating, one-handed, and Resize controls cleanly.',
+				'छवटै लेआउट बदल्दा किबोर्डको उचाइ हल्लिन दिँदैन। पोर्ट्रेट, ल्यान्डस्केप, फ्लोटिङ, एक-हाते र साइज नियन्त्रण सहजै मिलाउन सकिन्छ।'
+			)
 		},
 		{
-			badge: 'Shipped · Speed & Control',
-			title: 'Swipe Typing & Smartbar 1-Tap Undo Chip',
-			desc: 'Gesture / swipe typing enabled for English and Romanized Nepali (automatically suppressed on Bakaman, Preeti, Unicode Phonetic, and Alphabet), paired with a 1-tap Smartbar Undo chip and Backspace correction undo.'
+			badge: pickText(prefs.locale, 'Shipped: Speed', 'उपलब्ध: गति'),
+			title: pickText(
+				prefs.locale,
+				'Swipe Typing and Smartbar Undo',
+				'स्वाइप टाइपिङ र स्मार्टबार Undo'
+			),
+			desc: pickText(
+				prefs.locale,
+				'Offline swipe typing for English and Romanized Nepali (suppressed on direct Devanagari layouts), paired with a 1-tap Smartbar Undo chip.',
+				'अङ्ग्रेजी र रोमनाइज्ड नेपालीका लागि अफलाइन स्वाइप टाइपिङ, र एक-ट्याप स्मार्टबार Undo चिप।'
+			)
 		},
 		{
-			badge: 'Shipped · Nepali Utilities',
-			title: 'Bikram Sambat, Snippets, Stylish Text & Offline Phrase Lookup',
-			desc: '1-tap Bikram Sambat (वि.सं.) date picker, categorized Nepali Quick Snippets, Preeti <-> Unicode tools, Stylish English text converter (with Devanagari pass-through guard), and 146-phrase offline Nepali-English translation.'
+			badge: pickText(prefs.locale, 'Shipped: Utilities', 'उपलब्ध: उपकरण'),
+			title: pickText(
+				prefs.locale,
+				'Bikram Sambat, Snippets, and Preeti Tools',
+				'विक्रम संवत्, वाक्यांश र प्रीति उपकरण'
+			),
+			desc: pickText(
+				prefs.locale,
+				'1-tap Bikram Sambat calendar and date picker, Nepali Quick Snippets, Preeti and Unicode converters, Stylish English text, and 146-phrase offline lookup.',
+				'एक-ट्याप विक्रम संवत् पात्रो र मिति, नेपाली द्रुत वाक्यांश, प्रीति-युनिकोड रूपान्तरण र १४६ वाक्यांश अफलाइन खोज।'
+			)
 		},
 		{
-			badge: 'Shipped · Privacy Controls',
-			title: 'Sensitive-Field Guards & Clear Learned Typing Data',
-			desc: 'Respects Android EXTRA_IS_SENSITIVE, password/PIN fields, IME_FLAG_NO_PERSONALIZED_LEARNING, and Incognito mode - plus one-tap reset via Settings -> Typing -> Dictionary -> Clear learned typing data.'
+			badge: pickText(prefs.locale, 'Shipped: Privacy', 'उपलब्ध: गोपनीयता'),
+			title: pickText(
+				prefs.locale,
+				'Sensitive-Field Guards and Wipe Control',
+				'संवेदनशील फिल्ड सुरक्षा र सफाइ नियन्त्रण'
+			),
+			desc: pickText(
+				prefs.locale,
+				'Respects password, PIN, OTP, EXTRA_IS_SENSITIVE, and Incognito flags, with a one-tap option to clear locally learned typing data.',
+				'पासवर्ड, PIN, OTP र Incognito मोडमा सिकाइ बन्द हुन्छ; र फोनमा सिकिएको टाइपिङ डेटा एक ट्यापमै मेटाउन सकिन्छ।'
+			)
 		},
 		{
-			badge: 'Shipped · Themes & Guide',
-			title: '10 Built-In Nepali Themes, 1-Step Onboarding & Graphical Quick Guide',
-			desc: 'Includes 6 original Nepali art themes (Everest, Chandra-Surya, Jhanda, Rastriya, Dhaka Topi, Daura) + 4 classic Akshar themes, a 1-step-per-screen bilingual setup wizard with top-right EN | ने app language toggle, and a 9-step spotlight Quick Guide tour.'
+			badge: pickText(prefs.locale, 'Shipped: Themes', 'उपलब्ध: थिम'),
+			title: pickText(
+				prefs.locale,
+				'10 Nepali Themes and Quick Guide Tour',
+				'१० नेपाली थिम र द्रुत मार्गदर्शन'
+			),
+			desc: pickText(
+				prefs.locale,
+				'Six original Nepali art themes (Everest, Chandra-Surya, Jhanda, Rastriya, Dhaka Topi, Daura) plus four classic themes, 1-step onboarding, and a 9-step Quick Guide.',
+				'छ मौलिक नेपाली कला थिम र चार क्लासिक थिम, सरल सेटअप र ९-चरणको सचित्र द्रुत मार्गदर्शन।'
+			)
 		},
 		{
-			badge: 'Shipped · Expressive Stickers',
-			title: 'Animated Nepali Character & Artistic Text Stickers + Selection Actions',
-			desc: '24 original Apache-2.0 Viber-style illustrated Nepali character stickers, 116 artistic Devanagari text stickers, custom text-to-sticker generator, automatic animated GIF / static PNG delivery per app, larger 7–8/row emoji grid, and 1-tap Smartbar selection actions (Sticker, Style, Translate, Convert).'
+			badge: pickText(prefs.locale, 'Shipped: Stickers', 'उपलब्ध: स्टिकर'),
+			title: pickText(
+				prefs.locale,
+				'Animated Nepali Character and Text Stickers',
+				'चल्ने नेपाली पात्र र कलात्मक स्टिकर'
+			),
+			desc: pickText(
+				prefs.locale,
+				'Original Apache-2.0 Nepali character stickers, 116 artistic Devanagari text stickers, custom text-to-sticker generator, and automatic GIF/PNG delivery.',
+				'मौलिक नेपाली पात्र स्टिकर, ११६ कलात्मक देवनागरी पाठ स्टिकर, आफैँ स्टिकर बनाउने सुविधा र स्वचालित GIF/PNG पठाउने व्यवस्था।'
+			)
 		},
 		{
-			badge: 'Shipped · Optional Input',
-			title: 'Offline Handwriting, Hardware Keyboard Mapping & Voice Typing by Edition',
-			desc: '100% offline pure-Kotlin handwriting canvas and physical keyboard mapping for Bakaman, Romanized, Unicode Phonetic & Alphabet. Voice typing is not in the Strict Offline Edition: the Offline Complete and Full Editions recognize Nepali speech on the device (experimental), and only the Full Edition can also use the Android speech service. The microphone opens strictly on an explicit mic tap; no edition has the INTERNET permission.'
+			badge: pickText(prefs.locale, 'Shipped: Optional', 'उपलब्ध: ऐच्छिक'),
+			title: pickText(
+				prefs.locale,
+				'Handwriting, Hardware Keys, and Voice by Edition',
+				'हस्तलेखन, भौतिक किबोर्ड र संस्करणअनुसार स्वर'
+			),
+			desc: pickText(
+				prefs.locale,
+				'Pure-Kotlin offline handwriting and physical keyboard mapping. Voice typing is absent in Strict Offline, on-device Nepali in Offline Complete, and adds Android speech in Full.',
+				'अफलाइन हस्तलेखन र भौतिक किबोर्ड म्यापिङ। भ्वाइस टाइपिङ पूर्ण अफलाइनमा छैन, Offline Complete मा फोनमै नेपाली र पूर्ण संस्करणमा Android स्पिच थपिन्छ।'
+			)
 		},
 		{
-			badge: 'Experimental · New in v0.9.0-alpha.1',
-			title: 'Neural Romanized Transliteration & Emoji Studio in Every Edition',
-			desc: 'Romanized Nepali suggestions come from the rules at once, then from a ranked row with the spellings of the bundled TransliterationLM v8_compact model, run on the device with ONNX Runtime (on by default, no network code). Emoji Studio blends two emoji into one sticker on the phone, with a tab of Nepali blends. Neither has been tested on a physical device by the project yet.'
+			badge: pickText(prefs.locale, `Experimental: ${CURRENT_RELEASE_TAG}`, `प्रयोगात्मक: ${CURRENT_RELEASE_TAG}`),
+			title: pickText(
+				prefs.locale,
+				'Neural Transliteration and Emoji Studio',
+				'न्युरल रूपान्तरण र इमोजी स्टुडियो'
+			),
+			desc: pickText(
+				prefs.locale,
+				'On-device TransliterationLM v8_compact (ONNX Runtime, no network code) and Emoji Studio blending two emoji into one sticker locally. Not yet tested on a physical device by the project.',
+				'फोनमै चल्ने TransliterationLM v8_compact मोडेल (नेटवर्क कोड छैन) र दुई इमोजी मिसाएर स्टिकर बनाउने इमोजी स्टुडियो। परियोजनाले भौतिक फोनमा परीक्षण गर्न बाँकी छ।'
+			)
 		}
-	];
+	]);
 
-	const availabilityRows = [
+	const availabilityRows = $derived([
 		{
-			feature: 'Traditional Bakaman, Preeti mode, Unicode Phonetic, Romanized, Alphabet, English US',
-			status: 'Shipped',
+			feature: pickText(prefs.locale, 'All 6 keyboard layouts (Bakaman, Preeti, Unicode Phonetic, Romanized, Alphabet, English)', 'सबै ६ किबोर्ड लेआउट (बकमान, प्रीति, युनिकोड ध्वन्यात्मक, रोमनाइज्ड, वर्णमाला, अङ्ग्रेजी)'),
+			status: pickText(prefs.locale, 'Shipped', 'उपलब्ध'),
 			badge: 'badge-forest',
-			details: `Available now in ${CURRENT_RELEASE_TAG} (Strict Offline, Offline Complete & Full)`
+			details: pickText(prefs.locale, `Available in ${CURRENT_RELEASE_TAG} across all three editions.`, `${CURRENT_RELEASE_TAG} का तीनवटै संस्करणमा उपलब्ध।`)
 		},
 		{
-			feature: 'Compact AKD1 v1 binary lexicon, conservative autocorrect & personal dictionary',
-			status: 'Shipped',
+			feature: pickText(prefs.locale, 'AKD1 v1 binary lexicon, autocorrect, and personal dictionary', 'AKD1 v1 बाइनरी शब्दकोश, सुधार र व्यक्तिगत शब्दकोश'),
+			status: pickText(prefs.locale, 'Shipped', 'उपलब्ध'),
 			badge: 'badge-forest',
-			details: '10.12 MB CI JVM heap, 604 ms cold start, 0% FAR on seed suite'
+			details: pickText(prefs.locale, '10.12 MB CI JVM heap, 604 ms cold start, 0% FAR on seed suite.', '10.12 MB CI JVM मेमोरी, 604 ms सुरु समय, बीज परीक्षणमा 0% FAR।')
 		},
 		{
-			feature: 'Offline Nepali Emoji Search (Unicode CLDR v48 keywords)',
-			status: 'Shipped',
+			feature: pickText(prefs.locale, 'Offline Nepali emoji search (Unicode CLDR v48)', 'अफलाइन नेपाली इमोजी खोज (CLDR v48)'),
+			status: pickText(prefs.locale, 'Shipped', 'उपलब्ध'),
 			badge: 'badge-forest',
-			details: '267 emojis searchable offline in Devanagari, Romanized, and English'
+			details: pickText(prefs.locale, '267 emojis searchable in Devanagari, Romanized, and English.', 'देवनागरी, रोमनाइज्ड र अङ्ग्रेजीमा २६७ इमोजी खोज्न मिल्ने।')
 		},
 		{
-			feature: 'Consistent keyboard height & Settings -> Keyboard -> Layout & Sizing',
-			status: 'Shipped',
+			feature: pickText(prefs.locale, 'Consistent height, resizing, floating, and one-handed modes', 'स्थिर उचाइ, साइज, फ्लोटिङ र एक-हाते मोड'),
+			status: pickText(prefs.locale, 'Shipped', 'उपलब्ध'),
 			badge: 'badge-forest',
-			details: 'Portrait/Landscape height & width sliders, Resize sync, Floating, One-handed'
+			details: pickText(prefs.locale, 'Synced between Settings and live Resize controls.', 'सेटिङ र प्रत्यक्ष Resize नियन्त्रणबीच समन्वयित।')
 		},
 		{
-			feature: 'Swipe typing (English & Romanized), 1-tap Undo chip, Stylish text, Offline phrase lookup',
-			status: 'Shipped',
+			feature: pickText(prefs.locale, 'Bikram Sambat calendar, snippets, and Preeti tools', 'विक्रम संवत् पात्रो, वाक्यांश र प्रीति उपकरण'),
+			status: pickText(prefs.locale, 'Shipped', 'उपलब्ध'),
 			badge: 'badge-forest',
-			details: 'Strict-offline safe with Devanagari pass-through & password/Incognito guards'
+			details: pickText(prefs.locale, 'Built into Nepali Utilities, 100% offline.', 'नेपाली उपकरण प्यानलमा शतप्रतिशत अफलाइन उपलब्ध।')
 		},
 		{
-			feature: 'Clear learned typing data (Settings -> Typing -> Dictionary)',
-			status: 'Shipped',
+			feature: pickText(prefs.locale, 'Nepali character stickers and artistic text stickers', 'नेपाली पात्र र कलात्मक पाठ स्टिकर'),
+			status: pickText(prefs.locale, 'Shipped', 'उपलब्ध'),
 			badge: 'badge-forest',
-			details: 'One-tap wipe of local learned usage and personal suggestion recency'
+			details: pickText(prefs.locale, 'Original Apache-2.0 art plus SIL OFL-1.1 Devanagari sticker fonts.', 'मौलिक Apache-2.0 कला र SIL OFL-1.1 देवनागरी फन्टसहित।')
 		},
 		{
-			feature: 'Bikram Sambat date utility, Nepali Quick Snippets & Preeti <-> Unicode tools',
-			status: 'Shipped',
-			badge: 'badge-forest',
-			details: 'Built into the Nepali Utilities keyboard panel - 100% offline'
-		},
-		{
-			feature: 'Offline Nepali character stickers, animated GIFs & artistic Devanagari text stickers',
-			status: 'Shipped',
-			badge: 'badge-forest',
-			details: '24 original Apache-2.0 character SVGs + 116 artistic Devanagari text stickers (SIL OFL-1.1 fonts) + custom text-to-sticker + auto GIF/PNG delivery'
-		},
-		{
-			feature: '10 built-in Nepali themes, 9-step Quick Guide tour, 1-step onboarding & EN | ने toggle',
-			status: 'Shipped',
-			badge: 'badge-forest',
-			details: 'Everest, Chandra-Surya, Jhanda, Rastriya, Dhaka Topi, Daura + 4 classic themes; Smartbar selection actions & hardware keyboard Nepali mapping'
-		},
-		{
-			feature: 'On-device Nepali voice typing (bundled Shrota Tiny v9 model)',
-			status: 'Experimental',
+			feature: pickText(prefs.locale, 'On-device Nepali voice typing (Shrota Tiny v9)', 'फोनमै नेपाली भ्वाइस टाइपिङ (Shrota Tiny v9)'),
+			status: pickText(prefs.locale, 'Experimental', 'प्रयोगात्मक'),
 			badge: 'badge-amber',
-			details: 'Offline Complete & Full Editions; microphone only after a tap, audio never saved; not yet tested on a physical device by the project'
+			details: pickText(prefs.locale, 'Offline Complete and Full Editions; audio never saved.', 'Offline Complete र पूर्ण संस्करणमा; आवाज कहिल्यै बचत हुँदैन।')
 		},
 		{
-			feature: 'Neural Romanized Nepali transliteration (TransliterationLM v8_compact on ONNX Runtime)',
-			status: 'Experimental',
+			feature: pickText(prefs.locale, 'Neural Romanized transliteration and Emoji Studio', 'न्युरल रोमनाइज्ड रूपान्तरण र इमोजी स्टुडियो'),
+			status: pickText(prefs.locale, 'Experimental', 'प्रयोगात्मक'),
 			badge: 'badge-amber',
-			details: 'All three editions, on by default, on the device with no network code; not yet tested on a physical device by the project'
+			details: pickText(prefs.locale, 'All three editions, local execution only; physical-device QA pending.', 'तीनवटै संस्करणमा फोनभित्रै चल्ने; भौतिक उपकरण परीक्षण बाँकी।')
 		},
 		{
-			feature: 'Emoji Studio: blend two emoji into one sticker, with a tab of Nepali blends',
-			status: 'Experimental',
-			badge: 'badge-amber',
-			details: 'All three editions, drawn on the phone from bundled art; no finished blend is bundled and no service is used'
-		},
-		{
-			feature: 'Ad-free GIF search provider (opt-in Full Edition only)',
-			status: 'Planned',
-			badge: 'badge-amber',
-			details: 'Strictly isolated from Strict Offline Edition (Phase 4)'
-		},
-		{
-			feature: 'Native iOS keyboard extension & companion app',
-			status: 'Deferred',
+			feature: pickText(prefs.locale, 'Native iOS keyboard extension', 'नेटिभ iOS किबोर्ड'),
+			status: pickText(prefs.locale, 'Deferred', 'स्थगित'),
 			badge: '',
-			details: '0% active focus until Android daily-driver v1.0 maturity (KMP core preserved)'
+			details: pickText(prefs.locale, 'Deferred until Android reaches v1.0 maturity (KMP core preserved).', 'एन्ड्रोइड v1.0 परिपक्व नभएसम्म स्थगित (KMP कोर सुरक्षित)।')
 		}
-	];
+	]);
 
-	const editionRows = [
+	const editionRows = $derived([
 		{
 			capability: 'android.permission.INTERNET',
-			offline: 'Absent (CI-verified in merged manifest)',
-			complete: 'Absent (CI-verified in merged manifest)',
-			full: 'Absent today (reserved only for future opt-in connected tools)'
+			offline: pickText(prefs.locale, 'Absent (CI-verified)', 'छैन (CI प्रमाणित)'),
+			complete: pickText(prefs.locale, 'Absent (CI-verified)', 'छैन (CI प्रमाणित)'),
+			full: pickText(prefs.locale, 'Absent (CI-verified)', 'छैन (CI प्रमाणित)')
 		},
 		{
 			capability: 'android.permission.RECORD_AUDIO',
-			offline: 'Absent (CI-verified in merged manifest)',
-			complete: 'Declared for on-device voice typing only, used after you tap the microphone key',
-			full: 'Declared for voice typing only, used after you tap the microphone key'
+			offline: pickText(prefs.locale, 'Absent (no mic access)', 'छैन (माइक्रोफोन पहुँच छैन)'),
+			complete: pickText(prefs.locale, 'On mic tap only (on-device Nepali)', 'ट्यापमा मात्र (फोनमै नेपाली)'),
+			full: pickText(prefs.locale, 'On mic tap only', 'ट्यापमा मात्र')
 		},
 		{
-			capability: 'All 6 Layouts (Bakaman, Preeti, Romanized, Unicode Phonetic, Alphabet, English US)',
-			offline: '100% Included Offline',
-			complete: '100% Included Offline',
-			full: '100% Included Offline'
+			capability: pickText(prefs.locale, 'All 6 layouts and AKD1 lexicon', 'सबै ६ लेआउट र AKD1 शब्दकोश'),
+			offline: pickText(prefs.locale, 'Included offline', 'अफलाइन समावेश'),
+			complete: pickText(prefs.locale, 'Included offline', 'अफलाइन समावेश'),
+			full: pickText(prefs.locale, 'Included offline', 'अफलाइन समावेश')
 		},
 		{
-			capability: 'AKD1 Binary Lexicon, Predictions, Autocorrect, Swipe Typing & 1-Tap Undo Chip',
-			offline: '100% Included Offline',
-			complete: '100% Included Offline',
-			full: '100% Included Offline'
+			capability: pickText(prefs.locale, 'Neural transliteration and Emoji Studio', 'न्युरल रूपान्तरण र इमोजी स्टुडियो'),
+			offline: pickText(prefs.locale, 'Included on-device', 'फोनमै समावेश'),
+			complete: pickText(prefs.locale, 'Included on-device', 'फोनमै समावेश'),
+			full: pickText(prefs.locale, 'Included on-device', 'फोनमै समावेश')
 		},
 		{
-			capability: 'Neural Romanized Nepali Transliteration (experimental, on by default)',
-			offline: 'Included: ONNX Runtime and the TransliterationLM v8_compact model run on the device',
-			complete: 'Included, same as Strict Offline',
-			full: 'Included, same as Strict Offline'
+			capability: pickText(prefs.locale, 'Shrota on-device Nepali voice typing', 'श्रोता फोनमै नेपाली भ्वाइस टाइपिङ'),
+			offline: pickText(prefs.locale, 'Not included', 'समावेश छैन'),
+			complete: pickText(prefs.locale, 'Included (audio never saved)', 'समावेश (आवाज बचत हुँदैन)'),
+			full: pickText(prefs.locale, 'Included (audio never saved)', 'समावेश (आवाज बचत हुँदैन)')
 		},
 		{
-			capability: 'Emoji Studio (experimental)',
-			offline: 'Included, drawn on the phone',
-			complete: 'Included, drawn on the phone',
-			full: 'Included, drawn on the phone'
+			capability: pickText(prefs.locale, 'Android system speech service', 'Android प्रणाली स्पिच सेवा'),
+			offline: pickText(prefs.locale, 'Not included', 'समावेश छैन'),
+			complete: pickText(prefs.locale, 'Not included', 'समावेश छैन'),
+			full: pickText(prefs.locale, 'Optional (separate app policy)', 'ऐच्छिक (छुट्टै एप नीति)')
 		},
 		{
-			capability: 'Offline CLDR Nepali Emoji Search, Stylish Text & 146-Phrase Nepali-English Lookup',
-			offline: '100% Included Offline',
-			complete: '100% Included Offline',
-			full: '100% Included Offline'
+			capability: pickText(prefs.locale, 'Ads, trackers, keystroke telemetry', 'विज्ञापन, ट्र्याकर र टेलिमेट्री'),
+			offline: pickText(prefs.locale, 'Zero', 'शून्य'),
+			complete: pickText(prefs.locale, 'Zero', 'शून्य'),
+			full: pickText(prefs.locale, 'Zero', 'शून्य')
 		},
 		{
-			capability: 'Consistent Height, Layout & Sizing Controls, Clear Learned Typing Data, Bikram Sambat & Snippets',
-			offline: '100% Included Offline',
-			complete: '100% Included Offline',
-			full: '100% Included Offline'
-		},
-		{
-			capability: 'Offline Handwriting Canvas',
-			offline: 'Pure on-device Kotlin canvas (zero proprietary SDK)',
-			complete: 'Pure on-device Kotlin canvas (zero proprietary SDK)',
-			full: 'Pure on-device Kotlin canvas (zero proprietary SDK)'
-		},
-		{
-			capability: 'On-Device Nepali Voice Typing (experimental; bundled Shrota Tiny v9 model)',
-			offline: 'Not included: no speech model, and the app cannot open the microphone',
-			complete: 'Included; recognized on the phone, audio never saved',
-			full: 'Included; recognized on the phone, audio never saved'
-		},
-		{
-			capability: 'Voice Typing Through the Android Speech Service (English, and Nepali by choice)',
-			offline: 'Not included',
-			complete: 'Not included',
-			full: 'Optional; the speech service is a separate app with its own privacy terms'
-		},
-		{
-			capability: 'Proprietary SDKs / Ads / Trackers / Silent Telemetry',
-			offline: 'Zero (strictly forbidden)',
-			complete: 'Zero ads · Zero trackers · Zero keystroke telemetry',
-			full: 'Zero ads · Zero trackers · Zero keystroke telemetry'
-		},
-		{
-			capability: 'Where to Get It',
-			offline: 'GitHub Releases · Akshar F-Droid repo',
-			complete: 'GitHub Releases · Google Play Closed Testing (from v0.9.0-alpha.1)',
+			capability: pickText(prefs.locale, 'Distribution', 'वितरण माध्यम'),
+			offline: pickText(prefs.locale, 'GitHub Releases, Akshar F-Droid repo', 'GitHub Releases, अक्षर F-Droid'),
+			complete: pickText(prefs.locale, 'GitHub Releases, Google Play Testing', 'GitHub Releases, गुगल प्ले टेस्टिङ'),
 			full: 'GitHub Releases'
 		}
-	];
+	]);
 </script>
 
 <svelte:head>
-	<title>Features · Akshar (अक्षर)</title>
+	<title>{pickText(prefs.locale, 'Features: Akshar', 'सुविधाहरू: अक्षर')}</title>
+	<meta
+		name="description"
+		content={pickText(
+			prefs.locale,
+			`Explore Akshar ${CURRENT_RELEASE_TAG} features, real Android screenshots, all six layouts, Unicode Phonetic preview, and edition comparisons.`,
+			`अक्षर ${CURRENT_RELEASE_TAG} का सुविधाहरू, वास्तविक एन्ड्रोइड स्क्रिनसट, छ लेआउट, युनिकोड ध्वन्यात्मक पूर्वावलोकन र संस्करण तुलना हेर्नुहोस्।`
+		)}
+	/>
 </svelte:head>
 
 <section class="page-header">
 	<div class="container">
-		<span class="eyebrow">
-			{pickText(
-				prefs.locale,
-				`Capabilities, Screenshots & Editions · ${CURRENT_RELEASE_TAG}`,
-				`सुविधा, वास्तविक स्क्रिनसट र संस्करणहरू · ${CURRENT_RELEASE_TAG}`
-			)}
-		</span>
 		<h1>
 			{pickText(prefs.locale, 'Designed for real Nepali typing', 'वास्तविक नेपाली टाइपिङका लागि निर्मित')}
 		</h1>
 		<p class="lead">
 			{pickText(
 				prefs.locale,
-				'From Traditional Bakaman and Preeti journalists to Direct Unicode Phonetic and smart bilingual Romanized Nepali messaging, Akshar treats Devanagari as a first-class script - backed by real Android builds you can verify today.',
-				'परम्परागत बकमान र प्रीति प्रयोगकर्तादेखि प्रत्यक्ष युनिकोड ध्वन्यात्मक र स्मार्ट रोमनाइज्ड नेपाली सन्देशसम्म, अक्षरले देवनागरीलाई प्रथम श्रेणीको लिपिका रूपमा निर्माण गरेको छ।'
+				`From Traditional Bakaman and Preeti journalists to Direct Unicode Phonetic and Romanized Nepali messaging, Akshar ${CURRENT_RELEASE_TAG} treats Devanagari as a first-class script.`,
+				`परम्परागत बकमान र प्रीति प्रयोगकर्तादेखि प्रत्यक्ष युनिकोड ध्वन्यात्मक र रोमनाइज्ड नेपाली सन्देशसम्म, अक्षर ${CURRENT_RELEASE_TAG} ले देवनागरीलाई प्रथम श्रेणीको लिपिका रूपमा निर्माण गरेको छ।`
 			)}
 		</p>
+		<div class="row-wrap header-links">
+			<a href="/keyboard" class="btn btn-primary">
+				{pickText(prefs.locale, 'Try full interactive keyboard', 'पूर्ण किबोर्ड चलाएर हेर्नुहोस्')}
+			</a>
+			<a href="#screenshots" class="btn btn-outline">
+				{pickText(prefs.locale, 'Screenshots', 'स्क्रिनसटहरू')}
+			</a>
+			<a href="#unicode-phonetic-preview" class="btn btn-ghost">
+				{pickText(prefs.locale, 'Unicode Phonetic preview', 'युनिकोड ध्वन्यात्मक पूर्वावलोकन')}
+			</a>
+		</div>
 	</div>
 </section>
 
-<section class="container stack-lg">
+<section class="container stack-xl features-body">
 	<ScreenshotGallery />
 
 	<NepaliLayoutComparison showTryLinks={true} />
@@ -279,14 +327,16 @@
 		<NepaliUnicodePhoneticPreview showPlaygroundLink={true} />
 	</div>
 
-	<div class="stack-md">
+	<section class="stack-md" aria-labelledby="capabilities-heading">
 		<div>
-			<h2>{pickText(prefs.locale, 'Shipped Capabilities', 'उपलब्ध मुख्य क्षमताहरू')}</h2>
-			<p>
+			<h2 id="capabilities-heading">
+				{pickText(prefs.locale, 'Shipped capabilities', 'उपलब्ध मुख्य क्षमताहरू')}
+			</h2>
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
-					`Everything below is shipped and verifiable in ${CURRENT_RELEASE_TAG} across Akshar offline Devanagari composition, layout ergonomics, and privacy controls.`,
-					`तल उल्लेखित सबै सुविधाहरू ${CURRENT_RELEASE_TAG} मा उपलब्ध छन् र अफलाइन देवनागरी संयोजन तथा गोपनीयता सुरक्षासहित काम गर्छन्।`
+					`Capabilities shipped in ${CURRENT_RELEASE_TAG} across Devanagari composition, layout ergonomics, and privacy controls.`,
+					`${CURRENT_RELEASE_TAG} मा देवनागरी संयोजन, सहजता र गोपनीयता सुरक्षासहित उपलब्ध सुविधाहरू।`
 				)}
 			</p>
 		</div>
@@ -295,27 +345,23 @@
 			{#each featureCards as card (card.title)}
 				<article class="card stack-sm">
 					<span class="badge badge-forest" style="align-self: flex-start;">{card.badge}</span>
-					<h3>{card.title}</h3>
-					<p style="margin: 0; font-size: 0.93rem;">{card.desc}</p>
+					<h3 style="margin: 0;">{card.title}</h3>
+					<p class="card-copy">{card.desc}</p>
 				</article>
 			{/each}
 		</div>
-	</div>
+	</section>
 
-	<div class="stack-md">
+	<section class="stack-md" aria-labelledby="availability-heading">
 		<div>
-			<h2>
-				{pickText(
-					prefs.locale,
-					'Honest Feature Availability: Shipped vs. Planned',
-					'इमान्दार सुविधा स्थिति: उपलब्ध बनाम योजनाबद्ध'
-				)}
+			<h2 id="availability-heading">
+				{pickText(prefs.locale, 'Feature status: shipped versus planned', 'सुविधा स्थिति: उपलब्ध बनाम योजनाबद्ध')}
 			</h2>
-			<p>
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
-					'We clearly distinguish capabilities shipped in current Android builds from features still on the roadmap.',
-					'हामी हालको एन्ड्रोइड बिल्डमा उपलब्ध भइसकेका सुविधा र अझै योजनामा रहेका सुविधालाई स्पष्ट रूपमा अलग देखाउँछौं।'
+					'We separate features shipped in current Android builds from experimental and deferred tracks.',
+					'हामी हाल उपलब्ध सुविधा, प्रयोगात्मक परीक्षण र स्थगित योजनाहरूलाई स्पष्ट रूपमा अलग देखाउँछौं।'
 				)}
 			</p>
 		</div>
@@ -340,22 +386,22 @@
 				</tbody>
 			</table>
 		</div>
-	</div>
+	</section>
 
-	<div class="stack-md">
+	<section class="stack-md" aria-labelledby="editions-heading">
 		<div>
-			<h2>
+			<h2 id="editions-heading">
 				{pickText(
 					prefs.locale,
-					'Strict Offline, Offline Complete & Full Editions',
+					'Strict Offline, Offline Complete, and Full editions',
 					'पूर्ण अफलाइन, Offline Complete र पूर्ण संस्करणको तुलना'
 				)}
 			</h2>
-			<p>
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
-					'Three Android builds from one open-source codebase, none with the INTERNET permission: Strict Offline has no microphone access at all, Offline Complete adds Nepali voice typing recognized on the phone, and Full adds voice typing through the Android speech service.',
-					'एउटै खुला-स्रोत कोडबेसबाट तीन एन्ड्रोइड बिल्ड, कुनैमा पनि INTERNET अनुमति छैन: पूर्ण अफलाइनमा माइक्रोफोनको पहुँच नै छैन, Offline Complete मा फोनमै हुने नेपाली भ्वाइस टाइपिङ थपिएको छ, र पूर्ण संस्करणमा Android को स्पिच सेवाबाट हुने भ्वाइस टाइपिङ पनि छ।'
+					'Three Android builds from one open-source codebase. None requests the INTERNET permission.',
+					'एउटै खुला स्रोत कोडबेसबाट तीन एन्ड्रोइड बिल्ड। कुनैले पनि INTERNET अनुमति माग्दैन।'
 				)}
 			</p>
 		</div>
@@ -365,9 +411,9 @@
 				<thead>
 					<tr>
 						<th>{pickText(prefs.locale, 'Capability', 'सुविधा')}</th>
-						<th>{pickText(prefs.locale, 'Strict Offline Edition', 'पूर्ण अफलाइन संस्करण')}</th>
-						<th>{pickText(prefs.locale, 'Offline Complete Edition', 'Offline Complete संस्करण')}</th>
-						<th>{pickText(prefs.locale, 'Full Edition', 'पूर्ण संस्करण')}</th>
+						<th>{pickText(prefs.locale, 'Strict Offline', 'पूर्ण अफलाइन')}</th>
+						<th>{pickText(prefs.locale, 'Offline Complete', 'Offline Complete')}</th>
+						<th>{pickText(prefs.locale, 'Full', 'पूर्ण')}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -382,17 +428,40 @@
 				</tbody>
 			</table>
 		</div>
-	</div>
+	</section>
 
 	<div class="row-wrap">
 		<a href="/download" class="btn btn-primary">
-			{pickText(prefs.locale, `Download ${CURRENT_RELEASE_TAG} APKs`, `${CURRENT_RELEASE_TAG} APK डाउनलोड गर्नुहोस्`)}
+			{pickText(prefs.locale, `Download ${CURRENT_RELEASE_TAG} APKs`, `${CURRENT_RELEASE_TAG} APK डाउनलोड`)}
 		</a>
-		<a href="/playground" class="btn btn-secondary">
-			{pickText(prefs.locale, 'Open Interactive Playground', 'प्रत्यक्ष प्रयोगशाला खोल्नुहोस्')}
+		<a href="/playground" class="btn btn-outline">
+			{pickText(prefs.locale, 'Open Playground', 'प्रयोगशाला खोल्नुहोस्')}
 		</a>
 		<a href="/privacy" class="btn btn-ghost">
-			{pickText(prefs.locale, 'Read Privacy Guarantees', 'गोपनीयता प्रतिबद्धता पढ्नुहोस्')}
+			{pickText(prefs.locale, 'Read Privacy Policy', 'गोपनीयता नीति पढ्नुहोस्')}
 		</a>
 	</div>
 </section>
+
+<style>
+	.features-body {
+		padding-bottom: 4rem;
+	}
+
+	.stack-xl {
+		display: flex;
+		flex-direction: column;
+		gap: 2.75rem;
+	}
+
+	.header-links {
+		margin-top: 1.25rem;
+	}
+
+	.muted-copy,
+	.card-copy {
+		margin: 0;
+		font-size: 0.94rem;
+		color: var(--ink-secondary);
+	}
+</style>

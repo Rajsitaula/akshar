@@ -1,5 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Akshar">
-  <rect width="64" height="64" rx="14" fill="#B91C1C"/>
-  <rect x="3" y="3" width="58" height="58" rx="11" fill="none" stroke="#FAF7F2" stroke-opacity="0.22" stroke-width="1.5"/>
-  <text x="32" y="44" text-anchor="middle" font-family="Noto Sans Devanagari, Kohinoor Devanagari, serif" font-size="36" font-weight="700" fill="#FAF7F2">अ</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 100 100" role="img" aria-label="Akshar">
+	<!-- Generated from .github/akshar-logo.svg by scripts/web/sync-keyboard-assets.mjs; vector paths only. -->
+	<rect x="4" y="4" width="100" height="100" rx="24" fill="#1B2A4A"/>
+	<rect x="24" y="27" width="60" height="58" rx="14" fill="#0F1A30" opacity="0.45"/>
+	<rect x="24" y="24" width="60" height="58" rx="14" fill="#E2DBD0"/>
+	<rect x="24" y="22" width="60" height="54" rx="13" fill="#FAF6F0"/>
+	<rect x="35" y="34" width="38" height="4.8" rx="2.4" fill="#C8102E"/>
+	<path d="M 40,45.5 C 43,42.5 51,42.5 51,47.8 C 51,51.2 47.2,52.8 44.2,53.2 C 50,53.5 53.5,57.2 52.5,62 C 51.4,66.8 43.2,67.6 39,63.5"
+	fill="none" stroke="#1B2A4A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+	<path d="M 51.5,54.5 L 64.5,54.5"
+	fill="none" stroke="#1B2A4A" stroke-width="4.2" stroke-linecap="round"/>
+	<path d="M 64.5,38.8 L 64.5,66.2"
+	fill="none" stroke="#1B2A4A" stroke-width="4.4" stroke-linecap="round"/>
+	<rect x="46" y="70" width="16" height="2.4" rx="1.2" fill="#C8102E" opacity="0.55"/>
 </svg>

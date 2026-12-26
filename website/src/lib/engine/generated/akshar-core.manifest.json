@@ -1,0 +1,49 @@
+{
+	"schemaVersion": 1,
+	"generator": "scripts/web/build-core-js.sh",
+	"engineVersion": "0.9.0-alpha.1+core.593290af",
+	"sourceCommit": "1fab9a182028bc34a93e7b1b1d0b65cf6ea73318",
+	"sourceTreeDirty": true,
+	"commonMainSha256": "593290af8d2dc48acfb92c4fe32c9545023d89b68ef44c7a3c871e83a8b152c0",
+	"jsMainSha256": "0093a46f178950cecf756e25fda02090585fd8b24c7d81b18adaf4f4aa6cad93",
+	"kotlinVersion": "2.3.20",
+	"esbuildVersion": "0.25.12",
+	"modules": {
+		"akshar-core.mjs": {
+			"sha256": "a8403f031b4d159aacb5696e285af8bea89e6dd4cda5bdbb12aa40d7a78a6cd0",
+			"bytes": 440952
+		},
+		"akshar-core.d.ts": {
+			"sha256": "01cf239f06aec184cb1e6d710d7c212885c3fe0edb9c6bb07fd76ae376079d0e",
+			"bytes": 3909
+		},
+		"akshar-typing.mjs": {
+			"sha256": "37f8662769bd5867c1be1ea69dbe71ffc7fcf3adcf473c911f7542386a6eeaa2",
+			"bytes": 55495
+		},
+		"akshar-typing.d.ts": {
+			"sha256": "b3dda5b552db7905914885efddd62ecc44ca58bfd36bf6d00aaee0b8d1e74385",
+			"bytes": 1285
+		}
+	},
+	"dictionaries": {
+		"nepali": {
+			"url": "/engine/akshar_ne_v1.337ac706.akd.gz",
+			"sha256": "337ac706ed985a52f7e95a822f5ab09c1dfaa3169ac2a81e0c7ff2853b7af487",
+			"bytes": 4659342,
+			"gzipBytes": 2051686
+		},
+		"aliases": {
+			"url": "/engine/akshar_ne_aliases_v1.7506e4d9.tsv.gz",
+			"sha256": "7506e4d97d46143906e560ee1558ea8613c272b15ceb04db9684659686596cc8",
+			"bytes": 31230,
+			"gzipBytes": 3329
+		},
+		"english": {
+			"url": "/engine/akshar_en_v1.f852a0a6.tsv.gz",
+			"sha256": "f852a0a6aeb36984a80d15d140ab02eb5061a786680ab3507472942635c5f49d",
+			"bytes": 843718,
+			"gzipBytes": 209312
+		}
+	}
+}

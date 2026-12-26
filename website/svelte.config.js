@@ -18,6 +18,8 @@ const config = {
 				'img-src': ['self', 'data:', 'blob:'],
 				'font-src': ['self', 'data:'],
 				'connect-src': ['self'],
+				'media-src': ['self', 'blob:'],
+				'worker-src': ['self'],
 				'frame-src': ['https://challenges.cloudflare.com'],
 				'frame-ancestors': ['none'],
 				'object-src': ['none'],

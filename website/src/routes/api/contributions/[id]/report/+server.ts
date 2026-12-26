@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { deriveClientFingerprint } from '$lib/server/auth';
-import { getContributionService } from '$lib/server/contributions';
+import { getContributionService, toPublicOutcome } from '$lib/server/contributions';
 import { rateLimiter } from '$lib/server/rateLimit';
 import type { AbuseReason } from '$lib/server/types';
 
@@ -57,7 +57,7 @@ export const POST: RequestHandler = async ({ params, request, getClientAddress }
 
 	return json({
 		ok: true,
-		contribution: result.data.contribution,
+		contribution: toPublicOutcome(result.data.contribution),
 		report: result.data.report
 	});
 };

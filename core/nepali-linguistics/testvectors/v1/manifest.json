@@ -1,0 +1,55 @@
+{
+    "schema_version": 1,
+    "generator": "./gradlew :core:nepali-linguistics:writeGoldenVectors",
+    "held_out_or_private_data": false,
+    "files": {
+        "romanized.jsonl": {
+            "rows": 2848,
+            "sha256": "069c62f1b30ede3aac3de9ceb6866cc01179ae3df229717d4a4b9a98c1db30ef"
+        },
+        "compose.jsonl": {
+            "rows": 2858,
+            "sha256": "139077acaaf3a5d8e2c33ea3df4fc5a18b45fc849b2f081e56b070fa430dd026"
+        },
+        "delete.jsonl": {
+            "rows": 1368,
+            "sha256": "74bf8b4fe23ca9757b31ca28ee02b5b5cb1462a24247f806501075cb0f6281e2"
+        },
+        "full_stop.jsonl": {
+            "rows": 1656,
+            "sha256": "6709a70e3645b9378cf67e175202a403b72fbdefb38f97405909a6e75c0c71db"
+        },
+        "calendar.jsonl": {
+            "rows": 2572,
+            "sha256": "959a924a2cf422d14bfaa6e83b67826e759f8751ff2e834324a43707a0c80065"
+        },
+        "preeti.jsonl": {
+            "rows": 651,
+            "sha256": "e44ddbc39e6457d846f5d64278de4124624d0421dae0e699608e9639fbfa5d6e"
+        },
+        "numbers.jsonl": {
+            "rows": 100,
+            "sha256": "3fae137947b80bb70ed08da3be39ea203443f4ced725612cd7388889df60c591"
+        },
+        "hardware_keys.jsonl": {
+            "rows": 6,
+            "sha256": "fdec8ae8cef57533ae750875aca37c3713502c7171514ae9a92913867303de5b"
+        },
+        "snippets.jsonl": {
+            "rows": 9,
+            "sha256": "4d3e33a79c2d520b069d4184a63479d3f886171eadd9a5250684f2262d40b34c"
+        }
+    },
+    "inputs": {
+        "benchmarks/datasets/romanized_words.jsonl": "d60c04dda703116770dba84b3b069359eab1359233e417a304af004a76e16566",
+        "benchmarks/datasets/v2_realworld/romanized_words.jsonl": "a5e8c34b76c98ef7c9894f1d60f0dc31624fb7dbb66cc3ae6929e49e2d3c7324",
+        "benchmarks/datasets/romanized_sentences.jsonl": "4fddfdcce411083e9a58fec34813f990de527f5da9422972afefc353499deeb8",
+        "benchmarks/datasets/v2_realworld/romanized_sentences.jsonl": "6bc7d9256d911d99efbbe2743b3dd8d342b5b719614af8d17a6e0eeb4651a5ef",
+        "benchmarks/datasets/unicode_composition.jsonl": "6830930bdb07957d97ee8ca887b03750072ea185134bab70a63a011bcf9260a1"
+    },
+    "dictionaries": {
+        "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd": "337ac706ed985a52f7e95a822f5ab09c1dfaa3169ac2a81e0c7ff2853b7af487",
+        "app/src/main/assets/ime/dict/ne_NP/akshar_ne_aliases_v1.tsv": "7506e4d97d46143906e560ee1558ea8613c272b15ceb04db9684659686596cc8",
+        "app/src/main/assets/ime/dict/en_US/akshar_en_v1.tsv": "f852a0a6aeb36984a80d15d140ab02eb5061a786680ab3507472942635c5f49d"
+    }
+}

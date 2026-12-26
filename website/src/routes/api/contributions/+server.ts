@@ -1,6 +1,10 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getContributionService } from '$lib/server/contributions';
+import {
+	getContributionService,
+	isPublicStatus,
+	toPublicContribution
+} from '$lib/server/contributions';
 import { rateLimiter } from '$lib/server/rateLimit';
 import { verifyTurnstileToken } from '$lib/server/turnstile';
 import type { ContributionCreateInput, ContributionKind, ContributionStatus } from '$lib/server/types';
@@ -13,7 +17,7 @@ function safeClientIp(getAddress: () => string): string {
 	}
 }
 
-export const GET: RequestHandler = async ({ url }) => {
+export const GET: RequestHandler = async ({ url, locals }) => {
 	const service = getContributionService();
 	const rawStatus = url.searchParams.get('status') ?? 'pending';
 	const rawKind = url.searchParams.get('kind') ?? 'all';
@@ -29,12 +33,16 @@ export const GET: RequestHandler = async ({ url }) => {
 		| 'all';
 	const kind = (allowedKinds.has(rawKind) ? rawKind : 'all') as ContributionKind | 'all';
 
+	// Anything but an authenticated administrator reads only the public states and fields.
+	const isAdmin = locals.isAdmin === true;
+	const filter = { status, kind, search, limit, offset };
 	const [items, stats] = await Promise.all([
-		service.listContributions({ status, kind, search, limit, offset }),
+		isAdmin ? service.listContributions(filter) : service.listPublicContributions(filter),
 		service.getStats()
 	]);
+	const restricted = !isAdmin && status !== 'all' && !isPublicStatus(status);
 
-	return json({ ok: true, items, stats });
+	return json({ ok: true, items, stats, ...(restricted ? { restricted } : {}) });
 };
 
 export const POST: RequestHandler = async ({ request, getClientAddress }) => {
@@ -105,5 +113,5 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		);
 	}
 
-	return json({ ok: true, contribution: result.data }, { status: 201 });
+	return json({ ok: true, contribution: toPublicContribution(result.data) }, { status: 201 });
 };

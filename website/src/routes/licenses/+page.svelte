@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
+	import { pickText } from '$lib/i18n';
+	import { usePreferences } from '$lib/preferences.svelte';
 	import { githubBlobUrl } from '$lib/releases';
 	import lexiconFacts from '$lib/lexiconFacts.json';
 
@@ -8,97 +10,173 @@
 	}
 
 	let { data }: Props = $props();
+	const prefs = usePreferences();
 
-	// The sources of the Nepali lexicon, written by tools/provenance/sync.py from PROVENANCE.json.
-	const lexiconRows = lexiconFacts.sources.map((source) => ({
-		component: `Nepali lexicon source: ${source.title}`,
-		license: source.licence,
-		attribution: source.attribution,
-		notes: `Pack ${source.pack}; used for ${source.role}.`
-	}));
+	const lexiconRows = $derived(
+		lexiconFacts.sources.map((source) => ({
+			component: `${pickText(prefs.locale, 'Nepali lexicon source', 'नेपाली शब्दकोश स्रोत')}: ${source.title}`,
+			license: source.licence,
+			attribution: source.attribution,
+			notes: `Pack ${source.pack}; ${source.role}.`
+		}))
+	);
 
-	const licenseRows = [
+	const licenseRows = $derived([
 		{
-			component: 'Akshar Keyboard, KMP Engine, SDK & Website',
+			component: pickText(
+				prefs.locale,
+				'Akshar Keyboard, KMP Engine, SDK, and Website',
+				'अक्षर किबोर्ड, KMP इन्जिन, SDK र वेबसाइट'
+			),
 			license: 'Apache License 2.0',
 			attribution: 'Copyright 2026 The Akshar Contributors',
-			notes: 'Permissive open-source software license with patent grant and NOTICE preservation.'
+			notes: pickText(
+				prefs.locale,
+				'Permissive open-source software license with patent grant and NOTICE preservation.',
+				'पेटेन्ट अधिकार र NOTICE संरक्षणसहितको खुला स्रोत सफ्टवेयर इजाजतपत्र।'
+			)
 		},
 		{
-			component: 'Upstream FlorisBoard Base',
+			component: pickText(prefs.locale, 'Upstream FlorisBoard base', 'मूल FlorisBoard आधार'),
 			license: 'Apache License 2.0',
-			attribution: 'Copyright 2020–2026 The FlorisBoard Contributors',
-			notes: 'Full upstream Git history and NOTICE file preserved from commit 2a44855c.'
+			attribution: 'Copyright 2020-2026 The FlorisBoard Contributors',
+			notes: pickText(
+				prefs.locale,
+				'Full upstream Git history and NOTICE preserved from commit 2a44855c.',
+				'कमिट 2a44855c देखिको मूल Git इतिहास र NOTICE सुरक्षित।'
+			)
 		},
 		...lexiconRows,
 		{
 			component: 'SCOWL English Wordlist (en_US)',
 			license: 'MIT-like / Permissive BSD',
 			attribution: 'Kevin Atkinson & SCOWL Contributors',
-			notes: 'Verified open English vocabulary (~58k words) for bilingual code-switching.'
+			notes: pickText(
+				prefs.locale,
+				'Open English vocabulary for bilingual code-switching.',
+				'द्विभाषी लेखनका लागि खुला अङ्ग्रेजी शब्दसूची।'
+			)
 		},
 		{
 			component: 'Unicode CLDR v48 Emoji Data',
 			license: 'Unicode License v3',
-			attribution: 'Copyright © 1991–2026 Unicode, Inc.',
-			notes: 'Powers emoji metadata and Nepali emoji annotations.'
+			attribution: 'Copyright (c) 1991-2026 Unicode, Inc.',
+			notes: pickText(
+				prefs.locale,
+				'Powers emoji metadata and Nepali emoji keyword annotations.',
+				'इमोजी विवरण र नेपाली इमोजी खोज किवर्डका लागि प्रयुक्त।'
+			)
 		},
 		{
-			component: `Extended Nepali Headword & Word-Form Vocabulary (quarantined; only in the APKs up to ${lexiconFacts.lastReleaseWithQuarantinedLists?.tag ?? 'an earlier release'})`,
+			component: 'Microsoft Fluent Emoji',
+			license: 'MIT License',
+			attribution: 'Copyright (c) Microsoft Corporation',
+			notes: pickText(
+				prefs.locale,
+				'Emoji artwork used in Emoji Studio and expressive assets.',
+				'इमोजी स्टुडियो र अभिव्यक्ति सामग्रीमा प्रयुक्त इमोजी कलाकृति।'
+			)
+		},
+		{
+			component: 'Noto Sans Devanagari & Mukta (Web UI Fonts)',
+			license: 'SIL OFL 1.1',
+			attribution: 'Google (Noto Project) & Ek Type (Mukta)',
+			notes: pickText(
+				prefs.locale,
+				'Self-hosted under website/static/fonts/ with full OFL-1.1 license texts.',
+				'website/static/fonts/ भित्र पूर्ण OFL-1.1 इजाजतपत्रसहित स्व-होस्ट गरिएका फन्ट।'
+			)
+		},
+		{
+			component: 'Devanagari Sticker Display Fonts (Yatra One, Kalam Bold, Rozha One)',
+			license: 'SIL OFL 1.1',
+			attribution: 'Indian Type Foundry & Catherine Leigh Schmidt',
+			notes: pickText(
+				prefs.locale,
+				'Unmodified OFL font files powering offline artistic Devanagari stickers.',
+				'अफलाइन कलात्मक देवनागरी स्टिकरका लागि अपरिवर्तित OFL फन्ट फाइलहरू।'
+			)
+		},
+		{
+			component: pickText(
+				prefs.locale,
+				`Quarantined dictionary dump (earlier APKs up to ${lexiconFacts.lastReleaseWithQuarantinedLists?.tag ?? 'prior release'})`,
+				`क्वारेन्टाइन शब्दसूची (${lexiconFacts.lastReleaseWithQuarantinedLists?.tag ?? 'अघिल्लो संस्करण'} सम्मका APK मा मात्र)`
+			),
 			license: 'Unknown Data License',
-			attribution: 'bikashpadhikari/nepali-brihat-sabdakosh-json (headwords and definition-derived word forms only)',
+			attribution: 'bikashpadhikari/nepali-brihat-sabdakosh-json',
 			notes: lexiconFacts.quarantineText
 		},
 		{
-			component: 'Devanagari Display Fonts for Artistic Stickers (Yatra One, Kalam Bold, Rozha One)',
-			license: 'SIL OFL 1.1',
-			attribution: 'Indian Type Foundry & Catherine Leigh Schmidt (via Google Fonts)',
-			notes: 'Three unmodified .ttf font files under app/src/main/res/font/ powering offline artistic Devanagari stickers; audited in ASSET_PROVENANCE.json.'
-		},
-		{
-			component: 'NikitHamal/transliteration Reference & Benchmarking Scripts',
+			component: 'NikitHamal/transliteration Reference Scripts',
 			license: 'MIT License',
 			attribution: 'Copyright Nikit Hamal',
-			notes: 'Preserved MIT attribution in NOTICE, in-app notice.txt, and THIRD_PARTY_NOTICES.md; zero third-party model weights bundled.'
+			notes: pickText(
+				prefs.locale,
+				'Preserved MIT attribution in NOTICE and THIRD_PARTY_NOTICES.md.',
+				'NOTICE र THIRD_PARTY_NOTICES.md मा सुरक्षित MIT श्रेय।'
+			)
 		},
 		{
-			component: 'Akshar Language Lab Community Corpus',
+			component: pickText(
+				prefs.locale,
+				'Akshar Language Lab community corpus',
+				'अक्षर भाषा ल्याब सामुदायिक कोष'
+			),
 			license: 'CC0-1.0 Public Domain',
 			attribution: 'Akshar Lab Community Contributors',
-			notes: 'Explicitly dedicated public-domain linguistic pairs, words, and sentences.'
+			notes: pickText(
+				prefs.locale,
+				'Explicitly dedicated public-domain text pairs, words, and sentences.',
+				'स्पष्ट रूपमा सार्वजनिक स्वामित्वमा समर्पित पाठ जोडी, शब्द र वाक्य।'
+			)
 		}
-	];
+	]);
 </script>
 
 <svelte:head>
-	<title>Licenses &amp; Notices · Akshar (अक्षर)</title>
+	<title>{pickText(prefs.locale, 'Licenses and Notices: Akshar', 'इजाजतपत्र र सूचना: अक्षर')}</title>
+	<meta
+		name="description"
+		content={pickText(
+			prefs.locale,
+			'Complete open-source licenses and attributions for Akshar: Apache-2.0, FlorisBoard, all 33 Nepali lexicon sources, SIL OFL-1.1 fonts, Unicode CLDR, Fluent Emoji MIT, LGPL-2.1, and SCOWL.',
+			'अक्षरका पूर्ण खुला स्रोत इजाजतपत्र र श्रेय: Apache-2.0, FlorisBoard, ३३ नेपाली शब्दकोश स्रोत, SIL OFL-1.1 फन्ट, Unicode CLDR, Fluent Emoji MIT, LGPL-2.1 र SCOWL।'
+		)}
+	/>
 </svelte:head>
 
 <section class="page-header">
 	<div class="container">
-		<span class="eyebrow">Open-Source Compliance</span>
-		<h1>Licenses &amp; Attribution Notices</h1>
+		<h1>{pickText(prefs.locale, 'Licenses and attribution notices', 'इजाजतपत्र र श्रेय सूचनाहरू')}</h1>
 		<p class="lead">
-			Strict license hygiene across software, upstream keyboard code, and third-party linguistic
-			datasets. No incompatible copyleft mixing, no proprietary dictionaries, and full upstream
-			credit.
+			{pickText(
+				prefs.locale,
+				`Strict license hygiene across software, upstream keyboard code, fonts, emoji assets, and all ${lexiconFacts.sources.length} Nepali lexicon sources read directly from provenance records.`,
+				`सफ्टवेयर, मूल किबोर्ड कोड, फन्ट, इमोजी सामग्री र स्रोत अभिलेखबाट प्रत्यक्ष लिइएका सबै ${lexiconFacts.sources.length} नेपाली शब्दकोश स्रोतहरूको स्पष्ट इजाजतपत्र विवरण।`
+			)}
 		</p>
 	</div>
 </section>
 
-<section class="container stack-lg">
+<div class="container stack-xl licenses-body">
+	<div class="callout callout-amber">
+		<strong>{pickText(prefs.locale, 'Combined lexicon notice:', 'संयुक्त शब्दकोश सूचना:')}</strong>
+		{lexiconFacts.combinedLicenceText}
+	</div>
+
 	<div class="table-wrap">
 		<table>
 			<thead>
 				<tr>
-					<th>Component / Dataset</th>
-					<th>License</th>
-					<th>Attribution</th>
-					<th>Compliance Notes</th>
+					<th>{pickText(prefs.locale, 'Component or dataset', 'अवयव वा तथ्याङ्क')}</th>
+					<th>{pickText(prefs.locale, 'License', 'इजाजतपत्र')}</th>
+					<th>{pickText(prefs.locale, 'Attribution', 'श्रेय')}</th>
+					<th>{pickText(prefs.locale, 'Notes', 'टिप्पणी')}</th>
 				</tr>
 			</thead>
 			<tbody>
-				{#each licenseRows as row (row.component)}
+				{#each licenseRows as row, idx (`${row.component}-${idx}`)}
 					<tr>
 						<td><strong>{row.component}</strong></td>
 						<td><code>{row.license}</code></td>
@@ -110,8 +188,10 @@
 		</table>
 	</div>
 
-	<div class="card stack-sm">
-		<h2>Excerpt from <code>NOTICE</code></h2>
+	<section class="card stack-sm" aria-labelledby="notice-heading">
+		<h2 id="notice-heading" style="margin: 0;">
+			{pickText(prefs.locale, 'Excerpt from NOTICE', 'NOTICE बाट अंश')}
+		</h2>
 		<pre><code>Akshar (अक्षर)
 "Your language. Your keyboard. Your privacy."
 {data.siteConfig.githubRepoUrl}
@@ -131,17 +211,17 @@ or endorsed by the FlorisBoard project or its maintainers.</code></pre>
 				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'LICENSE')}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn btn-sm btn-secondary"
+				class="btn btn-sm btn-outline"
 			>
-				LICENSE ↗
+				LICENSE
 			</a>
 			<a
 				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'NOTICE')}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn btn-sm btn-secondary"
+				class="btn btn-sm btn-outline"
 			>
-				NOTICE ↗
+				NOTICE
 			</a>
 			<a
 				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'THIRD_PARTY_NOTICES.md')}
@@ -149,8 +229,20 @@ or endorsed by the FlorisBoard project or its maintainers.</code></pre>
 				rel="noopener noreferrer"
 				class="btn btn-sm btn-ghost"
 			>
-				THIRD_PARTY_NOTICES.md ↗
+				THIRD_PARTY_NOTICES.md
 			</a>
 		</div>
-	</div>
-</section>
+	</section>
+</div>
+
+<style>
+	.licenses-body {
+		padding-bottom: 4rem;
+	}
+
+	.stack-xl {
+		display: flex;
+		flex-direction: column;
+		gap: 2.25rem;
+	}
+</style>

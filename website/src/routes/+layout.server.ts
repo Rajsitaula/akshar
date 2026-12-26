@@ -12,6 +12,7 @@ export const load: LayoutServerLoad = async ({ cookies }) => {
 	return {
 		initialLocale,
 		initialTheme,
+		themeIsExplicit: rawTheme === 'dark' || rawTheme === 'light',
 		siteConfig: getPublicSiteConfig()
 	};
 };

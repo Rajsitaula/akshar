@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="Akshar (अक्षर) Logo">
+  <rect x="4" y="4" width="100" height="100" rx="24" fill="#1B2A4A"/>
+  <!-- Tactile keycap bevel shadow -->
+  <rect x="24" y="27" width="60" height="58" rx="14" fill="#0F1A30" opacity="0.45"/>
+  <!-- Keycap base -->
+  <rect x="24" y="24" width="60" height="58" rx="14" fill="#E2DBD0"/>
+  <!-- Keycap top surface -->
+  <rect x="24" y="22" width="60" height="54" rx="13" fill="#FAF6F0"/>
+  <!-- Crimson Rhododendron shirorekha (Devanagari headline bar) -->
+  <rect x="35" y="34" width="38" height="4.8" rx="2.4" fill="#C8102E"/>
+  <!-- Geometric Devanagari अ (Akshar) -->
+  <path d="M 40,45.5 C 43,42.5 51,42.5 51,47.8 C 51,51.2 47.2,52.8 44.2,53.2 C 50,53.5 53.5,57.2 52.5,62 C 51.4,66.8 43.2,67.6 39,63.5"
+        fill="none" stroke="#1B2A4A" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 51.5,54.5 L 64.5,54.5"
+        fill="none" stroke="#1B2A4A" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M 64.5,38.8 L 64.5,66.2"
+        fill="none" stroke="#1B2A4A" stroke-width="4.4" stroke-linecap="round"/>
+  <!-- Subtle key tactile bar -->
+  <rect x="46" y="70" width="16" height="2.4" rx="1.2" fill="#C8102E" opacity="0.55"/>
+</svg>

@@ -31,6 +31,14 @@
       "why": "Dated research notes."
     },
     {
+      "path": "docs/website-redesign/*",
+      "why": "Dated design, audit and QA reports of the website rebuild; each states what was measured when written."
+    },
+    {
+      "path": "website/static/engine/PROVENANCE.json",
+      "why": "Exact web-served copy of app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json produced by scripts/web/build-core-js.sh and checked in coreParity.test.ts."
+    },
+    {
       "path": "tools/vocab-pipeline/*",
       "why": "The vocabulary pipeline pins the 50,000-row open list of commit fe17ca60 as its root list and names it so."
     },

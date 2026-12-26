@@ -19,6 +19,9 @@ async function main() {
 	const client = await pool.connect();
 
 	try {
+		// One runner at a time: a second one waits here, then finds everything applied. The lock
+		// belongs to this session, so it is also released if the process dies.
+		await client.query("SELECT pg_advisory_lock(hashtext('akshar-migrate'))");
 		await client.query(`
 			CREATE TABLE IF NOT EXISTS schema_migrations (
 				version TEXT PRIMARY KEY,
@@ -55,7 +58,8 @@ async function main() {
 			}
 		}
 	} finally {
-		client.release();
+		// Destroying the connection ends the session, which releases the advisory lock.
+		client.release(true);
 		await pool.end();
 	}
 }
