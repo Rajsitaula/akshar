@@ -325,6 +325,17 @@ jobs:
       - name: Run Android App Unit Tests (Offline, Offline Complete & Full)
         run: bash scripts/ci/gradlew-retry.sh --log-file build/ci-logs/unit-tests.log -- :app:testOfflineDebugUnitTest :app:testVoiceDebugUnitTest :app:testFullDebugUnitTest --stacktrace
 
+      - name: Upload Material 3 Expressive Android Screenshots & Typing Benchmarks
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          retention-days: 14
+          name: akshar-m3e-android-visuals
+          if-no-files-found: ignore
+          path: |
+            app/build/reports/m3e-screenshots/
+            app/build/reports/m3e-benchmarks/
+
       # Release lint is otherwise only run by play-aab.yml / release.yml after merge.
       # Needs no signing secrets: the release build type falls back to unsigned.
       - name: Run release lintVital checks (Offline, Offline Complete & Full) used by Play AAB bundling

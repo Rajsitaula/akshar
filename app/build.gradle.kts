@@ -323,7 +323,7 @@ kover {
 dependencies {
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
-    // testImplementation(composeBom)
+    testImplementation(composeBom)
     // androidTestImplementation(composeBom)
 
     implementation(libs.androidx.activity.compose)
@@ -370,12 +370,16 @@ dependencies {
     // Edition still has neither INTERNET nor RECORD_AUDIO, and no edition has INTERNET.
     implementation(libs.onnxruntime.android)
 
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.junit4)
     testImplementation(libs.kotest.assertions.core)
     testImplementation(libs.kotest.property)
     testImplementation(libs.kotest.runner.junit5)
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
     testImplementation(libs.turbine)
+    testRuntimeOnly(libs.junit.vintage.engine)
     androidTestImplementation(libs.androidx.test.ext)
     androidTestImplementation(libs.androidx.test.espresso.core)
 }
