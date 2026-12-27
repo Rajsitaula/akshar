@@ -104,7 +104,7 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-36" \
+            "platforms;android-37.1" \
             "build-tools;36.0.0" \
             "cmake;4.1.2" \
             "ndk;29.0.14206865"

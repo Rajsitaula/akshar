@@ -41,7 +41,7 @@ cd akshar
 
 ## 2. Build Android Keyboard & Akshar Engine (Linux / macOS / Windows)
 
-Ensure your Android SDK has `platforms;android-36`, `build-tools;36.0.0`, `cmake;4.1.2`, and `ndk;29.0.14206865`, and Rust `1.93.0` has the four Android targets installed:
+Ensure your Android SDK has `platforms;android-37.1`, `build-tools;36.0.0`, `cmake;4.1.2`, and `ndk;29.0.14206865`, and Rust `1.93.0` has the four Android targets installed:
 
 ```bash
 rustup toolchain install 1.93.0 --profile minimal
