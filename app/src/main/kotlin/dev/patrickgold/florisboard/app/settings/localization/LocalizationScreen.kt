@@ -26,8 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -59,6 +60,7 @@ import dev.patrickgold.jetpref.datastore.ui.SwitchPreference
 import dev.patrickgold.jetpref.material.ui.JetPrefAlertDialog
 import kotlinx.serialization.json.Json
 import org.florisboard.lib.android.showShortToastSync
+import org.florisboard.lib.compose.AksharTonalSectionCard
 import org.florisboard.lib.compose.FlorisInfoCard
 import org.florisboard.lib.compose.FlorisWarningCard
 import org.florisboard.lib.compose.stringRes
@@ -96,9 +98,10 @@ fun LocalizationScreen() = FlorisScreen {
             text = {
                 Text(
                     text = stringRes(R.string.settings__localization__subtype_add_title),
+                    style = MaterialTheme.typography.labelLargeEmphasized,
                 )
             },
-            shape = FloatingActionButtonDefaults.extendedFabShape,
+            shape = MaterialTheme.shapes.large,
             onClick = { navController.navigate(Routes.Settings.SubtypeAdd) },
         )
     }
@@ -142,6 +145,8 @@ fun LocalizationScreen() = FlorisScreen {
             },
         )
         PreferenceGroup(title = stringRes(R.string.settings__localization__group_subtypes__label)) {
+            val colorScheme = MaterialTheme.colorScheme
+            val cardColor = colorScheme.surfaceContainerLow
             if (subtypes.isEmpty()) {
                 FlorisWarningCard(
                     modifier = Modifier.padding(all = 8.dp),
@@ -150,30 +155,47 @@ fun LocalizationScreen() = FlorisScreen {
             } else {
                 val currencySets by keyboardManager.resources.currencySets.collectAsState()
                 val layouts by keyboardManager.resources.layouts.collectAsState()
-                for (subtype in subtypes) {
-                    val cMeta = layouts[LayoutType.CHARACTERS]?.get(subtype.layoutMap.characters)
-                    val sMeta = layouts[LayoutType.SYMBOLS]?.get(subtype.layoutMap.symbols)
-                    val currMeta = currencySets[subtype.currencySet]
-                    val summary = stringRes(
-                        id = R.string.settings__localization__subtype_summary,
-                        "characters_name" to (cMeta?.label ?: "null"),
-                        "symbols_name" to (sMeta?.label ?: "null"),
-                        "currency_set_name" to (currMeta?.label ?: "null"),
-                    )
-                    Preference(
-                        title = AksharSubtypeDisplay.pickerDisplayName(subtype),
-                        summary = summary,
-                        modifier = Modifier.combinedClickable(
-                            onClick = {
-                                navController.navigate(
-                                    Routes.Settings.SubtypeEdit(subtype.id)
+                AksharTonalSectionCard(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    containerColor = cardColor,
+                ) {
+                    MaterialTheme(
+                        colorScheme = colorScheme.copy(surface = cardColor),
+                        shapes = MaterialTheme.shapes,
+                        typography = MaterialTheme.typography,
+                    ) {
+                        subtypes.forEachIndexed { index, subtype ->
+                            val cMeta = layouts[LayoutType.CHARACTERS]?.get(subtype.layoutMap.characters)
+                            val sMeta = layouts[LayoutType.SYMBOLS]?.get(subtype.layoutMap.symbols)
+                            val currMeta = currencySets[subtype.currencySet]
+                            val summary = stringRes(
+                                id = R.string.settings__localization__subtype_summary,
+                                "characters_name" to (cMeta?.label ?: "null"),
+                                "symbols_name" to (sMeta?.label ?: "null"),
+                                "currency_set_name" to (currMeta?.label ?: "null"),
+                            )
+                            Preference(
+                                title = AksharSubtypeDisplay.pickerDisplayName(subtype),
+                                summary = summary,
+                                modifier = Modifier.combinedClickable(
+                                    onClick = {
+                                        navController.navigate(
+                                            Routes.Settings.SubtypeEdit(subtype.id)
+                                        )
+                                    },
+                                    onLongClick = {
+                                        chosenSubtypeToDelete = subtype
+                                    },
+                                ),
+                            )
+                            if (index < subtypes.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    color = colorScheme.outlineVariant.copy(alpha = 0.45f),
                                 )
-                            },
-                            onLongClick = {
-                                chosenSubtypeToDelete = subtype
-                            },
-                        )
-                    )
+                            }
+                        }
+                    }
                 }
             }
             Preference(

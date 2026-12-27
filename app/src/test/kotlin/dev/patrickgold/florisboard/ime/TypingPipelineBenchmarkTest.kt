@@ -16,18 +16,16 @@
 
 package dev.patrickgold.florisboard.ime
 
-import dev.patrickgold.florisboard.ime.text.key.KeyCode
-import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
 import org.akshar.linguistics.BikramSambatCalendar
 import org.akshar.linguistics.DevanagariUnicodeComposer
 import org.akshar.linguistics.PreetiHalfShiftKeyMapper
 import org.akshar.linguistics.RomanizedNepaliTransliterator
-import org.florisboard.lib.color.DEFAULT_GREEN
+import org.florisboard.lib.color.AKSHAR_CRIMSON
+import org.florisboard.lib.color.expressiveDynamicColorScheme
 import org.florisboard.lib.color.neutralDynamicColorScheme
-import org.florisboard.lib.snygg.SnyggSelector
-import org.florisboard.lib.snygg.SnyggSinglePropertySet
 import org.florisboard.lib.snygg.SnyggStylesheet
-import org.florisboard.lib.snygg.SnyggTheme
 import org.junit.jupiter.api.Test
 import java.io.File
 import java.util.Locale
@@ -35,12 +33,14 @@ import kotlin.test.assertTrue
 
 /**
  * JVM hot-path microbenchmark profiling Akshar's keyboard typing, transliteration, Devanagari
- * composition, Preeti Half-Shift, BS calendar, Snygg keycap theme lookup, and dynamic color
- * scheme generation. Writes structured JSON to `build/reports/m3e-benchmarks/typing-perf.json`
- * so CI can compare before and after Material 3 Expressive changes objectively.
+ * composition, Preeti Half-Shift, BS calendar, Snygg stylesheet parsing, and Material 3 Expressive
+ * vs legacy Material You dynamic color generation on the exact same runner CPU.
+ *
+ * Writes structured JSON to `build/reports/m3e-benchmarks/typing-perf.json`.
  */
 class TypingPipelineBenchmarkTest {
 
+    @Suppress("DEPRECATION")
     @Test
     fun profileKeyboardTypingAndThemeHotPaths() {
         val sampleWords = listOf(
@@ -50,69 +50,61 @@ class TypingPipelineBenchmarkTest {
             "bholi", "aaja", "samaya", "kitab", "vidyalaya",
         )
         val transliterator = RomanizedNepaliTransliterator()
+        val legacyGreenSeed = org.florisboard.lib.color.DEFAULT_GREEN
 
-        // Warmup JIT
+        // Warmup JIT across both baseline and expressive paths
         repeat(100) { idx ->
             transliterator.transliterate(sampleWords[idx % sampleWords.size])
             DevanagariUnicodeComposer.compose("क", "ि")
             PreetiHalfShiftKeyMapper.typeSequence("gd:t]")
+            neutralDynamicColorScheme(primary = legacyGreenSeed, isDark = (idx % 2 == 0))
+            expressiveDynamicColorScheme(primary = AKSHAR_CRIMSON, isDark = (idx % 2 == 0))
         }
 
-        // 1. Dynamic ColorScheme generation (500 iterations)
-        val colorTimesNs = LongArray(500)
+        // 1a. BEFORE: Legacy Material You Neutral ColorScheme generation (500 iterations)
+        val beforeColorTimesNs = LongArray(500)
         var sink = 0
-        for (i in colorTimesNs.indices) {
+        for (i in beforeColorTimesNs.indices) {
             val t0 = System.nanoTime()
-            val scheme = neutralDynamicColorScheme(primary = DEFAULT_GREEN, isDark = (i % 2 == 0))
-            colorTimesNs[i] = System.nanoTime() - t0
+            val scheme = neutralDynamicColorScheme(
+                primary = legacyGreenSeed,
+                isDark = (i % 2 == 0),
+                style = PaletteStyle.Neutral,
+                specVersion = ColorSpec.SpecVersion.Default,
+            )
+            beforeColorTimesNs[i] = System.nanoTime() - t0
             sink += scheme.primary.hashCode()
         }
 
-        // 2. Snygg theme stylesheet compile + hot-path keycap lookup (20,000 lookups)
+        // 1b. AFTER: Material 3 Expressive SPEC_2025 ColorScheme generation (500 iterations)
+        val afterColorTimesNs = LongArray(500)
+        for (i in afterColorTimesNs.indices) {
+            val t0 = System.nanoTime()
+            val scheme = expressiveDynamicColorScheme(
+                primary = AKSHAR_CRIMSON,
+                isDark = (i % 2 == 0),
+                style = PaletteStyle.Expressive,
+                specVersion = ColorSpec.SpecVersion.SPEC_2025,
+            )
+            afterColorTimesNs[i] = System.nanoTime() - t0
+            sink += scheme.primary.hashCode()
+        }
+
+        // 2. Snygg M3E stylesheet JSON parsing (100 iterations)
         val sheetFile = listOf(
             File("src/main/assets/ime/theme/org.projectakshar.themes.my/stylesheets/akshar_day_my.json"),
             File("app/src/main/assets/ime/theme/org.projectakshar.themes.my/stylesheets/akshar_day_my.json"),
         ).firstOrNull { it.isFile }
-        val sheetJson = sheetFile?.readText(Charsets.UTF_8)
-        val stylesheet = sheetJson?.let { SnyggStylesheet.fromJson(it).getOrNull() }
-            ?: SnyggStylesheet.v2 { "key" {} }
-
-        val compileTimesNs = LongArray(100)
-        var compiled = SnyggTheme.compileFrom(stylesheet)
-        for (i in compileTimesNs.indices) {
+        val sheetJson = sheetFile?.readText(Charsets.UTF_8) ?: "{}"
+        val parseTimesNs = LongArray(100)
+        for (i in parseTimesNs.indices) {
             val t0 = System.nanoTime()
-            compiled = SnyggTheme.compileFrom(stylesheet)
-            compileTimesNs[i] = System.nanoTime() - t0
+            val parsed = SnyggStylesheet.fromJson(sheetJson).getOrNull()
+            parseTimesNs[i] = System.nanoTime() - t0
+            sink += parsed?.rules?.size ?: 0
         }
 
-        val lightScheme = neutralDynamicColorScheme(primary = DEFAULT_GREEN, isDark = false)
-        val darkScheme = neutralDynamicColorScheme(primary = DEFAULT_GREEN, isDark = true)
-        val parentStyle = SnyggSinglePropertySet()
-        val keyAttrs = listOf(
-            mapOf(FlorisImeUi.Attr.Code to 'a'.code),
-            mapOf(FlorisImeUi.Attr.Code to 'k'.code),
-            mapOf(FlorisImeUi.Attr.Code to KeyCode.SPACE),
-            mapOf(FlorisImeUi.Attr.Code to KeyCode.ENTER),
-            mapOf(FlorisImeUi.Attr.Code to KeyCode.DELETE),
-        )
-        val keyQueryCount = 20_000
-        val q0 = System.nanoTime()
-        for (i in 0 until keyQueryCount) {
-            val selector = if (i % 7 == 0) SnyggSelector.PRESSED else SnyggSelector.NONE
-            val res = compiled.query(
-                elementName = FlorisImeUi.Key.elementName,
-                attributes = keyAttrs[i % keyAttrs.size],
-                selector = selector,
-                parentStyle = parentStyle,
-                dynamicLightColorScheme = lightScheme,
-                dynamicDarkColorScheme = darkScheme,
-                fontSizeMultiplier = 1.0f,
-            )
-            sink += res.background.hashCode()
-        }
-        val keyQueryAvgNs = (System.nanoTime() - q0).toDouble() / keyQueryCount
-
-        // 3. Romanized Nepali transliteration (2,000 word lookups)
+        // 3. Romanized Nepali transliteration hot path (2,000 word lookups)
         val translitTimesNs = LongArray(2_000)
         for (i in translitTimesNs.indices) {
             val word = sampleWords[i % sampleWords.size]
@@ -160,13 +152,16 @@ class TypingPipelineBenchmarkTest {
         }
         val bsAvgUs = (System.nanoTime() - bs0).toDouble() / 2_000.0 / 1_000.0
 
-        colorTimesNs.sort()
-        compileTimesNs.sort()
+        beforeColorTimesNs.sort()
+        afterColorTimesNs.sort()
+        parseTimesNs.sort()
         translitTimesNs.sort()
 
-        val colorP50Us = colorTimesNs[colorTimesNs.size / 2] / 1_000.0
-        val colorP95Us = colorTimesNs[(colorTimesNs.size * 95) / 100] / 1_000.0
-        val compileP50Us = compileTimesNs[compileTimesNs.size / 2] / 1_000.0
+        val beforeColorP50Us = beforeColorTimesNs[beforeColorTimesNs.size / 2] / 1_000.0
+        val beforeColorP95Us = beforeColorTimesNs[(beforeColorTimesNs.size * 95) / 100] / 1_000.0
+        val afterColorP50Us = afterColorTimesNs[afterColorTimesNs.size / 2] / 1_000.0
+        val afterColorP95Us = afterColorTimesNs[(afterColorTimesNs.size * 95) / 100] / 1_000.0
+        val parseP50Us = parseTimesNs[parseTimesNs.size / 2] / 1_000.0
         val translitP50Us = translitTimesNs[translitTimesNs.size / 2] / 1_000.0
         val translitP95Us = translitTimesNs[(translitTimesNs.size * 95) / 100] / 1_000.0
 
@@ -175,12 +170,14 @@ class TypingPipelineBenchmarkTest {
             Locale.US,
             """
             {
-              "phase": "before",
-              "themeEngine": "MaterialTheme + neutralDynamicColorScheme(PaletteStyle.Neutral, Default)",
-              "colorSchemeGenP50Us": %.2f,
-              "colorSchemeGenP95Us": %.2f,
-              "snyggCompileP50Us": %.2f,
-              "snyggKeyQueryAvgNs": %.2f,
+              "phase": "after",
+              "themeEngineBefore": "MaterialTheme + neutralDynamicColorScheme(PaletteStyle.Neutral, Default, DEFAULT_GREEN)",
+              "themeEngineAfter": "MaterialExpressiveTheme + MotionScheme.expressive() + expressiveDynamicColorScheme(PaletteStyle.Expressive, SPEC_2025, AKSHAR_CRIMSON)",
+              "beforeColorSchemeGenP50Us": %.2f,
+              "beforeColorSchemeGenP95Us": %.2f,
+              "afterColorSchemeGenP50Us": %.2f,
+              "afterColorSchemeGenP95Us": %.2f,
+              "snyggStylesheetParseP50Us": %.2f,
               "romanizedTranslitP50Us": %.2f,
               "romanizedTranslitP95Us": %.2f,
               "devanagariComposeAvgNs": %.2f,
@@ -189,10 +186,11 @@ class TypingPipelineBenchmarkTest {
               "sink": %d
             }
             """.trimIndent(),
-            colorP50Us,
-            colorP95Us,
-            compileP50Us,
-            keyQueryAvgNs,
+            beforeColorP50Us,
+            beforeColorP95Us,
+            afterColorP50Us,
+            afterColorP95Us,
+            parseP50Us,
             translitP50Us,
             translitP95Us,
             composeAvgNs,
@@ -203,6 +201,6 @@ class TypingPipelineBenchmarkTest {
         File(outDir, "typing-perf.json").writeText(json, Charsets.UTF_8)
         println("AKSHAR_M3E_BENCHMARK: $json")
         assertTrue(translitP50Us >= 0.0)
-        assertTrue(keyQueryAvgNs >= 0.0)
+        assertTrue(afterColorP50Us >= 0.0)
     }
 }

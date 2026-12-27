@@ -8,6 +8,12 @@
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import NepaliUnicodePhoneticPreview from '$lib/components/NepaliUnicodePhoneticPreview.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
+	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		ExpressiveToggle,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
 	import RomanNepaliVerifyPanel from '$lib/components/translit/RomanNepaliVerifyPanel.svelte';
 	import VoiceStudio from '$lib/components/voice/VoiceStudio.svelte';
 	import VoiceVerifyPanel from '$lib/components/voice/VoiceVerifyPanel.svelte';
@@ -137,7 +143,16 @@
 	let primaryInputEl = $state<HTMLInputElement | HTMLTextAreaElement | null>(null);
 	let correctionInputEl = $state<HTMLInputElement | null>(null);
 	let ownDevaInputEl = $state<HTMLInputElement | HTMLTextAreaElement | null>(null);
-	let modeTabEls = $state<Record<string, HTMLButtonElement | null>>({});
+	let showTypingHelper = $state(true);
+
+	const modeGroupItems = $derived<ConnectedButtonItem[]>(
+		GAME_MODES.map((m) => ({
+			id: m.id,
+			label: pickText(prefs.locale, m.shortEn, m.shortNe),
+			badge: m.code,
+			lang: isNe ? 'ne' : 'en'
+		}))
+	);
 
 	type OwnDevaField = 'devanagari' | 'observed' | 'offered' | 'word' | 'sourceText' | 'original';
 	const activeOwnDevaField = $derived.by<OwnDevaField | null>(() => {
@@ -337,21 +352,6 @@
 		if (isTextGameMode(next)) {
 			await loadTasksForMode(next);
 		}
-	}
-
-	function handleModeTabKeydown(event: KeyboardEvent, index: number) {
-		let targetIndex: number | null = null;
-		if (event.key === 'ArrowRight') targetIndex = (index + 1) % GAME_MODES.length;
-		else if (event.key === 'ArrowLeft')
-			targetIndex = (index - 1 + GAME_MODES.length) % GAME_MODES.length;
-		else if (event.key === 'Home') targetIndex = 0;
-		else if (event.key === 'End') targetIndex = GAME_MODES.length - 1;
-
-		if (targetIndex === null) return;
-		event.preventDefault();
-		const targetMode = GAME_MODES[targetIndex];
-		void selectMode(targetMode.id);
-		modeTabEls[targetMode.id]?.focus();
 	}
 
 	function toggleOwnMode(on: boolean) {
@@ -919,75 +919,19 @@
 
 		<section class="container mode-nav-section">
 			<div class="mode-bar-header">
-				<div
-					class="mode-tablist"
-					role="tablist"
-					aria-label={pickText(prefs.locale, 'Language Lab game modes', 'भाषा अभ्यासका प्रकारहरू')}
-				>
-					{#each GAME_MODES as mode, idx (mode.id)}
-						<button
-							type="button"
-							role="tab"
-							id={`mode-tab-${mode.id}`}
-							aria-selected={activeMode === mode.id}
-							aria-controls="lab-game-stage"
-							tabindex={activeMode === mode.id ? 0 : -1}
-							class="mode-pill"
-							class:active={activeMode === mode.id}
-							bind:this={modeTabEls[mode.id]}
-							onclick={() => void selectMode(mode.id)}
-							onkeydown={(e) => handleModeTabKeydown(e, idx)}
-						>
-							<span class="mode-icon" aria-hidden="true">
-								{#if mode.icon === 'transliteration'}
-									<svg viewBox="0 0 24 24" width="18" height="18"
-										><path d="M4 18 9 6l5 12M6 14h6M16 7h4M18 7v11M15 11h5" /></svg
-									>
-								{:else if mode.icon === 'reverse'}
-									<svg viewBox="0 0 24 24" width="18" height="18"
-										><path d="M17 4l4 4-4 4M21 8H7M7 20l-4-4 4-4M3 16h14" /></svg
-									>
-								{:else if mode.icon === 'translation'}
-									<svg viewBox="0 0 24 24" width="18" height="18"
-										><path d="M4 5h9M8.5 3v2M6 5c0 4 2 7 6 9M11 5c-1 4-4 7-7 9M14 19l3.5-9L21 19M15.2 16h4.6" /></svg
-									>
-								{:else if mode.icon === 'correction'}
-									<svg viewBox="0 0 24 24" width="18" height="18"
-										><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg
-									>
-								{:else if mode.icon === 'suggestion'}
-									<svg viewBox="0 0 24 24" width="18" height="18"
-										><rect x="3" y="4" width="18" height="5" rx="1.5" /><rect x="3" y="12" width="18" height="8" rx="1.5" /><path d="m8 16 2 2 4-4" /></svg
-									>
-								{:else if mode.icon === 'sentence'}
-									<svg viewBox="0 0 24 24" width="18" height="18"
-										><path d="M4 7h16M4 12h12M4 17h8M17 15l2 2 3-3" /></svg
-									>
-								{:else if mode.icon === 'vocabulary'}
-									<svg viewBox="0 0 24 24" width="18" height="18"
-										><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3Z" /><path d="m9 12 2 2 4-4" /></svg
-									>
-								{:else if mode.icon === 'voice_verify'}
-									<svg viewBox="0 0 24 24" width="18" height="18"
-										><path d="M4 13a8 8 0 0 1 16 0" /><rect x="3" y="13" width="4" height="7" rx="1.5" /><rect x="17" y="13" width="4" height="7" rx="1.5" /><path d="m9.5 16.5 2 2 3.5-4" /></svg
-									>
-								{:else if mode.icon === 'roman_nepali_verify'}
-									<svg viewBox="0 0 24 24" width="18" height="18"
-										><path d="M4 7h6M7 7v10M14 7h6M14 12h6M14 17l2 2 4-4" /></svg
-									>
-								{:else}
-									<svg viewBox="0 0 24 24" width="18" height="18"
-										><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" /></svg
-									>
-								{/if}
-							</span>
-							<span class="mode-code" aria-hidden="true">{mode.code}</span>
-							<span class="mode-name">{pickText(prefs.locale, mode.shortEn, mode.shortNe)}</span>
-						</button>
-					{/each}
+				<div class="mode-connected-wrap">
+					<ConnectedButtonGroup
+						items={modeGroupItems}
+						value={activeMode}
+						onchange={(next) => void selectMode(next as GameModeId)}
+						ariaLabel={pickText(prefs.locale, 'Language Lab game modes', 'भाषा अभ्यासका प्रकारहरू')}
+						size="sm"
+						variant="primary"
+						wrap={true}
+					/>
 				</div>
 
-				<a href="/keyboard" class="keyboard-link">
+				<a href="/keyboard" class="btn btn-tonal btn-sm keyboard-link">
 					{pickText(prefs.locale, 'Free typing keyboard', 'स्वतन्त्र टाइपिङ किबोर्ड')}
 				</a>
 			</div>
@@ -1057,8 +1001,8 @@
 			<div
 				id="lab-game-stage"
 				class="game-stage"
-				role="tabpanel"
-				aria-labelledby={`mode-tab-${activeMode}`}
+				role="region"
+				aria-label={pickText(prefs.locale, activeSpec.titleEn, activeSpec.titleNe)}
 			>
 				<div class="stage-head">
 					<div class="stage-title-group">
@@ -1077,7 +1021,7 @@
 								)}
 							</span>
 						{/if}
-						<span class="meta-pill tabular">
+						<span class="meta-pill meta-pill-tonal tabular">
 							{pickText(
 								prefs.locale,
 								`+${activeSpec.basePoints} pts when accepted`,
@@ -1086,6 +1030,28 @@
 						</span>
 					</div>
 				</div>
+
+				{#if currentTextMode !== null}
+					<div class="stage-prefs-bar" role="group" aria-label={pickText(prefs.locale, 'Session typing helpers', 'टाइपिङ सहयोग विकल्प')}>
+						<ExpressiveToggle
+							variant="chip"
+							checked={showTypingHelper}
+							onchange={(next) => (showTypingHelper = next)}
+							label={pickText(prefs.locale, 'Preeti & Nepali typing helper', 'प्रीति र नेपाली टाइपिङ सहयोगी')}
+							lang={prefs.locale}
+						/>
+						{#if canContribute}
+							<ExpressiveToggle
+								variant="chip"
+								checked={ownMode}
+								onchange={(next) => toggleOwnMode(next)}
+								label={pickText(prefs.locale, 'Contribute your own prompt', 'आफ्नै प्रश्न थप्नुहोस्')}
+								disabled={submitting}
+								lang={prefs.locale}
+							/>
+						{/if}
+					</div>
+				{/if}
 
 				<div class="feedback-slot" aria-live="polite" aria-atomic="true">
 					{#if feedback}
@@ -1173,8 +1139,13 @@
 						}}
 					/>
 				{:else if loadingMode}
-					<div class="stage-empty" role="status" aria-live="polite">
-						{pickText(prefs.locale, 'Loading next prompt...', 'अर्को प्रश्न लोड हुँदैछ...')}
+					<div class="stage-empty stage-loading" role="status" aria-live="polite">
+						<ExpressiveLoadingIndicator
+							size="md"
+							contained={true}
+							label={pickText(prefs.locale, 'Loading next prompt', 'अर्को प्रश्न लोड हुँदैछ')}
+						/>
+						<span>{pickText(prefs.locale, 'Loading next prompt…', 'अर्को प्रश्न लोड हुँदैछ…')}</span>
 					</div>
 				{:else if !activeTask || !parsedPrompt || (!ownMode && queueExhausted)}
 					<div class="stage-empty">
@@ -1272,7 +1243,7 @@
 												<textarea id="own-original" rows="2" lang="ne" class="answer-input deva-input" maxlength="500" bind:this={ownDevaInputEl} bind:value={ownPrompt.original} oninput={() => (formError = '')}></textarea>
 											</div>
 										{/if}
-										{#if activeOwnDevaField}
+										{#if activeOwnDevaField && showTypingHelper}
 											<DevanagariHelperStrip
 												defaultOpen={true}
 												onInsert={insertIntoOwnDeva}
@@ -1426,12 +1397,14 @@
 											spellcheck="false"
 										/>
 									</div>
-									<DevanagariHelperStrip
-										defaultOpen={true}
-										onInsert={insertIntoPrimary}
-										onReplace={replacePrimary}
-										targetLabel={pickText(prefs.locale, 'Inserts into your Nepali answer', 'तपाईंको नेपाली उत्तरमा थपिन्छ')}
-									/>
+									{#if showTypingHelper}
+										<DevanagariHelperStrip
+											defaultOpen={true}
+											onInsert={insertIntoPrimary}
+											onReplace={replacePrimary}
+											targetLabel={pickText(prefs.locale, 'Inserts into your Nepali answer', 'तपाईंको नेपाली उत्तरमा थपिन्छ')}
+										/>
+									{/if}
 								{:else if activeMode === 'reverse_transliteration'}
 									<div class="form-field">
 										<label for="answer-reverse">
@@ -1474,7 +1447,7 @@
 												: pickText(prefs.locale, 'स्वाभाविक नेपाली अनुवाद लेख्नुहोस्...', 'स्वाभाविक नेपाली अनुवाद लेख्नुहोस्...')}
 										></textarea>
 									</div>
-									{#if parsedPrompt.sourceLang === 'en'}
+									{#if parsedPrompt.sourceLang === 'en' && showTypingHelper}
 										<DevanagariHelperStrip
 											defaultOpen={true}
 											onInsert={insertIntoPrimary}
@@ -1501,12 +1474,14 @@
 											spellcheck="false"
 										/>
 									</div>
-									<DevanagariHelperStrip
-										defaultOpen={true}
-										onInsert={insertIntoPrimary}
-										onReplace={replacePrimary}
-										targetLabel={pickText(prefs.locale, 'Inserts into corrected spelling', 'सुधारिएको हिज्जेमा थपिन्छ')}
-									/>
+									{#if showTypingHelper}
+										<DevanagariHelperStrip
+											defaultOpen={true}
+											onInsert={insertIntoPrimary}
+											onReplace={replacePrimary}
+											targetLabel={pickText(prefs.locale, 'Inserts into corrected spelling', 'सुधारिएको हिज्जेमा थपिन्छ')}
+										/>
+									{/if}
 								{:else if activeMode === 'best_suggestion'}
 									<div
 										class="choice-grid"
@@ -1567,12 +1542,14 @@
 										></textarea>
 									</div>
 
-									<DevanagariHelperStrip
-										defaultOpen={true}
-										onInsert={insertIntoPrimary}
-										onReplace={replacePrimary}
-										targetLabel={pickText(prefs.locale, 'Inserts into improved sentence', 'सुधारिएको वाक्यमा थपिन्छ')}
-									/>
+									{#if showTypingHelper}
+										<DevanagariHelperStrip
+											defaultOpen={true}
+											onInsert={insertIntoPrimary}
+											onReplace={replacePrimary}
+											targetLabel={pickText(prefs.locale, 'Inserts into improved sentence', 'सुधारिएको वाक्यमा थपिन्छ')}
+										/>
+									{/if}
 
 									<fieldset class="category-fieldset">
 										<legend>
@@ -1580,16 +1557,13 @@
 										</legend>
 										<div class="category-pills">
 											{#each SENTENCE_ISSUE_CATEGORIES as cat (cat.id)}
-												{@const pressed = draft.categories.includes(cat.id)}
-												<button
-													type="button"
-													class="category-pill"
-													class:selected={pressed}
-													aria-pressed={pressed}
-													onclick={() => toggleSentenceCategory(cat.id)}
-												>
-													{pickText(prefs.locale, cat.labelEn, cat.labelNe)}
-												</button>
+												<ExpressiveToggle
+													variant="chip"
+													checked={draft.categories.includes(cat.id)}
+													onchange={() => toggleSentenceCategory(cat.id)}
+													label={pickText(prefs.locale, cat.labelEn, cat.labelNe)}
+													lang={prefs.locale}
+												/>
 											{/each}
 										</div>
 									</fieldset>
@@ -1671,12 +1645,14 @@
 													spellcheck="false"
 												/>
 											</div>
-											<DevanagariHelperStrip
-												defaultOpen={true}
-												onInsert={insertIntoCorrection}
-												onReplace={replaceCorrection}
-												targetLabel={pickText(prefs.locale, 'Inserts into correction', 'शुद्ध हिज्जेमा थपिन्छ')}
-											/>
+											{#if showTypingHelper}
+												<DevanagariHelperStrip
+													defaultOpen={true}
+													onInsert={insertIntoCorrection}
+													onReplace={replaceCorrection}
+													targetLabel={pickText(prefs.locale, 'Inserts into correction', 'शुद्ध हिज्जेमा थपिन्छ')}
+												/>
+											{/if}
 										</div>
 									{/if}
 								{/if}
@@ -1753,7 +1729,11 @@
 									onclick={() => void handleSubmit()}
 								>
 									{#if submitting}
-										{pickText(prefs.locale, 'Submitting...', 'पठाउँदै...')}
+										<ExpressiveLoadingIndicator
+											size="sm"
+											label={pickText(prefs.locale, 'Submitting answer', 'उत्तर पठाउँदैछ')}
+										/>
+										<span>{pickText(prefs.locale, 'Submitting…', 'पठाउँदै…')}</span>
 									{:else if storesAnswer}
 										{pickText(prefs.locale, 'Submit answer', 'उत्तर पठाउनुहोस्')}
 									{:else}
@@ -1806,7 +1786,7 @@
 
 <style>
 	.lab-shell {
-		padding-bottom: 3.5rem;
+		padding-bottom: 3.75rem;
 	}
 
 	/* Legacy ?tab=phonetic compatibility view */
@@ -1821,7 +1801,7 @@
 		justify-content: space-between;
 		gap: 1rem;
 		padding-bottom: 1.25rem;
-		border-bottom: 1px solid var(--border-subtle);
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.compat-copy h1 {
@@ -1841,7 +1821,7 @@
 
 	/* Focused Game Workspace Header & HUD */
 	.workspace-top {
-		padding: 1.5rem 0 1rem;
+		padding: clamp(1.4rem, 3vw, 2rem) 0 1.15rem;
 	}
 
 	.top-grid {
@@ -1859,7 +1839,7 @@
 	}
 
 	.title-block h1 {
-		font-size: clamp(1.6rem, 2.5vw, 2.15rem);
+		font-size: var(--type-headline-emphasized);
 		margin-bottom: 0.25rem;
 	}
 
@@ -1874,19 +1854,19 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.85rem 1.15rem;
-		padding: 0.75rem 1rem;
-		border-radius: var(--radius-lg);
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
+		gap: 0.9rem 1.2rem;
+		padding: 0.85rem 1.15rem;
+		border-radius: var(--radius-2xl);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
 	}
 
 	.hud-progress {
 		display: flex;
 		flex-direction: column;
-		gap: 0.35rem;
-		min-width: 150px;
-		flex: 1 1 150px;
+		gap: 0.4rem;
+		min-width: 155px;
+		flex: 1 1 155px;
 	}
 
 	.hud-row {
@@ -1898,13 +1878,13 @@
 
 	.hud-label {
 		font-size: 0.78rem;
-		font-weight: 500;
+		font-weight: 600;
 		color: var(--ink-muted);
 	}
 
 	.hud-metric {
 		font-family: var(--font-display);
-		font-size: 1.05rem;
+		font-size: 1.08rem;
 		font-weight: 700;
 		color: var(--ink-primary);
 		line-height: 1.15;
@@ -1921,24 +1901,24 @@
 	.progress-track {
 		width: 100%;
 		height: 8px;
-		border-radius: 999px;
-		background: var(--surface-well);
+		border-radius: var(--radius-pill);
+		background: var(--surface-container-highest);
 		overflow: hidden;
 	}
 
 	.progress-fill {
 		width: 100%;
 		height: 100%;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--accent-primary);
 		transform-origin: left center;
-		transition: transform var(--dur-modal) var(--ease-out);
+		transition: transform var(--motion-spatial-default);
 	}
 
 	.hud-divider {
 		width: 1px;
 		align-self: stretch;
-		background: var(--border-subtle);
+		background: var(--outline-hairline);
 		display: none;
 	}
 
@@ -1952,7 +1932,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.9rem 1.15rem;
+		gap: 0.9rem 1.2rem;
 	}
 
 	.score-cell {
@@ -1964,14 +1944,14 @@
 	.hud-guest {
 		display: flex;
 		flex-direction: column;
-		gap: 0.2rem;
+		gap: 0.22rem;
 		max-width: 30ch;
 	}
 
 	.hud-guest-text {
 		font-size: 0.84rem;
 		color: var(--ink-secondary);
-		line-height: 1.4;
+		line-height: 1.42;
 	}
 
 	.hud-link {
@@ -1983,134 +1963,43 @@
 		white-space: nowrap;
 	}
 
-	/* 8-Mode Selector */
+	/* M3E Connected Mode Switcher */
 	.mode-nav-section {
-		margin-bottom: 1rem;
+		margin-bottom: 1.15rem;
 	}
 
 	.mode-bar-header {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: flex-start;
 		justify-content: space-between;
-		gap: 0.75rem;
+		gap: 0.75rem 1rem;
 	}
 
-	.mode-tablist {
-		display: flex;
-		flex-wrap: nowrap;
-		gap: 0.45rem;
-		overflow-x: auto;
-		overscroll-behavior-x: contain;
-		padding: 0.2rem 0.1rem 0.4rem;
-		scrollbar-width: thin;
-		flex: 1 1 auto;
+	.mode-connected-wrap {
+		flex: 1 1 20rem;
 		min-width: 0;
 	}
 
-	@media (min-width: 64rem) {
-		.mode-tablist {
-			flex-wrap: wrap;
-			overflow-x: visible;
-			padding-bottom: 0.2rem;
-		}
-	}
-
-	.mode-pill {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.45rem;
-		min-height: 44px;
-		padding: 0.45rem 0.85rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-elevated);
-		color: var(--ink-secondary);
-		font-size: 0.9rem;
-		font-weight: 600;
-		line-height: 1.25;
-		white-space: nowrap;
-		cursor: pointer;
-		flex-shrink: 0;
-		touch-action: manipulation;
-		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
-	}
-
-	.mode-pill:active {
-		transform: scale(0.97);
-	}
-
-	@media (hover: hover) and (pointer: fine) {
-		.mode-pill:hover {
-			background: var(--surface-subtle);
-			border-color: var(--border-control);
-			color: var(--ink-primary);
-		}
-	}
-
-	.mode-pill.active {
-		background: var(--accent-primary-soft);
-		border-color: var(--accent-primary);
-		color: var(--accent-primary-text);
-	}
-
-	.mode-icon {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.mode-icon svg {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.75;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-
-	.mode-code {
-		font-family: var(--font-mono);
-		font-size: 0.76rem;
-		font-weight: 700;
-		opacity: 0.75;
-	}
-
 	.keyboard-link {
-		font-size: 0.88rem;
-		font-weight: 600;
-		color: var(--ink-secondary);
-		text-decoration: underline;
-		text-underline-offset: 0.18em;
-		white-space: nowrap;
-		padding: 0.45rem 0.25rem;
-		min-height: 44px;
-		display: inline-flex;
-		align-items: center;
-	}
-
-	.keyboard-link:hover {
-		color: var(--ink-primary);
+		flex-shrink: 0;
 	}
 
 	/* Banners above stage */
 	.stage-section {
 		display: flex;
 		flex-direction: column;
-		gap: 0.9rem;
+		gap: 0.95rem;
 	}
 
 	.practice-banner {
 		display: flex;
 		align-items: center;
 		gap: 0.65rem;
-		padding: 0.7rem 1rem;
-		border-radius: var(--radius-md);
-		background: var(--status-warning-bg);
-		color: var(--status-warning);
+		padding: 0.78rem 1.05rem;
+		border-radius: var(--radius-xl);
+		background: var(--tertiary-container);
+		color: var(--on-tertiary-container);
 		font-size: 0.9rem;
 		font-weight: 500;
 	}
@@ -2118,7 +2007,7 @@
 	.practice-banner svg {
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.75;
+		stroke-width: 1.85;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
@@ -2129,11 +2018,11 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.85rem;
-		padding: 0.9rem 1.15rem;
-		border-radius: var(--radius-md);
+		padding: 0.95rem 1.2rem;
+		border-radius: var(--radius-xl);
 		background: var(--status-success-bg);
 		color: var(--status-success);
-		animation: stage-enter var(--dur-modal) var(--ease-out);
+		animation: stage-enter var(--motion-effects-default);
 	}
 
 	.milestone-copy {
@@ -2143,15 +2032,15 @@
 		font-size: 0.92rem;
 	}
 
-	/* Single Containment Game Stage (Zero Card-in-Card Nesting) */
+	/* Single Containment Tonal Game Stage */
 	.game-stage {
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-xl);
-		padding: clamp(1.15rem, 2.6vw, 2rem);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-2xl);
+		padding: clamp(1.2rem, 2.8vw, 2rem);
 		display: flex;
 		flex-direction: column;
-		gap: 1.1rem;
+		gap: 1.15rem;
 	}
 
 	.stage-head {
@@ -2160,13 +2049,13 @@
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 0.75rem 1.25rem;
-		padding-bottom: 0.9rem;
-		border-bottom: 1px solid var(--border-subtle);
+		padding-bottom: 0.95rem;
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.stage-title-group h2 {
 		font-size: clamp(1.25rem, 1.8vw, 1.55rem);
-		margin-bottom: 0.2rem;
+		margin-bottom: 0.22rem;
 	}
 
 	.stage-instruction {
@@ -2185,11 +2074,23 @@
 	.meta-pill {
 		font-size: 0.82rem;
 		font-weight: 600;
-		padding: 0.25rem 0.65rem;
-		border-radius: 999px;
-		background: var(--surface-subtle);
+		padding: 0.28rem 0.72rem;
+		border-radius: var(--radius-pill);
+		background: var(--surface-container-high);
 		color: var(--ink-secondary);
 		white-space: nowrap;
+	}
+
+	.meta-pill-tonal {
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
+	}
+
+	.stage-prefs-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
 	}
 
 	/* Live Feedback Area */
@@ -2201,11 +2102,11 @@
 		display: flex;
 		align-items: center;
 		gap: 0.55rem;
-		padding: 0.68rem 0.95rem;
-		border-radius: var(--radius-md);
+		padding: 0.72rem 1rem;
+		border-radius: var(--radius-lg);
 		font-size: 0.92rem;
-		font-weight: 500;
-		animation: stage-enter var(--dur-short) var(--ease-out);
+		font-weight: 600;
+		animation: stage-enter var(--motion-effects-default);
 	}
 
 	.feedback-toast.success {
@@ -2214,7 +2115,7 @@
 	}
 
 	.feedback-toast.info {
-		background: var(--surface-subtle);
+		background: var(--surface-container-high);
 		color: var(--ink-secondary);
 	}
 
@@ -2226,12 +2127,12 @@
 		stroke-linejoin: round;
 	}
 
-	/* Prompt Display Well (Flat surface rung, no nested card border) */
+	/* Prompt Display Well (Crisp lowest tonal elevation inside low stage) */
 	.prompt-flow {
 		display: flex;
 		flex-direction: column;
 		gap: 1.15rem;
-		animation: stage-enter var(--dur-short) var(--ease-out);
+		animation: stage-enter var(--motion-effects-default);
 	}
 
 	@keyframes stage-enter {
@@ -2246,9 +2147,10 @@
 	}
 
 	.prompt-well {
-		background: var(--surface-subtle);
-		border-radius: var(--radius-lg);
-		padding: clamp(1.1rem, 2.4vw, 1.65rem);
+		background: var(--surface-container-lowest);
+		border-radius: var(--radius-xl);
+		box-shadow: var(--shadow-tonal);
+		padding: clamp(1.15rem, 2.5vw, 1.75rem);
 		display: flex;
 		flex-direction: column;
 		gap: 0.65rem;
@@ -2272,10 +2174,10 @@
 	.direction-chip {
 		display: inline-flex;
 		align-items: center;
-		padding: 0.2rem 0.65rem;
-		border-radius: 999px;
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
+		padding: 0.22rem 0.7rem;
+		border-radius: var(--radius-pill);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 		font-size: 0.82rem;
 		font-weight: 600;
 	}
@@ -2335,7 +2237,7 @@
 	.context-line {
 		margin: 0.15rem 0 0;
 		padding-top: 0.65rem;
-		border-top: 1px solid var(--border-subtle);
+		border-top: 1px solid var(--outline-hairline);
 		font-size: 1.05rem;
 		line-height: 1.65;
 		color: var(--ink-secondary);
@@ -2357,18 +2259,24 @@
 
 	.inline-action-btn {
 		min-height: 36px;
-		padding: 0.3rem 0.75rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
+		padding: 0.34rem 0.85rem;
+		border-radius: var(--radius-pill);
+		border: 1px solid transparent;
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 		font-size: 0.84rem;
 		font-weight: 600;
 		cursor: pointer;
 		white-space: nowrap;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.inline-action-btn:hover {
+			background: var(--surface-container-highest);
+		}
 	}
 
 	.inline-action-btn:active {
@@ -2388,7 +2296,7 @@
 	.answer-area {
 		display: flex;
 		flex-direction: column;
-		gap: 0.9rem;
+		gap: 0.95rem;
 	}
 
 	.answer-input {
@@ -2403,7 +2311,7 @@
 		letter-spacing: 0;
 	}
 
-	/* Best Suggestion Option Cards */
+	/* Expressive Shape-Morphing Best Suggestion Cards */
 	.choice-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
@@ -2414,19 +2322,21 @@
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
-		min-height: 58px;
-		padding: 0.85rem 1.05rem;
+		min-height: 60px;
+		padding: 0.9rem 1.1rem;
 		border-radius: var(--radius-md);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		text-align: left;
 		cursor: pointer;
 		touch-action: manipulation;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			border-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			transform var(--motion-effects-fast);
 	}
 
 	.choice-card:active {
@@ -2434,30 +2344,35 @@
 	}
 
 	@media (hover: hover) and (pointer: fine) {
-		.choice-card:hover {
-			background: var(--surface-subtle);
+		.choice-card:hover:not(.selected) {
+			background: var(--surface-container-high);
 		}
 	}
 
 	.choice-card.selected {
+		border-radius: var(--radius-2xl);
 		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 	}
 
 	.choice-radio {
 		width: 18px;
 		height: 18px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		border: 2px solid var(--border-control);
 		flex-shrink: 0;
 		position: relative;
+		transition:
+			border-color var(--motion-effects-fast),
+			background-color var(--motion-effects-fast);
 	}
 
 	.choice-card.selected .choice-radio,
 	.verdict-card.selected .choice-radio {
 		border-color: var(--accent-primary);
 		background: var(--accent-primary);
-		box-shadow: inset 0 0 0 3px var(--surface-elevated);
+		box-shadow: inset 0 0 0 3px var(--surface-container-lowest);
 	}
 
 	.choice-deva {
@@ -2475,9 +2390,10 @@
 
 	.none-card {
 		border-style: dashed;
+		border-color: var(--border-control);
 	}
 
-	/* Sentence Improvement Category Pills */
+	/* Sentence Improvement Category Fieldset */
 	.category-fieldset {
 		border: 0;
 		margin: 0;
@@ -2500,35 +2416,7 @@
 		gap: 0.5rem;
 	}
 
-	.category-pill {
-		min-height: 44px;
-		padding: 0.45rem 0.95rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
-		font-size: 0.9rem;
-		font-weight: 600;
-		cursor: pointer;
-		white-space: nowrap;
-		touch-action: manipulation;
-		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
-	}
-
-	.category-pill:active {
-		transform: scale(0.97);
-	}
-
-	.category-pill.selected {
-		background: var(--accent-primary-soft);
-		border-color: var(--accent-primary);
-		color: var(--accent-primary-text);
-	}
-
-	/* Vocabulary Verification Grid */
+	/* Expressive Shape-Morphing Vocabulary Verification Cards */
 	.verdict-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
@@ -2540,19 +2428,21 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 0.35rem;
-		min-height: 76px;
-		padding: 0.9rem 1rem;
+		min-height: 78px;
+		padding: 0.95rem 1.05rem;
 		border-radius: var(--radius-md);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		text-align: left;
 		cursor: pointer;
 		touch-action: manipulation;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			border-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			transform var(--motion-effects-fast);
 	}
 
 	.verdict-card:active {
@@ -2560,14 +2450,16 @@
 	}
 
 	@media (hover: hover) and (pointer: fine) {
-		.verdict-card:hover {
-			background: var(--surface-subtle);
+		.verdict-card:hover:not(.selected) {
+			background: var(--surface-container-high);
 		}
 	}
 
 	.verdict-card.selected {
+		border-radius: var(--radius-2xl);
 		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 	}
 
 	.verdict-head {
@@ -2582,6 +2474,11 @@
 		color: var(--ink-secondary);
 		line-height: 1.45;
 		padding-left: 1.7rem;
+	}
+
+	.verdict-card.selected .verdict-hint {
+		color: var(--on-primary-container);
+		opacity: 0.88;
 	}
 
 	.conditional-field {
@@ -2604,6 +2501,9 @@
 
 	.consent-box {
 		cursor: pointer;
+		background: var(--surface-container);
+		border-color: var(--outline-hairline);
+		border-radius: var(--radius-lg);
 	}
 
 	.error-slot {
@@ -2622,12 +2522,12 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.75rem;
-		padding-top: 0.35rem;
-		border-top: 1px solid var(--border-subtle);
+		padding-top: 0.65rem;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.submit-btn {
-		min-width: 170px;
+		min-width: 175px;
 	}
 
 	.signin-nudge {
@@ -2648,6 +2548,14 @@
 		gap: 0.65rem;
 	}
 
+	.stage-loading {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.9rem;
+		color: var(--ink-secondary);
+		font-weight: 500;
+	}
+
 	.stage-empty h3 {
 		margin: 0;
 		font-weight: 700;
@@ -2663,5 +2571,15 @@
 		flex-wrap: wrap;
 		gap: 0.65rem;
 		margin-top: 0.4rem;
+	}
+
+	@media (prefers-contrast: more) {
+		.hud-strip,
+		.game-stage,
+		.prompt-well,
+		.choice-card,
+		.verdict-card {
+			border-color: var(--border-control);
+		}
 	}
 </style>

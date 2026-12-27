@@ -6,6 +6,7 @@
 	import { tick } from 'svelte';
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
+	import { ExpressiveLoadingIndicator, ExpressiveToggle } from '$lib/components/m3e';
 	// Used only for this form: the account check when it opens, and the report the person sends.
 	import { ApiError, getSession, submit, type SubmissionInput } from '$lib/client/api';
 	import {
@@ -837,16 +838,22 @@
 					</div>
 
 					<div class="context-section">
-						<label class="checkbox-row">
-							<input type="checkbox" bind:checked={includeContext} />
-							<span>
-								{pickText(
-									prefs.locale,
-									'Include edited surrounding sentence context',
-									'सम्पादित वरपरको वाक्य सन्दर्भ समावेश गर्नुहोस्'
-								)}
-							</span>
-						</label>
+						<ExpressiveToggle
+							variant="switch"
+							checked={includeContext}
+							onchange={(next) => (includeContext = next)}
+							label={pickText(
+								prefs.locale,
+								'Include edited surrounding sentence context',
+								'सम्पादित वरपरको वाक्य सन्दर्भ समावेश गर्नुहोस्'
+							)}
+							description={pickText(
+								prefs.locale,
+								'Off by default for your privacy. Only sent if you turn this on.',
+								'गोपनीयताका लागि पूर्वनिर्धारित रूपमा बन्द हुन्छ। तपाईंले सक्रिय गरे मात्र पठाइन्छ।'
+							)}
+							lang={prefs.locale}
+						/>
 
 						<div class="form-field context-editor">
 							<div class="label-row">
@@ -938,9 +945,15 @@
 							{pickText(prefs.locale, 'Cancel', 'रद्द गर्नुहोस्')}
 						</button>
 						<button type="submit" class="btn btn-primary" disabled={submitting}>
-							{submitting
-								? pickText(prefs.locale, 'Submitting...', 'पठाउँदैछ...')
-								: pickText(prefs.locale, 'Submit correction', 'सुधार पठाउनुहोस्')}
+							{#if submitting}
+								<ExpressiveLoadingIndicator
+									size="sm"
+									label={pickText(prefs.locale, 'Submitting correction', 'सुधार पठाउँदैछ')}
+								/>
+								<span>{pickText(prefs.locale, 'Submitting…', 'पठाउँदैछ…')}</span>
+							{:else}
+								{pickText(prefs.locale, 'Submit correction', 'सुधार पठाउनुहोस्')}
+							{/if}
 						</button>
 					</div>
 				</form>
@@ -951,15 +964,15 @@
 
 <style>
 	.report-dialog {
-		width: min(40rem, calc(100% - 1.5rem));
-		max-height: min(90dvh, 52rem);
+		width: min(41rem, calc(100% - 1.5rem));
+		max-height: min(90dvh, 54rem);
 		margin: auto;
 		padding: 0;
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-lg);
-		background: var(--surface-elevated);
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-2xl);
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
-		box-shadow: var(--shadow-popover);
+		box-shadow: var(--shadow-floating);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 	}
@@ -969,30 +982,30 @@
 	}
 
 	.modal-surface {
-		padding: 1.35rem;
+		padding: clamp(1.25rem, 3vw, 1.75rem);
 		display: flex;
 		flex-direction: column;
-		gap: 1.1rem;
+		gap: 1.15rem;
 	}
 
 	.modal-header {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 0.85rem;
-		padding-bottom: 0.95rem;
-		border-bottom: 1px solid var(--border-subtle);
+		gap: 0.9rem;
+		padding-bottom: 1rem;
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.modal-header h2 {
 		margin: 0 0 0.35rem;
-		font-size: var(--type-h3);
+		font-size: var(--type-title-emphasized);
 	}
 
 	.privacy-note {
 		margin: 0;
 		font-size: 0.86rem;
-		line-height: 1.55;
+		line-height: 1.58;
 		color: var(--ink-secondary);
 	}
 
@@ -1001,31 +1014,57 @@
 		place-items: center;
 		min-width: 44px;
 		min-height: 44px;
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-pill);
 		border: 1px solid transparent;
-		background: transparent;
+		background: var(--surface-container-low);
 		color: var(--ink-secondary);
 		cursor: pointer;
 		flex-shrink: 0;
-		transition: background-color var(--dur-micro) var(--ease-out);
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.close-btn:hover {
-		background: var(--surface-subtle);
-		color: var(--ink-primary);
+	@media (hover: hover) and (pointer: fine) {
+		.close-btn:hover {
+			background: var(--surface-container-high);
+			color: var(--ink-primary);
+		}
+	}
+
+	.close-btn:active {
+		transform: scale(0.96);
 	}
 
 	.close-btn svg {
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.75;
+		stroke-width: 1.85;
 		stroke-linecap: round;
 	}
 
 	.modal-form {
 		display: flex;
 		flex-direction: column;
-		gap: 0.95rem;
+		gap: 1rem;
+	}
+
+	.modal-form input[type='text'],
+	.modal-form select,
+	.modal-form textarea {
+		background: var(--surface-container-low);
+		border-color: var(--outline-hairline);
+		transition:
+			background-color var(--motion-effects-fast),
+			border-color var(--motion-effects-fast);
+	}
+
+	.modal-form input[type='text']:focus-visible,
+	.modal-form select:focus-visible,
+	.modal-form textarea:focus-visible {
+		background: var(--surface-container-lowest);
+		border-color: var(--focus-ring);
 	}
 
 	.pair-grid {
@@ -1051,41 +1090,44 @@
 	.inline-copy-btn {
 		border: 0;
 		background: transparent;
-		padding: 0.1rem 0.35rem;
-		border-radius: var(--radius-xs);
+		padding: 0.14rem 0.48rem;
+		border-radius: var(--radius-pill);
 		font-size: 0.8rem;
 		font-weight: 600;
 		color: var(--accent-primary-text);
 		cursor: pointer;
 		white-space: nowrap;
+		transition: background-color var(--motion-effects-fast);
 	}
 
 	.inline-copy-btn:hover {
-		background: var(--surface-subtle);
-		text-decoration: underline;
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 	}
 
 	.readonly-input {
-		background: var(--surface-subtle);
-		border-color: var(--border-subtle);
+		background: var(--surface-container);
+		border-color: transparent;
 		color: var(--ink-primary);
 	}
 
 	.field-error {
 		color: var(--status-danger);
-		font-weight: 500;
+		font-weight: 600;
 	}
 
 	.context-section {
 		display: flex;
 		flex-direction: column;
-		gap: 0.65rem;
-		padding-top: 0.85rem;
-		border-top: 1px solid var(--border-subtle);
+		gap: 0.75rem;
+		padding: 0.95rem 1rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
 	}
 
 	.context-editor textarea {
 		font-size: 1rem;
+		background: var(--surface-container-lowest);
 	}
 
 	.consent-block {
@@ -1102,7 +1144,7 @@
 	.success-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 1.1rem;
+		gap: 1.15rem;
 	}
 
 	.success-copy {
@@ -1117,5 +1159,14 @@
 		gap: 0.65rem;
 		flex-wrap: wrap;
 		padding-top: 0.5rem;
+	}
+
+	@media (prefers-contrast: more) {
+		.report-dialog,
+		.modal-form input[type='text'],
+		.modal-form select,
+		.modal-form textarea {
+			border-color: var(--border-control);
+		}
 	}
 </style>

@@ -17,7 +17,6 @@
 
 package dev.patrickgold.florisboard.app.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,18 +25,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,12 +45,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.patrickgold.florisboard.R
@@ -65,18 +60,12 @@ import dev.patrickgold.florisboard.app.setup.ThemedIllustration
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
 import dev.patrickgold.florisboard.lib.util.InputMethodUtils
 import dev.patrickgold.jetpref.datastore.ui.Preference
+import org.florisboard.lib.compose.AksharSplitActionButton
+import org.florisboard.lib.compose.AksharSplitMenuItem
+import org.florisboard.lib.compose.AksharTonalSectionCard
 import org.florisboard.lib.compose.stringRes
 
-private const val HOME_CARD_CORNER_RADIUS_DP = 22
 private const val HOME_PREVIEW_ILLUSTRATION_HEIGHT_DP = 140
-
-private val WARNING_CONTAINER_LIGHT = Color(0xFFFFF0C2)
-private val ON_WARNING_CONTAINER_LIGHT = Color(0xFF4A2E00)
-private val WARNING_BORDER_LIGHT = Color(0xFFD68910)
-
-private val WARNING_CONTAINER_DARK = Color(0xFF4A3100)
-private val ON_WARNING_CONTAINER_DARK = Color(0xFFFFE09A)
-private val WARNING_BORDER_DARK = Color(0xFFE0A33A)
 
 @Composable
 fun HomeScreen() = FlorisScreen {
@@ -122,6 +111,15 @@ fun HomeScreen() = FlorisScreen {
                 onTakeTour = {
                     navController.navigate(Routes.Settings.QuickGuide(fromSetup = false))
                 },
+                onOpenThemes = {
+                    navController.navigate(Routes.Settings.Theme)
+                },
+                onOpenLayouts = {
+                    navController.navigate(Routes.Settings.Localization)
+                },
+                onOpenCalendar = {
+                    navController.navigate(Routes.Tools.Calendar)
+                },
             )
 
             for (section in HomeSections.ALL) {
@@ -146,13 +144,12 @@ private fun HomeImeStatusChip(
     when (status) {
         HomeImeStatus.READY -> {
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = CircleShape,
                 color = colorScheme.secondaryContainer,
                 contentColor = colorScheme.onSecondaryContainer,
-                border = BorderStroke(1.dp, colorScheme.onSecondaryContainer.copy(alpha = 0.2f)),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -163,8 +160,7 @@ private fun HomeImeStatusChip(
                     )
                     Text(
                         text = stringRes(R.string.akshar__home__status_ready),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelMediumEmphasized,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -178,19 +174,16 @@ private fun HomeImeStatusChip(
                 text = stringRes(R.string.settings__home__ime_not_enabled),
                 containerColor = colorScheme.errorContainer,
                 contentColor = colorScheme.onErrorContainer,
-                borderColor = colorScheme.error.copy(alpha = 0.6f),
                 onClick = onFixNotEnabled,
             )
         }
 
         HomeImeStatus.NOT_SELECTED -> {
-            val isDarkSurface = colorScheme.surface.luminance() < 0.5f
             HomeImeActionStatusBanner(
                 icon = Icons.Outlined.Warning,
                 text = stringRes(R.string.settings__home__ime_not_selected),
-                containerColor = if (isDarkSurface) WARNING_CONTAINER_DARK else WARNING_CONTAINER_LIGHT,
-                contentColor = if (isDarkSurface) ON_WARNING_CONTAINER_DARK else ON_WARNING_CONTAINER_LIGHT,
-                borderColor = if (isDarkSurface) WARNING_BORDER_DARK else WARNING_BORDER_LIGHT,
+                containerColor = colorScheme.tertiaryContainer,
+                contentColor = colorScheme.onTertiaryContainer,
                 onClick = onFixNotSelected,
             )
         }
@@ -203,16 +196,14 @@ private fun HomeImeActionStatusBanner(
     text: String,
     containerColor: Color,
     contentColor: Color,
-    borderColor: Color,
     onClick: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = containerColor,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, borderColor),
     ) {
         Row(
             modifier = Modifier
@@ -228,8 +219,7 @@ private fun HomeImeActionStatusBanner(
             )
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.bodySmallEmphasized,
                 modifier = Modifier.weight(1f),
             )
             Icon(
@@ -244,19 +234,19 @@ private fun HomeImeActionStatusBanner(
 @Composable
 private fun HomePreviewTourCard(
     onTakeTour: () -> Unit,
+    onOpenThemes: () -> Unit,
+    onOpenLayouts: () -> Unit,
+    onOpenCalendar: () -> Unit,
 ) {
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(HOME_CARD_CORNER_RADIUS_DP.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+    AksharTonalSectionCard(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ThemedIllustration {
                 AksharKeyboardIllustration(
@@ -265,22 +255,29 @@ private fun HomePreviewTourCard(
                         .height(HOME_PREVIEW_ILLUSTRATION_HEIGHT_DP.dp),
                 )
             }
-            FilledTonalButton(
-                onClick = onTakeTour,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.HelpOutline,
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                )
-                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                Text(
-                    text = stringRes(R.string.akshar__home__take_tour),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            AksharSplitActionButton(
+                primaryLabel = stringRes(R.string.akshar__home__take_tour),
+                onPrimaryClick = onTakeTour,
+                primaryIcon = Icons.AutoMirrored.Filled.HelpOutline,
+                tonal = true,
+                menuItems = listOf(
+                    AksharSplitMenuItem(
+                        label = stringRes(R.string.settings__theme__title),
+                        icon = Icons.Outlined.Palette,
+                        onClick = onOpenThemes,
+                    ),
+                    AksharSplitMenuItem(
+                        label = stringRes(R.string.settings__localization__title),
+                        icon = Icons.Default.Language,
+                        onClick = onOpenLayouts,
+                    ),
+                    AksharSplitMenuItem(
+                        label = stringRes(R.string.akshar__calendar__title),
+                        icon = Icons.Default.CalendarMonth,
+                        onClick = onOpenCalendar,
+                    ),
+                ),
+            )
         }
     }
 }
@@ -298,19 +295,14 @@ private fun HomeSectionBlock(
     ) {
         Text(
             text = stringRes(section.titleRes),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleSmallEmphasized,
             color = colorScheme.primary,
             modifier = Modifier
                 .padding(horizontal = 4.dp)
                 .semantics { heading() },
         )
-        ElevatedCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(HOME_CARD_CORNER_RADIUS_DP.dp),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = cardColor,
-            ),
+        AksharTonalSectionCard(
+            containerColor = cardColor,
         ) {
             MaterialTheme(
                 colorScheme = colorScheme.copy(surface = cardColor),
@@ -327,7 +319,7 @@ private fun HomeSectionBlock(
                     if (index < section.entries.lastIndex) {
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
-                            color = colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            color = colorScheme.outlineVariant.copy(alpha = 0.45f),
                         )
                     }
                 }

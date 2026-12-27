@@ -211,7 +211,7 @@ fun NepaliUtilitiesPanel(
             .fillMaxWidth()
             .height(FlorisImeSizing.imeUiHeight()),
     ) {
-        // Header row: circular outlined back button + rounded pill segmented tab rail
+        // Header row: tonal circular back button + expressive connected pill tab rail
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -223,9 +223,8 @@ fun NepaliUtilitiesPanel(
             Surface(
                 onClick = { keyboardManager.activeState.imeUiMode = ImeUiMode.TEXT },
                 shape = CircleShape,
-                color = palette.surface,
+                color = palette.surfaceVariant,
                 contentColor = palette.onSurface,
-                border = BorderStroke(1.dp, palette.cardBorder),
                 modifier = Modifier
                     .size(40.dp)
                     .semantics {
@@ -249,7 +248,7 @@ fun NepaliUtilitiesPanel(
                     .background(palette.surfaceVariant)
                     .florisHorizontalScroll()
                     .padding(horizontal = 4.dp, vertical = 3.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 for (tab in NepaliUtilityTab.entries) {
@@ -429,15 +428,16 @@ private fun UtilityTabPill(
     palette: UtilitiesPalette,
     onClick: () -> Unit,
 ) {
-    val bg = if (selected) palette.accent else Color.Transparent
+    val bg = if (selected) palette.accent else palette.surface.copy(alpha = 0.45f)
     val fg = if (selected) palette.onAccent else palette.onSurface.copy(alpha = 0.86f)
     val iconTint = if (selected) palette.onAccent else palette.muted
+    val pillShape = if (selected) CircleShape else RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
-            .clip(CircleShape)
+            .clip(pillShape)
             .background(bg)
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = if (selected) 11.dp else 9.dp, vertical = 6.dp),
+            .padding(horizontal = if (selected) 12.dp else 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -451,7 +451,7 @@ private fun UtilityTabPill(
             text = label,
             color = fg,
             fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
@@ -517,9 +517,9 @@ private fun BikramSambatDateSection(
     }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         color = palette.surface,
-        border = BorderStroke(1.dp, palette.cardBorder),
+        border = BorderStroke(0.5.dp, palette.divider),
         modifier = Modifier.fillMaxWidth(),
     ) {
         BsMonthCalendar(
@@ -589,15 +589,14 @@ private fun DateFormatChip(
     Surface(
         selected = isSelected,
         onClick = onClick,
-        shape = CircleShape,
-        color = if (isSelected) palette.accent else palette.subtleAccentSurface,
+        shape = if (isSelected) CircleShape else RoundedCornerShape(12.dp),
+        color = if (isSelected) palette.accent else palette.surfaceVariant,
         contentColor = if (isSelected) palette.onAccent else palette.onSurface,
-        border = if (isSelected) null else BorderStroke(1.dp, palette.cardBorder),
     ) {
         Text(
             text = label,
             fontSize = 12.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
         )
@@ -616,11 +615,10 @@ private fun NepaliSnippetsSection(
         snippetCategoryLabels(selectedCategory)
     }
 
-    // Category selector card
+    // Category selector tonal card
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = palette.subtleAccentSurface,
-        border = BorderStroke(1.dp, palette.cardBorder),
+        shape = RoundedCornerShape(20.dp),
+        color = palette.surfaceVariant,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -649,23 +647,22 @@ private fun NepaliSnippetsSection(
             }
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 for (cat in NepaliSnippets.Category.entries) {
                     val isSelected = selectedCategory == cat
                     val (catLabel, _) = snippetCategoryLabels(cat)
                     Surface(
                         onClick = { selectedCategory = cat },
-                        shape = CircleShape,
+                        shape = if (isSelected) CircleShape else RoundedCornerShape(12.dp),
                         color = if (isSelected) palette.accent else palette.surface,
                         contentColor = if (isSelected) palette.onAccent else palette.onSurface,
-                        border = if (isSelected) null else BorderStroke(1.dp, palette.cardBorder),
                     ) {
                         Text(
                             text = catLabel,
                             fontSize = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                         )

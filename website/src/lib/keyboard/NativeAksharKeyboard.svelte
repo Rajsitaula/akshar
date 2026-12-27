@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { usePreferences } from '$lib/preferences.svelte';
+	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
 	import FlagBadge from './FlagBadge.svelte';
 	import LayoutPickerPopover from './LayoutPickerPopover.svelte';
 	import MediaStickersPanel from './MediaStickersPanel.svelte';
@@ -979,7 +980,8 @@
 							{#if engineStage === 'full'}
 								Same rule engine &amp; dictionary · Local in browser
 							{:else if engineStage === 'loading_full'}
-								Loading full dictionary locally…
+								<ExpressiveLoadingIndicator size="sm" label="Loading full dictionary locally" />
+								<span>Loading full dictionary locally…</span>
 							{:else}
 								Runs in your browser · Typing never leaves this device
 							{/if}
@@ -988,6 +990,7 @@
 						<button
 							type="button"
 							class="dock-btn"
+							class:copied={copiedFlash}
 							disabled={!value}
 							onpointerdown={keepFocus}
 							onclick={copyWholeComposer}
@@ -1545,18 +1548,18 @@
 	/* Integrated full-width composer docked cleanly on top of keyboard */
 	.composer-dock {
 		width: 100%;
-		background: var(--surface-elevated);
-		border-bottom: 1px solid var(--border-subtle);
+		background: var(--surface-container-lowest);
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.composer-inner {
 		width: 100%;
 		max-width: var(--container-max);
 		margin: 0 auto;
-		padding: 0.55rem var(--gutter) 0.65rem;
+		padding: 0.6rem var(--gutter) 0.7rem;
 		display: flex;
 		flex-direction: column;
-		gap: 0.35rem;
+		gap: 0.4rem;
 	}
 
 	.composer-bar {
@@ -1571,18 +1574,27 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.45rem;
-		padding: 0.22rem 0.6rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
+		padding: 0.28rem 0.7rem;
+		border-radius: var(--radius-pill);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-low);
 		color: var(--ink-primary);
 		font-size: 0.8rem;
 		font-weight: 600;
 		cursor: pointer;
+		transition:
+			background-color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.layout-indicator:hover {
-		border-color: var(--border-control);
+	@media (hover: hover) and (pointer: fine) {
+		.layout-indicator:hover {
+			background: var(--surface-container);
+		}
+	}
+
+	.layout-indicator:active {
+		transform: scale(0.97);
 	}
 
 	.layout-indicator .caret {
@@ -1599,6 +1611,9 @@
 	}
 
 	.privacy-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
 		font-size: 0.76rem;
 		color: var(--ink-muted);
 	}
@@ -1611,20 +1626,39 @@
 	}
 
 	.dock-btn {
-		min-width: 4.2rem;
-		padding: 0.24rem 0.72rem;
+		min-width: 4.4rem;
+		min-height: 30px;
+		padding: 0.26rem 0.78rem;
 		border-radius: var(--radius-pill);
-		border: 1px solid var(--border-subtle);
-		background: transparent;
+		border: 1px solid transparent;
+		background: var(--surface-container-low);
 		color: var(--ink-primary);
 		font-size: 0.78rem;
 		font-weight: 600;
 		text-align: center;
 		cursor: pointer;
+		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.dock-btn:hover:not(:disabled) {
-		background: var(--surface-subtle);
+	@media (hover: hover) and (pointer: fine) {
+		.dock-btn:hover:not(:disabled) {
+			background: var(--surface-container-high);
+		}
+	}
+
+	.dock-btn:active:not(:disabled) {
+		transform: scale(0.96);
+		border-radius: var(--shape-morph-active);
+	}
+
+	.dock-btn.copied {
+		background: var(--status-success-bg);
+		color: var(--status-success);
 	}
 
 	.dock-btn:disabled {

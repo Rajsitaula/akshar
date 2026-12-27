@@ -38,11 +38,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Button
@@ -53,24 +56,33 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.materialkolor.Contrast
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
 import dev.patrickgold.florisboard.app.apptheme.Shapes
 import dev.patrickgold.florisboard.app.apptheme.Typography
+import dev.patrickgold.florisboard.app.apptheme.resolveAksharAppColorScheme
 import dev.patrickgold.florisboard.app.settings.theme.KeyboardThemeMiniPreview
 import dev.patrickgold.florisboard.app.setup.AksharHero
 import dev.patrickgold.florisboard.ime.theme.FlorisImeThemeBaseStyle
@@ -78,14 +90,24 @@ import dev.patrickgold.florisboard.ime.utilities.BsCalendarColors
 import dev.patrickgold.florisboard.ime.utilities.BsMonthCalendar
 import dev.patrickgold.florisboard.ime.utilities.BsYearMonth
 import dev.patrickgold.florisboard.ime.utilities.weekendRedFor
-import org.florisboard.lib.color.DEFAULT_GREEN
+import org.florisboard.lib.color.AKSHAR_CRIMSON
 import org.florisboard.lib.color.MaterialYouFlags
 import org.florisboard.lib.color.neutralDynamicColorScheme
+import org.florisboard.lib.compose.AksharButtonGroupOption
+import org.florisboard.lib.compose.AksharConnectedButtonGroup
+import org.florisboard.lib.compose.AksharContainedLoadingIndicator
+import org.florisboard.lib.compose.AksharExpressiveSelectableCard
+import org.florisboard.lib.compose.AksharFloatingToolbar
+import org.florisboard.lib.compose.AksharLoadingIndicator
+import org.florisboard.lib.compose.AksharSplitActionButton
+import org.florisboard.lib.compose.AksharSplitMenuItem
+import org.florisboard.lib.compose.AksharTonalSectionCard
 import org.florisboard.lib.compose.FlorisButton
 import org.florisboard.lib.compose.FlorisInfoCard
 import org.florisboard.lib.compose.FlorisOutlinedButton
 import org.florisboard.lib.compose.FlorisSimpleCard
 import org.florisboard.lib.compose.FlorisWarningCard
+import org.florisboard.lib.compose.LocalReducedMotion
 import org.florisboard.lib.snygg.SnyggStylesheet
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -103,8 +125,11 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Renders real Akshar Android Compose surfaces with Robolectric Native Graphics and writes PNGs
- * to `build/reports/m3e-screenshots/` so CI produces objective before-and-after Android visual proof.
+ * Renders genuine BEFORE (baseline MaterialTheme + Neutral DEFAULT_GREEN) and AFTER (real
+ * MaterialExpressiveTheme + SPEC_2025 + PaletteStyle.Expressive + Akshar brand palette +
+ * connected button groups, split buttons, floating toolbars, morphing loading indicators,
+ * emphasized typography, and tonal surface hierarchy) Android Compose screenshots via
+ * Robolectric Native Graphics into `build/reports/m3e-screenshots/`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -139,12 +164,18 @@ class M3ExpressiveScreenshotTest {
         File("build/reports/m3e-screenshots").apply { mkdirs() }
     }
 
+    @Suppress("DEPRECATION")
     @Composable
-    private fun BaselineAksharTheme(
+    private fun BeforeBaselineTheme(
         isDark: Boolean,
         content: @Composable () -> Unit,
     ) {
-        val colors = neutralDynamicColorScheme(primary = DEFAULT_GREEN, isDark = isDark)
+        val colors = neutralDynamicColorScheme(
+            primary = org.florisboard.lib.color.DEFAULT_GREEN,
+            isDark = isDark,
+            style = PaletteStyle.Neutral,
+            specVersion = ColorSpec.SpecVersion.Default,
+        )
         MaterialTheme(
             colorScheme = colors,
             shapes = Shapes,
@@ -155,6 +186,33 @@ class M3ExpressiveScreenshotTest {
                 color = MaterialTheme.colorScheme.background,
                 content = content,
             )
+        }
+    }
+
+    @Composable
+    private fun AfterExpressiveTheme(
+        isDark: Boolean,
+        content: @Composable () -> Unit,
+    ) {
+        val colors = resolveAksharAppColorScheme(
+            theme = if (isDark) AppTheme.DARK else AppTheme.LIGHT,
+            seedColor = AKSHAR_CRIMSON,
+            systemDark = isDark,
+            useBrandHarmony = true,
+        )
+        CompositionLocalProvider(LocalReducedMotion provides true) {
+            MaterialExpressiveTheme(
+                colorScheme = colors,
+                motionScheme = MotionScheme.expressive(),
+                shapes = Shapes,
+                typography = Typography,
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
+                    content = content,
+                )
+            }
         }
     }
 
@@ -188,57 +246,100 @@ class M3ExpressiveScreenshotTest {
             ?: FlorisImeThemeBaseStyle
     }
 
+    // -------------------------------------------------------------------------
+    // BEFORE (Baseline MaterialTheme + Neutral DEFAULT_GREEN)
+    // -------------------------------------------------------------------------
     @Test
-    fun captureHomeLight() {
-        capturePng("android-before-home-light") {
-            BaselineAksharTheme(isDark = false) {
-                HomeShowcaseContent()
-            }
-        }
+    fun captureBeforeHomeLight() = capturePng("android-before-home-light") {
+        BeforeBaselineTheme(isDark = false) { BeforeHomeShowcase() }
     }
 
     @Test
-    fun captureHomeDark() {
-        capturePng("android-before-home-dark") {
-            BaselineAksharTheme(isDark = true) {
-                HomeShowcaseContent()
-            }
-        }
+    fun captureBeforeHomeDark() = capturePng("android-before-home-dark") {
+        BeforeBaselineTheme(isDark = true) { BeforeHomeShowcase() }
+    }
+
+    private fun loadLegacySnapshotStylesheet(fileName: String, isNight: Boolean): SnyggStylesheet {
+        val candidate = listOf(
+            File("src/main/assets/ime/theme/org.projectakshar.themes.my/stylesheets/$fileName"),
+            File("app/src/main/assets/ime/theme/org.projectakshar.themes.my/stylesheets/$fileName"),
+        ).firstOrNull { it.isFile }
+        val fn = if (isNight) "dynamic-dark-color" else "dynamic-light-color"
+        val legacyJson = candidate?.readText(Charsets.UTF_8)
+            ?.replace("\"--primary\": \"$fn(primary)\"", "\"--primary\": \"$fn(inversePrimary)\"")
+            ?.replace("\"--background\": \"$fn(surfaceContainer)\"", "\"--background\": \"$fn(background)\"")
+            ?.replace("\"--background\": \"$fn(surfaceContainerLowest)\"", "\"--background\": \"$fn(background)\"")
+            ?.replace("\"--surface\": \"$fn(surfaceContainerLowest)\"", "\"--surface\": \"$fn(surfaceDim)\"")
+            ?.replace("\"--surface\": \"$fn(surfaceContainerHigh)\"", "\"--surface\": \"$fn(surfaceBright)\"")
+        return legacyJson?.let { SnyggStylesheet.fromJson(it).getOrNull() } ?: FlorisImeThemeBaseStyle
     }
 
     @Test
-    fun captureThemesAndCalendarLight() {
-        val daySheet = loadBundledStylesheet("akshar_day_my.json")
-        val nightSheet = loadBundledStylesheet("akshar_night_my.json")
+    fun captureBeforeThemesCalendarLight() {
+        val daySheet = loadLegacySnapshotStylesheet("akshar_day_my.json", isNight = false)
+        val nightSheet = loadLegacySnapshotStylesheet("akshar_night_my.json", isNight = true)
         capturePng("android-before-themes-calendar-light") {
-            BaselineAksharTheme(isDark = false) {
-                ThemesAndCalendarShowcase(daySheet = daySheet, nightSheet = nightSheet)
+            BeforeBaselineTheme(isDark = false) {
+                BeforeThemesCalendarShowcase(daySheet, nightSheet)
             }
         }
     }
 
     @Test
-    fun captureThemesAndCalendarDark() {
+    fun captureBeforeComponentsLight() = capturePng("android-before-components-light") {
+        BeforeBaselineTheme(isDark = false) { BeforeComponentsShowcase() }
+    }
+
+    // -------------------------------------------------------------------------
+    // AFTER (Genuine Material 3 Expressive + SPEC_2025 + Akshar Brand Palette)
+    // -------------------------------------------------------------------------
+    @Test
+    fun captureAfterHomeLight() = capturePng("android-after-home-light") {
+        AfterExpressiveTheme(isDark = false) { AfterHomeShowcase() }
+    }
+
+    @Test
+    fun captureAfterHomeDark() = capturePng("android-after-home-dark") {
+        AfterExpressiveTheme(isDark = true) { AfterHomeShowcase() }
+    }
+
+    @Test
+    fun captureAfterThemesCalendarLight() {
         val daySheet = loadBundledStylesheet("akshar_day_my.json")
         val nightSheet = loadBundledStylesheet("akshar_night_my.json")
-        capturePng("android-before-themes-calendar-dark") {
-            BaselineAksharTheme(isDark = true) {
-                ThemesAndCalendarShowcase(daySheet = daySheet, nightSheet = nightSheet)
+        capturePng("android-after-themes-calendar-light") {
+            AfterExpressiveTheme(isDark = false) {
+                AfterThemesCalendarShowcase(daySheet, nightSheet)
             }
         }
     }
 
     @Test
-    fun captureDesignSystemLight() {
-        capturePng("android-before-components-light") {
-            BaselineAksharTheme(isDark = false) {
-                ComponentsAndPaletteShowcase()
+    fun captureAfterThemesCalendarDark() {
+        val daySheet = loadBundledStylesheet("akshar_day_my.json")
+        val nightSheet = loadBundledStylesheet("akshar_night_my.json")
+        capturePng("android-after-themes-calendar-dark") {
+            AfterExpressiveTheme(isDark = true) {
+                AfterThemesCalendarShowcase(daySheet, nightSheet)
             }
         }
     }
 
+    @Test
+    fun captureAfterComponentsLight() = capturePng("android-after-components-light") {
+        AfterExpressiveTheme(isDark = false) { AfterComponentsShowcase() }
+    }
+
+    @Test
+    fun captureAfterComponentsDark() = capturePng("android-after-components-dark") {
+        AfterExpressiveTheme(isDark = true) { AfterComponentsShowcase() }
+    }
+
+    // -------------------------------------------------------------------------
+    // Showcase Composables
+    // -------------------------------------------------------------------------
     @Composable
-    private fun HomeShowcaseContent() {
+    private fun BeforeHomeShowcase() {
         val cs = MaterialTheme.colorScheme
         Column(
             modifier = Modifier
@@ -324,16 +425,103 @@ class M3ExpressiveScreenshotTest {
             }
 
             FlorisInfoCard(text = "Runs 100% offline on your device. Typing never leaves your phone.")
-            FlorisWarningCard(text = "Sample warning card showing tertiary container contrast.")
+            FlorisWarningCard(text = "Legacy Material You (Neutral + FlorisBoard Green).")
         }
     }
 
     @Composable
-    private fun ShowcasePrefRow(
-        icon: androidx.compose.ui.graphics.vector.ImageVector,
-        title: String,
-        summary: String,
-    ) {
+    private fun AfterHomeShowcase() {
+        val cs = MaterialTheme.colorScheme
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Akshar", style = MaterialTheme.typography.titleLargeEmphasized)
+                Surface(
+                    shape = CircleShape,
+                    color = cs.surfaceContainerHigh,
+                ) {
+                    Row(modifier = Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(cs.primary)
+                                .padding(horizontal = 11.dp, vertical = 5.dp),
+                        ) {
+                            Text("EN", style = MaterialTheme.typography.labelMediumEmphasized, color = cs.onPrimary)
+                        }
+                        Box(modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)) {
+                            Text("ने", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+
+            AksharHero(
+                subtitle = "Your language. Your keyboard. Your expression.",
+                trailing = {
+                    Surface(
+                        shape = CircleShape,
+                        color = cs.secondaryContainer,
+                        contentColor = cs.onSecondaryContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text("Ready", style = MaterialTheme.typography.labelMediumEmphasized)
+                        }
+                    }
+                },
+            )
+
+            AksharTonalSectionCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Quick Guide & Shortcuts", style = MaterialTheme.typography.titleMediumEmphasized)
+                    AksharSplitActionButton(
+                        primaryLabel = "Take a quick tour",
+                        primaryIcon = Icons.AutoMirrored.Filled.HelpOutline,
+                        onPrimaryClick = {},
+                        tonal = true,
+                        menuItems = listOf(
+                            AksharSplitMenuItem("Themes", Icons.Outlined.Palette) {},
+                            AksharSplitMenuItem("Languages & Layouts", Icons.Default.Language) {},
+                            AksharSplitMenuItem("Nepali Patro", Icons.Default.CalendarMonth) {},
+                        ),
+                    )
+                }
+            }
+
+            Text(
+                "Typing",
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                color = cs.primary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            AksharTonalSectionCard {
+                ShowcasePrefRow(Icons.Default.Language, "Languages & Layouts", "Romanized, Bakaman, Phonetic, Preeti")
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = cs.outlineVariant.copy(alpha = 0.45f))
+                ShowcasePrefRow(Icons.Outlined.Keyboard, "Keyboard", "Height, number row, key popup & feedback")
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = cs.outlineVariant.copy(alpha = 0.45f))
+                ShowcasePrefRow(Icons.Outlined.Palette, "Theme", "Day & night themes, dynamic M3 Expressive & key borders")
+            }
+
+            FlorisInfoCard(text = "Runs 100% offline on your device. Typing never leaves your phone.")
+            FlorisWarningCard(text = "Akshar M3 Expressive (SPEC_2025 + Crimson/Indigo/Gold harmony).")
+        }
+    }
+
+    @Composable
+    private fun ShowcasePrefRow(icon: ImageVector, title: String, summary: String) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -341,20 +529,23 @@ class M3ExpressiveScreenshotTest {
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
                 Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 
+    @Suppress("DEPRECATION")
     @Composable
-    private fun ThemesAndCalendarShowcase(
-        daySheet: SnyggStylesheet,
-        nightSheet: SnyggStylesheet,
-    ) {
+    private fun BeforeThemesCalendarShowcase(daySheet: SnyggStylesheet, nightSheet: SnyggStylesheet) {
         val cs = MaterialTheme.colorScheme
+        val legacyFlags = MaterialYouFlags(
+            paletteStyle = PaletteStyle.Neutral,
+            contrastLevel = Contrast.Default,
+            specVersion = ColorSpec.SpecVersion.Default,
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -378,12 +569,10 @@ class M3ExpressiveScreenshotTest {
                         Text("Akshar Day (Material You)", style = MaterialTheme.typography.labelMedium)
                         KeyboardThemeMiniPreview(
                             stylesheet = daySheet,
-                            materialYouFlags = MaterialYouFlags(),
-                            dynamicAccentColor = Color.Unspecified,
+                            materialYouFlags = legacyFlags,
+                            dynamicAccentColor = org.florisboard.lib.color.DEFAULT_GREEN,
                             isNightTheme = false,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(86.dp),
+                            modifier = Modifier.fillMaxWidth().height(86.dp),
                         )
                     }
                 }
@@ -397,17 +586,14 @@ class M3ExpressiveScreenshotTest {
                         Text("Akshar Night (Material You)", style = MaterialTheme.typography.labelMedium)
                         KeyboardThemeMiniPreview(
                             stylesheet = nightSheet,
-                            materialYouFlags = MaterialYouFlags(),
-                            dynamicAccentColor = Color.Unspecified,
+                            materialYouFlags = legacyFlags,
+                            dynamicAccentColor = org.florisboard.lib.color.DEFAULT_GREEN,
                             isNightTheme = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(86.dp),
+                            modifier = Modifier.fillMaxWidth().height(86.dp),
                         )
                     }
                 }
             }
-
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -427,16 +613,88 @@ class M3ExpressiveScreenshotTest {
                     ),
                     onYearMonthChange = {},
                     onDayClick = {},
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
                 )
             }
         }
     }
 
     @Composable
-    private fun ComponentsAndPaletteShowcase() {
+    private fun AfterThemesCalendarShowcase(daySheet: SnyggStylesheet, nightSheet: SnyggStylesheet) {
+        val cs = MaterialTheme.colorScheme
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text("Theme & Nepali Patro", style = MaterialTheme.typography.headlineSmallEmphasized)
+            AksharConnectedButtonGroup(
+                options = listOf(
+                    AksharButtonGroupOption("all", "All", Icons.Default.Palette),
+                    AksharButtonGroupOption("day", "Day", Icons.Default.LightMode),
+                    AksharButtonGroupOption("night", "Night", Icons.Default.DarkMode),
+                ),
+                selectedValue = "all",
+                onSelect = {},
+                modifier = Modifier.fillMaxWidth(),
+                equalWidth = true,
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AksharTonalSectionCard(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Akshar Day (M3E)", style = MaterialTheme.typography.labelMediumEmphasized)
+                        KeyboardThemeMiniPreview(
+                            stylesheet = daySheet,
+                            materialYouFlags = MaterialYouFlags(),
+                            dynamicAccentColor = AKSHAR_CRIMSON,
+                            isNightTheme = false,
+                            modifier = Modifier.fillMaxWidth().height(86.dp),
+                        )
+                    }
+                }
+                AksharTonalSectionCard(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Akshar Night (M3E)", style = MaterialTheme.typography.labelMediumEmphasized)
+                        KeyboardThemeMiniPreview(
+                            stylesheet = nightSheet,
+                            materialYouFlags = MaterialYouFlags(),
+                            dynamicAccentColor = AKSHAR_CRIMSON,
+                            isNightTheme = true,
+                            modifier = Modifier.fillMaxWidth().height(86.dp),
+                        )
+                    }
+                }
+            }
+            AksharTonalSectionCard(shape = RoundedCornerShape(24.dp)) {
+                BsMonthCalendar(
+                    yearMonth = BsYearMonth(2083, 9),
+                    todayEpochDay = 20_812L,
+                    selectedEpochDay = 20_812L,
+                    colors = BsCalendarColors(
+                        content = cs.onSurface,
+                        muted = cs.onSurfaceVariant,
+                        accent = cs.primary,
+                        onAccent = cs.onPrimary,
+                        weekend = weekendRedFor(cs.surfaceContainerLow),
+                        controlBackground = cs.secondaryContainer,
+                    ),
+                    onYearMonthChange = {},
+                    onDayClick = {},
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun BeforeComponentsShowcase() {
         val cs = MaterialTheme.colorScheme
         Column(
             modifier = Modifier
@@ -447,19 +705,7 @@ class M3ExpressiveScreenshotTest {
             Text("Design System Baseline", style = MaterialTheme.typography.displaySmall)
             Text("Baseline MaterialTheme · PaletteStyle.Neutral · DEFAULT_GREEN", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SwatchTile("Primary", cs.primary, cs.onPrimary, Modifier.weight(1f))
-                SwatchTile("PrimCont", cs.primaryContainer, cs.onPrimaryContainer, Modifier.weight(1f))
-                SwatchTile("Secondary", cs.secondaryContainer, cs.onSecondaryContainer, Modifier.weight(1f))
-                SwatchTile("Tertiary", cs.tertiaryContainer, cs.onTertiaryContainer, Modifier.weight(1f))
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SwatchTile("Lowest", cs.surfaceContainerLowest, cs.onSurface, Modifier.weight(1f))
-                SwatchTile("Low", cs.surfaceContainerLow, cs.onSurface, Modifier.weight(1f))
-                SwatchTile("Mid", cs.surfaceContainer, cs.onSurface, Modifier.weight(1f))
-                SwatchTile("High", cs.surfaceContainerHigh, cs.onSurface, Modifier.weight(1f))
-                SwatchTile("Highest", cs.surfaceContainerHighest, cs.onSurface, Modifier.weight(1f))
-            }
+            PaletteSwatches(cs)
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FlorisButton(onClick = {}, text = "Primary")
@@ -477,16 +723,101 @@ class M3ExpressiveScreenshotTest {
     }
 
     @Composable
+    private fun AfterComponentsShowcase() {
+        val cs = MaterialTheme.colorScheme
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Material 3 Expressive", style = MaterialTheme.typography.displaySmallEmphasized)
+            Text("MaterialExpressiveTheme · SPEC_2025 · Expressive · Akshar Brand", style = MaterialTheme.typography.bodyMediumEmphasized, color = cs.onSurfaceVariant)
+
+            PaletteSwatches(cs)
+
+            AksharConnectedButtonGroup(
+                options = listOf(
+                    AksharButtonGroupOption("roman", "Romanized"),
+                    AksharButtonGroupOption("bakaman", "बकमान"),
+                    AksharButtonGroupOption("phonetic", "Phonetic"),
+                ),
+                selectedValue = "roman",
+                onSelect = {},
+                modifier = Modifier.fillMaxWidth(),
+                equalWidth = true,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AksharSplitActionButton(
+                    primaryLabel = "Copy Date",
+                    primaryIcon = Icons.Default.ContentCopy,
+                    onPrimaryClick = {},
+                    menuItems = listOf(AksharSplitMenuItem("ISO Date") {}),
+                )
+                AksharLoadingIndicator(modifier = Modifier.size(40.dp))
+                AksharContainedLoadingIndicator(modifier = Modifier.size(44.dp))
+            }
+
+            AksharFloatingToolbar(vibrant = true) {
+                IconButton(onClick = {}) { Icon(Icons.Default.ContentCopy, contentDescription = "Copy") }
+                IconButton(onClick = {}) { Icon(Icons.Default.Share, contentDescription = "Share") }
+                IconButton(onClick = {}) { Icon(Icons.Default.Palette, contentDescription = "Theme") }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AksharExpressiveSelectableCard(
+                    selected = true,
+                    onClick = {},
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("नेपाली", style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text("Selected morph", style = MaterialTheme.typography.bodySmall)
+                }
+                AksharExpressiveSelectableCard(
+                    selected = false,
+                    onClick = {},
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("English", style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text("Unselected", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun PaletteSwatches(cs: androidx.compose.material3.ColorScheme) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SwatchTile("Primary", cs.primary, cs.onPrimary, Modifier.weight(1f))
+            SwatchTile("PrimCont", cs.primaryContainer, cs.onPrimaryContainer, Modifier.weight(1f))
+            SwatchTile("Secondary", cs.secondaryContainer, cs.onSecondaryContainer, Modifier.weight(1f))
+            SwatchTile("Tertiary", cs.tertiaryContainer, cs.onTertiaryContainer, Modifier.weight(1f))
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SwatchTile("Lowest", cs.surfaceContainerLowest, cs.onSurface, Modifier.weight(1f))
+            SwatchTile("Low", cs.surfaceContainerLow, cs.onSurface, Modifier.weight(1f))
+            SwatchTile("Mid", cs.surfaceContainer, cs.onSurface, Modifier.weight(1f))
+            SwatchTile("High", cs.surfaceContainerHigh, cs.onSurface, Modifier.weight(1f))
+            SwatchTile("Highest", cs.surfaceContainerHighest, cs.onSurface, Modifier.weight(1f))
+        }
+    }
+
+    @Composable
     private fun SwatchTile(label: String, bg: Color, fg: Color, modifier: Modifier = Modifier) {
         Surface(
-            modifier = modifier.height(56.dp),
-            shape = RoundedCornerShape(12.dp),
+            modifier = modifier.height(52.dp),
+            shape = RoundedCornerShape(14.dp),
             color = bg,
             contentColor = fg,
-            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(4.dp)) {
-                Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(label, style = MaterialTheme.typography.labelSmallEmphasized, maxLines = 1)
             }
         }
     }

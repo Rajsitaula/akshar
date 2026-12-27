@@ -17,8 +17,10 @@
 package dev.patrickgold.florisboard.app.settings.localization
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -60,6 +63,10 @@ import dev.patrickgold.florisboard.ime.core.AksharSubtypeDisplay
 import dev.patrickgold.florisboard.ime.core.Subtype
 import dev.patrickgold.florisboard.subtypeManager
 import org.florisboard.lib.android.showShortToastSync
+import org.florisboard.lib.compose.AksharButtonGroupOption
+import org.florisboard.lib.compose.AksharConnectedButtonGroup
+import org.florisboard.lib.compose.AksharMotionSpecs
+import org.florisboard.lib.compose.LocalReducedMotion
 import org.florisboard.lib.compose.stringRes
 
 internal data class AksharLayoutCardSpec(
@@ -182,17 +189,27 @@ internal fun AksharLayoutPreviewCard(
     var showShift by remember { mutableStateOf(false) }
     var expandedFullPreview by remember { mutableStateOf(false) }
 
-    val cardShape = RoundedCornerShape(if (compact) 12.dp else 14.dp)
-    val borderColor = if (isEnabled) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
-    val containerColor = if (isEnabled) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.18f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-    }
+    val colorScheme = MaterialTheme.colorScheme
+    val reducedMotion = LocalReducedMotion.current
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isEnabled) {
+            if (compact) 18.dp else 22.dp
+        } else {
+            if (compact) 14.dp else 16.dp
+        },
+        animationSpec = AksharMotionSpecs.fastSpatial(reducedMotion),
+        label = "layoutPreviewCardCorner",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (isEnabled) {
+            colorScheme.primaryContainer.copy(alpha = 0.24f)
+        } else {
+            colorScheme.surfaceContainerLow
+        },
+        animationSpec = AksharMotionSpecs.fastEffects(reducedMotion),
+        label = "layoutPreviewCardColor",
+    )
+    val cardShape = RoundedCornerShape(cornerRadius)
     val flagBadge = remember(spec.preset) { AksharSubtypeDisplay.flagBadge(spec.preset) }
     val activeMiniKeys = if (showShift && spec.shiftPreviewKeys != null) {
         spec.shiftPreviewKeys
@@ -201,11 +218,10 @@ internal fun AksharLayoutPreviewCard(
     }
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(width = if (isEnabled) 1.5.dp else 1.dp, color = borderColor, shape = cardShape),
+        modifier = Modifier.fillMaxWidth(),
         shape = cardShape,
         color = containerColor,
+        border = if (isEnabled) BorderStroke(1.5.dp, colorScheme.primary.copy(alpha = 0.55f)) else null,
     ) {
         Column(
             modifier = Modifier
@@ -244,24 +260,22 @@ internal fun AksharLayoutPreviewCard(
                         )
                         Text(
                             text = stringRes(spec.titleRes),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleSmallEmphasized,
+                            color = colorScheme.onSurface,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (spec.badgeRes != null) {
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = CircleShape,
+                            color = colorScheme.secondaryContainer,
                         ) {
                             Text(
                                 text = stringRes(spec.badgeRes),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                style = MaterialTheme.typography.labelSmallEmphasized,
+                                color = colorScheme.onSecondaryContainer,
                             )
                         }
                     }
@@ -292,31 +306,27 @@ internal fun AksharLayoutPreviewCard(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (spec.shiftPreviewKeys != null) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            LayerTogglePill(
-                                label = stringRes(R.string.akshar__localization__preview_normal),
-                                selected = !showShift,
-                                onClick = { showShift = false },
-                            )
-                            LayerTogglePill(
-                                label = stringRes(R.string.akshar__localization__preview_shift),
-                                selected = showShift,
-                                onClick = { showShift = true },
-                            )
-                        }
+                        val normalLabel = stringRes(R.string.akshar__localization__preview_normal)
+                        val shiftLabel = stringRes(R.string.akshar__localization__preview_shift)
+                        AksharConnectedButtonGroup(
+                            options = listOf(
+                                AksharButtonGroupOption(value = false, label = normalLabel),
+                                AksharButtonGroupOption(value = true, label = shiftLabel),
+                            ),
+                            selectedValue = showShift,
+                            onSelect = { showShift = it },
+                        )
                     }
+                    Spacer(modifier = Modifier.weight(1f))
                     if (spec.fullNormalRows != null && spec.fullShiftRows != null) {
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { expandedFullPreview = !expandedFullPreview }
-                                .padding(vertical = 2.dp, horizontal = 4.dp),
+                                .padding(vertical = 4.dp, horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -327,9 +337,10 @@ internal fun AksharLayoutPreviewCard(
                                         R.string.akshar__localization__preview_show_full
                                     }
                                 ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium,
+                                style = MaterialTheme.typography.labelMediumEmphasized,
+                                color = colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(modifier = Modifier.width(2.dp))
                             Icon(
@@ -340,7 +351,7 @@ internal fun AksharLayoutPreviewCard(
                                     Icons.Default.KeyboardArrowDown
                                 },
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = colorScheme.primary,
                             )
                         }
                     }
@@ -409,7 +420,7 @@ internal fun AksharLayoutPreviewCard(
 @Composable
 private fun KeycapPreviewChip(label: String, compact: Boolean = false) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 1.dp,
     ) {
@@ -422,37 +433,6 @@ private fun KeycapPreviewChip(label: String, compact: Boolean = false) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-@Composable
-private fun LayerTogglePill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant
-        },
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
         )
     }
 }

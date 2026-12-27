@@ -28,16 +28,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -187,12 +184,18 @@ private fun MediaPanelTabSwitcher(
     val fallbackColor = LocalContentColor.current
     val inactiveColor = inactiveStyle.foreground(fallbackColor).copy(alpha = 0.78f)
     val activeColor = activeStyle.foreground(fallbackColor)
+    val rawActiveBg = activeStyle.background(Color.Unspecified)
+    val activePillBg = if (rawActiveBg != Color.Unspecified && rawActiveBg.alpha > 0.05f) {
+        rawActiveBg
+    } else {
+        activeColor.copy(alpha = 0.16f)
+    }
 
     // The tabs share the room between the two keys of the row; on a narrow phone a label is cut short
     // instead of pushing the last tab off the screen.
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (tab in MediaPanelTab.ordered) {
@@ -208,10 +211,11 @@ private fun MediaPanelTabSwitcher(
                 MediaPanelTab.STUDIO -> Icons.Default.AutoAwesome
             }
             val color = if (isSelected) activeColor else inactiveColor
-            Column(
+            Row(
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(CircleShape)
+                    .background(if (isSelected) activePillBg else Color.Transparent)
                     .clickable(role = Role.Tab) {
                         inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
                         onTabSelected(tab)
@@ -220,36 +224,24 @@ private fun MediaPanelTabSwitcher(
                         contentDescription = label
                         selected = isSelected
                     }
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = color,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = label,
-                        color = color,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .padding(top = 3.dp)
-                        .width(24.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (isSelected) activeColor else Color.Transparent),
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = label,
+                    color = color,
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

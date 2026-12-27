@@ -18,6 +18,7 @@
 	import { usePreferences } from '$lib/preferences.svelte';
 	import ListFooter from '$lib/components/account/ListFooter.svelte';
 	import Notice from '$lib/components/account/Notice.svelte';
+	import { ExpressiveLoadingIndicator, ExpressiveToggle } from '$lib/components/m3e';
 
 	const prefs = usePreferences();
 	const uid = $props.id();
@@ -54,7 +55,7 @@
 </script>
 
 <div class="stack-lg">
-	<section aria-labelledby="{uid}-build">
+	<section class="panel-card" aria-labelledby="{uid}-build">
 		<h2 id="{uid}-build">{t('Build a snapshot', 'स्न्यापसट बनाउने')}</h2>
 		<p>
 			{t(
@@ -87,25 +88,38 @@
 					<label><input type="checkbox" value={id} bind:group={modes} /> {say(prefs.locale, MODE_LABELS[id])}</label>
 				{/each}
 			</fieldset>
-			<label class="checkbox-row">
-				<input type="checkbox" bind:checked={includeLegacy} />
-				<span>{t('Include verified entries of the older Lab', 'पुरानो ल्याबका प्रमाणित प्रविष्टि पनि राख्ने')}</span>
-			</label>
-			<label class="checkbox-row">
-				<input type="checkbox" bind:checked={publicRelease} />
-				<span>
-					{t(
-						'For public release: voice only from people who allowed a public dataset',
-						'सार्वजनिक प्रकाशनका लागि: सार्वजनिक सङ्ग्रहको अनुमति दिनेका स्वर मात्र'
+			<div class="toggles-col">
+				<ExpressiveToggle
+					variant="switch"
+					checked={includeLegacy}
+					onchange={(next) => (includeLegacy = next)}
+					label={t('Include verified entries of the older Lab', 'पुरानो ल्याबका प्रमाणित प्रविष्टि पनि राख्ने')}
+					lang={prefs.locale}
+				/>
+				<ExpressiveToggle
+					variant="switch"
+					checked={publicRelease}
+					onchange={(next) => (publicRelease = next)}
+					label={t(
+						'Public release only (voice from speakers who allowed a public dataset)',
+						'सार्वजनिक प्रकाशनका लागि मात्र (सार्वजनिक सङ्ग्रहको अनुमति दिनेका स्वर मात्र)'
 					)}
-				</span>
-			</label>
+					lang={prefs.locale}
+				/>
+			</div>
 			{#if error}<Notice kind="error">{describeError(error, prefs.locale)}</Notice>{/if}
 			<div class="row-wrap">
 				<button type="submit" class="btn btn-primary" disabled={busy || modes.length === 0}>
-					{t('Build and seal', 'बनाएर बन्द गर्नुहोस्')}
+					{#if busy}
+						<ExpressiveLoadingIndicator size="sm" label={t('Building snapshot', 'स्न्यापसट बन्दैछ')} />
+					{/if}
+					<span>{t('Build and seal', 'बनाएर बन्द गर्नुहोस्')}</span>
 				</button>
-				{#if busy}<span role="status">{t('Building. This can take up to 2 minutes.', 'बन्दैछ। २ मिनेटसम्म लाग्न सक्छ।')}</span>{/if}
+				{#if busy}
+					<span class="build-status" role="status">
+						{t('Building. This can take up to 2 minutes.', 'बन्दैछ। २ मिनेटसम्म लाग्न सक्छ।')}
+					</span>
+				{/if}
 			</div>
 		</form>
 		{#if built}
@@ -127,7 +141,7 @@
 		{/if}
 	</section>
 
-	<section aria-labelledby="{uid}-list">
+	<section class="panel-card" aria-labelledby="{uid}-list">
 		<h2 id="{uid}-list">{t('Sealed snapshots', 'बन्द गरिएका स्न्यापसट')}</h2>
 		<p>
 			{t(
@@ -177,18 +191,25 @@
 </div>
 
 <style>
+	.panel-card {
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-2xl);
+		padding: clamp(1.2rem, 2.5vw, 1.65rem);
+	}
+
 	h2 {
 		margin-bottom: 0.4rem;
-		font-size: var(--type-h3);
+		font-size: var(--type-title-emphasized);
 	}
 
 	p {
 		max-width: var(--prose-max);
-		margin-bottom: 0.8rem;
+		margin-bottom: 0.85rem;
 	}
 
 	form {
-		max-width: 40rem;
+		max-width: 42rem;
 	}
 
 	fieldset {
@@ -217,6 +238,19 @@
 		accent-color: var(--accent-primary);
 	}
 
+	.toggles-col {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.45rem;
+	}
+
+	.build-status {
+		font-size: 0.88rem;
+		color: var(--ink-secondary);
+		font-weight: 500;
+	}
+
 	.built {
 		margin-top: 1rem;
 	}
@@ -236,12 +270,18 @@
 	li {
 		display: grid;
 		gap: 0.5rem;
-		padding: 0.9rem 0;
-		border-top: 1px solid var(--border-subtle);
+		padding: 0.95rem 0;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	time {
 		color: var(--ink-muted);
 		font-size: 0.9rem;
+	}
+
+	@media (prefers-contrast: more) {
+		.panel-card {
+			border-color: var(--border-control);
+		}
 	}
 </style>

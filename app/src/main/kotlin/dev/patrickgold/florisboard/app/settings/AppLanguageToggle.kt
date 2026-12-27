@@ -16,7 +16,8 @@
 
 package dev.patrickgold.florisboard.app.settings
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,12 +40,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.jetpref.datastore.model.collectAsState
 import kotlinx.coroutines.launch
+import org.florisboard.lib.compose.AksharMotionSpecs
+import org.florisboard.lib.compose.LocalReducedMotion
 import org.florisboard.lib.compose.stringRes
 import java.util.Locale
 
@@ -126,12 +129,12 @@ fun AksharAppLanguageToggle(
         },
     )
     val colorScheme = MaterialTheme.colorScheme
-    val pillShape = RoundedCornerShape(999.dp)
+    val reducedMotion = LocalReducedMotion.current
 
     Surface(
         modifier = modifier
             .defaultMinSize(minHeight = 36.dp)
-            .clip(pillShape)
+            .clip(CircleShape)
             .clickable(role = Role.Button) {
                 val nextTag = AksharAppLanguagePolicy.toggledTag(
                     storedTag = storedTag,
@@ -144,9 +147,8 @@ fun AksharAppLanguageToggle(
             .semantics(mergeDescendants = true) {
                 contentDescription = toggleDescription
             },
-        shape = pillShape,
+        shape = CircleShape,
         color = colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Row(
             modifier = Modifier.padding(3.dp),
@@ -155,18 +157,36 @@ fun AksharAppLanguageToggle(
         ) {
             for (language in AksharAppLanguage.entries) {
                 val isSelected = language == activeLanguage
+                val chipCorner by animateDpAsState(
+                    targetValue = if (isSelected) 16.dp else 8.dp,
+                    animationSpec = AksharMotionSpecs.fastSpatial(reducedMotion),
+                    label = "appLangChipCorner_${language.tag}",
+                )
+                val chipBg by animateColorAsState(
+                    targetValue = if (isSelected) colorScheme.primary else Color.Transparent,
+                    animationSpec = AksharMotionSpecs.fastEffects(reducedMotion),
+                    label = "appLangChipBg_${language.tag}",
+                )
+                val chipFg by animateColorAsState(
+                    targetValue = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                    animationSpec = AksharMotionSpecs.fastEffects(reducedMotion),
+                    label = "appLangChipFg_${language.tag}",
+                )
                 Box(
                     modifier = Modifier
-                        .clip(pillShape)
-                        .background(if (isSelected) colorScheme.primary else Color.Transparent)
+                        .clip(RoundedCornerShape(chipCorner))
+                        .background(chipBg)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = language.badgeLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                        style = if (isSelected) {
+                            MaterialTheme.typography.labelMediumEmphasized
+                        } else {
+                            MaterialTheme.typography.labelMedium
+                        },
+                        color = chipFg,
                         maxLines = 1,
                     )
                 }

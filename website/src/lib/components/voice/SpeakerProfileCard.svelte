@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
 	import {
 		ApiError,
 		getSpeakerProfile,
@@ -200,16 +201,21 @@
 				)}
 			</span>
 		</div>
-		<span class="badge">
-			{#if filledCount > 0}
-				{t(
-					`${formatNumber(filledCount, locale)} of 6 shared`,
-					`६ मध्ये ${formatNumber(filledCount, locale)} साझा`
-				)}
-			{:else}
-				{t('All optional', 'सबै ऐच्छिक')}
-			{/if}
-		</span>
+		<div class="summary-trailing">
+			<span class="badge">
+				{#if filledCount > 0}
+					{t(
+						`${formatNumber(filledCount, locale)} of 6 shared`,
+						`६ मध्ये ${formatNumber(filledCount, locale)} साझा`
+					)}
+				{:else}
+					{t('All optional', 'सबै ऐच्छिक')}
+				{/if}
+			</span>
+			<svg class="summary-chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+				<path d="M6.5 9.5 12 15l5.5-5.5" />
+			</svg>
+		</div>
 	</summary>
 
 	<div class="diversity-body stack-sm">
@@ -286,10 +292,13 @@
 
 		<div class="profile-footer">
 			{#if signedIn}
-				<button type="button" class="btn btn-outline btn-sm" disabled={saving} onclick={() => void save()}>
-					{saving
-						? t('Saving…', 'सुरक्षित हुँदैछ…')
-						: t('Save diversity profile', 'विविधता विवरण सुरक्षित गर्नुहोस्')}
+				<button type="button" class="btn btn-tonal btn-sm" disabled={saving} onclick={() => void save()}>
+					{#if saving}
+						<ExpressiveLoadingIndicator size="sm" label={t('Saving', 'सुरक्षित हुँदैछ')} />
+						<span>{t('Saving…', 'सुरक्षित हुँदैछ…')}</span>
+					{:else}
+						{t('Save diversity profile', 'विविधता विवरण सुरक्षित गर्नुहोस्')}
+					{/if}
 				</button>
 			{:else}
 				<span class="guest-note">
@@ -313,10 +322,11 @@
 
 <style>
 	.diversity-card {
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
-		padding: 0.75rem 1rem;
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-xl);
+		background: var(--surface-container);
+		padding: 0.9rem 1.1rem;
+		transition: background-color var(--motion-effects-fast);
 	}
 
 	.diversity-summary {
@@ -324,7 +334,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem 1rem;
+		gap: 0.55rem 1rem;
 		cursor: pointer;
 		list-style: none;
 	}
@@ -350,19 +360,38 @@
 	.summary-sub {
 		font-size: var(--type-meta);
 		color: var(--ink-muted);
-		line-height: 1.45;
+		line-height: 1.48;
+	}
+
+	.summary-trailing {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.summary-chevron {
+		fill: none;
+		stroke: var(--ink-secondary);
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		transition: transform var(--motion-spatial-fast);
+	}
+
+	.diversity-card[open] .summary-chevron {
+		transform: rotate(180deg);
 	}
 
 	.diversity-body {
-		margin-top: 0.9rem;
-		padding-top: 0.9rem;
-		border-top: 1px solid var(--border-subtle);
+		margin-top: 0.95rem;
+		padding-top: 0.95rem;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.profile-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
-		gap: 0.75rem;
+		gap: 0.8rem;
 	}
 
 	.profile-grid .form-field label {
@@ -373,7 +402,9 @@
 	.profile-grid select {
 		min-height: 40px;
 		font-size: 0.92rem;
-		padding: 0.45rem 0.7rem;
+		padding: 0.45rem 0.72rem;
+		background: var(--surface-container-lowest);
+		border-color: var(--outline-hairline);
 	}
 
 	.profile-footer {
@@ -381,7 +412,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.75rem;
-		padding-top: 0.25rem;
+		padding-top: 0.3rem;
 	}
 
 	.guest-note {
@@ -399,5 +430,12 @@
 		font-size: var(--type-meta);
 		font-weight: 600;
 		color: var(--status-danger);
+	}
+
+	@media (prefers-contrast: more) {
+		.diversity-card,
+		.profile-grid select {
+			border-color: var(--border-control);
+		}
 	}
 </style>

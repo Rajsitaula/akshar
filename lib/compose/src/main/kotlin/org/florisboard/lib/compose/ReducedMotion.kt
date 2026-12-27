@@ -21,7 +21,9 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,31 @@ fun rememberReducedMotionEnabled(): Boolean {
         onPause = {},
     )
     return reducedMotion
+}
+
+/**
+ * A [MotionScheme] whose spatial and effects specs snap cleanly with zero duration when the user
+ * has disabled system animations (reduced motion).
+ */
+@Immutable
+object ReducedMotionScheme : MotionScheme {
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = snap()
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
+}
+
+/**
+ * Returns Material 3 Expressive's official [MotionScheme.expressive] when animations are enabled,
+ * or [ReducedMotionScheme] when reduced motion is active.
+ */
+@Composable
+fun rememberAksharMotionScheme(reducedMotion: Boolean = LocalReducedMotion.current): MotionScheme {
+    return remember(reducedMotion) {
+        if (reducedMotion) ReducedMotionScheme else MotionScheme.expressive()
+    }
 }
 
 /**

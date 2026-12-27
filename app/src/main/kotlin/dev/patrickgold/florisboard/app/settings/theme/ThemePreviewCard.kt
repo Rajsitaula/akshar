@@ -17,6 +17,8 @@
 package dev.patrickgold.florisboard.app.settings.theme
 
 import android.content.Context
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,6 +77,8 @@ import dev.patrickgold.florisboard.lib.io.ZipUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.florisboard.lib.color.MaterialYouFlags
+import org.florisboard.lib.compose.AksharMotionSpecs
+import org.florisboard.lib.compose.LocalReducedMotion
 import org.florisboard.lib.kotlin.io.FsDir
 import org.florisboard.lib.kotlin.io.FsFile
 import org.florisboard.lib.kotlin.io.subFile
@@ -345,20 +349,28 @@ internal fun ThemePreviewCard(
     assetResolver: SnyggAssetResolver? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val borderColor = if (selected) colorScheme.primary else colorScheme.outlineVariant
-    val borderWidth = if (selected) 2.dp else 1.dp
-    val containerColor = if (selected) {
-        lerp(colorScheme.surfaceContainerLow, colorScheme.primary, 0.08f)
-    } else {
-        colorScheme.surfaceContainerLow
-    }
+    val reducedMotion = LocalReducedMotion.current
+    val cornerRadius by animateDpAsState(
+        targetValue = if (selected) 22.dp else 16.dp,
+        animationSpec = AksharMotionSpecs.fastSpatial(reducedMotion),
+        label = "themePreviewCardCorner",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            lerp(colorScheme.surfaceContainerLow, colorScheme.primaryContainer, 0.55f)
+        } else {
+            colorScheme.surfaceContainerLow
+        },
+        animationSpec = AksharMotionSpecs.fastEffects(reducedMotion),
+        label = "themePreviewCardColor",
+    )
     val modeTag = if (config.isNightTheme) "Night" else "Day"
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(cornerRadius),
         color = containerColor,
-        border = BorderStroke(borderWidth, borderColor),
+        border = if (selected) BorderStroke(2.dp, colorScheme.primary) else null,
         modifier = modifier.semantics(mergeDescendants = true) {
             this.selected = selected
             role = Role.RadioButton
@@ -414,10 +426,12 @@ internal fun ThemePreviewCard(
             ) {
                 Text(
                     text = config.label,
-                    color = colorScheme.onSurface,
-                    fontSize = 12.sp,
-                    lineHeight = 15.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                    style = if (selected) {
+                        MaterialTheme.typography.labelMediumEmphasized
+                    } else {
+                        MaterialTheme.typography.labelMedium
+                    },
                     maxLines = 2,
                     minLines = 1,
                     overflow = TextOverflow.Ellipsis,

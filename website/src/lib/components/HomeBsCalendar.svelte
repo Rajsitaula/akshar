@@ -3,6 +3,11 @@
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
 	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
+	import {
 		getCoreToolsClient,
 		type AksharCoreToolsClient,
 		type BsCalendarDate,
@@ -93,6 +98,10 @@
 	let selectedBs = $state<BsCalendarDate | null>(null);
 	let selectedAd = $state<CalendarDate | null>(null);
 
+	// ConnectedButtonGroup filter for date formats (defaults to 'all' preserving exact 6-row equal-height symmetry)
+	type FormatGroupFilter = 'all' | 'nepali' | 'latin';
+	let formatGroup = $state<FormatGroupFilter>('all');
+
 	// Copy & insert micro-feedback states
 	let copiedFormatKey = $state<string | null>(null);
 	let copyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -104,7 +113,6 @@
 		const adMonth = now.getMonth() + 1;
 		const adDay = now.getDate();
 
-		// Skip if clock is still on the same local calendar day
 		if (
 			followExisting &&
 			todayAd &&
@@ -240,7 +248,7 @@
 					? `${m1} ${first.year}`
 					: `${m1} - ${m2} ${last.year}`
 				: `${m1} ${first.year} - ${m2} ${last.year}`;
-		return `${monthGrid.monthEnglish} ${monthGrid.year} · ${adSpan}`;
+		return `${monthGrid.monthEnglish} ${monthGrid.year}, ${adSpan}`;
 	});
 
 	const isViewingDifferentMonth = $derived(
@@ -257,9 +265,9 @@
 
 	const offsetBadgeLabel = $derived.by(() => {
 		const d = selectedDayOffset;
-		if (d === 0) return pickText(prefs.locale, 'आज · Today', 'आज');
-		if (d === 1) return pickText(prefs.locale, 'भोलि · Tomorrow', 'भोलि');
-		if (d === -1) return pickText(prefs.locale, 'हिजो · Yesterday', 'हिजो');
+		if (d === 0) return pickText(prefs.locale, 'आज (Today)', 'आज');
+		if (d === 1) return pickText(prefs.locale, 'भोलि (Tomorrow)', 'भोलि');
+		if (d === -1) return pickText(prefs.locale, 'हिजो (Yesterday)', 'हिजो');
 		if (d > 1) {
 			return pickText(prefs.locale, `+${d} days`, `+${toNepaliDigits(d)} दिन`);
 		}
@@ -321,6 +329,33 @@
 				isMono: true
 			}
 		];
+	});
+
+	const formatFilterItems = $derived<ConnectedButtonItem[]>([
+		{
+			id: 'all',
+			label: pickText(prefs.locale, 'All', 'सबै'),
+			badge: prefs.locale === 'ne' ? '६' : '6',
+			lang: prefs.locale === 'ne' ? 'ne' : 'en'
+		},
+		{
+			id: 'nepali',
+			label: 'नेपाली',
+			badge: prefs.locale === 'ne' ? '३' : '3',
+			lang: 'ne'
+		},
+		{
+			id: 'latin',
+			label: pickText(prefs.locale, 'EN / ISO', 'EN / ISO'),
+			badge: prefs.locale === 'ne' ? '३' : '3',
+			lang: 'en'
+		}
+	]);
+
+	const visibleFormats = $derived.by(() => {
+		if (formatGroup === 'nepali') return sixFormats.filter((f) => f.isNepali);
+		if (formatGroup === 'latin') return sixFormats.filter((f) => !f.isNepali);
+		return sixFormats;
 	});
 
 	// Exact Android Home-Screen Widget fields from BsDateWidgetContent.kt
@@ -410,22 +445,76 @@
 	// Representative nationwide Nepal holiday examples (preview only; live holiday data will arrive in a future update).
 	const HOLIDAY_PREVIEW_EXAMPLES: HolidayExample[] = [
 		{ month: 1, day: 1, dateNe: 'वैशाख १', nameNe: 'नव वर्ष', nameEn: 'Nepali New Year' },
-		{ month: 1, day: 18, dateNe: 'वैशाख १८', nameNe: 'बुद्ध जयन्ती / उभौली पर्व', nameEn: 'Buddha Jayanti / Ubhauli' },
+		{
+			month: 1,
+			day: 18,
+			dateNe: 'वैशाख १८',
+			nameNe: 'बुद्ध जयन्ती / उभौली पर्व',
+			nameEn: 'Buddha Jayanti / Ubhauli'
+		},
 		{ month: 2, day: 15, dateNe: 'जेठ १५', nameNe: 'गणतन्त्र दिवस', nameEn: 'Republic Day' },
-		{ month: 5, day: 12, dateNe: 'भदौ १२', nameNe: 'रक्षाबन्धन (जनै पूर्णिमा)', nameEn: 'Janai Purnima' },
-		{ month: 5, day: 19, dateNe: 'भदौ १९', nameNe: 'श्रीकृष्ण जन्माष्टमी', nameEn: 'Krishna Janmashtami' },
+		{
+			month: 5,
+			day: 12,
+			dateNe: 'भदौ १२',
+			nameNe: 'रक्षाबन्धन (जनै पूर्णिमा)',
+			nameEn: 'Janai Purnima'
+		},
+		{
+			month: 5,
+			day: 19,
+			dateNe: 'भदौ १९',
+			nameNe: 'श्रीकृष्ण जन्माष्टमी',
+			nameEn: 'Krishna Janmashtami'
+		},
 		{ month: 6, day: 3, dateNe: 'असोज ३', nameNe: 'संविधान दिवस', nameEn: 'Constitution Day' },
-		{ month: 6, day: 25, dateNe: 'असोज २५', nameNe: 'घटस्थापना (दशैं)', nameEn: 'Ghatasthapana (Dashain)' },
-		{ month: 7, day: 22, dateNe: 'कात्तिक २२', nameNe: 'तिहार (लक्ष्मीपूजा / भाइटीका)', nameEn: 'Tihar Festival' },
+		{
+			month: 6,
+			day: 25,
+			dateNe: 'असोज २५',
+			nameNe: 'घटस्थापना (दशैं)',
+			nameEn: 'Ghatasthapana (Dashain)'
+		},
+		{
+			month: 7,
+			day: 22,
+			dateNe: 'कात्तिक २२',
+			nameNe: 'तिहार (लक्ष्मीपूजा / भाइटीका)',
+			nameEn: 'Tihar Festival'
+		},
 		{ month: 7, day: 29, dateNe: 'कात्तिक २९', nameNe: 'छठ पर्व', nameEn: 'Chhath Parva' },
-		{ month: 9, day: 9, dateNe: 'पुस ९', nameNe: 'उधौली पर्व / योमरी पुन्हि', nameEn: 'Udhauli / Yomari Punhi' },
+		{
+			month: 9,
+			day: 9,
+			dateNe: 'पुस ९',
+			nameNe: 'उधौली पर्व / योमरी पुन्हि',
+			nameEn: 'Udhauli / Yomari Punhi'
+		},
 		{ month: 9, day: 10, dateNe: 'पुस १०', nameNe: 'क्रिसमस डे', nameEn: 'Christmas Day' },
 		{ month: 9, day: 15, dateNe: 'पुस १५', nameNe: 'तमू ल्होसार', nameEn: 'Tamu Lhosar' },
-		{ month: 9, day: 27, dateNe: 'पुस २७', nameNe: 'पृथ्वी जयन्ती (राष्ट्रिय एकता दिवस)', nameEn: 'Prithvi Jayanti' },
-		{ month: 10, day: 1, dateNe: 'माघ १', nameNe: 'माघे सङ्क्रान्ति / माघी पर्व', nameEn: 'Maghe Sankranti / Maghi' },
+		{
+			month: 9,
+			day: 27,
+			dateNe: 'पुस २७',
+			nameNe: 'पृथ्वी जयन्ती (राष्ट्रिय एकता दिवस)',
+			nameEn: 'Prithvi Jayanti'
+		},
+		{
+			month: 10,
+			day: 1,
+			dateNe: 'माघ १',
+			nameNe: 'माघे सङ्क्रान्ति / माघी पर्व',
+			nameEn: 'Maghe Sankranti / Maghi'
+		},
 		{ month: 10, day: 16, dateNe: 'माघ १६', nameNe: 'सहिद दिवस', nameEn: "Martyrs' Day" },
 		{ month: 10, day: 24, dateNe: 'माघ २४', nameNe: 'सोनम ल्होसार', nameEn: 'Sonam Lhosar' },
-		{ month: 11, day: 7, dateNe: 'फागुन ७', nameNe: 'राष्ट्रिय प्रजातन्त्र दिवस', nameEn: 'Democracy Day' },
+		{
+			month: 11,
+			day: 7,
+			dateNe: 'फागुन ७',
+			nameNe: 'राष्ट्रिय प्रजातन्त्र दिवस',
+			nameEn: 'Democracy Day'
+		},
 		{ month: 11, day: 22, dateNe: 'फागुन २२', nameNe: 'महाशिवरात्री', nameEn: 'Maha Shivaratri' },
 		{ month: 12, day: 7, dateNe: 'चैत ७', nameNe: 'फागु पूर्णिमा (होली)', nameEn: 'Fagu Purnima (Holi)' }
 	];
@@ -477,7 +566,7 @@
 					)}
 				</p>
 			</div>
-			<button type="button" class="btn btn-outline btn-sm" onclick={onOpenPatro}>
+			<button type="button" class="btn btn-tonal btn-sm" onclick={onOpenPatro}>
 				{pickText(prefs.locale, 'Open Patro in keyboard', 'किबोर्डमै पात्रो खोल्नुहोस्')}
 			</button>
 		</div>
@@ -486,158 +575,163 @@
 			<div class="status-box" role="status">{loadError}</div>
 		{:else if !ready || !monthGrid}
 			<div class="patro-skeleton" aria-busy="true">
-				<span>{pickText(prefs.locale, 'Loading Bikram Sambat calendar...', 'नेपाली पात्रो लोड हुँदैछ...')}</span>
+				<ExpressiveLoadingIndicator
+					size="md"
+					contained
+					label={pickText(prefs.locale, 'Loading Bikram Sambat calendar', 'नेपाली पात्रो लोड हुँदैछ')}
+				/>
+				<span>{pickText(prefs.locale, 'Loading Bikram Sambat calendar…', 'नेपाली पात्रो लोड हुँदैछ…')}</span>
 			</div>
 		{:else}
 			<div class="patro-grid">
 				<!-- Left Column: Full BS Month Calendar Grid + Holidays Preview -->
 				<div class="patro-main">
-				<div class="calendar-surface">
-					<div class="cal-header">
-						<button
-							type="button"
-							class="cal-nav-btn"
-							onclick={prevMonth}
-							disabled={viewYear <= 1970 && viewMonth <= 1}
-							aria-label={pickText(prefs.locale, 'Previous BS month', 'अघिल्लो महिना')}
-						>
-							<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-								<path d="M15 6l-6 6 6 6" />
-							</svg>
-						</button>
-
-						<div class="cal-heading-group">
-							<div class="cal-heading-row">
-								<h3 class="cal-month-title" lang="ne">{monthGrid.monthNepali} {nepaliYearStr}</h3>
-								<select
-									class="year-picker"
-									aria-label={pickText(prefs.locale, 'Select Bikram Sambat year', 'विक्रम संवत् वर्ष छान्नुहोस्')}
-									bind:value={viewYear}
-								>
-									{#each BS_YEARS as y (y)}
-										<option value={y}>{y} BS</option>
-									{/each}
-								</select>
-							</div>
-							<div class="cal-ad-subtitle">{adRangeSubtitle}</div>
-						</div>
-
-						<button
-							type="button"
-							class="cal-nav-btn"
-							onclick={nextMonth}
-							disabled={viewYear >= 2100 && viewMonth >= 12}
-							aria-label={pickText(prefs.locale, 'Next BS month', 'अर्को महिना')}
-						>
-							<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-								<path d="M9 6l6 6-6 6" />
-							</svg>
-						</button>
-					</div>
-
-					{#if isViewingDifferentMonth}
-						<div class="today-jump-bar">
-							<button type="button" class="today-jump-btn" onclick={jumpToToday}>
-								{pickText(prefs.locale, 'आज · Today', 'आज · Today')}
-							</button>
-						</div>
-					{/if}
-
-					<div class="weekday-header" aria-hidden="true">
-						{#each WEEKDAYS_NE as wd, idx (wd)}
-							<div class="weekday-cell" class:weekend={idx === 0 || idx === 6} lang="ne">
-								{wd}
-							</div>
-						{/each}
-					</div>
-
-					<div
-						class="days-matrix"
-						role="grid"
-						aria-label={`${monthGrid.monthEnglish} ${monthGrid.year}`}
-					>
-						{#each leadingBlanks as _, i (`blank-${i}`)}
-							<div class="day-blank" aria-hidden="true"></div>
-						{/each}
-						{#each monthGrid.days as day, idx (day.day)}
-							{@const col = (monthGrid.firstWeekday + idx) % 7}
-							{@const weekend = col === 0 || col === 6}
-							{@const isToday = isTodayCell(day)}
-							{@const isSelected = isSelectedCell(day)}
+					<div class="calendar-surface">
+						<div class="cal-header">
 							<button
 								type="button"
-								class="day-cell"
-								class:weekend
-								class:today={isToday}
-								class:selected={isSelected && !isToday}
-								aria-pressed={isSelected}
-								aria-current={isToday ? 'date' : undefined}
-								aria-label={`${monthGrid.monthEnglish} ${day.day}, ${monthGrid.year} BS (${formatAdShort(day.ad)})`}
-								onclick={() => void selectDay(day)}
+								class="cal-nav-btn"
+								onclick={prevMonth}
+								disabled={viewYear <= 1970 && viewMonth <= 1}
+								aria-label={pickText(prefs.locale, 'Previous BS month', 'अघिल्लो महिना')}
 							>
-								<span class="day-bs" lang="ne">{day.dayNepali}</span>
-								<span class="day-ad">{formatDayAdLabel(day)}</span>
+								<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+									<path d="M15 6l-6 6 6 6" />
+								</svg>
 							</button>
-						{/each}
-					</div>
-				</div>
 
-				<div class="holidays-preview-panel" aria-labelledby="patro-holidays-heading">
-					<div class="holidays-head">
-						<div class="holidays-title-wrap">
-							<h3 id="patro-holidays-heading">
-								{pickText(
-									prefs.locale,
-									'Nepal holidays preview',
-									'नेपालका सार्वजनिक बिदा (पूर्वावलोकन)'
-								)}
-							</h3>
-							<span class="holidays-scope">
-								{pickText(
-									prefs.locale,
-									'Example format',
-									'नमुना ढाँचा'
-								)}
+							<div class="cal-heading-group">
+								<div class="cal-heading-row">
+									<h3 class="cal-month-title" lang="ne">{monthGrid.monthNepali} {nepaliYearStr}</h3>
+									<select
+										class="year-picker"
+										aria-label={pickText(
+											prefs.locale,
+											'Select Bikram Sambat year',
+											'विक्रम संवत् वर्ष छान्नुहोस्'
+										)}
+										bind:value={viewYear}
+									>
+										{#each BS_YEARS as y (y)}
+											<option value={y}>{y} BS</option>
+										{/each}
+									</select>
+								</div>
+								<div class="cal-ad-subtitle">{adRangeSubtitle}</div>
+							</div>
+
+							<button
+								type="button"
+								class="cal-nav-btn"
+								onclick={nextMonth}
+								disabled={viewYear >= 2100 && viewMonth >= 12}
+								aria-label={pickText(prefs.locale, 'Next BS month', 'अर्को महिना')}
+							>
+								<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+									<path d="M9 6l6 6-6 6" />
+								</svg>
+							</button>
+						</div>
+
+						{#if isViewingDifferentMonth}
+							<div class="today-jump-bar">
+								<button type="button" class="today-jump-btn" onclick={jumpToToday}>
+									{pickText(prefs.locale, 'Jump to today (आज)', 'आजको मितिमा जानुहोस्')}
+								</button>
+							</div>
+						{/if}
+
+						<div class="weekday-header" aria-hidden="true">
+							{#each WEEKDAYS_NE as wd, idx (wd)}
+								<div class="weekday-cell" class:weekend={idx === 0 || idx === 6} lang="ne">
+									{wd}
+								</div>
+							{/each}
+						</div>
+
+						<div
+							class="days-matrix"
+							role="grid"
+							aria-label={`${monthGrid.monthEnglish} ${monthGrid.year}`}
+						>
+							{#each leadingBlanks as _, i (`blank-${i}`)}
+								<div class="day-blank" aria-hidden="true"></div>
+							{/each}
+							{#each monthGrid.days as day, idx (day.day)}
+								{@const col = (monthGrid.firstWeekday + idx) % 7}
+								{@const weekend = col === 0 || col === 6}
+								{@const isToday = isTodayCell(day)}
+								{@const isSelected = isSelectedCell(day)}
+								<button
+									type="button"
+									class="day-cell"
+									class:weekend
+									class:today={isToday}
+									class:selected={isSelected && !isToday}
+									aria-pressed={isSelected}
+									aria-current={isToday ? 'date' : undefined}
+									aria-label={`${monthGrid.monthEnglish} ${day.day}, ${monthGrid.year} BS (${formatAdShort(day.ad)})`}
+									onclick={() => void selectDay(day)}
+								>
+									<span class="day-bs" lang="ne">{day.dayNepali}</span>
+									<span class="day-ad">{formatDayAdLabel(day)}</span>
+								</button>
+							{/each}
+						</div>
+					</div>
+
+					<div class="holidays-preview-panel" aria-labelledby="patro-holidays-heading">
+						<div class="holidays-head">
+							<div class="holidays-title-wrap">
+								<h3 id="patro-holidays-heading">
+									{pickText(
+										prefs.locale,
+										'Nepal holidays preview',
+										'नेपालका सार्वजनिक बिदा (पूर्वावलोकन)'
+									)}
+								</h3>
+								<span class="holidays-scope">
+									{pickText(prefs.locale, 'Example format', 'नमुना ढाँचा')}
+								</span>
+							</div>
+							<span class="coming-soon-pill">
+								{pickText(prefs.locale, 'Coming soon', 'चाँडै आउँदै')}
 							</span>
 						</div>
-						<span class="coming-soon-pill">
-							{pickText(prefs.locale, 'Coming soon', 'चाँडै आउँदै')}
-						</span>
-					</div>
 
-					<div class="holidays-list" role="list">
-						{#each visibleHolidayExamples as item (`${item.month}-${item.day}-${item.nameEn}`)}
-							{@const clickable = item.month === viewMonth}
-							<div class="holiday-row" role="listitem">
-								{#if clickable}
-									<button
-										type="button"
-										class="holiday-date-chip interactive"
-										lang="ne"
-										onclick={() => void jumpToHolidayDay(item)}
-										aria-label={`${item.dateNe}: ${item.nameEn}`}
-									>
-										{item.dateNe}
-									</button>
-								{:else}
-									<span class="holiday-date-chip" lang="ne">{item.dateNe}</span>
-								{/if}
-								<div class="holiday-names">
-									<span class="holiday-ne" lang="ne">{item.nameNe}</span>
-									<span class="holiday-en">{item.nameEn}</span>
+						<div class="holidays-list" role="list">
+							{#each visibleHolidayExamples as item (`${item.month}-${item.day}-${item.nameEn}`)}
+								{@const clickable = item.month === viewMonth}
+								<div class="holiday-row" role="listitem">
+									{#if clickable}
+										<button
+											type="button"
+											class="holiday-date-chip interactive"
+											lang="ne"
+											onclick={() => void jumpToHolidayDay(item)}
+											aria-label={`${item.dateNe}: ${item.nameEn}`}
+										>
+											{item.dateNe}
+										</button>
+									{:else}
+										<span class="holiday-date-chip" lang="ne">{item.dateNe}</span>
+									{/if}
+									<div class="holiday-names">
+										<span class="holiday-ne" lang="ne">{item.nameNe}</span>
+										<span class="holiday-en">{item.nameEn}</span>
+									</div>
 								</div>
-							</div>
-						{/each}
-					</div>
+							{/each}
+						</div>
 
-					<p class="holidays-footnote">
-						{pickText(
-							prefs.locale,
-							'Holiday data is not live in the calendar yet. Official Nepal public holiday markers will be added in a future update.',
-							'सार्वजनिक बिदा विवरण अहिले पात्रोमा प्रत्यक्ष छैन। आगामी अद्यावधिकमा नेपालका आधिकारिक बिदा चिह्न थपिनेछन्।'
-						)}
-					</p>
-				</div>
+						<p class="holidays-footnote">
+							{pickText(
+								prefs.locale,
+								'Holiday data is not live in the calendar yet. Official Nepal public holiday markers will be added in a future update.',
+								'सार्वजनिक बिदा विवरण अहिले पात्रोमा प्रत्यक्ष छैन। आगामी अद्यावधिकमा नेपालका आधिकारिक बिदा चिह्न थपिनेछन्।'
+							)}
+						</p>
+					</div>
 				</div>
 
 				<!-- Right Column: Android Home-Screen Widget Preview + All 6 Exact Insert Formats -->
@@ -693,8 +787,19 @@
 							</span>
 						</div>
 
+						<div class="formats-filter">
+							<ConnectedButtonGroup
+								items={formatFilterItems}
+								value={formatGroup}
+								onchange={(id) => (formatGroup = id as FormatGroupFilter)}
+								ariaLabel={pickText(prefs.locale, 'Filter date formats', 'मिति ढाँचा छान्नुहोस्')}
+								size="sm"
+								variant="tonal"
+							/>
+						</div>
+
 						<div class="formats-list" role="list">
-							{#each sixFormats as entry (entry.key)}
+							{#each visibleFormats as entry (entry.key)}
 								{@const copied = copiedFormatKey === entry.key}
 								<div class="format-row" role="listitem">
 									<div class="format-text">
@@ -744,18 +849,19 @@
 
 <style>
 	.patro-showcase {
-		padding: clamp(2.25rem, 4.5vw, 3.6rem) 0;
-		background: var(--surface-subtle);
-		border-top: 1px solid var(--border-subtle);
-		border-bottom: 1px solid var(--border-subtle);
+		padding: clamp(2.5rem, 4.8vw, 4rem) 0;
+		background: var(--surface-container-low);
+		border-top: 1px solid var(--outline-hairline);
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.section-head {
-		margin-bottom: 1.45rem;
+		margin-bottom: 1.5rem;
 	}
 
 	.section-head h2 {
-		margin-bottom: 0.3rem;
+		margin-bottom: 0.35rem;
+		font-size: var(--type-headline-emphasized);
 	}
 
 	.section-head p {
@@ -775,11 +881,14 @@
 	.status-box,
 	.patro-skeleton {
 		min-height: 360px;
-		display: grid;
-		place-items: center;
-		border-radius: var(--radius-lg);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-elevated);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.85rem;
+		border-radius: var(--radius-xl);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
 		color: var(--ink-muted);
 		font-size: 0.94rem;
 	}
@@ -807,10 +916,11 @@
 	}
 
 	.calendar-surface {
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-lg);
-		padding: 1.15rem 1.2rem 1.2rem;
+		background: var(--surface-container-lowest);
+		border: 1px solid var(--outline-hairline);
+		box-shadow: var(--shadow-tonal);
+		border-radius: var(--radius-xl);
+		padding: 1.2rem 1.25rem 1.25rem;
 		min-width: 0;
 	}
 
@@ -819,15 +929,15 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.65rem;
-		margin-bottom: 0.85rem;
+		margin-bottom: 0.9rem;
 	}
 
 	.cal-nav-btn {
 		width: 40px;
 		height: 40px;
-		border-radius: 50%;
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
+		border-radius: var(--radius-pill);
+		border: 1px solid transparent;
+		background: var(--surface-container-low);
 		color: var(--ink-primary);
 		display: inline-grid;
 		place-items: center;
@@ -835,18 +945,20 @@
 		flex-shrink: 0;
 		touch-action: manipulation;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.cal-nav-btn:hover:not(:disabled) {
-		border-color: var(--border-control);
-		background: var(--surface-well);
+	@media (hover: hover) and (pointer: fine) {
+		.cal-nav-btn:hover:not(:disabled) {
+			background: var(--surface-container-high);
+		}
 	}
 
 	.cal-nav-btn:active:not(:disabled) {
 		transform: scale(0.95);
+		border-radius: var(--shape-morph-active);
 	}
 
 	.cal-nav-btn:disabled {
@@ -882,7 +994,7 @@
 	.cal-month-title {
 		margin: 0;
 		font-family: var(--font-display);
-		font-size: clamp(1.2rem, 1.9vw, 1.48rem);
+		font-size: clamp(1.22rem, 1.9vw, 1.5rem);
 		font-weight: 700;
 		line-height: 1.2;
 		color: var(--ink-primary);
@@ -891,13 +1003,13 @@
 	.year-picker {
 		width: auto;
 		min-height: 34px;
-		padding: 0.2rem 0.55rem;
+		padding: 0.22rem 0.6rem;
 		font-size: 0.84rem;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
+		border-radius: var(--radius-pill);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-low);
 		color: var(--ink-primary);
 		cursor: pointer;
 	}
@@ -915,25 +1027,27 @@
 	}
 
 	.today-jump-btn {
-		padding: 0.3rem 0.85rem;
-		border-radius: 999px;
-		border: 1px solid var(--accent-primary);
-		background: var(--accent-primary-soft);
-		color: var(--accent-primary-text);
+		padding: 0.34rem 0.92rem;
+		border-radius: var(--radius-pill);
+		border: 1px solid transparent;
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 		font-size: 0.82rem;
 		font-weight: 600;
 		cursor: pointer;
 		white-space: nowrap;
 		touch-action: manipulation;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.today-jump-btn:hover {
-		background: var(--accent-primary);
-		color: var(--ink-on-accent);
+	@media (hover: hover) and (pointer: fine) {
+		.today-jump-btn:hover {
+			background: var(--accent-primary);
+			color: var(--ink-on-accent);
+		}
 	}
 
 	.today-jump-btn:active {
@@ -948,9 +1062,9 @@
 	}
 
 	.weekday-header {
-		margin-bottom: 0.35rem;
-		padding-bottom: 0.4rem;
-		border-bottom: 1px solid var(--border-subtle);
+		margin-bottom: 0.38rem;
+		padding-bottom: 0.42rem;
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.weekday-cell {
@@ -985,15 +1099,14 @@
 		touch-action: manipulation;
 		user-select: none;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			transform var(--motion-effects-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
-		.day-cell:hover:not(.today) {
-			background: var(--surface-subtle);
-			border-color: var(--border-subtle);
+		.day-cell:hover:not(.today):not(.selected) {
+			background: var(--surface-container-low);
 		}
 	}
 
@@ -1021,15 +1134,20 @@
 	}
 
 	.day-cell.selected {
-		background: var(--accent-primary-soft);
-		border-color: var(--accent-primary);
-		box-shadow: inset 0 0 0 1px var(--accent-primary);
+		border-radius: var(--radius-pill);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
+	}
+
+	.day-cell.selected .day-ad {
+		color: var(--on-secondary-container);
+		opacity: 0.82;
 	}
 
 	.day-cell.today {
+		border-radius: var(--radius-pill);
 		background: var(--accent-primary);
 		color: var(--ink-on-accent);
-		border-color: var(--accent-primary);
 	}
 
 	.day-cell.today .day-bs,
@@ -1061,7 +1179,7 @@
 		}
 	}
 
-	/* Right Column: Sibling Panels (zero card-in-card) */
+	/* Right Column: Sibling Tonal Panels */
 	.patro-side {
 		display: flex;
 		flex-direction: column;
@@ -1071,10 +1189,11 @@
 	}
 
 	.widget-panel {
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-lg);
-		padding: 1rem 1.15rem 1.1rem;
+		background: var(--surface-container-lowest);
+		border: 1px solid var(--outline-hairline);
+		box-shadow: var(--shadow-tonal);
+		border-radius: var(--radius-xl);
+		padding: 1.05rem 1.2rem 1.15rem;
 	}
 
 	.widget-meta-row {
@@ -1083,7 +1202,7 @@
 		justify-content: space-between;
 		gap: 0.5rem;
 		flex-wrap: wrap;
-		margin-bottom: 0.7rem;
+		margin-bottom: 0.72rem;
 	}
 
 	.widget-caption {
@@ -1095,10 +1214,10 @@
 	.today-pill {
 		font-size: 0.76rem;
 		font-weight: 600;
-		padding: 0.16rem 0.55rem;
-		border-radius: 999px;
-		background: var(--accent-primary-soft);
-		color: var(--accent-primary-text);
+		padding: 0.18rem 0.6rem;
+		border-radius: var(--radius-pill);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 		white-space: nowrap;
 	}
 
@@ -1106,9 +1225,9 @@
 		display: flex;
 		align-items: center;
 		gap: 1.1rem;
-		padding: 0.85rem 1rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
+		padding: 0.9rem 1.05rem;
+		border-radius: var(--radius-lg);
+		background: var(--surface-container-low);
 	}
 
 	.widget-day-num {
@@ -1126,7 +1245,7 @@
 		flex-direction: column;
 		gap: 0.1rem;
 		min-width: 0;
-		border-left: 1px solid var(--border-subtle);
+		border-left: 1px solid var(--outline-hairline);
 		padding-left: 1rem;
 	}
 
@@ -1157,10 +1276,11 @@
 
 	/* 6 Date Formats Panel */
 	.formats-panel {
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-lg);
-		padding: 1rem 1.15rem;
+		background: var(--surface-container-lowest);
+		border: 1px solid var(--outline-hairline);
+		box-shadow: var(--shadow-tonal);
+		border-radius: var(--radius-xl);
+		padding: 1.05rem 1.2rem;
 		display: flex;
 		flex-direction: column;
 		flex: 1;
@@ -1173,7 +1293,7 @@
 		justify-content: space-between;
 		gap: 0.65rem;
 		flex-wrap: wrap;
-		margin-bottom: 0.7rem;
+		margin-bottom: 0.65rem;
 	}
 
 	.formats-title-group {
@@ -1199,16 +1319,20 @@
 	.offset-badge {
 		font-size: 0.78rem;
 		font-weight: 600;
-		padding: 0.18rem 0.6rem;
-		border-radius: 999px;
-		background: var(--surface-subtle);
+		padding: 0.2rem 0.65rem;
+		border-radius: var(--radius-pill);
+		background: var(--surface-container-low);
 		color: var(--ink-secondary);
 		white-space: nowrap;
 	}
 
 	.offset-badge.is-today {
-		background: var(--accent-primary-soft);
-		color: var(--accent-primary-text);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
+	}
+
+	.formats-filter {
+		margin-bottom: 0.7rem;
 	}
 
 	.formats-list {
@@ -1224,7 +1348,7 @@
 		justify-content: space-between;
 		gap: 0.65rem;
 		padding: 0.52rem 0;
-		border-top: 1px solid var(--border-subtle);
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.format-text {
@@ -1263,10 +1387,10 @@
 
 	.fmt-btn {
 		min-height: 32px;
-		padding: 0.25rem 0.62rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
+		padding: 0.26rem 0.72rem;
+		border-radius: var(--radius-pill);
+		border: 1px solid transparent;
+		background: var(--surface-container-low);
 		color: var(--ink-primary);
 		font-size: 0.78rem;
 		font-weight: 600;
@@ -1274,51 +1398,53 @@
 		cursor: pointer;
 		touch-action: manipulation;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.fmt-btn:hover {
-		border-color: var(--border-control);
-		background: var(--surface-well);
+	@media (hover: hover) and (pointer: fine) {
+		.fmt-btn:hover {
+			background: var(--surface-container-high);
+		}
 	}
 
 	.fmt-btn:active {
 		transform: scale(0.96);
+		border-radius: var(--shape-morph-active);
 	}
 
 	/* Reserved width so Copy -> Copied never shifts layout */
 	.copy-btn {
-		min-width: 4.5rem;
+		min-width: 4.6rem;
 		text-align: center;
 	}
 
 	.copy-btn.copied {
 		background: var(--status-success-bg);
-		border-color: var(--status-success);
 		color: var(--status-success);
 	}
 
 	.insert-btn {
-		border-color: var(--accent-primary);
-		background: transparent;
-		color: var(--accent-primary-text);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 	}
 
-	.insert-btn:hover {
-		background: var(--accent-primary);
-		color: var(--ink-on-accent);
-		border-color: var(--accent-primary);
+	@media (hover: hover) and (pointer: fine) {
+		.insert-btn:hover {
+			background: var(--accent-primary);
+			color: var(--ink-on-accent);
+		}
 	}
 
 	/* Holidays Preview Panel (Left Column below 30-day grid) */
 	.holidays-preview-panel {
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-lg);
-		padding: 1rem 1.15rem;
+		background: var(--surface-container-lowest);
+		border: 1px solid var(--outline-hairline);
+		box-shadow: var(--shadow-tonal);
+		border-radius: var(--radius-xl);
+		padding: 1.05rem 1.2rem;
 		display: flex;
 		flex-direction: column;
 		flex: 1;
@@ -1357,11 +1483,10 @@
 	.coming-soon-pill {
 		font-size: 0.76rem;
 		font-weight: 600;
-		padding: 0.18rem 0.62rem;
-		border-radius: 999px;
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
-		color: var(--ink-secondary);
+		padding: 0.2rem 0.65rem;
+		border-radius: var(--radius-pill);
+		background: var(--tertiary-container);
+		color: var(--on-tertiary-container);
 		white-space: nowrap;
 	}
 
@@ -1374,17 +1499,17 @@
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
-		padding: 0.46rem 0;
-		border-top: 1px solid var(--border-subtle);
+		padding: 0.48rem 0;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.holiday-date-chip {
 		min-width: 4.5rem;
 		text-align: center;
-		padding: 0.22rem 0.55rem;
-		border-radius: var(--radius-sm);
-		background: var(--accent-primary-soft);
-		color: var(--accent-primary-text);
+		padding: 0.24rem 0.6rem;
+		border-radius: var(--radius-pill);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 		border: 1px solid transparent;
 		font-size: 0.8rem;
 		font-weight: 700;
@@ -1397,16 +1522,16 @@
 		cursor: pointer;
 		touch-action: manipulation;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.holiday-date-chip.interactive:hover {
-		border-color: var(--accent-primary);
-		background: var(--accent-primary);
-		color: var(--ink-on-accent);
+	@media (hover: hover) and (pointer: fine) {
+		.holiday-date-chip.interactive:hover {
+			background: var(--accent-primary);
+			color: var(--ink-on-accent);
+		}
 	}
 
 	.holiday-date-chip.interactive:active {
@@ -1436,9 +1561,9 @@
 	.holidays-footnote {
 		margin: auto 0 0;
 		padding-top: 0.55rem;
-		border-top: 1px solid var(--border-subtle);
+		border-top: 1px solid var(--outline-hairline);
 		font-size: 0.8rem;
-		line-height: 1.45;
+		line-height: 1.48;
 		color: var(--ink-muted);
 	}
 </style>

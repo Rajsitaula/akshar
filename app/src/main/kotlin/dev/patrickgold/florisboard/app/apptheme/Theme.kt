@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021-2025 The FlorisBoard Contributors
+ * Modified 2026 by The Akshar Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,23 +20,51 @@ package dev.patrickgold.florisboard.app.apptheme
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import dev.patrickgold.florisboard.app.AppTheme
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.jetpref.datastore.model.collectAsState
-import org.florisboard.lib.color.neutralDynamicColorScheme
+import org.florisboard.lib.color.AKSHAR_CRIMSON
+import org.florisboard.lib.color.expressiveDynamicColorScheme
 import org.florisboard.lib.color.systemAccentOrDefault
 import org.florisboard.lib.compose.LocalReducedMotion
+import org.florisboard.lib.compose.rememberAksharMotionScheme
 import org.florisboard.lib.compose.rememberReducedMotionEnabled
 
+/**
+ * Pure Material 3 Expressive color scheme resolver used by [FlorisAppTheme] and visual tests.
+ * Uses [com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2025] and
+ * [com.materialkolor.PaletteStyle.Expressive] anchored to Akshar's brand harmony when the default
+ * Akshar Crimson seed is active, or dynamically derived from wallpaper/custom user accent color.
+ */
+fun resolveAksharAppColorScheme(
+    theme: AppTheme,
+    seedColor: Color = AKSHAR_CRIMSON,
+    systemDark: Boolean = false,
+    useBrandHarmony: Boolean = (seedColor == AKSHAR_CRIMSON),
+): ColorScheme {
+    val isDark = when (theme) {
+        AppTheme.AUTO, AppTheme.AUTO_AMOLED -> systemDark
+        AppTheme.DARK, AppTheme.AMOLED_DARK -> true
+        AppTheme.LIGHT -> false
+    }
+    val isAmoled = theme == AppTheme.AMOLED_DARK || (theme == AppTheme.AUTO_AMOLED && systemDark)
+    return expressiveDynamicColorScheme(
+        primary = seedColor,
+        isDark = isDark,
+        isAmoled = isAmoled,
+        useAksharBrandHarmony = useBrandHarmony,
+    )
+}
 
 @Composable
 fun getColorScheme(
@@ -45,26 +74,16 @@ fun getColorScheme(
     val accentColor by prefs.other.accentColor.collectAsState()
 
     val seedColor = systemAccentOrDefault(accentColor)
+    val useBrandHarmony = accentColor.isUnspecified && seedColor == AKSHAR_CRIMSON
     val systemDark = isSystemInDarkTheme()
 
-    return remember(theme, seedColor, systemDark) {
-        when (theme) {
-            AppTheme.AUTO, AppTheme.AUTO_AMOLED -> {
-                neutralDynamicColorScheme(
-                    primary = seedColor,
-                    isDark = systemDark,
-                    isAmoled = theme == AppTheme.AUTO_AMOLED,
-                )
-            }
-
-            AppTheme.DARK, AppTheme.LIGHT -> {
-                neutralDynamicColorScheme(primary = seedColor, isDark = theme == AppTheme.DARK)
-            }
-
-            AppTheme.AMOLED_DARK -> {
-                neutralDynamicColorScheme(primary = seedColor, isDark = true, isAmoled = true)
-            }
-        }
+    return remember(theme, seedColor, systemDark, useBrandHarmony) {
+        resolveAksharAppColorScheme(
+            theme = theme,
+            seedColor = seedColor,
+            systemDark = systemDark,
+            useBrandHarmony = useBrandHarmony,
+        )
     }
 }
 
@@ -79,6 +98,7 @@ fun FlorisAppTheme(
 ) {
     val colors = getColorScheme(theme = theme)
     val reducedMotion = rememberReducedMotionEnabled()
+    val motionScheme = rememberAksharMotionScheme(reducedMotion)
 
     val darkTheme =
         theme == AppTheme.DARK
@@ -97,8 +117,9 @@ fun FlorisAppTheme(
     }
 
     CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = colors,
+            motionScheme = motionScheme,
             shapes = Shapes,
             typography = Typography,
             content = content,

@@ -7,6 +7,12 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		ExpressiveToggle,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
+	import {
 		ApiError,
 		getTranslitQueue,
 		getTranslitStats,
@@ -149,7 +155,15 @@
 
 	let subMode = $state<TranslitReviewMode>('verify_pair');
 	let selectedCategory = $state<TranslitCategory | ''>('');
-	let subTabEls = $state<Record<string, HTMLButtonElement | null>>({});
+
+	const subModeItems = $derived<ConnectedButtonItem[]>(
+		SUB_MODES.map((m) => ({
+			id: m.id,
+			label: pickText(locale, m.labelEn, m.labelNe),
+			badge: m.code,
+			lang: locale
+		}))
+	);
 
 	let publicStats = $state<TranslitPublicStats | null>(null);
 	let queue = $state<TranslitQueueItem[]>([]);
@@ -303,19 +317,6 @@
 		if (subMode === next) return;
 		subMode = next;
 		lastFeedback = '';
-	}
-
-	function handleSubTabKeydown(event: KeyboardEvent, index: number) {
-		let next: number | null = null;
-		if (event.key === 'ArrowRight') next = (index + 1) % SUB_MODES.length;
-		else if (event.key === 'ArrowLeft') next = (index - 1 + SUB_MODES.length) % SUB_MODES.length;
-		else if (event.key === 'Home') next = 0;
-		else if (event.key === 'End') next = SUB_MODES.length - 1;
-		if (next === null) return;
-		event.preventDefault();
-		const target = SUB_MODES[next];
-		selectSubMode(target.id);
-		subTabEls[target.id]?.focus();
 	}
 
 	async function advanceAfterItem(sentenceId: string) {
@@ -762,30 +763,17 @@
 			</div>
 		</div>
 	{:else}
-		<!-- 4 Sub-Mode Tabs (§8 A / B / C / D) -->
-		<div
-			class="submode-tablist"
-			role="tablist"
-			aria-label={t('Roman-Nepali verification modes', 'रोमन-नेपाली प्रमाणीकरण विधाहरू')}
-		>
-			{#each SUB_MODES as mode, idx (mode.id)}
-				<button
-					type="button"
-					role="tab"
-					id="{uid}-subtab-{mode.id}"
-					aria-selected={subMode === mode.id}
-					aria-controls="{uid}-subpanel"
-					tabindex={subMode === mode.id ? 0 : -1}
-					class="submode-btn"
-					class:active={subMode === mode.id}
-					bind:this={subTabEls[mode.id]}
-					onclick={() => selectSubMode(mode.id)}
-					onkeydown={(e) => handleSubTabKeydown(e, idx)}
-				>
-					<span class="submode-code" aria-hidden="true">{mode.code}</span>
-					<span>{pickText(locale, mode.labelEn, mode.labelNe)}</span>
-				</button>
-			{/each}
+		<!-- 4 Sub-Mode Connected Group (§8 A / B / C / D) -->
+		<div class="submode-group-wrap">
+			<ConnectedButtonGroup
+				items={subModeItems}
+				value={subMode}
+				onchange={(next) => selectSubMode(next as TranslitReviewMode)}
+				ariaLabel={t('Roman-Nepali verification modes', 'रोमन-नेपाली प्रमाणीकरण विधाहरू')}
+				size="sm"
+				variant="primary"
+				wrap={true}
+			/>
 		</div>
 
 		<!-- Toolbar: Sub-mode reminder, Category filter (all 23 categories), Session counter -->
@@ -837,15 +825,20 @@
 
 		<div
 			id="{uid}-subpanel"
-			role="tabpanel"
-			aria-labelledby="{uid}-subtab-{subMode}"
+			role="region"
+			aria-label={pickText(locale, activeSubSpec.labelEn, activeSubSpec.labelNe)}
 			class="stack-md"
 		>
 			{#if queueState === 'loading'}
-				<div class="verify-well">
-					<p role="status">
+				<div class="verify-well loading-well" role="status" aria-live="polite">
+					<ExpressiveLoadingIndicator
+						size="md"
+						contained={true}
+						label={t('Loading next sentence', 'अर्को वाक्य लोड हुँदैछ')}
+					/>
+					<span>
 						{t('Loading next sentence to verify…', 'प्रमाणीकरणका लागि अर्को वाक्य लोड हुँदैछ…')}
-					</p>
+					</span>
 				</div>
 			{:else if queueState === 'offline'}
 				<div class="callout callout-amber stack-sm" role="alert">
@@ -1021,44 +1014,45 @@
 							targetLabel={t('Inserts into Nepali Unicode field', 'नेपाली युनिकोड कोठामा थपिन्छ')}
 						/>
 
-						<!-- §5 Separate grammatical polish (collapsible, never replaces transliteration) -->
-						<details class="grammar-details" bind:open={showGrammarBox}>
-							<summary>
-								{t(
-									'Separate grammatical polish (optional — does not replace transliteration)',
-									'छुट्टै व्याकरण सुधार (ऐच्छिक — यसले लिप्यान्तरणलाई बदल्दैन)'
+						<!-- §5 Separate grammatical polish (toggleable, never replaces transliteration) -->
+						<div class="grammar-section stack-sm">
+							<ExpressiveToggle
+								variant="switch"
+								checked={showGrammarBox}
+								onchange={(next) => (showGrammarBox = next)}
+								label={t('Separate grammatical polish (optional)', 'छुट्टै व्याकरण सुधार (ऐच्छिक)')}
+								description={t(
+									'Does not replace transliteration; only for an optional standard-grammar rewrite.',
+									'यसले लिप्यान्तरण बदल्दैन; छुट्टै शुद्ध मानक व्याकरणीय रूप सुझाउन मात्र।'
 								)}
-							</summary>
-							<div class="grammar-body stack-sm">
-								<p class="form-hint">
-									{t(
-										'Transliteration preserves spoken phrasing. Use this optional field only if you also want to suggest a separate standard-grammar rewrite.',
-										'लिप्यान्तरणले बोलचालको रूप जोगाउँछ। यदि छुट्टै शुद्ध व्याकरणीय रूप पनि सुझाव दिन चाहनुहुन्छ भने मात्र यहाँ लेख्नुहोस्।'
-									)}
-								</p>
-								<textarea
-									id="{uid}-modea-grammar"
-									rows="2"
-									lang="ne"
-									class="deva-textarea"
-									bind:this={modeAGrammarEl}
-									bind:value={correctedGrammar}
-									disabled={submitting}
-									placeholder={t(
-										'Optional polished standard Nepali sentence…',
-										'ऐच्छिक शुद्ध मानक नेपाली वाक्य…'
-									)}
-								></textarea>
-								<DevanagariHelperStrip
-									defaultOpen={false}
-									onInsert={(txt) =>
-										void insertIntoField(modeAGrammarEl, correctedGrammar, txt, (v) => (correctedGrammar = v))}
-									onReplace={(txt) =>
-										void replaceField(modeAGrammarEl, txt, (v) => (correctedGrammar = v))}
-									targetLabel={t('Inserts into optional grammar polish', 'ऐच्छिक व्याकरण सुधारमा थपिन्छ')}
-								/>
-							</div>
-						</details>
+								lang={locale}
+							/>
+							{#if showGrammarBox}
+								<div class="grammar-body stack-sm">
+									<textarea
+										id="{uid}-modea-grammar"
+										rows="2"
+										lang="ne"
+										class="deva-textarea"
+										bind:this={modeAGrammarEl}
+										bind:value={correctedGrammar}
+										disabled={submitting}
+										placeholder={t(
+											'Optional polished standard Nepali sentence…',
+											'ऐच्छिक शुद्ध मानक नेपाली वाक्य…'
+										)}
+									></textarea>
+									<DevanagariHelperStrip
+										defaultOpen={false}
+										onInsert={(txt) =>
+											void insertIntoField(modeAGrammarEl, correctedGrammar, txt, (v) => (correctedGrammar = v))}
+										onReplace={(txt) =>
+											void replaceField(modeAGrammarEl, txt, (v) => (correctedGrammar = v))}
+										targetLabel={t('Inserts into optional grammar polish', 'ऐच्छिक व्याकरण सुधारमा थपिन्छ')}
+									/>
+								</div>
+							{/if}
+						</div>
 
 						<div class="row-wrap">
 							<button
@@ -1067,9 +1061,12 @@
 								disabled={submitting}
 								onclick={() => pendingVerdict && void sendModeAReview(pendingVerdict)}
 							>
-								{submitting
-									? t('Submitting…', 'पठाउँदै…')
-									: t('Confirm & submit review', 'पुष्टि गरी समीक्षा पठाउनुहोस्')}
+								{#if submitting}
+									<ExpressiveLoadingIndicator size="sm" label={t('Submitting', 'पठाउँदै')} />
+									<span>{t('Submitting…', 'पठाउँदै…')}</span>
+								{:else}
+									{t('Confirm & submit review', 'पुष्टि गरी समीक्षा पठाउनुहोस्')}
+								{/if}
 							</button>
 							<button
 								type="button"
@@ -1187,9 +1184,12 @@
 								disabled={submitting}
 								onclick={() => void sendBlindReview()}
 							>
-								{submitting
-									? t('Submitting…', 'पठाउँदै…')
-									: t('Submit & reveal comparison', 'पठाउनुहोस् र तुलना हेर्नुहोस्')}
+								{#if submitting}
+									<ExpressiveLoadingIndicator size="sm" label={t('Submitting', 'पठाउँदै')} />
+									<span>{t('Submitting…', 'पठाउँदै…')}</span>
+								{:else}
+									{t('Submit & reveal comparison', 'पठाउनुहोस् र तुलना हेर्नुहोस्')}
+								{/if}
 							</button>
 							<button
 								type="button"
@@ -1315,9 +1315,12 @@
 							disabled={submitting}
 							onclick={() => void sendMobileRoman()}
 						>
-							{submitting
-								? t('Submitting…', 'पठाउँदै…')
-								: t('Submit mobile Roman spelling', 'मोबाइल रोमन रूप पठाउनुहोस्')}
+							{#if submitting}
+								<ExpressiveLoadingIndicator size="sm" label={t('Submitting', 'पठाउँदै')} />
+								<span>{t('Submitting…', 'पठाउँदै…')}</span>
+							{:else}
+								{t('Submit mobile Roman spelling', 'मोबाइल रोमन रूप पठाउनुहोस्')}
+							{/if}
 						</button>
 						<button
 							type="button"
@@ -1430,9 +1433,12 @@
 							disabled={submitting}
 							onclick={() => void sendAlternativesValidation()}
 						>
-							{submitting
-								? t('Submitting…', 'पठाउँदै…')
-								: t('Confirm valid interpretations', 'सही रूपहरू पुष्टि गर्नुहोस्')}
+							{#if submitting}
+								<ExpressiveLoadingIndicator size="sm" label={t('Submitting', 'पठाउँदै')} />
+								<span>{t('Submitting…', 'पठाउँदै…')}</span>
+							{:else}
+								{t('Confirm valid interpretations', 'सही रूपहरू पुष्टि गर्नुहोस्')}
+							{/if}
 						</button>
 						<button
 							type="button"
@@ -1461,63 +1467,9 @@
 		gap: 0.4rem;
 	}
 
-	.submode-tablist {
+	.submode-group-wrap {
 		display: flex;
-		flex-wrap: nowrap;
-		gap: 0.45rem;
-		overflow-x: auto;
-		overscroll-behavior-x: contain;
-		padding-bottom: 0.25rem;
-		scrollbar-width: thin;
-	}
-
-	@media (min-width: 56rem) {
-		.submode-tablist {
-			flex-wrap: wrap;
-			overflow-x: visible;
-		}
-	}
-
-	.submode-btn {
-		display: inline-flex;
 		align-items: center;
-		gap: 0.45rem;
-		min-height: 44px;
-		padding: 0.45rem 0.9rem;
-		border-radius: var(--radius-pill);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
-		color: var(--ink-secondary);
-		font-size: 0.9rem;
-		font-weight: 600;
-		white-space: nowrap;
-		flex-shrink: 0;
-		cursor: pointer;
-		touch-action: manipulation;
-		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			color var(--dur-micro) var(--ease-out);
-	}
-
-	.submode-btn.active {
-		background: var(--accent-primary);
-		border-color: var(--accent-primary);
-		color: var(--ink-on-accent);
-	}
-
-	@media (hover: hover) and (pointer: fine) {
-		.submode-btn:not(.active):hover {
-			background: var(--surface-subtle);
-			color: var(--ink-primary);
-		}
-	}
-
-	.submode-code {
-		font-family: var(--font-mono);
-		font-size: 0.76rem;
-		font-weight: 700;
-		opacity: 0.85;
 	}
 
 	.verify-header {
@@ -1526,10 +1478,9 @@
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 0.75rem 1rem;
-		padding: 0.75rem 0.95rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
+		padding: 0.85rem 1.05rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container);
 	}
 
 	.header-left {
@@ -1561,8 +1512,9 @@
 		width: auto;
 		max-width: 100%;
 		min-height: 36px;
-		padding: 0.3rem 0.65rem;
+		padding: 0.3rem 0.7rem;
 		font-size: 0.86rem;
+		border-radius: var(--radius-pill);
 	}
 
 	.header-badges {
@@ -1588,9 +1540,18 @@
 	}
 
 	.verify-well {
-		background: var(--surface-subtle);
-		border-radius: var(--radius-lg);
-		padding: clamp(1.05rem, 2.5vw, 1.65rem);
+		background: var(--surface-container-lowest);
+		border-radius: var(--radius-xl);
+		box-shadow: var(--shadow-tonal);
+		padding: clamp(1.1rem, 2.5vw, 1.7rem);
+	}
+
+	.loading-well {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		color: var(--ink-secondary);
+		font-weight: 500;
 	}
 
 	.item-meta-row {
@@ -1657,8 +1618,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.4rem;
-		padding-top: 0.55rem;
-		border-top: 1px solid var(--border-subtle);
+		padding-top: 0.6rem;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.codemix-label {
@@ -1678,19 +1639,20 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 0.25rem;
-		min-height: 64px;
-		padding: 0.75rem 0.9rem;
+		min-height: 66px;
+		padding: 0.82rem 1rem;
 		border-radius: var(--radius-md);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		text-align: left;
 		cursor: pointer;
 		touch-action: manipulation;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			border-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			transform var(--motion-effects-fast);
 	}
 
 	.choice-btn:active:not(:disabled) {
@@ -1698,12 +1660,16 @@
 	}
 
 	.choice-btn:disabled {
-		opacity: 0.55;
+		opacity: 0.52;
 		cursor: not-allowed;
 	}
 
+	.choice-btn.selected {
+		border-radius: var(--radius-xl);
+	}
+
 	.choice-btn.tone-positive {
-		border-color: var(--status-success);
+		border-color: transparent;
 		background: var(--status-success-bg);
 	}
 
@@ -1711,20 +1677,26 @@
 		color: var(--status-success);
 	}
 
-	.choice-btn.tone-caution:hover:not(:disabled),
 	.choice-btn.tone-caution.selected {
 		border-color: var(--status-warning);
-		background: var(--status-warning-bg);
+		background: var(--tertiary-container);
 	}
 
-	.choice-btn.tone-danger:hover:not(:disabled),
 	.choice-btn.tone-danger.selected {
 		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
+		background: var(--primary-container);
 	}
 
-	.choice-btn.tone-neutral:hover:not(:disabled) {
-		background: var(--surface-subtle);
+	@media (hover: hover) and (pointer: fine) {
+		.choice-btn.tone-caution:hover:not(:disabled) {
+			background: var(--tertiary-container);
+		}
+		.choice-btn.tone-danger:hover:not(:disabled) {
+			background: var(--primary-container);
+		}
+		.choice-btn.tone-neutral:hover:not(:disabled) {
+			background: var(--surface-container-high);
+		}
 	}
 
 	.choice-top {
@@ -1739,7 +1711,7 @@
 		font-size: 1.02rem;
 		font-weight: 700;
 		color: var(--ink-primary);
-		line-height: 1.35;
+		line-height: 1.38;
 	}
 
 	.choice-en {
@@ -1752,19 +1724,17 @@
 		font-family: var(--font-mono);
 		font-size: 0.74rem;
 		font-weight: 700;
-		padding: 0.1rem 0.4rem;
+		padding: 0.1rem 0.42rem;
 		border-radius: var(--radius-xs);
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
+		background: var(--surface-container);
 		color: var(--ink-muted);
 		flex-shrink: 0;
 	}
 
 	.followup-box {
-		padding: 1rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-control);
-		background: var(--surface-subtle);
+		padding: 1.1rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container);
 	}
 
 	.followup-head {
@@ -1787,33 +1757,27 @@
 		line-height: 1.55;
 	}
 
-	.grammar-details {
-		border-top: 1px solid var(--border-subtle);
-		padding-top: 0.65rem;
-	}
-
-	.grammar-details summary {
-		cursor: pointer;
-		font-size: 0.88rem;
-		font-weight: 600;
-		color: var(--ink-secondary);
+	.grammar-section {
+		border-top: 1px solid var(--outline-hairline);
+		padding-top: 0.75rem;
 	}
 
 	.grammar-body {
-		padding-top: 0.65rem;
+		padding-top: 0.35rem;
 	}
 
 	.comparison-card {
-		padding: 1.1rem 1.25rem;
-		border-radius: var(--radius-lg);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
+		padding: 1.2rem 1.35rem;
+		border-radius: var(--radius-xl);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
+		box-shadow: var(--shadow-tonal);
 	}
 
 	.comparison-col {
-		padding: 0.85rem 1rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
+		padding: 0.9rem 1.05rem;
+		border-radius: var(--radius-lg);
+		background: var(--surface-container-low);
 	}
 
 	.alt-cards {
@@ -1826,18 +1790,20 @@
 		display: flex;
 		align-items: flex-start;
 		gap: 0.75rem;
-		min-height: 54px;
-		padding: 0.85rem 1rem;
+		min-height: 56px;
+		padding: 0.9rem 1.05rem;
 		border-radius: var(--radius-md);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
 		cursor: pointer;
 		transition:
-			border-color var(--dur-micro) var(--ease-out),
-			background-color var(--dur-micro) var(--ease-out);
+			border-color var(--motion-effects-fast),
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
 	}
 
 	.alt-card.selected {
+		border-radius: var(--radius-xl);
 		border-color: var(--status-success);
 		background: var(--status-success-bg);
 	}
@@ -1866,5 +1832,14 @@
 
 	.self-start {
 		align-self: flex-start;
+	}
+
+	@media (prefers-contrast: more) {
+		.verify-well,
+		.choice-btn,
+		.alt-card,
+		.comparison-card {
+			border-color: var(--border-control);
+		}
 	}
 </style>

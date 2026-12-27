@@ -1,7 +1,15 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { SITE_COPY, pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
+	import { CURRENT_RELEASE_TAG } from '$lib/releases';
+	import {
+		ConnectedButtonGroup,
+		SplitButton,
+		type ConnectedButtonItem,
+		type SplitButtonMenuItem
+	} from '$lib/components/m3e';
 	import HomeBsCalendar from '$lib/components/HomeBsCalendar.svelte';
 	import HomeEmojiStudio from '$lib/components/HomeEmojiStudio.svelte';
 	import FlagBadge from '$lib/keyboard/FlagBadge.svelte';
@@ -25,8 +33,59 @@
 			(prefs.theme === 'dark' ? 'akshar_himalayan_night' : 'akshar_parchment_day')
 	);
 
+	const heroDownloadMenu = $derived<SplitButtonMenuItem[]>([
+		{
+			id: 'play',
+			label: pickText(prefs.locale, 'Google Play Closed Testing', 'गुगल प्ले क्लोज्ड टेस्टिङ'),
+			description: pickText(
+				prefs.locale,
+				'Offline Complete edition via Google Play',
+				'गुगल प्लेमार्फत Offline Complete संस्करण'
+			),
+			lang: prefs.locale === 'ne' ? 'ne' : 'en',
+			onSelect: () => void goto('/download#google-play-testing')
+		},
+		{
+			id: 'github-apk',
+			label: pickText(
+				prefs.locale,
+				`GitHub Offline APK (${CURRENT_RELEASE_TAG})`,
+				`GitHub अफलाइन APK (${CURRENT_RELEASE_TAG})`
+			),
+			description: pickText(
+				prefs.locale,
+				'Signed direct APKs with SHA-256 checksums',
+				'SHA-256 चेकसमसहित प्रत्यक्ष हस्ताक्षरित APK'
+			),
+			lang: prefs.locale === 'ne' ? 'ne' : 'en',
+			onSelect: () => void goto('/download#apk-editions')
+		},
+		{
+			id: 'fdroid',
+			label: pickText(prefs.locale, 'F-Droid Repository', 'F-Droid रिपोजिटरी'),
+			description: pickText(
+				prefs.locale,
+				'Strict Offline edition via Akshar F-Droid repo',
+				'अक्षर F-Droid रिपोजिटरीबाट पूर्ण अफलाइन संस्करण'
+			),
+			lang: prefs.locale === 'ne' ? 'ne' : 'en',
+			onSelect: () => void goto('/download#fdroid')
+		},
+		{
+			id: 'compare',
+			label: pickText(prefs.locale, 'Compare Android Editions', 'एन्ड्रोइड संस्करण तुलना'),
+			description: pickText(
+				prefs.locale,
+				'Strict Offline, Offline Complete, and Full',
+				'पूर्ण अफलाइन, Offline Complete र पूर्ण संस्करण'
+			),
+			lang: prefs.locale === 'ne' ? 'ne' : 'en',
+			onSelect: () => void goto('/download')
+		}
+	]);
+
 	function themeSwatchStyle(theme: KeyboardTheme): string {
-		const base = theme.colors['--background'] ?? '#EFEAE2';
+		const base = theme.colors['--background'] ?? 'var(--surface-container)';
 		if (theme.backgroundImage) {
 			return `background-color: ${base}; background-image: url('${theme.backgroundImage}'); background-size: cover; background-position: center;`;
 		}
@@ -73,11 +132,41 @@
 	});
 
 	const romanExamples = [
-		{ latin: 'hamro bhasha hamro akshar', ne: 'हाम्रो भाषा हाम्रो अक्षर' },
-		{ latin: 'aaja office jaana ali dhila hunchha', ne: 'आज office जान अलि ढिला हुन्छ' },
-		{ latin: 'kathmandu ramro chha', ne: 'काठमाडौं राम्रो छ' }
-	];
-	let selectedExampleIdx = $state(0);
+		{
+			id: 'akshar',
+			shortEn: 'Hamro Akshar',
+			shortNe: 'हाम्रो अक्षर',
+			latin: 'hamro bhasha hamro akshar',
+			ne: 'हाम्रो भाषा हाम्रो अक्षर'
+		},
+		{
+			id: 'mixed',
+			shortEn: 'Mixed English',
+			shortNe: 'मिश्रित वाक्य',
+			latin: 'aaja office jaana ali dhila hunchha',
+			ne: 'आज office जान अलि ढिला हुन्छ'
+		},
+		{
+			id: 'ktm',
+			shortEn: 'Kathmandu',
+			shortNe: 'काठमाडौं',
+			latin: 'kathmandu ramro chha',
+			ne: 'काठमाडौं राम्रो छ'
+		}
+	] as const;
+
+	let selectedExampleId = $state<string>(romanExamples[0].id);
+	const activeExample = $derived(
+		romanExamples.find((ex) => ex.id === selectedExampleId) ?? romanExamples[0]
+	);
+
+	const romanGroupItems = $derived<ConnectedButtonItem[]>(
+		romanExamples.map((ex) => ({
+			id: ex.id,
+			label: pickText(prefs.locale, ex.shortEn, ex.shortNe),
+			lang: prefs.locale === 'ne' ? 'ne' : 'en'
+		}))
+	);
 
 	function scrollToHeroKeyboard() {
 		document.getElementById('hero-keyboard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -113,7 +202,7 @@
 	<title>Akshar (अक्षर) | Open-Source Offline Nepali Keyboard</title>
 </svelte:head>
 
-<!-- 1. HERO: Big Bold Title + Short Subtitle + Single Crimson CTA + 100% Edge-to-Edge Native Keyboard -->
+<!-- 1. HERO: Centered Bold Display Title + Crisp Subtitle + Expressive SplitButton CTA + 100% Edge-to-Edge Native Keyboard -->
 <section class="hero-band">
 	<div class="hero-top">
 		<div class="hero-copy">
@@ -127,7 +216,17 @@
 			</p>
 		</div>
 		<div class="hero-cta">
-			<a href="/download" class="btn btn-primary hero-btn">{s.hero.cta}</a>
+			<SplitButton
+				primaryLabel={s.hero.cta}
+				primaryLang={prefs.locale === 'ne' ? 'ne' : 'en'}
+				onPrimary={() => void goto('/download')}
+				menuItems={heroDownloadMenu}
+				variant="primary"
+				size="md"
+				align="end"
+				toggleAriaLabel={pickText(prefs.locale, 'More download options', 'थप डाउनलोड विकल्पहरू')}
+				menuAriaLabel={pickText(prefs.locale, 'Download Akshar options', 'अक्षर डाउनलोड विकल्पहरू')}
+			/>
 		</div>
 	</div>
 
@@ -179,7 +278,7 @@
 			{#if activeThemeOverride !== null}
 				<button
 					type="button"
-					class="btn btn-outline btn-sm"
+					class="btn btn-tonal btn-sm"
 					onclick={() => (activeThemeOverride = null)}
 				>
 					{pickText(prefs.locale, 'Reset to site theme', 'साइट थिममै फर्काउनुहोस्')}
@@ -195,9 +294,9 @@
 		>
 			{#each allKeyboardThemes as theme (theme.id)}
 				{@const active = theme.id === effectiveThemeId}
-				{@const keySurface = theme.colors['--surface'] ?? '#FFFFFF'}
-				{@const keyInk = theme.colors['--on-surface'] ?? '#1B2A4A'}
-				{@const enterBg = theme.colors['--primary'] ?? '#C8102E'}
+				{@const keySurface = theme.colors['--surface'] ?? 'var(--surface-container-lowest)'}
+				{@const keyInk = theme.colors['--on-surface'] ?? 'var(--ink-primary)'}
+				{@const enterBg = theme.colors['--primary'] ?? 'var(--accent-primary)'}
 				<button
 					type="button"
 					class="theme-tile"
@@ -224,7 +323,7 @@
 		<div class="themes-mobile-more">
 			<button
 				type="button"
-				class="btn btn-outline btn-sm"
+				class="btn btn-tonal btn-sm"
 				aria-expanded={showAllMobileThemes}
 				onclick={() => (showAllMobileThemes = !showAllMobileThemes)}
 			>
@@ -243,10 +342,7 @@
 </section>
 
 <!-- 2. LIVE BIKRAM SAMBAT CALENDAR (Full BS Month Grid, 6 Insert Formats & Android Widget Preview) -->
-<HomeBsCalendar
-	onInsertDate={insertDateIntoKeyboard}
-	onOpenPatro={openPatroInKeyboard}
-/>
+<HomeBsCalendar onInsertDate={insertDateIntoKeyboard} onOpenPatro={openPatroInKeyboard} />
 
 <!-- 3. REAL NEPALI STICKERS & ANIMATED MOMO COUPLE -->
 <section class="home-section">
@@ -256,7 +352,7 @@
 				<h2>{s.sections.stickersTitle}</h2>
 				<p>{s.sections.stickersBody}</p>
 			</div>
-			<button type="button" class="btn btn-outline btn-sm" onclick={openStickersInKeyboard}>
+			<button type="button" class="btn btn-tonal btn-sm" onclick={openStickersInKeyboard}>
 				{pickText(prefs.locale, 'Open Stickers in keyboard', 'किबोर्डमै स्टिकर खोल्नुहोस्')}
 			</button>
 		</div>
@@ -267,7 +363,9 @@
 				<button
 					type="button"
 					class="showcase-sticker"
-					style={`background: linear-gradient(160deg, ${st?.bgTop ?? '#9b1b30'}, ${st?.bgBottom ?? '#6b0f21'}); border-color: ${st?.border ?? '#f4c46b'}; color: ${st?.text ?? '#fff'};`}
+					style={st
+						? `background: linear-gradient(160deg, ${st.bgTop}, ${st.bgBottom}); border-color: ${st.border}; color: ${st.text};`
+						: ''}
 					onclick={openStickersInKeyboard}
 				>
 					<img
@@ -298,34 +396,34 @@
 					<button
 						type="button"
 						class="btn btn-primary btn-sm"
-						onclick={() => playRomanExample(romanExamples[selectedExampleIdx].latin)}
+						onclick={() => playRomanExample(activeExample.latin)}
 					>
 						{s.sections.romanPlay}
 					</button>
-					<a href="/transliteration" class="btn btn-outline btn-sm">{s.sections.romanLink}</a>
+					<a href="/transliteration" class="btn btn-tonal btn-sm">{s.sections.romanLink}</a>
 				</div>
 			</div>
 
 			<div class="roman-stage">
 				<div class="equation-box">
-					<div class="eq-latin">{romanExamples[selectedExampleIdx].latin}</div>
+					<div class="eq-latin">{activeExample.latin}</div>
 					<div class="eq-arrow" aria-hidden="true">↓</div>
-					<div class="eq-ne" lang="ne">{romanExamples[selectedExampleIdx].ne}</div>
+					<div class="eq-ne" lang="ne">{activeExample.ne}</div>
 				</div>
-				<div class="eq-chips">
-					{#each romanExamples as ex, idx (ex.latin)}
-						<button
-							type="button"
-							class="eq-chip"
-							class:active={selectedExampleIdx === idx}
-							onclick={() => {
-								selectedExampleIdx = idx;
-								playRomanExample(ex.latin);
-							}}
-						>
-							{ex.latin}
-						</button>
-					{/each}
+				<div class="eq-switcher">
+					<ConnectedButtonGroup
+						items={romanGroupItems}
+						value={selectedExampleId}
+						onchange={(id) => {
+							selectedExampleId = id;
+							const next = romanExamples.find((ex) => ex.id === id);
+							if (next) playRomanExample(next.latin);
+						}}
+						ariaLabel={pickText(prefs.locale, 'Romanized Nepali examples', 'रोमनाइज्ड नेपाली उदाहरणहरू')}
+						size="sm"
+						variant="tonal"
+						wrap={true}
+					/>
 				</div>
 			</div>
 		</div>
@@ -344,19 +442,43 @@
 			<div class="open-links">
 				<a href="/playground" class="open-tile">
 					<strong>{s.sections.openPlayground}</strong>
-					<span>{pickText(prefs.locale, 'Test words & inspect rule scores', 'शब्द र नियम अङ्क परीक्षण गर्नुहोस्')}</span>
+					<span
+						>{pickText(
+							prefs.locale,
+							'Test words & inspect rule scores',
+							'शब्द र नियम अङ्क परीक्षण गर्नुहोस्'
+						)}</span
+					>
 				</a>
 				<a href="/voice" data-sveltekit-reload class="open-tile">
 					<strong>{s.sections.openVoice}</strong>
-					<span>{pickText(prefs.locale, 'Donate Nepali voice clips for Shrota', 'श्रोताका लागि नेपाली आवाज योगदान गर्नुहोस्')}</span>
+					<span
+						>{pickText(
+							prefs.locale,
+							'Donate Nepali voice clips for Shrota',
+							'श्रोताका लागि नेपाली आवाज योगदान गर्नुहोस्'
+						)}</span
+					>
 				</a>
 				<a href="/community" class="open-tile">
 					<strong>{s.sections.openCommunity}</strong>
-					<span>{pickText(prefs.locale, 'Verify CC0-1.0 Nepali pairs & words', 'CC0-1.0 नेपाली शब्द जोडी प्रमाणित गर्नुहोस्')}</span>
+					<span
+						>{pickText(
+							prefs.locale,
+							'Verify CC0-1.0 Nepali pairs & words',
+							'CC0-1.0 नेपाली शब्द जोडी प्रमाणित गर्नुहोस्'
+						)}</span
+					>
 				</a>
 				<a href="/support" class="open-tile">
 					<strong>{s.sections.openSupport}</strong>
-					<span>{pickText(prefs.locale, 'Guides, FAQ & project support', 'निर्देशन, प्रश्नोत्तर र सहयोग')}</span>
+					<span
+						>{pickText(
+							prefs.locale,
+							'Guides, FAQ & project support',
+							'निर्देशन, प्रश्नोत्तर र सहयोग'
+						)}</span
+					>
 				</a>
 			</div>
 		</div>
@@ -395,11 +517,11 @@
 	/* ---------------------------------------------------------------- Hero */
 	.hero-band {
 		width: 100%;
-		padding-top: clamp(1.1rem, 2.6vw, 2rem);
-		padding-bottom: clamp(0.85rem, 1.8vw, 1.35rem);
+		padding-top: clamp(1.25rem, 2.8vw, 2.25rem);
+		padding-bottom: clamp(1rem, 2vw, 1.5rem);
 		display: flex;
 		flex-direction: column;
-		gap: clamp(0.85rem, 1.8vw, 1.25rem);
+		gap: clamp(0.9rem, 1.9vw, 1.35rem);
 	}
 
 	.hero-top {
@@ -411,41 +533,38 @@
 		flex-direction: column;
 		align-items: center;
 		text-align: center;
-		gap: 0.85rem;
+		gap: 0.95rem;
 	}
 
 	.hero-copy {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 0.3rem;
+		gap: 0.35rem;
 		min-width: 0;
 	}
 
 	.hero-title {
 		margin: 0;
 		font-family: var(--font-display);
-		font-size: clamp(2.45rem, 6vw, 4.85rem);
+		font-size: var(--type-display-emphasized);
 		font-weight: 800;
-		line-height: 1.14;
+		line-height: 1.15;
 		color: var(--ink-primary);
 	}
 
 	.hero-subtitle {
 		margin: 0;
-		font-size: clamp(1rem, 1.45vw, 1.22rem);
+		font-size: clamp(1rem, 1.45vw, 1.24rem);
 		font-weight: 500;
 		color: var(--ink-secondary);
-		line-height: 1.4;
+		line-height: 1.45;
 	}
 
 	.hero-cta {
 		flex-shrink: 0;
-	}
-
-	.hero-btn {
-		padding: 0.72rem 1.5rem;
-		font-size: 1rem;
+		position: relative;
+		z-index: 35;
 	}
 
 	.fullbleed-keyboard {
@@ -454,7 +573,7 @@
 		padding: 0;
 	}
 
-	/* Concise Flag-switch tip bar right below the keyboard */
+	/* Quiet tonal tip pill below the keyboard */
 	.flag-tip-wrap {
 		width: 100%;
 		max-width: var(--container-max);
@@ -466,21 +585,21 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.6rem;
-		padding: 0.5rem 0.95rem;
-		border-radius: var(--radius-lg);
+		gap: 0.65rem;
+		padding: 0.52rem 1rem;
+		border-radius: var(--radius-xl);
 		background: var(--surface-container-low);
-		border: 1px solid var(--border-subtle);
+		border: 1px solid var(--outline-hairline);
 	}
 
 	.flag-tip-badge {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		padding: 0.24rem 0.5rem;
+		padding: 0.24rem 0.52rem;
 		border-radius: var(--radius-xs);
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
+		background: var(--surface-container-lowest);
+		border: 1px solid var(--outline-hairline);
 		color: var(--ink-primary);
 		flex-shrink: 0;
 	}
@@ -497,7 +616,7 @@
 		.flag-tip-bar {
 			align-items: flex-start;
 			justify-content: flex-start;
-			padding: 0.55rem 0.75rem;
+			padding: 0.58rem 0.8rem;
 		}
 		.flag-tip-badge {
 			margin-top: 0.1rem;
@@ -506,21 +625,22 @@
 
 	/* ---------------------------------------------------------------- Sections */
 	.home-section {
-		padding: clamp(2.25rem, 4.5vw, 3.6rem) 0;
+		padding: clamp(2.5rem, 4.8vw, 4rem) 0;
 	}
 
 	.home-section.alt {
-		background: var(--surface-subtle);
-		border-top: 1px solid var(--border-subtle);
-		border-bottom: 1px solid var(--border-subtle);
+		background: var(--surface-container-low);
+		border-top: 1px solid var(--outline-hairline);
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.section-head {
-		margin-bottom: 1.4rem;
+		margin-bottom: 1.5rem;
 	}
 
 	.section-head h2 {
-		margin-bottom: 0.3rem;
+		margin-bottom: 0.35rem;
+		font-size: var(--type-headline-emphasized);
 	}
 
 	.section-head p {
@@ -537,10 +657,10 @@
 		flex-wrap: wrap;
 	}
 
-	/* Original Akshar Themes Strip (same card-row cadence as Stickers) */
+	/* Original Akshar Themes Strip — M3E tonal tiles with expressive shape morphing */
 	.themes-band {
-		padding-top: clamp(1.4rem, 2.8vw, 2.2rem);
-		padding-bottom: clamp(2rem, 4vw, 3rem);
+		padding-top: clamp(1.5rem, 3vw, 2.4rem);
+		padding-bottom: clamp(2.25rem, 4.2vw, 3.25rem);
 	}
 
 	.themes-strip {
@@ -571,7 +691,7 @@
 		.themes-mobile-more {
 			display: flex;
 			justify-content: center;
-			margin-top: 0.85rem;
+			margin-top: 0.95rem;
 		}
 	}
 
@@ -579,25 +699,25 @@
 		display: flex;
 		flex-direction: column;
 		align-items: stretch;
-		gap: 0.45rem;
-		padding: 0.45rem;
+		gap: 0.48rem;
+		padding: 0.48rem;
 		border-radius: var(--radius-lg);
-		border: 1.5px solid var(--border-subtle);
-		background: var(--surface-container-lowest);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-low);
 		color: var(--ink-primary);
 		cursor: pointer;
 		text-align: center;
 		touch-action: manipulation;
 		transition:
-			border-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out),
-			background-color var(--dur-micro) var(--ease-out);
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast),
+			box-shadow var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
-		.theme-tile:hover {
-			border-color: var(--border-control);
-			background: var(--surface-container-low);
+		.theme-tile:hover:not(.active) {
+			background: var(--surface-container);
 		}
 	}
 
@@ -606,8 +726,10 @@
 	}
 
 	.theme-tile.active {
-		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
+		border-radius: var(--radius-2xl);
+		border-color: transparent;
+		background: var(--primary-container);
+		box-shadow: inset 0 0 0 2px var(--accent-primary);
 	}
 
 	.theme-preview {
@@ -619,8 +741,13 @@
 		flex-direction: column;
 		justify-content: center;
 		gap: 0.24rem;
-		border: 1px solid rgba(0, 0, 0, 0.08);
+		border: 1px solid var(--outline-hairline);
 		overflow: hidden;
+		transition: border-radius var(--motion-spatial-fast);
+	}
+
+	.theme-tile.active .theme-preview {
+		border-radius: var(--radius-md);
 	}
 
 	.tp-row {
@@ -643,7 +770,7 @@
 		font-size: 0.68rem;
 		font-weight: 600;
 		line-height: 1;
-		box-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
+		box-shadow: 0 1px 0 var(--outline-hairline);
 	}
 
 	.theme-tile-name {
@@ -658,14 +785,14 @@
 	}
 
 	.theme-tile.active .theme-tile-name {
-		color: var(--accent-primary-text);
+		color: var(--on-primary-container);
 	}
 
 	/* Stickers Showcase */
 	.stickers-strip {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-		gap: 0.8rem;
+		gap: 0.85rem;
 	}
 
 	.showcase-sticker {
@@ -674,16 +801,21 @@
 		align-items: center;
 		justify-content: center;
 		gap: 0.35rem;
-		padding: 0.85rem 0.5rem 0.65rem;
+		padding: 0.88rem 0.5rem 0.68rem;
 		border-radius: var(--radius-xl);
-		border: 2px solid;
+		border: 2px solid var(--outline-hairline);
+		background: var(--accent-primary);
+		color: var(--ink-on-accent);
 		cursor: pointer;
 		touch-action: manipulation;
-		transition: transform var(--dur-micro) var(--ease-out);
+		transition:
+			transform var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
 	}
 
 	.showcase-sticker:active {
 		transform: scale(0.97);
+		border-radius: var(--radius-md);
 	}
 
 	.st-label {
@@ -691,14 +823,14 @@
 		font-size: 0.92rem;
 		font-weight: 700;
 		text-align: center;
-		line-height: 1.15;
+		line-height: 1.2;
 	}
 
 	/* Romanized Showcase */
 	.roman-band {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-		gap: 1.75rem;
+		gap: 1.85rem;
 		align-items: center;
 	}
 
@@ -709,11 +841,12 @@
 	}
 
 	.roman-copy h2 {
-		margin-bottom: 0.4rem;
+		margin-bottom: 0.45rem;
+		font-size: var(--type-headline-emphasized);
 	}
 
 	.roman-copy p {
-		margin-bottom: 1.1rem;
+		margin-bottom: 1.2rem;
 	}
 
 	.roman-actions {
@@ -725,22 +858,23 @@
 	.roman-stage {
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
+		gap: 0.85rem;
 	}
 
 	.equation-box {
-		padding: 1.35rem 1.5rem;
-		border-radius: var(--radius-lg);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-elevated);
+		padding: 1.45rem 1.6rem;
+		border-radius: var(--radius-xl);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
+		box-shadow: var(--shadow-tonal);
 		display: flex;
 		flex-direction: column;
-		gap: 0.35rem;
+		gap: 0.38rem;
 	}
 
 	.eq-latin {
 		font-family: var(--font-mono);
-		font-size: 1rem;
+		font-size: 0.98rem;
 		color: var(--ink-muted);
 	}
 
@@ -752,68 +886,63 @@
 
 	.eq-ne {
 		font-family: var(--font-display);
-		font-size: clamp(1.45rem, 2.6vw, 2rem);
+		font-size: clamp(1.5rem, 2.7vw, 2.05rem);
 		font-weight: 700;
 		color: var(--ink-primary);
-		line-height: 1.25;
+		line-height: 1.28;
 	}
 
-	.eq-chips {
+	.eq-switcher {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.45rem;
-	}
-
-	.eq-chip {
-		padding: 0.35rem 0.75rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-elevated);
-		color: var(--ink-secondary);
-		font-family: var(--font-mono);
-		font-size: 0.8rem;
-		cursor: pointer;
-	}
-
-	.eq-chip.active {
-		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
-		color: var(--accent-primary-text);
-		font-weight: 600;
 	}
 
 	/* Community & Open Links */
 	.open-links {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-		gap: 0.85rem;
+		gap: 0.9rem;
 	}
 
 	.open-tile {
 		display: flex;
 		flex-direction: column;
-		gap: 0.25rem;
-		padding: 1rem 1.15rem;
-		border-radius: var(--radius-lg);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-elevated);
+		gap: 0.3rem;
+		padding: 1.15rem 1.25rem;
+		border-radius: var(--radius-xl);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
+		box-shadow: var(--shadow-tonal);
 		color: var(--ink-primary);
 		text-decoration: none;
+		transition:
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.open-tile:hover {
-		border-color: var(--accent-primary);
-		text-decoration: none;
+	@media (hover: hover) and (pointer: fine) {
+		.open-tile:hover {
+			background: var(--surface-container);
+			text-decoration: none;
+		}
+	}
+
+	.open-tile:active {
+		transform: scale(0.98);
+		border-radius: var(--radius-md);
 	}
 
 	.open-tile strong {
 		font-family: var(--font-display);
 		font-size: 1.08rem;
+		line-height: 1.3;
 	}
 
 	.open-tile span {
-		font-size: 0.86rem;
+		font-size: 0.87rem;
 		color: var(--ink-secondary);
+		line-height: 1.5;
 	}
 
 	/* Download Strip */
@@ -821,17 +950,29 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
 		gap: 1rem;
-		border-top: 1px solid var(--border-subtle);
-		padding-top: 1.25rem;
+	}
+
+	.edition-item {
+		padding: 1.2rem 1.3rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
+		border: 1px solid transparent;
+	}
+
+	@media (prefers-contrast: more) {
+		.edition-item {
+			border-color: var(--border-control);
+		}
 	}
 
 	.edition-item h3 {
-		margin-bottom: 0.2rem;
+		margin-bottom: 0.28rem;
 		font-weight: 700;
 	}
 
 	.edition-item p {
 		margin: 0;
 		font-size: 0.9rem;
+		line-height: 1.55;
 	}
 </style>

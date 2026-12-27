@@ -44,9 +44,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.takeOrElse
-import com.materialkolor.dynamicColorScheme
 import kotlinx.coroutines.runBlocking
 import org.florisboard.lib.color.MaterialYouFlags
+import org.florisboard.lib.color.expressiveDynamicColorScheme
 import org.florisboard.lib.color.systemAccentOrDefault
 import org.florisboard.lib.snygg.CompiledFontFamilyData
 import org.florisboard.lib.snygg.SnyggQueryAttributes
@@ -156,7 +156,7 @@ fun ProvideSnyggTheme(
     val (colorPalette, contrastLevel, specVersion) = materialYouFlags
     val resolvedAccent = systemAccentOrDefault(dynamicAccentColor)
     val lightScheme = remember(resolvedAccent, colorPalette, contrastLevel, specVersion) {
-        dynamicColorScheme(
+        expressiveDynamicColorScheme(
             primary = resolvedAccent,
             isDark = false,
             style = colorPalette,
@@ -165,7 +165,7 @@ fun ProvideSnyggTheme(
         )
     }
     val darkScheme = remember(resolvedAccent, colorPalette, contrastLevel, specVersion) {
-        dynamicColorScheme(
+        expressiveDynamicColorScheme(
             primary = resolvedAccent,
             isDark = true,
             style = colorPalette,

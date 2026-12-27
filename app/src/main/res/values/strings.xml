@@ -179,7 +179,7 @@
     <string name="pref__theme__sunset_time__label" comment="Label of the sunset time preference">Sunset time</string>
     <string name="pref__theme__day" comment="Label of the day group (day means light theme)">Day theme</string>
     <string name="pref__theme__night" comment="Label of the night group (night means dark theme)">Night theme</string>
-    <string name="pref__theme__theme_accent_color__label" comment="Label of accent color preference in Theme">Accent color (Material You themes)</string>
+    <string name="pref__theme__theme_accent_color__label" comment="Label of accent color preference in Theme">Accent color (Dynamic M3 Expressive themes)</string>
     <string name="settings__theme_manager__title_manage" comment="Title of the theme manager screen for managing installed and custom themes">Manage installed themes</string>
     <string name="pref__theme__source_assets" comment="Label for the theme source field">Akshar App Assets</string>
     <string name="pref__theme__source_internal" comment="Label for the theme source field">Internal Storage</string>
@@ -227,7 +227,7 @@
     <string name="settings__theme_editor__component_meta_is_night_theme">Is night theme</string>
     <string name="settings__theme_editor__component_meta_is_borderless">Is borderless</string>
     <string name="settings__theme_editor__component_meta_stylesheet_path">Stylesheet path</string>
-    <string name="settings__theme_editor__component_meta_material_you__title">Material You</string>
+    <string name="settings__theme_editor__component_meta_material_you__title">Dynamic Color (M3 Expressive)</string>
     <string name="settings__theme_editor__stylesheet_error_title">Stylesheet error</string>
     <string name="settings__theme_editor__stylesheet_error_description">{app_name} can try to leniently load the stylesheet and add missing schemas, rules, or remove invalid rules, properties, or values. Do you want {app_name} to apply these changes?</string>
     <string name="settings__theme_editor__component_meta_material_you__palette_style">Palette style</string>
@@ -393,8 +393,8 @@
     <string name="snygg__property_value__yes">Yes</string>
     <string name="snygg__property_value__no">No</string>
     <string name="snygg__property_value__solid_color">Solid color</string>
-    <string name="snygg__property_value__material_you_light_color">Material You color (Light)</string>
-    <string name="snygg__property_value__material_you_dark_color">Material You color (Dark)</string>
+    <string name="snygg__property_value__material_you_light_color">Dynamic Expressive color (Light)</string>
+    <string name="snygg__property_value__material_you_dark_color">Dynamic Expressive color (Dark)</string>
     <string name="snygg__property_value__font_family_generic">Font family (generic)</string>
     <string name="snygg__property_value__font_family_custom">Font family (custom)</string>
     <string name="snygg__property_value__font_style">Font style</string>
@@ -1299,7 +1299,7 @@
     <string name="akshar__home__section_extras">Extras</string>
     <string name="akshar__home__section_app">App</string>
     <string name="akshar__home__localization__summary">Nepali (Bakaman, Romanized, Unicode Phonetic, Alphabet, Preeti), English &amp; layout switching</string>
-    <string name="akshar__home__theme__summary">Day &amp; night themes, Akshar styles, Material You &amp; key borders</string>
+    <string name="akshar__home__theme__summary">Day &amp; night themes, Akshar styles, dynamic M3 Expressive &amp; key borders</string>
     <string name="akshar__home__keyboard__summary">Keyboard height, width, one-handed mode, number row, font size, sound &amp; vibration</string>
     <string name="akshar__home__smartbar__summary">Candidate suggestion strip, 1-tap undo chip &amp; quick action toolbar</string>
     <string name="akshar__home__typing__summary">Nepali predictions, autocorrect, swipe typing, incognito privacy &amp; personal dictionary</string>
