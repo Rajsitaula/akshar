@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import com.materialkolor.Contrast
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
+import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.apptheme.Shapes
 import dev.patrickgold.florisboard.app.apptheme.Typography
 import dev.patrickgold.florisboard.app.apptheme.resolveAksharAppColorScheme
@@ -108,6 +109,7 @@ import org.florisboard.lib.compose.FlorisOutlinedButton
 import org.florisboard.lib.compose.FlorisSimpleCard
 import org.florisboard.lib.compose.FlorisWarningCard
 import org.florisboard.lib.compose.LocalReducedMotion
+import org.florisboard.lib.compose.ProvideLocalizedResources
 import org.florisboard.lib.snygg.SnyggStylesheet
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -217,7 +219,14 @@ class M3ExpressiveScreenshotTest {
     }
 
     private fun capturePng(name: String, content: @Composable () -> Unit) {
-        composeRule.setContent(content)
+        composeRule.setContent {
+            ProvideLocalizedResources(
+                resourcesContext = composeRule.activity,
+                appName = R.string.floris_app_name,
+            ) {
+                content()
+            }
+        }
         composeRule.waitForIdle()
         val bitmap = runCatching {
             composeRule.onRoot().captureToImage().asAndroidBitmap()

@@ -48,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -130,11 +131,17 @@ internal fun SnyggValueIcon(
             SnyggValueColorBox(modifier = modifier, spec = spec, backgroundColor = value.color)
         }
         is SnyggDynamicLightColorValue -> {
-            val colorScheme = expressiveDynamicColorScheme(systemAccentOrDefault(accentColor), isDark = false)
+            val resolvedSeed = systemAccentOrDefault(accentColor)
+            val colorScheme = remember(resolvedSeed) {
+                expressiveDynamicColorScheme(resolvedSeed, isDark = false)
+            }
             SnyggValueColorBox(modifier = modifier, spec = spec, backgroundColor = colorScheme.getColor(value.colorName))
         }
         is SnyggDynamicDarkColorValue -> {
-            val colorScheme = expressiveDynamicColorScheme(systemAccentOrDefault(accentColor), isDark = true)
+            val resolvedSeed = systemAccentOrDefault(accentColor)
+            val colorScheme = remember(resolvedSeed) {
+                expressiveDynamicColorScheme(resolvedSeed, isDark = true)
+            }
             SnyggValueColorBox(modifier = modifier, spec = spec, backgroundColor = colorScheme.getColor(value.colorName))
         }
 
