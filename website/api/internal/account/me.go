@@ -257,6 +257,12 @@ var exportQueries = map[string]string{
 		CASE WHEN state = 'stored' THEN '/api/v1/me/recordings/' || id || '/audio' END AS "downloadPath"
 		FROM voice_recordings WHERE user_id = $1 ORDER BY created_at`,
 	"voiceRequests": `SELECT recording_id AS "recordingId", kind, requested_at AS "requestedAt", completed_at AS "completedAt" FROM voice_requests WHERE user_id = $1`,
+	"translitReviews": `SELECT sentence_id AS "sentenceId", revision_no AS "revisionNo", review_mode AS "reviewMode", verdict,
+		proposed_unicode AS "proposedUnicode", proposed_roman AS "proposedRoman", accepted_targets AS "acceptedTargets",
+		corrected_grammar AS "correctedGrammar", notes, created_at AS "createdAt"
+		FROM translit_reviews WHERE reviewer_user_id = $1 ORDER BY created_at`,
+	"translitRomanContributions": `SELECT sentence_id AS "sentenceId", roman_text AS "romanText", created_at AS "createdAt"
+		FROM translit_roman_contributions WHERE user_id = $1 ORDER BY created_at`,
 }
 
 const exportsPerDay = 3

@@ -45,22 +45,25 @@ const SERVER_ALLOWED_FIELDS: Record<TextMode, readonly string[]> = {
 	vocabulary_verify: ['word', 'verdict', 'correction', 'region']
 };
 
-describe('Language Lab 9-mode definitions', () => {
-	it('defines all 9 distinct modes (A through I) with 7 text modes and 2 voice modes', () => {
-		expect(GAME_MODES).toHaveLength(9);
+describe('Language Lab 10-mode definitions', () => {
+	it('defines all 10 distinct modes (A through J) with 7 lab text modes, 2 voice modes, and Roman-Nepali verification', () => {
+		expect(GAME_MODES).toHaveLength(10);
 		expect(TEXT_GAME_MODES).toHaveLength(7);
 
 		const ids = new Set(GAME_MODES.map((m) => m.id));
 		const codes = new Set(GAME_MODES.map((m) => m.code));
-		expect(ids.size).toBe(9);
-		expect(codes.size).toBe(9);
-		expect([...codes]).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']);
+		expect(ids.size).toBe(10);
+		expect(codes.size).toBe(10);
+		expect([...codes]).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
 
 		expect(GAME_MODES.filter((m) => isTextGameMode(m.id))).toHaveLength(7);
 		expect(isTextGameMode('voice_prompt')).toBe(false);
 		expect(isTextGameMode('voice_verify')).toBe(false);
+		expect(isTextGameMode('roman_nepali_verify')).toBe(false);
 		expect(getModeSpec('voice_prompt').kind).toBe('voice');
 		expect(getModeSpec('voice_verify').kind).toBe('voice');
+		expect(getModeSpec('roman_nepali_verify').kind).toBe('text');
+		expect(getModeSpec('roman_nepali_verify').basePoints).toBe(3);
 	});
 
 	it('ships complete bilingual copy without em or en dashes', () => {
@@ -111,6 +114,9 @@ describe('Language Lab 9-mode definitions', () => {
 		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=voice_verify'))).toBe('voice_verify');
 		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=verify_voice'))).toBe('voice_verify');
 		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=voice-verify'))).toBe('voice_verify');
+		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=roman_nepali_verify'))).toBe('roman_nepali_verify');
+		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=roman-nepali-verify'))).toBe('roman_nepali_verify');
+		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=translit_verify'))).toBe('roman_nepali_verify');
 		expect(resolveInitialModeFromUrl(new URLSearchParams('mode=unknown'))).toBe('transliteration');
 	});
 });

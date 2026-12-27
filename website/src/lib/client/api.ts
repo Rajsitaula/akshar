@@ -468,6 +468,386 @@ export interface VoiceExportSummary {
 
 export type VoiceExportFormat = 'jsonl' | 'tsv' | 'hf_metadata' | 'manifest';
 
+// Roman-Nepali Transliteration Dataset & Verification types.
+
+export type TranslitReviewMode =
+	| 'verify_pair'
+	| 'blind_convert'
+	| 'unicode_to_roman'
+	| 'validate_alternatives';
+
+export type TranslitVerdict =
+	| 'completely_correct'
+	| 'minor_error'
+	| 'incorrect'
+	| 'another_valid_form'
+	| 'unnatural_sentence'
+	| 'inappropriate'
+	| 'skip'
+	| 'blind_submitted'
+	| 'roman_submitted'
+	| 'alternatives_validated';
+
+export type TranslitVerificationStatus =
+	| 'SYNTHETIC_RAW'
+	| 'SYNTHETIC_VALIDATED'
+	| 'SYNTHETIC_HIGH_CONFIDENCE'
+	| 'PENDING_HUMAN_VERIFICATION'
+	| 'HUMAN_CORRECTED'
+	| 'HUMAN_VERIFIED'
+	| 'MULTIPLE_VALID_TARGETS'
+	| 'QUARANTINED'
+	| 'REJECTED'
+	| 'TRAINING_APPROVED'
+	| 'EVALUATION_RESERVED';
+
+export type TranslitCategory =
+	| 'everyday_conversation'
+	| 'family_relationships'
+	| 'social_media'
+	| 'messenger_chat'
+	| 'education_exams'
+	| 'business_office'
+	| 'shopping_finance'
+	| 'technology_programming'
+	| 'agriculture_rural'
+	| 'health_fitness'
+	| 'travel_transport'
+	| 'nepali_literature'
+	| 'news_journalism'
+	| 'government_admin'
+	| 'festivals_culture'
+	| 'regional_expressions'
+	| 'colloquial_nepali'
+	| 'formal_informal'
+	| 'questions_commands'
+	| 'humour_idioms'
+	| 'numbers_dates_units'
+	| 'names_places'
+	| 'mixed_nepali_english';
+
+export type TranslitDifficulty = 'easy' | 'medium' | 'hard' | 'ambiguous';
+
+export type TranslitRegister =
+	| 'conversational'
+	| 'informal'
+	| 'formal'
+	| 'literary'
+	| 'news'
+	| 'technical'
+	| 'educational';
+
+export type TranslitLengthBucket = 'short' | 'medium' | 'paragraph';
+
+export type TranslitExportBucket =
+	| 'synthetic_train'
+	| 'synthetic_validated'
+	| 'human_verified'
+	| 'human_corrected'
+	| 'validation'
+	| 'evaluation'
+	| 'all_separated';
+
+export type TranslitExportFormat = 'jsonl' | 'tsv' | 'hf_metadata' | 'manifest';
+
+export interface TranslitLanguageSpan {
+	text: string;
+	lang: string;
+	preserveLatin?: boolean;
+	start?: number;
+	end?: number;
+}
+
+export interface TranslitRomanVariant {
+	roman: string;
+	variantType?: string;
+	isIntentionalTypo?: boolean;
+	source?: string;
+}
+
+export interface TranslitQueueItem {
+	sentenceId: string;
+	sentenceGroupId: string;
+	revisionNo: number;
+	category: TranslitCategory | string;
+	difficulty: TranslitDifficulty | string;
+	register: TranslitRegister | string;
+	hasCodeMix: boolean;
+	isAmbiguous: boolean;
+	romanText?: string;
+	/** Omitted by API in blind_convert mode to prevent target leakage. */
+	unicodeText?: string;
+	languageSpans?: TranslitLanguageSpan[];
+	alternativeTargets?: string[];
+	romanVariantCount?: number;
+}
+
+export interface TranslitReviewInput {
+	reviewMode: TranslitReviewMode;
+	revisionNo: number;
+	verdict?: TranslitVerdict;
+	proposedUnicode?: string;
+	proposedRoman?: string;
+	acceptedTargets?: string[];
+	correctedGrammar?: string;
+	reviewDurationMs?: number;
+	notes?: string;
+}
+
+export interface TranslitBlindComparison {
+	submittedUnicode: string;
+	referenceUnicode: string;
+	exactMatch: boolean;
+	normalizedMatch: boolean;
+	cer: number;
+}
+
+export interface TranslitReviewResponse {
+	ok?: boolean;
+	reviewId: string;
+	verificationStatus: TranslitVerificationStatus;
+	consensusReached: boolean;
+	pointsAwarded: number;
+	/** Populated strictly AFTER blind_convert submission. */
+	comparison?: TranslitBlindComparison;
+}
+
+export interface TranslitPublicStats {
+	ok?: boolean;
+	totalPairs: number;
+	syntheticRaw?: number;
+	syntheticValidated?: number;
+	syntheticHighConfidence?: number;
+	pendingHumanVerification?: number;
+	humanVerified: number;
+	humanCorrected: number;
+	multipleValidTargets?: number;
+	trainingApproved?: number;
+	evaluationReserved?: number;
+	romanContributions?: number;
+	byStatus?: Record<string, number>;
+}
+
+export interface TranslitFlaggedUser {
+	userId: string;
+	displayName?: string | null;
+	isTrustedReviewer?: boolean;
+	reviewsTotal: number;
+	reviewsAgreed: number;
+	reviewsDisagreed: number;
+	correctionsProposed?: number;
+	correctionsAccepted?: number;
+	blindSubmissions?: number;
+	blindMatches?: number;
+	romanVariantsAdded?: number;
+	rapidReviewFlags: number;
+	reviewerReliability: number;
+}
+
+export interface TranslitDailyGrowthPoint {
+	date: string;
+	added?: number;
+	pairs?: number;
+	reviews?: number;
+	verified: number;
+	corrected?: number;
+}
+
+export interface TranslitAdminAnalytics {
+	ok?: boolean;
+	totalPairs: number;
+	uniqueRoman: number;
+	uniqueUnicode: number;
+	byStatus: Record<string, number>;
+	autoValidated: number;
+	humanVerified: number;
+	humanCorrected: number;
+	multipleValidTargets: number;
+	rejected: number;
+	quarantined: number;
+	vocabCoverageCount: number;
+	romanizationDiversityAvg: number;
+	humanVerificationAccuracy: number;
+	reviewerAgreementRate: number;
+	generationErrorRate: number;
+	aksharDisagreementRate: number;
+	auditSampleErrorRate: number;
+	dailyGrowth: TranslitDailyGrowthPoint[];
+	categoryDistribution: Record<string, number>;
+	flaggedUsers: TranslitFlaggedUser[];
+}
+
+export interface TranslitAdminSentenceFilters {
+	status?: TranslitVerificationStatus | '';
+	category?: TranslitCategory | '';
+	difficulty?: TranslitDifficulty | '';
+	codeMix?: 'true' | 'false' | '';
+	aksharDisagrees?: 'true' | 'false' | '';
+	escalated?: 'true' | 'false' | '';
+	flagged?: 'true' | 'false' | '';
+	auditSample?: 'true' | 'false' | '';
+	q?: string;
+	cursor?: string;
+	limit?: number;
+}
+
+export interface TranslitAdminSentenceSummary {
+	id: string;
+	sentenceGroupId: string;
+	romanText: string;
+	unicodeText: string;
+	originalRomanText?: string;
+	originalUnicodeText?: string;
+	category: string;
+	register: string;
+	lengthBucket?: TranslitLengthBucket | string;
+	difficulty: string;
+	hasCodeMix: boolean;
+	hasIntentionalTypo?: boolean;
+	isAmbiguous: boolean;
+	aksharDisagrees: boolean;
+	aksharCer?: number | null;
+	confidenceScore: number;
+	moderationFlagged: boolean;
+	escalatedToModerator: boolean;
+	isAuditSample: boolean;
+	verificationStatus: TranslitVerificationStatus;
+	priorityScore?: number;
+	requiredReviews?: number;
+	humanReviewCount: number;
+	activeRevisionNo: number;
+	datasetSplit: string;
+	createdAt: string;
+	updatedAt?: string;
+}
+
+export interface TranslitRevisionRecord {
+	id: string;
+	revisionNo: number;
+	source: string;
+	unicodeText: string;
+	alternativeUnicodeTargets: string[];
+	correctedGrammarText: string | null;
+	authorUserId: string | null;
+	notes: string | null;
+	createdAt: string;
+}
+
+export interface TranslitReviewRecord {
+	id: string;
+	revisionNo: number;
+	reviewerUserId: string;
+	reviewMode: TranslitReviewMode;
+	verdict: TranslitVerdict;
+	proposedUnicode: string | null;
+	proposedRoman: string | null;
+	acceptedTargets: string[];
+	correctedGrammar: string | null;
+	matchesAi: boolean | null;
+	reviewDurationMs: number | null;
+	isTrustedReviewer: boolean;
+	notes: string | null;
+	invalidatedAt: string | null;
+	createdAt: string;
+}
+
+export interface TranslitRomanContributionRecord {
+	id: string;
+	userId: string;
+	romanText: string;
+	matchesExisting: boolean;
+	createdAt: string;
+}
+
+export interface TranslitLifecycleEventRecord {
+	seq: number;
+	fromStatus: string | null;
+	toStatus: string;
+	actorKind: string;
+	actorUserId: string | null;
+	reason: string;
+	detail?: Record<string, unknown>;
+	createdAt: string;
+}
+
+export interface TranslitAdminSentenceDetail {
+	ok?: boolean;
+	sentence: TranslitAdminSentenceSummary & {
+		originalRomanText: string;
+		originalUnicodeText: string;
+		alternativeUnicodeTargets: string[];
+		alternativeRomanVariants: (TranslitRomanVariant | string)[];
+		correctedGrammarText: string | null;
+		languageSpans: TranslitLanguageSpan[];
+		vocabularyCoverage: string[];
+		romanVariantTags: string[];
+		generationMethod: string;
+		generationModel: string;
+		validationMethod: string;
+		validationModel: string;
+		aksharEngineOutput: string | null;
+		aksharEngineVersion: string | null;
+		aksharCer: number | null;
+		validatorAgreement: number | null;
+		qualityFlags: string[];
+		moderationFlags: unknown[];
+		provenance: Record<string, unknown>;
+		license: string;
+		verifiedAt?: string | null;
+		approvedAt?: string | null;
+	};
+	revisions: TranslitRevisionRecord[];
+	reviews: TranslitReviewRecord[];
+	romanContributions: TranslitRomanContributionRecord[];
+	lifecycleEvents: TranslitLifecycleEventRecord[];
+}
+
+export interface TranslitPipelineConfig {
+	minAgreeingReviews: number;
+	disagreementReviews: number;
+	highConfidenceThreshold: number;
+	auditSampleRate: number;
+	minReviewMs: number;
+	maxVocabSharePct: number;
+	updatedAt?: string;
+}
+
+export interface TranslitBatchIngestInput {
+	batchKey: string;
+	phase?: 'seed' | 'phase1_10k' | 'phase2_100k' | 'phase3_500k' | 'phase4_1m' | 'phase5_5m' | 'community';
+	generationMethod: string;
+	generationModel?: string;
+	validationMethod?: string;
+	validationModel?: string;
+	license?: string;
+	items: Record<string, unknown>[];
+}
+
+export interface TranslitBatchIngestResponse {
+	ok?: boolean;
+	batchId: string;
+	inserted: number;
+	duplicates: number;
+	rejected: number;
+	excludedEval?: number;
+}
+
+export interface TranslitExportSummary {
+	id: string;
+	name: string;
+	version: number;
+	datasetVersion: string;
+	bucket: TranslitExportBucket;
+	itemCount: number;
+	groupCount: number;
+	splitCounts: Record<string, number>;
+	statusCounts?: Record<string, number>;
+	excludedCounts?: Record<string, number>;
+	itemsSha256: string;
+	manifestSha256: string;
+	createdAt: string;
+}
+
 export interface Page<T> {
 	items: T[];
 	nextCursor: string | null;
@@ -841,6 +1221,111 @@ export const createVoiceExport = (body: {
 
 export const voiceExportDownloadUrl = (exportId: string, format: VoiceExportFormat = 'jsonl') =>
 	BASE + withQuery(`/admin/voice/exports/${id(exportId)}/download`, { format });
+
+// Roman-Nepali Transliteration Community Verification & Dataset Administration.
+
+export const getTranslitQueue = (mode: TranslitReviewMode, category?: string, limit?: number) =>
+	call<{ ok?: boolean; mode: TranslitReviewMode; items: TranslitQueueItem[] }>('/translit/queue', {
+		query: { mode, category, limit }
+	});
+
+export const submitTranslitReview = (sentenceId: string, body: TranslitReviewInput) =>
+	call<TranslitReviewResponse>(`/translit/${id(sentenceId)}/review`, {
+		method: 'POST',
+		json: body
+	});
+
+export const getTranslitStats = () => call<TranslitPublicStats>('/translit/stats');
+
+export const getAdminTranslitAnalytics = () =>
+	call<TranslitAdminAnalytics>('/admin/translit/analytics');
+
+export const listAdminTranslitSentences = (filters?: TranslitAdminSentenceFilters) =>
+	call<Page<TranslitAdminSentenceSummary>>('/admin/translit/sentences', {
+		query: {
+			status: filters?.status,
+			category: filters?.category,
+			difficulty: filters?.difficulty,
+			codeMix: filters?.codeMix,
+			aksharDisagrees: filters?.aksharDisagrees,
+			escalated: filters?.escalated,
+			flagged: filters?.flagged,
+			auditSample: filters?.auditSample,
+			q: filters?.q,
+			cursor: filters?.cursor,
+			limit: filters?.limit
+		}
+	});
+
+export const getAdminTranslitSentence = (sentenceId: string) =>
+	call<TranslitAdminSentenceDetail>(`/admin/translit/sentences/${id(sentenceId)}`);
+
+export const setAdminTranslitState = (
+	sentenceId: string,
+	body: {
+		state: TranslitVerificationStatus;
+		reason: string;
+		clearModeration?: boolean;
+		override?: boolean;
+	}
+) =>
+	call<{ ok?: boolean; sentence: TranslitAdminSentenceSummary }>(
+		`/admin/translit/sentences/${id(sentenceId)}/state`,
+		{ method: 'POST', json: body }
+	);
+
+export const editAdminTranslitSentence = (
+	sentenceId: string,
+	body: {
+		unicodeText: string;
+		alternativeUnicodeTargets?: string[];
+		correctedGrammarText?: string | null;
+		notes?: string;
+	}
+) =>
+	call<{ ok?: boolean; revision: TranslitRevisionRecord; sentence?: TranslitAdminSentenceSummary }>(
+		`/admin/translit/sentences/${id(sentenceId)}/edit`,
+		{ method: 'PATCH', json: body }
+	);
+
+export const ingestAdminTranslitBatch = (body: TranslitBatchIngestInput) =>
+	call<TranslitBatchIngestResponse>('/admin/translit/batches', {
+		method: 'POST',
+		json: body
+	});
+
+export const getAdminTranslitConfig = () =>
+	call<{ ok?: boolean; config: TranslitPipelineConfig }>('/admin/translit/config');
+
+export const updateAdminTranslitConfig = (patch: Partial<TranslitPipelineConfig>) =>
+	call<{ ok?: boolean; config: TranslitPipelineConfig }>('/admin/translit/config', {
+		method: 'PATCH',
+		json: patch
+	});
+
+export const setAdminTrustedReviewer = (userId: string, trusted: boolean) =>
+	call<{ ok?: boolean; userId?: string; trusted?: boolean }>(
+		`/admin/translit/reviewers/${id(userId)}`,
+		{ method: 'PUT', json: { trusted } }
+	);
+
+export const listAdminTranslitExports = () =>
+	call<{ ok?: boolean; exports: TranslitExportSummary[] }>('/admin/translit/exports');
+
+export const createAdminTranslitExport = (body: {
+	name: string;
+	datasetVersion: string;
+	bucket: TranslitExportBucket;
+}) =>
+	call<{ ok?: boolean; export: TranslitExportSummary }>('/admin/translit/exports', {
+		method: 'POST',
+		json: body
+	});
+
+export const adminTranslitExportDownloadUrl = (
+	exportId: string,
+	format: TranslitExportFormat = 'jsonl'
+) => BASE + withQuery(`/admin/translit/exports/${id(exportId)}/download`, { format });
 
 // Moderation and administration.
 

@@ -66,6 +66,10 @@ func Erase(ctx context.Context, db *store.Store, recordings *voice.Service, user
 		}
 		for _, statement := range []string{
 			`UPDATE lab_reviews SET comment = NULL WHERE reviewer_user_id = $1 AND comment IS NOT NULL`,
+			`UPDATE voice_verifications SET notes = NULL WHERE reviewer_user_id = $1 AND notes IS NOT NULL`,
+			`UPDATE translit_reviews SET notes = NULL WHERE reviewer_user_id = $1 AND notes IS NOT NULL`,
+			`DELETE FROM voice_speaker_profiles WHERE user_id = $1`,
+			`DELETE FROM translit_user_metrics WHERE user_id = $1`,
 			`UPDATE lab_appeals SET statement = NULL WHERE user_id = $1`,
 			`UPDATE lab_reports SET details = NULL WHERE reporter_key = 'u:' || $1::uuid::text`,
 			`UPDATE lab_submissions SET anon_fingerprint = NULL WHERE user_id = $1`,

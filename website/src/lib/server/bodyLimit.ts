@@ -11,10 +11,12 @@ export const MAX_AUDIO_BODY_BYTES = 4 * KIB * KIB;
 
 const AUDIO_UPLOAD = /^\/api\/v1\/voice\/recordings\/[^/]+\/audio$/;
 const AUDIO_TRANSCRIBE = '/api/v1/voice/transcribe';
+const TRANSLIT_BATCH_UPLOAD = '/api/v1/admin/translit/batches';
 
 export function bodyCapFor(method: string, pathname: string): number {
 	if (method === 'PUT' && AUDIO_UPLOAD.test(pathname)) return MAX_AUDIO_BODY_BYTES;
 	if (method === 'POST' && pathname === AUDIO_TRANSCRIBE) return MAX_AUDIO_BODY_BYTES;
+	if (method === 'POST' && pathname === TRANSLIT_BATCH_UPLOAD) return MAX_AUDIO_BODY_BYTES;
 	return MAX_BODY_BYTES;
 }
 

@@ -8,6 +8,7 @@
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import NepaliUnicodePhoneticPreview from '$lib/components/NepaliUnicodePhoneticPreview.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
+	import RomanNepaliVerifyPanel from '$lib/components/translit/RomanNepaliVerifyPanel.svelte';
 	import VoiceStudio from '$lib/components/voice/VoiceStudio.svelte';
 	import VoiceVerifyPanel from '$lib/components/voice/VoiceVerifyPanel.svelte';
 	import {
@@ -970,6 +971,10 @@
 									<svg viewBox="0 0 24 24" width="18" height="18"
 										><path d="M4 13a8 8 0 0 1 16 0" /><rect x="3" y="13" width="4" height="7" rx="1.5" /><rect x="17" y="13" width="4" height="7" rx="1.5" /><path d="m9.5 16.5 2 2 3.5-4" /></svg
 									>
+								{:else if mode.icon === 'roman_nepali_verify'}
+									<svg viewBox="0 0 24 24" width="18" height="18"
+										><path d="M4 7h6M7 7v10M14 7h6M14 12h6M14 17l2 2 4-4" /></svg
+									>
 								{:else}
 									<svg viewBox="0 0 24 24" width="18" height="18"
 										><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" /></svg
@@ -989,7 +994,7 @@
 		</section>
 
 		<section class="container stage-section">
-			{#if activeMode !== 'voice_prompt' && activeMode !== 'voice_verify' && (apiStatus === 'practice' || (activeTask?.isStarter && apiStatus === 'live'))}
+			{#if activeMode !== 'voice_prompt' && activeMode !== 'voice_verify' && activeMode !== 'roman_nepali_verify' && (apiStatus === 'practice' || (activeTask?.isStarter && apiStatus === 'live'))}
 				<div class="practice-banner" role="status">
 					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
 						<circle cx="12" cy="12" r="9" />
@@ -1063,7 +1068,7 @@
 						</p>
 					</div>
 					<div class="stage-meta">
-						{#if currentTask && !ownMode && activeMode !== 'voice_prompt' && activeMode !== 'voice_verify'}
+						{#if currentTask && !ownMode && activeMode !== 'voice_prompt' && activeMode !== 'voice_verify' && activeMode !== 'roman_nepali_verify'}
 							<span class="meta-pill tabular">
 								{pickText(
 									prefs.locale,
@@ -1150,6 +1155,22 @@
 							points = null;
 						}}
 						onSwitchToRecord={() => void selectMode('voice_prompt')}
+					/>
+				{:else if activeMode === 'roman_nepali_verify'}
+					<RomanNepaliVerifyPanel
+						locale={prefs.locale}
+						{features}
+						user={sessionUser}
+						onSubmitted={(ev) => {
+							if (ev.verdict !== 'skip') {
+								recordSessionCompletion();
+								void refreshPoints();
+							}
+						}}
+						onSignedOut={() => {
+							sessionUser = null;
+							points = null;
+						}}
 					/>
 				{:else if loadingMode}
 					<div class="stage-empty" role="status" aria-live="polite">

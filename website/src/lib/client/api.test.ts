@@ -1,13 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+	adminTranslitExportDownloadUrl,
 	ApiError,
+	createAdminTranslitExport,
+	editAdminTranslitSentence,
+	getAdminTranslitAnalytics,
+	getAdminTranslitConfig,
+	getAdminTranslitSentence,
 	getReviewQueue,
 	getSession,
+	getTranslitQueue,
+	getTranslitStats,
+	ingestAdminTranslitBatch,
+	listAdminTranslitExports,
+	listAdminTranslitSentences,
 	listVoicePrompts,
+	setAdminTranslitState,
+	setAdminTrustedReviewer,
 	signInUrl,
 	submit,
+	submitTranslitReview,
 	submitVoiceVote,
 	transcribeVoiceDraft,
+	updateAdminTranslitConfig,
 	uploadRecording,
 	voiceExportDownloadUrl
 } from './api';
@@ -119,6 +134,96 @@ describe('api client', () => {
 
 		expect(voiceExportDownloadUrl('exp-1', 'hf_metadata')).toBe(
 			'/api/v1/admin/voice/exports/exp-1/download?format=hf_metadata'
+		);
+	});
+
+	it('supports Roman-Nepali verification queue, review submission, stats, and admin endpoints', async () => {
+		const calls = stub(
+			[200, { ok: true, mode: 'blind_convert', items: [] }],
+			[200, { ok: true, reviewId: 'r1', verificationStatus: 'PENDING_HUMAN_VERIFICATION', consensusReached: false, pointsAwarded: 3 }],
+			[200, { ok: true, totalPairs: 30, humanVerified: 5, humanCorrected: 2 }],
+			[200, { ok: true, totalPairs: 30 }],
+			[200, { items: [], nextCursor: null }],
+			[200, { ok: true, sentence: { id: 's1' }, revisions: [], reviews: [], romanContributions: [], lifecycleEvents: [] }],
+			[200, { ok: true, sentence: { id: 's1' } }],
+			[200, { ok: true, revision: { id: 'rev2', revisionNo: 2 } }],
+			[201, { ok: true, batchId: 'b1', inserted: 10, duplicates: 0, rejected: 0 }],
+			[200, { ok: true, config: { minAgreeingReviews: 2 } }],
+			[200, { ok: true, config: { minAgreeingReviews: 3 } }],
+			[200, { ok: true, trusted: true }],
+			[200, { ok: true, exports: [] }],
+			[201, { ok: true, export: { id: 'tx-1', name: 'pilot' } }]
+		);
+
+		await getTranslitQueue('blind_convert', 'everyday_conversation', 10);
+		expect(calls[0].url).toBe(
+			'/api/v1/translit/queue?mode=blind_convert&category=everyday_conversation&limit=10'
+		);
+
+		await submitTranslitReview('sent-1', {
+			reviewMode: 'blind_convert',
+			revisionNo: 1,
+			proposedUnicode: 'म घर जान्छु।'
+		});
+		expect(calls[1].url).toBe('/api/v1/translit/sent-1/review');
+		expect(calls[1].init.method).toBe('POST');
+
+		await getTranslitStats();
+		expect(calls[2].url).toBe('/api/v1/translit/stats');
+
+		await getAdminTranslitAnalytics();
+		expect(calls[3].url).toBe('/api/v1/admin/translit/analytics');
+
+		await listAdminTranslitSentences({ status: 'PENDING_HUMAN_VERIFICATION', aksharDisagrees: 'true', q: 'ghar', limit: 25 });
+		expect(calls[4].url).toBe(
+			'/api/v1/admin/translit/sentences?status=PENDING_HUMAN_VERIFICATION&aksharDisagrees=true&q=ghar&limit=25'
+		);
+
+		await getAdminTranslitSentence('sent-1');
+		expect(calls[5].url).toBe('/api/v1/admin/translit/sentences/sent-1');
+
+		await setAdminTranslitState('sent-1', { state: 'TRAINING_APPROVED', reason: 'Verified' });
+		expect(calls[6].url).toBe('/api/v1/admin/translit/sentences/sent-1/state');
+		expect(calls[6].init.method).toBe('POST');
+
+		await editAdminTranslitSentence('sent-1', { unicodeText: 'म घर जान्छु।', notes: 'Fixed danda' });
+		expect(calls[7].url).toBe('/api/v1/admin/translit/sentences/sent-1/edit');
+		expect(calls[7].init.method).toBe('PATCH');
+
+		await ingestAdminTranslitBatch({
+			batchKey: 'phase1-batch-01',
+			phase: 'phase1_10k',
+			generationMethod: 'ollama',
+			items: []
+		});
+		expect(calls[8].url).toBe('/api/v1/admin/translit/batches');
+		expect(calls[8].init.method).toBe('POST');
+
+		await getAdminTranslitConfig();
+		expect(calls[9].url).toBe('/api/v1/admin/translit/config');
+
+		await updateAdminTranslitConfig({ minAgreeingReviews: 3 });
+		expect(calls[10].url).toBe('/api/v1/admin/translit/config');
+		expect(calls[10].init.method).toBe('PATCH');
+
+		await setAdminTrustedReviewer('user-42', true);
+		expect(calls[11].url).toBe('/api/v1/admin/translit/reviewers/user-42');
+		expect(calls[11].init.method).toBe('PUT');
+		expect(JSON.parse(calls[11].init.body as string)).toEqual({ trusted: true });
+
+		await listAdminTranslitExports();
+		expect(calls[12].url).toBe('/api/v1/admin/translit/exports');
+
+		await createAdminTranslitExport({
+			name: 'akshar-translit',
+			datasetVersion: 'ne-translit-2026.1',
+			bucket: 'human_verified'
+		});
+		expect(calls[13].url).toBe('/api/v1/admin/translit/exports');
+		expect(calls[13].init.method).toBe('POST');
+
+		expect(adminTranslitExportDownloadUrl('tx-1', 'hf_metadata')).toBe(
+			'/api/v1/admin/translit/exports/tx-1/download?format=hf_metadata'
 		);
 	});
 });
