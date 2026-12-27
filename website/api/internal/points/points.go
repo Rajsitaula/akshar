@@ -199,6 +199,51 @@ func CreditVoiceDiversityBonus(ctx context.Context, tx pgx.Tx, userID, submissio
 	return creditVoice(ctx, tx, userID, submissionID, "voice_diversity_bonus", "diversity", revision, voiceDiversityBonus)
 }
 
+// Transliteration dataset points. All are verified points, paid once people agree, except the
+// one for a new way of typing a sentence.
+const (
+	translitReviewConfirmed    = 3
+	translitCorrectionAccepted = 6
+	translitBlindVerified      = 5
+	translitRomanContributed   = 3
+)
+
+// creditTranslit pays one transliteration reward, once per key however often it is asked.
+func creditTranslit(ctx context.Context, tx pgx.Tx, userID, sentenceID, reason, key string, delta int) (int, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO points_ledger
+		(user_id, bucket, delta, reason, source_type, source_id, idempotency_key, rule_version)
+		VALUES ($1, 'verified', $2, $3, 'translit_sentence', $4, $5, $6) ON CONFLICT (idempotency_key) DO NOTHING`,
+		userID, delta, reason, sentenceID, "translit:"+sentenceID+":"+key, RuleVersion)
+	if err != nil || tag.RowsAffected() == 0 {
+		return 0, err
+	}
+	return delta, nil
+}
+
+// CreditTranslitReviewConfirmed pays a reviewer whose verdict matched the consensus. revision is
+// the first one that held the judged text; a reviewer is paid once per text, blind or not.
+func CreditTranslitReviewConfirmed(ctx context.Context, tx pgx.Tx, userID, sentenceID string, revision int) (int, error) {
+	return creditTranslit(ctx, tx, userID, sentenceID, "translit_review_confirmed",
+		fmt.Sprintf("r%d:review:%s", revision, userID), translitReviewConfirmed)
+}
+
+// CreditTranslitBlindVerified pays a blind transcription that matched the verified text.
+func CreditTranslitBlindVerified(ctx context.Context, tx pgx.Tx, userID, sentenceID string, revision int) (int, error) {
+	return creditTranslit(ctx, tx, userID, sentenceID, "translit_blind_verified",
+		fmt.Sprintf("r%d:review:%s", revision, userID), translitBlindVerified)
+}
+
+// CreditTranslitCorrectionAccepted pays whoever wrote a text that others then verified.
+func CreditTranslitCorrectionAccepted(ctx context.Context, tx pgx.Tx, userID, sentenceID string, revision int) (int, error) {
+	return creditTranslit(ctx, tx, userID, sentenceID, "translit_correction_accepted",
+		fmt.Sprintf("r%d:correction:%s", revision, userID), translitCorrectionAccepted)
+}
+
+// CreditTranslitRomanContributed pays for a new way of typing a sentence, once per sentence.
+func CreditTranslitRomanContributed(ctx context.Context, tx pgx.Tx, userID, sentenceID string) (int, error) {
+	return creditTranslit(ctx, tx, userID, sentenceID, "translit_roman_contributed", "roman:"+userID, translitRomanContributed)
+}
+
 // Reverse negates every verified row a submission produced, then re-checks the badges affected.
 func Reverse(ctx context.Context, tx pgx.Tx, submissionID string) error {
 	rows, err := tx.Query(ctx, `SELECT l.id, l.user_id, l.delta FROM points_ledger l
@@ -233,6 +278,10 @@ type badgeRule struct {
 	VoiceReviewsAgreed       int `json:"voice_reviews_agreed"`
 	VoiceCorrectionsAccepted int `json:"voice_corrections_accepted"`
 	VoiceRegionalVerified    int `json:"voice_regional_verified"`
+
+	TranslitReviewsAgreed    int `json:"translit_reviews_agreed"`
+	TranslitBlindSubmissions int `json:"translit_blind_submissions"`
+	TranslitRomanVariants    int `json:"translit_roman_variants"`
 }
 
 // Badges awards and revokes badges from the user's currently accepted contributions.
@@ -271,6 +320,14 @@ func Badges(ctx context.Context, tx pgx.Tx, userID string) error {
 		return err
 	}
 
+	var translit badgeRule
+	err = tx.QueryRow(ctx, `SELECT reviews_agreed, blind_submissions, roman_variants_added FROM translit_user_metrics
+		WHERE user_id = $1`, userID).
+		Scan(&translit.TranslitReviewsAgreed, &translit.TranslitBlindSubmissions, &translit.TranslitRomanVariants)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+
 	rows, err = tx.Query(ctx, `SELECT key, rule FROM badges`)
 	if err != nil {
 		return err
@@ -299,7 +356,10 @@ func Badges(ctx context.Context, tx pgx.Tx, userID string) error {
 		earned := total >= rule.Accepted && len(counts) >= rule.DistinctModes &&
 			time.Since(created) >= time.Duration(rule.AccountAgeDays)*24*time.Hour &&
 			agreed >= rule.VoiceReviewsAgreed && corrections >= rule.VoiceCorrectionsAccepted &&
-			regional >= rule.VoiceRegionalVerified
+			regional >= rule.VoiceRegionalVerified &&
+			translit.TranslitReviewsAgreed >= rule.TranslitReviewsAgreed &&
+			translit.TranslitBlindSubmissions >= rule.TranslitBlindSubmissions &&
+			translit.TranslitRomanVariants >= rule.TranslitRomanVariants
 		query := `UPDATE user_badges SET revoked_at = NOW() WHERE user_id = $1 AND badge_key = $2 AND revoked_at IS NULL`
 		if earned {
 			query = `INSERT INTO user_badges (user_id, badge_key) VALUES ($1, $2)

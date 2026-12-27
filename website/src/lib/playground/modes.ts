@@ -18,7 +18,7 @@ import type { LabTask, SubmissionInput, TextMode } from '$lib/client/api';
 import type { Locale } from '$lib/i18n';
 import { REGION_IDS } from '$lib/vocabTaxonomy';
 
-export type GameModeId = TextMode | 'voice_prompt' | 'voice_verify';
+export type GameModeId = TextMode | 'voice_prompt' | 'voice_verify' | 'roman_nepali_verify';
 
 export type SentenceIssueCategory =
 	| 'spelling'
@@ -35,7 +35,7 @@ export const SESSION_GOAL_DEFAULT = 8;
 
 export interface GameModeSpec {
 	id: GameModeId;
-	code: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I';
+	code: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J';
 	kind: 'text' | 'voice';
 	basePoints: number;
 	titleEn: string;
@@ -55,7 +55,8 @@ export interface GameModeSpec {
 		| 'sentence'
 		| 'vocabulary'
 		| 'voice'
-		| 'voice_verify';
+		| 'voice_verify'
+		| 'roman_nepali_verify';
 }
 
 export const GAME_MODES: readonly GameModeSpec[] = [
@@ -193,10 +194,25 @@ export const GAME_MODES: readonly GameModeSpec[] = [
 		noteEn: 'Reviews are blind and independent. Judge what was actually spoken, not what you think was intended.',
 		noteNe: 'समीक्षा स्वतन्त्र र निष्पक्ष हुन्छ। वक्ताले के भन्न खोज्नुभएको होइन, वास्तवमा के बोल्नुभयो सो आधारमा जाँच्नुहोस्।',
 		icon: 'voice_verify'
+	},
+	{
+		id: 'roman_nepali_verify',
+		code: 'J',
+		kind: 'text',
+		basePoints: 3,
+		titleEn: 'Roman-Nepali Verification',
+		titleNe: 'रोमन-नेपाली प्रमाणीकरण',
+		shortEn: 'Roman Verify',
+		shortNe: 'रोमन जाँच',
+		instructionEn: 'Verify Roman-Nepali transliteration pairs, write blind Unicode conversions, contribute mobile Roman spellings, and validate alternatives.',
+		instructionNe: 'रोमन-नेपाली लिप्यान्तरण जोडी जाँच्नुहोस्, स्वतन्त्र युनिकोड रूपान्तरण लेख्नुहोस्, मोबाइल रोमन रूप थप्नुहोस् र वैकल्पिक रूप प्रमाणित गर्नुहोस्।',
+		noteEn: 'Reviews are blind and independent. Preserve spoken colloquial wording and intended English terms rather than rewriting grammar.',
+		noteNe: 'समीक्षा स्वतन्त्र र निष्पक्ष हुन्छ। व्याकरण बदल्नुको सट्टा बोलचालको भाषा र आवश्यक अङ्ग्रेजी शब्द जस्ताको तस्तै राख्नुहोस्।',
+		icon: 'roman_nepali_verify'
 	}
 ] as const;
 
-export const TEXT_GAME_MODES: readonly GameModeSpec[] = GAME_MODES.filter((m) => m.kind === 'text');
+export const TEXT_GAME_MODES: readonly GameModeSpec[] = GAME_MODES.filter((m) => isTextGameMode(m.id));
 
 export interface SentenceCategoryOption {
 	id: SentenceIssueCategory;
@@ -256,7 +272,7 @@ export const VOCAB_VERDICT_OPTIONS: readonly VocabVerdictOption[] = [
 ] as const;
 
 export function isTextGameMode(mode: GameModeId): mode is TextMode {
-	return mode !== 'voice_prompt' && mode !== 'voice_verify';
+	return mode !== 'voice_prompt' && mode !== 'voice_verify' && mode !== 'roman_nepali_verify';
 }
 
 export function getModeSpec(id: GameModeId): GameModeSpec {
@@ -279,6 +295,15 @@ export function resolveInitialModeFromUrl(params: URLSearchParams): GameModeId {
 	}
 	if (raw === 'voice' || raw === 'voice_prompt' || raw === 'voice-prompt') {
 		return 'voice_prompt';
+	}
+	if (
+		raw === 'roman_nepali_verify' ||
+		raw === 'roman-nepali-verify' ||
+		raw === 'roman_verify' ||
+		raw === 'translit_verify' ||
+		raw === 'translit-verify'
+	) {
+		return 'roman_nepali_verify';
 	}
 	const found = GAME_MODES.find((m) => m.id === raw);
 	return found ? found.id : 'transliteration';

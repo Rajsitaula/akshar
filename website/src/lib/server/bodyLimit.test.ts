@@ -25,11 +25,14 @@ describe('request body caps', () => {
 		}
 	});
 
-	it('allows 4 MiB only for audio uploads and natural-speech draft transcription', () => {
+	it('allows 4 MiB only for audio uploads, natural-speech draft transcription, and admin translit batches', () => {
 		expect(status('PUT', AUDIO, MAX_AUDIO_BODY_BYTES)).toBeNull();
 		expect(status('PUT', AUDIO, MAX_AUDIO_BODY_BYTES + 1)).toBe(413);
 		expect(status('POST', '/api/v1/voice/transcribe', MAX_AUDIO_BODY_BYTES)).toBeNull();
 		expect(status('POST', '/api/v1/voice/transcribe', MAX_AUDIO_BODY_BYTES + 1)).toBe(413);
+		expect(status('POST', '/api/v1/admin/translit/batches', MAX_AUDIO_BODY_BYTES)).toBeNull();
+		expect(status('POST', '/api/v1/admin/translit/batches', MAX_AUDIO_BODY_BYTES + 1)).toBe(413);
+		expect(status('PUT', '/api/v1/admin/translit/batches', MAX_BODY_BYTES + 1)).toBe(413);
 		expect(status('POST', AUDIO, MAX_BODY_BYTES + 1)).toBe(413);
 		expect(status('PUT', `${AUDIO}/extra`, MAX_BODY_BYTES + 1)).toBe(413);
 		expect(status('PUT', '/api/v1/voice/recordings/a/b/audio', MAX_BODY_BYTES + 1)).toBe(413);

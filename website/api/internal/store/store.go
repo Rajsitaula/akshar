@@ -12,7 +12,7 @@ import (
 )
 
 // RequiredMigration is the newest migration this binary needs; readiness fails without it.
-const RequiredMigration = "011_voice_verification_pipeline.sql"
+const RequiredMigration = "012_roman_nepali_translit_dataset.sql"
 
 // Querier is satisfied by the pool and by a transaction.
 type Querier interface {

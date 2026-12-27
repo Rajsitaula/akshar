@@ -18,6 +18,7 @@ import (
 	"github.com/Rajsitaula/akshar/website/api/internal/points"
 	"github.com/Rajsitaula/akshar/website/api/internal/snapshot"
 	"github.com/Rajsitaula/akshar/website/api/internal/store"
+	"github.com/Rajsitaula/akshar/website/api/internal/translit"
 	"github.com/Rajsitaula/akshar/website/api/internal/turnstile"
 	"github.com/Rajsitaula/akshar/website/api/internal/voice"
 )
@@ -55,6 +56,7 @@ type Server struct {
 	Sessions *auth.Sessions
 	Auth     *auth.Service
 	Voice    *voice.Service
+	Translit *translit.Service
 }
 
 // New builds a server from configuration and an optional store.
@@ -74,8 +76,9 @@ func New(cfg *config.Config, db *store.Store) *Server {
 	}
 	return &Server{
 		Cfg: cfg, Store: db, Limiter: limiter, Sessions: sessions,
-		Auth:  authSvc,
-		Voice: voiceSvc,
+		Auth:     authSvc,
+		Voice:    voiceSvc,
+		Translit: &translit.Service{Store: db, Limiter: limiter},
 	}
 }
 
@@ -85,7 +88,7 @@ const (
 
 // Routes is the /api/v1 table of the design, section 6.2.
 func (s *Server) Routes() []Route {
-	a, v := s.Auth, s.Voice
+	a, v, t := s.Auth, s.Voice, s.Translit
 	labs := &lab.Handlers{Cfg: s.Cfg, Store: s.Store, Limiter: s.Limiter, Turnstile: a.Turnstile}
 	me := &account.Handlers{Store: s.Store, Sessions: s.Sessions, Voice: v, Limiter: s.Limiter}
 	mod := &moderate.Handlers{Store: s.Store, Limiter: s.Limiter}
@@ -174,6 +177,23 @@ func (s *Server) Routes() []Route {
 		r("GET", "/admin/voice/exports", Admin, 0, v.AdminListExports),
 		within(120*time.Second, r("POST", "/admin/voice/exports", Admin, 2*kib, v.AdminCreateExport)),
 		within(120*time.Second, r("GET", "/admin/voice/exports/{id}/download", Admin, 0, v.AdminDownloadExport)),
+
+		r("GET", "/translit/queue", User, 0, t.Queue),
+		within(10*time.Second, r("POST", "/translit/{id}/review", User, 16*kib, t.Review)),
+		r("GET", "/translit/stats", Anyone, 0, t.Stats),
+
+		within(10*time.Second, r("GET", "/admin/translit/analytics", Moderator, 0, t.AdminAnalytics)),
+		r("GET", "/admin/translit/sentences", Moderator, 0, t.AdminList),
+		r("GET", "/admin/translit/sentences/{id}", Moderator, 0, t.AdminGet),
+		within(30*time.Second, r("POST", "/admin/translit/sentences/{id}/state", Moderator, 4*kib, t.AdminSetState)),
+		r("PATCH", "/admin/translit/sentences/{id}/edit", Moderator, 64*kib, t.AdminEdit),
+		within(60*time.Second, r("POST", "/admin/translit/batches", Admin, 4*kib*kib, t.AdminIngest)),
+		r("GET", "/admin/translit/config", Admin, 0, t.AdminGetConfig),
+		r("PATCH", "/admin/translit/config", Admin, 2*kib, t.AdminUpdateConfig),
+		r("PUT", "/admin/translit/reviewers/{id}", Admin, kib, t.AdminSetReviewer),
+		r("GET", "/admin/translit/exports", Admin, 0, t.AdminListExports),
+		within(120*time.Second, r("POST", "/admin/translit/exports", Admin, 2*kib, t.AdminCreateExport)),
+		within(120*time.Second, r("GET", "/admin/translit/exports/{id}/download", Admin, 0, t.AdminDownloadExport)),
 
 		r("POST", "/admin/tasks", Admin, 64*kib, mod.CreateTask),
 		r("POST", "/admin/tasks/{id}/publish", Admin, kib, mod.TaskAction("publish")),

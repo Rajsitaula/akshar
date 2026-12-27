@@ -10,11 +10,12 @@
 	import QueuePanel from '$lib/components/moderate/QueuePanel.svelte';
 	import SnapshotsPanel from '$lib/components/moderate/SnapshotsPanel.svelte';
 	import TasksPanel from '$lib/components/moderate/TasksPanel.svelte';
+	import TranslitAdminPanel from '$lib/components/moderate/TranslitAdminPanel.svelte';
 	import VoiceAdminPanel from '$lib/components/moderate/VoiceAdminPanel.svelte';
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
 
-	type TabId = 'queue' | 'voice_dashboard' | 'voice_config' | 'tasks' | 'snapshots';
+	type TabId = 'queue' | 'voice_dashboard' | 'translit_dashboard' | 'voice_config' | 'tasks' | 'snapshots';
 
 	let { data }: { data: PageData } = $props();
 	const prefs = usePreferences();
@@ -26,13 +27,15 @@
 			? [
 					{ id: 'queue', label: t('Review queue', 'समीक्षा लाम') },
 					{ id: 'voice_dashboard', label: t('Voice Dashboard', 'आवाज ड्यासबोर्ड') },
+					{ id: 'translit_dashboard', label: t('Roman–Nepali Dataset', 'रोमन–नेपाली डेटासेट') },
 					{ id: 'voice_config', label: t('Moderation & Thresholds', 'मोडरेसन र सीमा') },
 					{ id: 'tasks', label: t('Tasks', 'कार्य') },
 					{ id: 'snapshots', label: t('Dataset snapshots', 'सङ्ग्रह स्न्यापसट') }
 				]
 			: [
 					{ id: 'queue', label: t('Review queue', 'समीक्षा लाम') },
-					{ id: 'voice_dashboard', label: t('Voice Dashboard', 'आवाज ड्यासबोर्ड') }
+					{ id: 'voice_dashboard', label: t('Voice Dashboard', 'आवाज ड्यासबोर्ड') },
+					{ id: 'translit_dashboard', label: t('Roman–Nepali Dataset', 'रोमन–नेपाली डेटासेट') }
 				]
 	);
 
@@ -85,6 +88,8 @@
 				<QueuePanel />
 			{:else if active === 'voice_dashboard'}
 				<VoiceAdminPanel />
+			{:else if active === 'translit_dashboard'}
+				<TranslitAdminPanel />
 			{:else if active === 'voice_config' && session.isAdmin}
 				<ModerationTermsPanel />
 			{:else if active === 'tasks' && session.isAdmin}

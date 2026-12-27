@@ -598,8 +598,8 @@ func TestZAcceptanceScenarios(t *testing.T) {
 			t.Fatal(err)
 		}
 		tier3 := a.text(`SELECT confidence_tier FROM voice_recordings WHERE id = $1`, id3)
-		if tier3 != "normal_review" && tier3 != "priority_review" {
-			t.Errorf("s3 missing-word tier = %q, want normal_review or priority_review", tier3)
+		if tier3 != "normal" && tier3 != "priority_review" {
+			t.Errorf("s3 missing-word tier = %q, want normal or priority_review", tier3)
 		}
 		is(t, "s3/4 not auto-rejected", a.state(id3), "PENDING_VERIFICATION")
 	}
