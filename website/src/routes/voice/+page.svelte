@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
 	import VoiceRecordings from '$lib/components/voice/VoiceRecordings.svelte';
 	import VoiceStudio from '$lib/components/voice/VoiceStudio.svelte';
 	import {
@@ -61,20 +62,27 @@
 				)}
 			</p>
 		</div>
-		<a class="btn btn-outline btn-sm" href="/playground?mode=voice_verify">
-			{t('Verify community voices →', 'सामुदायिक आवाज प्रमाणित गर्नुहोस् →')}
+		<a class="btn btn-tonal btn-sm" href="/playground?mode=voice_verify">
+			{t('Verify community voices', 'सामुदायिक आवाज प्रमाणित गर्नुहोस्')}
 		</a>
 	</div>
 </section>
 
 <div class="container voice-body">
 	{#if !ready}
-		<p role="status">{t('Checking Voice Lab status…', 'स्वर प्रयोगशालाको अवस्था जाँच गरिँदैछ…')}</p>
+		<div class="loading-strip narrow" role="status" aria-live="polite">
+			<ExpressiveLoadingIndicator
+				size="md"
+				contained={true}
+				label={t('Checking Voice Lab status', 'स्वर प्रयोगशालाको अवस्था जाँच गरिँदैछ')}
+			/>
+			<span>{t('Checking Voice Lab status…', 'स्वर प्रयोगशालाको अवस्था जाँच गरिँदैछ…')}</span>
+		</div>
 		<noscript>
 			<p>{t('Voice Lab needs JavaScript.', 'स्वर प्रयोगशालालाई JavaScript चाहिन्छ।')}</p>
 		</noscript>
 	{:else}
-		<section class="card narrow" aria-label={t('Voice recording studio', 'आवाज रेकर्डिङ स्टुडियो')}>
+		<section class="studio-shell narrow" aria-label={t('Voice recording studio', 'आवाज रेकर्डिङ स्टुडियो')}>
 			<VoiceStudio
 				locale={prefs.locale}
 				{features}
@@ -145,7 +153,9 @@
 
 <style>
 	.compact-header {
-		padding-block: 1.5rem 1.25rem;
+		padding-block: clamp(1.6rem, 3.2vw, 2.3rem) clamp(1.25rem, 2.5vw, 1.75rem);
+		background: var(--surface-container-low);
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.header-row {
@@ -153,7 +163,7 @@
 		flex-wrap: wrap;
 		align-items: flex-end;
 		justify-content: space-between;
-		gap: 0.85rem 1.5rem;
+		gap: 0.9rem 1.5rem;
 	}
 
 	.header-copy {
@@ -161,24 +171,49 @@
 		min-width: 0;
 	}
 
+	.header-copy h1 {
+		font-size: var(--type-headline-emphasized);
+		margin-bottom: 0.3rem;
+	}
+
 	.voice-body {
 		display: flex;
 		flex-direction: column;
 		gap: 2rem;
-		padding-bottom: 4rem;
+		padding-bottom: 4.25rem;
 	}
 
 	.narrow {
 		width: 100%;
-		max-width: 52rem;
+		max-width: 54rem;
+	}
+
+	.loading-strip {
+		display: flex;
+		align-items: center;
+		gap: 0.9rem;
+		padding: 1.4rem 1.5rem;
+		border-radius: var(--radius-2xl);
+		background: var(--surface-container-low);
+		color: var(--ink-secondary);
+		font-weight: 500;
+	}
+
+	.studio-shell {
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-2xl);
+		padding: clamp(1.2rem, 2.8vw, 2rem);
 	}
 
 	.privacy-footer {
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
-		padding-top: 1.5rem;
-		border-top: 1px solid var(--border-subtle);
+		padding: 1.35rem 1.5rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
 		font-size: var(--type-meta);
 		color: var(--ink-muted);
 		line-height: 1.65;
@@ -194,5 +229,12 @@
 	.privacy-footer p {
 		margin: 0;
 		max-width: var(--prose-max);
+	}
+
+	@media (prefers-contrast: more) {
+		.studio-shell,
+		.privacy-footer {
+			border-color: var(--border-control);
+		}
 	}
 </style>

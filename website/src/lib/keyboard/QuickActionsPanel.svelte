@@ -288,7 +288,7 @@
 					<span>One-handed mode</span>
 					<span>Keyboard height resize</span>
 					<span>Shrota on-device voice typing</span>
-					<span>Material You wallpaper themes</span>
+					<span>Dynamic Color (M3 Expressive) themes</span>
 					<span>Typing into every app</span>
 				</div>
 				<a href="/download" class="download-link">Compare Android editions</a>
@@ -352,7 +352,7 @@
 
 	.tool-tab {
 		padding: 6px 12px;
-		border-radius: 999px;
+		border-radius: var(--shape-morph-active);
 		border: 0;
 		background: transparent;
 		color: var(--kb-on-bg);
@@ -360,9 +360,23 @@
 		font-weight: 600;
 		white-space: nowrap;
 		cursor: pointer;
+		transition:
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	.tool-tab:hover:not(.active) {
+		background: var(--kb-surface-pressed);
+	}
+
+	.tool-tab:active {
+		transform: scale(0.97);
 	}
 
 	.tool-tab.active {
+		border-radius: var(--radius-pill);
 		background: var(--kb-primary);
 		color: var(--kb-on-primary);
 	}
@@ -386,13 +400,22 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 4px;
-		padding: 10px 12px;
-		border-radius: 14px;
-		border: 1.5px solid var(--kb-key-border);
+		padding: 10px 13px;
+		border-radius: var(--shape-morph-active);
+		border: 1px solid var(--kb-key-border);
 		background: var(--kb-surface-solid);
 		color: var(--kb-on-surface);
 		text-align: left;
 		cursor: pointer;
+		transition:
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast),
+			border-color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	.toggle-card:active {
+		transform: scale(0.98);
 	}
 
 	.toggle-head {
@@ -406,11 +429,14 @@
 	.state-pill {
 		font-size: 0.68rem;
 		font-weight: 700;
-		padding: 2px 8px;
-		border-radius: 999px;
+		padding: 2px 9px;
+		border-radius: var(--radius-pill);
 		background: var(--kb-bg);
 		color: var(--kb-on-surface-variant);
 		flex-shrink: 0;
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast);
 	}
 
 	.state-pill.on {
@@ -419,6 +445,7 @@
 	}
 
 	.toggle-card.on {
+		border-radius: var(--radius-lg);
 		border-color: var(--kb-primary);
 		background: var(--kb-auto-commit-bg);
 	}

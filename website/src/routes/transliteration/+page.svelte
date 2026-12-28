@@ -6,6 +6,14 @@
 	import { onMount, tick } from 'svelte';
 	import type { PageData } from './$types';
 	import WordReportModal from '$lib/components/WordReportModal.svelte';
+	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		FloatingToolbar,
+		SplitButton,
+		type ConnectedButtonItem,
+		type SplitButtonMenuItem
+	} from '$lib/components/m3e';
 	import { EngineClient, type EngineInfo } from '$lib/engine/workerClient';
 	import { pickText } from '$lib/i18n';
 	import lexiconFacts from '$lib/lexiconFacts.json';
@@ -119,6 +127,79 @@
 	const canShareNatively = $derived(
 		typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 	);
+
+	const outputModeItems = $derived<ConnectedButtonItem[]>([
+		{
+			id: 'tokens',
+			label: pickText(prefs.locale, 'Interactive words', 'शब्द चयन'),
+			lang: prefs.locale
+		},
+		{
+			id: 'unicode',
+			label: pickText(prefs.locale, 'Unicode text', 'युनिकोड पाठ'),
+			lang: prefs.locale
+		}
+	]);
+
+	const copyPrimaryLabel = $derived(
+		copiedFull
+			? pickText(prefs.locale, 'Copied', 'कपी भयो')
+			: copiedShare
+				? pickText(prefs.locale, 'Copied text', 'पाठ कपी भयो')
+				: pickText(prefs.locale, 'Copy', 'कपी')
+	);
+
+	const copyMenuItems = $derived<SplitButtonMenuItem[]>([
+		{
+			id: 'share',
+			label: canShareNatively
+				? pickText(prefs.locale, 'Share text', 'पाठ सेयर गर्नुहोस्')
+				: pickText(prefs.locale, 'Shareable copy', 'साझा कपी'),
+			description: pickText(
+				prefs.locale,
+				'Clean NFC Nepali text only (never placed in a URL)',
+				'शुद्ध NFC नेपाली पाठ मात्र (URL मा कहिल्यै राखिँदैन)'
+			),
+			lang: prefs.locale,
+			onSelect: () => void shareOrCopyCleanText()
+		},
+		{
+			id: 'copy-word',
+			label: copiedWord
+				? pickText(prefs.locale, 'Word copied', 'शब्द कपी भयो')
+				: pickText(prefs.locale, 'Copy selected word', 'छानिएको शब्द कपी'),
+			description: selectedToken
+				? `${selectedToken.selected} (${selectedToken.raw})`
+				: pickText(prefs.locale, 'Select a word on the right first', 'पहिले दायाँबाट शब्द छान्नुहोस्'),
+			disabled: !selectedToken,
+			lang: prefs.locale,
+			onSelect: () => {
+				if (selectedToken) void copySingleWord(selectedToken.selected);
+			}
+		},
+		{
+			id: 'report-word',
+			label: pickText(prefs.locale, 'Report a word', 'शब्द रिपोर्ट गर्नुहोस्'),
+			description: selectedToken
+				? pickText(
+						prefs.locale,
+						`Suggest a correction for ${selectedToken.selected}`,
+						`${selectedToken.selected} को सुधार सुझाउनुहोस्`
+					)
+				: pickText(prefs.locale, 'Report an incorrect spelling', 'गलत हिज्जे रिपोर्ट गर्नुहोस्'),
+			lang: prefs.locale,
+			onSelect: () =>
+				openReportModalForToken(selectedToken?.tokenIndex ?? null, 'report', reportToolbarBtnEl)
+		}
+	]);
+
+	function handleOutputModeChange(next: string) {
+		const mode = next === 'unicode' ? 'unicode' : 'tokens';
+		outputMode = mode;
+		if (mode === 'unicode') {
+			void tick().then(() => unicodeTextareaEl?.focus());
+		}
+	}
 
 	function formatCount(n: number): string {
 		return new Intl.NumberFormat(prefs.locale === 'ne' ? 'ne-NP' : 'en-US').format(n);
@@ -678,8 +759,14 @@
 							)}
 						</span>
 					{:else if dictStatus === 'loading'}
-						<span class="dict-muted">
-							{pickText(prefs.locale, 'Loading full dictionary...', 'पूर्ण शब्दकोश लोड हुँदैछ...')}
+						<span class="dict-loading">
+							<ExpressiveLoadingIndicator
+								size="sm"
+								label={pickText(prefs.locale, 'Loading full dictionary', 'पूर्ण शब्दकोश लोड हुँदैछ')}
+							/>
+							<span class="dict-muted">
+								{pickText(prefs.locale, 'Loading full dictionary…', 'पूर्ण शब्दकोश लोड हुँदैछ…')}
+							</span>
 						</span>
 					{:else}
 						<span class="dict-muted">
@@ -753,6 +840,100 @@
 			</div>
 		</header>
 
+		<div class="workspace-toolbar-row">
+			<FloatingToolbar
+				variant="standard"
+				ariaLabel={pickText(prefs.locale, 'Editor actions', 'सम्पादक कार्यहरू')}
+			>
+				<button
+					type="button"
+					class="tb-btn"
+					disabled={ws.undoStack.length === 0}
+					title={pickText(prefs.locale, 'Undo (Ctrl/Cmd+Z)', 'पूर्ववत् (Ctrl/Cmd+Z)')}
+					aria-label={pickText(prefs.locale, 'Undo', 'पूर्ववत् गर्नुहोस्')}
+					onclick={performUndo}
+				>
+					<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+						<path d="M9 14 4 9l5-5" />
+						<path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+					</svg>
+					<span>{pickText(prefs.locale, 'Undo', 'पूर्ववत्')}</span>
+				</button>
+
+				<button
+					type="button"
+					class="tb-btn"
+					disabled={ws.redoStack.length === 0}
+					title={pickText(prefs.locale, 'Redo (Ctrl/Cmd+Shift+Z)', 'पुनः (Ctrl/Cmd+Shift+Z)')}
+					aria-label={pickText(prefs.locale, 'Redo', 'पुनः लागू गर्नुहोस्')}
+					onclick={performRedo}
+				>
+					<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+						<path d="m15 14 5-5-5-5" />
+						<path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" />
+					</svg>
+					<span>{pickText(prefs.locale, 'Redo', 'पुनः')}</span>
+				</button>
+
+				<button
+					type="button"
+					class="tb-btn"
+					disabled={!ws.input && !ws.output}
+					onclick={performClear}
+				>
+					<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+						<path d="M6 6l12 12M18 6L6 18" />
+					</svg>
+					<span>{pickText(prefs.locale, 'Clear', 'खाली')}</span>
+				</button>
+
+				<span class="tb-sep" aria-hidden="true"></span>
+
+				<button
+					type="button"
+					class="tb-btn"
+					class:confirmed={nfcConfirmed}
+					disabled={!ws.output}
+					onclick={performNfcNormalize}
+					title={pickText(
+						prefs.locale,
+						'Normalize output to canonical Unicode NFC',
+						'मानक NFC युनिकोडमा शुद्ध गर्नुहोस्'
+					)}
+				>
+					<span>
+						{nfcConfirmed
+							? pickText(prefs.locale, 'NFC ready', 'NFC शुद्ध')
+							: 'NFC'}
+					</span>
+				</button>
+
+				{#if ws.manualOutput !== null}
+					<button type="button" class="tb-btn tb-accent" onclick={restoreLiveTokens}>
+						{pickText(prefs.locale, 'Sync live', 'लाइभ जोड्नुहोस्')}
+					</button>
+				{/if}
+			</FloatingToolbar>
+
+			<div
+				class="samples-bar"
+				role="group"
+				aria-label={pickText(prefs.locale, 'Sample phrases', 'उदाहरण वाक्यहरू')}
+			>
+				<span class="samples-label">{pickText(prefs.locale, 'Try:', 'उदाहरण:')}</span>
+				{#each WORKSPACE_SAMPLES as sample (sample.id)}
+					<button
+						type="button"
+						class="sample-chip"
+						class:active={ws.input === sample.roman}
+						onclick={() => applySample(sample.roman)}
+					>
+						{pickText(prefs.locale, sample.labelEn, sample.labelNe)}
+					</button>
+				{/each}
+			</div>
+		</div>
+
 		<div class="editors-grid">
 			<!-- LEFT PANEL: ROMANIZED NEPALI INPUT -->
 			<section
@@ -763,68 +944,7 @@
 					<label for="roman-editor" class="panel-title">
 						{pickText(prefs.locale, 'Romanized input', 'रोमनाइज्ड इनपुट')}
 					</label>
-
-					<div class="toolbar-actions">
-						<button
-							type="button"
-							class="tool-btn"
-							disabled={ws.undoStack.length === 0}
-							title={pickText(prefs.locale, 'Undo (Ctrl/Cmd+Z)', 'पूर्ववत् (Ctrl/Cmd+Z)')}
-							aria-label={pickText(prefs.locale, 'Undo', 'पूर्ववत् गर्नुहोस्')}
-							onclick={performUndo}
-						>
-							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-								<path d="M9 14 4 9l5-5" />
-								<path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
-							</svg>
-							<span>{pickText(prefs.locale, 'Undo', 'पूर्ववत्')}</span>
-						</button>
-
-						<button
-							type="button"
-							class="tool-btn"
-							disabled={ws.redoStack.length === 0}
-							title={pickText(prefs.locale, 'Redo (Ctrl/Cmd+Shift+Z)', 'पुनः (Ctrl/Cmd+Shift+Z)')}
-							aria-label={pickText(prefs.locale, 'Redo', 'पुनः लागू गर्नुहोस्')}
-							onclick={performRedo}
-						>
-							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-								<path d="m15 14 5-5-5-5" />
-								<path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" />
-							</svg>
-							<span>{pickText(prefs.locale, 'Redo', 'पुनः')}</span>
-						</button>
-
-						<button
-							type="button"
-							class="tool-btn"
-							disabled={!ws.input && !ws.output}
-							onclick={performClear}
-						>
-							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-								<path d="M6 6l12 12M18 6L6 18" />
-							</svg>
-							<span>{pickText(prefs.locale, 'Clear', 'खाली')}</span>
-						</button>
-					</div>
-				</div>
-
-				<div
-					class="samples-bar"
-					role="group"
-					aria-label={pickText(prefs.locale, 'Sample phrases', 'उदाहरण वाक्यहरू')}
-				>
-					<span class="samples-label">{pickText(prefs.locale, 'Try:', 'उदाहरण:')}</span>
-					{#each WORKSPACE_SAMPLES as sample (sample.id)}
-						<button
-							type="button"
-							class="sample-chip"
-							class:active={ws.input === sample.roman}
-							onclick={() => applySample(sample.roman)}
-						>
-							{pickText(prefs.locale, sample.labelEn, sample.labelNe)}
-						</button>
-					{/each}
+					<span class="panel-lang-tag" lang="en">Latn → देवनागरी</span>
 				</div>
 
 				<div class="editor-body">
@@ -880,108 +1000,28 @@
 				aria-label={pickText(prefs.locale, 'Nepali Unicode output', 'नेपाली युनिकोड नतिजा')}
 			>
 				<div class="panel-toolbar">
-					<div
-						class="mode-segmented"
-						role="tablist"
-						aria-label={pickText(prefs.locale, 'Output view mode', 'नतिजा हेर्ने मोड')}
-					>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={outputMode === 'tokens'}
-							class="seg-btn"
-							class:active={outputMode === 'tokens'}
-							onclick={() => (outputMode = 'tokens')}
-						>
-							{pickText(prefs.locale, 'Interactive words', 'शब्द चयन')}
-						</button>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={outputMode === 'unicode'}
-							class="seg-btn"
-							class:active={outputMode === 'unicode'}
-							onclick={() => {
-								outputMode = 'unicode';
-								void tick().then(() => unicodeTextareaEl?.focus());
-							}}
-						>
-							{pickText(prefs.locale, 'Unicode text', 'युनिकोड पाठ')}
-						</button>
-					</div>
+					<ConnectedButtonGroup
+						items={outputModeItems}
+						value={outputMode}
+						onchange={handleOutputModeChange}
+						ariaLabel={pickText(prefs.locale, 'Output view mode', 'नतिजा हेर्ने मोड')}
+						size="sm"
+						variant="tonal"
+					/>
 
 					<div class="toolbar-actions">
-						{#if ws.manualOutput !== null}
-							<button type="button" class="tool-btn" onclick={restoreLiveTokens}>
-								{pickText(prefs.locale, 'Sync live', 'लाइभ जोड्नुहोस्')}
-							</button>
-						{/if}
-
-						<button
-							type="button"
-							class="tool-btn"
+						<SplitButton
+							primaryLabel={copyPrimaryLabel}
+							onPrimary={() => void copyFullOutput()}
+							menuItems={copyMenuItems}
+							variant="primary"
+							size="sm"
 							disabled={!ws.output}
-							onclick={performNfcNormalize}
-							title={pickText(
-								prefs.locale,
-								'Normalize output to canonical Unicode NFC',
-								'मानक NFC युनिकोडमा शुद्ध गर्नुहोस्'
-							)}
-						>
-							<span>
-								{nfcConfirmed
-									? pickText(prefs.locale, 'NFC ready', 'NFC शुद्ध')
-									: 'NFC'}
-							</span>
-						</button>
-
-						<button
-							type="button"
-							class="tool-btn share-btn"
-							disabled={!ws.output}
-							onclick={shareOrCopyCleanText}
-							title={pickText(
-								prefs.locale,
-								'Share or copy only the Nepali text (never puts text in a URL)',
-								'नेपाली पाठ मात्र सेयर वा कपी गर्नुहोस् (URL मा कहिल्यै राखिँदैन)'
-							)}
-						>
-							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-								<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
-								<polyline points="16 6 12 2 8 6" />
-								<line x1="12" y1="2" x2="12" y2="15" />
-							</svg>
-							<span class="reserved-share-label">
-								{#if copiedShare}
-									{pickText(prefs.locale, 'Copied text', 'पाठ कपी भयो')}
-								{:else if canShareNatively}
-									{pickText(prefs.locale, 'Share text', 'सेयर')}
-								{:else}
-									{pickText(prefs.locale, 'Shareable copy', 'साझा कपी')}
-								{/if}
-							</span>
-						</button>
-
-						<button
-							type="button"
-							class="btn btn-primary btn-sm copy-primary-btn"
-							disabled={!ws.output}
-							onclick={copyFullOutput}
-						>
-							<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-								{#if copiedFull}
-									<polyline points="20 6 9 17 4 12" />
-								{:else}
-									<rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-									<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-								{/if}
-							</svg>
-							<span class="reserved-copy-label">
-								{copiedFull
-									? pickText(prefs.locale, 'Copied', 'कपी भयो')
-									: pickText(prefs.locale, 'Copy', 'कपी')}
-							</span>
-						</button>
+							align="end"
+							primaryLang={prefs.locale}
+							toggleAriaLabel={pickText(prefs.locale, 'More copy and report options', 'थप कपी र रिपोर्ट विकल्पहरू')}
+							menuAriaLabel={pickText(prefs.locale, 'Output actions', 'नतिजा कार्यहरू')}
+						/>
 					</div>
 				</div>
 
@@ -1311,13 +1351,13 @@
 
 <style>
 	.workspace-page {
-		padding: 1.5rem 0 2.75rem;
+		padding: clamp(1.5rem, 3vw, 2.25rem) 0 clamp(2.5rem, 5vw, 3.5rem);
 	}
 
 	.workspace-shell {
 		display: flex;
 		flex-direction: column;
-		gap: 1.1rem;
+		gap: 1.15rem;
 	}
 
 	.workspace-top {
@@ -1325,7 +1365,7 @@
 		display: flex;
 		align-items: flex-end;
 		justify-content: space-between;
-		gap: 1rem;
+		gap: 1rem 1.5rem;
 		flex-wrap: wrap;
 	}
 
@@ -1335,43 +1375,47 @@
 
 	.title-group h1 {
 		margin: 0 0 0.25rem;
+		font-size: var(--type-headline-emphasized);
 	}
 
 	.subtitle {
 		margin: 0;
-		font-size: 0.95rem;
-		max-width: 66ch;
+		font-size: 0.96rem;
+		max-width: 64ch;
+		color: var(--ink-secondary);
 	}
 
 	.top-controls {
 		display: flex;
 		align-items: center;
-		gap: 0.6rem;
+		gap: 0.65rem;
 		flex-wrap: wrap;
 	}
 
 	.engine-pill {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.45rem;
-		min-height: 36px;
-		padding: 0.25rem 0.7rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
-		font-size: 0.8rem;
+		gap: 0.5rem;
+		min-height: 38px;
+		padding: 0.3rem 0.85rem;
+		border-radius: var(--radius-pill);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		font-size: 0.82rem;
 		color: var(--ink-secondary);
 		font-variant-numeric: tabular-nums;
 	}
 
 	.engine-version code {
-		padding: 0.05rem 0.32rem;
+		padding: 0.06rem 0.38rem;
 		font-size: 0.78rem;
-		background: var(--surface-elevated);
+		background: var(--surface-container-lowest);
+		border-radius: var(--radius-pill);
 	}
 
 	.pill-sep {
 		color: var(--ink-muted);
+		opacity: 0.6;
 	}
 
 	.dict-ready {
@@ -1379,24 +1423,33 @@
 		font-weight: 600;
 	}
 
+	.dict-loading {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+
 	.dict-muted {
 		color: var(--ink-muted);
 	}
 
 	.load-dict-btn {
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
-		border-radius: var(--radius-xs);
-		padding: 0.15rem 0.48rem;
+		border: 1px solid transparent;
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
+		border-radius: var(--radius-pill);
+		padding: 0.2rem 0.62rem;
 		font-size: 0.76rem;
 		font-weight: 600;
 		cursor: pointer;
 		white-space: nowrap;
+		transition: background-color var(--motion-effects-fast);
 	}
 
-	.load-dict-btn:hover {
-		background: var(--surface-canvas);
+	@media (hover: hover) and (pointer: fine) {
+		.load-dict-btn:hover {
+			background: var(--surface-container-highest);
+		}
 	}
 
 	.picker-anchor {
@@ -1421,14 +1474,14 @@
 		position: absolute;
 		left: 0;
 		right: 0;
-		top: calc(100% + 0.45rem);
-		z-index: 40;
+		top: calc(100% + 0.5rem);
+		z-index: 45;
 		width: auto;
-		padding: 0.9rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
-		box-shadow: var(--shadow-popover);
+		padding: 1rem;
+		border-radius: var(--radius-xl);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
+		box-shadow: var(--shadow-floating);
 		transform-origin: top center;
 	}
 
@@ -1436,13 +1489,13 @@
 		.word-picker-popover {
 			left: auto;
 			right: 0;
-			width: 22rem;
+			width: 22.5rem;
 			transform-origin: top right;
 		}
 	}
 
 	.picker-heading {
-		margin: 0 0 0.6rem;
+		margin: 0 0 0.65rem;
 		font-size: 0.84rem;
 		color: var(--ink-secondary);
 	}
@@ -1450,7 +1503,7 @@
 	.picker-chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem;
+		gap: 0.42rem;
 		max-height: 13rem;
 		overflow-y: auto;
 		overscroll-behavior: contain;
@@ -1461,19 +1514,23 @@
 		align-items: baseline;
 		gap: 0.35rem;
 		min-height: 38px;
-		padding: 0.3rem 0.65rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-control);
-		background: var(--surface-canvas);
+		padding: 0.32rem 0.72rem;
+		border-radius: var(--shape-morph-active);
+		border: 1px solid transparent;
+		background: var(--surface-container-low);
 		color: var(--ink-primary);
 		font-size: 0.95rem;
 		cursor: pointer;
+		transition:
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
 	}
 
 	.picker-chip.active,
 	.picker-chip:hover {
-		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
+		border-radius: var(--radius-pill);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 	}
 
 	.chip-roman {
@@ -1481,111 +1538,181 @@
 		color: var(--ink-muted);
 	}
 
-	/* TWO-PANEL WORKSPACE GRID */
+	.picker-chip.active .chip-roman {
+		color: var(--on-primary-container);
+		opacity: 0.85;
+	}
+
+	/* FLOATING TOOLBAR & SAMPLES STRIP */
+	.workspace-toolbar-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1.25rem;
+	}
+
+	.tb-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.35rem;
+		min-height: 36px;
+		padding: 0.32rem 0.78rem;
+		border-radius: var(--radius-pill);
+		border: 1px solid transparent;
+		background: transparent;
+		color: var(--ink-primary);
+		font-size: 0.84rem;
+		font-weight: 600;
+		white-space: nowrap;
+		cursor: pointer;
+		user-select: none;
+		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.tb-btn:hover:not(:disabled) {
+			background: var(--state-hover);
+		}
+	}
+
+	.tb-btn:active:not(:disabled) {
+		transform: scale(0.97);
+	}
+
+	.tb-btn:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+
+	.tb-btn.confirmed {
+		background: var(--status-success-bg);
+		color: var(--status-success);
+	}
+
+	.tb-btn.tb-accent {
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
+	}
+
+	.tb-btn svg {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.85;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.tb-sep {
+		width: 1px;
+		height: 20px;
+		background: var(--outline-hairline);
+		margin: 0 0.1rem;
+	}
+
+	.samples-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		flex-wrap: wrap;
+	}
+
+	.samples-label {
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--ink-muted);
+	}
+
+	.sample-chip {
+		min-height: 34px;
+		padding: 0.24rem 0.78rem;
+		border-radius: var(--shape-morph-active);
+		border: 1px solid transparent;
+		background: var(--surface-container-low);
+		color: var(--ink-primary);
+		font-size: 0.82rem;
+		font-weight: 600;
+		white-space: nowrap;
+		cursor: pointer;
+		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.sample-chip:hover {
+			background: var(--surface-container-high);
+		}
+	}
+
+	.sample-chip.active {
+		border-radius: var(--radius-pill);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
+	}
+
+	/* TWO-PANEL M3E TONAL WORKSPACE GRID */
 	.editors-grid {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: 1rem;
+		gap: 1.1rem;
 	}
 
 	@media (min-width: 64rem) {
 		.editors-grid {
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-			gap: 1.15rem;
+			gap: 1.25rem;
 		}
 	}
 
-	/* SINGLE CONTAINMENT LAYER PER PANEL (zero card-in-card nesting) */
+	/* Single clean tonal container per pane (no overflow: hidden so SplitButton menu never clips) */
 	.editor-panel {
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-lg);
-		overflow: hidden;
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-2xl);
+		padding: 0.45rem;
+		gap: 0.45rem;
 	}
 
 	.panel-toolbar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.55rem;
+		gap: 0.6rem;
 		flex-wrap: wrap;
-		padding: 0.65rem 0.9rem;
-		border-bottom: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
+		padding: 0.45rem 0.65rem 0.25rem;
 	}
 
 	.panel-title {
-		font-weight: 600;
-		font-size: 0.92rem;
+		font-weight: 700;
+		font-size: 0.94rem;
 		color: var(--ink-primary);
+	}
+
+	.panel-lang-tag {
+		font-size: 0.78rem;
+		font-weight: 600;
+		color: var(--ink-muted);
+		padding: 0.18rem 0.6rem;
+		border-radius: var(--radius-pill);
+		background: var(--surface-container);
 	}
 
 	.toolbar-actions {
 		display: flex;
 		align-items: center;
-		gap: 0.35rem;
+		gap: 0.4rem;
 		flex-wrap: wrap;
-	}
-
-	.tool-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.32rem;
-		min-height: 36px;
-		padding: 0.32rem 0.62rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
-		font-size: 0.83rem;
-		font-weight: 500;
-		white-space: nowrap;
-		cursor: pointer;
-		touch-action: manipulation;
-		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
-	}
-
-	@media (hover: hover) and (pointer: fine) {
-		.tool-btn:hover:not(:disabled) {
-			background: var(--surface-canvas);
-		}
-	}
-
-	.tool-btn:active:not(:disabled) {
-		transform: scale(0.97);
-	}
-
-	.tool-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.tool-btn svg,
-	.copy-primary-btn svg {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.75;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-
-	/* Reserved label widths prevent layout jump on Copy / Share state swap */
-	.reserved-copy-label {
-		display: inline-block;
-		min-width: 4.3ch;
-		text-align: center;
-	}
-
-	.reserved-share-label {
-		display: inline-block;
-		min-width: 8.5ch;
-		text-align: center;
 	}
 
 	.reserved-word-copy {
@@ -1594,84 +1721,14 @@
 		text-align: center;
 	}
 
-	.mode-segmented {
-		display: inline-flex;
-		align-items: center;
-		padding: 2px;
-		border-radius: var(--radius-sm);
-		background: var(--surface-well);
-		border: 1px solid var(--border-subtle);
-	}
-
-	.seg-btn {
-		min-height: 32px;
-		padding: 0.25rem 0.65rem;
-		border: 0;
-		border-radius: var(--radius-xs);
-		background: transparent;
-		color: var(--ink-secondary);
-		font-size: 0.83rem;
-		font-weight: 600;
-		white-space: nowrap;
-		cursor: pointer;
-		touch-action: manipulation;
-	}
-
-	.seg-btn.active {
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
-	}
-
-	.samples-bar {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		flex-wrap: wrap;
-		padding: 0.55rem 0.9rem;
-		border-bottom: 1px solid var(--border-subtle);
-	}
-
-	.samples-label {
-		font-size: 0.8rem;
-		font-weight: 600;
-		color: var(--ink-muted);
-	}
-
-	.sample-chip {
-		min-height: 32px;
-		padding: 0.22rem 0.62rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
-		color: var(--ink-primary);
-		font-size: 0.81rem;
-		white-space: nowrap;
-		cursor: pointer;
-		touch-action: manipulation;
-		transition: background-color var(--dur-micro) var(--ease-out);
-	}
-
-	@media (hover: hover) and (pointer: fine) {
-		.sample-chip:hover {
-			border-color: var(--border-control);
-			background: var(--surface-canvas);
-		}
-	}
-
-	.sample-chip.active {
-		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
-		color: var(--accent-primary-text);
-		font-weight: 600;
-	}
-
 	.candidate-bar {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.55rem;
 		min-height: 3rem;
-		padding: 0.45rem 0.9rem;
-		border-bottom: 1px solid var(--border-subtle);
+		padding: 0.45rem 0.75rem;
+		border-radius: var(--radius-lg);
+		background: var(--surface-container);
 		overflow-x: auto;
 		overscroll-behavior: contain;
 	}
@@ -1692,41 +1749,54 @@
 
 	.cand-chip {
 		min-height: 34px;
-		padding: 0.22rem 0.72rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-control);
-		background: var(--surface-canvas);
+		padding: 0.24rem 0.78rem;
+		border-radius: var(--shape-morph-active);
+		border: 1px solid transparent;
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		font-size: 0.98rem;
+		font-weight: 600;
 		line-height: 1.45;
 		cursor: pointer;
 		white-space: nowrap;
 		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			transform var(--motion-effects-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
-		.cand-chip:hover {
-			border-color: var(--accent-primary);
+		.cand-chip:hover:not(.selected) {
+			background: var(--surface-container-high);
 		}
 	}
 
+	.cand-chip:active {
+		transform: scale(0.97);
+	}
+
 	.cand-chip.selected {
+		border-radius: var(--radius-pill);
 		background: var(--accent-primary);
-		border-color: var(--accent-primary);
 		color: var(--ink-on-accent);
-		font-weight: 600;
 	}
 
 	.candidate-placeholder {
-		font-size: 0.83rem;
+		font-size: 0.84rem;
 		color: var(--ink-muted);
 	}
 
+	/* Clean recessed tonal editor well (--surface-container-lowest inside --surface-container-low) */
 	.editor-body {
 		flex: 1;
 		display: flex;
 		flex-direction: column;
 		min-height: 14.5rem;
+		background: var(--surface-container-lowest);
+		border-radius: var(--radius-xl);
+		box-shadow: var(--shadow-tonal);
 	}
 
 	.roman-textarea,
@@ -1734,9 +1804,9 @@
 		flex: 1;
 		width: 100%;
 		min-height: 14.5rem;
-		padding: 1rem 1.05rem;
+		padding: 1.05rem 1.15rem;
 		border: 0;
-		border-radius: 0;
+		border-radius: var(--radius-xl);
 		background: transparent;
 		color: var(--ink-primary);
 		font-size: 1.0625rem;
@@ -1745,7 +1815,7 @@
 	}
 
 	.unicode-textarea {
-		font-size: 1.15rem;
+		font-size: 1.18rem;
 		line-height: 1.85;
 	}
 
@@ -1761,15 +1831,15 @@
 
 	.empty-output {
 		margin: 0;
-		padding: 1rem 1.05rem;
+		padding: 1.1rem 1.15rem;
 		font-size: 1rem;
 		color: var(--ink-muted);
 	}
 
 	.tokens-canvas {
 		flex: 1;
-		padding: 1rem 1.05rem;
-		font-size: 1.2rem;
+		padding: 1.05rem 1.15rem;
+		font-size: 1.22rem;
 		line-height: 1.95;
 		white-space: pre-wrap;
 		word-break: break-word;
@@ -1778,9 +1848,9 @@
 
 	.word-token {
 		display: inline;
-		padding: 0.14rem 0.28rem;
-		margin: 0 -0.06rem;
-		border-radius: var(--radius-xs);
+		padding: 0.14rem 0.34rem;
+		margin: 0 -0.04rem;
+		border-radius: var(--radius-sm);
 		border: 1px solid transparent;
 		background: transparent;
 		color: var(--ink-primary);
@@ -1789,46 +1859,53 @@
 		line-height: 1.65;
 		cursor: pointer;
 		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
-		.word-token:hover {
-			background: var(--surface-subtle);
-			border-color: var(--border-subtle);
+		.word-token:hover:not(.selected) {
+			background: var(--surface-container);
 		}
 	}
 
 	.word-token.overridden {
-		border-bottom-color: var(--border-control);
+		text-decoration: underline;
+		text-decoration-style: dotted;
+		text-underline-offset: 0.22em;
+		text-decoration-color: var(--border-control);
 	}
 
 	.word-token.selected {
-		background: var(--accent-primary-soft);
-		border-color: var(--accent-primary);
-		color: var(--ink-primary);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
+		border-radius: var(--radius-sm);
 	}
 
 	.punct-token {
 		white-space: pre-wrap;
 	}
 
-	/* INLINE SELECTED-WORD BAR (MOBILE TAP / LONG-PRESS & KEYBOARD) */
+	/* INLINE SELECTED-WORD BAR */
 	.inline-word-bar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.55rem;
-		padding: 0.6rem 0.9rem;
-		border-top: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
+		padding: 0.55rem 0.75rem;
+		border-radius: var(--radius-lg);
+		background: var(--surface-container);
 	}
 
 	.selected-word-summary {
 		display: inline-flex;
 		align-items: baseline;
-		gap: 0.4rem;
+		gap: 0.42rem;
 		font-size: 1rem;
+		color: var(--ink-primary);
 	}
 
 	.summary-roman {
@@ -1840,27 +1917,35 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.4rem;
+		gap: 0.38rem;
 	}
 
 	.inline-action-btn {
 		min-height: 36px;
-		padding: 0.3rem 0.68rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
+		padding: 0.32rem 0.78rem;
+		border-radius: var(--radius-pill);
+		border: 1px solid transparent;
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		font-size: 0.82rem;
 		font-weight: 600;
 		white-space: nowrap;
 		cursor: pointer;
 		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
 		.inline-action-btn:hover {
-			background: var(--surface-canvas);
+			background: var(--secondary-container);
+			color: var(--on-secondary-container);
 		}
+	}
+
+	.inline-action-btn:active {
+		transform: scale(0.97);
 	}
 
 	.inline-alt-drawer {
@@ -1868,8 +1953,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.4rem;
-		padding-top: 0.45rem;
-		border-top: 1px solid var(--border-subtle);
+		padding-top: 0.5rem;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.panel-footer {
@@ -1878,8 +1963,7 @@
 		justify-content: space-between;
 		gap: 0.75rem;
 		flex-wrap: wrap;
-		padding: 0.55rem 0.9rem;
-		border-top: 1px solid var(--border-subtle);
+		padding: 0.25rem 0.65rem 0.35rem;
 		font-size: 0.8rem;
 		color: var(--ink-muted);
 	}
@@ -1905,7 +1989,7 @@
 
 	.honest-engine-note {
 		margin: 0.15rem 0 0;
-		font-size: 0.85rem;
+		font-size: 0.86rem;
 		color: var(--ink-muted);
 	}
 
@@ -1913,13 +1997,13 @@
 	.word-context-menu {
 		position: fixed;
 		z-index: 80;
-		width: 15.5rem;
-		padding: 0.35rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
+		width: 16rem;
+		padding: 0.38rem;
+		border-radius: var(--radius-lg);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
-		box-shadow: var(--shadow-popover);
+		box-shadow: var(--shadow-floating);
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
@@ -1930,13 +2014,13 @@
 		align-items: baseline;
 		justify-content: space-between;
 		gap: 0.5rem;
-		padding: 0.4rem 0.6rem 0.45rem;
-		border-bottom: 1px solid var(--border-subtle);
+		padding: 0.45rem 0.65rem 0.5rem;
+		border-bottom: 1px solid var(--outline-hairline);
 		margin-bottom: 0.15rem;
 	}
 
 	.menu-header strong {
-		font-size: 1.02rem;
+		font-size: 1.04rem;
 	}
 
 	.menu-header span {
@@ -1950,20 +2034,21 @@
 		justify-content: space-between;
 		width: 100%;
 		min-height: 38px;
-		padding: 0.4rem 0.6rem;
+		padding: 0.42rem 0.68rem;
 		border: 0;
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-md);
 		background: transparent;
 		color: var(--ink-primary);
 		font-size: 0.88rem;
-		font-weight: 500;
+		font-weight: 600;
 		text-align: left;
 		cursor: pointer;
+		transition: background-color var(--motion-effects-fast);
 	}
 
 	.menu-item:hover,
 	.menu-item:focus-visible {
-		background: var(--surface-subtle);
+		background: var(--surface-container-low);
 	}
 
 	.menu-chevron {
@@ -1974,17 +2059,17 @@
 	.menu-alternatives {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.32rem;
-		padding: 0.35rem 0.5rem 0.45rem;
-		border-bottom: 1px solid var(--border-subtle);
+		gap: 0.35rem;
+		padding: 0.4rem 0.55rem 0.5rem;
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.menu-alt-chip {
 		min-height: 32px;
-		padding: 0.2rem 0.55rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-control);
-		background: var(--surface-canvas);
+		padding: 0.2rem 0.6rem;
+		border-radius: var(--radius-pill);
+		border: 1px solid transparent;
+		background: var(--surface-container);
 		color: var(--ink-primary);
 		font-size: 0.92rem;
 		cursor: pointer;
@@ -1992,14 +2077,22 @@
 
 	.menu-alt-chip.active {
 		background: var(--accent-primary);
-		border-color: var(--accent-primary);
 		color: var(--ink-on-accent);
+	}
+
+	@media (prefers-contrast: more) {
+		.editor-panel,
+		.cand-chip,
+		.sample-chip,
+		.inline-action-btn,
+		.picker-chip {
+			border-color: var(--border-control);
+		}
 	}
 
 	/* TOUCH / COARSE POINTER >= 44px TARGET GUARANTEE */
 	@media (pointer: coarse), (max-width: 47.99rem) {
-		.tool-btn,
-		.seg-btn,
+		.tb-btn,
 		.sample-chip,
 		.cand-chip,
 		.inline-action-btn,

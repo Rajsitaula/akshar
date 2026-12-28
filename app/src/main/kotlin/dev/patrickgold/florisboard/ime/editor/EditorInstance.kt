@@ -50,7 +50,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.runBlocking
 import org.florisboard.lib.android.showShortToastSync
 
 class EditorInstance(context: Context) : AbstractEditorInstance(context) {
@@ -721,7 +720,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
         val useShadow = isShadowComposingFallbackActive()
         return if (content.selection.isSelectionMode) {
             commitText("")
-        } else runBlocking {
+        } else {
             deleteAroundCursor(unit, OperationScope.BEFORE_CURSOR, n = 1)
         }.also { deleted ->
             if (deleted && useShadow) {
@@ -746,7 +745,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
         lastGestureCommit = null
         return if (content.selection.isSelectionMode) {
             commitText("")
-        } else runBlocking {
+        } else {
             deleteAroundCursor(unit, OperationScope.AFTER_CURSOR, n = 1)
         }
     }
@@ -764,11 +763,9 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
                     return setSelection(selection.end, selection.end)
                 }
                 val textToAnalyze = content.text.substring(0, content.localSelection.end)
-                val length = runBlocking {
-                    when (unit) {
-                        OperationUnit.CHARACTERS -> breakIterators.measureLastUChars(textToAnalyze, n)
-                        OperationUnit.WORDS -> breakIterators.measureLastUWords(textToAnalyze, n)
-                    }
+                val length = when (unit) {
+                    OperationUnit.CHARACTERS -> breakIterators.measureLastUCharsSync(textToAnalyze, n)
+                    OperationUnit.WORDS -> breakIterators.measureLastUWordsSync(textToAnalyze, n)
                 }
                 return setSelection((selection.end - length).coerceAtLeast(safeEditorBounds.start), selection.end)
             }
@@ -777,11 +774,9 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
                     return setSelection(selection.start, selection.start)
                 }
                 val textToAnalyze = content.text.substring(content.localSelection.start)
-                val length = runBlocking {
-                    when (unit) {
-                        OperationUnit.CHARACTERS -> breakIterators.measureUChars(textToAnalyze, n)
-                        OperationUnit.WORDS -> breakIterators.measureUWords(textToAnalyze, n)
-                    }
+                val length = when (unit) {
+                    OperationUnit.CHARACTERS -> breakIterators.measureUCharsSync(textToAnalyze, n)
+                    OperationUnit.WORDS -> breakIterators.measureUWordsSync(textToAnalyze, n)
                 }
                 return setSelection(selection.start, (selection.start + length).coerceAtMost(safeEditorBounds.end))
             }

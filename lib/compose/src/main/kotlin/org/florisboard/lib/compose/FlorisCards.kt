@@ -61,7 +61,7 @@ object FlorisCardDefaults {
 }
 
 object BoxDefaults {
-    val OutlinedBoxShape = RoundedCornerShape(16.dp)
+    val OutlinedBoxShape = RoundedCornerShape(20.dp)
 
     val ContentPadding = PaddingValues(all = 0.dp)
 }
@@ -81,7 +81,7 @@ fun FlorisSimpleCard(
         onClick = onClick ?: { },
         enabled = onClick != null,
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             contentColor = contentColor,
             containerColor = backgroundColor,
@@ -104,13 +104,14 @@ fun FlorisSimpleCard(
                 Text(
                     modifier = Modifier.fillMaxWidth(),
                     text = text,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                 )
                 if (secondaryText != null) {
                     Text(
                         modifier = Modifier.fillMaxWidth(),
                         text = secondaryText,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = contentColor.copy(alpha = 0.84f),
                     )
                 }
             }
@@ -209,7 +210,8 @@ fun FlorisOutlinedBox(
         title = {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

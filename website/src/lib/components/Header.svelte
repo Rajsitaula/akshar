@@ -117,50 +117,64 @@
 		</nav>
 
 		<div class="utils">
-			<button
-				type="button"
-				class="icon-btn lang"
-				onclick={() => prefs.toggleLocale()}
-				aria-label={t.nav.langToggle}
-			>
-				<span lang="ne">ने</span><span class="slash" aria-hidden="true">/</span><span lang="en"
-					>EN</span
+			<!-- M3 Expressive connected locale + theme utility cluster -->
+			<div class="utility-cluster" role="group" aria-label={pickText(prefs.locale, 'Language and theme', 'भाषा र थिम')}>
+				<button
+					type="button"
+					class="cluster-btn lang"
+					onclick={() => prefs.toggleLocale()}
+					aria-label={t.nav.langToggle}
 				>
-			</button>
-			<button
-				type="button"
-				class="icon-btn"
-				onclick={() => prefs.toggleTheme()}
-				aria-label={prefs.theme === 'dark' ? t.nav.themeToLight : t.nav.themeToDark}
-			>
-				{#if prefs.theme === 'dark'}
-					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
-						><circle cx="12" cy="12" r="4.2" /><path
-							d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"
-						/></svg
-					>
-				{:else}
-					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
-						><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z" /></svg
-					>
-				{/if}
-			</button>
+					<span lang="ne" class:current={prefs.locale === 'ne'}>ने</span>
+					<span class="slash" aria-hidden="true">/</span>
+					<span lang="en" class:current={prefs.locale === 'en'}>EN</span>
+				</button>
+				<button
+					type="button"
+					class="cluster-btn theme-btn"
+					onclick={() => prefs.toggleTheme()}
+					aria-label={prefs.theme === 'dark' ? t.nav.themeToLight : t.nav.themeToDark}
+				>
+					{#if prefs.theme === 'dark'}
+						<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"
+							><circle cx="12" cy="12" r="4.2" /><path
+								d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"
+							/></svg
+						>
+					{:else}
+						<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"
+							><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z" /></svg
+						>
+					{/if}
+				</button>
+			</div>
+
 			{#if session.user}
 				{#if session.isModerator}
-					<a href="/moderate" class="nav-link moderate" aria-current={isActive('/moderate') ? 'page' : undefined}
-						>{moderateLabel}</a
+					<a
+						href="/moderate"
+						class="nav-link moderate"
+						class:active={isActive('/moderate')}
+						aria-current={isActive('/moderate') ? 'page' : undefined}>{moderateLabel}</a
 					>
 				{/if}
-				<a href="/profile" class="nav-link profile hide-md" aria-current={isActive('/profile') ? 'page' : undefined}>
+				<a
+					href="/profile"
+					class="nav-link profile hide-md"
+					class:active={isActive('/profile')}
+					aria-current={isActive('/profile') ? 'page' : undefined}
+				>
 					<span class="initial" aria-hidden="true">{initial}</span>{profileLabel}
 				</a>
 			{:else}
 				<a href="/signin" class="nav-link signin hide-md">{t.nav.signIn}</a>
 			{/if}
-			<a href="/download" class="btn btn-outline btn-sm get hide-sm">{t.nav.getAkshar}</a>
+
+			<a href="/download" class="btn btn-tonal btn-sm get hide-sm">{t.nav.getAkshar}</a>
+
 			<button
 				type="button"
-				class="icon-btn menu-btn"
+				class="menu-btn"
 				bind:this={menuButton}
 				aria-expanded={drawerOpen}
 				aria-controls="mobile-drawer"
@@ -208,7 +222,7 @@
 			>
 			<a
 				href={session.user ? '/profile' : '/signin'}
-				class="btn btn-outline"
+				class="btn btn-tonal"
 				onclick={() => closeDrawer(false)}>{session.user ? profileLabel : t.nav.signIn}</a
 			>
 		</div>
@@ -231,13 +245,15 @@
 		z-index: 50;
 		height: var(--nav-h);
 		background: var(--surface-chrome);
-		backdrop-filter: blur(18px) saturate(160%);
-		-webkit-backdrop-filter: blur(18px) saturate(160%);
-		border-bottom: 1px solid var(--border-subtle);
+		backdrop-filter: blur(20px) saturate(180%);
+		-webkit-backdrop-filter: blur(20px) saturate(180%);
+		border-bottom: 1px solid var(--surface-chrome-border);
+		box-shadow: inset 0 1px 0 var(--surface-chrome-highlight);
 	}
 
 	@media (prefers-reduced-transparency: reduce) {
 		.site-header {
+			background: var(--surface-canvas);
 			backdrop-filter: none;
 			-webkit-backdrop-filter: none;
 		}
@@ -250,7 +266,7 @@
 		padding: 0 var(--gutter);
 		display: flex;
 		align-items: center;
-		gap: 1rem;
+		gap: 0.9rem;
 	}
 
 	.brand {
@@ -260,6 +276,10 @@
 		color: var(--ink-primary);
 		text-decoration: none;
 		flex-shrink: 0;
+	}
+
+	.brand:hover {
+		text-decoration: none;
 	}
 
 	.brand-text {
@@ -284,34 +304,41 @@
 	.desktop-nav {
 		display: none;
 		align-items: center;
-		gap: 0.1rem;
-		margin-left: 0.5rem;
+		gap: 0.2rem;
+		margin-left: 0.45rem;
 	}
 
 	.nav-link {
 		display: inline-flex;
 		align-items: center;
-		padding: 6px 7px;
-		border-radius: var(--radius-sm);
+		min-height: 36px;
+		padding: 0.35rem 0.72rem;
+		border-radius: var(--radius-pill);
 		color: var(--ink-secondary);
-		font-size: 0.86rem;
+		font-size: 0.87rem;
 		font-weight: 500;
 		line-height: 1.25;
 		white-space: nowrap;
 		text-decoration: none;
-		transition: background-color var(--dur-micro) var(--ease-out);
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
 	}
 
-	.nav-link:hover {
-		background: var(--surface-subtle);
-		color: var(--ink-primary);
-		text-decoration: none;
+	@media (hover: hover) and (pointer: fine) {
+		.nav-link:hover {
+			background: var(--state-hover);
+			color: var(--ink-primary);
+			text-decoration: none;
+		}
 	}
 
+	/* M3 Expressive secondary-container active pill */
 	.nav-link.active {
-		color: var(--ink-primary);
-		box-shadow: inset 0 -2px 0 var(--accent-primary);
-		border-radius: 0;
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
+		font-weight: 600;
 	}
 
 	.profile {
@@ -321,17 +348,16 @@
 	.initial {
 		display: grid;
 		place-items: center;
-		width: 1.6rem;
-		height: 1.6rem;
-		border: 1px solid var(--border-control);
-		border-radius: var(--radius-xs);
+		width: 1.55rem;
+		height: 1.55rem;
+		border-radius: var(--radius-pill);
+		background: var(--surface-container-high);
 		color: var(--ink-primary);
-		font-size: 0.8rem;
+		font-size: 0.78rem;
 		font-weight: 700;
-		line-height: 1.5;
+		line-height: 1.4;
 	}
 
-	/* Below this width it lives in the drawer and on the profile page, so the bar never wraps. */
 	.moderate {
 		display: none;
 	}
@@ -340,51 +366,101 @@
 		margin-left: auto;
 		display: flex;
 		align-items: center;
-		gap: 0.35rem;
+		gap: 0.45rem;
 	}
 
-	.icon-btn {
-		display: inline-grid;
-		place-items: center;
-		min-width: 40px;
-		height: 40px;
-		padding: 0 0.5rem;
-		border-radius: var(--radius-md);
-		border: 1px solid transparent;
-		background: transparent;
+	/* Connected M3E utility cluster: ने / EN + Theme */
+	.utility-cluster {
+		display: inline-flex;
+		align-items: stretch;
+		gap: 2px;
+	}
+
+	.cluster-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 38px;
+		height: 36px;
+		padding: 0 0.62rem;
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-low);
 		color: var(--ink-primary);
 		cursor: pointer;
 		white-space: nowrap;
-		transition: background-color var(--dur-micro) var(--ease-out);
+		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.icon-btn:hover {
-		background: var(--surface-subtle);
+	.cluster-btn.lang {
+		gap: 0.16rem;
+		font-size: 0.82rem;
+		font-weight: 500;
+		color: var(--ink-muted);
+		border-radius: var(--radius-pill) var(--shape-connected-inner) var(--shape-connected-inner)
+			var(--radius-pill);
 	}
 
-	.icon-btn svg {
+	.cluster-btn.lang .current {
+		color: var(--ink-primary);
+		font-weight: 700;
+	}
+
+	.cluster-btn.theme-btn {
+		border-radius: var(--shape-connected-inner) var(--radius-pill) var(--radius-pill)
+			var(--shape-connected-inner);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.cluster-btn:hover {
+			background: var(--surface-container);
+		}
+	}
+
+	.cluster-btn:active {
+		transform: scale(0.96);
+	}
+
+	.cluster-btn svg,
+	.menu-btn svg {
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.75;
+		stroke-width: 1.8;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
 
-	.lang {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.15rem;
-		font-size: 0.86rem;
-		font-weight: 600;
-	}
-
 	.slash {
 		color: var(--ink-muted);
-		font-weight: 400;
+		opacity: 0.65;
 	}
 
 	.get {
-		margin-left: 0.25rem;
+		margin-left: 0.1rem;
+	}
+
+	.menu-btn {
+		display: inline-grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		padding: 0;
+		border-radius: var(--radius-pill);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-low);
+		color: var(--ink-primary);
+		cursor: pointer;
+		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	.menu-btn:active {
+		transform: scale(0.96);
 	}
 
 	.drawer {
@@ -395,46 +471,68 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		background: var(--surface-canvas);
-		padding: 1rem var(--gutter) 2rem;
+		padding: 1.25rem var(--gutter) 2.25rem;
 		display: flex;
 		flex-direction: column;
-		gap: 1.25rem;
+		gap: 1.4rem;
+		animation: drawer-fade var(--motion-effects-default);
+	}
+
+	@keyframes drawer-fade {
+		from {
+			opacity: 0;
+			transform: translateY(-6px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
 	}
 
 	.drawer-nav {
 		display: flex;
 		flex-direction: column;
+		gap: 0.25rem;
 	}
 
 	.drawer-nav a {
 		display: flex;
 		align-items: center;
 		min-height: 48px;
+		padding: 0 1rem;
+		border-radius: var(--radius-pill);
 		font-family: var(--font-display);
-		font-size: 1.2rem;
+		font-size: 1.15rem;
 		font-weight: 600;
 		color: var(--ink-primary);
-		border-bottom: 1px solid var(--border-subtle);
+		text-decoration: none;
+		transition: background-color var(--motion-effects-fast);
+	}
+
+	.drawer-nav a:hover {
+		background: var(--surface-container-low);
 		text-decoration: none;
 	}
 
 	.drawer-nav a.active {
-		color: var(--accent-primary-text);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 	}
 
 	.drawer-actions {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 0.6rem;
+		gap: 0.65rem;
 	}
 
 	.drawer-support {
 		list-style: none;
 		margin: 0;
-		padding: 0;
+		padding: 1rem 0 0;
+		border-top: 1px solid var(--outline-hairline);
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem 1.2rem;
+		gap: 0.35rem 1.25rem;
 	}
 
 	.drawer-support a {
@@ -442,7 +540,7 @@
 		min-height: 44px;
 		align-items: center;
 		color: var(--ink-secondary);
-		font-size: 0.95rem;
+		font-size: 0.94rem;
 	}
 
 	@media (max-width: 39.99rem) {
@@ -471,7 +569,7 @@
 
 	@media (min-width: 74rem) {
 		.nav-link {
-			padding: 6px 10px;
+			padding: 0.36rem 0.85rem;
 			font-size: 0.9rem;
 		}
 		.moderate {

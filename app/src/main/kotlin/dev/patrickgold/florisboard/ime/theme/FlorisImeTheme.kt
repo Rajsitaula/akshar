@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021-2025 The FlorisBoard Contributors
+ * Modified 2026 by The Akshar Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +18,7 @@
 package dev.patrickgold.florisboard.ime.theme
 
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -33,9 +34,10 @@ import dev.patrickgold.florisboard.ime.window.LocalWindowController
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.themeManager
 import dev.patrickgold.jetpref.datastore.model.collectAsState
-import org.florisboard.lib.color.neutralDynamicColorScheme
+import org.florisboard.lib.color.expressiveDynamicColorScheme
 import org.florisboard.lib.color.systemAccentOrDefault
 import org.florisboard.lib.compose.LocalReducedMotion
+import org.florisboard.lib.compose.rememberAksharMotionScheme
 import org.florisboard.lib.compose.rememberReducedMotionEnabled
 import org.florisboard.lib.snygg.ui.ProvideSnyggTheme
 import org.florisboard.lib.snygg.ui.rememberSnyggTheme
@@ -54,10 +56,18 @@ fun FlorisImeTheme(content: @Composable () -> Unit) {
     val activeThemeInfo by themeManager.activeThemeInfo.collectAsState()
     val isNightTheme = activeThemeInfo.config.isNightTheme
     val resolvedSeed = systemAccentOrDefault(accentColor)
-    val imeColorScheme = remember(resolvedSeed, isNightTheme) {
-        neutralDynamicColorScheme(primary = resolvedSeed, isDark = isNightTheme)
+    val themeFlags = activeThemeInfo.config.materialYouFlags
+    val imeColorScheme = remember(resolvedSeed, isNightTheme, themeFlags) {
+        expressiveDynamicColorScheme(
+            primary = resolvedSeed,
+            isDark = isNightTheme,
+            style = themeFlags.paletteStyle,
+            contrastLevel = themeFlags.contrastLevel.value,
+            specVersion = themeFlags.specVersion,
+        )
     }
     val reducedMotion = rememberReducedMotionEnabled()
+    val motionScheme = rememberAksharMotionScheme(reducedMotion)
 
     val assetResolver = remember(activeThemeInfo) {
         FlorisAssetResolver(context, activeThemeInfo)
@@ -87,14 +97,15 @@ fun FlorisImeTheme(content: @Composable () -> Unit) {
                 assetResolver = assetResolver,
                 rootAttributes = attributes,
                 content = content,
-                materialYouFlags = activeThemeInfo.config.materialYouFlags,
+                materialYouFlags = themeFlags,
             )
         }
     }
 
     CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = imeColorScheme,
+            motionScheme = motionScheme,
             shapes = Shapes,
             typography = Typography,
             content = imeContent,

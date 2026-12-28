@@ -56,12 +56,12 @@
 	<div class="inner">
 		<div class="brand-col">
 			<a href="/" class="brand" aria-label="Akshar, home">
-				<img src="/brand/akshar-logo.svg" alt="" width="36" height="36" loading="lazy" />
+				<img src="/brand/akshar-logo.svg" alt="" width="34" height="34" loading="lazy" />
 				<span><strong>Akshar</strong> <span lang="ne">अक्षर</span></span>
 			</a>
 			<p class="tagline">{s.footer.tagline}</p>
-			<a href="/support" class="btn btn-outline btn-sm support">
-				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
+			<a href="/support" class="btn btn-tonal btn-sm support">
+				<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"
 					><path
 						d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"
 					/></svg
@@ -102,9 +102,9 @@
 
 <style>
 	.site-footer {
-		border-top: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
-		padding: 2.75rem 0 1.75rem;
+		border-top: 1px solid var(--outline-hairline);
+		background: var(--surface-container-low);
+		padding: clamp(2.75rem, 5vw, 3.75rem) 0 2rem;
 	}
 
 	.inner,
@@ -116,8 +116,8 @@
 
 	.inner {
 		display: grid;
-		grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr));
-		gap: 2rem;
+		grid-template-columns: minmax(0, 1.55fr) repeat(4, minmax(0, 1fr));
+		gap: 2.25rem 2rem;
 	}
 
 	.brand {
@@ -130,37 +130,45 @@
 		text-decoration: none;
 	}
 
+	.brand:hover {
+		text-decoration: none;
+	}
+
 	.brand span span {
 		color: var(--ink-muted);
 		font-weight: 500;
 	}
 
 	.tagline {
-		margin: 0.75rem 0 1rem;
+		margin: 0.75rem 0 1.05rem;
 		font-size: 0.92rem;
+		line-height: 1.55;
 		color: var(--ink-secondary);
+		max-width: 34ch;
 	}
 
 	.support svg {
 		fill: none;
 		stroke: var(--accent-primary);
-		stroke-width: 1.75;
+		stroke-width: 1.85;
 		stroke-linejoin: round;
 	}
 
 	.support-body {
-		margin: 0.5rem 0 0;
+		margin: 0.6rem 0 0;
 		font-size: var(--type-meta);
 		color: var(--ink-muted);
 		max-width: 34ch;
+		line-height: 1.55;
 	}
 
 	.col h2 {
 		font-family: var(--font-ui);
-		font-size: 0.88rem;
+		font-size: 0.86rem;
 		font-weight: 600;
+		letter-spacing: 0;
 		color: var(--ink-primary);
-		margin-bottom: 0.6rem;
+		margin-bottom: 0.65rem;
 	}
 
 	.col ul {
@@ -169,7 +177,7 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.15rem;
+		gap: 0.12rem;
 	}
 
 	.col a {
@@ -178,6 +186,7 @@
 		align-items: center;
 		color: var(--ink-secondary);
 		font-size: 0.9rem;
+		transition: color var(--motion-effects-fast);
 	}
 
 	.col a:hover {
@@ -185,22 +194,23 @@
 	}
 
 	.bottom {
-		margin-top: 2rem;
-		padding-top: 1.25rem;
-		border-top: 1px solid var(--border-subtle);
+		margin-top: 2.25rem;
+		padding-top: 1.35rem;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.upstream {
 		font-size: var(--type-meta);
 		color: var(--ink-muted);
 		max-width: 90ch;
-		margin-bottom: 0.6rem;
+		margin-bottom: 0.65rem;
+		line-height: 1.6;
 	}
 
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem 1.25rem;
+		gap: 0.45rem 1.35rem;
 		font-size: var(--type-meta);
 		color: var(--ink-muted);
 	}

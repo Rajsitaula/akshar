@@ -23,6 +23,7 @@ import android.content.IntentFilter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -93,6 +94,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.florisboard.lib.compose.AksharLoadingIndicator
 import org.florisboard.lib.compose.DisposableLifecycleEffect
 import org.florisboard.lib.compose.florisVerticalScroll
 import org.florisboard.lib.snygg.SnyggSelector
@@ -835,6 +837,8 @@ private fun VoiceCaptureView(
 ) {
     val phase = VoicePanelModel.phase(voiceState)
     val listening = phase == VoiceCapturePhase.LISTENING
+    val loadingPhase = phase == VoiceCapturePhase.INITIALISING || phase == VoiceCapturePhase.PROCESSING
+    val statusText = VoicePanelModel.statusLabel(phase, start.engine, start.language)
     val compact = layout == VoicePanelLayout.COMPACT
     val previewChars = if (compact) VoicePanelModel.PREVIEW_CHARS_COMPACT else VoicePanelModel.PREVIEW_CHARS_REGULAR
     val preview = (voiceState as? VoiceState.Partial)?.text?.let { VoicePanelModel.previewTail(it, previewChars) }
@@ -851,7 +855,7 @@ private fun VoiceCaptureView(
             SnyggText(
                 elementName = FlorisImeUi.ClipboardHistoryLockedTitle.elementName,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                text = VoicePanelModel.statusLabel(phase, start.engine, start.language),
+                text = statusText,
             )
         }
     }
@@ -909,15 +913,30 @@ private fun VoiceCaptureView(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 status()
-                VoiceLevelIndicator(
-                    level = level,
-                    active = listening,
-                    mode = waveformMode,
-                    color = accent,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(CompactWaveformHeight),
-                )
+                if (loadingPhase) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(CompactWaveformHeight),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AksharLoadingIndicator(
+                            color = accent,
+                            contentDescription = statusText,
+                            modifier = Modifier.size(CompactWaveformHeight),
+                        )
+                    }
+                } else {
+                    VoiceLevelIndicator(
+                        level = level,
+                        active = listening,
+                        mode = waveformMode,
+                        color = accent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(CompactWaveformHeight),
+                    )
+                }
                 previewText()
                 smallPrint()
             }
@@ -930,16 +949,32 @@ private fun VoiceCaptureView(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             status()
-            VoiceLevelIndicator(
-                level = level,
-                active = listening,
-                mode = waveformMode,
-                color = accent,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 24.dp),
-            )
+            if (loadingPhase) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AksharLoadingIndicator(
+                        color = accent,
+                        contentDescription = statusText,
+                        modifier = Modifier.size(44.dp),
+                    )
+                }
+            } else {
+                VoiceLevelIndicator(
+                    level = level,
+                    active = listening,
+                    mode = waveformMode,
+                    color = accent,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 24.dp),
+                )
+            }
             previewText()
             mainButton()
             smallPrint()

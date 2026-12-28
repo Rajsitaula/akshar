@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
 	import { EMOJI_CATALOG_URL, artTextCatalog, stickerCatalog } from './data';
 	import type { ArtTextSticker, EmojiCatalog, StickerItem } from './types';
 
@@ -339,7 +340,10 @@
 			</div>
 
 			{#if emojiLoading}
-				<div class="status-msg">Loading emoji catalog…</div>
+				<div class="status-msg loading">
+					<ExpressiveLoadingIndicator size="sm" contained label="Loading emoji catalog" />
+					<span>Loading emoji catalog…</span>
+				</div>
 			{:else if emojiError}
 				<div class="status-msg">{emojiError}</div>
 			{:else}
@@ -673,7 +677,7 @@
 		align-items: center;
 		gap: 6px;
 		padding: 6px 12px;
-		border-radius: 999px;
+		border-radius: var(--shape-morph-active);
 		border: 0;
 		background: transparent;
 		color: var(--kb-on-bg);
@@ -681,9 +685,23 @@
 		font-weight: 600;
 		white-space: nowrap;
 		cursor: pointer;
+		transition:
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	.tool-tab:hover:not(.active) {
+		background: var(--kb-surface-pressed);
+	}
+
+	.tool-tab:active {
+		transform: scale(0.97);
 	}
 
 	.tool-tab.active {
+		border-radius: var(--radius-pill);
 		background: var(--kb-primary);
 		color: var(--kb-on-primary);
 	}
@@ -736,7 +754,7 @@
 
 	.cat-pill {
 		padding: 4px 10px;
-		border-radius: 999px;
+		border-radius: var(--radius-sm);
 		border: 1px solid var(--kb-key-border);
 		background: var(--kb-surface-solid);
 		color: var(--kb-on-surface);
@@ -744,9 +762,19 @@
 		font-weight: 600;
 		white-space: nowrap;
 		cursor: pointer;
+		transition:
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	.cat-pill:active {
+		transform: scale(0.96);
 	}
 
 	.cat-pill.active {
+		border-radius: var(--radius-pill);
 		background: var(--kb-primary);
 		color: var(--kb-on-primary);
 		border-color: var(--kb-primary);
@@ -1025,5 +1053,12 @@
 		padding: 1.5rem;
 		text-align: center;
 		color: var(--kb-on-surface-variant);
+	}
+
+	.status-msg.loading {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.65rem;
 	}
 </style>

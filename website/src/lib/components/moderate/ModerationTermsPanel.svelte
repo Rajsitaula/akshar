@@ -21,6 +21,11 @@
 	import { describeError, formatNumber } from '$lib/client/account';
 	import { session } from '$lib/client/session.svelte';
 	import Notice from '$lib/components/account/Notice.svelte';
+	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
 
@@ -55,6 +60,14 @@
 
 	let searchQuery = $state('');
 	let filterLang = $state<ModerationTermLanguage | ''>('');
+
+	const langFilterItems = $derived<ConnectedButtonItem[]>([
+		{ id: '', label: t('All', 'सबै'), lang: prefs.locale },
+		{ id: 'ne_deva', label: 'ne_deva', lang: 'en' },
+		{ id: 'ne_roman', label: 'ne_roman', lang: 'en' },
+		{ id: 'hi', label: 'hi', lang: 'en' },
+		{ id: 'en', label: 'en', lang: 'en' }
+	]);
 
 	// New term form
 	let newTerm = $state('');
@@ -254,7 +267,10 @@
 		</div>
 
 		{#if configLoading}
-			<p role="status">{t('Loading pipeline configuration…', 'पाइपलाइन सेटिङ लोड हुँदैछ…')}</p>
+			<div class="loading-row" role="status" aria-live="polite">
+				<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading configuration', 'सेटिङ लोड हुँदैछ')} />
+				<span>{t('Loading pipeline configuration…', 'पाइपलाइन सेटिङ लोड हुँदैछ…')}</span>
+			</div>
 		{:else}
 			<form class="stack-md" onsubmit={saveConfig}>
 				<div class="cfg-grid">
@@ -402,20 +418,25 @@
 				aria-label={t('Filter moderation terms', 'मोडरेसन शब्द खोज्नुहोस्')}
 				bind:value={searchQuery}
 			/>
-			<select bind:value={filterLang} aria-label={t('Filter by language', 'भाषाअनुसार छान्नुहोस्')}>
-				<option value="">{t('All languages', 'सबै भाषा')}</option>
-				<option value="ne_deva">ne_deva</option>
-				<option value="ne_roman">ne_roman</option>
-				<option value="hi">hi</option>
-				<option value="en">en</option>
-			</select>
+			<ConnectedButtonGroup
+				items={langFilterItems}
+				value={filterLang}
+				onchange={(next) => (filterLang = next as ModerationTermLanguage | '')}
+				ariaLabel={t('Filter by language', 'भाषाअनुसार छान्नुहोस्')}
+				size="sm"
+				variant="tonal"
+				wrap={true}
+			/>
 			<span class="muted count-pill">
 				{t(`${num(filteredTerms.length)} terms`, `${num(filteredTerms.length)} शब्द`)}
 			</span>
 		</div>
 
 		{#if termsLoading}
-			<p role="status">{t('Loading moderation terms…', 'मोडरेसन शब्दहरू लोड हुँदैछन्…')}</p>
+			<div class="loading-row" role="status" aria-live="polite">
+				<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading moderation terms', 'मोडरेसन शब्द लोड हुँदैछ')} />
+				<span>{t('Loading moderation terms…', 'मोडरेसन शब्दहरू लोड हुँदैछन्…')}</span>
+			</div>
 		{:else if filteredTerms.length === 0}
 			<p class="muted">{t('No moderation terms match this filter.', 'कुनै मोडरेसन शब्द भेटिएन।')}</p>
 		{:else}
@@ -498,6 +519,14 @@
 		margin: 0;
 	}
 
+	.loading-row {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		color: var(--ink-secondary);
+		font-weight: 500;
+	}
+
 	.muted {
 		color: var(--ink-muted);
 	}
@@ -519,7 +548,7 @@
 		padding: 0.6rem 0.8rem;
 		border-radius: var(--radius-md);
 		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		font-variant-numeric: tabular-nums;
 	}
@@ -544,12 +573,7 @@
 	}
 
 	.term-filters input {
-		flex: 1 1 16rem;
-		min-height: 40px;
-	}
-
-	.term-filters select {
-		width: auto;
+		flex: 1 1 15rem;
 		min-height: 40px;
 	}
 

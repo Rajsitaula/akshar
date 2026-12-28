@@ -33,6 +33,13 @@
 	import { session } from '$lib/client/session.svelte';
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import Notice from '$lib/components/account/Notice.svelte';
+	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		ExpressiveToggle,
+		FloatingToolbar,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
 	import { insertTextAtCursor } from '$lib/formHelpers';
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
@@ -65,6 +72,18 @@
 	let filterFlagged = $state<'true' | 'false' | ''>('');
 	let filterAuditSample = $state<'true' | 'false' | ''>('');
 	let filterQuery = $state('');
+
+	const aksharFilterItems = $derived<ConnectedButtonItem[]>([
+		{ id: '', label: t('Akshar: Any', 'अक्षर: सबै'), lang: prefs.locale },
+		{ id: 'true', label: t('Disagrees', 'असहमत'), lang: prefs.locale },
+		{ id: 'false', label: t('Agrees', 'सहमत'), lang: prefs.locale }
+	]);
+
+	const codeMixFilterItems = $derived<ConnectedButtonItem[]>([
+		{ id: '', label: t('Script: Any', 'भाषा: सबै'), lang: prefs.locale },
+		{ id: 'true', label: t('Code-mixed', 'मिश्रित'), lang: prefs.locale },
+		{ id: 'false', label: t('Pure Nepali', 'शुद्ध नेपाली'), lang: prefs.locale }
+	]);
 
 	let sentences = $state<TranslitAdminSentenceSummary[]>([]);
 	let nextCursor = $state<string | null>(null);
@@ -465,7 +484,10 @@
 		{#if analyticsError}
 			<Notice kind="error">{describeError(analyticsError, prefs.locale)}</Notice>
 		{:else if analyticsLoading && !analytics}
-			<p role="status">{t('Loading dataset analytics…', 'डेटासेट विश्लेषण लोड हुँदैछ…')}</p>
+			<div class="loading-row" role="status" aria-live="polite">
+				<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading analytics', 'विश्लेषण लोड हुँदैछ')} />
+				<span>{t('Loading dataset analytics…', 'डेटासेट विश्लेषण लोड हुँदैछ…')}</span>
+			</div>
 		{:else if analytics}
 			<div class="kpi-grid">
 				<div class="kpi-card">
@@ -676,6 +698,34 @@
 			<Notice kind="error">{describeError(actionError, prefs.locale)}</Notice>
 		{/if}
 
+		<!-- Quick Connected Diagnostic & Code-Mix Filters -->
+		<div class="quick-filter-row">
+			<ConnectedButtonGroup
+				items={aksharFilterItems}
+				value={filterAksharDisagrees}
+				onchange={(next) => {
+					filterAksharDisagrees = next as 'true' | 'false' | '';
+					void loadQueue();
+				}}
+				ariaLabel={t('Akshar diagnostic', 'अक्षर असहमति')}
+				size="sm"
+				variant="tonal"
+				wrap={true}
+			/>
+			<ConnectedButtonGroup
+				items={codeMixFilterItems}
+				value={filterCodeMix}
+				onchange={(next) => {
+					filterCodeMix = next as 'true' | 'false' | '';
+					void loadQueue();
+				}}
+				ariaLabel={t('Code-mix filter', 'मिश्रित भाषा')}
+				size="sm"
+				variant="tonal"
+				wrap={true}
+			/>
+		</div>
+
 		<!-- Filter Bar -->
 		<form class="filters-grid" onsubmit={handleSearchSubmit}>
 			<select bind:value={filterStatus} onchange={() => void loadQueue()} aria-label={t('Verification status', 'प्रमाणीकरण अवस्था')}>
@@ -697,18 +747,6 @@
 				{#each TRANSLIT_DIFFICULTIES as diff (diff)}
 					<option value={diff}>{diff}</option>
 				{/each}
-			</select>
-
-			<select bind:value={filterCodeMix} onchange={() => void loadQueue()} aria-label={t('Code-mix filter', 'मिश्रित भाषा')}>
-				<option value="">{t('Code-mix: Any', 'मिश्रित: जुनसुकै')}</option>
-				<option value="true">{t('Code-mixed only', 'मिश्रित मात्र')}</option>
-				<option value="false">{t('Pure Nepali only', 'शुद्ध नेपाली मात्र')}</option>
-			</select>
-
-			<select bind:value={filterAksharDisagrees} onchange={() => void loadQueue()} aria-label={t('Akshar diagnostic', 'अक्षर असहमति')}>
-				<option value="">{t('Akshar: Any', 'अक्षर: जुनसुकै')}</option>
-				<option value="true">{t('Akshar disagrees', 'अक्षर असहमत')}</option>
-				<option value="false">{t('Akshar agrees', 'अक्षर सहमत')}</option>
 			</select>
 
 			<select bind:value={filterEscalated} onchange={() => void loadQueue()} aria-label={t('Escalated', 'एस्केलेट')}>
@@ -734,7 +772,7 @@
 					aria-label={t('Search sentences', 'वाक्य खोज्नुहोस्')}
 					bind:value={filterQuery}
 				/>
-				<button type="submit" class="btn btn-outline btn-sm">
+				<button type="submit" class="btn btn-tonal btn-sm">
 					{t('Search', 'खोज्नुहोस्')}
 				</button>
 			</div>
@@ -748,7 +786,10 @@
 			<!-- Left column: Sentence queue -->
 			<div class="queue-col stack-sm">
 				{#if queueLoading && sentences.length === 0}
-					<p role="status">{t('Loading sentences…', 'वाक्यहरू लोड हुँदैछन्…')}</p>
+					<div class="loading-row" role="status" aria-live="polite">
+						<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading sentences', 'वाक्य लोड हुँदैछ')} />
+						<span>{t('Loading sentences…', 'वाक्यहरू लोड हुँदैछन्…')}</span>
+					</div>
 				{:else if sentences.length === 0}
 					<div class="card-subtle">
 						<p class="muted">{t('No sentences match these filters.', 'यी छनोटमा कुनै वाक्य भेटिएन।')}</p>
@@ -803,7 +844,10 @@
 			<!-- Right column: Full Detail Inspector -->
 			<div class="inspector-col">
 				{#if detailLoading}
-					<div class="card"><p role="status">{t('Loading sentence details…', 'वाक्य विवरण लोड हुँदैछ…')}</p></div>
+					<div class="card loading-row" role="status" aria-live="polite">
+						<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading details', 'विवरण लोड हुँदैछ')} />
+						<span>{t('Loading sentence details…', 'वाक्य विवरण लोड हुँदैछ…')}</span>
+					</div>
 				{:else if detailError}
 					<Notice kind="error">{describeError(detailError, prefs.locale)}</Notice>
 				{:else if !detail}
@@ -1001,33 +1045,35 @@
 								bind:value={stateReason}
 							/>
 							{#if s.verificationStatus !== 'HUMAN_VERIFIED' && s.verificationStatus !== 'MULTIPLE_VALID_TARGETS' && s.verificationStatus !== 'TRAINING_APPROVED' && s.verificationStatus !== 'EVALUATION_RESERVED'}
-								<label class="override-check">
-									<input type="checkbox" bind:checked={stateOverride} />
-									<span class="small">
-										{t(
-											'Explicit moderator override: allow Training/Evaluation approval before full human consensus (requires reason)',
-											'स्पष्ट मोडरेटर ओभरराइड: पूर्ण मानव सहमतिअगावै तालिम/मूल्याङ्कन स्वीकृत गर्नुहोस् (कारण अनिवार्य)'
-										)}
-									</span>
-								</label>
+								<ExpressiveToggle
+									variant="switch"
+									checked={stateOverride}
+									onchange={(next) => (stateOverride = next)}
+									label={t('Explicit moderator override', 'स्पष्ट मोडरेटर ओभरराइड')}
+									description={t(
+										'Allow Training/Evaluation approval before full human consensus (requires audit reason).',
+										'पूर्ण मानव सहमतिअगावै तालिम/मूल्याङ्कन स्वीकृत गर्नुहोस् (अडिट कारण अनिवार्य)।'
+									)}
+									lang={prefs.locale}
+								/>
 							{/if}
-							<div class="row-wrap">
+							<FloatingToolbar variant="standard" ariaLabel={t('Sentence moderation actions', 'वाक्य मोडरेसन कार्य')}>
 								<button type="button" class="btn btn-forest btn-sm" disabled={stateBusy} onclick={() => void changeState('TRAINING_APPROVED')}>
 									{t('Approve for Training', 'तालिम स्वीकृत')}
 								</button>
-								<button type="button" class="btn btn-outline btn-sm" disabled={stateBusy} onclick={() => void changeState('EVALUATION_RESERVED')}>
+								<button type="button" class="btn btn-tonal btn-sm" disabled={stateBusy} onclick={() => void changeState('EVALUATION_RESERVED')}>
 									{t('Reserve for Evaluation', 'मूल्याङ्कन सुरक्षित')}
 								</button>
-								<button type="button" class="btn btn-outline btn-sm" disabled={stateBusy} onclick={() => void changeState('QUARANTINED')}>
+								<button type="button" class="btn btn-ghost btn-sm" disabled={stateBusy} onclick={() => void changeState('QUARANTINED')}>
 									{t('Quarantine', 'क्वारेन्टाइन')}
 								</button>
 								<button type="button" class="btn btn-ghost btn-sm" disabled={stateBusy} onclick={() => void changeState('REJECTED')}>
 									{t('Reject', 'अस्वीकार')}
 								</button>
-								<button type="button" class="btn btn-outline btn-sm" disabled={stateBusy} onclick={() => void changeState('PENDING_HUMAN_VERIFICATION', true)}>
+								<button type="button" class="btn btn-ghost btn-sm" disabled={stateBusy} onclick={() => void changeState('PENDING_HUMAN_VERIFICATION', true)}>
 									{t('Reopen', 'पुनः खोल्नुहोस्')}
 								</button>
-							</div>
+							</FloatingToolbar>
 						</div>
 
 						<!-- Inline Moderator Transcript & Alternatives Editor -->
@@ -1184,7 +1230,10 @@
 			</div>
 
 			{#if configLoading}
-				<p role="status">{t('Loading pipeline thresholds…', 'पाइपलाइन सीमा लोड हुँदैछ…')}</p>
+				<div class="loading-row" role="status" aria-live="polite">
+					<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading thresholds', 'सीमा लोड हुँदैछ')} />
+					<span>{t('Loading pipeline thresholds…', 'पाइपलाइन सीमा लोड हुँदैछ…')}</span>
+				</div>
 			{:else}
 				<form class="stack-md" onsubmit={saveConfig}>
 					<div class="cfg-grid">
@@ -1268,9 +1317,12 @@
 				{/if}
 				<div>
 					<button type="submit" class="btn btn-primary" disabled={exportBusy}>
-						{exportBusy
-							? t('Building export…', 'निकासी तयार हुँदैछ…')
-							: t('Build Split-Safe Export', 'सुरक्षित निकासी बनाउनुहोस्')}
+						{#if exportBusy}
+							<ExpressiveLoadingIndicator size="sm" label={t('Building export', 'निकासी बन्दैछ')} />
+							<span>{t('Building export…', 'निकासी तयार हुँदैछ…')}</span>
+						{:else}
+							{t('Build Split-Safe Export', 'सुरक्षित निकासी बनाउनुहोस्')}
+						{/if}
 					</button>
 				</div>
 			</form>
@@ -1285,7 +1337,10 @@
 			{/if}
 
 			{#if exportsLoading}
-				<p role="status">{t('Loading exports…', 'निकासी सूची लोड हुँदैछ…')}</p>
+				<div class="loading-row" role="status" aria-live="polite">
+					<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading exports', 'निकासी लोड हुँदैछ')} />
+					<span>{t('Loading exports…', 'निकासी सूची लोड हुँदैछ…')}</span>
+				</div>
 			{:else if exportsList.length === 0}
 				<p class="muted">{t('No sealed transliteration exports yet.', 'अझै कुनै बन्द निकासी छैन।')}</p>
 			{:else}
@@ -1376,13 +1431,28 @@
 	}
 
 	.kpi-card {
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-md);
-		padding: 0.85rem 1rem;
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-xl);
+		padding: 0.95rem 1.1rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
+	}
+
+	.loading-row {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		color: var(--ink-secondary);
+		font-weight: 500;
+	}
+
+	.quick-filter-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.65rem 1rem;
 	}
 
 	.kpi-label {
@@ -1513,17 +1583,23 @@
 	.sent-list {
 		list-style: none;
 		margin: 0;
-		padding: 0;
-		border-top: 1px solid var(--border-subtle);
+		padding: 0.35rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
 	}
 
 	.sent-list li {
-		border-bottom: 1px solid var(--border-subtle);
+		border-radius: var(--radius-lg);
+		transition: background-color var(--motion-effects-fast);
 	}
 
 	.sent-list li.active {
-		background: var(--surface-subtle);
-		box-shadow: inset 3px 0 0 var(--accent-primary);
+		background: var(--surface-container-lowest);
+		box-shadow: var(--shadow-tonal);
 	}
 
 	.sent-row-btn {
@@ -1673,22 +1749,6 @@
 		max-height: 10rem;
 		overflow: auto;
 		font-size: 0.78rem;
-	}
-
-	.override-check {
-		display: inline-flex;
-		align-items: flex-start;
-		gap: 0.5rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.override-check input {
-		margin-top: 0.2rem;
-		width: 1.05rem;
-		height: 1.05rem;
-		accent-color: var(--accent-primary);
-		flex-shrink: 0;
 	}
 
 	.editor-box {

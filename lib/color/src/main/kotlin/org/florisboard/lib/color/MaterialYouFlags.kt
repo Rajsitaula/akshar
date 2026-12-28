@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2025 The FlorisBoard Contributors
+ * Modified 2026 by The Akshar Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,11 +30,11 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class MaterialYouFlags(
     @EncodeDefault
-    val paletteStyle: PaletteStyle = PaletteStyle.Neutral,
+    val paletteStyle: PaletteStyle = PaletteStyle.Expressive,
     @EncodeDefault
     val contrastLevel: Contrast = Contrast.Default,
     @EncodeDefault
-    val specVersion: ColorSpec.SpecVersion = ColorSpec.SpecVersion.Default,
+    val specVersion: ColorSpec.SpecVersion = ColorSpec.SpecVersion.SPEC_2025,
 )
 
 val MaterialYouFlagsSaver = Saver<MaterialYouFlags, String>(

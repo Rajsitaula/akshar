@@ -31,6 +31,13 @@
 	import { session } from '$lib/client/session.svelte';
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import Notice from '$lib/components/account/Notice.svelte';
+	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		ExpressiveToggle,
+		FloatingToolbar,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
 	import { insertTextAtCursor } from '$lib/formHelpers';
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
@@ -85,6 +92,18 @@
 	let filterFlagged = $state<'true' | 'false' | ''>('');
 	let filterEscalated = $state<'true' | 'false' | ''>('');
 	let filterProvince = $state('');
+
+	const modeFilterItems = $derived<ConnectedButtonItem[]>([
+		{ id: '', label: t('All modes', 'सबै विधा'), lang: prefs.locale },
+		{ id: 'read_aloud', label: t('Read aloud', 'पढेर रेकर्ड'), lang: prefs.locale },
+		{ id: 'natural_speech', label: t('Natural speech', 'स्वाभाविक बोली'), lang: prefs.locale }
+	]);
+
+	const flagFilterItems = $derived<ConnectedButtonItem[]>([
+		{ id: '', label: t('Any flag', 'सबै'), lang: prefs.locale },
+		{ id: 'true', label: t('Flagged', 'चिह्नित'), lang: prefs.locale },
+		{ id: 'false', label: t('Clean', 'सफा'), lang: prefs.locale }
+	]);
 
 	let recordings = $state<VoiceAdminRecordingSummary[]>([]);
 	let nextCursor = $state<string | null>(null);
@@ -451,7 +470,10 @@
 		{#if analyticsError}
 			<Notice kind="error">{describeError(analyticsError, prefs.locale)}</Notice>
 		{:else if analyticsLoading && !analytics}
-			<p role="status">{t('Loading analytics…', 'विश्लेषण लोड हुँदैछ…')}</p>
+			<div class="loading-row" role="status" aria-live="polite">
+				<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading analytics', 'विश्लेषण लोड हुँदैछ')} />
+				<span>{t('Loading analytics…', 'विश्लेषण लोड हुँदैछ…')}</span>
+			</div>
 		{:else if analytics}
 			<div class="kpi-grid">
 				<div class="kpi-card">
@@ -720,7 +742,34 @@
 			<Notice kind="error">{describeError(actionError, prefs.locale)}</Notice>
 		{/if}
 
-		<!-- Filter Bar -->
+		<!-- Quick Connected Filters + Select Filters -->
+		<div class="quick-filter-row">
+			<ConnectedButtonGroup
+				items={modeFilterItems}
+				value={filterMode}
+				onchange={(next) => {
+					filterMode = next as VoiceRecordingMode | '';
+					void loadQueue();
+				}}
+				ariaLabel={t('Recording mode', 'रेकर्डिङ विधा')}
+				size="sm"
+				variant="tonal"
+				wrap={true}
+			/>
+			<ConnectedButtonGroup
+				items={flagFilterItems}
+				value={filterFlagged}
+				onchange={(next) => {
+					filterFlagged = next as 'true' | 'false' | '';
+					void loadQueue();
+				}}
+				ariaLabel={t('Moderation flag', 'मोडरेसन चिह्न')}
+				size="sm"
+				variant="tonal"
+				wrap={true}
+			/>
+		</div>
+
 		<div class="filters-grid">
 			<select bind:value={filterState} onchange={() => void loadQueue()} aria-label={t('Lifecycle state', 'अवस्था')}>
 				<option value="">{t('All lifecycle states', 'सबै अवस्था')}</option>
@@ -728,21 +777,11 @@
 					<option value={st}>{st}</option>
 				{/each}
 			</select>
-			<select bind:value={filterMode} onchange={() => void loadQueue()} aria-label={t('Recording mode', 'रेकर्डिङ विधा')}>
-				<option value="">{t('All modes', 'सबै विधा')}</option>
-				<option value="read_aloud">{t('Read aloud', 'पढेर रेकर्ड')}</option>
-				<option value="natural_speech">{t('Natural speech', 'स्वाभाविक बोली')}</option>
-			</select>
 			<select bind:value={filterTier} onchange={() => void loadQueue()} aria-label={t('Confidence tier', 'विश्वास स्तर')}>
 				<option value="">{t('All WER tiers', 'सबै WER स्तर')}</option>
 				{#each CONFIDENCE_TIERS as tier (tier)}
 					<option value={tier}>{tier}</option>
 				{/each}
-			</select>
-			<select bind:value={filterFlagged} onchange={() => void loadQueue()} aria-label={t('Moderation flag', 'मोडरेसन चिह्न')}>
-				<option value="">{t('Flagged: Any', 'चिह्न: जुनसुकै')}</option>
-				<option value="true">{t('Moderation flagged', 'मोडरेसन चिह्नित')}</option>
-				<option value="false">{t('Not flagged', 'चिह्न नभएको')}</option>
 			</select>
 			<select bind:value={filterEscalated} onchange={() => void loadQueue()} aria-label={t('Escalated', 'एस्केलेट')}>
 				<option value="">{t('Escalated: Any', 'एस्केलेट: जुनसुकै')}</option>
@@ -779,23 +818,23 @@
 						placeholder={t('Optional reason for bulk action…', 'समूह कार्यको ऐच्छिक कारण…')}
 						bind:value={bulkReason}
 					/>
-					<div class="row-wrap">
+					<FloatingToolbar variant="standard" ariaLabel={t('Bulk voice actions', 'समूह आवाज कार्य')}>
 						<button type="button" class="btn btn-forest btn-sm" disabled={bulkBusy} onclick={() => void runBulk('approve_training')}>
 							{t('Approve for Training', 'तालिम स्वीकृत')}
 						</button>
-						<button type="button" class="btn btn-outline btn-sm" disabled={bulkBusy} onclick={() => void runBulk('reserve_evaluation')}>
+						<button type="button" class="btn btn-tonal btn-sm" disabled={bulkBusy} onclick={() => void runBulk('reserve_evaluation')}>
 							{t('Reserve for Evaluation', 'मूल्याङ्कन सुरक्षित')}
 						</button>
-						<button type="button" class="btn btn-outline btn-sm" disabled={bulkBusy} onclick={() => void runBulk('clear_to_verify')}>
+						<button type="button" class="btn btn-ghost btn-sm" disabled={bulkBusy} onclick={() => void runBulk('clear_to_verify')}>
 							{t('Clear to Verify', 'प्रमाणीकरणमा पठाउनुहोस्')}
 						</button>
-						<button type="button" class="btn btn-outline btn-sm" disabled={bulkBusy} onclick={() => void runBulk('quarantine')}>
+						<button type="button" class="btn btn-ghost btn-sm" disabled={bulkBusy} onclick={() => void runBulk('quarantine')}>
 							{t('Quarantine', 'क्वारेन्टाइन')}
 						</button>
 						<button type="button" class="btn btn-ghost btn-sm" disabled={bulkBusy} onclick={() => void runBulk('reject')}>
 							{t('Reject', 'अस्वीकार')}
 						</button>
-					</div>
+					</FloatingToolbar>
 				{/if}
 			</div>
 		{/if}
@@ -808,7 +847,10 @@
 			<!-- Left: Recordings list -->
 			<div class="queue-col stack-sm">
 				{#if queueLoading && recordings.length === 0}
-					<p role="status">{t('Loading voice recordings…', 'आवाज रेकर्डिङ लोड हुँदैछन्…')}</p>
+					<div class="loading-row" role="status" aria-live="polite">
+						<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading recordings', 'रेकर्डिङ लोड हुँदैछ')} />
+						<span>{t('Loading voice recordings…', 'आवाज रेकर्डिङ लोड हुँदैछन्…')}</span>
+					</div>
 				{:else if recordings.length === 0}
 					<div class="card-subtle">
 						<p class="muted">{t('No recordings match these filters.', 'यी छनोटमा कुनै रेकर्डिङ छैन।')}</p>
@@ -868,7 +910,10 @@
 			<!-- Right: Detailed Inspection Panel -->
 			<div class="inspector-col">
 				{#if detailLoading}
-					<div class="card"><p role="status">{t('Loading recording details…', 'रेकर्डिङ विवरण लोड हुँदैछ…')}</p></div>
+					<div class="card loading-row" role="status" aria-live="polite">
+						<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading details', 'विवरण लोड हुँदैछ')} />
+						<span>{t('Loading recording details…', 'रेकर्डिङ विवरण लोड हुँदैछ…')}</span>
+					</div>
 				{:else if detailError}
 					<Notice kind="error">{describeError(detailError, prefs.locale)}</Notice>
 				{:else if !detail}
@@ -945,39 +990,41 @@
 								bind:value={stateReason}
 							/>
 							{#if rec.lifecycleState !== 'HUMAN_VERIFIED' && rec.lifecycleState !== 'TRAINING_APPROVED' && rec.lifecycleState !== 'EVALUATION_RESERVED'}
-								<label class="bulk-check">
-									<input type="checkbox" bind:checked={stateOverride} />
-									<span class="small">
-										{t(
-											'Moderator override: allow approving for training/evaluation before community consensus (requires reason)',
-											'मोडरेटर ओभरराइड: सामुदायिक सहमतिअगावै तालिम/मूल्याङ्कन स्वीकृत गर्नुहोस् (कारण अनिवार्य)'
-										)}
-									</span>
-								</label>
+								<ExpressiveToggle
+									variant="switch"
+									checked={stateOverride}
+									onchange={(next) => (stateOverride = next)}
+									label={t('Moderator override', 'मोडरेटर ओभरराइड')}
+									description={t(
+										'Allow approving for training/evaluation before community consensus (requires reason).',
+										'सामुदायिक सहमतिअगावै तालिम/मूल्याङ्कन स्वीकृत गर्नुहोस् (कारण अनिवार्य)।'
+									)}
+									lang={prefs.locale}
+								/>
 							{/if}
-							<div class="row-wrap">
+							<FloatingToolbar variant="standard" ariaLabel={t('Recording lifecycle actions', 'रेकर्डिङ अवस्था कार्य')}>
 								<button type="button" class="btn btn-forest btn-sm" disabled={stateBusy} onclick={() => void changeState('TRAINING_APPROVED')}>
 									{t('Approve for Training', 'तालिम स्वीकृत')}
 								</button>
-								<button type="button" class="btn btn-outline btn-sm" disabled={stateBusy} onclick={() => void changeState('EVALUATION_RESERVED')}>
+								<button type="button" class="btn btn-tonal btn-sm" disabled={stateBusy} onclick={() => void changeState('EVALUATION_RESERVED')}>
 									{t('Reserve for Evaluation', 'मूल्याङ्कन सुरक्षित')}
 								</button>
-								<button type="button" class="btn btn-outline btn-sm" disabled={stateBusy} onclick={() => void changeState('PENDING_VERIFICATION', true)}>
+								<button type="button" class="btn btn-ghost btn-sm" disabled={stateBusy} onclick={() => void changeState('PENDING_VERIFICATION', true)}>
 									{t('Clear to Verify', 'प्रमाणीकरणमा पठाउनुहोस्')}
 								</button>
-								<button type="button" class="btn btn-outline btn-sm" disabled={stateBusy} onclick={() => void changeState('HUMAN_VERIFIED')}>
+								<button type="button" class="btn btn-ghost btn-sm" disabled={stateBusy} onclick={() => void changeState('HUMAN_VERIFIED')}>
 									{t('Mark Human Verified', 'मानव प्रमाणित')}
 								</button>
-								<button type="button" class="btn btn-outline btn-sm" disabled={stateBusy} onclick={() => void changeState('NEEDS_ADDITIONAL_REVIEW')}>
+								<button type="button" class="btn btn-ghost btn-sm" disabled={stateBusy} onclick={() => void changeState('NEEDS_ADDITIONAL_REVIEW')}>
 									{t('Needs Review', 'थप समीक्षा आवश्यक')}
 								</button>
-								<button type="button" class="btn btn-outline btn-sm" disabled={stateBusy} onclick={() => void changeState('QUARANTINED')}>
+								<button type="button" class="btn btn-ghost btn-sm" disabled={stateBusy} onclick={() => void changeState('QUARANTINED')}>
 									{t('Quarantine', 'क्वारेन्टाइन')}
 								</button>
 								<button type="button" class="btn btn-ghost btn-sm" disabled={stateBusy} onclick={() => void changeState('REJECTED')}>
 									{t('Reject', 'अस्वीकार')}
 								</button>
-							</div>
+							</FloatingToolbar>
 						</div>
 
 						<!-- ASR Results (WER / CER / S / D / I) -->
@@ -1191,22 +1238,34 @@
 					<label for="{uid}-exp-ver">{t('Dataset version', 'डेटासेट संस्करण')}</label>
 					<input id="{uid}-exp-ver" type="text" required bind:value={exportDatasetVersion} />
 				</div>
-				<label class="checkbox-row">
-					<input type="checkbox" bind:checked={exportPublicOnly} />
-					<span>{t('Public-only (only speakers who opted into public dataset release)', 'सार्वजनिक मात्र (सार्वजनिक सहमति दिएका मात्र)')}</span>
-				</label>
-				<label class="checkbox-row">
-					<input type="checkbox" bind:checked={exportIncludeEval} />
-					<span>{t('Include EVALUATION_RESERVED recordings', 'EVALUATION_RESERVED रेकर्डिङ समावेश गर्नुहोस्')}</span>
-				</label>
+				<div class="export-toggles">
+					<ExpressiveToggle
+						variant="switch"
+						checked={exportPublicOnly}
+						onchange={(next) => (exportPublicOnly = next)}
+						label={t('Public-only release', 'सार्वजनिक मात्र')}
+						description={t('Only speakers who opted into public dataset release', 'सार्वजनिक सहमति दिएका वक्ता मात्र')}
+						lang={prefs.locale}
+					/>
+					<ExpressiveToggle
+						variant="switch"
+						checked={exportIncludeEval}
+						onchange={(next) => (exportIncludeEval = next)}
+						label={t('Include EVALUATION_RESERVED', 'EVALUATION_RESERVED समावेश')}
+						lang={prefs.locale}
+					/>
+				</div>
 				{#if exportError}
 					<Notice kind="error">{describeError(exportError, prefs.locale)}</Notice>
 				{/if}
 				<div>
 					<button type="submit" class="btn btn-primary" disabled={exportBusy}>
-						{exportBusy
-							? t('Building export…', 'निकासी तयार हुँदैछ…')
-							: t('Build Speaker-Disjoint Export', 'वक्ता-पृथक् निकासी बनाउनुहोस्')}
+						{#if exportBusy}
+							<ExpressiveLoadingIndicator size="sm" label={t('Building export', 'निकासी बन्दैछ')} />
+							<span>{t('Building export…', 'निकासी तयार हुँदैछ…')}</span>
+						{:else}
+							{t('Build Speaker-Disjoint Export', 'वक्ता-पृथक् निकासी बनाउनुहोस्')}
+						{/if}
 					</button>
 				</div>
 			</form>
@@ -1221,7 +1280,10 @@
 			{/if}
 
 			{#if exportsLoading}
-				<p role="status">{t('Loading exports…', 'निकासी सूची लोड हुँदैछ…')}</p>
+				<div class="loading-row" role="status" aria-live="polite">
+					<ExpressiveLoadingIndicator size="sm" contained={true} label={t('Loading exports', 'निकासी लोड हुँदैछ')} />
+					<span>{t('Loading exports…', 'निकासी सूची लोड हुँदैछ…')}</span>
+				</div>
 			{:else if exportsList.length === 0}
 				<p class="muted">{t('No sealed voice exports yet.', 'अझै कुनै बन्द आवाज निकासी छैन।')}</p>
 			{:else}
@@ -1294,13 +1356,35 @@
 	}
 
 	.kpi-card {
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-md);
-		padding: 0.85rem 1rem;
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-xl);
+		padding: 0.95rem 1.1rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
+	}
+
+	.loading-row {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		color: var(--ink-secondary);
+		font-weight: 500;
+	}
+
+	.quick-filter-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.65rem 1rem;
+	}
+
+	.export-toggles {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.65rem;
 	}
 
 	.kpi-label {
@@ -1419,10 +1503,10 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.65rem 1rem;
-		padding: 0.7rem 0.9rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
+		padding: 0.75rem 1rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
 	}
 
 	.bulk-check {
@@ -1463,21 +1547,27 @@
 	.rec-list {
 		list-style: none;
 		margin: 0;
-		padding: 0;
-		border-top: 1px solid var(--border-subtle);
+		padding: 0.35rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
 	}
 
 	.rec-list li {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		border-bottom: 1px solid var(--border-subtle);
-		padding-left: 0.4rem;
+		border-radius: var(--radius-lg);
+		padding-left: 0.5rem;
+		transition: background-color var(--motion-effects-fast);
 	}
 
 	.rec-list li.active {
-		background: var(--surface-subtle);
-		box-shadow: inset 3px 0 0 var(--accent-primary);
+		background: var(--surface-container-lowest);
+		box-shadow: var(--shadow-tonal);
 	}
 
 	.row-check {

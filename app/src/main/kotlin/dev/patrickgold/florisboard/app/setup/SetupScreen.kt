@@ -24,18 +24,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -59,7 +54,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,10 +76,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -121,6 +111,11 @@ import dev.patrickgold.jetpref.datastore.model.collectAsState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.florisboard.lib.android.AndroidVersion
+import org.florisboard.lib.compose.AksharButtonGroupOption
+import org.florisboard.lib.compose.AksharConnectedButtonGroup
+import org.florisboard.lib.compose.AksharExpressiveSelectableCard
+import org.florisboard.lib.compose.AksharMotionSpecs
+import org.florisboard.lib.compose.AksharTonalSectionCard
 import org.florisboard.lib.compose.FlorisBulletSpacer
 import org.florisboard.lib.compose.florisHorizontalScroll
 import org.florisboard.lib.compose.florisVerticalScroll
@@ -588,7 +583,7 @@ private fun SetupWizardProgressHeader(
     val targetFraction = (stepNumber.toFloat() / totalSteps.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     val animatedFraction by animateFloatAsState(
         targetValue = targetFraction,
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 220),
+        animationSpec = AksharMotionSpecs.fastSpatial(reducedMotion),
         label = "setupWizardProgress",
     )
     val colorScheme = MaterialTheme.colorScheme
@@ -599,26 +594,31 @@ private fun SetupWizardProgressHeader(
             .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = stringRes(
-                R.string.akshar__setup__step_of,
-                "current" to stepNumber,
-                "total" to totalSteps,
-            ),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = colorScheme.primary,
-        )
+        Surface(
+            shape = CircleShape,
+            color = colorScheme.secondaryContainer,
+            contentColor = colorScheme.onSecondaryContainer,
+        ) {
+            Text(
+                text = stringRes(
+                    R.string.akshar__setup__step_of,
+                    "current" to stepNumber,
+                    "total" to totalSteps,
+                ),
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
+                .height(7.dp)
                 .clip(CircleShape)
                 .background(colorScheme.surfaceContainerHighest),
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(animatedFraction)
+                    .fillMaxWidth(animatedFraction.coerceIn(0f, 1f))
                     .fillMaxHeight()
                     .clip(CircleShape)
                     .background(colorScheme.primary),
@@ -654,8 +654,7 @@ private fun ChooseLanguageStepContent(
     ) {
         Text(
             text = stringRes(R.string.akshar__setup__language__title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
@@ -688,31 +687,16 @@ private fun LanguageChoiceCard(
     onClick: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val cardShape = RoundedCornerShape(16.dp)
-    val containerColor = if (isSelected) {
-        colorScheme.primaryContainer.copy(alpha = 0.45f)
-    } else {
-        colorScheme.surfaceContainerLow
-    }
-    val borderStroke = BorderStroke(
-        width = if (isSelected) 2.dp else 1.dp,
-        color = if (isSelected) colorScheme.primary else colorScheme.outlineVariant,
-    )
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .semantics { selected = isSelected },
-        shape = cardShape,
-        color = containerColor,
-        border = borderStroke,
+    AksharExpressiveSelectableCard(
+        selected = isSelected,
+        onClick = onClick,
+        unselectedRadius = 18.dp,
+        selectedRadius = 26.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -724,8 +708,7 @@ private fun LanguageChoiceCard(
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = language.badgeLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMediumEmphasized,
                         color = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
                     )
                 }
@@ -737,14 +720,21 @@ private fun LanguageChoiceCard(
             ) {
                 Text(
                     text = language.nativeTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurface,
+                    style = if (isSelected) {
+                        MaterialTheme.typography.titleMediumEmphasized
+                    } else {
+                        MaterialTheme.typography.titleMedium
+                    },
+                    color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
                 )
                 Text(
                     text = language.nativeSubtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colorScheme.onSurfaceVariant,
+                    color = if (isSelected) {
+                        colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                    } else {
+                        colorScheme.onSurfaceVariant
+                    },
                 )
             }
 
@@ -788,8 +778,8 @@ private fun ActionStepContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Surface(
-            modifier = Modifier.size(72.dp),
-            shape = CircleShape,
+            modifier = Modifier.size(76.dp),
+            shape = MaterialTheme.shapes.largeIncreased,
             color = colorScheme.primaryContainer,
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -804,17 +794,16 @@ private fun ActionStepContent(
 
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
             color = colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
 
         if (completedBadgeText != null) {
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = CircleShape,
                 color = colorScheme.secondaryContainer,
-                border = BorderStroke(1.dp, colorScheme.onSecondaryContainer.copy(alpha = 0.2f)),
+                contentColor = colorScheme.onSecondaryContainer,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -829,19 +818,16 @@ private fun ActionStepContent(
                     )
                     Text(
                         text = completedBadgeText,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
                         color = colorScheme.onSecondaryContainer,
                     )
                 }
             }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        AksharTonalSectionCard(
+            containerColor = colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(20.dp),
         ) {
             Text(
                 text = description,
@@ -853,12 +839,21 @@ private fun ActionStepContent(
 
         if (secondaryActionLabel != null) {
             if (secondaryActionOutlined) {
-                OutlinedButton(onClick = onSecondaryAction) {
-                    Text(text = secondaryActionLabel)
+                OutlinedButton(
+                    onClick = onSecondaryAction,
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Text(
+                        text = secondaryActionLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             } else {
                 TextButton(onClick = onSecondaryAction) {
-                    Text(text = secondaryActionLabel)
+                    Text(
+                        text = secondaryActionLabel,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                    )
                 }
             }
         }
@@ -876,7 +871,7 @@ private fun ChooseLayoutsStepContent() {
     ) {
         Surface(
             modifier = Modifier.size(44.dp),
-            shape = CircleShape,
+            shape = MaterialTheme.shapes.large,
             color = colorScheme.primaryContainer,
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -890,8 +885,7 @@ private fun ChooseLayoutsStepContent() {
         }
         Text(
             text = stringRes(R.string.akshar__setup__choose_layouts__title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
             color = colorScheme.onSurface,
         )
     }
@@ -909,7 +903,6 @@ private fun ChooseLayoutsStepContent() {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CustomizeAppearanceStepContent(
     context: Context,
@@ -998,7 +991,7 @@ private fun CustomizeAppearanceStepContent(
     ) {
         Surface(
             modifier = Modifier.size(44.dp),
-            shape = CircleShape,
+            shape = MaterialTheme.shapes.large,
             color = colorScheme.primaryContainer,
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -1012,8 +1005,7 @@ private fun CustomizeAppearanceStepContent(
         }
         Text(
             text = stringRes(R.string.akshar__setup__appearance__title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
             color = colorScheme.onSurface,
         )
     }
@@ -1025,61 +1017,43 @@ private fun CustomizeAppearanceStepContent(
     )
 
     // 1. Keyboard Theme Selector
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.6f)),
+    val dayTabLabel = stringRes(R.string.akshar__setup__appearance__day_tab)
+    val nightTabLabel = stringRes(R.string.akshar__setup__appearance__night_tab)
+    AksharTonalSectionCard(
+        containerColor = colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringRes(R.string.akshar__setup__appearance__theme_section),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurface,
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FilterChip(
-                        selected = !selectNightSlot,
+            Text(
+                text = stringRes(R.string.akshar__setup__appearance__theme_section),
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = colorScheme.onSurface,
+            )
+
+            AksharConnectedButtonGroup(
+                options = listOf(
+                    AksharButtonGroupOption(
+                        value = false,
+                        label = dayTabLabel,
+                        icon = Icons.Default.LightMode,
                         enabled = dayEnabled,
-                        onClick = { selectNightSlot = false },
-                        label = { Text(text = stringRes(R.string.akshar__setup__appearance__day_tab)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.LightMode,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        },
-                    )
-                    FilterChip(
-                        selected = selectNightSlot,
+                    ),
+                    AksharButtonGroupOption(
+                        value = true,
+                        label = nightTabLabel,
+                        icon = Icons.Default.DarkMode,
                         enabled = nightEnabled,
-                        onClick = { selectNightSlot = true },
-                        label = { Text(text = stringRes(R.string.akshar__setup__appearance__night_tab)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.DarkMode,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        },
-                    )
-                }
-            }
+                    ),
+                ),
+                selectedValue = selectNightSlot,
+                onSelect = { selectNightSlot = it },
+                equalWidth = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             if (themeEntries.isNotEmpty()) {
                 Row(
@@ -1114,17 +1088,27 @@ private fun CustomizeAppearanceStepContent(
     }
 
     // 2. Keyboard Height Selector
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.6f)),
+    val heightPresetOptions = SetupWizard.ONBOARDING_HEIGHT_PRESET_PERCENTS.map { rawPreset ->
+        val clampedPreset = rawPreset.coerceIn(heightRange.first, heightRange.last)
+        val presetLabel = when (rawPreset) {
+            85 -> stringRes(R.string.akshar__setup__appearance__height_preset_compact)
+            100 -> stringRes(R.string.akshar__setup__appearance__height_preset_default)
+            115 -> stringRes(R.string.akshar__setup__appearance__height_preset_tall)
+            else -> stringRes(R.string.akshar__setup__appearance__height_preset_extra_tall)
+        }
+        AksharButtonGroupOption(
+            value = clampedPreset,
+            label = "$presetLabel ($clampedPreset%)",
+        )
+    }
+    AksharTonalSectionCard(
+        containerColor = colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1133,8 +1117,7 @@ private fun CustomizeAppearanceStepContent(
             ) {
                 Text(
                     text = stringRes(R.string.akshar__setup__appearance__height_section),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     color = colorScheme.onSurface,
                 )
                 if (currentHeightPct != AksharWindowConfigHelper.DEFAULT_HEIGHT_PERCENT) {
@@ -1147,7 +1130,10 @@ private fun CustomizeAppearanceStepContent(
                             }
                         },
                     ) {
-                        Text(text = stringRes(R.string.akshar__setup__appearance__reset_height))
+                        Text(
+                            text = stringRes(R.string.akshar__setup__appearance__reset_height),
+                            style = MaterialTheme.typography.labelLargeEmphasized,
+                        )
                     }
                 }
             }
@@ -1161,26 +1147,14 @@ private fun CustomizeAppearanceStepContent(
                 onSelectLandscape = { previewLandscape = it },
             )
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                for (rawPreset in SetupWizard.ONBOARDING_HEIGHT_PRESET_PERCENTS) {
-                    val clampedPreset = rawPreset.coerceIn(heightRange.first, heightRange.last)
-                    val presetLabel = when (rawPreset) {
-                        85 -> stringRes(R.string.akshar__setup__appearance__height_preset_compact)
-                        100 -> stringRes(R.string.akshar__setup__appearance__height_preset_default)
-                        115 -> stringRes(R.string.akshar__setup__appearance__height_preset_tall)
-                        else -> stringRes(R.string.akshar__setup__appearance__height_preset_extra_tall)
-                    }
-                    FilterChip(
-                        selected = currentHeightPct == clampedPreset,
-                        onClick = { applyHeightPercent(clampedPreset) },
-                        label = { Text(text = "$presetLabel ($clampedPreset%)") },
-                    )
-                }
-            }
+            AksharConnectedButtonGroup(
+                options = heightPresetOptions,
+                selectedValue = currentHeightPct,
+                onSelect = { applyHeightPercent(it) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .florisHorizontalScroll(),
+            )
 
             PercentSliderSection(
                 label = stringRes(
@@ -1210,12 +1184,11 @@ private fun SetupWizardBottomBar(
     val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = colorScheme.surface,
-        tonalElevation = 2.dp,
+        color = colorScheme.surfaceContainerLow,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(
-                color = colorScheme.outlineVariant.copy(alpha = 0.6f),
+                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
             )
             Row(
                 modifier = Modifier
@@ -1225,9 +1198,13 @@ private fun SetupWizardBottomBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (showBack) {
-                    OutlinedButton(onClick = onBack) {
+                    OutlinedButton(
+                        onClick = onBack,
+                        shape = MaterialTheme.shapes.large,
+                    ) {
                         Text(
                             text = stringRes(R.string.akshar__tour__back),
+                            style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1235,10 +1212,12 @@ private fun SetupWizardBottomBar(
                 }
                 Button(
                     modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.large,
                     onClick = primaryAction.onClick,
                 ) {
                     Text(
                         text = primaryAction.label,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

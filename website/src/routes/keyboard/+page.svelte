@@ -1,9 +1,17 @@
 <script lang="ts">
 	import { SITE_COPY, pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
-	import FlagBadge from '$lib/keyboard/FlagBadge.svelte';
+	import {
+		ConnectedButtonGroup,
+		FloatingToolbar,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
 	import NativeAksharKeyboard from '$lib/keyboard/NativeAksharKeyboard.svelte';
-	import { getAllSubtypesOrdered, type AksharLayoutId } from '$lib/keyboard/layoutEngine';
+	import {
+		getAllSubtypesOrdered,
+		isNepaliLayout,
+		type AksharLayoutId
+	} from '$lib/keyboard/layoutEngine';
 
 	const prefs = usePreferences();
 	const s = $derived(SITE_COPY[prefs.locale]);
@@ -19,6 +27,14 @@
 		const withoutBadge = pickerName.startsWith(badge) ? pickerName.slice(badge.length) : pickerName;
 		return withoutBadge.trim().replace(/^नेपाली\s*-\s*/, '').trim();
 	}
+
+	const layoutGroupItems = $derived<ConnectedButtonItem[]>(
+		subtypes.map((st) => ({
+			id: st.layout,
+			label: shortName(st.pickerName, st.badge),
+			lang: isNepaliLayout(st.layout as AksharLayoutId) ? 'ne' : 'en'
+		}))
+	);
 </script>
 
 <svelte:head>
@@ -32,46 +48,46 @@
 			<h1>{s.keyboardPage.title}</h1>
 			<p>{s.keyboardPage.lead}</p>
 		</div>
-		<div class="head-actions">
+
+		<FloatingToolbar
+			variant="standard"
+			ariaLabel={pickText(prefs.locale, 'Keyboard quick tools', 'किबोर्ड उपकरणहरू')}
+		>
 			<button
 				type="button"
-				class="btn btn-outline btn-sm"
+				class="btn btn-ghost btn-sm"
 				onclick={() => keyboardRef?.openPanel('patro')}
 			>
 				{pickText(prefs.locale, 'Patro & Tools', 'पात्रो र उपकरण')}
 			</button>
 			<button
 				type="button"
-				class="btn btn-outline btn-sm"
+				class="btn btn-ghost btn-sm"
 				onclick={() => keyboardRef?.openPanel('media', 'stickers')}
 			>
 				{pickText(prefs.locale, 'Stickers', 'स्टिकर')}
 			</button>
 			<button
 				type="button"
-				class="btn btn-outline btn-sm"
+				class="btn btn-ghost btn-sm"
 				onclick={() => keyboardRef?.openPanel('themes')}
 			>
 				{pickText(prefs.locale, '16 Themes', '१६ थिम')}
 			</button>
 			<a href="/download" class="btn btn-primary btn-sm">{s.nav.getAkshar}</a>
-		</div>
+		</FloatingToolbar>
 	</div>
 
-	<div class="container layout-bar" role="tablist" aria-label="Switch Akshar keyboard layout">
-		{#each subtypes as st (st.layout)}
-			<button
-				type="button"
-				role="tab"
-				aria-selected={layoutId === st.layout}
-				class="layout-pill"
-				class:active={layoutId === st.layout}
-				onclick={() => keyboardRef?.activateLayout(st.layout as AksharLayoutId)}
-			>
-				<FlagBadge layoutId={st.layout} size="sm" />
-				<span lang="ne">{shortName(st.pickerName, st.badge)}</span>
-			</button>
-		{/each}
+	<div class="container layout-bar">
+		<ConnectedButtonGroup
+			items={layoutGroupItems}
+			value={layoutId}
+			onchange={(next) => keyboardRef?.activateLayout(next as AksharLayoutId)}
+			ariaLabel={pickText(prefs.locale, 'Switch Akshar keyboard layout', 'अक्षर किबोर्ड लेआउट छान्नुहोस्')}
+			size="sm"
+			variant="primary"
+			wrap={true}
+		/>
 	</div>
 </section>
 
@@ -87,7 +103,7 @@
 
 <section class="kb-notes">
 	<div class="container notes-grid">
-		<div>
+		<div class="note-card">
 			<h2>{pickText(prefs.locale, 'Same rule engine & dictionary', 'एपकै नियम इन्जिन र शब्दकोश')}</h2>
 			<p>
 				{pickText(
@@ -97,7 +113,7 @@
 				)}
 			</p>
 		</div>
-		<div>
+		<div class="note-card">
 			<h2>{pickText(prefs.locale, 'Desktop & mobile tips', 'डेस्कटप र मोबाइल टिप्स')}</h2>
 			<p>
 				{pickText(
@@ -112,10 +128,11 @@
 
 <style>
 	.kb-workspace-head {
-		padding: 1.5rem 0 1rem;
+		padding: clamp(1.5rem, 3vw, 2.25rem) 0 1.25rem;
+		background: var(--surface-container-low);
 		display: flex;
 		flex-direction: column;
-		gap: 0.9rem;
+		gap: 1.05rem;
 	}
 
 	.head-row {
@@ -126,45 +143,24 @@
 		flex-wrap: wrap;
 	}
 
+	.head-copy {
+		min-width: 0;
+	}
+
 	.head-copy h1 {
-		margin-bottom: 0.2rem;
+		margin-bottom: 0.25rem;
+		font-size: var(--type-headline-emphasized);
 	}
 
 	.head-copy p {
 		margin: 0;
 		font-size: 0.96rem;
-	}
-
-	.head-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.45rem;
+		max-width: 58ch;
 	}
 
 	.layout-bar {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0.45rem;
-	}
-
-	.layout-pill {
-		display: inline-flex;
 		align-items: center;
-		gap: 0.45rem;
-		padding: 0.36rem 0.72rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
-		font-size: 0.82rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.layout-pill.active {
-		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
-		color: var(--accent-primary-text);
 	}
 
 	.fullbleed-stage {
@@ -174,23 +170,31 @@
 	}
 
 	.kb-notes {
-		padding: 2rem 0 2.75rem;
+		padding: clamp(2rem, 4vw, 3rem) 0 clamp(2.5rem, 5vw, 3.5rem);
 	}
 
 	.notes-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-		gap: 1.5rem;
+		gap: 1.25rem;
 	}
 
-	.notes-grid h2 {
-		font-size: 1.05rem;
+	.note-card {
+		padding: 1.25rem 1.35rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+	}
+
+	.note-card h2 {
+		font-size: 1.06rem;
 		font-weight: 700;
-		margin-bottom: 0.35rem;
+		margin-bottom: 0.4rem;
 	}
 
-	.notes-grid p {
+	.note-card p {
 		margin: 0;
-		font-size: 0.9rem;
+		font-size: 0.92rem;
+		line-height: 1.62;
 	}
 </style>

@@ -603,7 +603,7 @@ function buildThemes() {
 		license: ext.meta.license,
 		source: 'app/src/main/assets/ime/theme/org.projectakshar.themes',
 		note:
-			'Colour values are exactly as shipped (CSS order, #RRGGBBAA). Material You themes (org.projectakshar.themes.my) are not web-reproducible and are excluded. `rules` keep Snygg units (dp/sp) and var(--x) references.',
+			'Colour values are exactly as shipped (CSS order, #RRGGBBAA). Dynamic color themes (org.projectakshar.themes.my) are Android wallpaper-driven and are excluded. `rules` keep Snygg units (dp/sp) and var(--x) references.',
 		themes
 	};
 }

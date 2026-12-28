@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
 	import {
 		getCoreToolsClient,
 		type AksharCoreToolsClient,
@@ -344,7 +345,10 @@
 		{#if loadError}
 			<div class="status-msg">{loadError}</div>
 		{:else if !ready}
-			<div class="status-msg">Loading Akshar Nepali tools…</div>
+			<div class="status-msg loading">
+				<ExpressiveLoadingIndicator size="sm" contained label="Loading Akshar Nepali tools" />
+				<span>Loading Akshar Nepali tools…</span>
+			</div>
 		{:else if activeTab === 'date' && monthGrid}
 			<div class="date-layout">
 				<div class="calendar-card">
@@ -688,7 +692,7 @@
 		align-items: center;
 		gap: 6px;
 		padding: 6px 13px;
-		border-radius: 999px;
+		border-radius: var(--shape-morph-active);
 		border: 1px solid transparent;
 		background: transparent;
 		color: var(--kb-on-bg);
@@ -696,17 +700,25 @@
 		font-weight: 600;
 		white-space: nowrap;
 		cursor: pointer;
-		transition: background-color 120ms ease;
+		transition:
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.tool-tab:hover {
+	.tool-tab:hover:not(.active) {
 		background: var(--kb-surface-pressed);
 	}
 
+	.tool-tab:active {
+		transform: scale(0.97);
+	}
+
 	.tool-tab.active {
+		border-radius: var(--radius-pill);
 		background: var(--kb-primary);
 		color: var(--kb-on-primary);
-		box-shadow: 0 2px 6px rgba(200, 16, 46, 0.25);
 	}
 
 	.tool-tab svg {
@@ -733,6 +745,13 @@
 		text-align: center;
 		color: var(--kb-on-surface-variant);
 		font-size: 0.92rem;
+	}
+
+	.status-msg.loading {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.65rem;
 	}
 
 	/* Calendar Card matching Screenshot 4 */
@@ -930,16 +949,26 @@
 
 	.format-pill {
 		padding: 4px 10px;
-		border-radius: 999px;
+		border-radius: var(--radius-sm);
 		border: 1px solid var(--kb-key-border);
 		background: var(--kb-surface-solid);
 		color: var(--kb-on-surface);
 		font-size: 0.76rem;
 		font-weight: 600;
 		cursor: pointer;
+		transition:
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	.format-pill:active {
+		transform: scale(0.96);
 	}
 
 	.format-pill.active {
+		border-radius: var(--radius-pill);
 		background: var(--kb-primary);
 		color: var(--kb-on-primary);
 		border-color: var(--kb-primary);

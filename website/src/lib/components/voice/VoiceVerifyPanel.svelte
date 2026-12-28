@@ -7,6 +7,11 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
+	import {
 		ApiError,
 		getVoiceVerifyAudio,
 		getVoiceVerifyQueue,
@@ -94,6 +99,11 @@
 	] as const;
 
 	const SPEEDS = [0.75, 1, 1.25, 1.5] as const;
+	const speedItems: readonly ConnectedButtonItem[] = SPEEDS.map((rate) => ({
+		id: String(rate),
+		label: `${rate}x`,
+		lang: 'en'
+	}));
 
 	let queue = $state<VoiceVerifyQueueItem[]>([]);
 	let queueState = $state<'idle' | 'loading' | 'ready' | 'failed'>('idle');
@@ -523,10 +533,15 @@
 		{/if}
 
 		{#if queueState === 'loading'}
-			<div class="verify-well">
-				<p role="status">
+			<div class="verify-well loading-well" role="status" aria-live="polite">
+				<ExpressiveLoadingIndicator
+					size="md"
+					contained={true}
+					label={t('Loading next recording', 'अर्को रेकर्डिङ लोड हुँदैछ')}
+				/>
+				<span>
 					{t('Loading next recording to verify…', 'प्रमाणीकरणका लागि अर्को रेकर्डिङ लोड हुँदैछ…')}
-				</p>
+				</span>
 			</div>
 		{:else if queueState === 'failed'}
 			<div class="callout callout-crimson stack-sm" role="alert">
@@ -592,9 +607,14 @@
 				></audio>
 
 				{#if audioLoading}
-					<p class="player-status" role="status">
-						{t('Loading audio clip…', 'अडियो क्लिप लोड हुँदैछ…')}
-					</p>
+					<div class="player-loading" role="status" aria-live="polite">
+						<ExpressiveLoadingIndicator
+							size="sm"
+							contained={true}
+							label={t('Loading audio clip', 'अडियो क्लिप लोड हुँदैछ')}
+						/>
+						<span>{t('Loading audio clip…', 'अडियो क्लिप लोड हुँदैछ…')}</span>
+					</div>
 				{:else if audioError}
 					<div class="callout callout-amber stack-sm" role="alert">
 						<p>{audioError}</p>
@@ -658,19 +678,14 @@
 							</span>
 						</div>
 
-						<div class="speed-group" role="group" aria-label={t('Playback speed', 'बजाउने गति')}>
-							{#each SPEEDS as rate (rate)}
-								<button
-									type="button"
-									class="speed-btn"
-									class:active={playbackRate === rate}
-									aria-pressed={playbackRate === rate}
-									onclick={() => setSpeed(rate)}
-								>
-									{rate}x
-								</button>
-							{/each}
-						</div>
+						<ConnectedButtonGroup
+							items={speedItems}
+							value={String(playbackRate)}
+							onchange={(next) => setSpeed(Number(next))}
+							ariaLabel={t('Playback speed', 'बजाउने गति')}
+							size="sm"
+							variant="tonal"
+						/>
 					</div>
 				{/if}
 			</div>
@@ -760,9 +775,12 @@
 							disabled={submitting}
 							onclick={() => pendingVerdict && void sendVote(pendingVerdict)}
 						>
-							{submitting
-								? t('Submitting…', 'पठाउँदै…')
-								: t('Confirm & submit vote', 'पुष्टि गरी मत पठाउनुहोस्')}
+							{#if submitting}
+								<ExpressiveLoadingIndicator size="sm" label={t('Submitting', 'पठाउँदै')} />
+								<span>{t('Submitting…', 'पठाउँदै…')}</span>
+							{:else}
+								{t('Confirm & submit vote', 'पुष्टि गरी मत पठाउनुहोस्')}
+							{/if}
 						</button>
 						<button
 							type="button"
@@ -829,10 +847,9 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.65rem 1rem;
-		padding: 0.65rem 0.9rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
+		padding: 0.75rem 1rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container);
 	}
 
 	.blind-reminder {
@@ -861,9 +878,18 @@
 	}
 
 	.verify-well {
-		background: var(--surface-subtle);
-		border-radius: var(--radius-lg);
-		padding: clamp(1.1rem, 2.5vw, 1.75rem);
+		background: var(--surface-container-lowest);
+		border-radius: var(--radius-xl);
+		box-shadow: var(--shadow-tonal);
+		padding: clamp(1.15rem, 2.5vw, 1.75rem);
+	}
+
+	.loading-well {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		color: var(--ink-secondary);
+		font-weight: 500;
 	}
 
 	.transcript-head {
@@ -897,16 +923,18 @@
 	}
 
 	.player-box {
-		padding: 0.95rem 1.05rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-elevated);
+		padding: 1rem 1.15rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container);
 	}
 
-	.player-status {
-		margin: 0;
+	.player-loading {
+		display: flex;
+		align-items: center;
+		gap: 0.7rem;
 		font-size: var(--type-ui);
 		color: var(--ink-secondary);
+		font-weight: 500;
 	}
 
 	.player-controls {
@@ -946,33 +974,6 @@
 		white-space: nowrap;
 	}
 
-	.speed-group {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		padding: 0.18rem;
-		border-radius: var(--radius-pill);
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
-	}
-
-	.speed-btn {
-		min-height: 32px;
-		padding: 0.2rem 0.55rem;
-		border-radius: var(--radius-pill);
-		border: 0;
-		background: transparent;
-		color: var(--ink-secondary);
-		font-size: 0.8rem;
-		font-weight: 700;
-		cursor: pointer;
-	}
-
-	.speed-btn.active {
-		background: var(--accent-primary);
-		color: var(--ink-on-accent);
-	}
-
 	.choices-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
@@ -984,19 +985,20 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 0.25rem;
-		min-height: 64px;
-		padding: 0.75rem 0.9rem;
+		min-height: 66px;
+		padding: 0.82rem 1rem;
 		border-radius: var(--radius-md);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		text-align: left;
 		cursor: pointer;
 		touch-action: manipulation;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			border-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			transform var(--motion-effects-fast);
 	}
 
 	.choice-btn:active:not(:disabled) {
@@ -1004,12 +1006,16 @@
 	}
 
 	.choice-btn:disabled {
-		opacity: 0.55;
+		opacity: 0.52;
 		cursor: not-allowed;
 	}
 
+	.choice-btn.selected {
+		border-radius: var(--radius-xl);
+	}
+
 	.choice-btn.tone-positive {
-		border-color: var(--status-success);
+		border-color: transparent;
 		background: var(--status-success-bg);
 	}
 
@@ -1017,20 +1023,26 @@
 		color: var(--status-success);
 	}
 
-	.choice-btn.tone-caution:hover:not(:disabled),
 	.choice-btn.tone-caution.selected {
 		border-color: var(--status-warning);
-		background: var(--status-warning-bg);
+		background: var(--tertiary-container);
 	}
 
-	.choice-btn.tone-danger:hover:not(:disabled),
 	.choice-btn.tone-danger.selected {
 		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
+		background: var(--primary-container);
 	}
 
-	.choice-btn.tone-neutral:hover:not(:disabled) {
-		background: var(--surface-subtle);
+	@media (hover: hover) and (pointer: fine) {
+		.choice-btn.tone-caution:hover:not(:disabled) {
+			background: var(--tertiary-container);
+		}
+		.choice-btn.tone-danger:hover:not(:disabled) {
+			background: var(--primary-container);
+		}
+		.choice-btn.tone-neutral:hover:not(:disabled) {
+			background: var(--surface-container-high);
+		}
 	}
 
 	.choice-top {
@@ -1045,7 +1057,7 @@
 		font-size: 1.02rem;
 		font-weight: 700;
 		color: var(--ink-primary);
-		line-height: 1.35;
+		line-height: 1.38;
 	}
 
 	.choice-en {
@@ -1058,19 +1070,17 @@
 		font-family: var(--font-mono);
 		font-size: 0.74rem;
 		font-weight: 700;
-		padding: 0.1rem 0.4rem;
+		padding: 0.1rem 0.42rem;
 		border-radius: var(--radius-xs);
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
+		background: var(--surface-container);
 		color: var(--ink-muted);
 		flex-shrink: 0;
 	}
 
 	.followup-box {
-		padding: 1rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-control);
-		background: var(--surface-subtle);
+		padding: 1.1rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container);
 	}
 
 	.followup-head {
@@ -1095,5 +1105,13 @@
 
 	.self-start {
 		align-self: flex-start;
+	}
+
+	@media (prefers-contrast: more) {
+		.verify-well,
+		.player-box,
+		.choice-btn {
+			border: 1px solid var(--border-control);
+		}
 	}
 </style>

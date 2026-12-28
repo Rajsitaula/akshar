@@ -23,6 +23,7 @@ plugins {
 
 val projectMinSdk: String by project
 val projectCompileSdk: String by project
+val compileSdkMinorLevel: String by project
 
 kotlin {
     compilerOptions {
@@ -33,6 +34,7 @@ kotlin {
 configure<LibraryExtension> {
     namespace = "org.florisboard.libnative"
     compileSdk = projectCompileSdk.toInt()
+    compileSdkMinor = compileSdkMinorLevel.toInt()
     ndkVersion = tools.versions.ndk.get()
 
     defaultConfig {

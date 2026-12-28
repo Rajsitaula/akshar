@@ -23,14 +23,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -40,7 +36,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -55,6 +50,8 @@ import dev.patrickgold.florisboard.lib.ext.ExtensionComponentName
 import dev.patrickgold.florisboard.themeManager
 import dev.patrickgold.jetpref.datastore.model.collectAsState
 import kotlinx.coroutines.launch
+import org.florisboard.lib.compose.AksharButtonGroupOption
+import org.florisboard.lib.compose.AksharConnectedButtonGroup
 import org.florisboard.lib.compose.FlorisOutlinedBox
 import org.florisboard.lib.compose.defaultFlorisOutlinedBox
 import org.florisboard.lib.compose.stringRes
@@ -128,34 +125,29 @@ fun ThemeManagerScreen(action: ThemeManagerScreenAction?) = FlorisScreen {
             }
         }
 
-        // Quick Day / Night / All filter bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            for (filter in ThemePreviewFilter.entries) {
-                val icon = when (filter) {
-                    ThemePreviewFilter.ALL -> Icons.Default.Palette
-                    ThemePreviewFilter.DAY -> Icons.Default.LightMode
-                    ThemePreviewFilter.NIGHT -> Icons.Default.DarkMode
-                }
-                FilterChip(
-                    selected = activeFilter == filter,
-                    onClick = { activeFilter = filter },
-                    label = { Text(filter.label) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
+        // Quick All / Day / Night expressive connected filter bar
+        val filterOptions = remember {
+            ThemePreviewFilter.entries.map { filter ->
+                AksharButtonGroupOption(
+                    value = filter,
+                    label = filter.label,
+                    icon = when (filter) {
+                        ThemePreviewFilter.ALL -> Icons.Default.Palette
+                        ThemePreviewFilter.DAY -> Icons.Default.LightMode
+                        ThemePreviewFilter.NIGHT -> Icons.Default.DarkMode
                     },
                 )
             }
         }
+        AksharConnectedButtonGroup(
+            options = filterOptions,
+            selectedValue = activeFilter,
+            onSelect = { activeFilter = it },
+            equalWidth = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+        )
 
         for ((extensionId, configs) in extGroupedThemes) key(extensionId) {
             val ext = extensionManager.getExtensionById(extensionId) ?: continue

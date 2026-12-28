@@ -1,6 +1,7 @@
 FROM debian:bookworm-slim AS setup_system
 
 ARG PROJECT_COMPILE_SDK
+ARG COMPILE_SDK_MINOR_LEVEL
 ARG CMDLINE_TOOLS_VERSION
 ARG CMDLINE_TOOLS_CHECKSUM
 ARG BUILD_TOOLS_VERSION
@@ -50,9 +51,13 @@ RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
 ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:$PATH"
 
 # Install build components
-RUN yes | sdkmanager --install \
+RUN PLATFORM_PKG="platforms;android-${PROJECT_COMPILE_SDK}"; \
+    if [ -n "${COMPILE_SDK_MINOR_LEVEL}" ]; then \
+        PLATFORM_PKG="platforms;android-${PROJECT_COMPILE_SDK}.${COMPILE_SDK_MINOR_LEVEL}"; \
+    fi; \
+    yes | sdkmanager --install \
     "platform-tools" \
-    "platforms;android-${PROJECT_COMPILE_SDK}" \
+    "${PLATFORM_PKG}" \
     "build-tools;${BUILD_TOOLS_VERSION}" \
     "cmake;${CMAKE_VERSION}" \
     "ndk;${NDK_VERSION}"

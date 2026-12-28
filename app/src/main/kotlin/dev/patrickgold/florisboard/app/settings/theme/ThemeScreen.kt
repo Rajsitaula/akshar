@@ -17,7 +17,6 @@
 
 package dev.patrickgold.florisboard.app.settings.theme
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Brightness2
@@ -36,7 +34,6 @@ import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.WbTwilight
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,10 +52,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.LocalNavController
@@ -83,6 +78,8 @@ import dev.patrickgold.jetpref.datastore.ui.isMaterialYou
 import kotlinx.coroutines.launch
 import org.florisboard.lib.color.ColorMappings
 import org.florisboard.lib.color.MaterialYouFlags
+import org.florisboard.lib.compose.AksharButtonGroupOption
+import org.florisboard.lib.compose.AksharConnectedButtonGroup
 import org.florisboard.lib.compose.florisHorizontalScroll
 import org.florisboard.lib.compose.stringRes
 import org.florisboard.lib.snygg.SnyggStylesheet
@@ -207,43 +204,33 @@ fun ThemeScreen() = FlorisScreen {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FilterChip(
-                                selected = quickPickTarget == ThemeManagerScreenAction.SELECT_DAY,
-                                enabled = dayEnabled,
-                                onClick = { quickPickTarget = ThemeManagerScreenAction.SELECT_DAY },
-                                label = { Text("Day") },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.LightMode,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                },
-                            )
-                            FilterChip(
-                                selected = quickPickTarget == ThemeManagerScreenAction.SELECT_NIGHT,
-                                enabled = nightEnabled,
-                                onClick = { quickPickTarget = ThemeManagerScreenAction.SELECT_NIGHT },
-                                label = { Text("Night") },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.DarkMode,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                },
-                            )
-                        }
+                        AksharConnectedButtonGroup(
+                            options = listOf(
+                                AksharButtonGroupOption(
+                                    value = ThemeManagerScreenAction.SELECT_DAY,
+                                    label = "Day",
+                                    icon = Icons.Default.LightMode,
+                                    enabled = dayEnabled,
+                                ),
+                                AksharButtonGroupOption(
+                                    value = ThemeManagerScreenAction.SELECT_NIGHT,
+                                    label = "Night",
+                                    icon = Icons.Default.DarkMode,
+                                    enabled = nightEnabled,
+                                ),
+                            ),
+                            selectedValue = quickPickTarget,
+                            onSelect = { quickPickTarget = it },
+                        )
                         TextButton(
                             onClick = {
                                 navController.navigate(Routes.Settings.ThemeManager(quickPickTarget))
                             },
                         ) {
-                            Text("All themes")
+                            Text(
+                                text = "All themes",
+                                style = MaterialTheme.typography.labelLargeEmphasized,
+                            )
                             Spacer(modifier = Modifier.width(2.dp))
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -341,15 +328,14 @@ private fun ActiveThemeSlotCard(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.large,
         color = colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant),
         modifier = modifier.alpha(if (enabled) 1f else 0.5f),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -358,7 +344,7 @@ private fun ActiveThemeSlotCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f),
                 ) {
@@ -371,8 +357,7 @@ private fun ActiveThemeSlotCard(
                     Text(
                         text = slotTitle,
                         color = colorScheme.onSurface,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleSmallEmphasized,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -399,8 +384,7 @@ private fun ActiveThemeSlotCard(
             Text(
                 text = themeLabel,
                 color = colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

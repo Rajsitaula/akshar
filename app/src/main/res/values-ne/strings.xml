@@ -180,7 +180,7 @@
     <string name="pref__theme__sunset_time__label">सूर्यास्त समय</string>
     <string name="pref__theme__day">दिनको थिम</string>
     <string name="pref__theme__night">रातको थिम</string>
-    <string name="pref__theme__theme_accent_color__label">मुख्य रङ (Material You थिमहरू)</string>
+    <string name="pref__theme__theme_accent_color__label">मुख्य रङ (गतिशील M3 Expressive थिमहरू)</string>
     <string name="settings__theme_manager__title_manage">स्थापित थिमहरू व्यवस्थापन गर्नुहोस्</string>
     <string name="pref__theme__source_assets">अक्षर एप एसेटहरू</string>
     <string name="pref__theme__source_internal">आन्तरिक भण्डारण</string>
@@ -228,7 +228,7 @@
     <string name="settings__theme_editor__component_meta_is_night_theme">रातको थिम हो</string>
     <string name="settings__theme_editor__component_meta_is_borderless">किनारारहित हो</string>
     <string name="settings__theme_editor__component_meta_stylesheet_path">स्टाइलसिट पथ</string>
-    <string name="settings__theme_editor__component_meta_material_you__title">Material You</string>
+    <string name="settings__theme_editor__component_meta_material_you__title">गतिशील रङ (M3 Expressive)</string>
     <string name="settings__theme_editor__stylesheet_error_title">स्टाइलसिट त्रुटि</string>
     <string name="settings__theme_editor__stylesheet_error_description">{app_name} ले स्टाइलसिटलाई सहज रूपमा लोड गरी छुटेका स्किमा वा नियम थप्ने र अमान्य नियम, गुण वा मान हटाउने प्रयास गर्न सक्छ। के तपाईं {app_name} ले यी परिवर्तनहरू लागू गरोस् भन्ने चाहनुहुन्छ?</string>
     <string name="settings__theme_editor__component_meta_material_you__palette_style">प्यालेट शैली</string>
@@ -394,8 +394,8 @@
     <string name="snygg__property_value__yes">हो</string>
     <string name="snygg__property_value__no">होइन</string>
     <string name="snygg__property_value__solid_color">ठोस रङ</string>
-    <string name="snygg__property_value__material_you_light_color">Material You रङ (उज्यालो)</string>
-    <string name="snygg__property_value__material_you_dark_color">Material You रङ (अँध्यारो)</string>
+    <string name="snygg__property_value__material_you_light_color">गतिशील Expressive रङ (उज्यालो)</string>
+    <string name="snygg__property_value__material_you_dark_color">गतिशील Expressive रङ (अँध्यारो)</string>
     <string name="snygg__property_value__font_family_generic">फन्ट परिवार (सामान्य)</string>
     <string name="snygg__property_value__font_family_custom">फन्ट परिवार (कस्टम)</string>
     <string name="snygg__property_value__font_style">फन्ट शैली</string>
@@ -1280,7 +1280,7 @@
     <string name="akshar__home__section_extras">थप सुविधा</string>
     <string name="akshar__home__section_app">एप</string>
     <string name="akshar__home__localization__summary">नेपाली (बकमान, रोमनाइज्ड, युनिकोड ध्वन्यात्मक, वर्णमाला, प्रीति), अङ्ग्रेजी र लेआउट परिवर्तन</string>
-    <string name="akshar__home__theme__summary">दिन र रातका थिम, अक्षर शैली, Material You र कुञ्जी किनारा</string>
+    <string name="akshar__home__theme__summary">दिन र रातका थिम, अक्षर शैली, गतिशील M3 Expressive र कुञ्जी किनारा</string>
     <string name="akshar__home__keyboard__summary">किबोर्ड उचाइ, चौडाइ, एक-हाते मोड, अङ्क पङ्क्ति, फन्ट आकार, ध्वनि र कम्पन</string>
     <string name="akshar__home__smartbar__summary">सुझाव पट्टी, १-ट्याप पूर्ववत चिप र द्रुत कार्य उपकरणपट्टी</string>
     <string name="akshar__home__typing__summary">नेपाली पूर्वानुमान, स्वतः सुधार, स्वाइप टाइपिङ, इन्कग्निटो गोपनीयता र व्यक्तिगत शब्दकोश</string>

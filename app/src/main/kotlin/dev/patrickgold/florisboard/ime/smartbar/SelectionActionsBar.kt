@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -336,9 +337,8 @@ private fun SelectionChip(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = palette.surface,
+        color = lerp(palette.surface, palette.accent, 0.08f),
         contentColor = palette.onSurface,
-        border = BorderStroke(1.dp, palette.cardBorder),
         modifier = Modifier.semantics(mergeDescendants = true) {
             contentDescription = label
             role = Role.Button
@@ -394,8 +394,8 @@ private fun ReplacementChip(
         ) {
             Text(
                 text = caption,
-                color = palette.onAccent.copy(alpha = 0.78f),
-                fontSize = 10.sp,
+                color = palette.onAccent.copy(alpha = 0.82f),
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 softWrap = false,
@@ -403,7 +403,7 @@ private fun ReplacementChip(
             Text(
                 text = SelectionTransforms.previewLabel(value),
                 color = palette.onAccent,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false,
@@ -473,10 +473,10 @@ private fun SelectionBarIconButton(
         Surface(
             onClick = onClick,
             shape = CircleShape,
-            color = palette.surfaceVariant,
+            color = palette.subtleAccentSurface,
             contentColor = palette.onSurface,
             modifier = Modifier
-                .size(38.dp)
+                .size(36.dp)
                 .semantics {
                     this.contentDescription = description
                     role = Role.Button

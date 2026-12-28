@@ -10,6 +10,12 @@
 	import { tick, untrack } from 'svelte';
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
+	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		ExpressiveToggle,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
 	import SpeakerProfileCard from '$lib/components/voice/SpeakerProfileCard.svelte';
 	import VoiceRecorder from '$lib/components/voice/VoiceRecorder.svelte';
 	import {
@@ -107,6 +113,19 @@
 	let studioMode = $state<VoiceRecordingMode>('read_aloud');
 	let selectedCategory = $state<string>('');
 	let autoSendRead = $state<boolean>(true);
+
+	const studioModeItems = $derived<ConnectedButtonItem[]>([
+		{
+			id: 'read_aloud',
+			label: t('Read & Record', 'पढेर रेकर्ड'),
+			lang: locale
+		},
+		{
+			id: 'natural_speech',
+			label: t('Natural Speech', 'स्वाभाविक बोली'),
+			lang: locale
+		}
+	]);
 
 	let consent = $state<ConsentDoc | null>(null);
 	let consentState = $state<'loading' | 'ready' | 'failed'>('loading');
@@ -690,29 +709,21 @@
 	{:else}
 		<!-- Mode toggle: Read & Record vs Natural Speech -->
 		<div class="studio-topbar">
-			<div class="mode-switch" role="tablist" aria-label={t('Voice recording mode', 'आवाज रेकर्डिङ विधा')}>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={studioMode === 'read_aloud'}
-					class="switch-btn"
-					class:active={studioMode === 'read_aloud'}
-					onclick={() => switchStudioMode('read_aloud')}
-				>
-					<span class="switch-title">{t('Read & record', 'पढेर रेकर्ड गर्नुहोस्')}</span>
-					<span class="switch-sub">{t('Short Nepali sentences', 'छोटा नेपाली वाक्य')}</span>
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={studioMode === 'natural_speech'}
-					class="switch-btn"
-					class:active={studioMode === 'natural_speech'}
-					onclick={() => switchStudioMode('natural_speech')}
-				>
-					<span class="switch-title">{t('Natural speech', 'स्वाभाविक बोली')}</span>
-					<span class="switch-sub">{t('Answer in your own words', 'आफ्नै शब्दमा बोल्नुहोस्')}</span>
-				</button>
+			<div class="mode-switch-wrap">
+				<ConnectedButtonGroup
+					items={studioModeItems}
+					value={studioMode}
+					onchange={(next) => switchStudioMode(next as VoiceRecordingMode)}
+					ariaLabel={t('Voice recording mode', 'आवाज रेकर्डिङ विधा')}
+					size="md"
+					variant="primary"
+					wrap={true}
+				/>
+				<span class="mode-caption">
+					{studioMode === 'read_aloud'
+						? t('Short Nepali sentences read aloud', 'छोटा नेपाली वाक्य पढेर रेकर्ड')
+						: t('Answer conversational topics in your own words', 'संवादात्मक विषयमा आफ्नै शब्दमा बोल्नुहोस्')}
+				</span>
 			</div>
 
 			<div class="studio-status-pills">
@@ -728,8 +739,8 @@
 					</span>
 				{/if}
 				{#if onSwitchToVerify}
-					<button type="button" class="btn btn-ghost btn-sm" onclick={onSwitchToVerify}>
-						{t('Verify others’ voices →', 'अरूको आवाज प्रमाणित गर्नुहोस् →')}
+					<button type="button" class="btn btn-tonal btn-sm" onclick={onSwitchToVerify}>
+						{t('Verify others’ voices', 'अरूको आवाज प्रमाणित गर्नुहोस्')}
 					</button>
 				{/if}
 			</div>
@@ -758,8 +769,13 @@
 		{/if}
 
 		{#if promptState === 'loading'}
-			<div class="prompt-well">
-				<p role="status">{t('Loading Nepali prompts…', 'नेपाली वाक्यहरू लोड हुँदैछन्…')}</p>
+			<div class="prompt-well loading-well" role="status" aria-live="polite">
+				<ExpressiveLoadingIndicator
+					size="md"
+					contained={true}
+					label={t('Loading Nepali prompts', 'नेपाली वाक्य लोड हुँदैछ')}
+				/>
+				<span>{t('Loading Nepali prompts…', 'नेपाली वाक्यहरू लोड हुँदैछन्…')}</span>
 			</div>
 		{:else if promptState === 'failed'}
 			<div class="prompt-well stack-sm">
@@ -928,15 +944,18 @@
 
 			<!-- Read & Record quick-flow toggle -->
 			{#if studioMode === 'read_aloud'}
-				<label class="autosend-row">
-					<input type="checkbox" bind:checked={autoSendRead} disabled={submitting} />
-					<span>
-						{t(
-							'Stop & send automatically (uncheck to listen before sending)',
-							'रोक्नेबित्तिकै स्वतः पठाउनुहोस् (पठाउनुअघि सुन्न चाहेमा चिह्न हटाउनुहोस्)'
-						)}
-					</span>
-				</label>
+				<ExpressiveToggle
+					variant="switch"
+					checked={autoSendRead}
+					onchange={(next) => (autoSendRead = next)}
+					label={t('Stop & send automatically', 'रोक्नेबित्तिकै स्वतः पठाउनुहोस्')}
+					description={t(
+						'Turn off to listen and review before sending.',
+						'पठाउनुअघि सुन्न र जाँच्न चाहेमा बन्द गर्नुहोस्।'
+					)}
+					disabled={submitting}
+					lang={locale}
+				/>
 			{/if}
 
 			<!-- Recorder -->
@@ -955,21 +974,33 @@
 			{/key}
 
 			{#if submitting}
-				<p class="status-line" role="status">
-					{t('Uploading and checking audio quality…', 'अपलोड र अडियो गुणस्तर जाँच हुँदैछ…')}
-				</p>
+				<div class="status-banner" role="status" aria-live="polite">
+					<ExpressiveLoadingIndicator
+						size="md"
+						contained={true}
+						label={t('Uploading recording', 'रेकर्डिङ अपलोड हुँदैछ')}
+					/>
+					<span>{t('Uploading and checking audio quality…', 'अपलोड र अडियो गुणस्तर जाँच हुँदैछ…')}</span>
+				</div>
 			{/if}
 
 			<!-- Mode B: Natural Speech Editable Devanagari Transcript + DevanagariHelperStrip -->
 			{#if studioMode === 'natural_speech' && take && take.errors.length === 0}
 				<div class="natural-transcript stack-sm">
 					{#if transcribing}
-						<p class="status-line" role="status">
-							{t(
-								'Generating a draft Devanagari transcript with Shrota…',
-								'श्रोताबाट मस्यौदा देवनागरी पाठ तयार हुँदैछ…'
-							)}
-						</p>
+						<div class="status-banner" role="status" aria-live="polite">
+							<ExpressiveLoadingIndicator
+								size="md"
+								contained={true}
+								label={t('Transcribing with Shrota', 'श्रोताबाट पाठ तयार हुँदैछ')}
+							/>
+							<span>
+								{t(
+									'Generating a draft Devanagari transcript with Shrota…',
+									'श्रोताबाट मस्यौदा देवनागरी पाठ तयार हुँदैछ…'
+								)}
+							</span>
+						</div>
 					{:else if transcribeNote}
 						<p class="draft-note">{transcribeNote}</p>
 					{/if}
@@ -1022,7 +1053,8 @@
 						onclick={() => void submitTake(take)}
 					>
 						{#if submitting}
-							{t('Sending…', 'पठाउँदै…')}
+							<ExpressiveLoadingIndicator size="sm" label={t('Sending', 'पठाउँदै')} />
+							<span>{t('Sending…', 'पठाउँदै…')}</span>
 						{:else if studioMode === 'natural_speech'}
 							{t('Submit natural speech', 'स्वाभाविक बोली पठाउनुहोस्')}
 						{:else}
@@ -1089,54 +1121,22 @@
 	.studio-topbar {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: flex-start;
 		justify-content: space-between;
-		gap: 0.75rem 1rem;
+		gap: 0.75rem 1.25rem;
 	}
 
-	.mode-switch {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.45rem;
-		flex: 1 1 19rem;
-		max-width: 28rem;
-	}
-
-	.switch-btn {
+	.mode-switch-wrap {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 0.1rem;
-		min-height: 48px;
-		padding: 0.5rem 0.85rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-control);
-		background: var(--surface-elevated);
-		color: var(--ink-secondary);
-		text-align: left;
-		cursor: pointer;
-		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			color var(--dur-micro) var(--ease-out);
+		gap: 0.35rem;
+		min-width: 0;
 	}
 
-	.switch-btn.active {
-		background: var(--accent-primary-soft);
-		border-color: var(--accent-primary);
-		color: var(--accent-primary-text);
-	}
-
-	.switch-title {
-		font-size: 0.92rem;
-		font-weight: 700;
-		line-height: 1.25;
-	}
-
-	.switch-sub {
-		font-size: 0.76rem;
+	.mode-caption {
+		font-size: var(--type-meta);
 		color: var(--ink-muted);
-		line-height: 1.25;
 	}
 
 	.studio-status-pills {
@@ -1150,7 +1150,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
-		padding: 0.28rem 0.75rem;
+		padding: 0.32rem 0.82rem;
 		border-radius: var(--radius-pill);
 		background: var(--status-success-bg);
 		color: var(--status-success);
@@ -1161,10 +1161,9 @@
 
 	.diversity-cue {
 		margin: 0;
-		padding: 0.5rem 0.85rem;
-		border-radius: var(--radius-sm);
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
+		padding: 0.62rem 0.95rem;
+		border-radius: var(--radius-lg);
+		background: var(--surface-container);
 		font-size: var(--type-meta);
 		color: var(--ink-secondary);
 	}
@@ -1188,31 +1187,52 @@
 
 	.cat-chip {
 		min-height: 36px;
-		padding: 0.3rem 0.78rem;
-		border-radius: var(--radius-pill);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-elevated);
+		padding: 0.32rem 0.82rem;
+		border-radius: var(--shape-morph-active);
+		border: 1px solid transparent;
+		background: var(--surface-container);
 		color: var(--ink-secondary);
 		font-size: 0.84rem;
 		font-weight: 600;
 		white-space: nowrap;
 		flex-shrink: 0;
 		cursor: pointer;
+		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.cat-chip:hover:not(.active):not(:disabled) {
+			background: var(--surface-container-high);
+			color: var(--ink-primary);
+		}
 	}
 
 	.cat-chip.active {
-		background: var(--accent-primary);
-		border-color: var(--accent-primary);
-		color: var(--ink-on-accent);
+		border-radius: var(--radius-pill);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 	}
 
 	.prompt-well {
-		background: var(--surface-subtle);
-		border-radius: var(--radius-lg);
-		padding: clamp(1rem, 2.4vw, 1.5rem);
+		background: var(--surface-container-lowest);
+		border-radius: var(--radius-xl);
+		box-shadow: var(--shadow-tonal);
+		padding: clamp(1.15rem, 2.5vw, 1.7rem);
 		display: flex;
 		flex-direction: column;
-		gap: 0.65rem;
+		gap: 0.7rem;
+	}
+
+	.loading-well {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.85rem;
+		color: var(--ink-secondary);
+		font-weight: 500;
 	}
 
 	.prompt-meta-row {
@@ -1225,17 +1245,16 @@
 	.coverage-pill {
 		font-size: 0.78rem;
 		font-weight: 600;
-		padding: 0.18rem 0.6rem;
+		padding: 0.2rem 0.68rem;
 		border-radius: var(--radius-pill);
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
+		background: var(--surface-container);
 		color: var(--ink-secondary);
 	}
 
 	.prompt-text {
 		margin: 0;
 		font-family: var(--font-display);
-		font-size: clamp(1.4rem, 2.8vw, 2rem);
+		font-size: clamp(1.45rem, 2.8vw, 2.05rem);
 		font-weight: 700;
 		line-height: 1.55;
 		color: var(--ink-primary);
@@ -1257,17 +1276,19 @@
 		color: var(--ink-primary);
 		font-size: var(--type-ui);
 		line-height: 1.5;
+		background: var(--surface-container);
+		border-color: var(--outline-hairline);
+		border-radius: var(--radius-lg);
 	}
 
 	.optional-consents {
 		display: flex;
 		flex-direction: column;
-		gap: 0.35rem;
+		gap: 0.4rem;
 		padding-left: 0.25rem;
 	}
 
-	.mini-checkbox,
-	.autosend-row {
+	.mini-checkbox {
 		display: flex;
 		align-items: flex-start;
 		gap: 0.55rem;
@@ -1277,8 +1298,7 @@
 		line-height: 1.45;
 	}
 
-	.mini-checkbox input[type='checkbox'],
-	.autosend-row input[type='checkbox'] {
+	.mini-checkbox input[type='checkbox'] {
 		margin-top: 0.18rem;
 		width: 1rem;
 		height: 1rem;
@@ -1293,21 +1313,25 @@
 		color: var(--status-danger);
 	}
 
-	.status-line {
-		margin: 0;
+	.status-banner {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		padding: 0.85rem 1.05rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container);
+		color: var(--ink-primary);
 		font-size: var(--type-ui);
 		font-weight: 600;
-		color: var(--ink-secondary);
 	}
 
 	.draft-note {
 		margin: 0;
 		font-size: var(--type-meta);
 		color: var(--ink-secondary);
-		background: var(--surface-subtle);
-		padding: 0.5rem 0.75rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-subtle);
+		background: var(--surface-container);
+		padding: 0.6rem 0.85rem;
+		border-radius: var(--radius-md);
 	}
 
 	.deva-textarea {
@@ -1321,14 +1345,14 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.65rem;
-		padding-top: 0.5rem;
-		border-top: 1px solid var(--border-subtle);
+		padding-top: 0.65rem;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.mic-test-box {
 		width: 100%;
-		padding-top: 0.5rem;
-		border-top: 1px solid var(--border-subtle);
+		padding-top: 0.55rem;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.small-label {
@@ -1352,10 +1376,9 @@
 
 	.disclosure-body {
 		margin-top: 0.5rem;
-		padding: 0.85rem 1rem;
-		border-radius: var(--radius-sm);
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
+		padding: 0.95rem 1.1rem;
+		border-radius: var(--radius-lg);
+		background: var(--surface-container);
 		display: flex;
 		flex-direction: column;
 		gap: 0.45rem;
@@ -1378,5 +1401,14 @@
 
 	.self-start {
 		align-self: flex-start;
+	}
+
+	@media (prefers-contrast: more) {
+		.cat-chip,
+		.prompt-well,
+		.status-banner,
+		.disclosure-body {
+			border: 1px solid var(--border-control);
+		}
 	}
 </style>

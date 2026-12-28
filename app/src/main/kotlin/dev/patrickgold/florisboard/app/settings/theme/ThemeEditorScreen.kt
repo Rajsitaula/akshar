@@ -246,7 +246,9 @@ fun ThemeEditorScreen(
             ) },
             text = { Text(
                 text = stringRes(R.string.settings__theme_editor__add_rule),
+                style = MaterialTheme.typography.labelLargeEmphasized,
             ) },
+            shape = MaterialTheme.shapes.large,
             onClick = { snyggRuleToEdit = SnyggEmptyRuleForAdding },
         )
     }
@@ -872,7 +874,8 @@ internal fun DialogProperty(
                     .weight(1f)
                     .padding(vertical = 8.dp),
                 text = text,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             trailingIconTitle()
         }

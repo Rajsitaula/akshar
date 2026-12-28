@@ -20,6 +20,7 @@
 	import EntryText from '$lib/components/account/EntryText.svelte';
 	import Notice from '$lib/components/account/Notice.svelte';
 	import StatusChip from '$lib/components/account/StatusChip.svelte';
+	import { ExpressiveLoadingIndicator, FloatingToolbar } from '$lib/components/m3e';
 
 	interface Props {
 		id: string;
@@ -228,7 +229,10 @@
 			</p>
 		{:else}
 			<div class="quick-actions">
-				<div class="primary-buttons">
+				<FloatingToolbar
+					variant="standard"
+					ariaLabel={t('Quick moderation decision', 'छिटो मोडरेसन निर्णय')}
+				>
 					{#if canAccept}
 						<button
 							type="button"
@@ -252,12 +256,15 @@
 						</button>
 					{/if}
 					{#if canSkip && onskip}
-						<button type="button" class="btn btn-ghost" disabled={busy} onclick={onskip}>
-							{t('Skip →', 'छोड्नुहोस् →')}
+						<button type="button" class="btn btn-ghost btn-sm" disabled={busy} onclick={onskip}>
+							{t('Skip', 'छोड्नुहोस्')}
 							<kbd class="shortcut">S</kbd>
 						</button>
 					{/if}
-				</div>
+					{#if busy}
+						<ExpressiveLoadingIndicator size="sm" label={t('Saving decision', 'निर्णय सुरक्षित हुँदैछ')} />
+					{/if}
+				</FloatingToolbar>
 
 				{#if canReject}
 					<div class="reject-chips" role="group" aria-label={t('One-tap reject reason', 'एक क्लिक अस्वीकार कारण')}>
@@ -401,13 +408,33 @@
 	{:else if error}
 		<Notice kind="error">{describeError(error, prefs.locale)}</Notice>
 	{:else}
-		<p role="status">{t('Loading entry…', 'प्रविष्टि लोड हुँदैछ…')}</p>
+		<div class="loading-row" role="status" aria-live="polite">
+			<ExpressiveLoadingIndicator
+				size="md"
+				contained={true}
+				label={t('Loading entry', 'प्रविष्टि लोड हुँदैछ')}
+			/>
+			<span>{t('Loading entry…', 'प्रविष्टि लोड हुँदैछ…')}</span>
+		</div>
 	{/if}
 </div>
 
 <style>
 	.review {
-		padding: 1.25rem;
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-2xl);
+		box-shadow: none;
+		padding: clamp(1.2rem, 2.5vw, 1.6rem);
+	}
+
+	.loading-row {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		padding: 1rem 0.25rem;
+		color: var(--ink-secondary);
+		font-weight: 500;
 	}
 
 	.head {
@@ -438,10 +465,10 @@
 	}
 
 	.entry-stage {
-		padding: 1rem 1.1rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-container-low, var(--surface-subtle));
-		border: 1px solid var(--border-subtle);
+		padding: 1.15rem 1.25rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-lowest);
+		box-shadow: var(--shadow-tonal);
 	}
 
 	.audio-box {
@@ -458,54 +485,50 @@
 	.quick-actions {
 		display: flex;
 		flex-direction: column;
+		align-items: flex-start;
 		gap: 0.85rem;
-	}
-
-	.primary-buttons {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.65rem;
 	}
 
 	.btn-approve,
 	.btn-reject {
-		min-height: 48px;
-		padding-inline: 1.25rem;
-		font-size: 1rem;
+		min-height: 44px;
+		padding-inline: 1.15rem;
+		font-size: 0.95rem;
 		font-weight: 700;
 		gap: 0.45rem;
 	}
 
 	.btn-approve {
-		background: var(--status-success, #1f6f43);
-		color: #fff;
+		background: var(--status-success);
+		color: var(--surface-canvas);
 		border: 1px solid transparent;
 	}
 
 	.btn-approve:hover:not(:disabled) {
-		filter: brightness(1.06);
+		opacity: 0.92;
 	}
 
 	.btn-reject {
-		background: color-mix(in srgb, var(--status-danger, #c8102e) 12%, transparent);
-		color: var(--status-danger, #c8102e);
-		border: 1px solid color-mix(in srgb, var(--status-danger, #c8102e) 45%, transparent);
+		background: var(--status-danger-bg);
+		color: var(--status-danger);
+		border: 1px solid transparent;
 	}
 
-	.btn-reject:hover:not(:disabled) {
-		background: var(--status-danger, #c8102e);
-		color: #fff;
+	@media (hover: hover) and (pointer: fine) {
+		.btn-reject:hover:not(:disabled) {
+			background: var(--status-danger);
+			color: var(--ink-on-accent);
+		}
 	}
 
 	.shortcut {
-		font-family: inherit;
+		font-family: var(--font-mono);
 		font-size: 0.72rem;
-		font-weight: 600;
-		padding: 0.1rem 0.35rem;
-		border-radius: 4px;
-		background: color-mix(in srgb, currentColor 14%, transparent);
-		opacity: 0.8;
+		font-weight: 700;
+		padding: 0.1rem 0.36rem;
+		border-radius: var(--radius-xs);
+		background: color-mix(in srgb, currentColor 15%, transparent);
+		opacity: 0.85;
 	}
 
 	@media (pointer: coarse) {
@@ -518,7 +541,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.4rem;
+		gap: 0.42rem;
 	}
 
 	.chips-label {
@@ -528,22 +551,30 @@
 	}
 
 	.chip-btn {
-		padding: 0.35rem 0.65rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-subtle);
-		background: transparent;
+		min-height: 36px;
+		padding: 0.35rem 0.78rem;
+		border-radius: var(--radius-pill);
+		border: 1px solid transparent;
+		background: var(--surface-container-high);
 		color: var(--ink-secondary);
 		font-size: 0.82rem;
 		font-weight: 600;
 		cursor: pointer;
+		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast);
 	}
 
-	.chip-btn:hover:not(:disabled) {
-		border-color: var(--status-danger, #c8102e);
-		color: var(--status-danger, #c8102e);
+	@media (hover: hover) and (pointer: fine) {
+		.chip-btn:hover:not(:disabled) {
+			background: var(--primary-container);
+			color: var(--on-primary-container);
+		}
 	}
 
 	.note-row {
+		width: 100%;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -557,7 +588,7 @@
 	}
 
 	.extra-details {
-		border-top: 1px solid var(--border-subtle);
+		border-top: 1px solid var(--outline-hairline);
 		padding-top: 0.75rem;
 		font-size: 0.88rem;
 		color: var(--ink-muted);
@@ -625,8 +656,8 @@
 	.log li {
 		display: grid;
 		gap: 0.15rem;
-		padding: 0.5rem 0;
-		border-top: 1px solid var(--border-subtle);
+		padding: 0.55rem 0;
+		border-top: 1px solid var(--outline-hairline);
 		font-size: 0.88rem;
 		overflow-wrap: anywhere;
 		color: var(--ink-primary);

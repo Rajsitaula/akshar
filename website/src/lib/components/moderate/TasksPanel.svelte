@@ -7,6 +7,7 @@
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
 	import Notice from '$lib/components/account/Notice.svelte';
+	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
 
 	type TaskStatus = 'draft' | 'published' | 'retired';
 	interface Handled {
@@ -105,7 +106,7 @@
 	<div aria-live="polite">{#if notice}<Notice kind="ok">{notice}</Notice>{/if}</div>
 	{#if error}<Notice kind="error">{describeError(error, prefs.locale)}</Notice>{/if}
 
-	<section aria-labelledby="{uid}-new">
+	<section class="panel-card" aria-labelledby="{uid}-new">
 		<h2 id="{uid}-new">{t('New task', 'नयाँ कार्य')}</h2>
 		<p>
 			{t(
@@ -186,12 +187,17 @@
 				<input id="{uid}-dataset" type="text" maxlength="40" autocomplete="off" bind:value={datasetVersion} />
 			</div>
 			<div class="wide">
-				<button type="submit" class="btn btn-primary" disabled={busy}>{t('Create draft', 'मस्यौदा बनाउनुहोस्')}</button>
+				<button type="submit" class="btn btn-primary" disabled={busy}>
+					{#if busy}
+						<ExpressiveLoadingIndicator size="sm" label={t('Working', 'हुँदैछ')} />
+					{/if}
+					<span>{t('Create draft', 'मस्यौदा बनाउनुहोस्')}</span>
+				</button>
 			</div>
 		</form>
 	</section>
 
-	<section aria-labelledby="{uid}-handled">
+	<section class="panel-card" aria-labelledby="{uid}-handled">
 		<h2 id="{uid}-handled">{t('Drafts and changes on this page', 'यस पृष्ठमा गरिएका मस्यौदा र परिवर्तन')}</h2>
 		<p>
 			{t(
@@ -248,7 +254,7 @@
 		</div>
 	</section>
 
-	<section aria-labelledby="{uid}-live">
+	<section class="panel-card" aria-labelledby="{uid}-live">
 		<h2 id="{uid}-live">{t('Published text tasks', 'प्रकाशित पाठ कार्य')}</h2>
 		<p>
 			{t(
@@ -267,11 +273,14 @@
 			</div>
 			<button
 				type="button"
-				class="btn btn-outline"
+				class="btn btn-tonal"
 				disabled={busy}
 				onclick={() => run(async () => void (live = (await listTasks(liveMode, undefined, 100)).tasks))}
 			>
-				{t('Show tasks', 'कार्य देखाउनुहोस्')}
+				{#if busy}
+					<ExpressiveLoadingIndicator size="sm" label={t('Loading tasks', 'कार्य लोड हुँदैछ')} />
+				{/if}
+				<span>{t('Show tasks', 'कार्य देखाउनुहोस्')}</span>
 			</button>
 		</div>
 		{#if live}
@@ -300,14 +309,21 @@
 </div>
 
 <style>
+	.panel-card {
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-2xl);
+		padding: clamp(1.2rem, 2.5vw, 1.65rem);
+	}
+
 	h2 {
 		margin-bottom: 0.4rem;
-		font-size: var(--type-h3);
+		font-size: var(--type-title-emphasized);
 	}
 
 	p {
 		max-width: var(--prose-max);
-		margin-bottom: 0.8rem;
+		margin-bottom: 0.85rem;
 	}
 
 	.fields {
@@ -333,8 +349,8 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem 1rem;
-		padding: 0.7rem 0;
-		border-top: 1px solid var(--border-subtle);
+		padding: 0.72rem 0;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	li > div {
@@ -356,5 +372,11 @@
 	.known .form-field {
 		flex: 1 1 16rem;
 		max-width: 26rem;
+	}
+
+	@media (prefers-contrast: more) {
+		.panel-card {
+			border-color: var(--border-control);
+		}
 	}
 </style>

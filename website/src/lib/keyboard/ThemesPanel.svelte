@@ -124,7 +124,7 @@
 		</section>
 
 		<p class="material-note">
-			Material You dynamic wallpaper themes (6 variants) follow your Android phone's wallpaper and are available in the Android app.
+			Dynamic Color (M3 Expressive) wallpaper themes (6 variants) adapt to your Android phone's wallpaper and are available in the Android app.
 		</p>
 	</div>
 </div>
@@ -176,23 +176,30 @@
 
 	.auto-btn {
 		margin-left: auto;
-		padding: 5px 11px;
-		border-radius: 999px;
+		padding: 5px 12px;
+		border-radius: var(--radius-pill);
 		border: 1px solid var(--kb-key-border);
 		background: var(--kb-surface-solid);
 		color: var(--kb-on-surface);
 		font-size: 0.76rem;
 		font-weight: 600;
 		cursor: pointer;
+		transition:
+			background-color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	.auto-btn:active {
+		transform: scale(0.96);
 	}
 
 	.themes-body {
 		flex: 1;
 		overflow-y: auto;
-		padding: 7px 12px 10px;
+		padding: 8px 12px 10px;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 9px;
 	}
 
 	.theme-group h3 {
@@ -200,13 +207,13 @@
 		font-size: 0.74rem;
 		font-weight: 700;
 		color: var(--kb-on-surface-variant);
-		margin: 0 0 4px;
+		margin: 0 0 5px;
 	}
 
 	.theme-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-		gap: 6px;
+		gap: 7px;
 	}
 
 	.theme-card {
@@ -214,27 +221,42 @@
 		flex-direction: column;
 		gap: 4px;
 		padding: 5px;
-		border-radius: 10px;
-		border: 1.5px solid var(--kb-key-border);
+		border-radius: var(--shape-morph-active);
+		border: 1px solid var(--kb-key-border);
 		background: var(--kb-surface-solid);
 		color: var(--kb-on-surface);
 		text-align: left;
 		cursor: pointer;
+		transition:
+			border-radius var(--motion-spatial-fast),
+			border-color var(--motion-effects-fast),
+			box-shadow var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	.theme-card:active {
+		transform: scale(0.97);
 	}
 
 	.theme-card.active {
+		border-radius: var(--radius-lg);
 		border-color: var(--kb-primary);
 		box-shadow: 0 0 0 1.5px var(--kb-primary);
 	}
 
 	.swatch {
 		height: 26px;
-		border-radius: 6px;
+		border-radius: var(--radius-xs);
 		padding: 4px;
 		display: flex;
 		align-items: flex-end;
 		gap: 3px;
-		border: 1px solid rgba(0, 0, 0, 0.08);
+		border: 1px solid var(--outline-hairline);
+		transition: border-radius var(--motion-spatial-fast);
+	}
+
+	.theme-card.active .swatch {
+		border-radius: var(--radius-sm);
 	}
 
 	.mini-key {

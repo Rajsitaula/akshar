@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
+	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
 	import { STUDIO_VECTORS, type StudioVectorEmoji } from '$lib/keyboard/studioVectors';
 
 	interface Props {
@@ -37,7 +42,7 @@
 	];
 
 	const BLEND_STYLES: Array<{ id: BlendStyleId; labelEn: string; labelNe: string }> = [
-		{ id: 'giveface', labelEn: 'Give Face / Overlap', labelNe: 'अनुहार / ओभरल्याप' },
+		{ id: 'giveface', labelEn: 'Give Face', labelNe: 'अनुहार' },
 		{ id: 'pattern', labelEn: 'Pattern', labelNe: 'बुट्टा' },
 		{ id: 'crown', labelEn: 'Crown', labelNe: 'मुकुट' },
 		{ id: 'orbit', labelEn: 'Orbit', labelNe: 'परिक्रमा' },
@@ -108,10 +113,19 @@
 	let rightId = $state(NEPALI_PRESETS[0].rightId);
 	let studioStyle = $state<BlendStyleId>(NEPALI_PRESETS[0].style);
 	let stageSvgEl = $state<SVGSVGElement | null>(null);
+	let exporting = $state(false);
 
 	const activePreset = $derived(NEPALI_PRESETS.find((p) => p.id === activePresetId) ?? null);
 	const leftVec = $derived(STUDIO_VECTORS[leftId]);
 	const rightVec = $derived(STUDIO_VECTORS[rightId]);
+
+	const styleGroupItems = $derived<ConnectedButtonItem[]>(
+		BLEND_STYLES.map((st) => ({
+			id: st.id,
+			label: pickText(prefs.locale, st.labelEn, st.labelNe),
+			lang: prefs.locale === 'ne' ? 'ne' : 'en'
+		}))
+	);
 
 	// Compute real Fluent Emoji face-feature placement on the base emoji's anchor
 	const giveFaceTransform = $derived.by(() => {
@@ -161,12 +175,23 @@
 	}
 
 	async function downloadStudioPng() {
-		if (!stageSvgEl) return;
+		if (!stageSvgEl || exporting) return;
+		exporting = true;
 		try {
+			const rootStyles = getComputedStyle(document.documentElement);
+			const topFill = rootStyles.getPropertyValue('--surface-container-lowest').trim() || '#fffdf9';
+			const bottomFill = rootStyles.getPropertyValue('--surface-container').trim() || '#f0e9de';
+			const borderStroke = rootStyles.getPropertyValue('--border-subtle').trim() || '#ddd4c7';
+
 			const clone = stageSvgEl.cloneNode(true) as SVGSVGElement;
 			clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
 			clone.setAttribute('width', '448');
 			clone.setAttribute('height', '448');
+			clone.querySelectorAll('.badge-plate').forEach((node) => {
+				node.setAttribute('fill', topFill);
+				node.setAttribute('stroke', borderStroke);
+				node.setAttribute('stroke-width', '55');
+			});
 
 			const svgMarkup = new XMLSerializer().serializeToString(clone);
 			const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
@@ -186,16 +211,15 @@
 				const ctx = canvas.getContext('2d');
 				if (!ctx) return;
 
-				// Controlled parchment sticker card fill (local canvas export only)
 				const grad = ctx.createLinearGradient(0, 0, 512, 512);
-				grad.addColorStop(0, '#fffdf9');
-				grad.addColorStop(1, '#f2ece2');
+				grad.addColorStop(0, topFill);
+				grad.addColorStop(1, bottomFill);
 				ctx.fillStyle = grad;
 				ctx.beginPath();
 				ctx.roundRect(16, 16, 480, 480, 56);
 				ctx.fill();
 				ctx.lineWidth = 6;
-				ctx.strokeStyle = '#ddd4c7';
+				ctx.strokeStyle = borderStroke;
 				ctx.stroke();
 
 				ctx.drawImage(img, 32, 32, 448, 448);
@@ -210,6 +234,8 @@
 			}
 		} catch {
 			// Ignore canvas export failures in restricted environments
+		} finally {
+			exporting = false;
 		}
 	}
 </script>
@@ -234,7 +260,7 @@
 					)}
 				</p>
 			</div>
-			<button type="button" class="btn btn-outline btn-sm" onclick={onOpenStudio}>
+			<button type="button" class="btn btn-tonal btn-sm" onclick={onOpenStudio}>
 				{pickText(
 					prefs.locale,
 					'Open Emoji Studio in keyboard',
@@ -247,7 +273,11 @@
 		<div
 			class="presets-strip"
 			role="group"
-			aria-label={pickText(prefs.locale, 'Nepali Emoji Studio presets', 'नेपाली इमोजी स्टुडियो प्रिसेटहरू')}
+			aria-label={pickText(
+				prefs.locale,
+				'Nepali Emoji Studio presets',
+				'नेपाली इमोजी स्टुडियो प्रिसेटहरू'
+			)}
 		>
 			{#each NEPALI_PRESETS as preset (preset.id)}
 				<button
@@ -301,7 +331,6 @@
 							aria-label={`${leftVec.name} blended with ${rightVec.name}`}
 						>
 							{#if studioStyle === 'giveface' && rightFaceFeatures.length > 0}
-								<!-- Real Akshar Give Face: base Fluent vector + donor face features mapped onto base anchor -->
 								<g>
 									{#each leftVec.parts as part, idx (idx)}
 										<path
@@ -323,7 +352,6 @@
 									{/each}
 								</g>
 							{:else if studioStyle === 'giveface'}
-								<!-- Overlap fallback when right emoji is not a face -->
 								<g transform="translate(80 340) scale(0.84)">
 									{#each leftVec.parts as part, idx (idx)}
 										<path
@@ -345,7 +373,6 @@
 									{/each}
 								</g>
 							{:else if useClippedPattern}
-								<!-- Real Akshar Pattern: base silhouette clipped & filled with tiled donor copies -->
 								<defs>
 									<clipPath id="akshar-studio-base-clip">
 										{#each leftVec.parts as part, idx (idx)}
@@ -378,7 +405,6 @@
 									{/each}
 								</g>
 							{:else if studioStyle === 'pattern'}
-								<!-- Pattern garland for beings (e.g. Rhino among flowers) -->
 								{#each GARLAND_COORDS as [gx, gy], gIdx (gIdx)}
 									<g transform={`translate(${gx} ${gy}) scale(0.22)`}>
 										{#each rightVec.parts as part, idx (idx)}
@@ -474,15 +500,7 @@
 										/>
 									{/each}
 								</g>
-								<circle
-									cx="2400"
-									cy="2400"
-									r="640"
-									fill="#fffdf9"
-									stroke="#ddd4c7"
-									stroke-width="55"
-									class="badge-plate"
-								/>
+								<circle cx="2400" cy="2400" r="640" class="badge-plate" />
 								<g transform="translate(1860 1860) scale(0.34)">
 									{#each rightVec.parts as part, idx (idx)}
 										<path
@@ -494,7 +512,6 @@
 									{/each}
 								</g>
 							{:else}
-								<!-- Duo -->
 								<g transform="translate(80 620) rotate(-5 860 860) scale(0.56)">
 									{#each leftVec.parts as part, idx (idx)}
 										<path
@@ -534,10 +551,22 @@
 						{/if}
 					</div>
 
-					<button type="button" class="btn btn-primary btn-sm" onclick={() => void downloadStudioPng()}>
-						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-							<path d="M12 4v11m0 0l-4-4m4 4l4-4M4 18.5h16" />
-						</svg>
+					<button
+						type="button"
+						class="btn btn-primary btn-sm"
+						disabled={exporting}
+						onclick={() => void downloadStudioPng()}
+					>
+						{#if exporting}
+							<ExpressiveLoadingIndicator
+								size="sm"
+								label={pickText(prefs.locale, 'Rendering PNG', 'PNG तयार हुँदैछ')}
+							/>
+						{:else}
+							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+								<path d="M12 4v11m0 0l-4-4m4 4l4-4M4 18.5h16" />
+							</svg>
+						{/if}
 						<span>{pickText(prefs.locale, 'Download PNG', 'PNG डाउनलोड')}</span>
 					</button>
 				</div>
@@ -549,21 +578,15 @@
 					<span class="control-label">
 						{pickText(prefs.locale, 'Blend style', 'मिश्रण शैली')}
 					</span>
-					<div class="style-pills">
-						{#each BLEND_STYLES as st (st.id)}
-							<button
-								type="button"
-								class="style-pill"
-								class:active={studioStyle === st.id}
-								aria-pressed={studioStyle === st.id}
-								onclick={() => setStyle(st.id)}
-							>
-								<span lang={prefs.locale === 'ne' ? 'ne' : 'en'}>
-									{pickText(prefs.locale, st.labelEn, st.labelNe)}
-								</span>
-							</button>
-						{/each}
-					</div>
+					<ConnectedButtonGroup
+						items={styleGroupItems}
+						value={studioStyle}
+						onchange={(id) => setStyle(id as BlendStyleId)}
+						ariaLabel={pickText(prefs.locale, 'Blend style', 'मिश्रण शैली')}
+						size="sm"
+						variant="primary"
+						wrap={true}
+					/>
 				</div>
 
 				<div class="control-block">
@@ -646,14 +669,14 @@
 
 <style>
 	.studio-showcase {
-		padding: clamp(2.25rem, 4.5vw, 3.6rem) 0;
-		background: var(--surface-subtle);
-		border-top: 1px solid var(--border-subtle);
-		border-bottom: 1px solid var(--border-subtle);
+		padding: clamp(2.5rem, 4.8vw, 4rem) 0;
+		background: var(--surface-container-low);
+		border-top: 1px solid var(--outline-hairline);
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.section-head {
-		margin-bottom: 1.25rem;
+		margin-bottom: 1.35rem;
 	}
 
 	.section-head.split {
@@ -671,13 +694,14 @@
 	.title-with-badge {
 		display: flex;
 		align-items: center;
-		gap: 0.6rem;
+		gap: 0.65rem;
 		flex-wrap: wrap;
-		margin-bottom: 0.3rem;
+		margin-bottom: 0.35rem;
 	}
 
 	.title-with-badge h2 {
 		margin: 0;
+		font-size: var(--type-headline-emphasized);
 	}
 
 	.studio-head-copy p {
@@ -686,12 +710,12 @@
 		max-width: 58ch;
 	}
 
-	/* 10 Real Nepali Presets */
+	/* 10 Real Nepali Presets — M3E shape-morphing chips */
 	.presets-strip {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.48rem;
-		margin-bottom: 1.25rem;
+		gap: 0.5rem;
+		margin-bottom: 1.35rem;
 	}
 
 	.preset-pill {
@@ -699,10 +723,10 @@
 		align-items: center;
 		gap: 0.45rem;
 		min-height: 38px;
-		padding: 0.32rem 0.78rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-elevated);
+		padding: 0.34rem 0.85rem;
+		border-radius: var(--shape-morph-active);
+		border: 1px solid var(--outline-hairline);
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		font-size: 0.85rem;
 		font-weight: 600;
@@ -710,14 +734,15 @@
 		cursor: pointer;
 		touch-action: manipulation;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
-		.preset-pill:hover {
-			border-color: var(--border-control);
+		.preset-pill:hover:not(.active) {
+			background: var(--surface-container);
 		}
 	}
 
@@ -726,9 +751,10 @@
 	}
 
 	.preset-pill.active {
-		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
-		color: var(--accent-primary-text);
+		border-radius: var(--radius-pill);
+		border-color: transparent;
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 	}
 
 	.preset-icons {
@@ -741,7 +767,7 @@
 		display: block;
 	}
 
-	/* Workspace: two sibling panels */
+	/* Workspace: two sibling tonal panels */
 	.studio-workspace {
 		display: grid;
 		grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
@@ -757,10 +783,11 @@
 
 	.stage-panel,
 	.controls-panel {
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-lg);
-		padding: 1.2rem;
+		background: var(--surface-container-lowest);
+		border: 1px solid var(--outline-hairline);
+		box-shadow: var(--shadow-tonal);
+		border-radius: var(--radius-xl);
+		padding: 1.25rem;
 		min-width: 0;
 	}
 
@@ -773,14 +800,14 @@
 
 	.blend-stage {
 		width: 100%;
-		max-width: 256px;
+		max-width: 260px;
 		aspect-ratio: 1;
 		margin: 0.25rem auto;
-		border-radius: var(--radius-xl);
-		background: var(--surface-subtle);
+		border-radius: var(--radius-2xl);
+		background: var(--surface-container);
 		display: grid;
 		place-items: center;
-		padding: 0.85rem;
+		padding: 0.9rem;
 		user-select: none;
 	}
 
@@ -792,7 +819,7 @@
 	}
 
 	.badge-plate {
-		fill: var(--surface-elevated);
+		fill: var(--surface-container-lowest);
 		stroke: var(--border-subtle);
 		stroke-width: 55;
 	}
@@ -803,8 +830,8 @@
 		justify-content: space-between;
 		gap: 0.75rem;
 		flex-wrap: wrap;
-		padding-top: 0.85rem;
-		border-top: 1px solid var(--border-subtle);
+		padding-top: 0.9rem;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.stage-summary {
@@ -837,14 +864,14 @@
 	.controls-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 1rem;
+		gap: 1.1rem;
 		justify-content: space-between;
 	}
 
 	.control-block {
 		display: flex;
 		flex-direction: column;
-		gap: 0.45rem;
+		gap: 0.5rem;
 	}
 
 	.control-label {
@@ -853,69 +880,33 @@
 		color: var(--ink-secondary);
 	}
 
-	.style-pills {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem;
-	}
-
-	.style-pill {
-		min-height: 36px;
-		padding: 0.3rem 0.72rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
-		color: var(--ink-primary);
-		font-size: 0.82rem;
-		font-weight: 600;
-		white-space: nowrap;
-		cursor: pointer;
-		touch-action: manipulation;
-		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
-	}
-
-	.style-pill:hover {
-		border-color: var(--border-control);
-	}
-
-	.style-pill:active {
-		transform: scale(0.97);
-	}
-
-	.style-pill.active {
-		background: var(--accent-primary);
-		border-color: var(--accent-primary);
-		color: var(--ink-on-accent);
-	}
-
 	.emoji-choices {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-		gap: 0.35rem;
+		gap: 0.38rem;
 	}
 
 	.emoji-choice {
 		height: 44px;
 		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
+		border: 1px solid transparent;
+		background: var(--surface-container-low);
 		display: inline-grid;
 		place-items: center;
 		cursor: pointer;
 		touch-action: manipulation;
 		user-select: none;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast),
+			box-shadow var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
 	}
 
-	.emoji-choice:hover {
-		border-color: var(--border-control);
+	@media (hover: hover) and (pointer: fine) {
+		.emoji-choice:hover:not(.active) {
+			background: var(--surface-container);
+		}
 	}
 
 	.emoji-choice:active {
@@ -923,15 +914,15 @@
 	}
 
 	.emoji-choice.active {
-		border-color: var(--accent-primary);
-		background: var(--accent-primary-soft);
-		box-shadow: inset 0 0 0 1px var(--accent-primary);
+		border-radius: var(--radius-pill);
+		background: var(--primary-container);
+		box-shadow: inset 0 0 0 1.5px var(--accent-primary);
 	}
 
 	.studio-privacy-note {
 		margin: 0;
-		padding-top: 0.75rem;
-		border-top: 1px solid var(--border-subtle);
+		padding-top: 0.8rem;
+		border-top: 1px solid var(--outline-hairline);
 		font-size: 0.84rem;
 		color: var(--ink-muted);
 		line-height: 1.5;

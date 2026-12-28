@@ -53,7 +53,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.florisboard.lib.kotlin.guardedByLock
 import org.florisboard.lib.kotlin.collectLatestIn
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -79,15 +78,13 @@ class NlpManager(context: Context) {
     private val clipboardSuggestionProvider = ClipboardSuggestionProvider(context)
     private val emojiSuggestionProvider = EmojiSuggestionProvider(context)
     private val nepaliRomanizedProvider = NepaliRomanizedProvider(context)
-    private val providers = guardedByLock {
-        mapOf(
-            LatinLanguageProvider.ProviderId to ProviderInstanceWrapper(LatinLanguageProvider(context)),
-            NepaliRomanizedProvider.ProviderId to ProviderInstanceWrapper(nepaliRomanizedProvider),
-            NepaliDevanagariProvider.ProviderId to ProviderInstanceWrapper(NepaliDevanagariProvider(context)),
-        )
-    }
-    // lock unnecessary because values constant
-    private val providersForceSuggestionOn = mutableMapOf<String, Boolean>()
+    // Immutable registry of NLP providers — lookups are lock-free so preload() never blocks
+    // UI-thread keystrokes (determineLocalComposing / forcesSuggestionOn).
+    private val providers: Map<String, ProviderInstanceWrapper> = mapOf(
+        LatinLanguageProvider.ProviderId to ProviderInstanceWrapper(LatinLanguageProvider(context)),
+        NepaliRomanizedProvider.ProviderId to ProviderInstanceWrapper(nepaliRomanizedProvider),
+        NepaliDevanagariProvider.ProviderId to ProviderInstanceWrapper(NepaliDevanagariProvider(context)),
+    )
 
     private val suggestionRequestSeq = AtomicLong(0L)
 
@@ -97,7 +94,7 @@ class NlpManager(context: Context) {
      * was picked.
      */
     private val neuralRowGuard = NeuralRowGuard()
-    private val internalSuggestionsGuard = Mutex()
+    private val internalSuggestionsLock = Any()
     private var internalSuggestionsSeq: Long = 0L
     private var internalSuggestionsSubtypeId: Long = Subtype.DEFAULT.id
     private var internalSuggestions: List<SuggestionCandidate> = emptyList()
@@ -168,25 +165,23 @@ class NlpManager(context: Context) {
         return keyboardManager.resources.punctuationRules.value[subtype.punctuationRule] ?: PunctuationRule.Fallback
     }
 
-    private suspend fun getSpellingProvider(subtype: Subtype): SpellingProvider {
-        return providers.withLock { it[subtype.nlpProviders.spelling] }?.provider as? SpellingProvider
+    private fun getSpellingProvider(subtype: Subtype): SpellingProvider {
+        return providers[subtype.nlpProviders.spelling]?.provider as? SpellingProvider
             ?: FallbackNlpProvider
     }
 
-    private suspend fun getSuggestionProvider(subtype: Subtype): SuggestionProvider {
-        return providers.withLock { it[subtype.nlpProviders.suggestion] }?.provider as? SuggestionProvider
+    private fun getSuggestionProvider(subtype: Subtype): SuggestionProvider {
+        return providers[subtype.nlpProviders.suggestion]?.provider as? SuggestionProvider
             ?: FallbackNlpProvider
     }
 
     fun preload(subtype: Subtype) {
         scope.launch {
             emojiSuggestionProvider.preload(subtype)
-            providers.withLock { providers ->
-                subtype.nlpProviders.forEach { _, providerId ->
-                    providers[providerId]?.let { provider ->
-                        provider.createIfNecessary()
-                        provider.preload(subtype)
-                    }
+            subtype.nlpProviders.forEach { _, providerId ->
+                providers[providerId]?.let { provider ->
+                    provider.createIfNecessary()
+                    provider.preload(subtype)
                 }
             }
         }
@@ -235,23 +230,19 @@ class NlpManager(context: Context) {
         )
     }
 
-    suspend fun determineLocalComposing(
+    fun determineLocalComposing(
         textBeforeSelection: CharSequence, breakIterators: BreakIteratorGroup, localLastCommitPosition: Int
     ): EditorRange {
-        return getSuggestionProvider(subtypeManager.activeSubtype).determineLocalComposing(
-            subtypeManager.activeSubtype, textBeforeSelection, breakIterators, localLastCommitPosition
+        val subtype = subtypeManager.activeSubtype
+        return getSuggestionProvider(subtype).determineLocalComposing(
+            subtype, textBeforeSelection, breakIterators, localLastCommitPosition
         )
     }
 
     fun providerForcesSuggestionOn(subtype: Subtype): Boolean {
         val providerId = subtype.nlpProviders.suggestion
         if (AksharInputPolicy.isTransliterationInputMethod(providerId)) return true
-        // Using a cache because I have no idea how fast the runBlocking is
-        return providersForceSuggestionOn.getOrPut(providerId) {
-            runBlocking {
-                getSuggestionProvider(subtype).forcesSuggestionOn
-            }
-        }
+        return getSuggestionProvider(subtype).forcesSuggestionOn
     }
 
     fun isSuggestionOn(): Boolean =
@@ -344,7 +335,7 @@ class NlpManager(context: Context) {
                     )
                 }
             }
-            val shouldAssemble = internalSuggestionsGuard.withLock {
+            val shouldAssemble = synchronized(internalSuggestionsLock) {
                 if (reqSeq >= internalSuggestionsSeq && subtypeManager.activeSubtype.id == targetSubtypeId) {
                     internalSuggestionsSeq = reqSeq
                     internalSuggestionsSubtypeId = targetSubtypeId
@@ -376,7 +367,7 @@ class NlpManager(context: Context) {
                 delay(NEURAL_STAGE2_DEBOUNCE_MS)
                 if (!neuralRowGuard.isCurrent(rowTicket) || reqSeq != suggestionRequestSeq.get()) return@launch
                 val refined = refineStep() ?: return@launch
-                val replaced = internalSuggestionsGuard.withLock {
+                val replaced = synchronized(internalSuggestionsLock) {
                     reqSeq == internalSuggestionsSeq &&
                         reqSeq == suggestionRequestSeq.get() &&
                         subtypeManager.activeSubtype.id == targetSubtypeId &&
@@ -399,13 +390,11 @@ class NlpManager(context: Context) {
         val reqSeq = suggestionRequestSeq.incrementAndGet()
         val targetSubtypeId = subtypeManager.activeSubtype.id
         val composingAtCall = editorInstance.activeContent.composingText
-        runBlocking {
-            internalSuggestionsGuard.withLock {
-                if (reqSeq >= internalSuggestionsSeq) {
-                    internalSuggestionsSeq = reqSeq
-                    internalSuggestionsSubtypeId = targetSubtypeId
-                    internalSuggestions = suggestions
-                }
+        synchronized(internalSuggestionsLock) {
+            if (reqSeq >= internalSuggestionsSeq) {
+                internalSuggestionsSeq = reqSeq
+                internalSuggestionsSubtypeId = targetSubtypeId
+                internalSuggestions = suggestions
             }
         }
         scope.launch {
@@ -448,12 +437,10 @@ class NlpManager(context: Context) {
         NeuralTransliteration.cancel()
         val reqSeq = suggestionRequestSeq.incrementAndGet()
         val targetSubtypeId = subtypeManager.activeSubtype.id
-        runBlocking {
-            internalSuggestionsGuard.withLock {
-                internalSuggestionsSeq = reqSeq
-                internalSuggestionsSubtypeId = targetSubtypeId
-                internalSuggestions = emptyList()
-            }
+        synchronized(internalSuggestionsLock) {
+            internalSuggestionsSeq = reqSeq
+            internalSuggestionsSubtypeId = targetSubtypeId
+            internalSuggestions = emptyList()
         }
         lastSuggestedSubtypeId = targetSubtypeId
         lastSuggestedComposing = null
@@ -594,7 +581,7 @@ class NlpManager(context: Context) {
                     canUsePersonalData = decision.canUsePersonalData,
                 ).ifEmpty {
                     buildList {
-                        internalSuggestionsGuard.withLock {
+                        synchronized(internalSuggestionsLock) {
                             if (internalSuggestionsSubtypeId == subtypeManager.activeSubtype.id) {
                                 addAll(internalSuggestions)
                             }
@@ -639,10 +626,14 @@ class NlpManager(context: Context) {
     }
 
     private class ProviderInstanceWrapper(val provider: NlpProvider) {
+        private val lifecycleMutex = Mutex()
         private var isInstanceAlive = AtomicBoolean(false)
 
         suspend fun createIfNecessary() {
-            if (!isInstanceAlive.getAndSet(true)) provider.create()
+            if (isInstanceAlive.get()) return
+            lifecycleMutex.withLock {
+                if (!isInstanceAlive.getAndSet(true)) provider.create()
+            }
         }
 
         suspend fun preload(subtype: Subtype) {
@@ -650,7 +641,9 @@ class NlpManager(context: Context) {
         }
 
         suspend fun destroyIfNecessary() {
-            if (isInstanceAlive.getAndSet(false)) provider.destroy()
+            lifecycleMutex.withLock {
+                if (isInstanceAlive.getAndSet(false)) provider.destroy()
+            }
         }
     }
 

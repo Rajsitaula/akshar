@@ -94,6 +94,8 @@ import dev.patrickgold.jetpref.material.ui.JetPrefTextField
 import dev.patrickgold.jetpref.material.ui.JetPrefTextFieldDefaults
 import org.florisboard.lib.android.showShortToastSync
 import org.florisboard.lib.android.stringRes
+import org.florisboard.lib.compose.AksharButtonGroupOption
+import org.florisboard.lib.compose.AksharConnectedButtonGroup
 import org.florisboard.lib.compose.FlorisChip
 import org.florisboard.lib.compose.FlorisIconButton
 import org.florisboard.lib.compose.florisHorizontalScroll
@@ -236,52 +238,50 @@ internal fun EditRuleDialog(
                 if (elementName == SnyggEmptyRuleForAdding.elementName) {
                     return@apply
                 }
-                fun updateCurrentRule(newSelector: SnyggSelector) {
-                    currentRule = if (selector == newSelector) {
-                        copy(selector = SnyggSelector.NONE)
-                    } else {
-                        copy(selector = newSelector)
-                    }
-                }
                 DialogProperty(text = stringRes(R.string.settings__theme_editor__rule_selectors)) {
-                    Row(
-                        modifier = Modifier.florisHorizontalScroll(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        // TODO: avoid code duplication
-                        FlorisChip(
-                            onClick = { updateCurrentRule(SnyggSelector.PRESSED) },
-                            text = when (level) {
+                    val selectorOptions = listOf(
+                        AksharButtonGroupOption(
+                            value = SnyggSelector.NONE,
+                            label = when (level) {
+                                SnyggLevel.DEVELOPER -> "none"
+                                else -> stringRes(R.string.action__default)
+                            },
+                        ),
+                        AksharButtonGroupOption(
+                            value = SnyggSelector.PRESSED,
+                            label = when (level) {
                                 SnyggLevel.DEVELOPER -> SnyggSelector.PRESSED.id
                                 else -> stringRes(R.string.snygg__rule_selector__pressed)
                             },
-                            selected = selector == SnyggSelector.PRESSED,
-                        )
-                        FlorisChip(
-                            onClick = { updateCurrentRule(SnyggSelector.FOCUS) },
-                            text = when (level) {
+                        ),
+                        AksharButtonGroupOption(
+                            value = SnyggSelector.FOCUS,
+                            label = when (level) {
                                 SnyggLevel.DEVELOPER -> SnyggSelector.FOCUS.id
                                 else -> stringRes(R.string.snygg__rule_selector__focus)
                             },
-                            selected = selector == SnyggSelector.FOCUS,
-                        )
-                        FlorisChip(
-                            onClick = { updateCurrentRule(SnyggSelector.HOVER) },
-                            text = when (level) {
+                        ),
+                        AksharButtonGroupOption(
+                            value = SnyggSelector.HOVER,
+                            label = when (level) {
                                 SnyggLevel.DEVELOPER -> SnyggSelector.HOVER.id
                                 else -> stringRes(R.string.snygg__rule_selector__hover)
                             },
-                            selected = selector == SnyggSelector.HOVER,
-                        )
-                        FlorisChip(
-                            onClick = { updateCurrentRule(SnyggSelector.DISABLED) },
-                            text = when (level) {
+                        ),
+                        AksharButtonGroupOption(
+                            value = SnyggSelector.DISABLED,
+                            label = when (level) {
                                 SnyggLevel.DEVELOPER -> SnyggSelector.DISABLED.id
                                 else -> stringRes(R.string.snygg__rule_selector__disabled)
                             },
-                            selected = selector == SnyggSelector.DISABLED,
-                        )
-                    }
+                        ),
+                    )
+                    AksharConnectedButtonGroup(
+                        options = selectorOptions,
+                        selectedValue = selector,
+                        onSelect = { currentRule = copy(selector = it) },
+                        modifier = Modifier.florisHorizontalScroll(),
+                    )
                 }
 
                 val codes = remember(currentRule) {

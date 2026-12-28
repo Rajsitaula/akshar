@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2025 The FlorisBoard Contributors
+ * Modified 2026 by The Akshar Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,30 +32,35 @@ import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.scheme.DynamicScheme
 import org.florisboard.lib.android.AndroidVersion
 
-val DEFAULT_GREEN = Color(0xFF4CAF50)
+/** Akshar official brand seed colors (Rhododendron Crimson, Himalayan Indigo, Marigold Gold). */
+val AKSHAR_CRIMSON = Color(0xFFC8102E)
+val AKSHAR_INDIGO = Color(0xFF1B2A4A)
+val AKSHAR_GOLD = Color(0xFFE0A458)
+val AKSHAR_PARCHMENT = Color(0xFFFAF6F0)
+val AKSHAR_NIGHT = Color(0xFF121B2E)
 
 object ColorMappings {
 
     val colors = listOf(
-        DEFAULT_GREEN, // GREEN 500
-        Color(0xFFF44336), // RED 500
-        Color(0xFFE91E63), // PINK 500
-        Color(0xFFFF2C93), // LIGHT PINK 500
-        Color(0xFF9C27B0), // PURPLE 500
-        Color(0xFF673AB7), // DEEP PURPLE 500
-        Color(0xFF3F51B5), // INDIGO 500
-        Color(0xFF2196F3), // BLUE 500
-        Color(0xFF03A9F4), // LIGHT BLUE 500
-        Color(0xFF00BCD4), // CYAN 500
-        Color(0xFF009688), // TEAL 500
-        Color(0xFF8BC34A), // LIGHT GREEN 500
-        Color(0xFFCDDC39), // LIME 500
-        Color(0xFFFFEB3B), // YELLOW 500
-        Color(0xFFFFC107), // AMBER 500
-        Color(0xFFFF9800), // ORANGE 500
-        Color(0xFF795548), // BROWN 500
-        Color(0xFF607D8B), // BLUE GREY 500
-        Color(0xFF9E9E9E), // GRAY 500
+        AKSHAR_CRIMSON, // Akshar Rhododendron Crimson (brand primary)
+        AKSHAR_INDIGO, // Akshar Himalayan Deep Indigo
+        AKSHAR_GOLD, // Akshar Marigold Gold
+        Color(0xFF1F5FA8), // Everest Blue
+        Color(0xFF9C2A1F), // Dhaka Topi Vermilion
+        Color(0xFF006D5B), // Terai Emerald Teal
+        Color(0xFF673AB7), // Deep Purple
+        Color(0xFF3F51B5), // Indigo
+        Color(0xFF2196F3), // Blue
+        Color(0xFF009688), // Teal
+        Color(0xFF4CAF50), // Green
+        Color(0xFF8BC34A), // Light Green
+        Color(0xFFE91E63), // Pink
+        Color(0xFF9C27B0), // Purple
+        Color(0xFFFFC107), // Amber
+        Color(0xFFFF9800), // Orange
+        Color(0xFF795548), // Warm Brown
+        Color(0xFF607D8B), // Slate Blue Grey
+        Color(0xFF9E9E9E), // Neutral Grey
     ).toTypedArray()
 }
 
@@ -74,7 +80,7 @@ fun systemAccentOrDefault(default: Color): Color {
             getSystemAccent()
         }
         default.isUnspecified -> {
-            DEFAULT_GREEN
+            AKSHAR_CRIMSON
         }
         else -> {
             default
@@ -82,9 +88,49 @@ fun systemAccentOrDefault(default: Color): Color {
     }
 }
 
+/**
+ * Generates an Akshar Material 3 Expressive [ColorScheme] using [ColorSpec.SpecVersion.SPEC_2025]
+ * and [PaletteStyle.Expressive]. When [useAksharBrandHarmony] is enabled (used when Akshar's
+ * brand seed is active rather than a user-picked accent), anchors the secondary, tertiary, and
+ * neutral surfaces to Akshar's Parchment / Himalayan Night brand harmony while preserving full
+ * Material 3 Expressive tonal hierarchy and WCAG AA+ contrast.
+ */
+fun expressiveDynamicColorScheme(
+    primary: Color,
+    isDark: Boolean,
+    isAmoled: Boolean = false,
+    useAksharBrandHarmony: Boolean = (primary == AKSHAR_CRIMSON),
+    secondary: Color? = if (useAksharBrandHarmony) AKSHAR_INDIGO else null,
+    tertiary: Color? = if (useAksharBrandHarmony) AKSHAR_GOLD else null,
+    neutral: Color? = if (useAksharBrandHarmony) (if (isDark) AKSHAR_NIGHT else AKSHAR_PARCHMENT) else null,
+    neutralVariant: Color? = if (useAksharBrandHarmony) AKSHAR_INDIGO else null,
+    error: Color? = null,
+    style: PaletteStyle = PaletteStyle.Expressive,
+    contrastLevel: Double = Contrast.Default.value,
+    specVersion: ColorSpec.SpecVersion = ColorSpec.SpecVersion.SPEC_2025,
+    platform: DynamicScheme.Platform = DynamicScheme.Platform.Default,
+    modifyColorScheme: ((ColorScheme) -> ColorScheme)? = null,
+): ColorScheme =
+    dynamicColorScheme(
+        seedColor = primary,
+        isDark = isDark,
+        isAmoled = isAmoled,
+        primary = primary,
+        secondary = secondary,
+        tertiary = tertiary,
+        neutral = neutral,
+        neutralVariant = neutralVariant,
+        error = error,
+        style = style,
+        contrastLevel = contrastLevel,
+        specVersion = specVersion,
+        platform = platform,
+        modifyColorScheme = modifyColorScheme,
+    )
 
 /**
- * This is a helper method that uses [com.materialkolor.PaletteStyle.Neutral] as a default PaletteStyle.
+ * Legacy Neutral dynamic color scheme helper kept for custom themes that explicitly request
+ * [PaletteStyle.Neutral]. New Akshar surfaces should use [expressiveDynamicColorScheme].
  */
 fun neutralDynamicColorScheme(
     primary: Color,

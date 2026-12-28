@@ -340,7 +340,7 @@ describe('generated themes', () => {
 	it('has all 16 web-reproducible Akshar themes', () => {
 		expect(keyboardThemes.themes.length).toBe(16);
 		expect(new Set(keyboardThemes.themes.map((t) => t.id)).size).toBe(16);
-		expect(keyboardThemes.themes.some((t) => t.id.includes('_my'))).toBe(false); // no Material You
+		expect(keyboardThemes.themes.some((t) => t.id.includes('_my'))).toBe(false); // exclude Android dynamic color themes
 		const groups = (g: string) => keyboardThemes.themes.filter((t) => t.group === g).length;
 		expect([groups('plain'), groups('picture'), groups('classic')]).toEqual([4, 6, 6]);
 	});

@@ -23,6 +23,11 @@
 	import ListFooter from '$lib/components/account/ListFooter.svelte';
 	import Notice from '$lib/components/account/Notice.svelte';
 	import StatusChip from '$lib/components/account/StatusChip.svelte';
+	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		type ConnectedButtonItem
+	} from '$lib/components/m3e';
 	import SubmissionReview from './SubmissionReview.svelte';
 
 	const prefs = usePreferences();
@@ -36,6 +41,22 @@
 	let quickError = $state.raw<unknown>(null);
 	let quickBusyId = $state<string | null>(null);
 	const list = new PagedList<QueueItem>((cursor) => getModerationQueue({ mode, status, cursor }));
+
+	const statusItems = $derived<ConnectedButtonItem[]>([
+		{ id: '', label: t('Needs decision', 'निर्णय बाँकी'), lang: prefs.locale },
+		...STATUSES.map((id) => ({
+			id,
+			label: say(prefs.locale, STATUS_LABELS[id]),
+			lang: prefs.locale
+		}))
+	]);
+
+	function selectStatusFilter(next: string) {
+		const typed = next as SubmissionStatus | '';
+		if (status === typed) return;
+		status = typed;
+		filter();
+	}
 
 	async function reloadAndPickFirst() {
 		selected = null;
@@ -138,18 +159,20 @@
 <div class="stack-md">
 	<div class="toolbar">
 		<div class="filters">
+			<ConnectedButtonGroup
+				items={statusItems}
+				value={status}
+				onchange={selectStatusFilter}
+				ariaLabel={t('Queue status filter', 'लाम अवस्था छनोट')}
+				size="sm"
+				variant="tonal"
+				wrap={true}
+			/>
 			<label class="filter-field">
 				<span class="sr-only">{t('Task type', 'कार्यको प्रकार')}</span>
 				<select id="{uid}-mode" bind:value={mode} onchange={filter} aria-label={t('Task type', 'कार्यको प्रकार')}>
 					<option value="">{t('All types', 'सबै प्रकार')}</option>
 					{#each MODES as id (id)}<option value={id}>{say(prefs.locale, MODE_LABELS[id])}</option>{/each}
-				</select>
-			</label>
-			<label class="filter-field">
-				<span class="sr-only">{t('Status', 'अवस्था')}</span>
-				<select id="{uid}-status" bind:value={status} onchange={filter} aria-label={t('Status', 'अवस्था')}>
-					<option value="">{t('Needs a decision', 'निर्णय गर्न बाँकी')}</option>
-					{#each STATUSES as id (id)}<option value={id}>{say(prefs.locale, STATUS_LABELS[id])}</option>{/each}
 				</select>
 			</label>
 		</div>
@@ -185,11 +208,18 @@
 					/>
 				{/key}
 			{:else if list.loaded && list.items.length === 0}
-				<div class="card empty-card">
+				<div class="empty-card">
 					<p>{t('All caught up! Nothing waiting here.', 'सबै समीक्षा सकियो! यहाँ केही बाँकी छैन।')}</p>
 				</div>
 			{:else}
-				<p>{t('Loading queue…', 'लाम लोड हुँदैछ…')}</p>
+				<div class="loading-card" role="status" aria-live="polite">
+					<ExpressiveLoadingIndicator
+						size="md"
+						contained={true}
+						label={t('Loading queue', 'लाम लोड हुँदैछ')}
+					/>
+					<span>{t('Loading queue…', 'लाम लोड हुँदैछ…')}</span>
+				</div>
 			{/if}
 		</section>
 
@@ -259,12 +289,15 @@
 	.filters {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.6rem;
+		align-items: center;
+		gap: 0.65rem;
 	}
 
 	.filter-field select {
-		min-height: 40px;
-		font-size: 0.9rem;
+		min-height: 36px;
+		padding: 0.32rem 0.75rem;
+		font-size: 0.86rem;
+		border-radius: var(--radius-pill);
 	}
 
 	.toolbar-status {
@@ -274,10 +307,10 @@
 	}
 
 	.feedback-pill {
-		padding: 0.22rem 0.65rem;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--status-success, #1f6f43) 12%, transparent);
-		color: var(--status-success, #1f6f43);
+		padding: 0.25rem 0.72rem;
+		border-radius: var(--radius-pill);
+		background: var(--status-success-bg);
+		color: var(--status-success);
 		font-size: 0.84rem;
 		font-weight: 700;
 	}
@@ -294,10 +327,20 @@
 		gap: 1.5rem;
 	}
 
-	.empty-card {
-		padding: 2rem;
-		text-align: center;
+	.empty-card,
+	.loading-card {
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-2xl);
+		padding: 1.75rem;
 		color: var(--ink-secondary);
+	}
+
+	.loading-card {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		font-weight: 500;
 	}
 
 	.empty-card p,
@@ -309,20 +352,26 @@
 	ul {
 		list-style: none;
 		margin: 0 0 1rem;
-		padding: 0;
-		border-bottom: 1px solid var(--border-subtle);
+		padding: 0.35rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
 	}
 
 	li {
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
-		border-top: 1px solid var(--border-subtle);
+		border-radius: var(--radius-lg);
+		transition: background-color var(--motion-effects-fast);
 	}
 
 	li.active {
-		background: var(--surface-subtle);
-		box-shadow: inset 3px 0 0 var(--accent-primary);
+		background: var(--surface-container-lowest);
+		box-shadow: var(--shadow-tonal);
 	}
 
 	.row-select {
@@ -330,8 +379,9 @@
 		min-width: 0;
 		display: grid;
 		gap: 0.25rem;
-		padding: 0.75rem 0.65rem;
+		padding: 0.78rem 0.85rem;
 		border: 0;
+		border-radius: var(--radius-lg);
 		background: transparent;
 		color: var(--ink-primary);
 		font-size: 0.92rem;
@@ -339,8 +389,10 @@
 		cursor: pointer;
 	}
 
-	.row-select:hover {
-		background: var(--surface-subtle);
+	@media (hover: hover) and (pointer: fine) {
+		li:not(.active):hover {
+			background: var(--surface-container);
+		}
 	}
 
 	.row-select:focus-visible {
@@ -350,42 +402,54 @@
 	.row-quick {
 		display: flex;
 		align-items: center;
-		gap: 0.3rem;
-		padding-right: 0.5rem;
+		gap: 0.32rem;
+		padding-right: 0.55rem;
 		flex-shrink: 0;
 	}
 
 	.mini-btn {
-		width: 34px;
-		height: 34px;
-		border-radius: var(--radius-sm, 6px);
-		border: 1px solid var(--border-subtle);
-		background: transparent;
+		width: 36px;
+		height: 36px;
+		border-radius: var(--radius-pill);
+		border: 1px solid transparent;
 		font-size: 0.92rem;
 		font-weight: 700;
 		cursor: pointer;
 		display: grid;
 		place-items: center;
+		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			transform var(--motion-effects-fast);
+	}
+
+	.mini-btn:active:not(:disabled) {
+		transform: scale(0.95);
 	}
 
 	.mini-approve {
-		color: var(--status-success, #1f6f43);
+		background: var(--status-success-bg);
+		color: var(--status-success);
 	}
 
-	.mini-approve:hover:not(:disabled) {
-		background: var(--status-success, #1f6f43);
-		border-color: var(--status-success, #1f6f43);
-		color: #fff;
+	@media (hover: hover) and (pointer: fine) {
+		.mini-approve:hover:not(:disabled) {
+			background: var(--status-success);
+			color: var(--surface-canvas);
+		}
 	}
 
 	.mini-reject {
-		color: var(--status-danger, #c8102e);
+		background: var(--status-danger-bg);
+		color: var(--status-danger);
 	}
 
-	.mini-reject:hover:not(:disabled) {
-		background: var(--status-danger, #c8102e);
-		border-color: var(--status-danger, #c8102e);
-		color: #fff;
+	@media (hover: hover) and (pointer: fine) {
+		.mini-reject:hover:not(:disabled) {
+			background: var(--status-danger);
+			color: var(--ink-on-accent);
+		}
 	}
 
 	.text {
@@ -420,7 +484,7 @@
 		.review-pane {
 			order: 2;
 			position: sticky;
-			top: 1.25rem;
+			top: calc(var(--nav-h) + 1rem);
 		}
 	}
 </style>

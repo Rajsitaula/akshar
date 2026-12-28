@@ -600,7 +600,7 @@ class NepaliRomanizedProvider(
         )
     }
 
-    override suspend fun determineLocalComposing(
+    override fun determineLocalComposing(
         subtype: Subtype,
         textBeforeSelection: CharSequence,
         breakIterators: BreakIteratorGroup,

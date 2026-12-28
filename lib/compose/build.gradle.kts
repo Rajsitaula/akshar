@@ -24,6 +24,7 @@ plugins {
 
 val projectMinSdk: String by project
 val projectCompileSdk: String by project
+val compileSdkMinorLevel: String by project
 
 kotlin {
     compilerOptions {
@@ -38,6 +39,7 @@ kotlin {
 configure<LibraryExtension> {
     namespace = "org.florisboard.lib.compose"
     compileSdk = projectCompileSdk.toInt()
+    compileSdkMinor = compileSdkMinorLevel.toInt()
 
     defaultConfig {
         minSdk = projectMinSdk.toInt()

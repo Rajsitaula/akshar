@@ -48,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -56,10 +57,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.materialkolor.dynamicColorScheme
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.jetpref.datastore.model.collectAsState
 import dev.patrickgold.jetpref.material.ui.checkeredBackground
+import org.florisboard.lib.color.expressiveDynamicColorScheme
 import org.florisboard.lib.color.getColor
 import org.florisboard.lib.color.systemAccentOrDefault
 import org.florisboard.lib.snygg.value.SnyggContentScaleValue
@@ -130,11 +131,17 @@ internal fun SnyggValueIcon(
             SnyggValueColorBox(modifier = modifier, spec = spec, backgroundColor = value.color)
         }
         is SnyggDynamicLightColorValue -> {
-            val colorScheme = dynamicColorScheme(systemAccentOrDefault(accentColor), isDark = false)
+            val resolvedSeed = systemAccentOrDefault(accentColor)
+            val colorScheme = remember(resolvedSeed) {
+                expressiveDynamicColorScheme(resolvedSeed, isDark = false)
+            }
             SnyggValueColorBox(modifier = modifier, spec = spec, backgroundColor = colorScheme.getColor(value.colorName))
         }
         is SnyggDynamicDarkColorValue -> {
-            val colorScheme = dynamicColorScheme(systemAccentOrDefault(accentColor), isDark = true)
+            val resolvedSeed = systemAccentOrDefault(accentColor)
+            val colorScheme = remember(resolvedSeed) {
+                expressiveDynamicColorScheme(resolvedSeed, isDark = true)
+            }
             SnyggValueColorBox(modifier = modifier, spec = spec, backgroundColor = colorScheme.getColor(value.colorName))
         }
 

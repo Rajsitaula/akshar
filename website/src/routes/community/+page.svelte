@@ -1,5 +1,13 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
+	import {
+		ConnectedButtonGroup,
+		ExpressiveLoadingIndicator,
+		SplitButton,
+		type ConnectedButtonItem,
+		type SplitButtonMenuItem
+	} from '$lib/components/m3e';
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
 	import { getDailyChallenges, getLeaderboard } from '$lib/client/api';
@@ -39,6 +47,44 @@
 
 	let leaderboardState = $state<'loading' | 'ready' | 'empty' | 'unavailable'>('loading');
 	let leaderboardEntries = $state<LeaderboardEntry[]>([]);
+
+	const periodItems = $derived<ConnectedButtonItem[]>([
+		{ id: 'all', label: pickText(prefs.locale, 'All time', 'सबै समय'), lang: prefs.locale },
+		{ id: '30d', label: pickText(prefs.locale, 'Last 30 days', 'पछिल्लो ३० दिन'), lang: prefs.locale }
+	]);
+
+	const heroMenuItems = $derived<SplitButtonMenuItem[]>([
+		{
+			id: 'verify',
+			label: pickText(prefs.locale, 'Review queue', 'समीक्षा लाम'),
+			description: pickText(prefs.locale, 'Verify pending community entries', 'विचाराधीन सामुदायिक प्रविष्टि जाँच्नुहोस्'),
+			lang: prefs.locale,
+			onSelect: () => void goto('/lab/verify')
+		},
+		{
+			id: 'words',
+			label: pickText(prefs.locale, 'Word Review queue', 'शब्द समीक्षा लाम'),
+			description: pickText(prefs.locale, 'Blind verification of Nepali spellings', 'नेपाली हिज्जेको निष्पक्ष प्रमाणीकरण'),
+			lang: prefs.locale,
+			onSelect: () => void goto('/lab/words')
+		},
+		{
+			id: 'voice',
+			label: pickText(prefs.locale, 'Voice Lab', 'स्वर प्रयोगशाला'),
+			description: pickText(prefs.locale, 'Opt-in 18+ Nepali speech reading', '१८+ नेपाली बोली योगदान'),
+			lang: prefs.locale,
+			onSelect: () => {
+				if (typeof window !== 'undefined') window.location.assign('/voice');
+			}
+		},
+		{
+			id: 'contributors',
+			label: pickText(prefs.locale, 'Named contributors', 'योगदानकर्ता सूची'),
+			description: pickText(prefs.locale, 'People who opted into public credit', 'सार्वजनिक आभारमा नाम राखिएका सहयोगीहरू'),
+			lang: prefs.locale,
+			onSelect: () => void goto('/contributors')
+		}
+	]);
 
 	const pathways = $derived([
 		{
@@ -214,7 +260,7 @@
 	/>
 </svelte:head>
 
-<section class="page-header">
+<section class="page-header community-hero">
 	<div class="container">
 		<h1>{pickText(prefs.locale, 'Akshar Community', 'अक्षर समुदाय')}</h1>
 		<p class="lead">
@@ -225,11 +271,19 @@
 			)}
 		</p>
 		<div class="row-wrap header-actions">
-			<a href="/lab" class="btn btn-primary">
-				{pickText(prefs.locale, 'Open Language Lab', 'भाषा ल्याब खोल्नुहोस्')}
-			</a>
-			<a href="/lab/verify" class="btn btn-outline">
-				{pickText(prefs.locale, 'Review queue', 'समीक्षा लाम')}
+			<SplitButton
+				primaryLabel={pickText(prefs.locale, 'Open Language Lab', 'भाषा ल्याब खोल्नुहोस्')}
+				onPrimary={() => void goto('/lab')}
+				menuItems={heroMenuItems}
+				variant="primary"
+				size="md"
+				align="start"
+				primaryLang={prefs.locale}
+				toggleAriaLabel={pickText(prefs.locale, 'More contribution places', 'थप योगदान माध्यमहरू')}
+				menuAriaLabel={pickText(prefs.locale, 'Community contribution shortcuts', 'सामुदायिक योगदान सर्टकटहरू')}
+			/>
+			<a href="/playground" class="btn btn-tonal">
+				{pickText(prefs.locale, 'Open Playground', 'प्रयोगशाला खोल्नुहोस्')}
 			</a>
 			<a href="/contributors" class="btn btn-ghost">
 				{pickText(prefs.locale, 'Named contributors', 'योगदानकर्ता सूची')}
@@ -287,17 +341,24 @@
 		</div>
 
 		{#if challengesState === 'loading'}
-			<div class="surface-note" role="status" aria-live="polite">
-				{pickText(
-					prefs.locale,
-					'Checking for active daily challenges...',
-					'सक्रिय दैनिक चुनौतीहरू जाँच गरिँदैछ...'
-				)}
+			<div class="surface-note loading-note" role="status" aria-live="polite">
+				<ExpressiveLoadingIndicator
+					size="sm"
+					contained={true}
+					label={pickText(prefs.locale, 'Checking daily challenges', 'दैनिक चुनौती जाँच गरिँदैछ')}
+				/>
+				<span>
+					{pickText(
+						prefs.locale,
+						'Checking for active daily challenges…',
+						'सक्रिय दैनिक चुनौतीहरू जाँच गरिँदैछ…'
+					)}
+				</span>
 			</div>
 		{:else if challengesState === 'ready'}
 			<div class="grid-2">
 				{#each challenges as challenge, idx (challenge.id ?? idx)}
-					<article class="card stack-sm">
+					<article class="tonal-card stack-sm">
 						<h3>
 							{pickText(
 								prefs.locale,
@@ -430,31 +491,24 @@
 				</p>
 			</div>
 
-			<div class="segmented" role="group" aria-label={pickText(prefs.locale, 'Leaderboard period', 'तालिका अवधि')}>
-				<button
-					type="button"
-					class="seg-btn"
-					class:active={period === 'all'}
-					aria-pressed={period === 'all'}
-					onclick={() => selectPeriod('all')}
-				>
-					{pickText(prefs.locale, 'All time', 'सबै समय')}
-				</button>
-				<button
-					type="button"
-					class="seg-btn"
-					class:active={period === '30d'}
-					aria-pressed={period === '30d'}
-					onclick={() => selectPeriod('30d')}
-				>
-					{pickText(prefs.locale, 'Last 30 days', 'पछिल्लो ३० दिन')}
-				</button>
-			</div>
+			<ConnectedButtonGroup
+				items={periodItems}
+				value={period}
+				onchange={(next) => selectPeriod(next === '30d' ? '30d' : 'all')}
+				ariaLabel={pickText(prefs.locale, 'Leaderboard period', 'तालिका अवधि')}
+				size="sm"
+				variant="primary"
+			/>
 		</div>
 
 		{#if leaderboardState === 'loading'}
-			<div class="surface-note" role="status" aria-live="polite">
-				{pickText(prefs.locale, 'Loading leaderboard...', 'तालिका लोड हुँदैछ...')}
+			<div class="surface-note loading-note" role="status" aria-live="polite">
+				<ExpressiveLoadingIndicator
+					size="sm"
+					contained={true}
+					label={pickText(prefs.locale, 'Loading leaderboard', 'तालिका लोड हुँदैछ')}
+				/>
+				<span>{pickText(prefs.locale, 'Loading leaderboard…', 'तालिका लोड हुँदैछ…')}</span>
 			</div>
 		{:else if leaderboardState === 'ready'}
 			<div class="table-wrap">
@@ -600,14 +654,23 @@
 </div>
 
 <style>
+	.community-hero {
+		background: var(--surface-container-low);
+		border-bottom: 1px solid var(--outline-hairline);
+	}
+
+	.community-hero h1 {
+		font-size: var(--type-headline-emphasized);
+	}
+
 	.community-body {
-		padding-bottom: 4rem;
+		padding-bottom: 4.25rem;
 	}
 
 	.stack-xl {
 		display: flex;
 		flex-direction: column;
-		gap: 3rem;
+		gap: 3.25rem;
 	}
 
 	.stack-xs {
@@ -617,7 +680,7 @@
 	}
 
 	.header-actions {
-		margin-top: 1.25rem;
+		margin-top: 1.35rem;
 	}
 
 	.section-head h2 {
@@ -640,15 +703,27 @@
 
 	.pathway-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
-		gap: 1rem;
+		grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+		gap: 1.1rem;
 	}
 
 	.pathway-card {
 		display: flex;
 		flex-direction: column;
 		justify-content: space-between;
-		gap: 1.25rem;
+		gap: 1.35rem;
+		background: var(--surface-container-low);
+		border: 1px solid transparent;
+		border-radius: var(--radius-2xl);
+		box-shadow: none;
+		padding: 1.45rem;
+		transition: background-color var(--motion-effects-fast);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.pathway-card:hover {
+			background: var(--surface-container);
+		}
 	}
 
 	.pathway-card h3 {
@@ -667,23 +742,38 @@
 		font-size: 0.93rem;
 		align-self: flex-start;
 		text-decoration: underline;
-		text-underline-offset: 0.2em;
+		text-underline-offset: 0.22em;
+	}
+
+	.tonal-card {
+		padding: 1.4rem;
+		border-radius: var(--radius-2xl);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
 	}
 
 	.surface-note {
-		padding: 1.35rem 1.5rem;
-		border-radius: var(--radius-lg);
-		background: var(--surface-subtle);
-		border-left: 3px solid var(--border-control);
+		padding: 1.4rem 1.55rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 0.55rem;
 	}
 
+	.loading-note {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.85rem;
+		color: var(--ink-secondary);
+		font-weight: 500;
+	}
+
 	.note-title {
 		margin: 0;
-		font-weight: 600;
+		font-weight: 700;
 		color: var(--ink-primary);
 	}
 
@@ -700,23 +790,25 @@
 		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-		gap: 1.25rem 1.5rem;
+		gap: 1rem;
 	}
 
 	.badge-item {
 		display: flex;
 		align-items: flex-start;
-		gap: 0.9rem;
-		padding: 1rem 0;
-		border-top: 1px solid var(--border-subtle);
+		gap: 0.95rem;
+		padding: 1.15rem 1.25rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
+		border: 1px solid transparent;
 	}
 
 	.badge-icon {
-		width: 40px;
-		height: 40px;
+		width: 42px;
+		height: 42px;
 		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
-		color: var(--ink-primary);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 		display: inline-grid;
 		place-items: center;
 		flex-shrink: 0;
@@ -725,61 +817,38 @@
 	.badge-icon svg {
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.75;
+		stroke-width: 1.8;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
 
 	.badge-name {
 		font-family: var(--font-display);
-		font-size: 1.15rem;
+		font-size: 1.16rem;
 		color: var(--ink-primary);
-		line-height: 1.25;
+		line-height: 1.3;
 	}
 
 	.badge-en {
-		font-size: 0.85rem;
+		font-size: 0.84rem;
 		font-weight: 600;
 		color: var(--ink-muted);
 	}
 
 	.badge-desc {
-		margin: 0.1rem 0 0;
+		margin: 0.12rem 0 0;
 		font-size: 0.9rem;
 		color: var(--ink-secondary);
-	}
-
-	.segmented {
-		display: inline-flex;
-		padding: 3px;
-		border-radius: var(--radius-md);
-		background: var(--surface-well);
-		gap: 2px;
-	}
-
-	.seg-btn {
-		border: 0;
-		background: transparent;
-		color: var(--ink-secondary);
-		font-size: 0.88rem;
-		font-weight: 600;
-		min-height: 36px;
-		padding: 0 0.85rem;
-		border-radius: var(--radius-sm);
-		cursor: pointer;
-		white-space: nowrap;
-	}
-
-	.seg-btn.active {
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
 	}
 
 	.recent-list {
 		list-style: none;
 		margin: 0;
-		padding: 0;
-		border-top: 1px solid var(--border-subtle);
+		padding: 0.25rem 1.25rem;
+		border-radius: var(--radius-2xl);
+		background: var(--surface-container-lowest);
+		border: 1px solid var(--outline-hairline);
+		box-shadow: var(--shadow-tonal);
 	}
 
 	.recent-row {
@@ -789,7 +858,11 @@
 		justify-content: space-between;
 		gap: 0.75rem 1.25rem;
 		padding: 0.95rem 0;
-		border-bottom: 1px solid var(--border-subtle);
+		border-bottom: 1px solid var(--outline-hairline);
+	}
+
+	.recent-row:last-child {
+		border-bottom: 0;
 	}
 
 	.recent-main {
@@ -814,7 +887,7 @@
 	}
 
 	.deva-output {
-		font-size: 1.05rem;
+		font-size: 1.06rem;
 		color: var(--ink-primary);
 	}
 
@@ -842,6 +915,11 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 1.25rem;
+		background: var(--surface-container-low);
+		border-radius: var(--radius-2xl);
+		border: 1px solid var(--outline-hairline);
+		box-shadow: none;
+		padding: clamp(1.35rem, 3vw, 1.85rem);
 	}
 
 	.support-strip h2 {
@@ -851,5 +929,16 @@
 
 	.support-strip p {
 		max-width: 58ch;
+	}
+
+	@media (prefers-contrast: more) {
+		.pathway-card,
+		.badge-item,
+		.tonal-card,
+		.surface-note,
+		.recent-list,
+		.support-strip {
+			border-color: var(--border-control);
+		}
 	}
 </style>

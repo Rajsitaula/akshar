@@ -2,48 +2,78 @@
   "$": "ime.extension.theme",
   "meta": {
     "id": "org.projectakshar.themes.my",
-    "version": "0.2.0",
-    "title": "Akshar Material You Themes",
-    "description": "Dynamic Material You themes (day and night) for Akshar Keyboard",
+    "version": "0.3.0",
+    "title": "Akshar Dynamic Color Themes (M3 Expressive)",
+    "description": "Dynamic Material 3 Expressive (SPEC_2025) day, night, and AMOLED themes for Akshar Keyboard",
     "maintainers": [ "Akshar Contributors" ],
     "license": "apache-2.0"
   },
   "themes": [
     {
       "id": "akshar_day_my",
-      "label": "Akshar Day (Material You)",
+      "label": "Akshar Day (Dynamic M3 Expressive)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": false
+      "isNight": false,
+      "materialYouFlags": {
+        "paletteStyle": "Expressive",
+        "contrastLevel": "Default",
+        "specVersion": "SPEC_2025"
+      }
     },
     {
       "id": "akshar_day_my_borderless",
-      "label": "Akshar Day Borderless (Material You)",
+      "label": "Akshar Day Borderless (Dynamic M3 Expressive)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": false
+      "isNight": false,
+      "materialYouFlags": {
+        "paletteStyle": "Expressive",
+        "contrastLevel": "Default",
+        "specVersion": "SPEC_2025"
+      }
     },
     {
       "id": "akshar_night_my",
-      "label": "Akshar Night (Material You)",
+      "label": "Akshar Night (Dynamic M3 Expressive)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": true
+      "isNight": true,
+      "materialYouFlags": {
+        "paletteStyle": "Expressive",
+        "contrastLevel": "Default",
+        "specVersion": "SPEC_2025"
+      }
     },
     {
       "id": "akshar_night_my_borderless",
-      "label": "Akshar Night Borderless (Material You)",
+      "label": "Akshar Night Borderless (Dynamic M3 Expressive)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": true
+      "isNight": true,
+      "materialYouFlags": {
+        "paletteStyle": "Expressive",
+        "contrastLevel": "Default",
+        "specVersion": "SPEC_2025"
+      }
     },
     {
       "id": "akshar_pure_night_my",
-      "label": "Akshar Pure Night (Material You)",
+      "label": "Akshar Pure Night (Dynamic M3 Expressive)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": true
+      "isNight": true,
+      "materialYouFlags": {
+        "paletteStyle": "Expressive",
+        "contrastLevel": "Default",
+        "specVersion": "SPEC_2025"
+      }
     },
     {
       "id": "akshar_pure_night_my_borderless",
-      "label": "Akshar Pure Night Borderless (Material You)",
+      "label": "Akshar Pure Night Borderless (Dynamic M3 Expressive)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": true
+      "isNight": true,
+      "materialYouFlags": {
+        "paletteStyle": "Expressive",
+        "contrastLevel": "Default",
+        "specVersion": "SPEC_2025"
+      }
     }
   ]
 }

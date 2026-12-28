@@ -22,15 +22,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.clipboardManager
@@ -62,6 +61,9 @@ import dev.patrickgold.florisboard.ime.utilities.rememberTodayEpochDay
 import dev.patrickgold.florisboard.ime.utilities.weekendRedFor
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
 import org.akshar.linguistics.BikramSambatCalendar
+import org.florisboard.lib.compose.AksharSplitActionButton
+import org.florisboard.lib.compose.AksharSplitMenuItem
+import org.florisboard.lib.compose.AksharTonalSectionCard
 import org.florisboard.lib.compose.stringRes
 
 private val BsYearMonthStateSaver = listSaver<MutableState<BsYearMonth>, Int>(
@@ -109,16 +111,19 @@ fun NepaliCalendarScreen() = FlorisScreen {
         )
         val copiedMessage = stringRes(R.string.akshar__calendar__copied)
 
+        val jumpToToday = {
+            visibleMonth = BsYearMonth.containing(todayEpochDay)
+            selectedEpochDay = todayEpochDay.coerceIn(SUPPORTED_EPOCH_DAYS)
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.elevatedCardColors(containerColor = cardColor),
+            AksharTonalSectionCard(
+                containerColor = cardColor,
             ) {
                 BsMonthCalendar(
                     yearMonth = visibleMonth,
@@ -127,16 +132,13 @@ fun NepaliCalendarScreen() = FlorisScreen {
                     colors = calendarColors,
                     onYearMonthChange = { visibleMonth = it },
                     onDayClick = { day -> selectedEpochDay = day.epochDay },
-                    onTodayClick = {
-                        visibleMonth = BsYearMonth.containing(todayEpochDay)
-                        selectedEpochDay = todayEpochDay.coerceIn(SUPPORTED_EPOCH_DAYS)
-                    },
+                    onTodayClick = jumpToToday,
                     dayClickLabel = stringRes(R.string.akshar__calendar__select_action),
                     cellHeight = 54.dp,
                     compact = false,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(14.dp),
                 )
             }
 
@@ -144,6 +146,7 @@ fun NepaliCalendarScreen() = FlorisScreen {
                 epochDay = selectedEpochDay,
                 todayEpochDay = todayEpochDay.takeIf { it in SUPPORTED_EPOCH_DAYS },
                 cardColor = cardColor,
+                onJumpToToday = jumpToToday,
                 onCopy = { text ->
                     runCatching { clipboardManager.addNewPlaintext(text) }.onSuccess {
                         Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
@@ -167,6 +170,7 @@ private fun SelectedDayCard(
     epochDay: Long,
     todayEpochDay: Long?,
     cardColor: Color,
+    onJumpToToday: () -> Unit,
     onCopy: (String) -> Unit,
 ) {
     val bs = remember(epochDay) { runCatching { BikramSambatCalendar.bsFromEpochDay(epochDay) }.getOrNull() }
@@ -174,29 +178,56 @@ private fun SelectedDayCard(
     val colorScheme = MaterialTheme.colorScheme
     if (bs == null) return
 
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = cardColor),
+    val copyNepaliLabel = stringRes(
+        R.string.akshar__calendar__copy,
+        "format" to BsDateInsertFormat.NEPALI.label,
+    )
+    val todayLabel = stringRes(R.string.akshar__calendar__today)
+    val splitMenuItems = buildList {
+        for (format in BsDateInsertFormat.entries) {
+            val formatted = format.format(bs, ad)
+            add(
+                AksharSplitMenuItem(
+                    label = "${format.label} · $formatted",
+                    icon = Icons.Default.ContentCopy,
+                    onClick = { onCopy(formatted) },
+                ),
+            )
+        }
+        add(
+            AksharSplitMenuItem(
+                label = todayLabel,
+                icon = Icons.Default.CalendarMonth,
+                onClick = onJumpToToday,
+            ),
+        )
+    }
+
+    AksharTonalSectionCard(
+        containerColor = cardColor,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (todayEpochDay != null) {
-                Text(
-                    text = formatDayOffsetBadge((epochDay - todayEpochDay).toInt()),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.primary,
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = colorScheme.secondaryContainer,
+                    contentColor = colorScheme.onSecondaryContainer,
+                ) {
+                    Text(
+                        text = formatDayOffsetBadge((epochDay - todayEpochDay).toInt()),
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
             }
             Text(
                 text = BikramSambatCalendar.formatNepaliWithWeekday(bs),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
                 color = colorScheme.onSurface,
             )
             Text(
@@ -204,9 +235,17 @@ private fun SelectedDayCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = colorScheme.onSurfaceVariant,
             )
+            AksharSplitActionButton(
+                primaryLabel = copyNepaliLabel,
+                onPrimaryClick = { onCopy(BsDateInsertFormat.NEPALI.format(bs, ad)) },
+                primaryIcon = Icons.Default.ContentCopy,
+                tonal = true,
+                menuItems = splitMenuItems,
+                modifier = Modifier.padding(top = 6.dp),
+            )
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp),
-                color = colorScheme.outlineVariant,
+                color = colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
             for (format in BsDateInsertFormat.entries) {
                 val value = format.format(bs, ad)
@@ -223,7 +262,7 @@ private fun SelectedDayCard(
                         )
                         Text(
                             text = value,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyLargeEmphasized,
                             color = colorScheme.onSurface,
                         )
                     }
