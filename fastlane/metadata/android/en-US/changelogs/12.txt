@@ -1,0 +1,5 @@
+[Alpha] v0.9.0-alpha.3
+- Genuine Material 3 Expressive redesign across Onboarding, Settings, Patro, and IME panels with Akshar's brand palette and SPEC_2025 dynamic colors (0 ms key-press blocking)
+- Fixed a main-thread typing stall during dictionary preload and removed 14 hot-path runBlocking calls
+- Preserves custom themes, reduced motion, default-off keypress popup, Preeti Half-Shift, and zero INTERNET
+- Physical-device QA by the project is still pending

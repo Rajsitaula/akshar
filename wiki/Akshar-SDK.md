@@ -19,7 +19,7 @@
 ## Public SDK API Surface
 
 <!-- AKSHAR:GENERATED:START id="sdk-apis" -->
-- **Current SDK Version:** `0.9.0-alpha.2` (pre-`1.0` alpha - see [`sdk/API_STABILITY.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/API_STABILITY.md))
+- **Current SDK Version:** `0.9.0-alpha.3` (pre-`1.0` alpha - see [`sdk/API_STABILITY.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/API_STABILITY.md))
 - **Package:** `org.akshar.linguistics.*` (56 public declarations)
 - **Artifacts:** Gradle module `:core:nepali-linguistics` (`JVM_11`) & Apple `NepaliLinguisticsKit.xcframework` (`iosArm64`, `iosSimulatorArm64`, `iosX64`)
 - **SDK Documentation:** [`sdk/README.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/README.md) · [`sdk/API_STABILITY.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/API_STABILITY.md) · [`sdk/LICENSING.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/LICENSING.md)

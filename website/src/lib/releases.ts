@@ -46,7 +46,7 @@ export interface ReleaseChannelInfo {
 	summaryNe: string;
 }
 
-export const CURRENT_RELEASE_TAG = 'v0.9.0-alpha.2';
+export const CURRENT_RELEASE_TAG = 'v0.9.0-alpha.3';
 
 export const PLAY_CLOSED_TESTING: PlayClosedTestingConfig = {
 	active: true,
@@ -121,21 +121,21 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
 		nameNe: 'पूर्ण अफलाइन संस्करण (हस्ताक्षरित अल्फा)',
 		badgeEn: 'Zero INTERNET permission, no microphone',
 		badgeNe: 'शून्य इन्टरनेट अनुमति, माइक्रोफोन छैन',
-		filename: 'akshar-v0.9.0-alpha.2-offline.apk',
+		filename: 'akshar-v0.9.0-alpha.3-offline.apk',
 		sha256: null,
 		internetPermission: false,
 		recordAudioPermission: false,
 		highlightsEn: [
-			'Permanently signed org.projectakshar.keyboard APK (versionCode 11) with CI-verified zero INTERNET & zero RECORD_AUDIO; the edition in the Akshar F-Droid repo',
-			'Authentic Preeti Half-Shift keyboard layout (direct Shift half-consonants, Reph/Paden/Halant composition, dedicated ne-preeti Alt-code conjunct popups) alongside Traditional Bakaman',
-			'Faster typing pipeline (single-pass neural encoding, zero-allocation edit distance, UI-thread responsiveness), compact default-off keypress popup, and Material 3 Expressive polish',
-			'On-device neural Romanized transliteration and Emoji Studio (experimental); Nepali dictionary rebuilt from open sources only'
+			'Permanently signed org.projectakshar.keyboard APK (versionCode 12) with CI-verified zero INTERNET & zero RECORD_AUDIO; the edition in the Akshar F-Droid repo',
+			'Genuine Material 3 Expressive redesign (MaterialExpressiveTheme, SPEC_2025 dynamic colors, Akshar Parchment & Himalayan Night brand palette, reduced-motion support, 0 ms key-press blocking)',
+			'Android typing-path stall fix eliminating global NLP preload mutex blocking and 14 main-thread runBlocking calls, plus compact default-off keypress popup',
+			'All 6 layouts (including authentic Preeti Half-Shift alongside Traditional Bakaman), on-device neural Romanized transliteration, and Emoji Studio (experimental)'
 		],
 		highlightsNe: [
-			'स्थायी हस्ताक्षरित org.projectakshar.keyboard APK (versionCode 11) - शून्य INTERNET र शून्य RECORD_AUDIO; अक्षर F-Droid रिपोजिटरीमा रहने संस्करण',
-			'परम्परागत बकमानसँगै वास्तविक प्रिती हाफ-शिफ्ट लेआउट (सिधै Shift आधा अक्षर, रेफ/पदेन/हलन्त र संयुक्त अक्षर पपअपसहित)',
-			'छिटो टाइपिङ पाइपलाइन, सफा पूर्वनिर्धारित-बन्द की-प्रेस पपअप र Material 3 Expressive सुधार',
-			'फोनमै चल्ने न्युरल रोमनाइज्ड रूपान्तरण र इमोजी स्टुडियो (प्रयोगात्मक); खुला स्रोतबाट मात्र बनेको नेपाली शब्दकोश'
+			'स्थायी हस्ताक्षरित org.projectakshar.keyboard APK (versionCode 12) - शून्य INTERNET र शून्य RECORD_AUDIO; अक्षर F-Droid रिपोजिटरीमा रहने संस्करण',
+			'वास्तविक Material 3 Expressive डिजाइन (MaterialExpressiveTheme, SPEC_2025 डायनामिक रङ, अक्षर पार्चमेन्ट र हिमाली रात ब्रान्ड रङ, रिड्युस्ड-मोसन समर्थन र किस्ट्रोकमा शून्य ढिलाइ)',
+			'किबोर्ड सुरु हुँदा वा लेआउट बदल्दा किस्ट्रोक अड्किने लक समस्या र मुख्य थ्रेडका १४ runBlocking कलहरू हटाइयो; सफा पूर्वनिर्धारित-बन्द की-प्रेस पपअप',
+			'परम्परागत बकमानसँगै वास्तविक प्रिती हाफ-शिफ्टसहित सबै ६ लेआउट, फोनमै चल्ने न्युरल रोमनाइज्ड रूपान्तरण र इमोजी स्टुडियो (प्रयोगात्मक)'
 		]
 	},
 	{
@@ -144,18 +144,18 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
 		nameNe: 'Offline Complete संस्करण (हस्ताक्षरित अल्फा)',
 		badgeEn: 'Zero INTERNET · on-device Nepali (Shrota) & English (Android on-device) voice typing',
 		badgeNe: 'शून्य इन्टरनेट अनुमति · फोनमै नेपाली (Shrota) र अङ्ग्रेजी (Android अन-डिभाइस) भ्वाइस टाइपिङ',
-		filename: 'akshar-v0.9.0-alpha.2-offline-complete.apk',
+		filename: 'akshar-v0.9.0-alpha.3-offline-complete.apk',
 		sha256: null,
 		internetPermission: false,
 		recordAudioPermission: true,
 		highlightsEn: [
-			'Everything in Strict Offline (versionCode 11) plus automatic on-device voice typing by active layout: Shrota ASR for all Nepali layouts (including Romanized) and Android built-in on-device speech for English (Android 12+)',
+			'Everything in Strict Offline (versionCode 12) plus automatic on-device voice typing by active layout: Shrota ASR for all Nepali layouts (including Romanized) and Android built-in on-device speech for English (Android 12+)',
 			'Zero INTERNET permission and zero silent cloud fallback; if offline English is unavailable on your phone, Akshar explains how to enable or install it',
 			'The microphone opens only after you tap the microphone key, audio is never saved, and voice typing is refused in password and payment fields',
 			'The edition built for Google Play Closed Testing'
 		],
 		highlightsNe: [
-			'पूर्ण अफलाइन संस्करणका सबै सुविधा (versionCode 11) र सक्रिय लेआउटअनुसार फोनमै भ्वाइस टाइपिङ: रोमनाइज्डसहित सबै नेपाली लेआउटमा Shrota ASR र अङ्ग्रेजी लेआउटमा Android को अन-डिभाइस स्पिच (Android 12+)',
+			'पूर्ण अफलाइन संस्करणका सबै सुविधा (versionCode 12) र सक्रिय लेआउटअनुसार फोनमै भ्वाइस टाइपिङ: रोमनाइज्डसहित सबै नेपाली लेआउटमा Shrota ASR र अङ्ग्रेजी लेआउटमा Android को अन-डिभाइस स्पिच (Android 12+)',
 			'शून्य INTERNET अनुमति र क्लाउड स्पिचमा कहिल्यै आफैँ नजाने सुरक्षा; अफलाइन अङ्ग्रेजी उपलब्ध नभए सक्षम वा डाउनलोड गर्ने स्पष्ट निर्देशन देखाइन्छ',
 			'माइक्रोफोन कुञ्जी थिचेपछि मात्र खुल्छ, आवाज कहिल्यै सुरक्षित गरिँदैन र पासवर्ड तथा भुक्तानी फिल्डमा भ्वाइस टाइपिङ चल्दैन',
 			'Google Play Closed Testing का लागि बनाइने संस्करण'
@@ -167,18 +167,18 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
 		nameNe: 'पूर्ण संस्करण (हस्ताक्षरित अल्फा)',
 		badgeEn: 'Zero INTERNET · on-device Nepali & English plus consented Android speech fallback',
 		badgeNe: 'शून्य इन्टरनेट अनुमति · फोनमै नेपाली र अङ्ग्रेजी तथा सहमतिमा Android स्पिच विकल्प',
-		filename: 'akshar-v0.9.0-alpha.2-full.apk',
+		filename: 'akshar-v0.9.0-alpha.3-full.apk',
 		sha256: null,
 		internetPermission: false,
 		recordAudioPermission: true,
 		highlightsEn: [
-			'Everything in Offline Complete (org.projectakshar.keyboard, versionCode 11) plus optional system speech recognition fallback requiring explicit one-time user consent (and optional Android speech for Nepali)',
+			'Everything in Offline Complete (org.projectakshar.keyboard, versionCode 12) plus optional system speech recognition fallback requiring explicit one-time user consent (and optional Android speech for Nepali)',
 			'The app itself has no INTERNET permission; Android speech fallback uses your device speech service under its own privacy terms only after you tap Continue',
 			'Voice typing is refused in password and payment fields',
 			'Zero ads, zero trackers, zero background telemetry, zero keystroke uploads'
 		],
 		highlightsNe: [
-			'Offline Complete संस्करणका सबै सुविधा (org.projectakshar.keyboard, versionCode 11) र स्पष्ट सहमतिपछि मात्र चल्ने प्रणाली स्पिच विकल्प (साथै रोजेमा नेपालीका लागि Android स्पिच)',
+			'Offline Complete संस्करणका सबै सुविधा (org.projectakshar.keyboard, versionCode 12) र स्पष्ट सहमतिपछि मात्र चल्ने प्रणाली स्पिच विकल्प (साथै रोजेमा नेपालीका लागि Android स्पिच)',
 			'एपसँग INTERNET अनुमति छैन; प्रणाली स्पिच विकल्प तपाईंले Continue थिचेपछि मात्र छुट्टै एपको गोपनीयता नीतिअनुसार चल्छ',
 			'पासवर्ड तथा भुक्तानी फिल्डमा भ्वाइस टाइपिङ चल्दैन',
 			'शून्य विज्ञापन, शून्य ट्र्याकर, शून्य पृष्ठभूमि टेलिमेट्री'

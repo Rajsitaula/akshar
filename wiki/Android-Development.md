@@ -9,9 +9,9 @@ This guide covers developing, building, and testing the Android flagship **Aksha
 <!-- AKSHAR:GENERATED:START id="android-toolchain" -->
 | Component | Version / Value | Source |
 | :--- | :--- | :--- |
-| **Version Name / Code** | `0.9.0-alpha.2` (`11`) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
+| **Version Name / Code** | `0.9.0-alpha.3` (`12`) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **Application ID** | `org.projectakshar.keyboard` (`.debug` on debug builds) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
-| **Android SDK Levels** | `minSdk` `26` · `targetSdk` `36` · `compileSdk` `36` | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
+| **Android SDK Levels** | `minSdk` `26` · `targetSdk` `36` · `compileSdk` `37` | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **Gradle Wrapper** | `9.6.0` | [`gradle/wrapper/gradle-wrapper.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle/wrapper/gradle-wrapper.properties) |
 | **Android Gradle Plugin (AGP)** | `9.5.3` | [`gradle/libs.versions.toml`](https://github.com/Rajsitaula/akshar/blob/main/gradle/libs.versions.toml) |
 | **Kotlin** | `2.3.20` | [`gradle/libs.versions.toml`](https://github.com/Rajsitaula/akshar/blob/main/gradle/libs.versions.toml) |
@@ -19,7 +19,7 @@ This guide covers developing, building, and testing the Android flagship **Aksha
 | **Android Build Tools** | `36.0.0` | [`gradle/tools.versions.toml`](https://github.com/Rajsitaula/akshar/blob/main/gradle/tools.versions.toml) |
 | **CMake / NDK** | CMake `4.1.2` · NDK `29.0.14206865` | [`gradle/tools.versions.toml`](https://github.com/Rajsitaula/akshar/blob/main/gradle/tools.versions.toml) |
 | **Rust Toolchain** | `1.93.0` (rustup `1.28.2`) | [`gradle/tools.versions.toml`](https://github.com/Rajsitaula/akshar/blob/main/gradle/tools.versions.toml) |
-| **Jetpack Compose BOM** | `2026.03.01` | [`gradle/libs.versions.toml`](https://github.com/Rajsitaula/akshar/blob/main/gradle/libs.versions.toml) |
+| **Jetpack Compose BOM** | `2026.12.00` | [`gradle/libs.versions.toml`](https://github.com/Rajsitaula/akshar/blob/main/gradle/libs.versions.toml) |
 | **Room / KSP / Kotest** | Room `2.8.4` · KSP `2.3.6` · Kotest `6.1.11` | [`gradle/libs.versions.toml`](https://github.com/Rajsitaula/akshar/blob/main/gradle/libs.versions.toml) |
 <!-- AKSHAR:GENERATED:END id="android-toolchain" -->
 

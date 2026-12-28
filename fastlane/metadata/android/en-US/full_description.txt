@@ -9,7 +9,7 @@
   <li><b>Nepali Language Intelligence:</b> Offline Devanagari transliteration, mixed Nepali-English typing, contextual suggestions, conservative autocorrection with 1-tap Undo, and personal dictionary management</li>
   <li><b>Devanagari-First Editing:</b> Step-by-step Devanagari Backspace, ZWJ/ZWNJ joiner key, long-press Enter (Shift+Enter soft line break), and Smartbar Flag Language Switch</li>
   <li><b>Nepali Utilities:</b> Offline Bikram Sambat (BS) date picker and AD-BS converter, Nepali formal snippets, Devanagari-Latin numeral converter, and legacy Preeti-to-Unicode converter</li>
-  <li><b>Offline Emoji Search &amp; Themes:</b> Search emojis in Nepali and English offline (Unicode CLDR), plus Akshar Day/Night and Material You themes with height and sizing controls</li>
+  <li><b>Offline Emoji Search &amp; Material 3 Expressive Themes:</b> Search emojis in Nepali and English offline (Unicode CLDR), plus Akshar Day/Night, Nepali cultural themes, and SPEC_2025 dynamic color themes with height and sizing controls</li>
   <li><b>Privacy Hardening:</b> Incognito mode, automatic clipboard and learning suppression in password and sensitive fields, and local data excluded from cloud backups</li>
 </ul>
 

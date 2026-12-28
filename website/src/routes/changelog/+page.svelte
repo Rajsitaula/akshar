@@ -54,7 +54,7 @@
 	<article class="card stack-sm">
 		<div class="row-between">
 			<h2 class="release-title">
-				{CURRENT_RELEASE_TAG}: On-Device English Voice Typing for Offline Complete, Authentic Preeti Half-Shift, Typing Performance, and M3 Expressive Polish
+				{CURRENT_RELEASE_TAG}: Genuine Material 3 Expressive Redesign, Android Typing-Path Stall Fix &amp; Language Lab Pipeline
 			</h2>
 			<div class="row-wrap">
 				<span class="badge badge-forest">{pickText(prefs.locale, 'Latest pre-release', 'नयाँ पूर्व-रिलिज')}</span>
@@ -67,6 +67,21 @@
 					{pickText(prefs.locale, 'GitHub Release', 'GitHub रिलिज')}
 				</a>
 			</div>
+		</div>
+		<ul class="clean-list">
+			<li><strong>Genuine Material 3 Expressive across Android &amp; <code>projectakshar.org</code></strong> (<code>versionCode 12</code>, <code>compose-bom:2026.12.00</code> / <code>material3:1.5.0</code>, <code>compileSdk 37.1</code>): migrated Android app &amp; IME themes to <code>MaterialExpressiveTheme</code>, <code>MotionScheme.expressive()</code> + <code>ReducedMotionScheme</code>, <code>SPEC_2025</code> dynamic colors anchored to Akshar Parchment &amp; Himalayan Night brand seeds, 30 typography styles, connected button groups, split buttons, floating toolbars, and morphing loading indicators with <code>0 ms</code> animation blocking on keystrokes.</li>
+			<li><strong>Android typing-path mutex &amp; <code>runBlocking</code> stall fix:</strong> removed global <code>NlpManager.providers</code> mutex blocking during startup/layout dictionary preloading and eliminated 14 main-thread <code>runBlocking</code> calls across <code>AbstractEditorInstance</code>, <code>EditorInstance</code>, and <code>NlpManager</code>.</li>
+			<li><strong>Preserved features &amp; cleanup:</strong> keeps compact default-off keypress popup, distinct Bakaman vs. Preeti Half-Shift layouts, Offline Complete on-device Nepali + English voice typing (zero <code>INTERNET</code>), all 16 static + 6 dynamic + custom <code>.flex</code> themes, dead-code removal, and reproducible-build SDK 37.1 support.</li>
+			<li><strong>Website Language Lab &amp; Dataset pipelines:</strong> added Playground voice collection, automated audio validation, blind community verification, and speaker-disjoint exports alongside the Roman–Nepali dataset pipeline and Mode J community verification.</li>
+		</ul>
+	</article>
+
+	<article class="card stack-sm">
+		<div class="row-between">
+			<h2 class="release-title">
+				v0.9.0-alpha.2: On-Device English Voice Typing for Offline Complete, Authentic Preeti Half-Shift, Typing Performance, and M3 Expressive Polish
+			</h2>
+			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
 		<ul class="clean-list">
 			<li><strong>Offline Complete (Google Play &amp; GitHub) now supports both Nepali and English on-device voice typing</strong> (<code>versionCode 11</code>): all Nepali layouts (including Romanized Nepali) automatically use Akshar's bundled Shrota ASR model, while English layouts automatically use Android's built-in on-device speech recognizer (Android 12+). Zero <code>INTERNET</code> permission and zero silent fallback to cloud speech; if offline English is unavailable, Akshar explains how to enable or install it.</li>
