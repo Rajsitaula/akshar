@@ -29,21 +29,21 @@ open class BreakIteratorGroup {
 
     private val sentenceInstances = ConcurrentHashMap<FlorisLocale, SyncBreakIterator>()
 
-    private fun <R> characterSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
+    fun <R> characterSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
         val instance = charInstances.computeIfAbsent(locale) {
             SyncBreakIterator(BreakIterator.getCharacterInstance(locale.base))
         }
         return synchronized(instance) { action(instance.iterator) }
     }
 
-    private fun <R> wordSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
+    fun <R> wordSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
         val instance = wordInstances.computeIfAbsent(locale) {
             SyncBreakIterator(BreakIterator.getWordInstance(locale.base))
         }
         return synchronized(instance) { action(instance.iterator) }
     }
 
-    private fun <R> sentenceSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
+    fun <R> sentenceSync(locale: FlorisLocale, action: (BreakIterator) -> R): R {
         val instance = sentenceInstances.computeIfAbsent(locale) {
             SyncBreakIterator(BreakIterator.getSentenceInstance(locale.base))
         }
@@ -136,7 +136,7 @@ open class BreakIteratorGroup {
         locale: FlorisLocale = FlorisLocale.default(),
     ): Int = measureLastUCharsSync(text, numUnicodeChars, locale)
 
-    suspend fun measureUWords(
+    fun measureUWordsSync(
         text: String,
         numUnicodeWords: Int,
         locale: FlorisLocale = FlorisLocale.default(),
@@ -154,7 +154,7 @@ open class BreakIteratorGroup {
         }.coerceIn(0, text.length)
     }
 
-    suspend fun measureLastUWords(
+    fun measureLastUWordsSync(
         text: String,
         numUnicodeWords: Int,
         locale: FlorisLocale = FlorisLocale.default(),
@@ -171,4 +171,16 @@ open class BreakIteratorGroup {
             end - (if (start == BreakIterator.DONE) 0 else start)
         }.coerceIn(0, text.length)
     }
+
+    suspend fun measureUWords(
+        text: String,
+        numUnicodeWords: Int,
+        locale: FlorisLocale = FlorisLocale.default(),
+    ): Int = measureUWordsSync(text, numUnicodeWords, locale)
+
+    suspend fun measureLastUWords(
+        text: String,
+        numUnicodeWords: Int,
+        locale: FlorisLocale = FlorisLocale.default(),
+    ): Int = measureLastUWordsSync(text, numUnicodeWords, locale)
 }

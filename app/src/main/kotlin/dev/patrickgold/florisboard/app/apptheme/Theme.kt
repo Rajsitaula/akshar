@@ -87,10 +87,6 @@ fun getColorScheme(
     }
 }
 
-fun ColorScheme.amoled(): ColorScheme {
-    return this.copy(background = Color.Black, surface = Color.Black)
-}
-
 @Composable
 fun FlorisAppTheme(
     theme: AppTheme,

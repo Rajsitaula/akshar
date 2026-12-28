@@ -450,7 +450,7 @@ internal fun ThemePreviewCard(
 
 /**
  * Miniature Akshar keyboard thumbnail styled directly from the theme's compiled [SnyggStylesheet],
- * supporting both static stylesheets and Material You dynamic color schemes.
+ * supporting both static stylesheets and Material 3 Expressive dynamic color schemes.
  */
 @Composable
 internal fun KeyboardThemeMiniPreview(

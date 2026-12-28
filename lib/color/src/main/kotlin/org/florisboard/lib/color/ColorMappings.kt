@@ -39,10 +39,6 @@ val AKSHAR_GOLD = Color(0xFFE0A458)
 val AKSHAR_PARCHMENT = Color(0xFFFAF6F0)
 val AKSHAR_NIGHT = Color(0xFF121B2E)
 
-/** Legacy FlorisBoard green kept only for source compatibility with older callers. */
-@Deprecated("Use AKSHAR_CRIMSON for Akshar brand defaults", ReplaceWith("AKSHAR_CRIMSON"))
-val DEFAULT_GREEN = Color(0xFF4CAF50)
-
 object ColorMappings {
 
     val colors = listOf(

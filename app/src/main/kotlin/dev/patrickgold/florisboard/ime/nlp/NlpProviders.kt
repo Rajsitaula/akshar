@@ -220,13 +220,13 @@ interface SuggestionProvider : NlpProvider {
      *
      * @return EditorRange indicating composing range.
      */
-    suspend fun determineLocalComposing(
+    fun determineLocalComposing(
         subtype: Subtype,
         textBeforeSelection: CharSequence,
         breakIterators: BreakIteratorGroup,
         localLastCommitPosition: Int,
     ): EditorRange {
-        return breakIterators.word(subtype.primaryLocale) {
+        return breakIterators.wordSync(subtype.primaryLocale) {
             it.setText(textBeforeSelection.toString())
             val end = it.last()
             val isWord = it.ruleStatus != BreakIterator.WORD_NONE

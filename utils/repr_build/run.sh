@@ -24,6 +24,7 @@ read_property() {
 }
 
 read_property projectCompileSdk     PROJECT_COMPILE_SDK
+read_property compileSdkMinorLevel  COMPILE_SDK_MINOR_LEVEL
 read_property cmdlineTools          CMDLINE_TOOLS_VERSION
 read_property cmdlineToolsChecksum  CMDLINE_TOOLS_CHECKSUM
 read_property buildTools            BUILD_TOOLS_VERSION
@@ -35,6 +36,7 @@ read_property rustToolchain         RUST_TOOLCHAIN_VERSION
 
 docker build -t "$IMAGE_NAME:$IMAGE_TAG" -f "utils/repr_build/Dockerfile" . \
   --build-arg "PROJECT_COMPILE_SDK=$PROJECT_COMPILE_SDK" \
+  --build-arg "COMPILE_SDK_MINOR_LEVEL=$COMPILE_SDK_MINOR_LEVEL" \
   --build-arg "CMDLINE_TOOLS_VERSION=$CMDLINE_TOOLS_VERSION" \
   --build-arg "CMDLINE_TOOLS_CHECKSUM=$CMDLINE_TOOLS_CHECKSUM" \
   --build-arg "BUILD_TOOLS_VERSION=$BUILD_TOOLS_VERSION" \

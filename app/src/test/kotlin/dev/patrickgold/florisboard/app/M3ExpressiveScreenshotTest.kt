@@ -142,6 +142,8 @@ import java.io.FileOutputStream
 )
 class M3ExpressiveScreenshotTest {
 
+    private val legacyFlorisGreen = Color(0xFF4CAF50)
+
     private val registerActivityRule = TestRule { base, _ ->
         object : Statement() {
             override fun evaluate() {
@@ -166,14 +168,13 @@ class M3ExpressiveScreenshotTest {
         File("build/reports/m3e-screenshots").apply { mkdirs() }
     }
 
-    @Suppress("DEPRECATION")
     @Composable
     private fun BeforeBaselineTheme(
         isDark: Boolean,
         content: @Composable () -> Unit,
     ) {
         val colors = neutralDynamicColorScheme(
-            primary = org.florisboard.lib.color.DEFAULT_GREEN,
+            primary = legacyFlorisGreen,
             isDark = isDark,
             style = PaletteStyle.Neutral,
             specVersion = ColorSpec.SpecVersion.Default,
@@ -579,7 +580,7 @@ class M3ExpressiveScreenshotTest {
                         KeyboardThemeMiniPreview(
                             stylesheet = daySheet,
                             materialYouFlags = legacyFlags,
-                            dynamicAccentColor = org.florisboard.lib.color.DEFAULT_GREEN,
+                            dynamicAccentColor = legacyFlorisGreen,
                             isNightTheme = false,
                             modifier = Modifier.fillMaxWidth().height(86.dp),
                         )
@@ -596,7 +597,7 @@ class M3ExpressiveScreenshotTest {
                         KeyboardThemeMiniPreview(
                             stylesheet = nightSheet,
                             materialYouFlags = legacyFlags,
-                            dynamicAccentColor = org.florisboard.lib.color.DEFAULT_GREEN,
+                            dynamicAccentColor = legacyFlorisGreen,
                             isNightTheme = true,
                             modifier = Modifier.fillMaxWidth().height(86.dp),
                         )

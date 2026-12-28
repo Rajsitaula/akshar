@@ -16,6 +16,7 @@
 
 package dev.patrickgold.florisboard.ime
 
+import androidx.compose.ui.graphics.Color
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import org.akshar.linguistics.BikramSambatCalendar
@@ -40,7 +41,6 @@ import kotlin.test.assertTrue
  */
 class TypingPipelineBenchmarkTest {
 
-    @Suppress("DEPRECATION")
     @Test
     fun profileKeyboardTypingAndThemeHotPaths() {
         val sampleWords = listOf(
@@ -50,7 +50,7 @@ class TypingPipelineBenchmarkTest {
             "bholi", "aaja", "samaya", "kitab", "vidyalaya",
         )
         val transliterator = RomanizedNepaliTransliterator()
-        val legacyGreenSeed = org.florisboard.lib.color.DEFAULT_GREEN
+        val legacyGreenSeed = Color(0xFF4CAF50)
 
         // Warmup JIT across both baseline and expressive paths
         repeat(100) { idx ->
