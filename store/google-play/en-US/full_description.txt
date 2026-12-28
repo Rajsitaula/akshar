@@ -11,6 +11,7 @@
   <li><b>Devanagari-First Editing:</b> Step-by-step Devanagari Backspace, ZWJ/ZWNJ joiner key, the full stop key types । in Romanized Nepali, and Smartbar Flag Language Switch</li>
   <li><b>Nepali Utilities:</b> Bikram Sambat (BS) calendar and date widget, Nepali snippets, Devanagari-Latin numeral converter, and Preeti-to-Unicode converter</li>
   <li><b>Emoji, Stickers &amp; Emoji Studio:</b> Search emoji in Nepali and English, send Nepali stickers, and blend two emoji into one sticker on your phone (experimental)</li>
+  <li><b>Material 3 Expressive &amp; Themes:</b> Clean Akshar Parchment and Himalayan Night styling, 16 crafted Akshar &amp; Nepali cultural themes, SPEC_2025 dynamic color themes, compact default-off keypress popup, and reduced-motion support</li>
   <li><b>Privacy Hardening:</b> Incognito mode, automatic clipboard and learning suppression in password and sensitive fields, no voice typing in password and payment fields, and local data excluded from cloud backups</li>
 </ul>
 
