@@ -479,6 +479,10 @@ class RomanizedNepaliTransliterator(
         // per candidate from a small table, and none without a previous word.
         (contextRule ?: RomanContextRule.DEFAULT).apply(scores, previous, lexicon)
 
+        // Last of the ranking: the word the user keeps choosing for these letters moves up, and
+        // leads once the choice is confirmed. The neural-primary ranker ends with the same step.
+        activeOverlay?.applyRomanizedChoice(lower, scores)
+
         val isNepaliOnlyMode = enh.enabled && enh.mode == TransliterationMode.NEPALI_ONLY
         val confirmedVerbatimPref = !isNepaliOnlyMode && activeOverlay?.prefersVerbatimRoman(lower) == true
         val confirmedNepaliPref = activeOverlay?.prefersNepaliRoman(lower) == true

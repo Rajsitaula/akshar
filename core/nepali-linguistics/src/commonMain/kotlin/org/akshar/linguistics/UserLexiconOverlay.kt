@@ -89,6 +89,24 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         val isActive: Boolean get() = acceptCount >= ROMAN_PREF_MIN_ACCEPTS && netAccepts >= 1
     }
 
+    /**
+     * The word the user keeps choosing for one Romanized input ([romanizedChoice]).
+     *
+     * @property evidence net explicit picks of [targetWord], counted up to [CHOICE_EVIDENCE_CAP].
+     * @property lead [evidence] less the evidence of the next most picked target of the input.
+     * @property strength `1.0` for a confirmed choice, a third or two thirds for a growing one.
+     */
+    data class RomanizedChoice(
+        val targetWord: String,
+        val isVerbatim: Boolean,
+        val evidence: Int,
+        val lead: Int,
+        val strength: Double,
+    ) {
+        /** `true` when this choice leads the row and is what Space commits. */
+        val isConfirmed: Boolean get() = strength >= 1.0
+    }
+
     /** Volatile RAM-only staging entry for an unknown word awaiting promotion to learned vocabulary. */
     data class StagedWord(
         val word: String,
@@ -147,6 +165,16 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
             get() = words.isNotEmpty() || shortcuts.isNotEmpty() || blocked.isNotEmpty() ||
                 rejections.isNotEmpty() || bigrams.isNotEmpty() || wordUsages.isNotEmpty() ||
                 romanPreferences.isNotEmpty()
+
+        /**
+         * `true` when [other] holds the very same words, Romanized choices, undone corrections and
+         * removed suggestions as this snapshot, so that only use counts, word pairs or staging can
+         * differ. Compares references, which costs nothing: a mutation that leaves these alone
+         * keeps their tables. A `false` may be a false alarm; a `true` never is.
+         */
+        fun hasSameChoicesAs(other: Snapshot): Boolean =
+            words === other.words && romanPreferences === other.romanPreferences &&
+                rejections === other.rejections && blocked === other.blocked
 
         /** Personal words sorted by lookup key, for prefix queries (built once per snapshot). */
         internal val sortedWordKeys: Array<String> by lazy { words.keys.toTypedArray().also { it.sort() } }
@@ -343,7 +371,12 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
     fun removeWord(word: String) {
         val key = lookupKey(word)
         if (key.isEmpty()) return
-        update { s -> if (key in s.words) s.copy(words = s.words - key) else s }
+        update { s ->
+            if (key !in s.words) return@update s
+            // Deleting a word in the dictionary also forgets the choices that pointed at it.
+            val keptChoices = removeBlockedFromPreferences(s.romanPreferences, setOf(key))
+            s.copy(words = s.words - key, romanPreferences = keptChoices)
+        }
     }
 
     /** `true` when the user has taught the keyboard at least one word. */
@@ -692,13 +725,16 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         isPrivateSession: Boolean = false,
     ): Boolean {
         if (isPrivateSession) return false
-        if (DevanagariUnicodeComposer.containsDevanagari(romanInput) ||
-            !SensitiveTokenFilter.isLearnable(romanInput) ||
-            !SensitiveTokenFilter.isLearnable(targetWord)
+        // One preference for every capitalisation of the typed letters: the check and the key both
+        // see the case-folded input, so `Hamro`, `haMro` and `HAMRO` teach what `hamro` teaches.
+        val foldedInput = PersonalizationNormalizer.romanInputKey(romanInput)
+        if (DevanagariUnicodeComposer.containsDevanagari(foldedInput) ||
+            !isChoiceInput(foldedInput) ||
+            !isChoiceTarget(targetWord)
         ) {
             return false
         }
-        val rawKey = lookupKey(romanInput)
+        val rawKey = lookupKey(foldedInput)
         val displayTarget = canonical(targetWord)
         val targetKey = lookupKey(displayTarget)
         if (rawKey.isEmpty() || displayTarget.isEmpty() || targetKey.isEmpty()) return false
@@ -710,6 +746,11 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
             val existingList = s.romanPreferences[rawKey].orEmpty()
             val updatedList = ArrayList<RomanizedPreference>(existingList.size + 1)
             var found = false
+            val pickedBefore = existingList.firstOrNull { lookupKey(it.targetWord) == targetKey }
+            // A repeated pick (the second in a row or later) counts against the other targets of the
+            // same input, so a changed mind reverses an earlier choice in a few picks however often
+            // that one was picked. A first, possibly accidental pick takes nothing from the others.
+            val competes = pickedBefore != null && pickedBefore.netAccepts >= 1
             for (pref in existingList) {
                 if (lookupKey(pref.targetWord) == targetKey) {
                     updatedList.add(
@@ -721,6 +762,9 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
                         ),
                     )
                     found = true
+                } else if (competes && pref.netAccepts >= 1) {
+                    val remaining = choiceEvidence(pref) - 1
+                    if (remaining >= 1) updatedList.add(pref.copy(acceptCount = remaining, rejectCount = 0))
                 } else {
                     updatedList.add(pref)
                 }
@@ -753,7 +797,11 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
                 protectedTargetKey = targetKey,
             )
             recorded = true
-            s.copy(romanPreferences = bounded)
+            // The user chose this word for this input on purpose: an earlier undo of the same pair no
+            // longer keeps Space from committing it.
+            val undoKey = rejectionKey(foldedInput, displayTarget)
+            val rejections = if (undoKey in s.rejections) s.rejections - undoKey else s.rejections
+            s.copy(romanPreferences = bounded, rejections = rejections)
         }
         return recorded
     }
@@ -873,6 +921,101 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
             )
         }
         return if (pref.acceptCount == 1) ROMAN_PREF_SINGLE_ACCEPT_TIEBREAK else 0.0
+    }
+
+    /**
+     * The word the user keeps choosing for [romanInput], and how sure that choice is.
+     *
+     * Every explicit pick is one piece of evidence for its target, counted up to
+     * [CHOICE_EVIDENCE_CAP]; a rejected or blocked target has none. The target with the most evidence
+     * leads, and its `lead` is its evidence less that of the next target. Its [RomanizedChoice.strength]:
+     *
+     * - `1.0`, a confirmed choice, from [CHOICE_CONFIRM_PICKS] picks with a lead of at least
+     *   [CHOICE_CONFIRM_LEAD]: about three consistent picks;
+     * - a third or two thirds below that, for a lead of one or of two and more;
+     * - no choice at all (`null`) without a lead.
+     *
+     * `null` also when nothing was picked for [romanInput]. Reads one immutable snapshot and
+     * allocates nothing unless the input has preferences.
+     */
+    fun romanizedChoice(romanInput: String): RomanizedChoice? {
+        val s = snapshot
+        if (s.romanPreferences.isEmpty()) return null
+        val entries = s.romanPreferences[lookupKey(romanInput)] ?: return null
+        var best: RomanizedPreference? = null
+        var bestEvidence = 0
+        var nextEvidence = 0
+        for (pref in entries) {
+            val evidence = choiceEvidence(pref)
+            if (evidence <= 0) continue
+            if (s.blocked.isNotEmpty() && s.blocked.containsKey(lookupKey(pref.targetWord))) continue
+            val leads = best == null || evidence > bestEvidence ||
+                (evidence == bestEvidence && pref.lastUsedEpochDay > best.lastUsedEpochDay)
+            if (leads) {
+                nextEvidence = bestEvidence
+                best = pref
+                bestEvidence = evidence
+            } else if (evidence > nextEvidence) {
+                nextEvidence = evidence
+            }
+        }
+        val leader = best ?: return null
+        val lead = bestEvidence - nextEvidence
+        if (lead <= 0) return null
+        val strength = when {
+            bestEvidence >= CHOICE_CONFIRM_PICKS && lead >= CHOICE_CONFIRM_LEAD -> 1.0
+            lead >= 2 -> 2.0 / 3.0
+            else -> 1.0 / 3.0
+        }
+        return RomanizedChoice(leader.targetWord, leader.isVerbatim, bestEvidence, lead, strength)
+    }
+
+    /**
+     * Moves the user's chosen word for [romanInput] up in [scores] (candidate word to score, higher
+     * is better), in place. Both stages of Romanized typing call this as their last ranking step, so
+     * the rule row, the neural row and the word Space commits follow the same choice.
+     *
+     * The step is relative to the row, so it works on any score scale: from the second pick the
+     * chosen word closes the part of its gap to the best candidate that the strength of the choice
+     * gives ([romanizedChoice]), and a confirmed choice is placed above the best candidate by
+     * [CHOICE_LEAD_MARGIN]. A choice for the typed letters themselves (a verbatim choice) and a word
+     * that is not in [scores] change nothing here.
+     *
+     * A single pick moves nothing here and never changes which word is first: if the one picked word
+     * leads only by what that pick itself added ([ROMAN_PREF_SINGLE_ACCEPT_TIEBREAK] and its one
+     * recorded use, times [boostScale]), it is put back just below the word it passed.
+     *
+     * @param boostScale how much one unit of the bounded personal boost of a word is worth in
+     *   [scores]: `1.0` in the rule engine. The neural-primary ranker passes its own factor plus the
+     *   weight it gives the rule engine's margin, through which the same boost reaches it again.
+     */
+    fun applyRomanizedChoice(romanInput: String, scores: MutableMap<String, Double>, boostScale: Double = 1.0) {
+        if (scores.size < 2) return
+        val choice = romanizedChoice(romanInput) ?: return
+        if (choice.isVerbatim) return
+        val word = if (choice.targetWord in scores) {
+            choice.targetWord
+        } else {
+            val key = lookupKey(choice.targetWord)
+            scores.keys.firstOrNull { lookupKey(it) == key } ?: return
+        }
+        val own = scores.getValue(word)
+        var top = Double.NEGATIVE_INFINITY
+        for ((other, score) in scores) if (other != word && score > top) top = score
+        if (choice.evidence == 1) {
+            // One pick is remembered and moves nothing by itself; it only may not reach first place.
+            if (own >= top) {
+                val usedOnce = (snapshot.wordUsages[lookupKey(word)]?.count ?: 0) <= 1
+                val fromThePick = ROMAN_PREF_SINGLE_ACCEPT_TIEBREAK + if (usedOnce) wordUsageBoost(word) else 0.0
+                if (own - boostScale * fromThePick < top) scores[word] = top - CHOICE_SINGLE_PICK_GAP
+            }
+            return
+        }
+        if (choice.strength >= 1.0) {
+            if (own < top + CHOICE_LEAD_MARGIN) scores[word] = top + CHOICE_LEAD_MARGIN
+        } else if (own < top) {
+            scores[word] = own + choice.strength * (top - own)
+        }
     }
 
     /** `true` when the user confirmed the verbatim Latin form for [romanInput] over any Nepali preference. */
@@ -1254,6 +1397,377 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
     }
 
     /**
+     * Serializes only the persisted learned state using the same `# akshar-user-lexicon v1` header
+     * and escaping as [exportToTsv]: auto-learned words (`learned`), blocked words (`blocked`),
+     * correction rejections (`rejection`), word usages (`usage`), and Romanized preferences
+     * (`roman_pref`).
+     *
+     * Explicit personal words (`word`), shortcuts (`shortcut`), bigrams (`bigram`), and RAM-only
+     * staging entries are never exported. Every row is checked against
+     * [SensitiveTokenFilter.isLearnable] (and Romanized preference inputs must not contain
+     * Devanagari); failing rows are dropped silently.
+     *
+     * @param includeUsageHistory `false` leaves the `usage` rows out: what is written is then only
+     *   what the user did on purpose (picked a candidate, undid a correction, removed a suggestion),
+     *   and no record of which words were typed how often.
+     */
+    fun exportLearnedStateTsv(includeUsageHistory: Boolean = true): String {
+        val s = snapshot
+        val sb = StringBuilder()
+        sb.append(TSV_HEADER).append('\n')
+        for (w in s.words.values.filter { !it.isExplicit }.sortedBy { it.word }) {
+            if (!SensitiveTokenFilter.isLearnable(w.word)) continue
+            sb.append(KIND_LEARNED).append('\t')
+                .append(escape(w.word)).append('\t')
+                .append(w.frequency).append('\t')
+                .append(escape(w.localeTag)).append('\t')
+                .append(w.confirmCount).append('\t')
+                .append(w.lastUsedEpochDay).append('\n')
+        }
+        for (b in s.blocked.values.sorted()) {
+            if (!SensitiveTokenFilter.isLearnable(b)) continue
+            sb.append(KIND_BLOCKED).append('\t').append(escape(b)).append('\n')
+        }
+        for (r in s.rejections.values.sortedWith(compareBy({ it.rawTyped }, { it.rejectedText }))) {
+            if (!SensitiveTokenFilter.isLearnable(r.rawTyped) || !SensitiveTokenFilter.isLearnable(r.rejectedText)) {
+                continue
+            }
+            sb.append(KIND_REJECTION).append('\t')
+                .append(escape(r.rawTyped)).append('\t')
+                .append(escape(r.rejectedText)).append('\t')
+                .append(r.count).append('\n')
+        }
+        for (u in s.wordUsages.values.sortedWith(compareBy({ it.lastUsedSeq }, { it.word }))) {
+            if (!includeUsageHistory) break
+            if (!SensitiveTokenFilter.isLearnable(u.word)) continue
+            sb.append(KIND_USAGE).append('\t')
+                .append(escape(u.word)).append('\t')
+                .append(u.count).append('\t')
+                .append(u.lastUsedSeq).append('\n')
+        }
+        for (p in s.romanPreferences.values.flatten().sortedWith(compareBy({ it.romanKey }, { it.targetWord }))) {
+            if (DevanagariUnicodeComposer.containsDevanagari(p.romanKey) ||
+                !isChoiceInput(p.romanKey) ||
+                !isChoiceTarget(p.targetWord)
+            ) {
+                continue
+            }
+            sb.append(KIND_ROMAN_PREF).append('\t')
+                .append(escape(p.romanKey)).append('\t')
+                .append(escape(p.targetWord)).append('\t')
+                .append(if (p.isVerbatim) 1 else 0).append('\t')
+                .append(p.acceptCount).append('\t')
+                .append(p.rejectCount).append('\t')
+                .append(p.lastUsedEpochDay).append('\n')
+        }
+        return sb.toString()
+    }
+
+    /**
+     * Merges persisted learned state produced by [exportLearnedStateTsv] into the current overlay:
+     * auto-learned words (`learned`), blocked words (`blocked`), correction rejections
+     * (`rejection`), word usages (`usage`), and Romanized preferences (`roman_pref`).
+     *
+     * Explicit personal words and shortcuts are never added, changed, or removed; a learned or
+     * blocked row whose lookup key matches an existing explicit personal word is skipped. Unknown
+     * or malformed lines, other record kinds (`word`, `shortcut`, `bigram`, plain word lists), and
+     * rows failing [SensitiveTokenFilter.isLearnable] (or Romanized preferences with Devanagari
+     * input) are skipped silently. Enforces overlay caps and updates [Snapshot.version] (and
+     * [Snapshot.vocabularyVersion] when the word set changes).
+     *
+     * @return the number of rows applied.
+     */
+    fun importLearnedStateTsv(tsv: String): Int {
+        val learnedWords = LinkedHashMap<String, PersonalWord>()
+        val blocked = LinkedHashMap<String, String>()
+        val rejections = LinkedHashMap<String, Rejection>()
+        val usages = LinkedHashMap<String, UserWordUsage>()
+        val romanPrefs = LinkedHashMap<String, MutableList<RomanizedPreference>>()
+        var maxEpochDay = 0L
+
+        for (rawLine in tsv.lineSequence()) {
+            val line = rawLine.removePrefix("\uFEFF").trimEnd('\r')
+            if (line.isBlank() || line.trimStart().startsWith("#")) continue
+            val cols = line.split('\t').map { unescape(it.trim()) }
+            when (cols[0]) {
+                KIND_LEARNED -> {
+                    val w = canonical(cols.getOrNull(1).orEmpty())
+                    val key = lookupKey(w)
+                    if (w.isEmpty() || key.isEmpty() || !SensitiveTokenFilter.isLearnable(w)) continue
+                    val freqCol = cols.getOrNull(2)?.takeIf { it.isNotEmpty() }
+                    val f = if (freqCol != null) {
+                        freqCol.toIntOrNull()?.coerceIn(1, 1000) ?: continue
+                    } else {
+                        DEFAULT_LEARNED_FREQUENCY
+                    }
+                    val tag = normalizeLangBucket(
+                        cols.getOrNull(3)?.takeIf { it.isNotEmpty() } ?: defaultLocaleFor(w),
+                        w,
+                    )
+                    val confirmsCol = cols.getOrNull(4)?.takeIf { it.isNotEmpty() }
+                    val confirms = if (confirmsCol != null) {
+                        confirmsCol.toIntOrNull()?.coerceIn(1, MAX_CONFIRM_COUNT) ?: continue
+                    } else {
+                        LEARNED_COMMIT_THRESHOLD
+                    }
+                    val dayCol = cols.getOrNull(5)?.takeIf { it.isNotEmpty() }
+                    val day = if (dayCol != null) {
+                        dayCol.toLongOrNull()?.coerceAtLeast(0L) ?: continue
+                    } else {
+                        0L
+                    }
+                    if (day > maxEpochDay) maxEpochDay = day
+                    learnedWords[key] = PersonalWord(
+                        word = w,
+                        frequency = f,
+                        localeTag = tag,
+                        isExplicit = false,
+                        confirmCount = confirms,
+                        lastUsedEpochDay = day,
+                    )
+                }
+                KIND_BLOCKED -> {
+                    val b = canonical(cols.getOrNull(1).orEmpty())
+                    val key = lookupKey(b)
+                    if (b.isEmpty() || key.isEmpty() || !SensitiveTokenFilter.isLearnable(b)) continue
+                    blocked[key] = b
+                }
+                KIND_REJECTION -> {
+                    val raw = canonical(cols.getOrNull(1).orEmpty())
+                    val rej = canonical(cols.getOrNull(2).orEmpty())
+                    if (raw.isEmpty() || rej.isEmpty() || lookupKey(raw) == lookupKey(rej)) continue
+                    if (!SensitiveTokenFilter.isLearnable(raw) || !SensitiveTokenFilter.isLearnable(rej)) continue
+                    val countCol = cols.getOrNull(3)?.takeIf { it.isNotEmpty() }
+                    val count = if (countCol != null) {
+                        countCol.toIntOrNull()?.coerceIn(1, MAX_REJECTION_COUNT) ?: continue
+                    } else {
+                        1
+                    }
+                    rejections[rejectionKey(raw, rej)] = Rejection(raw, rej, count)
+                }
+                KIND_USAGE -> {
+                    val w = canonical(cols.getOrNull(1).orEmpty())
+                    val key = lookupKey(w)
+                    if (w.isEmpty() || key.isEmpty() || !SensitiveTokenFilter.isLearnable(w)) continue
+                    val countCol = cols.getOrNull(2)?.takeIf { it.isNotEmpty() }
+                    val count = if (countCol != null) {
+                        countCol.toIntOrNull()?.coerceIn(1, MAX_USER_WORD_USAGE_COUNT) ?: continue
+                    } else {
+                        1
+                    }
+                    val seqCol = cols.getOrNull(3)?.takeIf { it.isNotEmpty() }
+                    val seq = if (seqCol != null) {
+                        seqCol.toLongOrNull()?.coerceAtLeast(1L) ?: continue
+                    } else {
+                        1L
+                    }
+                    usages[key] = UserWordUsage(w, count, seq)
+                }
+                KIND_ROMAN_PREF -> {
+                    val rawInput = cols.getOrNull(1).orEmpty()
+                    val rk = lookupKey(rawInput)
+                    val target = canonical(cols.getOrNull(2).orEmpty())
+                    val targetKey = lookupKey(target)
+                    if (rk.isEmpty() || target.isEmpty() || targetKey.isEmpty()) continue
+                    if (DevanagariUnicodeComposer.containsDevanagari(rawInput) ||
+                        !isChoiceInput(PersonalizationNormalizer.romanInputKey(rawInput)) ||
+                        !isChoiceTarget(target)
+                    ) {
+                        continue
+                    }
+                    val verbCol = cols.getOrNull(3)?.takeIf { it.isNotEmpty() }?.lowercase()
+                    val isVerbatim = when (verbCol) {
+                        null, "0", "false" -> false
+                        "1", "true" -> true
+                        else -> continue
+                    }
+                    val acceptsCol = cols.getOrNull(4)?.takeIf { it.isNotEmpty() }
+                    val accepts = if (acceptsCol != null) {
+                        acceptsCol.toIntOrNull()?.coerceIn(1, MAX_ROMAN_PREF_COUNT) ?: continue
+                    } else {
+                        1
+                    }
+                    val rejectsCol = cols.getOrNull(5)?.takeIf { it.isNotEmpty() }
+                    val rejects = if (rejectsCol != null) {
+                        rejectsCol.toIntOrNull()?.coerceIn(0, MAX_REJECTION_COUNT) ?: continue
+                    } else {
+                        0
+                    }
+                    val dayCol = cols.getOrNull(6)?.takeIf { it.isNotEmpty() }
+                    val day = if (dayCol != null) {
+                        dayCol.toLongOrNull()?.coerceAtLeast(0L) ?: continue
+                    } else {
+                        0L
+                    }
+                    if (day > maxEpochDay) maxEpochDay = day
+                    val list = romanPrefs.getOrPut(rk) { ArrayList() }
+                    val existingIdx = list.indexOfFirst { lookupKey(it.targetWord) == targetKey }
+                    val entry = RomanizedPreference(rk, target, isVerbatim, accepts, rejects, day)
+                    if (existingIdx >= 0) list[existingIdx] = entry else list.add(entry)
+                }
+                else -> continue
+            }
+        }
+
+        if (learnedWords.isEmpty() && blocked.isEmpty() && rejections.isEmpty() &&
+            usages.isEmpty() && romanPrefs.isEmpty()
+        ) {
+            return 0
+        }
+
+        var applied = 0
+        update { s ->
+            applied = 0
+            var evictNowDay = maxEpochDay
+            for (w in s.words.values) {
+                if (!w.isExplicit && w.lastUsedEpochDay > evictNowDay) evictNowDay = w.lastUsedEpochDay
+            }
+            for (list in s.romanPreferences.values) {
+                for (p in list) {
+                    if (p.lastUsedEpochDay > evictNowDay) evictNowDay = p.lastUsedEpochDay
+                }
+            }
+
+            val mergedBlocked = LinkedHashMap<String, String>(s.blocked.size + blocked.size)
+            mergedBlocked.putAll(s.blocked)
+            for ((k, b) in blocked) {
+                if (s.words[k]?.isExplicit == true) continue
+                mergedBlocked[k] = b
+                applied++
+            }
+
+            val mergedWords = LinkedHashMap<String, PersonalWord>(s.words.size + learnedWords.size)
+            for ((k, w) in s.words) {
+                if (w.isExplicit || k !in mergedBlocked) {
+                    mergedWords[k] = w
+                }
+            }
+            for ((k, lw) in learnedWords) {
+                if (k in mergedBlocked) continue
+                val existing = mergedWords[k]
+                if (existing != null && existing.isExplicit) continue
+                mergedWords[k] = if (existing == null) {
+                    lw
+                } else {
+                    lw.copy(
+                        frequency = maxOf(existing.frequency, lw.frequency),
+                        confirmCount = maxOf(existing.confirmCount, lw.confirmCount),
+                        lastUsedEpochDay = maxOf(existing.lastUsedEpochDay, lw.lastUsedEpochDay),
+                    )
+                }
+                applied++
+            }
+            val boundedWords = enforceLearnedWordCaps(
+                words = mergedWords,
+                nowEpochDay = evictNowDay,
+                maxLearnedNepali = MAX_LEARNED_NEPALI_WORDS,
+                maxLearnedEnglish = MAX_LEARNED_ENGLISH_WORDS,
+                protectedKey = null,
+            )
+
+            val mergedRejections = LinkedHashMap<String, Rejection>(s.rejections.size + rejections.size)
+            mergedRejections.putAll(s.rejections)
+            for ((k, r) in rejections) {
+                val existing = mergedRejections[k]
+                mergedRejections[k] = if (existing == null) {
+                    r
+                } else {
+                    r.copy(count = maxOf(existing.count, r.count))
+                }
+                applied++
+            }
+
+            val mergedUsages = LinkedHashMap<String, UserWordUsage>(s.wordUsages.size + usages.size)
+            for ((k, u) in s.wordUsages) {
+                if (k !in mergedBlocked) mergedUsages[k] = u
+            }
+            for ((k, u) in usages) {
+                if (k in mergedBlocked) continue
+                val existing = mergedUsages[k]
+                mergedUsages[k] = if (existing == null) {
+                    u
+                } else {
+                    u.copy(
+                        count = maxOf(existing.count, u.count),
+                        lastUsedSeq = maxOf(existing.lastUsedSeq, u.lastUsedSeq),
+                    )
+                }
+                applied++
+            }
+            while (mergedUsages.size > MAX_USER_WORD_USAGE) {
+                val oldestKey = mergedUsages.keys.first()
+                mergedUsages.remove(oldestKey)
+            }
+            var maxSeq = s.usageSeq
+            for (u in mergedUsages.values) {
+                if (u.lastUsedSeq > maxSeq) maxSeq = u.lastUsedSeq
+            }
+
+            val mergedPrefs = LinkedHashMap<String, List<RomanizedPreference>>()
+            for ((rk, list) in s.romanPreferences) {
+                mergedPrefs[rk] = ArrayList(list)
+            }
+            for ((rk, incoming) in romanPrefs) {
+                val current = ArrayList(mergedPrefs[rk].orEmpty())
+                for (pref in incoming) {
+                    val tk = lookupKey(pref.targetWord)
+                    if (tk in mergedBlocked) continue
+                    val idx = current.indexOfFirst { lookupKey(it.targetWord) == tk }
+                    if (idx >= 0) {
+                        val existing = current[idx]
+                        current[idx] = pref.copy(
+                            isVerbatim = if (existing.lastUsedEpochDay > pref.lastUsedEpochDay) {
+                                existing.isVerbatim
+                            } else {
+                                pref.isVerbatim
+                            },
+                            acceptCount = maxOf(existing.acceptCount, pref.acceptCount),
+                            rejectCount = maxOf(existing.rejectCount, pref.rejectCount),
+                            lastUsedEpochDay = maxOf(existing.lastUsedEpochDay, pref.lastUsedEpochDay),
+                        )
+                    } else {
+                        current.add(pref)
+                    }
+                    applied++
+                }
+                while (current.size > MAX_ROMAN_PREFS_PER_INPUT) {
+                    val victimIdx = lowestScoringPrefIndex(current, evictNowDay, protectedTargetKey = null)
+                    if (victimIdx < 0) break
+                    current.removeAt(victimIdx)
+                }
+                if (current.isNotEmpty()) {
+                    mergedPrefs[rk] = current
+                }
+            }
+            val unblockedPrefs = removeBlockedFromPreferences(mergedPrefs, mergedBlocked.keys)
+            val boundedPrefs = enforceRomanPrefCap(
+                prefs = unblockedPrefs,
+                nowEpochDay = evictNowDay,
+                maxTotal = MAX_ROMAN_PREFERENCES,
+                protectedInputKey = null,
+                protectedTargetKey = null,
+            )
+
+            if (applied == 0) return@update s
+
+            val mergedStaging = LinkedHashMap(s.staging)
+            for (k in mergedBlocked.keys) mergedStaging.remove(k)
+            for (k in boundedWords.keys) mergedStaging.remove(k)
+
+            s.copy(
+                words = boundedWords,
+                blocked = mergedBlocked,
+                rejections = mergedRejections,
+                wordUsages = mergedUsages,
+                usageSeq = maxSeq,
+                romanPreferences = boundedPrefs,
+                staging = mergedStaging,
+            )
+        }
+        return applied
+    }
+
+    /**
      * Imports records produced by [exportToTsv]. Lines that do not start with a record kind are read
      * as a plain user word list (`word` or `word<TAB>frequency`), so any word list can be imported.
      * Unknown or malformed lines are skipped. Existing data is kept unless [replace] is `true`.
@@ -1508,6 +2022,63 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
 
         /** Hard cap for [wordUsageBoost] (strictly inside the +0.65 usage / +0.50 English caps). */
         const val MAX_WORD_USAGE_BOOST: Double = 0.45
+
+        /** Consistent explicit picks that make a choice confirmed: it then leads its row. */
+        const val CHOICE_CONFIRM_PICKS: Int = 3
+
+        /** A confirmed choice is ahead of every other picked target of its input by at least this. */
+        const val CHOICE_CONFIRM_LEAD: Int = 2
+
+        /** Picks counted as evidence for one target. Bounds how many picks a reversal can take. */
+        const val CHOICE_EVIDENCE_CAP: Int = 5
+
+        /** How far above the best other candidate a confirmed choice is placed. */
+        const val CHOICE_LEAD_MARGIN: Double = 0.5
+
+        /** How far below the word it passed a singly picked word is put back. */
+        const val CHOICE_SINGLE_PICK_GAP: Double = 0.01
+
+        /**
+         * `true` when the case-folded Romanized input [folded] may key a choice: whatever
+         * [SensitiveTokenFilter.isLearnable] accepts, and also one or two plain Latin letters
+         * (`ma`, `ho`, `ko`), which that filter refuses as vocabulary and which are the most
+         * ambiguous inputs of all. Nothing with a digit, a sign or another script passes.
+         */
+        internal fun isChoiceInput(folded: String): Boolean =
+            SensitiveTokenFilter.isLearnable(folded) || isShortLatinWord(folded)
+
+        private fun isShortLatinWord(text: String): Boolean =
+            text.length in 1..2 && text.all { it in 'a'..'z' || it in 'A'..'Z' }
+
+        /**
+         * `true` when [word] may be kept as the target of a Romanized choice: whatever
+         * [SensitiveTokenFilter.isLearnable] accepts, a typed word of one or two Latin letters, and
+         * a Devanagari word of a single letter with its vowel signs (`म`, `छ`, `हो`, `छौं`). The
+         * filter refuses those as new vocabulary, but as a target they are a candidate the engine
+         * offered for ordinary typed letters, they cannot be a code, a number or an address, and
+         * they are the words typed most often.
+         */
+        internal fun isChoiceTarget(word: String): Boolean {
+            if (SensitiveTokenFilter.isLearnable(word)) return true
+            val trimmed = word.trim()
+            if (isShortLatinWord(trimmed)) return true
+            if (trimmed.isEmpty() || trimmed.length > MAX_SHORT_CHOICE_TARGET_LENGTH) return false
+            var letters = 0
+            for (c in trimmed) {
+                when {
+                    DevanagariScript.isConsonant(c) || DevanagariScript.isIndependentVowel(c) -> letters++
+                    DevanagariScript.isCombiningMark(c) -> if (letters == 0) return false
+                    else -> return false
+                }
+            }
+            return letters == 1
+        }
+
+        private const val MAX_SHORT_CHOICE_TARGET_LENGTH: Int = 4
+
+        /** Net explicit picks of [pref] as choice evidence: none when rejected, at most the cap. */
+        internal fun choiceEvidence(pref: RomanizedPreference): Int =
+            pref.netAccepts.coerceIn(0, CHOICE_EVIDENCE_CAP)
 
         /** Hard cap for [romanizedPreferenceBoost]. */
         const val MAX_ROMAN_PREF_BOOST: Double = 1.15
