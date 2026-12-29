@@ -204,39 +204,42 @@
 
 <!-- 1. HERO: Centered Bold Display Title + Crisp Subtitle + Expressive SplitButton CTA + 100% Edge-to-Edge Native Keyboard -->
 <section class="hero-band">
-	<div class="hero-top">
-		<div class="hero-copy">
-			<h1 class="hero-title" lang="ne">{s.hero.title}</h1>
-			<p class="hero-subtitle">
-				{pickText(
-					prefs.locale,
-					'Your language. Your keyboard. Your expression.',
-					'तपाईंको भाषा। तपाईंको किबोर्ड। तपाईंको अभिव्यक्ति।'
-				)}
-			</p>
+	<!-- First screen: title, CTA and keyboard. On large screens the keyboard stretches to the bottom edge. -->
+	<div class="hero-fold">
+		<div class="hero-top">
+			<div class="hero-copy">
+				<h1 class="hero-title" lang="ne">{s.hero.title}</h1>
+				<p class="hero-subtitle">
+					{pickText(
+						prefs.locale,
+						'Your language. Your keyboard. Your expression.',
+						'तपाईंको भाषा। तपाईंको किबोर्ड। तपाईंको अभिव्यक्ति।'
+					)}
+				</p>
+			</div>
+			<div class="hero-cta">
+				<SplitButton
+					primaryLabel={s.hero.cta}
+					primaryLang={prefs.locale === 'ne' ? 'ne' : 'en'}
+					onPrimary={() => void goto('/download')}
+					menuItems={heroDownloadMenu}
+					variant="primary"
+					size="md"
+					align="end"
+					toggleAriaLabel={pickText(prefs.locale, 'More download options', 'थप डाउनलोड विकल्पहरू')}
+					menuAriaLabel={pickText(prefs.locale, 'Download Akshar options', 'अक्षर डाउनलोड विकल्पहरू')}
+				/>
+			</div>
 		</div>
-		<div class="hero-cta">
-			<SplitButton
-				primaryLabel={s.hero.cta}
-				primaryLang={prefs.locale === 'ne' ? 'ne' : 'en'}
-				onPrimary={() => void goto('/download')}
-				menuItems={heroDownloadMenu}
-				variant="primary"
-				size="md"
-				align="end"
-				toggleAriaLabel={pickText(prefs.locale, 'More download options', 'थप डाउनलोड विकल्पहरू')}
-				menuAriaLabel={pickText(prefs.locale, 'Download Akshar options', 'अक्षर डाउनलोड विकल्पहरू')}
+
+		<div id="hero-keyboard" class="fullbleed-keyboard">
+			<NativeAksharKeyboard
+				bind:this={heroKeyboard}
+				bind:value={composerValue}
+				bind:layoutId={activeLayoutId}
+				bind:themeOverrideId={activeThemeOverride}
 			/>
 		</div>
-	</div>
-
-	<div id="hero-keyboard" class="fullbleed-keyboard">
-		<NativeAksharKeyboard
-			bind:this={heroKeyboard}
-			bind:value={composerValue}
-			bind:layoutId={activeLayoutId}
-			bind:themeOverrideId={activeThemeOverride}
-		/>
 	</div>
 
 	<div class="flag-tip-wrap">
@@ -524,6 +527,12 @@
 		gap: clamp(0.9rem, 1.9vw, 1.35rem);
 	}
 
+	.hero-fold {
+		display: flex;
+		flex-direction: column;
+		gap: clamp(0.9rem, 1.9vw, 1.35rem);
+	}
+
 	.hero-top {
 		width: 100%;
 		max-width: var(--container-max);
@@ -571,6 +580,36 @@
 		width: 100%;
 		margin: 0;
 		padding: 0;
+	}
+
+	/* Large screens: the first view is exactly title + CTA + keyboard, with the keys taking the spare height */
+	@media (min-width: 961px) and (min-height: 640px) {
+		.hero-fold {
+			min-height: calc(100vh - var(--nav-h) - 1.25rem);
+			min-height: calc(100dvh - var(--nav-h) - clamp(1.25rem, 2.8vw, 2.25rem));
+		}
+
+		.fullbleed-keyboard,
+		.fullbleed-keyboard :global(.akshar-keyboard-shell) {
+			flex: 1;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.fullbleed-keyboard :global(.akshar-keyboard-shell) {
+			border-bottom: 0;
+		}
+
+		.fullbleed-keyboard :global(.keyboard-surface) {
+			/* 300px floor so the bottom row still fits above the fold on 768px-tall laptops */
+			flex: 1 0 300px;
+			height: auto;
+		}
+
+		/* Taller keys need larger legends */
+		.fullbleed-keyboard :global(.key-main) {
+			font-size: clamp(1.15rem, 2.3vh, 1.7rem);
+		}
 	}
 
 	/* Quiet tonal tip pill below the keyboard */
