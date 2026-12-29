@@ -155,7 +155,7 @@ class NeuralPrimaryCoordinator(
             return Stage1Result(emptyList(), shouldRunNeural = false, GateSkipReason.TOO_SHORT, servedFromCache = false)
         }
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
-        val lower = token.lowercase()
+        val lower = RomanWordCase.fold(token)
         if (neuralEngine != null && !isSensitiveField && !isPrivateSession && activeOverlay == null) {
             val hit = cacheGet(
                 cacheKey(token, previousNepaliWord, previousPreviousNepaliWord, maxCandidates, allowPossiblyOffensive),
@@ -207,7 +207,7 @@ class NeuralPrimaryCoordinator(
         try {
             val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
             val token = romanizedWord.trim()
-            val lower = token.lowercase()
+            val lower = RomanWordCase.fold(token)
             val canCache = !isPrivateSession && activeOverlay == null
             val key = cacheKey(
                 token, previousNepaliWord, previousPreviousNepaliWord, maxCandidates, allowPossiblyOffensive,
@@ -302,7 +302,7 @@ class NeuralPrimaryCoordinator(
     ): GateSkipReason? {
         if (neuralEngine == null) return GateSkipReason.NEURAL_DISABLED
         if (isSensitiveField) return GateSkipReason.PRIVACY_OR_SENSITIVE
-        if (transliterator.isBypassedToken(token)) return GateSkipReason.BYPASSED_TOKEN
+        if (transliterator.isBypassedToken(token, overlay)) return GateSkipReason.BYPASSED_TOKEN
         if (lower.length < config.minTokenLength) return GateSkipReason.TOO_SHORT
         if (overlay?.expansionFor(token) != null) return GateSkipReason.USER_SHORTCUT_OR_PERSONAL
         val first = row.firstOrNull() ?: return null

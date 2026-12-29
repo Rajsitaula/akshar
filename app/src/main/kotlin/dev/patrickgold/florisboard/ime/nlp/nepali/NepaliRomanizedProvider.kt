@@ -107,10 +107,10 @@ class NepaliRomanizedProvider(
             if (rawTyped != null) {
                 if (transliterator.isBypassedToken(rawTyped)) return
                 if (overlay.expansionFor(rawTyped) == accepted) return
-                rawInput = rawTyped
+                rawInput = transliterator.learningInputOf(rawTyped, overlay)
                 isVerbatim = false
             } else if (!wordCandidate.isEligibleForUserRemoval && !transliterator.isBypassedToken(accepted)) {
-                rawInput = accepted
+                rawInput = transliterator.learningInputOf(accepted, overlay)
                 isVerbatim = true
             } else {
                 return
@@ -135,15 +135,18 @@ class NepaliRomanizedProvider(
 
         /**
          * Pure helper recording both correction rejection and Romanized preference rejection when a
-         * candidate is reverted by the user.
+         * candidate is reverted by the user. With a [transliterator] all case variants of a word the
+         * engine knows share one record, as they do for accepted candidates.
          */
         internal fun recordRejectionForReverted(
             candidate: SuggestionCandidate,
             overlay: UserLexiconOverlay,
             epochDay: Long,
+            transliterator: RomanizedNepaliTransliterator? = null,
         ) {
-            val rawTyped = (candidate as? WordSuggestionCandidate)?.rawTypedText?.toString()?.trim()
+            val typed = (candidate as? WordSuggestionCandidate)?.rawTypedText?.toString()?.trim()
                 ?: candidate.secondaryText?.toString()?.trim().orEmpty()
+            val rawTyped = transliterator?.learningInputOf(typed, overlay) ?: typed
             val rejected = candidate.text.toString().trim()
             if (rawTyped.isNotEmpty() && rejected.isNotEmpty() &&
                 PersonalizationPrivacyGate.isRecordableText(rawTyped) &&
@@ -665,6 +668,7 @@ class NepaliRomanizedProvider(
             candidate = candidate,
             overlay = AksharLinguisticsStore.userOverlay,
             epochDay = AksharLinguisticsStore.currentEpochDay(),
+            transliterator = AksharLinguisticsStore.romanizedTransliterator,
         )
     }
 

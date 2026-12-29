@@ -208,8 +208,8 @@ class HybridTransliterationCoordinator(
         }
 
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
-        val lowerRaw = token.lowercase()
-        val cacheKey = buildCacheKey(lowerRaw, previousNepaliWord, maxCandidates, allowPossiblyOffensive)
+        val lowerRaw = RomanWordCase.fold(token)
+        val cacheKey = buildCacheKey(token, previousNepaliWord, maxCandidates, allowPossiblyOffensive)
         val canUseCache = !isPrivateSession && activeOverlay == null && neuralEngine != null
         if (canUseCache) {
             val hit = cacheGet(cacheKey)
@@ -269,8 +269,8 @@ class HybridTransliterationCoordinator(
         }
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
         val token = romanizedWord.trim()
-        val lowerRaw = token.lowercase()
-        val cacheKey = buildCacheKey(lowerRaw, previousNepaliWord, maxCandidates, allowPossiblyOffensive)
+        val lowerRaw = RomanWordCase.fold(token)
+        val cacheKey = buildCacheKey(token, previousNepaliWord, maxCandidates, allowPossiblyOffensive)
         val canUseCache = activeOverlay == null
         if (canUseCache) {
             val hit = cacheGet(cacheKey)
@@ -336,7 +336,7 @@ class HybridTransliterationCoordinator(
     ): GateSkipReason? {
         if (neuralEngine == null) return GateSkipReason.NEURAL_DISABLED
         if (isPrivateSession) return GateSkipReason.PRIVACY_OR_SENSITIVE
-        if (transliterator.isBypassedToken(token)) return GateSkipReason.BYPASSED_TOKEN
+        if (transliterator.isBypassedToken(token, overlay)) return GateSkipReason.BYPASSED_TOKEN
         if (lowerRaw.length < gatePolicy.minTokenLength) return GateSkipReason.TOO_SHORT
         if (overlay?.expansionFor(token) != null) return GateSkipReason.USER_SHORTCUT_OR_PERSONAL
 
@@ -495,7 +495,7 @@ class HybridTransliterationCoordinator(
     }
 
     private fun buildCacheKey(
-        lowerRaw: String,
+        token: String,
         previousNepaliWord: String?,
         maxCandidates: Int,
         allowPossiblyOffensive: Boolean,
@@ -503,7 +503,7 @@ class HybridTransliterationCoordinator(
         val modeTag = if (enhancementConfig.mode == TransliterationMode.NEPALI_ONLY) "N" else "B"
         val offTag = if (allowPossiblyOffensive) "1" else "0"
         val prev = previousNepaliWord.orEmpty()
-        return "$modeTag|$offTag|$maxCandidates|$prev|$lowerRaw"
+        return "$modeTag|$offTag|$maxCandidates|$prev|$token"
     }
 
     private fun cacheGet(key: String): List<TransliterationCandidate>? {

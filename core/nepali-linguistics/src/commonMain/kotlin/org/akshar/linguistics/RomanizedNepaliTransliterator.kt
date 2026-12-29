@@ -28,7 +28,8 @@ import kotlin.math.sqrt
  *
  * Pipeline for every token:
  * 1. **Input guard** – URLs, e-mail addresses, `@handles`, `#hashtags`, digits/version strings and
- *    snake_case/camelCase identifiers are returned verbatim ([isBypassedToken]).
+ *    snake_case/camelCase identifiers are returned verbatim ([isBypassedToken]). Letter case means
+ *    nothing else: `Hamro`, `HAMRO` and `haMro` get the row of `hamro` ([RomanWordCase]).
  * 2. **Code-switching** – common English words (`office`, `meeting`, `email`, ...) are offered
  *    verbatim; unless the token is also an explicit Nepali alias, the English word is ranked first and
  *    nothing is auto-committed, so `आज office जान अलि ढिला हुन्छ` types naturally.
@@ -87,8 +88,49 @@ class RomanizedNepaliTransliterator(
         englishEngine: EnglishWordEngine?,
     ) : this(lexicon, englishEngine, TransliterationEnhancementConfig.DISABLED)
 
-    fun isBypassedToken(token: String): Boolean {
+    fun isBypassedToken(token: String): Boolean = isBypassedToken(token, null)
+
+    /** [isBypassedToken] for a user whose own words and choices are in [overlay]. */
+    internal fun isBypassedToken(token: String, overlay: UserLexiconOverlay?): Boolean {
         val t = token.trim()
+        return isBypassedForm(t) || caseReading(t, englishEngine, overlay) == RomanCaseReading.IDENTIFIER
+    }
+
+    /**
+     * The form of a typed word under which the user's choices for it are remembered: the lower-case
+     * form when the engine knows a Nepali reading of the letters, so that all case variants of a word
+     * share what was learned, and otherwise [token] as typed.
+     */
+    fun learningInputOf(token: String, overlay: UserLexiconOverlay? = null): String {
+        val t = token.trim()
+        val folded = RomanWordCase.fold(t)
+        if (folded == t || isBypassedForm(t)) return t
+        val known = RomanWordCase.nepaliEvidence(normalizedQuery(folded), lexicon, overlay, readsCuratedAliases)
+        return if (known == RomanWordCase.NepaliEvidence.NONE) t else folded
+    }
+
+    private val readsCuratedAliases: Boolean
+        get() = enhancementConfig.enabled && enhancementConfig.enableDirectNepaliAliases
+
+    private fun normalizedQuery(folded: String): String =
+        if (enhancementConfig.enabled && enhancementConfig.enableChatNormalization) {
+            NikitInspiredEnhancements.normalizeElongation(folded)
+        } else {
+            folded
+        }
+
+    private fun caseReading(
+        token: String,
+        english: EnglishWordEngine?,
+        overlay: UserLexiconOverlay?,
+    ): RomanCaseReading {
+        if (!RomanWordCase.hasInnerCapital(token)) return RomanCaseReading.WORD
+        val query = normalizedQuery(RomanWordCase.fold(token))
+        return RomanWordCase.read(token, query, lexicon, english, overlay, readsCuratedAliases)
+    }
+
+    /** Tokens that are no Roman word by their form alone; [t] is trimmed. */
+    private fun isBypassedForm(t: String): Boolean {
         if (t.isEmpty()) return true
         if (t[0] == '@' || t[0] == '#') return true
         if (t.contains("://") || t.startsWith("www.", ignoreCase = true)) return true
@@ -96,7 +138,6 @@ class RomanizedNepaliTransliterator(
         if (DOMAIN.matches(t)) return true
         if (t.any { it.isDigit() }) return true
         if (t.contains('_')) return true
-        if (CAMEL_CASE.containsMatchIn(t)) return true
         // Anything that is not a plain ASCII word (Devanagari, punctuation, symbols, emoji) is kept as is.
         return !t.all { it in 'a'..'z' || it in 'A'..'Z' }
     }
@@ -116,7 +157,8 @@ class RomanizedNepaliTransliterator(
         if (token.isEmpty() || maxCandidates <= 0) return emptyList()
         val activeOverlay = overlay?.takeIf { it.snapshot.hasActiveOverlayData }
         val expansion = if (maxCandidates >= 2) activeOverlay?.expansionFor(token) else null
-        if (isBypassedToken(token)) {
+        val caseReading = if (isBypassedForm(token)) null else caseReading(token, englishEngine, activeOverlay)
+        if (caseReading == null || caseReading == RomanCaseReading.IDENTIFIER) {
             val verbatim = TransliterationCandidate(token, 1.0, isAutoCommit = false, isVerbatim = true)
             return if (expansion != null) {
                 listOf(TransliterationCandidate(expansion, 1.0, isAutoCommit = false), verbatim)
@@ -124,13 +166,8 @@ class RomanizedNepaliTransliterator(
                 listOf(verbatim)
             }
         }
-        val rawLower = token.lowercase()
         val enh = enhancementConfig
-        val lower = if (enh.enabled && enh.enableChatNormalization) {
-            NikitInspiredEnhancements.normalizeElongation(rawLower)
-        } else {
-            rawLower
-        }
+        val lower = normalizedQuery(RomanWordCase.fold(token))
         val previous = previousNepaliWord?.trim()?.takeIf { it.isNotEmpty() }
             ?.let { DevanagariUnicodeComposer.normalizeDevanagari(it) }
         val prevPrev = previousPreviousNepaliWord?.trim()?.takeIf { it.isNotEmpty() }
@@ -496,11 +533,13 @@ class RomanizedNepaliTransliterator(
             lower.length >= MIN_ENGINE_ENGLISH_LENGTH &&
             (englishEngine.isKnownEnglishWord(token) || englishEngine.isKnownEnglishWord(lower.replaceFirstChar { it.uppercaseChar() })) &&
             (allowPossiblyOffensive || !englishEngine.isPossiblyOffensive(token))
+        val uncertainCase = !isNepaliOnlyMode && caseReading == RomanCaseReading.UNCERTAIN
         val isEnglish = curatedEnglish || personalEnglish || engineEnglish || confirmedVerbatimPref
         val englishFirst = when {
             isNepaliOnlyMode -> false
             confirmedVerbatimPref -> true
             confirmedNepaliPref -> false
+            uncertainCase -> true
             curatedEnglish || personalEnglish -> !hasExplicitNepaliAlias
             engineEnglish -> !hasExplicitNepaliAlias && !hasExactNepaliReading &&
                 !(lower.length <= 3 && hasStrongNepaliLooseMatch)
@@ -679,7 +718,6 @@ class RomanizedNepaliTransliterator(
         private const val MAX_ORTHOGRAPHIC_SNAP_CANDIDATES = 8
         private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
         private val DOMAIN = Regex("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(/\\S*)?$")
-        private val CAMEL_CASE = Regex("[a-z][A-Z]")
 
         /** `true` for English locale tags such as `en`, `en_US` or `en-GB` (case-insensitive). */
         private fun isEnglishLocaleTag(localeTag: String): Boolean =
