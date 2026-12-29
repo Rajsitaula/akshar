@@ -149,15 +149,12 @@ export class EngineClient {
 
 	/** The candidate row for one word, or `null` when a newer word was asked for meanwhile. */
 	transliterateWord(input: string, options: WordOptions = {}): Promise<Candidate[] | null> {
-		return this.words.ask(() =>
-			this.current().ask<Candidate[]>({
-				type: 'word',
-				input,
-				previousWord: options.previousWord ?? null,
-				beforePreviousWord: options.beforePreviousWord ?? null,
-				maxCandidates: options.maxCandidates ?? 8
-			})
-		);
+		return this.words.ask(() => this.word(input, options));
+	}
+
+	/** As `transliterateWord`, for a word that is finished: it gets its answer whatever is typed after it. */
+	transliterateFinishedWord(input: string, options: WordOptions = {}): Promise<Candidate[]> {
+		return this.word(input, options);
 	}
 
 	/**
@@ -219,6 +216,16 @@ export class EngineClient {
 		const calls = [...(this.connection?.close() ?? []), ...(this.spare?.close() ?? [])];
 		this.connection = this.spare = this.loading = null;
 		for (const call of calls) call.reject(new Error('the engine was stopped'));
+	}
+
+	private word(input: string, options: WordOptions): Promise<Candidate[]> {
+		return this.current().ask<Candidate[]>({
+			type: 'word',
+			input,
+			previousWord: options.previousWord ?? null,
+			beforePreviousWord: options.beforePreviousWord ?? null,
+			maxCandidates: options.maxCandidates ?? 8
+		});
 	}
 
 	private current(): Connection {

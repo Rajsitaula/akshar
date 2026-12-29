@@ -160,7 +160,6 @@ describe('Akshar Romanized Nepali Engine Parity', () => {
 			'2081',
 			CURRENT_RELEASE_TAG,
 			'snake_case',
-			'camelCase',
 			'नमस्ते'
 		];
 
@@ -171,6 +170,22 @@ describe('Akshar Romanized Nepali Engine Parity', () => {
 				{ text: token, confidence: 1, isAutoCommit: false, isVerbatim: true }
 			]);
 		}
+	});
+
+	it('reads a word the same way in every case pattern, and keeps the typed letters in the row', () => {
+		const mixed = (word: string) => [...word].map((c, i) => (i % 2 ? c.toUpperCase() : c)).join('');
+		for (const word of ['bidyalaya', 'sathi', 'garchhu', 'bihan', 'office', 'camelcase']) {
+			const row = transliterateWord(word);
+			expect(row.length, word).toBeGreaterThan(1);
+			for (const typed of [word[0].toUpperCase() + word.slice(1), word.toUpperCase(), mixed(word)]) {
+				expect(transliterateWord(typed), typed).toEqual(
+					row.map((c) => (c.isVerbatim ? { ...c, text: typed } : c))
+				);
+			}
+		}
+		expect(transliterateSentence('mero saTHI oFfice ma chha').output).toBe(
+			transliterateSentence('mero sathi office ma chha').output.replace('office', 'oFfice')
+		);
 	});
 
 	it('applies bigram context boost for likely Nepali continuations', () => {
