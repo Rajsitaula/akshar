@@ -29,7 +29,6 @@ export const VOWEL_SIGN_VOCALIC_R = '\u0943';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const DOMAIN_RE = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(\/\S*)?$/;
-const CAMEL_CASE_RE = /[a-z][A-Z]/;
 
 const CONSONANT_MAP: Record<string, string> = {
 	'\u0915': 'k',
@@ -172,7 +171,6 @@ export function isBypassedToken(token: string): boolean {
 	if (EMAIL_RE.test(t) || DOMAIN_RE.test(t)) return true;
 	if (/\d/.test(t)) return true;
 	if (t.includes('_')) return true;
-	if (CAMEL_CASE_RE.test(t)) return true;
 	return !/^[A-Za-z]+$/.test(t);
 }
 

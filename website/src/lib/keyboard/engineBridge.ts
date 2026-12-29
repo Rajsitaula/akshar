@@ -265,6 +265,11 @@ export class KeyboardEngineBridge {
 		return this.client.transliterateWord(input, options);
 	}
 
+	async transliterateFinishedWord(input: string, options: WordOptions = {}): Promise<Candidate[]> {
+		if (!this.client) this.client = new EngineClient();
+		return this.client.transliterateFinishedWord(input, options);
+	}
+
 	transliterateSentence(
 		input: string,
 		overrides: Record<number, string> = {},

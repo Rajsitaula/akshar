@@ -218,14 +218,26 @@ describe('EngineClient', () => {
 		client.dispose();
 	});
 
-	it('answers with the real engine behind the worker', async () => {
-		const scope = { onmessage: null, postMessage: null } as unknown as {
-			onmessage: (event: { data: EngineMessage }) => void;
-			postMessage: (reply: EngineReply) => void;
-		};
+	it('answers a finished word whatever is typed after it', async () => {
+		const finished = client.transliterateFinishedWord('ghar');
+		const asked = ['m', 'ma'].map((word) => client.transliterateWord(word));
+		await settle();
+		const [worker] = ManualWorker.all;
+		expect(typed(worker)).toEqual(['ghar', 'm']);
+		await worker.reply(0, { answer: row('घर') });
+		await worker.reply(1, { answer: row('म') });
+		await worker.reply(2, { answer: row('मा') });
+		expect(await finished).toEqual(row('घर'));
+		expect(await Promise.all(asked)).toEqual([null, row('मा')]);
+	});
+
+	/** A client whose worker is the real one, on this thread. */
+	async function realClient() {
 		await import('./engineWorker');
-		const answerMessage = (globalThis as unknown as typeof scope).onmessage;
-		const real = new EngineClient(() => {
+		const answerMessage = (
+			globalThis as unknown as { onmessage: (event: { data: EngineMessage }) => void }
+		).onmessage;
+		return new EngineClient(() => {
 			const worker: EngineWorker = {
 				onmessage: null,
 				onerror: null,
@@ -239,6 +251,57 @@ describe('EngineClient', () => {
 			);
 			return worker;
 		});
+	}
+
+	const CASED_WORDS = [
+		'pokhara', 'bidyalaya', 'sathi', 'khana', 'samaya', 'garchhu', 'hunxa', 'gyan', 'ma', 'chha',
+		'swasthya', 'kathmandu', 'office', 'school', 'computer'
+	];
+	const casePatterns = (word: string) => [
+		word[0].toUpperCase() + word.slice(1),
+		word.toUpperCase(),
+		[...word].map((c, i) => (i % 2 ? c.toUpperCase() : c)).join(''),
+		[...word].map((c, i) => (i % 2 ? c : c.toUpperCase())).join(''),
+		word.slice(0, -1) + word.at(-1)!.toUpperCase()
+	];
+
+	it.each(CASED_WORDS)('gives %s the same row in every case pattern, with the letters as typed', async (word) => {
+		const real = await realClient();
+		for (const previousWord of [null, 'मेरो']) {
+			const row = (await real.transliterateWord(word, { previousWord }))!;
+			expect(row.some((c) => !c.isVerbatim)).toBe(true);
+			for (const typed of casePatterns(word)) {
+				expect(await real.transliterateWord(typed, { previousWord }), typed).toEqual(
+					row.map((c) => (c.isVerbatim ? { ...c, text: typed } : c))
+				);
+			}
+		}
+	});
+
+	it('gives a sentence the same words in every case pattern', async () => {
+		const real = await realClient();
+		const plain = (await real.transliterateSentence('mero sathi office ma chha, ramro.'))!;
+		const cased = (await real.transliterateSentence('mERo saTHI oFFice mA chHA, rAmRo.'))!;
+		expect(cased.output).toBe(plain.output.replace('office', 'oFFice'));
+		expect(cased.tokens.map((t) => t.raw).join('')).toBe('mERo saTHI oFFice mA chHA, rAmRo.');
+		const chosen = (await real.transliterateSentence('saTHI ghar', { 0: 'saTHI' }))!;
+		expect(chosen.output).toBe('saTHI घर');
+		expect(chosen.tokens[0].candidates.map((c) => c.text)).toContain('साथी');
+	});
+
+	it('keeps English spellings, addresses and identifiers as they are typed', async () => {
+		const real = await realClient();
+		const text = 'GitHub YouTube https://Example.org/aBc user@eXample.com @someOne snake_Case v1.2.3-rcA';
+		expect((await real.transliterateSentence(text))!.output).toBe(text);
+		for (const token of ['aB@eXample.com', 'snake_Case', 'aB2cD', '#neWs']) {
+			expect(await real.transliterateWord(token)).toEqual([
+				{ text: token, confidence: 1, isAutoCommit: false, isVerbatim: true }
+			]);
+		}
+	});
+
+	it('answers with the real engine behind the worker', async () => {
+		const real = await realClient();
 		expect(await real.start()).toMatchObject({ fullDictLoaded: false });
 		expect((await real.transliterateWord('nepal'))![0]).toMatchObject({ text: 'नेपाल', isAutoCommit: true });
 		expect((await real.transliterateSentence('mero ghar'))!.output).toBe('मेरो घर');

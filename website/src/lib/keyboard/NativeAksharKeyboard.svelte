@@ -19,6 +19,7 @@
 		repairFullStop,
 		type Candidate
 	} from './engineBridge';
+	import { RomanComposer, type LastCommit } from './romanComposer';
 	import {
 		buildKeyboardRows,
 		buildThemeCssStyle,
@@ -86,16 +87,11 @@
 	let demoClipboard = $state<string[]>([]);
 	let copiedFlash = $state(false);
 
-	// Romanized composition state
-	let composingStart = $state<number | null>(null);
+	// Romanized composition state, as `composer` last reported it
 	let composingRoman = $state('');
-	let candidates = $state<Candidate[]>([]);
-	let lastAutoCommit = $state<{
-		start: number;
-		committed: string;
-		original: string;
-		trailing: string;
-	} | null>(null);
+	let candidates = $state.raw<Candidate[]>([]);
+	let lastAutoCommit = $state.raw<LastCommit | null>(null);
+	let textBeforeNativeEdit = '';
 
 	// Double-tap tracking
 	let lastShiftTapAt = 0;
@@ -125,6 +121,27 @@
 	const bridge = new KeyboardEngineBridge();
 	let engineStage = $state<'idle' | 'builtin' | 'loading_full' | 'full'>('idle');
 	let engineStarted = false;
+
+	const composer = new RomanComposer({
+		read: () => ({ text: value, ...readSelection() }),
+		write: writeText,
+		lookup: async (word, context) => {
+			await ensureEngineWarm();
+			return bridge.transliterateWord(word, context);
+		},
+		resolve: async (word, context) => {
+			await ensureEngineWarm();
+			return bridge.transliterateFinishedWord(word, context);
+		},
+		deleteCount: (before) => computeDeleteCount(before, false),
+		snapshot: pushUndo,
+		changed: () => {
+			if (!composer.roman) showActionsWhileComposing = false;
+			composingRoman = composer.roman;
+			candidates = composer.candidates;
+			lastAutoCommit = composer.lastCommit;
+		}
+	});
 
 	async function ensureEngineWarm() {
 		if (engineStarted) return;
@@ -211,7 +228,7 @@
 	// Public imperative helpers for parent pages (Hero showcase / presets)
 	// -------------------------------------------------------------------------
 	export function activateLayout(next: AksharLayoutId) {
-		commitComposingIfNeeded(false);
+		composer.commit(false);
 		layoutId = next;
 		viewMode = 'characters';
 		shiftState = 'unshifted';
@@ -241,10 +258,7 @@
 		layoutId = 'nepali_romanized';
 		activePanel = 'none';
 		viewMode = 'characters';
-		composingStart = null;
-		composingRoman = '';
-		candidates = [];
-		lastAutoCommit = null;
+		composer.reset();
 		const res = await bridge.transliterateSentence(sentence);
 		pushUndo();
 		value = res?.output ?? sentence;
@@ -280,87 +294,21 @@
 		}
 	}
 
-	function extractPreviousWords(textBefore: string): { prev: string | null; prevPrev: string | null } {
-		const trimmed = textBefore.trimEnd();
-		if (!trimmed) return { prev: null, prevPrev: null };
-		const parts = trimmed.split(/\s+/);
-		const prev = parts[parts.length - 1] ?? null;
-		const prevPrev = parts.length >= 2 ? parts[parts.length - 2] : null;
-		return { prev, prevPrev };
-	}
-
-	async function queryRomanizedCandidates(word: string, startOffset: number) {
-		await ensureEngineWarm();
-		const textBeforeWord = value.slice(0, startOffset);
-		const { prev, prevPrev } = extractPreviousWords(textBeforeWord);
-		const result = await bridge.transliterateWord(word, {
-			previousWord: prev,
-			beforePreviousWord: prevPrev,
-			maxCandidates: 8
-		});
-		if (result && composingRoman === word) {
-			candidates = result;
+	/**
+	 * Writes text and cursor into the field at once. Svelte would do it only after this event, and the
+	 * next step of the same event (a full stop after a word) reads the cursor back from the field.
+	 */
+	function writeText(text: string, caret: number) {
+		value = text;
+		selStart = selEnd = caret;
+		if (textareaEl) {
+			textareaEl.value = text;
+			textareaEl.setSelectionRange(caret, caret);
 		}
 	}
 
 	function replaceRange(start: number, end: number, insert: string) {
-		value = value.slice(0, start) + insert + value.slice(end);
-		const nextPos = start + insert.length;
-		void syncCaret(nextPos);
-	}
-
-	function clearComposingState() {
-		composingStart = null;
-		composingRoman = '';
-		candidates = [];
-		showActionsWhileComposing = false;
-	}
-
-	function commitComposingIfNeeded(autoPick = true, trailing = '') {
-		if (composingStart === null || !composingRoman) {
-			clearComposingState();
-			return false;
-		}
-		const start = composingStart;
-		const end = start + composingRoman.length;
-		const primary = candidates.find((c) => c.isAutoCommit) ?? candidates[0];
-		const chosen = autoPick && primary?.isAutoCommit ? primary.text : composingRoman;
-		const original = composingRoman;
-
-		pushUndo();
-		replaceRange(start, end, chosen + trailing);
-		clearComposingState();
-
-		if (autoPick && chosen !== original) {
-			lastAutoCommit = { start, committed: chosen, original, trailing };
-		} else {
-			lastAutoCommit = null;
-		}
-		return true;
-	}
-
-	function commitSpecificCandidate(cand: Candidate, addSpace = true) {
-		if (composingStart === null) return;
-		const start = composingStart;
-		const end = start + composingRoman.length;
-		const trailing = addSpace ? ' ' : '';
-		const original = composingRoman;
-		pushUndo();
-		replaceRange(start, end, cand.text + trailing);
-		clearComposingState();
-		lastAutoCommit =
-			cand.text !== original ? { start, committed: cand.text, original, trailing } : null;
-	}
-
-	function undoLastAutoCommit() {
-		if (!lastAutoCommit) return;
-		const { start, committed, original, trailing } = lastAutoCommit;
-		const expected = committed + trailing;
-		if (value.slice(start, start + expected.length) === expected) {
-			pushUndo();
-			replaceRange(start, start + expected.length, original + trailing);
-		}
-		lastAutoCommit = null;
+		writeText(value.slice(0, start) + insert + value.slice(end), start + insert.length);
 	}
 
 	// -------------------------------------------------------------------------
@@ -368,39 +316,22 @@
 	// -------------------------------------------------------------------------
 	function handleInsertText(text: string) {
 		if (!text) return;
-		lastAutoCommit = null;
-		commitComposingIfNeeded(true);
+		composer.commit(true);
 		const { start, end } = readSelection();
 		pushUndo();
 		replaceRange(start, end, text);
+		composer.forgetLastCommit();
 		focusComposer();
 	}
 
 	function handleRomanizedChar(ch: string) {
 		void ensureEngineWarm();
-		lastAutoCommit = null;
 		showActionsWhileComposing = false;
-		const { start, end } = readSelection();
-
-		if (
-			composingStart !== null &&
-			start === end &&
-			start === composingStart + composingRoman.length
-		) {
-			composingRoman = composingRoman + ch;
-			replaceRange(start, end, ch);
-			void queryRomanizedCandidates(composingRoman, composingStart);
-		} else {
-			pushUndo();
-			composingStart = start;
-			composingRoman = ch;
-			replaceRange(start, end, ch);
-			void queryRomanizedCandidates(composingRoman, composingStart);
-		}
+		composer.typeLetter(ch);
 	}
 
 	function handleDirectCharacter(output: string, code?: number) {
-		lastAutoCommit = null;
+		composer.forgetLastCommit();
 		const { start, end } = readSelection();
 		pushUndo();
 
@@ -443,12 +374,11 @@
 
 	function handleSpace() {
 		const now = Date.now();
-		if (layoutId === 'nepali_romanized' && composingRoman.length > 0) {
-			commitComposingIfNeeded(true, ' ');
+		if (layoutId === 'nepali_romanized' && composer.commit(true, ' ')) {
 			lastSpaceTapAt = now;
 			return;
 		}
-		lastAutoCommit = null;
+		composer.forgetLastCommit();
 		const { start, end } = readSelection();
 		pushUndo();
 
@@ -469,11 +399,8 @@
 	}
 
 	function handleEnter() {
-		if (layoutId === 'nepali_romanized' && composingRoman.length > 0) {
-			commitComposingIfNeeded(true, '\n');
-			return;
-		}
-		lastAutoCommit = null;
+		if (layoutId === 'nepali_romanized' && composer.commit(true, '\n')) return;
+		composer.forgetLastCommit();
 		prevWasAutoFullStop = false;
 		const { start, end } = readSelection();
 		pushUndo();
@@ -481,38 +408,22 @@
 	}
 
 	function handleBackspace() {
-		lastAutoCommit = null;
 		prevWasAutoFullStop = false;
+		if (layoutId === 'nepali_romanized') {
+			composer.backspace();
+			return;
+		}
+		composer.forgetLastCommit();
 		const { start, end } = readSelection();
 
 		// Selection delete
 		if (end > start) {
 			pushUndo();
-			clearComposingState();
 			replaceRange(start, end, '');
 			return;
 		}
 		if (start === 0) return;
 
-		// Backspace inside active Romanized composing buffer
-		if (
-			layoutId === 'nepali_romanized' &&
-			composingStart !== null &&
-			composingRoman.length > 0 &&
-			start === composingStart + composingRoman.length
-		) {
-			const nextRoman = composingRoman.slice(0, -1);
-			replaceRange(start - 1, start, '');
-			if (nextRoman.length === 0) {
-				clearComposingState();
-			} else {
-				composingRoman = nextRoman;
-				void queryRomanizedCandidates(composingRoman, composingStart);
-			}
-			return;
-		}
-
-		clearComposingState();
 		pushUndo();
 		const before = value.slice(0, start);
 		const usePreeti =
@@ -558,12 +469,12 @@
 			return;
 		}
 		if (key.action === 'VIEW_SYMBOLS') {
-			commitComposingIfNeeded(true);
+			composer.commit(true);
 			viewMode = 'symbols';
 			return;
 		}
 		if (key.action === 'VIEW_SYMBOLS2') {
-			commitComposingIfNeeded(true);
+			composer.commit(true);
 			viewMode = 'symbols2';
 			return;
 		}
@@ -572,7 +483,7 @@
 			return;
 		}
 		if (key.action === 'VIEW_NUMERIC_ADVANCED') {
-			commitComposingIfNeeded(true);
+			composer.commit(true);
 			viewMode = 'numericAdvanced';
 			return;
 		}
@@ -586,9 +497,7 @@
 			) {
 				handleRomanizedChar(key.output);
 			} else {
-				if (layoutId === 'nepali_romanized' && composingRoman.length > 0) {
-					commitComposingIfNeeded(true);
-				}
+				if (layoutId === 'nepali_romanized') composer.commit(true);
 				handleDirectCharacter(key.output, key.code);
 			}
 
@@ -603,9 +512,7 @@
 		activePopup = null;
 		pressedKeyId = null;
 		if (!item.output) return;
-		if (layoutId === 'nepali_romanized' && composingRoman.length > 0) {
-			commitComposingIfNeeded(true);
-		}
+		if (layoutId === 'nepali_romanized') composer.commit(true);
 		handleDirectCharacter(item.output);
 		if (shiftState === 'shifted') shiftState = 'unshifted';
 		focusComposer();
@@ -726,7 +633,7 @@
 	}
 
 	function cycleLayout() {
-		commitComposingIfNeeded(true);
+		composer.commit(true);
 		layoutId = getNextLayoutId(layoutId);
 		viewMode = 'characters';
 		shiftState = 'unshifted';
@@ -769,19 +676,19 @@
 				handleEnter();
 				return;
 			}
-			if (e.key === 'Backspace' && composingRoman.length > 0) {
+			if (e.key === 'Backspace') {
 				e.preventDefault();
 				handleBackspace();
 				return;
 			}
 			if (e.key === '.' && composingRoman.length > 0) {
 				e.preventDefault();
-				commitComposingIfNeeded(true);
+				composer.commit(true);
 				handleDirectCharacter('।', 2404);
 				return;
 			}
 			if (e.key.length === 1 && composingRoman.length > 0) {
-				commitComposingIfNeeded(true);
+				composer.commit(true);
 			}
 			return;
 		}
@@ -813,13 +720,12 @@
 		if (!textareaEl) return;
 		selStart = textareaEl.selectionStart ?? 0;
 		selEnd = textareaEl.selectionEnd ?? 0;
-		// If user manually moved caret outside active composing word, finalize it cleanly
-		if (
-			composingStart !== null &&
-			(selStart < composingStart || selStart > composingStart + composingRoman.length)
-		) {
-			clearComposingState();
-		}
+		if (layoutId === 'nepali_romanized') composer.caretMoved();
+	}
+
+	/** Edits the browser makes itself: Delete, Ctrl+Backspace, cut, paste, drop. */
+	function onComposerInput() {
+		if (layoutId === 'nepali_romanized') composer.nativeEdit(textBeforeNativeEdit);
 	}
 
 	// -------------------------------------------------------------------------
@@ -852,6 +758,7 @@
 				addToDemoClipboard(slice);
 				await navigator.clipboard?.writeText(slice).catch(() => {});
 				pushUndo();
+				composer.reset();
 				if (end > start) replaceRange(start, end, '');
 				else {
 					value = '';
@@ -872,7 +779,7 @@
 				redoStack = [...redoStack, value];
 				value = undoStack[undoStack.length - 1];
 				undoStack = undoStack.slice(0, -1);
-				clearComposingState();
+				composer.reset();
 				await syncCaret(value.length);
 			}
 		} else if (action === 'redo') {
@@ -880,7 +787,7 @@
 				undoStack = [...undoStack, value];
 				value = redoStack[redoStack.length - 1];
 				redoStack = redoStack.slice(0, -1);
-				clearComposingState();
+				composer.reset();
 				await syncCaret(value.length);
 			}
 		} else if (action === 'backspace') {
@@ -911,6 +818,7 @@
 		} else {
 			await syncCaret(head, head);
 		}
+		onComposerSelect();
 	}
 
 	async function copyWholeComposer() {
@@ -924,8 +832,7 @@
 	function clearComposer() {
 		pushUndo();
 		value = '';
-		clearComposingState();
-		lastAutoCommit = null;
+		composer.reset();
 		void syncCaret(0);
 		focusComposer();
 	}
@@ -1025,6 +932,8 @@
 					aria-label="Live Nepali typing composer"
 					onfocus={() => void ensureEngineWarm()}
 					onkeydown={onComposerKeydown}
+					onbeforeinput={() => (textBeforeNativeEdit = value)}
+					oninput={onComposerInput}
 					onselect={onComposerSelect}
 					onclick={onComposerSelect}
 					onkeyup={onComposerSelect}
@@ -1048,6 +957,7 @@
 					onReplaceComposer={(next) => {
 						pushUndo();
 						value = next;
+						composer.reset();
 						void syncCaret(next.length);
 					}}
 					onClose={() => (activePanel = 'none')}
@@ -1178,7 +1088,7 @@
 								type="button"
 								class="cand-chip undo-chip"
 								onpointerdown={keepFocus}
-								onclick={undoLastAutoCommit}
+								onclick={() => composer.undoLast()}
 							>
 								↩ "{lastAutoCommit.original}"
 							</button>
@@ -1194,7 +1104,7 @@
 									class="cand-chip"
 									class:auto-commit={cand.isAutoCommit}
 									onpointerdown={keepFocus}
-									onclick={() => commitSpecificCandidate(cand, true)}
+									onclick={() => composer.pick(cand)}
 								>
 									<span class="cand-main" lang={cand.isVerbatim ? 'en' : 'ne'}>
 										{cand.isVerbatim ? `“${cand.text}”` : cand.text}
@@ -1209,7 +1119,7 @@
 									type="button"
 									class="cand-chip auto-commit"
 									onpointerdown={keepFocus}
-									onclick={() => commitComposingIfNeeded(false, ' ')}
+									onclick={() => composer.commit(false, ' ')}
 								>
 									<span class="cand-main">{composingRoman}</span>
 								</button>
@@ -1508,7 +1418,7 @@
 			<LayoutPickerPopover
 				activeLayoutId={layoutId}
 				onSelect={(next) => {
-					commitComposingIfNeeded(true);
+					composer.commit(true);
 					layoutId = next;
 					viewMode = 'characters';
 					shiftState = 'unshifted';
