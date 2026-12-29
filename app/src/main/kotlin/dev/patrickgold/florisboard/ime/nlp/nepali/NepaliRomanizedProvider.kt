@@ -639,6 +639,8 @@ class NepaliRomanizedProvider(
             transliterator = AksharLinguisticsStore.romanizedTransliterator,
             epochDay = AksharLinguisticsStore.currentEpochDay(),
         )
+        // A choice may have been learned: it is written a little later, on the store's own thread.
+        AksharLinguisticsStore.markPersonalizationDirty()
         // Opt-in diagnostics: which candidate was taken for a typed word. This point is reached only
         // where the keyboard may learn, so never in a password, incognito or no-learning field.
         val typed = (candidate as? WordSuggestionCandidate)?.rawTypedText?.toString()?.trim()
@@ -657,6 +659,7 @@ class NepaliRomanizedProvider(
             epochDay = AksharLinguisticsStore.currentEpochDay(),
             transliterator = AksharLinguisticsStore.romanizedTransliterator,
         )
+        AksharLinguisticsStore.markPersonalizationDirty()
     }
 
     override suspend fun removeSuggestion(subtype: Subtype, candidate: SuggestionCandidate): Boolean {

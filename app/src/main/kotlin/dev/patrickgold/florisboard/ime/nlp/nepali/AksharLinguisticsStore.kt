@@ -21,6 +21,7 @@ import dev.patrickgold.florisboard.ime.dictionary.DictionaryManager
 import dev.patrickgold.florisboard.ime.dictionary.FREQUENCY_MAX
 import dev.patrickgold.florisboard.ime.dictionary.FREQUENCY_MIN
 import dev.patrickgold.florisboard.ime.dictionary.UserDictionaryEntry
+import dev.patrickgold.florisboard.ime.nlp.personalization.PersonalizationStore
 import dev.patrickgold.florisboard.ime.nlp.PersonalizationPrivacyGate
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralPrimaryRows
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliterationController
@@ -50,7 +51,10 @@ import kotlin.math.roundToInt
  *
  * Also bridges [DictionaryManager] (Room personal dictionary + Android System User Dictionary)
  * into the pure-Kotlin [UserLexiconOverlay] while keeping rejection learning and usage history
- * strictly disabled during private/incognito/password sessions.
+ * strictly disabled during private/incognito/password sessions. What the user chose on purpose in
+ * ordinary fields (Romanized candidate picks, undone corrections, removed suggestions) is kept
+ * across restarts by [PersonalizationStore], in a file that is never backed up; nothing reaches
+ * that file from a private session, because nothing is recorded in one.
  */
 object AksharLinguisticsStore {
     private const val NEPALI_LOCAL_BINARY_DICT_ASSET = "ime/dict/ne_NP/akshar_ne_local.akd"
@@ -98,6 +102,9 @@ object AksharLinguisticsStore {
      */
     fun endInputSession() {
         nepaliLexicon.clearRecognitionCache()
+        // The field is left or the keyboard hidden: what was learned in it is written now, on the
+        // store's own thread. Nothing is written when nothing changed.
+        flushPersonalizationNow()
     }
 
     /**
@@ -127,6 +134,27 @@ object AksharLinguisticsStore {
         private set
 
     val userOverlay: UserLexiconOverlay = UserLexiconOverlay()
+
+    /**
+     * Keeps the learned part of [userOverlay] across restarts, once the application has attached
+     * it. All of its file work runs on its own background thread; the calls below only schedule.
+     */
+    @Volatile
+    private var personalizationStore: PersonalizationStore? = null
+
+    internal fun attachPersonalizationStore(store: PersonalizationStore?) {
+        personalizationStore = store
+    }
+
+    /** Something was learned: one write is scheduled a little later, however often this is called. */
+    internal fun markPersonalizationDirty() {
+        personalizationStore?.markDirty()
+    }
+
+    /** Writes what was learned now, in the background, if it changed. Never blocks the caller. */
+    fun flushPersonalizationNow() {
+        personalizationStore?.flushNow()
+    }
 
     private var lastSyncedVersion: Long = -1L
     private var lastSyncedExtraLanguage: String? = null
@@ -294,11 +322,13 @@ object AksharLinguisticsStore {
         ) {
             return false
         }
-        return userOverlay.recordRejection(
+        val recorded = userOverlay.recordRejection(
             rawTyped = rawTyped,
             rejectedText = rejectedText,
             isPrivateSession = false,
         )
+        if (recorded) markPersonalizationDirty()
+        return recorded
     }
 
     fun recordRomanizedPreference(
@@ -309,13 +339,15 @@ object AksharLinguisticsStore {
         epochDay: Long = currentEpochDay(),
     ): Boolean {
         if (isPrivateSession) return false
-        return userOverlay.recordRomanizedPreference(
+        val recorded = userOverlay.recordRomanizedPreference(
             romanInput = romanInput,
             targetWord = targetWord,
             isVerbatim = isVerbatim,
             epochDay = epochDay,
             isPrivateSession = false,
         )
+        if (recorded) markPersonalizationDirty()
+        return recorded
     }
 
     fun refreshRomanizedPreferenceRecency(
@@ -340,12 +372,14 @@ object AksharLinguisticsStore {
         epochDay: Long = currentEpochDay(),
     ): Boolean {
         if (isPrivateSession) return false
-        return userOverlay.recordRomanizedPreferenceRejection(
+        val recorded = userOverlay.recordRomanizedPreferenceRejection(
             romanInput = romanInput,
             rejectedTarget = rejectedTarget,
             epochDay = epochDay,
             isPrivateSession = false,
         )
+        if (recorded) markPersonalizationDirty()
+        return recorded
     }
 
     /**
@@ -383,10 +417,16 @@ object AksharLinguisticsStore {
     /**
      * Clears locally learned typing history (recency/usage counts, learned bigrams, and
      * autocorrect rejections) while keeping explicit personal dictionary words, text shortcuts,
-     * and blocked words intact.
+     * and blocked words intact. With the store attached the file of learned choices is deleted too,
+     * and a write that was still pending cannot bring it back.
      */
     fun clearLearnedTypingData() {
-        userOverlay.clearLearnedHistory()
+        val store = personalizationStore
+        if (store != null) {
+            store.clearLearnedData()
+        } else {
+            userOverlay.clearLearnedHistory()
+        }
     }
 
     fun blockSuggestion(word: String, isPrivateSession: Boolean = false): Boolean {
@@ -394,6 +434,7 @@ object AksharLinguisticsStore {
         val trimmed = word.trim()
         if (trimmed.isEmpty()) return false
         userOverlay.blockWord(trimmed)
+        markPersonalizationDirty()
         return true
     }
 }

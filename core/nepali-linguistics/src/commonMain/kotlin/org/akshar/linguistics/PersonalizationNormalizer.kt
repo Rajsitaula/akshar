@@ -56,6 +56,19 @@ object PersonalizationNormalizer {
     }
 
     /**
+     * The case-folded form of a Romanized input, the form personal choices are learned and looked up
+     * under: trimmed, and the Latin letters `A` to `Z` in lower case. Only those letters change, so
+     * the result does not depend on the device language and other text passes through as it is.
+     */
+    fun romanInputKey(romanInput: String): String {
+        val trimmed = romanInput.trim()
+        if (trimmed.none { it in 'A'..'Z' }) return trimmed
+        val folded = StringBuilder(trimmed.length)
+        for (c in trimmed) folded.append(if (c in 'A'..'Z') c + ('a' - 'A') else c)
+        return folded.toString()
+    }
+
+    /**
      * Strips orphan leading and trailing `ZWJ`/`ZWNJ` (and any exposed surrounding whitespace)
      * while preserving valid medial joiners (such as `र्‍` in `गर्‍यो` or `क्‍ष`).
      */

@@ -821,4 +821,242 @@ class PersonalizationOverlayAndRankingTest {
         val typoOfLearned = english.suggest("aksharap", overlay = enOverlay)
         assertTrue(typoOfLearned.none { it.isAutoCommit })
     }
+
+    // ------------------------------------------------------------------ C1: Learned-state TSV persistence boundary
+
+    @Test
+    fun exportLearnedStateTsvExcludesExplicitShortcutsBigramsStagingAndSensitiveRows() {
+        val overlay = UserLexiconOverlay()
+        // Excluded record kinds: explicit words, shortcuts, bigrams, RAM staging.
+        overlay.addWord("सितौला", frequency = 500, localeTag = "ne")
+        overlay.addWord("Akshar", frequency = 450, localeTag = "en")
+        overlay.addShortcut("नम", "नमस्ते, आरामै हुनुहुन्छ?")
+        overlay.recordCommittedBigram("मेरो", "नेपाल", isPrivateSession = false)
+        overlay.recordConfirmedWord(
+            word = "अस्थायीशब्द",
+            isExplicitTap = false,
+            knownInStaticLexicon = false,
+            epochDay = 20_100L,
+            isPrivateSession = false,
+        )
+
+        // Included learnable rows across all 5 persisted kinds.
+        overlay.addLearnedWord(
+            word = "साहित्यपोस्ट",
+            frequency = 180,
+            localeTag = "ne",
+            confirmCount = 4,
+            lastUsedEpochDay = 20_100L,
+        )
+        overlay.addLearnedWord(
+            word = "pokhareli",
+            frequency = 140,
+            localeTag = "en",
+            confirmCount = 3,
+            lastUsedEpochDay = 20_101L,
+        )
+        overlay.recordCommittedWord("नेपाल", isPrivateSession = false)
+        overlay.recordRomanizedPreference("kathmandu", "काठमाडौँ", isVerbatim = false, epochDay = 20_102L)
+        overlay.recordRomanizedPreference("kathmandu", "काठमाडौँ", isVerbatim = false, epochDay = 20_103L)
+        overlay.recordRejection("teh", "the", isPrivateSession = false)
+        overlay.blockWord("निषेधित")
+
+        // Sensitive rows injected via unfiltered RAM methods must be dropped at export.
+        overlay.recordCommittedWord("482910", isPrivateSession = false)
+        overlay.recordCommittedWord("user@example.com", isPrivateSession = false)
+        overlay.recordCommittedWord("https://example.com", isPrivateSession = false)
+        overlay.recordRejection("482910", "४८२९१०", isPrivateSession = false)
+        overlay.recordRejection("user@example.com", "user", isPrivateSession = false)
+        overlay.recordRejection("https://akshar.org", "akshar", isPrivateSession = false)
+        overlay.blockWord("9841000000")
+        overlay.blockWord("secret@bank.com")
+
+        val learnedTsv = overlay.exportLearnedStateTsv()
+        assertTrue(learnedTsv.startsWith(UserLexiconOverlay.TSV_HEADER + "\n"))
+
+        val recordKinds = learnedTsv.lineSequence()
+            .filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.substringBefore('\t') }
+            .toSet()
+        assertEquals(setOf("learned", "blocked", "rejection", "usage", "roman_pref"), recordKinds)
+
+        // None of the excluded kinds or staging data appear.
+        assertFalse("\nword\t" in learnedTsv)
+        assertFalse("\nshortcut\t" in learnedTsv)
+        assertFalse("\nbigram\t" in learnedTsv)
+        assertFalse("सितौला" in learnedTsv)
+        assertFalse("Akshar" in learnedTsv)
+        assertFalse("आरामै" in learnedTsv)
+        assertFalse("अस्थायीशब्द" in learnedTsv)
+
+        // None of the sensitive rows appear.
+        assertFalse("482910" in learnedTsv)
+        assertFalse("user@example.com" in learnedTsv)
+        assertFalse("https://example.com" in learnedTsv)
+        assertFalse("https://akshar.org" in learnedTsv)
+        assertFalse("9841000000" in learnedTsv)
+        assertFalse("secret@bank.com" in learnedTsv)
+
+        // All learnable rows across the 5 persisted kinds are present.
+        assertTrue("साहित्यपोस्ट" in learnedTsv)
+        assertTrue("pokhareli" in learnedTsv)
+        assertTrue("नेपाल" in learnedTsv)
+        assertTrue("काठमाडौँ" in learnedTsv)
+        assertTrue("teh\tthe" in learnedTsv)
+        assertTrue("निषेधित" in learnedTsv)
+
+        // Existing exportToTsv behaviour remains unchanged (still exports explicit, shortcut, bigram).
+        val fullTsv = overlay.exportToTsv()
+        assertTrue("\nword\t" in fullTsv)
+        assertTrue("\nshortcut\t" in fullTsv)
+        assertTrue("\nbigram\t" in fullTsv)
+    }
+
+    @Test
+    fun importLearnedStateTsvFiltersSensitiveRowsPreservesExplicitWordsEnforcesCapsAndBumpsVersion() {
+        val target = UserLexiconOverlay()
+        target.addWord("सितौला", frequency = 700, localeTag = "ne")
+        target.addWord("Akshar", frequency = 650, localeTag = "en")
+        target.addShortcut("नम", "नमस्ते")
+        val versionBefore = target.snapshot.version
+        val vocabVersionBefore = target.snapshot.vocabularyVersion
+
+        // Malformed, sensitive, explicit-colliding, and disallowed-kind rows must all be skipped.
+        val adversarialTsv = """
+            # akshar-user-lexicon v1
+            word	इम्पोर्टनगर्ने	500	ne
+            shortcut	bad	ignored
+            bigram	मेरो	नेपाल	5
+            plainword	200
+            unknown_kind	foo	bar
+            learned	482910	150	en	3	100
+            learned	user@example.com	150	en	3	100
+            learned	https://example.com	150	en	3	100
+            learned	सितौला	120	ne	3	100
+            learned	अक्षरा	notanumber	ne	3	100
+            blocked	सितौला
+            blocked	9841000000
+            usage	482910	5	1
+            usage	user@bank.com	5	2
+            usage	https://example.com	5	3
+            rejection	1234	abcd	2
+            rejection	user@example.com	user	2
+            rejection	https://example.com	example	2
+            roman_pref	नमस्ते	नमस्ते	0	3	0	100
+            roman_pref	abc123	एबीसी	0	3	0	100
+            roman_pref	user@example.com	user	1	3	0	100
+            roman_pref	kathmandu	काठमाडौँ१२३	0	3	0	100
+            roman_pref	kathmandu	काठमाडौँ	badbool	3	0	100
+        """.trimIndent()
+
+        assertEquals(0, target.importLearnedStateTsv(adversarialTsv))
+        assertEquals(versionBefore, target.snapshot.version)
+        assertEquals(vocabVersionBefore, target.snapshot.vocabularyVersion)
+        assertEquals(700, target.personalWord("सितौला")?.frequency)
+        assertTrue(target.personalWord("सितौला")?.isExplicit == true)
+        assertFalse(target.isBlocked("सितौला"))
+        assertEquals("नमस्ते", target.expansionFor("नम"))
+        assertFalse(target.isPersonalWord("इम्पोर्टनगर्ने"))
+        assertFalse(target.isPersonalWord("plainword"))
+        assertEquals(0, target.userBigramWeight("मेरो", "नेपाल"))
+
+        // Round trip from a populated source into target keeps target's explicit words & shortcuts.
+        val source = UserLexiconOverlay()
+        source.addWord("म्यानुअलस्रोत", frequency = 500, localeTag = "ne")
+        source.addShortcut("src", "source-only")
+        source.addLearnedWord(
+            word = "साहित्यपोस्ट",
+            frequency = 180,
+            localeTag = "ne",
+            confirmCount = 5,
+            lastUsedEpochDay = 20_200L,
+        )
+        source.addLearnedWord(
+            word = "pokhareli",
+            frequency = 140,
+            localeTag = "en",
+            confirmCount = 3,
+            lastUsedEpochDay = 20_201L,
+        )
+        source.recordCommittedWord("नेपाल", isPrivateSession = false)
+        source.recordRomanizedPreference("kathmandu", "काठमाडौँ", isVerbatim = false, epochDay = 20_202L)
+        source.recordRomanizedPreference("kathmandu", "काठमाडौँ", isVerbatim = false, epochDay = 20_203L)
+        source.recordRejection("teh", "the", isPrivateSession = false)
+        source.blockWord("निषेधित")
+
+        val exported = source.exportLearnedStateTsv()
+        val applied = target.importLearnedStateTsv(exported)
+        assertEquals(6, applied)
+        assertTrue(target.snapshot.version > versionBefore)
+        assertTrue(target.snapshot.vocabularyVersion > vocabVersionBefore)
+
+        // Explicit words & shortcuts in target are untouched; source's explicit/shortcut were not copied.
+        assertEquals(700, target.personalWord("सितौला")?.frequency)
+        assertTrue(target.personalWord("सितौला")?.isExplicit == true)
+        assertEquals(650, target.personalWord("Akshar")?.frequency)
+        assertTrue(target.personalWord("Akshar")?.isExplicit == true)
+        assertEquals("नमस्ते", target.expansionFor("नम"))
+        assertFalse(target.isPersonalWord("म्यानुअलस्रोत"))
+        assertNull(target.expansionFor("src"))
+
+        // Imported learned state is intact.
+        val learnedNe = target.personalWord("साहित्यपोस्ट")
+        assertNotNull(learnedNe)
+        assertFalse(learnedNe.isExplicit)
+        assertEquals(180, learnedNe.frequency)
+        assertEquals(5, learnedNe.confirmCount)
+        assertEquals(20_200L, learnedNe.lastUsedEpochDay)
+        assertEquals(140, target.personalWord("pokhareli")?.frequency)
+        assertTrue(target.wordUsageBoost("नेपाल") > 0.0)
+        assertEquals(2, target.romanizedPreferences("kathmandu").single().acceptCount)
+        assertEquals(1, target.rejectionCount("teh", "the"))
+        assertTrue(target.isBlocked("निषेधित"))
+        assertEquals(exported, target.exportLearnedStateTsv())
+
+        // Importing only non-word learned records bumps version without bumping vocabularyVersion.
+        val vBeforeUsage = target.snapshot.version
+        val vvBeforeUsage = target.snapshot.vocabularyVersion
+        assertEquals(1, target.importLearnedStateTsv("# akshar-user-lexicon v1\nusage\tकाठमाडौं\t3\t99\n"))
+        assertTrue(target.snapshot.version > vBeforeUsage)
+        assertEquals(vvBeforeUsage, target.snapshot.vocabularyVersion)
+
+        // Full caps (2000 ne, 1000 en, 1500 roman_pref) hold on importLearnedStateTsv while keeping explicit words.
+        val cons = "कखगघचछजझतथदधनपफबभमयर"
+        val latin = "bcdfghjklmnpqrstvwxz"
+        val sb = StringBuilder()
+        sb.append(UserLexiconOverlay.TSV_HEADER).append('\n')
+        for (i in 0 until 2_010) {
+            val w = "अ" + cons[i / 400] + cons[(i / 20) % 20] + cons[i % 20]
+            sb.append("learned\t").append(w).append('\t').append(100 + (i % 100))
+                .append("\tne\t3\t").append(10 + (i % 50)).append('\n')
+        }
+        for (i in 0 until 1_010) {
+            val w = "ka" + latin[i / 100] + "a" + latin[(i % 100) / 5] + "e" + latin[i % 5]
+            sb.append("learned\t").append(w).append('\t').append(100 + (i % 100))
+                .append("\ten\t3\t").append(10 + (i % 50)).append('\n')
+        }
+        for (i in 0 until 1_510) {
+            val rk = "ka" + latin[i / 100] + "e" + latin[(i % 100) / 5] + "i" + latin[i % 5]
+            sb.append("roman_pref\t").append(rk).append("\tनेपाल\t0\t")
+                .append(2 + (i % 5)).append("\t0\t").append(10 + (i % 50)).append('\n')
+        }
+        val cappedOverlay = UserLexiconOverlay().apply {
+            addWord("म्यानुअल", frequency = 500, localeTag = "ne")
+            addWord("AksharManual", frequency = 500, localeTag = "en")
+        }
+        assertTrue(cappedOverlay.importLearnedStateTsv(sb.toString()) >= 4_530)
+        val snapCapped = cappedOverlay.snapshot
+        assertEquals(2, snapCapped.explicitWords.size)
+        assertEquals(
+            UserLexiconOverlay.MAX_LEARNED_NEPALI_WORDS,
+            snapCapped.learnedWords.count { it.localeTag == "ne" },
+        )
+        assertEquals(
+            UserLexiconOverlay.MAX_LEARNED_ENGLISH_WORDS,
+            snapCapped.learnedWords.count { it.localeTag == "en" },
+        )
+        assertEquals(UserLexiconOverlay.MAX_ROMAN_PREFERENCES, snapCapped.romanPreferenceList.size)
+        assertTrue(cappedOverlay.isPersonalWord("म्यानुअल"))
+        assertTrue(cappedOverlay.isPersonalWord("AksharManual"))
+    }
 }

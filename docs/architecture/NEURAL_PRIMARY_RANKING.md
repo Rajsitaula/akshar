@@ -84,6 +84,27 @@ weights the count moved between 3,022 and 3,114 (2.2 points); near the chosen va
 of ten neighbouring settings within three words of the best, which is 3,117 with `formBonus` 4.0), so
 the exact values matter little.
 
+### The user's own choice
+
+The last step of the ranking, here and in the rule engine alike, is
+`UserLexiconOverlay.applyRomanizedChoice`. The bounded personal boost above is at most
+`personalScale * 1.60` = 4.8 on a scale where the lexicon, the rule margin and the model together
+separate the first two candidates by more than that for most words, so a word the user picked again
+and again stayed second (measured before this step existed: first for 23 % of 300 ambiguous inputs
+after five picks). The step is relative to the row instead of additive:
+
+- each explicit pick of a candidate for the typed letters is one piece of evidence for it, counted
+  up to five; a pick in a row (the second or later) takes one from every other picked candidate of
+  the same letters;
+- one pick is remembered and never changes the first place; two picks move the word two thirds of
+  the way to the best candidate (a lead of one over another picked candidate, a third);
+- from three picks, with a lead of two over any other picked candidate, the word is placed above
+  the best candidate. It is then first in the rule row, first in this row, and what Space commits;
+- two to four picks of another candidate reverse that, however often the first one was picked.
+
+The typed letters are case-folded before they key a choice. A confirmed choice of the typed word
+itself (intended English) is handled as before, by the rule engine's decision to keep it first.
+
 ## The row
 
 At most `maxCandidates` candidates. The typed Latin word always has a place:
