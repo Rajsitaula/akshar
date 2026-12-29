@@ -582,18 +582,26 @@
 		padding: 0;
 	}
 
-	/* Large screens: the first view is exactly title + CTA + keyboard, with the keys taking the spare height */
+	/* Large screens: the first view ends at the keyboard's bottom edge. The keyboard grows with the
+	   screen up to a cap, and any height left over goes around the title. */
 	@media (min-width: 961px) and (min-height: 640px) {
 		.hero-fold {
 			min-height: calc(100vh - var(--nav-h) - 1.25rem);
 			min-height: calc(100dvh - var(--nav-h) - clamp(1.25rem, 2.8vw, 2.25rem));
 		}
 
-		.fullbleed-keyboard,
-		.fullbleed-keyboard :global(.akshar-keyboard-shell) {
+		.hero-top {
 			flex: 1;
-			display: flex;
-			flex-direction: column;
+			justify-content: center;
+		}
+
+		/* Tall screens have room for a bigger headline */
+		.hero-title {
+			font-size: max(var(--type-display-emphasized), min(8.5vh, 7rem));
+		}
+
+		.hero-subtitle {
+			font-size: max(1.24rem, min(2.1vh, 1.75rem));
 		}
 
 		.fullbleed-keyboard :global(.akshar-keyboard-shell) {
@@ -601,14 +609,12 @@
 		}
 
 		.fullbleed-keyboard :global(.keyboard-surface) {
-			/* 300px floor so the bottom row still fits above the fold on 768px-tall laptops */
-			flex: 1 0 300px;
-			height: auto;
+			height: clamp(300px, 40vh, 500px);
+			height: clamp(300px, 40dvh, 500px);
 		}
 
-		/* Taller keys need larger legends */
 		.fullbleed-keyboard :global(.key-main) {
-			font-size: clamp(1.15rem, 2.3vh, 1.7rem);
+			font-size: clamp(1.15rem, 1.8vh, 1.45rem);
 		}
 	}
 
