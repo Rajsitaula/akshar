@@ -231,9 +231,10 @@ class PersonalizationStore(
      */
     fun loadIfEnabled(): Job? {
         if (!isEnabled()) return null
+        val generation = currentWriteGeneration()
         return scope.launch(ioDispatcher) {
             ioMutex.withLock {
-                loadInternalLocked(allowMaintenanceWrite = true)
+                loadInternalLocked(allowMaintenanceWrite = true, expectedGeneration = generation)
             }
         }
     }
@@ -288,7 +289,9 @@ class PersonalizationStore(
     /**
      * Cancels pending writes, clears learned history in [overlay] synchronously, and deletes both
      * `learned-v1.tsv` and `learned-v1.tsv.tmp` on [ioDispatcher]. Pending writes cancelled by
-     * this call can never recreate the deleted files.
+     * this call can never recreate the deleted files, and a load that is still running does not
+     * bring the cleared choices back. Suggestions the user removed stay removed: when there are
+     * any and saving is on, a new file with only those is written.
      */
     fun clearLearnedData(): Job {
         val postClearTsv: String
@@ -306,7 +309,11 @@ class PersonalizationStore(
                 deleteFileIfExists(tempFile)
                 deleteFileIfExists(dataFile)
                 hasLoadedOnce = true
-                lastWrittenTsv = postClearTsv
+                lastWrittenTsv = EMPTY_TSV
+                // Removed suggestions are not learned history: they stay, also after a restart.
+                if (isEnabled() && postClearTsv != EMPTY_TSV) {
+                    writeTsvToDiskLocked(postClearTsv)
+                }
             }
         }
     }
@@ -327,7 +334,7 @@ class PersonalizationStore(
 
     private fun currentWriteGeneration(): Long = synchronized(stateLock) { writeGeneration }
 
-    private suspend fun loadInternalLocked(allowMaintenanceWrite: Boolean) {
+    private suspend fun loadInternalLocked(allowMaintenanceWrite: Boolean, expectedGeneration: Long) {
         if (hasLoadedOnce || !isEnabled()) return
 
         deleteFileIfExists(tempFile)
@@ -368,7 +375,11 @@ class PersonalizationStore(
             return
         }
 
-        overlay.importLearnedStateTsv(text)
+        // Cleared or switched off since the load was asked for: what was read is no longer wanted.
+        val imported = synchronized(stateLock) {
+            (writeGeneration == expectedGeneration).also { if (it) overlay.importLearnedStateTsv(text) }
+        }
+        if (!imported) return
         hasLoadedOnce = true
         lastWrittenTsv = text
 
@@ -406,7 +417,7 @@ class PersonalizationStore(
         if (!isEnabled()) return
         if (expectedGeneration != currentWriteGeneration()) return
         if (!hasLoadedOnce) {
-            loadInternalLocked(allowMaintenanceWrite = false)
+            loadInternalLocked(allowMaintenanceWrite = false, expectedGeneration = expectedGeneration)
             if (!isEnabled() || expectedGeneration != currentWriteGeneration()) return
         }
         val exported = exportState()

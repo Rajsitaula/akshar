@@ -431,6 +431,64 @@ class PersonalizationStoreTest {
         }
     }
 
+    private fun choiceStore(
+        root: File,
+        overlay: UserLexiconOverlay,
+        dispatcher: CoroutineDispatcher,
+    ) = PersonalizationStore(
+        directory = File(root, PersonalizationStore.DIRECTORY_NAME),
+        overlay = overlay,
+        isEnabled = { true },
+        readLastDecayEpochDay = { 20_500L },
+        writeLastDecayEpochDay = {},
+        ioDispatcher = dispatcher,
+        scope = storeScope(dispatcher),
+        epochDayProvider = { 20_500L },
+    )
+
+    @Test
+    fun `clearing learned data keeps removed suggestions removed after a restart`() = runTest {
+        withTempDir { root ->
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val overlay = UserLexiconOverlay().apply {
+                blockWord("नमुनाशब्द")
+                recordRomanizedPreference("kathmandu", "काठमाडौँ", isVerbatim = false, epochDay = 20_500L)
+            }
+            val store = choiceStore(root, overlay, dispatcher)
+            store.flushNow()
+            advanceUntilIdle()
+            store.clearLearnedData()
+            advanceUntilIdle()
+
+            val restarted = UserLexiconOverlay()
+            choiceStore(root, restarted, dispatcher).loadIfEnabled()
+            advanceUntilIdle()
+            assertTrue(restarted.isBlocked("नमुनाशब्द"))
+            assertTrue(restarted.romanizedPreferences("kathmandu").isEmpty())
+        }
+    }
+
+    @Test
+    fun `clearing learned data while the file is still to be loaded does not bring it back`() = runTest {
+        withTempDir { root ->
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val saved = UserLexiconOverlay().apply {
+                recordRomanizedPreference("kathmandu", "काठमाडौँ", isVerbatim = false, epochDay = 20_500L)
+            }
+            choiceStore(root, saved, dispatcher).flushNow()
+            advanceUntilIdle()
+
+            val overlay = UserLexiconOverlay()
+            val store = choiceStore(root, overlay, dispatcher)
+            assertTrue(store.dataFile.isFile)
+            store.loadIfEnabled()
+            store.clearLearnedData()
+            advanceUntilIdle()
+            assertTrue(overlay.romanizedPreferences("kathmandu").isEmpty())
+            assertFalse(store.dataFile.exists())
+        }
+    }
+
     @Test
     fun `multiple markDirty calls within debounce window coalesce into one write`() = runTest {
         withTempDir { root ->

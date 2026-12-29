@@ -243,7 +243,16 @@ class NlpManager(context: Context) {
 
     /** [candidate] was turned back into the typed letters [rawWord], which start at [wordStart]. */
     fun onCandidateReverted(rawWord: String, wordStart: Int, candidate: SuggestionCandidate) {
-        revertedWord.onReverted(rawWord, wordStart, candidate)
+        val providerId = candidate.sourceProvider?.providerId
+        if (providerId != null && AksharInputPolicy.isTransliterationInputMethod(providerId)) {
+            revertedWord.onReverted(rawWord, wordStart, candidate)
+            return
+        }
+        // Undoing an autocorrection is a rejection by itself: there the typed word was the wanted one.
+        revertedWord.onReverted(rawWord, wordStart, candidate = null)
+        if (!currentPrivacyDecision().canLearn) return
+        val subtype = subtypeManager.activeSubtype
+        scope.launch { notifySuggestionReverted(subtype, candidate) }
     }
 
     /** The user typed, deleted or committed something. Called before the text changes. */

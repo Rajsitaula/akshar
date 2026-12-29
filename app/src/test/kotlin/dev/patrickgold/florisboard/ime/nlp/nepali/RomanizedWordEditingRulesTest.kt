@@ -77,6 +77,14 @@ class RomanizedWordEditingRulesTest {
     }
 
     @Test
+    fun `a reverted word whose rejection was recorded already is kept without another one`() {
+        val guard = RevertedWordGuard<String>()
+        guard.onReverted("teh", 0, candidate = null)
+        assertTrue(guard.isKept("teh", 0))
+        assertNull(guard.takeRejection())
+    }
+
+    @Test
     fun `a raw editor returns into a finished Latin word`() {
         val tracker = RomanizedComposingTracker()
         tracker.type("kalam ")

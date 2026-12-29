@@ -28,6 +28,8 @@ package dev.patrickgold.florisboard.ime.nlp
  * - The user edits the letters. That is a correction of the typing and no rejection: [onTextEdited]
  *   forgets the word, and the edited or retyped word is converted as usual.
  *
+ * Without a candidate the letters are only kept: the rejection was recorded already.
+ *
  * The memory belongs to a position in the text, not to a spelling: the same letters typed
  * elsewhere are not affected. It is cleared by the edit itself and never by an asynchronous
  * suggestion request, which can still be about older text.
@@ -38,7 +40,7 @@ class RevertedWordGuard<T : Any> {
     private var reverted: Reverted<T>? = null
 
     @Synchronized
-    fun onReverted(word: String, start: Int, candidate: T) {
+    fun onReverted(word: String, start: Int, candidate: T?) {
         reverted = if (word.isEmpty()) null else Reverted(word, start, candidate)
     }
 

@@ -453,8 +453,9 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
     /**
      * Atomically reverts the most recently committed suggestion/transliteration back to the
      * user's original typed text. Used by both immediate Backspace and the Smartbar 1-tap Undo chip.
-     * The rejection is recorded for suppression learning only when the user then commits the typed
-     * text as it is, see [dev.patrickgold.florisboard.ime.nlp.RevertedWordGuard].
+     * An undone autocorrection is recorded for suppression learning at once, a transliterated word
+     * only when the user then commits the typed text as it is, see
+     * [dev.patrickgold.florisboard.ime.nlp.RevertedWordGuard].
      */
     fun revertLastCommittedCandidate(): Boolean {
         val reverted = editorInstance.tryRevertLastCommittedCandidate() ?: return false

@@ -291,6 +291,16 @@ class RomanizedEditingSequenceTest {
     }
 
     @Test
+    fun `a tap inside a long run of equal text moves the cursor there`() {
+        for ((name, start) in editors) {
+            val keyboard = start()
+            repeat(300) { keyboard.type("a") }
+            keyboard.tapAt(200)
+            assertEquals(name, 200, keyboard.activeContent.selection.start)
+        }
+    }
+
+    @Test
     fun `letters typed after the rest of a Nepali word are converted`() = forAllWords { word ->
         type(word)
         space()

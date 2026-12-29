@@ -240,20 +240,25 @@ abstract class AbstractEditorInstance(private val host: EditorHost) {
 
         // The text is the current one, but the update can be older than the last key presses. If the
         // editor already holds what was typed since, that is the state to go on from.
-        val last = if (selectedText.isEmpty()) expectedContentQueue.lastIfTextIs(textBeforeSelection) else null
-        if (last != null && !expectedContentQueue.isEmpty()) {
+        // With no own edit unconfirmed the report is about a cursor the user moved, and equal text
+        // before it, as in a long run of the same letters, says nothing about the position.
+        val last = if (selectedText.isEmpty() && !expectedContentQueue.isEmpty()) {
+            expectedContentQueue.lastIfTextIs(textBeforeSelection)
+        } else {
+            null
+        }
+        if (last != null) {
             activeCursorCapsMode = last.cursorCapsMode()
             activeContent = last
             host.reevaluateInputShiftState()
             return
         }
-        if (last == null) expectedContentQueue.clear()
+        expectedContentQueue.clear()
         // The whole text before the cursor is known and longer than the reported position allows:
         // the position is outdated and the text tells the right one.
         val isOutdated = newSelection.isCursorMode && textBeforeSelection.length < NumCharsBeforeCursor &&
             textBeforeSelection.length > newSelection.start
-        val selection = last?.selection
-            ?: if (isOutdated) EditorRange.cursor(textBeforeSelection.length) else newSelection
+        val selection = if (isOutdated) EditorRange.cursor(textBeforeSelection.length) else newSelection
 
         // Applied at once and not posted: a posted result would overwrite the state of a later update.
         val content = generateContent(editorInfo, selection, textBeforeSelection, textAfterSelection, selectedText)
