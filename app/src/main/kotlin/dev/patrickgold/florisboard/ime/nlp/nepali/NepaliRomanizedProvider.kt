@@ -41,7 +41,6 @@ import dev.patrickgold.florisboard.ime.text.gestures.AksharSwipeTypingPolicy
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.nlpManager
 import org.akshar.linguistics.NepaliCoreLexicon
-import org.akshar.linguistics.NepaliTypingContext
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.Stage1Result
 import org.akshar.linguistics.TransliterationCandidate
@@ -609,19 +608,7 @@ class NepaliRomanizedProvider(
         breakIterators: BreakIteratorGroup,
         localLastCommitPosition: Int,
     ): EditorRange {
-        val end = textBeforeSelection.length
-        if (end == 0) return EditorRange.Unspecified
-        val floor = localLastCommitPosition.coerceIn(0, end)
-        var start = end
-        while (start > floor) {
-            val ch = textBeforeSelection[start - 1]
-            if (AksharInputPolicy.isRomanizedTokenChar(ch)) {
-                start--
-            } else {
-                break
-            }
-        }
-        return if (start < end) EditorRange(start, end) else EditorRange.Unspecified
+        return RomanizedWordBoundary.composingRange(textBeforeSelection, localLastCommitPosition)
     }
 
     override suspend fun notifySuggestionAccepted(
@@ -740,5 +727,5 @@ class NepaliRomanizedProvider(
     private fun extractPreviousTwoWords(
         textBeforeSelection: String,
         currentComposing: String,
-    ): Pair<String?, String?> = NepaliTypingContext.previousTwoWords(textBeforeSelection, currentComposing)
+    ): Pair<String?, String?> = RomanizedWordBoundary.previousTwoWords(textBeforeSelection, currentComposing)
 }

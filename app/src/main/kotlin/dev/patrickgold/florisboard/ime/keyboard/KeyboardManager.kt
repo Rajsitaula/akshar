@@ -435,6 +435,10 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
 
     private fun revertPreviouslyAcceptedCandidate() {
         val candidateForRevert = editorInstance.phantomSpace.candidateForRevert ?: return
+        // Deleting a transliterated word is how it is corrected and says nothing against the
+        // candidate. A rejection would keep Space from ever converting the same letters again.
+        val providerId = candidateForRevert.sourceProvider?.providerId
+        if (providerId != null && AksharInputPolicy.isTransliterationInputMethod(providerId)) return
         // Same as commitCandidate: check the field the revert happens in, not a later one.
         if (!nlpManager.currentPrivacyDecision().canLearn) return
         val subtype = subtypeManager.activeSubtype
@@ -448,22 +452,19 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
 
     /**
      * Atomically reverts the most recently committed suggestion/transliteration back to the
-     * user's original typed text and records the rejection for suppression learning (outside
-     * private/incognito sessions). Used by both immediate Backspace and the Smartbar 1-tap Undo chip.
+     * user's original typed text. Used by both immediate Backspace and the Smartbar 1-tap Undo chip.
+     * The rejection is recorded for suppression learning only when the user then commits the typed
+     * text as it is, see [dev.patrickgold.florisboard.ime.nlp.RevertedWordGuard].
      */
     fun revertLastCommittedCandidate(): Boolean {
         val reverted = editorInstance.tryRevertLastCommittedCandidate() ?: return false
-        nlpManager.markRawWordReverted(reverted.rawTypedText)
-        resetSuggestions(editorInstance.activeContent)
-        if (nlpManager.currentPrivacyDecision().canLearn) {
-            val subtype = subtypeManager.activeSubtype
-            scope.launch {
-                nlpManager.notifySuggestionReverted(
-                    subtype = subtype,
-                    candidate = reverted.candidate,
-                )
-            }
-        }
+        val content = editorInstance.activeContent
+        nlpManager.onCandidateReverted(
+            rawWord = reverted.rawTypedText,
+            wordStart = content.selection.end - reverted.rawTypedText.length,
+            candidate = reverted.candidate,
+        )
+        resetSuggestions(content)
         return true
     }
 

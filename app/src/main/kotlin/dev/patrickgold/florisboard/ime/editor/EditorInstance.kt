@@ -52,7 +52,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.florisboard.lib.android.showShortToastSync
 
-class EditorInstance(context: Context) : AbstractEditorInstance(context) {
+class EditorInstance(context: Context) : AbstractEditorInstance(FlorisEditorHost(context)) {
     companion object {
         private const val SPACE = " "
     }
@@ -199,13 +199,10 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
         }
         if (activeInfo.isRichInputEditor && newSelection.isValid) {
             romanizedShadowTracker.onReset()
-        } else if (newSelection.isSelectionMode ||
-            (oldSelection.isValid && newSelection.isValid &&
-                newSelection.start != oldSelection.end + 1 &&
-                newSelection.start != oldSelection.end - 1 &&
-                newSelection.start != oldSelection.end)
-        ) {
+        } else if (newSelection.isSelectionMode) {
             romanizedShadowTracker.onReset()
+        } else if (oldSelection.isValid && newSelection.isValid) {
+            romanizedShadowTracker.onCursorMoved(oldSelection.end, newSelection.start)
         }
         if (massSelection.isActive) {
             super.handleMassSelectionUpdate(newSelection, composing)
@@ -311,6 +308,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
     }
 
     override fun commitChar(char: String): Boolean {
+        nlpManager.onTextEdited()
         lastCommittedCandidate = null
         lastGestureCommit = null
         val isInsertAutoSpaceBeforeChar = shouldInsertAutoSpaceBefore(char)
@@ -371,6 +369,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
      * @return True on success, false if an error occurred or the input connection is invalid.
      */
     override fun commitText(text: String): Boolean {
+        nlpManager.onTextEdited()
         lastCommittedCandidate = null
         lastGestureCommit = null
         val isPhantomSpaceActive = phantomSpace.determine(text)
@@ -425,6 +424,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
     fun commitCompletion(candidate: SuggestionCandidate, isAutoCommitted: Boolean = false): Boolean {
         val text = candidate.text.toString()
         if (text.isEmpty()) return false
+        nlpManager.onTextEdited()
         val content = activeContent
         if (!content.composing.isValid && isShadowComposingFallbackActive()) {
             val shadowToken = romanizedShadowTracker.currentToken
@@ -434,7 +434,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
                 phantomSpace.setInactive()
                 val replaced = super.replaceViaShadowBuffer(shadowToken.length, text)
                 if (replaced) {
-                    romanizedShadowTracker.onCandidateCommitted(text)
+                    romanizedShadowTracker.onCandidateCommitted(text, replacedLength = shadowToken.length)
                 }
                 return replaced
             }
@@ -532,6 +532,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
      */
     fun commitGesture(text: String): Boolean {
         if (text.isEmpty() || activeInfo.isRawInputEditor) return false
+        nlpManager.onTextEdited()
         lastCommittedCandidate = null
         val isPhantomSpaceActive = phantomSpace.determine(text, forceActive = true)
         phantomSpace.setActive(showComposingRegion = true)
@@ -609,6 +610,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
         val content = activeContent
         if (!content.selection.isSelectionMode) return false
         if (expectedSelectedText.isEmpty() || content.selectedText != expectedSelectedText) return false
+        nlpManager.onTextEdited()
         autoSpace.setInactive()
         phantomSpace.setInactive()
         lastCommittedCandidate = null
@@ -685,6 +687,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
      * @return True on success, false if an error occurred or the input connection is invalid.
      */
     fun deleteBackwards(unit: OperationUnit): Boolean {
+        nlpManager.onTextEdited()
         val content = activeContent
         val gesture = lastGestureCommit
         if (unit == OperationUnit.CHARACTERS) {
@@ -738,6 +741,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(context) {
      * @return True on success, false if an error occurred or the input connection is invalid.
      */
     fun deleteForwards(unit: OperationUnit): Boolean {
+        nlpManager.onTextEdited()
         val content = activeContent
         autoSpace.setInactive()
         phantomSpace.setInactive()

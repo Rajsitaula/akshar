@@ -17,7 +17,6 @@
 
 package dev.patrickgold.florisboard.ime.editor
 
-import android.content.Context
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.text.TextUtils
@@ -25,7 +24,6 @@ import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.inputmethod.InputConnection
-import dev.patrickgold.florisboard.FlorisImeService
 import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
 import dev.patrickgold.florisboard.ime.nlp.BreakIteratorGroup
 import dev.patrickgold.florisboard.ime.text.composing.Composer
@@ -33,10 +31,7 @@ import dev.patrickgold.florisboard.ime.text.composing.DevanagariUnicodeComposer
 import org.akshar.linguistics.DevanagariDeletionEngine
 import org.akshar.linguistics.DevanagariUnicodeComposer as CoreDevanagariComposer
 import org.akshar.linguistics.PreetiHalfShiftKeyMapper
-import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.lib.ext.ExtensionComponentName
-import dev.patrickgold.florisboard.nlpManager
-import dev.patrickgold.florisboard.subtypeManager
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,7 +50,7 @@ enum class OperationScope {
 }
 
 @Suppress("BlockingMethodInNonBlockingContext")
-abstract class AbstractEditorInstance(context: Context) {
+abstract class AbstractEditorInstance(private val host: EditorHost) {
     companion object {
         private const val NumCharsBeforeCursor: Int = 256
         private const val NumCharsAfterCursor: Int = 128
@@ -67,9 +62,6 @@ abstract class AbstractEditorInstance(context: Context) {
         private const val CursorUpdateNone: Int = 0
     }
 
-    private val keyboardManager by context.keyboardManager()
-    private val subtypeManager by context.subtypeManager()
-    private val nlpManager by context.nlpManager()
     private val scope = MainScope()
     protected val breakIterators = BreakIteratorGroup()
 
@@ -109,10 +101,10 @@ abstract class AbstractEditorInstance(context: Context) {
         return expectedContentQueue.peekNewestOrNull()
     }
 
-    private fun currentInputConnection() = FlorisImeService.currentInputConnection()
+    private fun currentInputConnection() = host.currentInputConnection()
 
     open fun handleStartInput(editorInfo: FlorisEditorInfo) {
-        expectedContentQueue.clear()
+        expectedContentQueue.reset()
         _lastCommitPosition.reset()
         lastObservedEditorComposing = EditorRange.Unspecified
         activeInfo = editorInfo
@@ -141,7 +133,7 @@ abstract class AbstractEditorInstance(context: Context) {
         if (ic == null || editorInfo.isRawInputEditor) {
             activeCursorCapsMode = if (sync) editorInfo.initialCapsMode else InputAttributes.CapsMode.NONE
             activeContent = EditorContent.Unspecified
-            keyboardManager.reevaluateInputShiftState()
+            host.reevaluateInputShiftState()
             return
         }
 
@@ -152,7 +144,7 @@ abstract class AbstractEditorInstance(context: Context) {
         if (selection.isNotValid && rawBefore == null && rawAfter == null) {
             activeCursorCapsMode = if (sync) editorInfo.initialCapsMode else InputAttributes.CapsMode.NONE
             activeContent = EditorContent.Unspecified
-            keyboardManager.reevaluateInputShiftState()
+            host.reevaluateInputShiftState()
             return
         }
         val textBeforeSelection = rawBefore ?: ""
@@ -179,7 +171,7 @@ abstract class AbstractEditorInstance(context: Context) {
             )
             activeCursorCapsMode = content.cursorCapsMode()
             activeContent = content
-            keyboardManager.reevaluateInputShiftState()
+            host.reevaluateInputShiftState()
             ic.applyEditorComposingRegion(content.composing)
         } else {
             scope.launch {
@@ -192,7 +184,7 @@ abstract class AbstractEditorInstance(context: Context) {
                 )
                 activeCursorCapsMode = content.cursorCapsMode()
                 activeContent = content
-                keyboardManager.reevaluateInputShiftState()
+                host.reevaluateInputShiftState()
                 ic.applyEditorComposingRegion(content.composing)
             }
         }
@@ -200,6 +192,8 @@ abstract class AbstractEditorInstance(context: Context) {
 
     protected fun handleMassSelectionUpdate(newSelection: EditorRange, composing: EditorRange) {
         lastObservedEditorComposing = composing
+        // The cursor is being moved: a state expected before that must not hide the new position.
+        expectedContentQueue.clear()
         activeCursorCapsMode = InputAttributes.CapsMode.NONE
         activeContent = EditorContent.selectionOnly(newSelection)
         if (composing.isValid) {
@@ -215,44 +209,59 @@ abstract class AbstractEditorInstance(context: Context) {
         if (ic == null || newSelection.isNotValid || editorInfo.isRawInputEditor) {
             activeCursorCapsMode = InputAttributes.CapsMode.NONE
             activeContent = EditorContent.Unspecified
-            keyboardManager.reevaluateInputShiftState()
+            host.reevaluateInputShiftState()
             return
         }
 
         _lastCommitPosition.handleUpdateSelection(newSelection)
         val useEditorSpan = shouldSendEditorComposingSpan(editorInfo)
-        val expected = expectedContentQueue.popUntilOrNull {
-            val expectedSpan = if (useEditorSpan) it.composing else EditorRange.Unspecified
-            it.selection == newSelection && expectedSpan == composing &&
-                it.textBeforeSelection.length >= NumCharsSafeMarginBeforeCursor.coerceAtMost(it.selection.start)
-        }
+        val expected = expectedContentQueue.confirm(
+            selection = newSelection,
+            composing = composing,
+            sendsSpan = useEditorSpan,
+            minTextLength = NumCharsSafeMarginBeforeCursor,
+        )
         if (expected != null) {
             activeCursorCapsMode = expected.cursorCapsMode()
             activeContent = expected
-            keyboardManager.reevaluateInputShiftState()
+            host.reevaluateInputShiftState()
             return
         }
 
         // Get Text
-        val textBeforeSelection =
-            if (newSelection.start > 0) ic.getTextBeforeCursor(NumCharsBeforeCursor, 0) ?: "" else ""
+        // While own edits are unconfirmed, a report of the start of the text can be an outdated one.
+        val textBeforeSelection = if (newSelection.start > 0 || !expectedContentQueue.isEmpty()) {
+            ic.getTextBeforeCursor(NumCharsBeforeCursor, 0) ?: ""
+        } else {
+            ""
+        }
         val textAfterSelection = ic.getTextAfterCursor(NumCharsAfterCursor, 0) ?: ""
         val selectedText = if (newSelection.isSelectionMode) ic.getSelectedText(0) ?: "" else ""
 
-        scope.launch {
-            val content = generateContent(
-                editorInfo,
-                newSelection,
-                textBeforeSelection,
-                textAfterSelection,
-                selectedText,
-            )
-            activeCursorCapsMode = content.cursorCapsMode()
-            activeContent = content
-            keyboardManager.reevaluateInputShiftState()
-            if (useEditorSpan && content.composing != composing) {
-                ic.applyEditorComposingRegion(content.composing)
-            }
+        // The text is the current one, but the update can be older than the last key presses. If the
+        // editor already holds what was typed since, that is the state to go on from.
+        val last = if (selectedText.isEmpty()) expectedContentQueue.lastIfTextIs(textBeforeSelection) else null
+        if (last != null && !expectedContentQueue.isEmpty()) {
+            activeCursorCapsMode = last.cursorCapsMode()
+            activeContent = last
+            host.reevaluateInputShiftState()
+            return
+        }
+        if (last == null) expectedContentQueue.clear()
+        // The whole text before the cursor is known and longer than the reported position allows:
+        // the position is outdated and the text tells the right one.
+        val isOutdated = newSelection.isCursorMode && textBeforeSelection.length < NumCharsBeforeCursor &&
+            textBeforeSelection.length > newSelection.start
+        val selection = last?.selection
+            ?: if (isOutdated) EditorRange.cursor(textBeforeSelection.length) else newSelection
+
+        // Applied at once and not posted: a posted result would overwrite the state of a later update.
+        val content = generateContent(editorInfo, selection, textBeforeSelection, textAfterSelection, selectedText)
+        activeCursorCapsMode = content.cursorCapsMode()
+        activeContent = content
+        host.reevaluateInputShiftState()
+        if (useEditorSpan && content.composing != composing) {
+            ic.applyEditorComposingRegion(content.composing)
         }
     }
 
@@ -271,7 +280,7 @@ abstract class AbstractEditorInstance(context: Context) {
         activeContent = EditorContent.Unspecified
         lastObservedEditorComposing = EditorRange.Unspecified
         lastStartInputHydrateMs = 0L
-        expectedContentQueue.clear()
+        expectedContentQueue.reset()
         _lastCommitPosition.reset()
     }
 
@@ -353,7 +362,7 @@ abstract class AbstractEditorInstance(context: Context) {
     private fun determineLocalComposing(
         textBeforeSelection: CharSequence, localLastCommitPosition: Int
     ): EditorRange {
-        return nlpManager.determineLocalComposing(textBeforeSelection, breakIterators, localLastCommitPosition)
+        return host.determineLocalComposing(textBeforeSelection, breakIterators, localLastCommitPosition)
     }
 
     private fun InputConnection.applyEditorComposingRegion(composing: EditorRange) {
@@ -379,6 +388,7 @@ abstract class AbstractEditorInstance(context: Context) {
         if (content.selection == selection) return true
         val ic = currentInputConnection() ?: return false
         ic.beginBatchEdit()
+        _lastCommitPosition.handleUpdateSelection(selection)
         val newContent = content
             .copy(localSelection = selection.translatedBy(-content.offset))
             .generateCopy(selection = selection)
@@ -407,8 +417,8 @@ abstract class AbstractEditorInstance(context: Context) {
         val content = activeContent
         val selection = content.selection
         val isSingleChar = (char.length == 1 && !char[0].isSurrogate()) ||
-            breakIterators.measureUCharsSync(char, 1, subtypeManager.activeSubtype.primaryLocale) == char.length
-        val composer = determineComposer(subtypeManager.activeSubtype.composer)
+            breakIterators.measureUCharsSync(char, 1, host.activeSubtype.primaryLocale) == char.length
+        val composer = determineComposer(host.activeSubtype.composer)
         val allowMultiCharComposer = composer is DevanagariUnicodeComposer &&
             CoreDevanagariComposer.containsDevanagari(char)
         if ((!isSingleChar && !allowMultiCharComposer) || selection.isNotValid || selection.isSelectionMode || activeInfo.isRawInputEditor) {
@@ -422,7 +432,7 @@ abstract class AbstractEditorInstance(context: Context) {
             composer.getActionsForLayout(
                 precedingText = composerPrevious,
                 toInsert = char,
-                charactersLayoutId = subtypeManager.activeSubtype.layoutMap.characters.componentId,
+                charactersLayoutId = host.activeSubtype.layoutMap.characters.componentId,
             )
         } else {
             composer.getActions(composerPrevious, char)
@@ -483,6 +493,8 @@ abstract class AbstractEditorInstance(context: Context) {
         if (activeInfo.isRawInputEditor || selection.isNotValid) {
             ic.commitText(text, 1)
         } else {
+            // Replacing a selection deletes it: the commit position must not stay behind the cursor.
+            if (selection.isSelectionMode) _lastCommitPosition.handleUpdateSelection(selection)
             val newSelection = EditorRange.cursor(selection.start + text.length)
             val newContent = content.generateCopy(
                 selection = newSelection,
@@ -508,7 +520,10 @@ abstract class AbstractEditorInstance(context: Context) {
             return false
         }
         val rawComposingText = content.composingText
+        // Setting a span is only a request. In an editor that has never reported one, replacing "the
+        // span" would insert the text next to the typed letters, so the letters are deleted instead.
         val editorHoldsMatchingSpan = shouldSendEditorComposingSpan(activeInfo) &&
+            expectedContentQueue.editorReportsSpans &&
             lastObservedEditorComposing == composing
         ic.beginBatchEdit()
         try {
@@ -587,7 +602,7 @@ abstract class AbstractEditorInstance(context: Context) {
             }
             sendDownUpKeyEvent(keyEventCode, metaState, count = n)
         } else {
-            val locale = subtypeManager.activeSubtype.primaryLocale
+            val locale = host.activeSubtype.primaryLocale
             when (scope) {
                 OperationScope.BEFORE_CURSOR -> {
                     val length = when (unit) {
@@ -603,6 +618,8 @@ abstract class AbstractEditorInstance(context: Context) {
                     }.coerceIn(1, scopeText.length)
                     val selection = content.selection
                     val newSelection = selection.translatedBy(-length)
+                    // Before the new content is built: the commit position decides what the word is.
+                    _lastCommitPosition.handleDelete(newSelection, host.activeSubtype.reopensWordOnDelete)
                     val newContent = content.generateCopy(
                         selection = newSelection,
                         textBeforeSelection = scopeText.dropLast(length),
@@ -670,6 +687,8 @@ abstract class AbstractEditorInstance(context: Context) {
             append(replacement)
         }
         val newSelection = EditorRange.cursor(content.selection.start - charsToDelete + replacement.length)
+        // The committed text is taken back, so no commit position may remain inside the replacement.
+        _lastCommitPosition.handleDelete(EditorRange.cursor(content.selection.start - charsToDelete))
         val newContent = content.generateCopy(
             selection = newSelection,
             textBeforeSelection = newTextBefore,
@@ -701,7 +720,7 @@ abstract class AbstractEditorInstance(context: Context) {
     fun EditorContent.getTextBeforeCursor(n: Int): String {
         if (n < 1 || text.isEmpty()) return ""
         val text = textBeforeSelection
-        val length = breakIterators.measureLastUCharsSync(text, n, subtypeManager.activeSubtype.primaryLocale)
+        val length = breakIterators.measureLastUCharsSync(text, n, host.activeSubtype.primaryLocale)
         return text.takeLast(length)
     }
 
@@ -718,7 +737,7 @@ abstract class AbstractEditorInstance(context: Context) {
     fun EditorContent.getTextAfterCursor(n: Int): String {
         if (n < 1 || text.isEmpty()) return ""
         val text = textAfterSelection
-        val length = breakIterators.measureUCharsSync(text, n, subtypeManager.activeSubtype.primaryLocale)
+        val length = breakIterators.measureUCharsSync(text, n, host.activeSubtype.primaryLocale)
         return text.take(length)
     }
 
@@ -826,33 +845,9 @@ abstract class AbstractEditorInstance(context: Context) {
         return true
     }
 
-    private class ExpectedContentQueue {
-        private val lock = Any()
-        private val list = ArrayDeque<EditorContent>()
-
-        fun popUntilOrNull(predicate: (EditorContent) -> Boolean): EditorContent? = synchronized(lock) {
-            while (list.isNotEmpty()) {
-                val item = list.removeFirst()
-                if (predicate(item)) return@synchronized item
-            }
-            null
-        }
-
-        fun push(item: EditorContent) = synchronized(lock) {
-            list.addLast(item)
-        }
-
-        fun peekNewestOrNull(): EditorContent? = synchronized(lock) {
-            list.lastOrNull()
-        }
-
-        fun clear() = synchronized(lock) {
-            list.clear()
-        }
-    }
-
     fun updateLastCommitPosition() = _lastCommitPosition.handleCommit(activeContent.selection)
-    fun deleteMoveLastCommitPosition() = _lastCommitPosition.handleDelete(activeContent.selection)
+    fun deleteMoveLastCommitPosition() =
+        _lastCommitPosition.handleDelete(activeContent.selection, host.activeSubtype.reopensWordOnDelete)
 
     /**
      * Class for handling history of last commit position.
@@ -880,10 +875,14 @@ abstract class AbstractEditorInstance(context: Context) {
             }
         }
 
-        fun handleDelete(selection: EditorRange) {
+        /**
+         * Text before the commit position was deleted. The position moves to the cursor, or is
+         * forgotten if [reopensWord], so that the rest of the word can be edited like typed text.
+         */
+        fun handleDelete(selection: EditorRange, reopensWord: Boolean = false) {
             val start = min(selection.start, selection.end)
             if (start < pos) {
-                pos = start
+                pos = if (reopensWord) -1 else start
             }
         }
     }
