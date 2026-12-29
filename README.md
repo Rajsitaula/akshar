@@ -5,8 +5,8 @@
 <h1 align="center">Akshar (अक्षर) - Open Nepali Keyboard &amp; Language Ecosystem</h1>
 
 <p align="center">
-  <strong>Your language. Your keyboard. Your privacy.</strong><br>
-  A free, open-source, ad-free, offline-first Nepali keyboard alternative for Android - built with the community for accurate Nepali typing.
+  <strong>हाम्रो भाषा, हाम्रो अक्षर। Your language. Your keyboard. Your privacy.</strong><br>
+  A free, open-source, ad-free, offline-first Nepali keyboard for Android, built with the community for accurate Nepali typing.
 </p>
 
 <p align="center">
@@ -18,13 +18,60 @@
 </p>
 
 <p align="center">
-  <a href="#google-play-closed-testing"><strong>Google Play Closed Testing</strong></a> &middot;
-  <a href="#f-droid--obtainium"><strong>F-Droid &amp; Obtainium</strong></a> &middot;
-  <a href="https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.3"><strong>Download Android Alpha</strong></a> &middot;
+  <a href="#download-android-alpha-v090-alpha3"><strong>Download</strong></a> &middot;
+  <a href="#see-it-in-action"><strong>See It In Action</strong></a> &middot;
+  <a href="#supported-keyboard-layouts"><strong>Layouts</strong></a> &middot;
+  <a href="#feature-snapshot"><strong>Features</strong></a> &middot;
+  <a href="https://projectakshar.org"><strong>Try It In Your Browser</strong></a> &middot;
   <a href="https://github.com/Rajsitaula/akshar/wiki"><strong>Wiki (EN / नेपाली)</strong></a> &middot;
-  <a href="https://github.com/Rajsitaula/akshar/discussions"><strong>Community Discussions</strong></a> &middot;
+  <a href="https://github.com/Rajsitaula/akshar/discussions"><strong>Discussions</strong></a> &middot;
   <a href="https://github.com/Rajsitaula/akshar/issues/new/choose"><strong>Report a Bug</strong></a>
 </p>
+
+---
+
+## See It In Action
+
+<p align="center">
+  <img src="docs/assets/readme/typing-romanized.gif" alt="Typing 'mero desh nepal ramro chha' on the Akshar Romanized layout and getting मेरो देश नेपाल राम्रो छ" width="380">
+  &nbsp;&nbsp;
+  <img src="docs/assets/readme/layouts.gif" alt="Switching between the Bakaman, Romanized, Nepali Alphabet and English layouts" width="380">
+</p>
+<p align="center">
+  <sub><b>Left:</b> Romanized typing turns <code>mero desh nepal ramro chha</code> into <code>मेरो देश नेपाल राम्रो छ</code>. <b>Right:</b> one tap on the flag button cycles layouts.</sub>
+</p>
+
+| Bikram Sambat calendar | Emoji | Nepali stickers | Quick actions |
+| :---: | :---: | :---: | :---: |
+| ![Bikram Sambat month calendar with AD dates](docs/assets/readme/calendar.png) | ![Emoji picker](docs/assets/readme/emoji.png) | ![Original Nepali character stickers](docs/assets/readme/stickers.png) | ![Quick actions: clipboard, handwriting, undo, redo, settings, floating](docs/assets/readme/quick-actions.png) |
+
+<sub>Captured on an Android emulator from a debug build of the current source, so details can differ slightly from the latest release.</sub>
+
+---
+
+## Why Choose Akshar?
+
+- **100% Offline Core &amp; Zero Ads:** Transliteration, predictions, conservative autocorrection, swipe typing, offline CLDR Nepali emoji search, Bikram Sambat (`1970-2100 BS`) month calendar, Nepali snippets, numeral &amp; Preeti-to-Unicode converters, and text editing all work locally without internet access, accounts, ads, or keystroke telemetry.
+- **Hardened Privacy:** Clipboard history, learning, and suggestions automatically stop in Incognito mode, password/PIN fields, and Android `EXTRA_IS_SENSITIVE` clips. Personal dictionary data is excluded from Android cloud backups, and **Settings -> Typing -> Dictionary -> Clear learned typing data** wipes local adaptation in one tap.
+- **Built for Daily Nepali Typing:** Consistent keyboard height across 3-row and 4-row layouts, **Settings -> Keyboard -> Layout &amp; Sizing** sliders synced with live Resize mode, per-step Devanagari Backspace (`कि -> क`), 1-tap Backspace &amp; Smartbar Undo chip, and a compact `AKD1` v1 binary lexicon keeping memory low on affordable phones.
+- **Honest Open-Source Alternative:** Akshar is a community-driven open-source alternative built on [FlorisBoard](https://github.com/florisboard/florisboard). We use Google Gboard strictly as an internal quality benchmark against Nepali ground truth and never claim superiority without independent, reproducible evidence.
+
+---
+
+## Supported Keyboard Layouts
+
+All Nepali layouts emit **standard Unicode Devanagari (NFC)** - never legacy font-encoded ASCII. Pick the exact layouts you want during **onboarding** (or anytime in **Settings -> Languages &amp; Layouts**). Switch layouts with a single tap on the **Flag button** on the Smartbar (to the right of the Voice Input mic), long-press the Flag button for the Akshar picker, or **long-press the wider Spacebar** to open the Android System Keyboard Picker.
+
+| Layout | Badge | Default? | Designed For |
+| :--- | :---: | :---: | :--- |
+| **Nepali - Bakaman (`बकमान`)** | `🇳🇵` | Enabled | MPP/LTK traditional 4-row mobile layout (`ब क म ा न`) + 47-key hardware mapping. |
+| **Nepali - Romanized (`hamro -> हाम्रो`)** | `🇺🇸→🇳🇵` | Enabled | Offline phonetic Nepali typing (`chha`/`cha`/`xa -> छ`, `hunchha`/`hunxa -> हुन्छ`) with natural English mixing. |
+| **Nepali - Alphabet (`वर्णमाला`)** | `🇳🇵अ` | Enabled | Direct alphabetical Devanagari layout (`क-ह`, `अ-औ`) for learners and casual typists. |
+| **English - US (`QWERTY`)** | `🇺🇸` | Enabled | Offline 58k-word English typing, completions, next-word predictions, and swipe typing. |
+| **Nepali - Unicode Phonetic (`ट ◌ौ ◌े र त य`)** | `🇳🇵य` | Opt-in* | Community-requested 30-key (11-11-8) mobile direct Unicode grid with visual-only dotted circles. |
+| **Nepali - Bakaman (Preeti Half-Shift)** | `🇳🇵प` | Opt-in* | Bakaman home row with 11 Preeti-style half-consonants on Shift. |
+
+*\*Enable or preview any layout anytime in **Akshar -> Settings -> Languages &amp; Layouts** with visual key previews. Full key maps live in the [Keyboard Layouts Wiki](https://github.com/Rajsitaula/akshar/wiki/Keyboard-Layouts).*
 
 ---
 
@@ -90,58 +137,24 @@ https://play.google.com/store/apps/details?id=org.projectakshar.keyboard
 
 ---
 
-## Screenshots (Real Android Device)
-
-<p align="center">
-  <img src="docs/assets/screenshots/akshar-collage.png" alt="Akshar Android Keyboard real screenshots showing Traditional Bakaman, Romanized Nepali, Nepali Alphabet, Bikram Sambat Date, Quick Snippets, Quick Actions, and Emoji Picker" width="100%">
-</p>
-
-<details>
-<summary>View individual full-size Android screenshots (7 screens)</summary>
-
-| Traditional Bakaman | Romanized Nepali | Nepali Alphabet |
-| :---: | :---: | :---: |
-| ![Bakaman](docs/assets/screenshots/akshar-bakaman.jpg) | ![Romanized](docs/assets/screenshots/akshar-romanized.jpg) | ![Alphabet](docs/assets/screenshots/akshar-alphabet.jpg) |
-
-| Bikram Sambat Date | Nepali Quick Snippets | Quick Actions &amp; Resize | Emoji Picker |
-| :---: | :---: | :---: | :---: |
-| ![BS Date](docs/assets/screenshots/akshar-bs-date.jpg) | ![Snippets](docs/assets/screenshots/akshar-snippets.jpg) | ![Quick Actions](docs/assets/screenshots/akshar-quick-actions.jpg) | ![Emoji](docs/assets/screenshots/akshar-emoji.jpg) |
-
-</details>
-
----
-
-## Supported Keyboard Layouts
-
-All Nepali layouts emit **standard Unicode Devanagari (NFC)** - never legacy font-encoded ASCII. Pick the exact layouts you want during **onboarding** (or anytime in **Settings -> Languages &amp; Layouts**). Switch layouts with a single tap on the **Flag button** on the Smartbar (to the right of the Voice Input mic), long-press the Flag button for the Akshar picker, or **long-press the wider Spacebar** to open the Android System Keyboard Picker.
-
-| Layout | Badge | Default? | Designed For |
-| :--- | :---: | :---: | :--- |
-| **Nepali - Bakaman (`बकमान`)** | `🇳🇵` | Enabled | MPP/LTK traditional 4-row mobile layout (`ब क म ा न`) + 47-key hardware mapping. |
-| **Nepali - Romanized (`hamro -> हाम्रो`)** | `🇺🇸→🇳🇵` | Enabled | Offline phonetic Nepali typing (`chha`/`cha`/`xa -> छ`, `hunchha`/`hunxa -> हुन्छ`) with natural English mixing. |
-| **Nepali - Alphabet (`वर्णमाला`)** | `🇳🇵अ` | Enabled | Direct alphabetical Devanagari layout (`क-ह`, `अ-औ`) for learners and casual typists. |
-| **English - US (`QWERTY`)** | `🇺🇸` | Enabled | Offline 58k-word English typing, completions, next-word predictions, and swipe typing. |
-| **Nepali - Unicode Phonetic (`ट ◌ौ ◌े र त य`)** | `🇳🇵य` | Opt-in* | Community-requested 30-key (11-11-8) mobile direct Unicode grid with visual-only dotted circles. |
-| **Nepali - Bakaman (Preeti Half-Shift)** | `🇳🇵प` | Opt-in* | Bakaman home row with 11 Preeti-style half-consonants on Shift. |
-
-*\*Enable or preview any layout anytime in **Akshar -> Settings -> Languages &amp; Layouts** with visual key previews. Full key maps live in the [Keyboard Layouts Wiki](https://github.com/Rajsitaula/akshar/wiki/Keyboard-Layouts).*
-
----
-
-## Why Choose Akshar?
-
-- **100% Offline Core &amp; Zero Ads:** Transliteration, predictions, conservative autocorrection, swipe typing, offline CLDR Nepali emoji search, Bikram Sambat (`1970-2100 BS`) month calendar, Nepali snippets, numeral &amp; Preeti-to-Unicode converters, and text editing all work locally without internet access, accounts, ads, or keystroke telemetry.
-- **Hardened Privacy:** Clipboard history, learning, and suggestions automatically stop in Incognito mode, password/PIN fields, and Android `EXTRA_IS_SENSITIVE` clips. Personal dictionary data is excluded from Android cloud backups, and **Settings -> Typing -> Dictionary -> Clear learned typing data** wipes local adaptation in one tap.
-- **Built for Daily Nepali Typing:** Consistent keyboard height across 3-row and 4-row layouts, **Settings -> Keyboard -> Layout &amp; Sizing** sliders synced with live Resize mode, per-step Devanagari Backspace (`कि -> क`), 1-tap Backspace &amp; Smartbar Undo chip, and a compact `AKD1` v1 binary lexicon keeping memory low on affordable phones.
-- **Honest Open-Source Alternative:** Akshar is a community-driven open-source alternative built on [FlorisBoard](https://github.com/florisboard/florisboard). We use Google Gboard strictly as an internal quality benchmark against Nepali ground truth and never claim superiority without independent, reproducible evidence.
-
----
-
 ## Feature Snapshot
 
 Canonical machine-readable status lives in [`docs/feature-status.json`](docs/feature-status.json) and the [Features Wiki](https://github.com/Rajsitaula/akshar/wiki/Features).
 
-- **Available in Android Alpha:** Bakaman, Preeti Half-Shift, Unicode Phonetic, Romanized Nepali (Architecture A active), Direct Alphabet, English QWERTY + Bluetooth/USB physical keyboard Nepali mapping; `AKD1` v1 Nepali lexicon + 58k English (SCOWL) offline dictionary (from `v0.9.0-alpha.1` the APKs carry the lexicon of this source tree, rebuilt from open sources only: <!--lex:entries-->165,474<!--/lex--> Nepali entries, see [docs/LEXICON_PROVENANCE.md](docs/LEXICON_PROVENANCE.md); APKs up to <!--lex:released-tag-->v0.8.0-alpha.1<!--/lex--> carried <!--lex:released-entries-->193,423<!--/lex--> entries that included the word lists quarantined since); conservative autocorrection + 1-tap Undo chip; 1-step-per-screen bilingual onboarding wizard + live top-right `EN | ने` app language toggle + 9-step graphical Quick Guide spotlight tour + grouped Settings Home; Smartbar Flag Switch (right of Voice mic) + wider Spacebar; consistent multi-layout height &amp; sizing controls; larger 7-8/row emoji grid + offline CLDR v48 Nepali emoji search; **24 original Apache-2.0 animated Nepali character stickers + 116 artistic Devanagari text stickers (SIL OFL 1.1 fonts) + custom text-to-sticker generator with automatic GIF/PNG delivery**; 1-tap Smartbar selection actions (Sticker, Style, Translate, Convert); gesture / swipe typing (English &amp; transliteration-aided Nepali); Bikram Sambat month calendar (BS + AD per day, in the keyboard and as an in-app Nepali calendar) + home screen Nepali date widget, Nepali snippets, `१२३ <-> 123` &amp; Preeti-to-Unicode utilities; Devanagari-safe text editing; stylish English text; offline Nepali-English phrase translation; clipboard &amp; password-field privacy hardening; **10 built-in Akshar themes** (6 Nepali art themes + 4 classic themes) + full Nepali UI (`values-ne`); permanent release APK signing (`org.projectakshar.keyboard`), Google Play Closed Testing, self-hosted F-Droid repo &amp; CycloneDX 1.5 SBOMs; Full Edition Voice Typing (`RECORD_AUDIO` only, zero `INTERNET`).
+### Available in Android Alpha
+
+| Area | What you get |
+| :--- | :--- |
+| **Typing** | Bakaman, Preeti Half-Shift, Unicode Phonetic, Romanized Nepali (Architecture A active), Direct Alphabet, English QWERTY, and Bluetooth/USB physical keyboard Nepali mapping. Gesture / swipe typing (English &amp; transliteration-aided Nepali), conservative autocorrection with a 1-tap Undo chip. |
+| **Language data** | `AKD1` v1 Nepali lexicon + 58k English (SCOWL) offline dictionary (from `v0.9.0-alpha.1` the APKs carry the lexicon of this source tree, rebuilt from open sources only: <!--lex:entries-->165,474<!--/lex--> Nepali entries, see [docs/LEXICON_PROVENANCE.md](docs/LEXICON_PROVENANCE.md); APKs up to <!--lex:released-tag-->v0.8.0-alpha.1<!--/lex--> carried <!--lex:released-entries-->193,423<!--/lex--> entries that included the word lists quarantined since) |
+| **Emoji &amp; stickers** | Larger 7-8/row emoji grid and offline CLDR v48 Nepali emoji search. 24 original Apache-2.0 animated Nepali character stickers, 116 artistic Devanagari text stickers (SIL OFL 1.1 fonts), and a custom text-to-sticker generator with automatic GIF/PNG delivery. |
+| **Nepali tools** | Bikram Sambat month calendar (BS + AD per day, in the keyboard and as an in-app Nepali calendar), home screen Nepali date widget, Nepali snippets, `१२३ <-> 123` and Preeti-to-Unicode utilities, offline Nepali-English phrase translation, stylish English text. |
+| **Editing** | 1-tap Smartbar selection actions (Sticker, Style, Translate, Convert), Devanagari-safe text editing, Smartbar Flag Switch (right of the Voice mic), wider Spacebar, consistent multi-layout height and sizing controls. |
+| **Look &amp; setup** | 1-step-per-screen bilingual onboarding wizard, live `EN / ने` app language toggle, 9-step graphical Quick Guide spotlight tour, grouped Settings Home, **10 built-in Akshar themes** (6 Nepali art themes + 4 classic themes), full Nepali UI (`values-ne`). |
+| **Privacy &amp; distribution** | Clipboard and password-field privacy hardening, permanent release APK signing (`org.projectakshar.keyboard`), Google Play Closed Testing, self-hosted F-Droid repo, CycloneDX 1.5 SBOMs. Full Edition Voice Typing (`RECORD_AUDIO` only, zero `INTERNET`). |
+
+### Experimental and on the roadmap
+
 - **Experimental (new in `v0.9.0-alpha.1`, not yet tested on a physical device by the project):** on-device Nepali voice typing with the bundled Shrota Tiny v9 model (Offline Complete and Full Editions; one tap on the microphone key, audio never leaves the phone); neural Romanized Nepali transliteration with the bundled TransliterationLM `v8_compact` model by Nikit Hamal, MIT (all three editions, run through ONNX Runtime; on by default, **Settings → Typing → Neural transliteration** switches it off; the rule-based engine stays as the immediate row and the fallback); Emoji Studio, which blends two emoji into one sticker on the device (all three editions).
 - **Experimental (earlier):** Offline pure-Kotlin handwriting pad (`HandwritingInputPanel`); opt-in experimental Architecture D neural fallback controller in the Rust library (disabled by default, no weights of its own bundled).
 - **Planned / Deferred:** Official F-Droid.org main repository submission, optional ad-free GIFs (`full` edition), physical-device comparative benchmarks, and full TalkBack accessibility audit; public SDK API stability guarantees remain deferred until Android daily-driver v1.0 maturity. The native iOS app is an early prototype in `ios/` with no TestFlight or App Store release yet (CI builds it on macOS).
