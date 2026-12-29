@@ -1432,7 +1432,11 @@
 
 <style>
 	/* ------------------------------------------------------------------
-	 * FULL EDGE-TO-EDGE 100% WEBSITE WIDTH (flush left to right on all viewports)
+	 * FULL EDGE-TO-EDGE DOCK WITH BALANCED KEY PROPORTIONS ON ALL SCREENS
+	 * - Mobile / standard laptops: 100% edge-to-edge flush keys + surface
+	 * - Huge / ultrawide monitors (> 1280px): full-width themed surface dock
+	 *   with centered 1280px key deck and generous viewport-scaled height
+	 *   so keys stay tactile and tall instead of stretched pancake strips.
 	 * ------------------------------------------------------------------ */
 	.akshar-keyboard-shell {
 		width: 100%;
@@ -1442,16 +1446,17 @@
 		flex-direction: column;
 		border-top: 1px solid var(--border-subtle);
 		border-bottom: 1px solid var(--border-subtle);
-		--kb-body-h: 356px;
+		--kb-content-max: 1280px;
+		--kb-body-h: clamp(380px, 47svh, 540px);
 	}
 
 	.akshar-keyboard-shell.expanded {
-		--kb-body-h: 400px;
+		--kb-body-h: clamp(410px, 52svh, 580px);
 	}
 
 	@media (max-width: 640px) {
 		.akshar-keyboard-shell {
-			--kb-body-h: 318px;
+			--kb-body-h: clamp(252px, 37svh, 340px);
 		}
 	}
 
@@ -1464,12 +1469,12 @@
 
 	.composer-inner {
 		width: 100%;
-		max-width: var(--container-max);
+		max-width: var(--kb-content-max);
 		margin: 0 auto;
-		padding: 0.6rem var(--gutter) 0.7rem;
+		padding: 0.65rem clamp(0.75rem, 2vw, 1.25rem) 0.72rem;
 		display: flex;
 		flex-direction: column;
-		gap: 0.4rem;
+		gap: 0.42rem;
 	}
 
 	.composer-bar {
@@ -1600,6 +1605,43 @@
 		opacity: 0.78;
 	}
 
+	/* Phones: layout name, Copy and Clear share one line so the keyboard fits the first screen */
+	@media (max-width: 640px) {
+		.composer-bar {
+			flex-wrap: wrap;
+			gap: 0.3rem 0.4rem;
+		}
+		.composer-meta {
+			display: contents;
+		}
+		.layout-indicator {
+			flex: 1 1 0;
+			min-width: 0;
+		}
+		.layout-indicator > span[lang] {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.char-count {
+			display: none;
+		}
+		.dock-btn {
+			min-width: 0;
+		}
+		.privacy-pill {
+			order: 1;
+			flex-basis: 100%;
+		}
+		.composer-input {
+			min-height: 1.7em;
+			height: 1.7em;
+		}
+		.akshar-keyboard-shell.expanded .composer-input {
+			height: auto;
+		}
+	}
+
 	/* ------------------------------------------------------------------
 	 * NATIVE KEYBOARD SURFACE (100% edge-to-edge full width, Zero-CLS height)
 	 * ------------------------------------------------------------------ */
@@ -1625,6 +1667,8 @@
 
 	.panel-stage {
 		width: 100%;
+		max-width: var(--kb-content-max);
+		margin-inline: auto;
 		height: 100%;
 		display: flex;
 		flex-direction: column;
@@ -1632,9 +1676,11 @@
 
 	/* Smartbar (exact match to Screenshots 1-3) */
 	.smartbar {
-		height: 50px;
+		height: clamp(48px, 5.2svh, 58px);
 		width: 100%;
-		padding: 5px 10px;
+		max-width: var(--kb-content-max);
+		margin-inline: auto;
+		padding: 5px 12px;
 		display: flex;
 		align-items: center;
 		gap: 6px;
@@ -1858,21 +1904,33 @@
 	}
 
 	/* ------------------------------------------------------------------
-	 * KEY GRID (fills 100% width edge-to-edge, constant height)
+	 * KEY GRID (edge-to-edge on phones/laptops; centered 1280px max on ultrawide)
 	 * ------------------------------------------------------------------ */
 	.keys-stage {
 		position: relative;
 		flex: 1;
 		width: 100%;
-		padding: 4px 6px 4px;
+		max-width: var(--kb-content-max);
+		margin-inline: auto;
+		padding: 5px 10px 6px;
 		display: flex;
 		flex-direction: column;
-		gap: 7px;
+		gap: 8px;
 		min-height: 0;
 	}
 
 	.keys-stage[data-rows='5'] {
-		gap: 5px;
+		gap: 6px;
+	}
+
+	@media (min-width: 1200px) {
+		.keys-stage {
+			padding: 6px 14px 8px;
+			gap: 10px;
+		}
+		.keys-stage[data-rows='5'] {
+			gap: 7px;
+		}
 	}
 
 	@media (max-width: 640px) {
@@ -1890,8 +1948,14 @@
 		width: 100%;
 		display: flex;
 		align-items: stretch;
-		gap: 6px;
+		gap: 7px;
 		min-height: 0;
+	}
+
+	@media (min-width: 1200px) {
+		.key-row {
+			gap: 9px;
+		}
 	}
 
 	.key-row.indented-nine {
@@ -1914,7 +1978,7 @@
 		min-width: 0;
 		height: 100%;
 		padding: 0 2px;
-		border-radius: 8px;
+		border-radius: 10px;
 		border: 1px solid var(--kb-key-border);
 		background: var(--kb-surface);
 		color: var(--kb-on-surface);
@@ -1924,7 +1988,7 @@
 		justify-content: center;
 		cursor: pointer;
 		font-family: var(--font-ui);
-		font-size: clamp(1.1rem, 2.2vw, 1.48rem);
+		font-size: clamp(1.12rem, 1.85vw, 1.68rem);
 		font-weight: 450;
 		line-height: 1;
 		transition:
@@ -1933,7 +1997,13 @@
 	}
 
 	.keys-stage[data-rows='5'] .keycap {
-		font-size: clamp(1rem, 1.9vw, 1.32rem);
+		font-size: clamp(1.02rem, 1.65vw, 1.46rem);
+	}
+
+	@media (max-width: 640px) {
+		.keycap {
+			border-radius: 8px;
+		}
 	}
 
 	@media (hover: hover) and (pointer: fine) {
@@ -1978,11 +2048,11 @@
 
 	.key-hint {
 		position: absolute;
-		top: 3px;
-		right: 5px;
+		top: 4px;
+		right: 6px;
 		font-family: var(--font-ui);
 		font-variant-numeric: tabular-nums;
-		font-size: clamp(0.64rem, 1vw, 0.78rem);
+		font-size: clamp(0.64rem, 0.9vw, 0.84rem);
 		font-weight: 500;
 		line-height: 1;
 		color: var(--kb-on-surface-variant);
@@ -2000,7 +2070,8 @@
 
 	.key-main {
 		display: inline-block;
-		padding-top: 3px;
+		/* Poppins needs 1.4em; a tighter box cuts the tails of g, j, p, q, y */
+		line-height: 1.4;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

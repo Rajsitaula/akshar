@@ -241,8 +241,11 @@
 			/>
 		</div>
 	</div>
+</section>
 
-	<div class="flag-tip-wrap">
+<!-- 1B. BELOW THE FOLD: LAYOUT SWITCH TIP + ALL 16 ORIGINAL AKSHAR KEYBOARD THEMES -->
+<section class="home-section themes-band" aria-labelledby="home-themes-heading">
+	<div class="container">
 		<div class="flag-tip-bar">
 			<span class="flag-tip-badge">
 				<FlagBadge layoutId={activeLayoutId} size="sm" />
@@ -255,12 +258,7 @@
 				)}
 			</p>
 		</div>
-	</div>
-</section>
 
-<!-- 1B. ALL 16 ORIGINAL AKSHAR KEYBOARD THEMES (Live-switches the Hero Keyboard above) -->
-<section class="home-section themes-band" aria-labelledby="home-themes-heading">
-	<div class="container">
 		<div class="section-head split">
 			<div>
 				<h2 id="home-themes-heading">
@@ -517,23 +515,30 @@
 </section>
 
 <style>
-	/* ---------------------------------------------------------------- Hero */
+	/* ---------------------------------------------------------------- Hero
+	 * Full-viewport first impression across ALL screen sizes:
+	 * Navbar + Bold Hero Title + Subtitle + Download Button + Keyboard ONLY.
+	 * Themes, layout tip, Patro, Emoji Studio, etc. begin cleanly after scroll.
+	 * ---------------------------------------------------------------- */
 	.hero-band {
 		width: 100%;
-		padding-top: clamp(1.25rem, 2.8vw, 2.25rem);
-		padding-bottom: clamp(1rem, 2vw, 1.5rem);
+		min-height: calc(100svh - var(--nav-h));
+		padding-top: clamp(1rem, 3svh, 2.6rem);
+		padding-bottom: 0;
 		display: flex;
 		flex-direction: column;
-		gap: clamp(0.9rem, 1.9vw, 1.35rem);
 	}
 
 	.hero-fold {
+		flex: 1;
 		display: flex;
 		flex-direction: column;
-		gap: clamp(0.9rem, 1.9vw, 1.35rem);
+		justify-content: space-between;
+		gap: clamp(0.85rem, 2.2svh, 1.75rem);
 	}
 
 	.hero-top {
+		flex: 1 0 auto;
 		width: 100%;
 		max-width: var(--container-max);
 		margin: 0 auto;
@@ -541,15 +546,16 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		justify-content: center;
 		text-align: center;
-		gap: 0.95rem;
+		gap: clamp(0.75rem, 1.8svh, 1.15rem);
 	}
 
 	.hero-copy {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 0.35rem;
+		gap: 0.4rem;
 		min-width: 0;
 	}
 
@@ -580,21 +586,12 @@
 		width: 100%;
 		margin: 0;
 		padding: 0;
+		flex-shrink: 0;
 	}
 
 	/* Large screens: the first view ends at the keyboard's bottom edge. The keyboard grows with the
 	   screen up to a cap, and any height left over goes around the title. */
 	@media (min-width: 961px) and (min-height: 640px) {
-		.hero-fold {
-			min-height: calc(100vh - var(--nav-h) - 1.25rem);
-			min-height: calc(100dvh - var(--nav-h) - clamp(1.25rem, 2.8vw, 2.25rem));
-		}
-
-		.hero-top {
-			flex: 1;
-			justify-content: center;
-		}
-
 		/* Tall screens have room for a bigger headline */
 		.hero-title {
 			font-size: max(var(--type-display-emphasized), min(8.5vh, 7rem));
@@ -618,20 +615,14 @@
 		}
 	}
 
-	/* Quiet tonal tip pill below the keyboard */
-	.flag-tip-wrap {
-		width: 100%;
-		max-width: var(--container-max);
-		margin: 0 auto;
-		padding: 0 var(--gutter);
-	}
-
+	/* Quiet tonal tip pill placed below the fold right above the Themes section */
 	.flag-tip-bar {
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		gap: 0.65rem;
-		padding: 0.52rem 1rem;
+		padding: 0.56rem 1.05rem;
+		margin-bottom: clamp(1.25rem, 2.6vw, 2rem);
 		border-radius: var(--radius-xl);
 		background: var(--surface-container-low);
 		border: 1px solid var(--outline-hairline);
@@ -658,6 +649,10 @@
 	}
 
 	@media (max-width: 640px) {
+		.hero-band {
+			padding-top: 0.9rem;
+		}
+
 		.flag-tip-bar {
 			align-items: flex-start;
 			justify-content: flex-start;

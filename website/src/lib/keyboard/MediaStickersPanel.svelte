@@ -154,7 +154,7 @@
 			ctx.drawImage(img, 106, 46, 300, 300);
 
 			ctx.fillStyle = style?.text ?? '#ffffff';
-			ctx.font = 'bold 48px "Mukta", "Noto Sans Devanagari", sans-serif';
+			ctx.font = 'bold 48px "Poppins", "Noto Sans Devanagari", sans-serif';
 			ctx.textAlign = 'center';
 			ctx.fillText(item.text, 256, 412, 440);
 
@@ -181,7 +181,7 @@
 
 		ctx.translate(256, 136);
 		ctx.rotate((item.tiltDeg * Math.PI) / 180);
-		ctx.font = '800 68px "Mukta", "Noto Sans Devanagari", sans-serif';
+		ctx.font = '800 68px "Poppins", "Noto Sans Devanagari", sans-serif';
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
 
