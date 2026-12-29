@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
+import dev.patrickgold.florisboard.app.apptheme.AksharPoppinsFontFamily
 import dev.patrickgold.florisboard.app.apptheme.Shapes
 import dev.patrickgold.florisboard.app.apptheme.Typography
 import dev.patrickgold.florisboard.ime.window.LocalWindowController
@@ -86,9 +87,10 @@ fun FlorisImeTheme(content: @Composable () -> Unit) {
         )
     }
 
+    val imeTextStyle = remember { TextStyle(fontFamily = AksharPoppinsFontFamily) }
     val imeContent: @Composable () -> Unit = {
         CompositionLocalProvider(
-            LocalTextStyle provides TextStyle.Default,
+            LocalTextStyle provides imeTextStyle,
         ) {
             ProvideSnyggTheme(
                 snyggTheme = snyggTheme,

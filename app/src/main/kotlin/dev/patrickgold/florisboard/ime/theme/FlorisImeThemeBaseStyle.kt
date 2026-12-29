@@ -16,7 +16,6 @@
 
 package dev.patrickgold.florisboard.ime.theme
 
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,7 +102,6 @@ val FlorisImeThemeBaseStyle = SnyggStylesheet.v2 {
     FlorisImeUi.KeyHint.elementName {
         background = rgbaColor(0, 0, 0, 0f)
         foreground = `var`("--on-surface-variant")
-        fontFamily = genericFontFamily(FontFamily.Monospace)
         fontSize = fontSize(12.sp)
         padding = padding(0.dp, 1.dp, 1.dp, 0.dp)
         textMaxLines = textMaxLines(1)
