@@ -34,6 +34,7 @@ import dev.patrickgold.florisboard.ime.nlp.latin.LatinLanguageProvider
 import dev.patrickgold.florisboard.ime.nlp.nepali.AksharLinguisticsStore
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliDevanagariProvider
 import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliRomanizedProvider
+import dev.patrickgold.florisboard.ime.nlp.nepali.RomanizedWordBoundary
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralRowCounts
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralRowGuard
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
@@ -55,7 +56,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.florisboard.lib.kotlin.collectLatestIn
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 
 private const val BLANK_STR_PATTERN = "^\\s*$"
 private const val NEURAL_STAGE2_DEBOUNCE_MS = 45L
@@ -86,7 +86,8 @@ class NlpManager(context: Context) {
         NepaliDevanagariProvider.ProviderId to ProviderInstanceWrapper(NepaliDevanagariProvider(context)),
     )
 
-    private val suggestionRequestSeq = AtomicLong(0L)
+    /** The newest row with the text it was built for. Space uses it only for exactly that text. */
+    private val rowStore = SuggestionRowStore()
 
     /**
      * Decides whether a late answer of the neural transliteration model may still replace the row.
@@ -94,18 +95,6 @@ class NlpManager(context: Context) {
      * was picked.
      */
     private val neuralRowGuard = NeuralRowGuard()
-    private val internalSuggestionsLock = Any()
-    private var internalSuggestionsSeq: Long = 0L
-    private var internalSuggestionsSubtypeId: Long = Subtype.DEFAULT.id
-    private var internalSuggestions: List<SuggestionCandidate> = emptyList()
-    @Volatile
-    private var lastSuggestedSubtypeId: Long = Subtype.DEFAULT.id
-    @Volatile
-    private var lastSuggestedComposing: String? = null
-    @Volatile
-    private var lastSuggestedCanUsePersonalData: Boolean = false
-    @Volatile
-    private var lastSuggestedOverlayVersion: Long = -1L
 
     private val _activeCandidatesFlow = MutableStateFlow(listOf<SuggestionCandidate>())
     val activeCandidatesFlow = _activeCandidatesFlow.asStateFlow()
@@ -139,7 +128,7 @@ class NlpManager(context: Context) {
             if (!isOn) NeuralTransliteration.switchedOff(appContext)
         }
         subtypeManager.activeSubtypeFlow.collectLatestIn(scope) { subtype ->
-            lastRevertedRawWord = null
+            revertedWord.onTextEdited()
             clearSuggestions()
             preload(subtype)
         }
@@ -250,19 +239,35 @@ class NlpManager(context: Context) {
             || prefs.emoji.suggestionEnabled.get()
             || providerForcesSuggestionOn(subtypeManager.activeSubtype)
 
-    @Volatile
-    private var lastRevertedRawWord: String? = null
+    private val revertedWord = RevertedWordGuard<SuggestionCandidate>()
 
-    fun markRawWordReverted(rawWord: String) {
-        lastRevertedRawWord = rawWord.takeIf { it.isNotEmpty() }
+    /** [candidate] was turned back into the typed letters [rawWord], which start at [wordStart]. */
+    fun onCandidateReverted(rawWord: String, wordStart: Int, candidate: SuggestionCandidate) {
+        revertedWord.onReverted(rawWord, wordStart, candidate)
     }
 
-    fun clearRevertedRawWordIfChanged(currentComposing: String) {
-        val reverted = lastRevertedRawWord ?: return
-        if (currentComposing != reverted) {
-            lastRevertedRawWord = null
-        }
+    /** The user typed, deleted or committed something. Called before the text changes. */
+    fun onTextEdited() = revertedWord.onTextEdited()
+
+    /** The user committed the letters of a reverted candidate as they are: that is a rejection. */
+    private fun recordKeptReversion(subtype: Subtype) {
+        val rejected = revertedWord.takeRejection() ?: return
+        // Decided now, for the field the word is in: the coroutine can run after a change of focus.
+        if (!currentPrivacyDecision().canLearn) return
+        scope.launch { notifySuggestionReverted(subtype, rejected) }
     }
+
+    private fun rowKey(
+        subtype: Subtype,
+        content: EditorContent,
+        canUsePersonalData: Boolean,
+    ) = SuggestionRowStore.Key(
+        subtypeId = subtype.id,
+        composing = content.composingText,
+        previousWords = RomanizedWordBoundary.previousTwoWords(content.textBeforeSelection, content.composingText),
+        canUsePersonalData = canUsePersonalData,
+        overlayVersion = if (canUsePersonalData) AksharLinguisticsStore.userOverlay.snapshot.version else -1L,
+    )
 
     fun suggest(subtype: Subtype, content: EditorContent) {
         if (AksharInputPolicy.isPasswordField(
@@ -273,9 +278,8 @@ class NlpManager(context: Context) {
             clearSuggestions()
             return
         }
-        clearRevertedRawWordIfChanged(content.composingText)
         val decision = currentPrivacyDecision()
-        val reqSeq = suggestionRequestSeq.incrementAndGet()
+        val reqSeq = rowStore.newRequest()
         val targetSubtypeId = subtype.id
         val rowTicket = neuralRowGuard.begin()
         // Taken here, in typing order, so that the newest key press always owns the neural model:
@@ -306,6 +310,12 @@ class NlpManager(context: Context) {
                 else -> emptyList()
             }
             val provider = getSuggestionProvider(subtype)
+            // Taken before the row is built: what is learned meanwhile makes the row outdated.
+            val key = if (provider is NepaliRomanizedProvider) {
+                rowKey(subtype, content, decision.canUsePersonalData)
+            } else {
+                null
+            }
             var refine: (suspend () -> List<SuggestionCandidate>?)? = null
             val suggestions = when {
                 emojiSuggestions.isNotEmpty() && prefs.emoji.suggestionType.get().prefix.isNotEmpty() -> {
@@ -335,49 +345,21 @@ class NlpManager(context: Context) {
                     )
                 }
             }
-            val shouldAssemble = synchronized(internalSuggestionsLock) {
-                if (reqSeq >= internalSuggestionsSeq && subtypeManager.activeSubtype.id == targetSubtypeId) {
-                    internalSuggestionsSeq = reqSeq
-                    internalSuggestionsSubtypeId = targetSubtypeId
-                    internalSuggestions = buildList {
-                        addAll(emojiSuggestions)
-                        addAll(suggestions)
-                    }
-                    true
-                } else {
-                    false
-                }
-            }
-            if (shouldAssemble) {
-                assembleCandidates()
-                lastSuggestedSubtypeId = targetSubtypeId
-                lastSuggestedComposing = content.composingText
-                lastSuggestedCanUsePersonalData = decision.canUsePersonalData
-                lastSuggestedOverlayVersion = if (decision.canUsePersonalData) {
-                    AksharLinguisticsStore.userOverlay.snapshot.version
-                } else {
-                    -1L
-                }
-            }
+            val shouldAssemble = subtypeManager.activeSubtype.id == targetSubtypeId &&
+                rowStore.publish(reqSeq, targetSubtypeId, key, emojiSuggestions + suggestions)
+            if (shouldAssemble) assembleCandidates()
             // Second step: the rule-based row is on screen. Debounce briefly during rapid typing
             // so intermediate prefix letters do not saturate the ONNX worker thread, then wait for
             // the neural model on its own thread and replace the row only if still current.
             val refineStep = refine
             if (shouldAssemble && refineStep != null) {
                 delay(NEURAL_STAGE2_DEBOUNCE_MS)
-                if (!neuralRowGuard.isCurrent(rowTicket) || reqSeq != suggestionRequestSeq.get()) return@launch
+                if (!neuralRowGuard.isCurrent(rowTicket) || !rowStore.isNewestRequest(reqSeq)) return@launch
                 val refined = refineStep() ?: return@launch
-                val replaced = synchronized(internalSuggestionsLock) {
-                    reqSeq == internalSuggestionsSeq &&
-                        reqSeq == suggestionRequestSeq.get() &&
-                        subtypeManager.activeSubtype.id == targetSubtypeId &&
-                        neuralRowGuard.replaceIfCurrent(rowTicket) {
-                            internalSuggestions = buildList {
-                                addAll(emojiSuggestions)
-                                addAll(refined)
-                            }
-                        }
-                }
+                val replaced = subtypeManager.activeSubtype.id == targetSubtypeId &&
+                    rowStore.refine(reqSeq, emojiSuggestions + refined) { swap ->
+                        neuralRowGuard.replaceIfCurrent(rowTicket, swap)
+                    }
                 if (replaced) assembleCandidates()
             }
         }
@@ -387,21 +369,10 @@ class NlpManager(context: Context) {
         // This row comes from somewhere else (glide typing): the neural model must not replace it.
         neuralRowGuard.rowUsed()
         NeuralTransliteration.cancel()
-        val reqSeq = suggestionRequestSeq.incrementAndGet()
+        val reqSeq = rowStore.newRequest()
         val targetSubtypeId = subtypeManager.activeSubtype.id
-        val composingAtCall = editorInstance.activeContent.composingText
-        synchronized(internalSuggestionsLock) {
-            if (reqSeq >= internalSuggestionsSeq) {
-                internalSuggestionsSeq = reqSeq
-                internalSuggestionsSubtypeId = targetSubtypeId
-                internalSuggestions = suggestions
-            }
-        }
-        scope.launch {
-            assembleCandidates()
-            lastSuggestedSubtypeId = targetSubtypeId
-            lastSuggestedComposing = composingAtCall
-        }
+        rowStore.publish(reqSeq, targetSubtypeId, key = null, candidates = suggestions)
+        scope.launch { assembleCandidates() }
     }
 
     /**
@@ -428,6 +399,7 @@ class NlpManager(context: Context) {
         // after the table was emptied, so it is emptied once more when that job has finished.
         lastSuggestionJob?.invokeOnCompletion { AksharLinguisticsStore.endInputSession() }
         neuralRowGuard.wordEnded()
+        revertedWord.onTextEdited()
         NeuralTransliteration.endSession()
     }
 
@@ -435,17 +407,9 @@ class NlpManager(context: Context) {
         // The word the neural model may still be working on is gone.
         neuralRowGuard.wordEnded()
         NeuralTransliteration.cancel()
-        val reqSeq = suggestionRequestSeq.incrementAndGet()
+        val reqSeq = rowStore.newRequest()
         val targetSubtypeId = subtypeManager.activeSubtype.id
-        synchronized(internalSuggestionsLock) {
-            internalSuggestionsSeq = reqSeq
-            internalSuggestionsSubtypeId = targetSubtypeId
-            internalSuggestions = emptyList()
-        }
-        lastSuggestedSubtypeId = targetSubtypeId
-        lastSuggestedComposing = null
-        lastSuggestedCanUsePersonalData = false
-        lastSuggestedOverlayVersion = -1L
+        rowStore.publish(reqSeq, targetSubtypeId, key = null, candidates = emptyList())
         activeCandidates = emptyList()
         scope.launch { assembleCandidates() }
     }
@@ -462,37 +426,31 @@ class NlpManager(context: Context) {
         }
         val content = editorInstance.effectiveContentForNlp()
         val composing = content.composingText
-        if (composing.isEmpty() || composing == lastRevertedRawWord) {
+        if (composing.isEmpty()) return null
+        val activeSubtype = subtypeManager.activeSubtype
+        if (revertedWord.isKept(composing, content.composing.start)) {
+            recordKeptReversion(activeSubtype)
             return null
         }
-        val activeSubtype = subtypeManager.activeSubtype
         val activeProviderId = activeSubtype.nlpProviders.suggestion
         val isRomanizedSubtype = AksharInputPolicy.isTransliterationInputMethod(activeProviderId)
         if (isRomanizedSubtype) {
             val decision = currentPrivacyDecision()
-            val expectedOverlayVersion = if (decision.canUsePersonalData) {
-                AksharLinguisticsStore.userOverlay.snapshot.version
-            } else {
-                -1L
-            }
-            val hasFreshRomanizedCandidates = lastSuggestedSubtypeId == activeSubtype.id &&
-                lastSuggestedComposing == composing &&
-                lastSuggestedCanUsePersonalData == decision.canUsePersonalData &&
-                lastSuggestedOverlayVersion == expectedOverlayVersion &&
-                activeCandidates.any {
+            val row = rowStore.freshRow(rowKey(activeSubtype, content, decision.canUsePersonalData))
+                ?.filter {
                     AksharInputPolicy.isCandidateMatchingActiveSubtype(
                         candidateProviderId = it.sourceProvider?.providerId,
                         activeSubtypeProviderId = activeProviderId,
                     )
                 }
-            if (!hasFreshRomanizedCandidates) {
-                return nepaliRomanizedProvider.resolveAutoCommitCandidateSync(
-                    content = content,
-                    allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
-                    isPrivateSession = decision.isPrivateSession,
-                    canUsePersonalData = decision.canUsePersonalData,
-                )
-            }
+            if (!row.isNullOrEmpty()) return row.firstOrNull { it.isEligibleForAutoCommit }
+            // The row for this word is not there yet or was built for other text.
+            return nepaliRomanizedProvider.resolveAutoCommitCandidateSync(
+                content = content,
+                allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
+                isPrivateSession = decision.isPrivateSession,
+                canUsePersonalData = decision.canUsePersonalData,
+            )
         }
         val candidate = activeCandidates.firstOrNull { candidate ->
             candidate.isEligibleForAutoCommit &&
@@ -501,11 +459,7 @@ class NlpManager(context: Context) {
                     activeSubtypeProviderId = activeProviderId,
                 )
         } ?: return null
-        val isRomanizedProvider = candidate.sourceProvider?.providerId == NepaliRomanizedProvider.ProviderId
-        if (!isRomanizedProvider && !prefs.correction.autoCorrect.get()) {
-            return null
-        }
-        return candidate
+        return candidate.takeIf { prefs.correction.autoCorrect.get() }
     }
 
     suspend fun notifySuggestionAccepted(
@@ -580,13 +534,7 @@ class NlpManager(context: Context) {
                     isPrivateSession = clipboardPrivate,
                     canUsePersonalData = decision.canUsePersonalData,
                 ).ifEmpty {
-                    buildList {
-                        synchronized(internalSuggestionsLock) {
-                            if (internalSuggestionsSubtypeId == subtypeManager.activeSubtype.id) {
-                                addAll(internalSuggestions)
-                            }
-                        }
-                    }
+                    rowStore.candidatesFor(subtypeManager.activeSubtype.id)
                 }
             }
             else -> emptyList()

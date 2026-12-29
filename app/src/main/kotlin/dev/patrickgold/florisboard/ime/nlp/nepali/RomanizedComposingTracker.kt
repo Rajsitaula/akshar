@@ -20,6 +20,7 @@ import dev.patrickgold.florisboard.ime.editor.EditorContent
 import dev.patrickgold.florisboard.ime.editor.EditorRange
 import dev.patrickgold.florisboard.ime.editor.OperationUnit
 import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
+import kotlin.math.abs
 
 /**
  * Lightweight, bounded, pure-Kotlin shadow composing buffer for Romanized Nepali transliteration.
@@ -35,11 +36,18 @@ import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
 class RomanizedComposingTracker {
     companion object {
         const val MAX_TOKEN_LENGTH: Int = 64
+        private const val MAX_CLOSED_LENGTH: Int = 128
         private val SENTENCE_BREAK_CHARS = charArrayOf('.', '।', '॥', '?', '!', '\n')
     }
 
     private val tokenBuffer = StringBuilder()
     private var prevCommittedWord: String? = null
+
+    /** The known text directly before the active token, for returning into a finished Latin word. */
+    private val closedText = StringBuilder()
+
+    /** Cursor distance of the last own replacement, until the editor has reported it. */
+    private var ownCursorJump: Int? = null
 
     @get:Synchronized
     val currentToken: String
@@ -63,30 +71,54 @@ class RomanizedComposingTracker {
         if (text.isEmpty()) return
         val allTokenChars = text.all { AksharInputPolicy.isRomanizedTokenChar(it) }
         if (allTokenChars) {
+            // Letters added to a finished Latin word: all of it is one word again.
+            if (tokenBuffer.isEmpty() && text[0].isLetterOrDigit()) reopenClosedWord()
             if (tokenBuffer.length + text.length <= MAX_TOKEN_LENGTH) {
                 tokenBuffer.append(text)
             } else {
                 // Exceeded reasonable single-word length; stop tracking to avoid unsafe deletions.
                 tokenBuffer.setLength(0)
+                closedText.setLength(0)
                 prevCommittedWord = null
             }
         } else {
             if (tokenBuffer.isNotEmpty()) {
+                closedText.append(tokenBuffer)
                 prevCommittedWord = tokenBuffer.toString().takeIf { it.isNotBlank() }
                 tokenBuffer.setLength(0)
             }
             if (text.any { it in SENTENCE_BREAK_CHARS }) {
                 prevCommittedWord = null
             }
+            appendClosed(text)
         }
+    }
+
+    private fun appendClosed(text: String) {
+        closedText.append(text)
+        if (closedText.length > MAX_CLOSED_LENGTH) closedText.delete(0, closedText.length - MAX_CLOSED_LENGTH)
+    }
+
+    /** Makes the Latin word at the end of the closed text, if there is one, the active token. */
+    private fun reopenClosedWord() {
+        var start = closedText.length
+        while (start > 0 && AksharInputPolicy.isRomanizedTokenChar(closedText[start - 1])) start--
+        if (start == closedText.length) return
+        if (closedText.length - start <= MAX_TOKEN_LENGTH) tokenBuffer.append(closedText, start, closedText.length)
+        closedText.setLength(start)
+        prevCommittedWord = null
     }
 
     /**
      * Records that the active shadow token was replaced with [committedText] (for example `नमस्ते`).
+     *
+     * @param replacedLength number of characters deleted from the editor for it.
      */
     @Synchronized
-    fun onCandidateCommitted(committedText: String) {
+    fun onCandidateCommitted(committedText: String, replacedLength: Int = committedText.length) {
         tokenBuffer.setLength(0)
+        appendClosed(committedText)
+        ownCursorJump = (committedText.length - replacedLength).takeIf { abs(it) > 1 }
         prevCommittedWord = committedText.trim().takeIf { it.isNotEmpty() }
     }
 
@@ -101,13 +133,42 @@ class RomanizedComposingTracker {
                     tokenBuffer.setLength(tokenBuffer.length - 1)
                 } else {
                     prevCommittedWord = null
+                    deleteFromClosedText()
                 }
             }
             OperationUnit.WORDS -> {
                 tokenBuffer.setLength(0)
+                closedText.setLength(0)
                 prevCommittedWord = null
             }
         }
+    }
+
+    private fun deleteFromClosedText() {
+        val last = closedText.lastOrNull() ?: return
+        if (last.code !in 0x20..0x7E) {
+            // How much the editor deletes for one key press is only known for plain ASCII.
+            closedText.setLength(0)
+            return
+        }
+        closedText.setLength(closedText.length - 1)
+        if (AksharInputPolicy.isRomanizedTokenChar(last)) reopenClosedWord()
+    }
+
+    /**
+     * The editor reported that the cursor went from [oldEnd] to [newStart]. Typing and deleting
+     * move it by one and an own replacement by a known distance, which can be reported after the
+     * next letter was typed. Any other movement is the user's and ends the token.
+     */
+    @Synchronized
+    fun onCursorMoved(oldEnd: Int, newStart: Int) {
+        val distance = newStart - oldEnd
+        if (abs(distance) <= 1) return
+        if (distance == ownCursorJump) {
+            ownCursorJump = null
+            return
+        }
+        onReset()
     }
 
     /**
@@ -117,6 +178,8 @@ class RomanizedComposingTracker {
     @Synchronized
     fun onReset() {
         tokenBuffer.setLength(0)
+        closedText.setLength(0)
+        ownCursorJump = null
         prevCommittedWord = null
     }
 
