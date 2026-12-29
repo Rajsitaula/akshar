@@ -41,7 +41,6 @@ import dev.patrickgold.florisboard.ime.text.gestures.AksharSwipeTypingPolicy
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.nlpManager
 import org.akshar.linguistics.NepaliCoreLexicon
-import org.akshar.linguistics.NepaliTypingContext
 import org.akshar.linguistics.RomanizedNepaliTransliterator
 import org.akshar.linguistics.Stage1Result
 import org.akshar.linguistics.TransliterationCandidate
@@ -107,10 +106,10 @@ class NepaliRomanizedProvider(
             if (rawTyped != null) {
                 if (transliterator.isBypassedToken(rawTyped)) return
                 if (overlay.expansionFor(rawTyped) == accepted) return
-                rawInput = rawTyped
+                rawInput = transliterator.learningInputOf(rawTyped, overlay)
                 isVerbatim = false
             } else if (!wordCandidate.isEligibleForUserRemoval && !transliterator.isBypassedToken(accepted)) {
-                rawInput = accepted
+                rawInput = transliterator.learningInputOf(accepted, overlay)
                 isVerbatim = true
             } else {
                 return
@@ -135,15 +134,18 @@ class NepaliRomanizedProvider(
 
         /**
          * Pure helper recording both correction rejection and Romanized preference rejection when a
-         * candidate is reverted by the user.
+         * candidate is reverted by the user. With a [transliterator] all case variants of a word the
+         * engine knows share one record, as they do for accepted candidates.
          */
         internal fun recordRejectionForReverted(
             candidate: SuggestionCandidate,
             overlay: UserLexiconOverlay,
             epochDay: Long,
+            transliterator: RomanizedNepaliTransliterator? = null,
         ) {
-            val rawTyped = (candidate as? WordSuggestionCandidate)?.rawTypedText?.toString()?.trim()
+            val typed = (candidate as? WordSuggestionCandidate)?.rawTypedText?.toString()?.trim()
                 ?: candidate.secondaryText?.toString()?.trim().orEmpty()
+            val rawTyped = transliterator?.learningInputOf(typed, overlay) ?: typed
             val rejected = candidate.text.toString().trim()
             if (rawTyped.isNotEmpty() && rejected.isNotEmpty() &&
                 PersonalizationPrivacyGate.isRecordableText(rawTyped) &&
@@ -606,19 +608,7 @@ class NepaliRomanizedProvider(
         breakIterators: BreakIteratorGroup,
         localLastCommitPosition: Int,
     ): EditorRange {
-        val end = textBeforeSelection.length
-        if (end == 0) return EditorRange.Unspecified
-        val floor = localLastCommitPosition.coerceIn(0, end)
-        var start = end
-        while (start > floor) {
-            val ch = textBeforeSelection[start - 1]
-            if (AksharInputPolicy.isRomanizedTokenChar(ch)) {
-                start--
-            } else {
-                break
-            }
-        }
-        return if (start < end) EditorRange(start, end) else EditorRange.Unspecified
+        return RomanizedWordBoundary.composingRange(textBeforeSelection, localLastCommitPosition)
     }
 
     override suspend fun notifySuggestionAccepted(
@@ -649,6 +639,8 @@ class NepaliRomanizedProvider(
             transliterator = AksharLinguisticsStore.romanizedTransliterator,
             epochDay = AksharLinguisticsStore.currentEpochDay(),
         )
+        // A choice may have been learned: it is written a little later, on the store's own thread.
+        AksharLinguisticsStore.markPersonalizationDirty()
         // Opt-in diagnostics: which candidate was taken for a typed word. This point is reached only
         // where the keyboard may learn, so never in a password, incognito or no-learning field.
         val typed = (candidate as? WordSuggestionCandidate)?.rawTypedText?.toString()?.trim()
@@ -665,7 +657,9 @@ class NepaliRomanizedProvider(
             candidate = candidate,
             overlay = AksharLinguisticsStore.userOverlay,
             epochDay = AksharLinguisticsStore.currentEpochDay(),
+            transliterator = AksharLinguisticsStore.romanizedTransliterator,
         )
+        AksharLinguisticsStore.markPersonalizationDirty()
     }
 
     override suspend fun removeSuggestion(subtype: Subtype, candidate: SuggestionCandidate): Boolean {
@@ -736,5 +730,5 @@ class NepaliRomanizedProvider(
     private fun extractPreviousTwoWords(
         textBeforeSelection: String,
         currentComposing: String,
-    ): Pair<String?, String?> = NepaliTypingContext.previousTwoWords(textBeforeSelection, currentComposing)
+    ): Pair<String?, String?> = RomanizedWordBoundary.previousTwoWords(textBeforeSelection, currentComposing)
 }

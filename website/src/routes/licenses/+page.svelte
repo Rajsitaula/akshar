@@ -78,13 +78,13 @@
 			)
 		},
 		{
-			component: 'Noto Sans Devanagari & Mukta (Web UI Fonts)',
+			component: 'Poppins & Noto Sans Devanagari (App, Keyboard & Web Fonts)',
 			license: 'SIL OFL 1.1',
-			attribution: 'Google (Noto Project) & Ek Type (Mukta)',
+			attribution: 'The Poppins Project Authors (Indian Type Foundry) & Google (Noto Project)',
 			notes: pickText(
 				prefs.locale,
-				'Self-hosted under website/static/fonts/ with full OFL-1.1 license texts.',
-				'website/static/fonts/ भित्र पूर्ण OFL-1.1 इजाजतपत्रसहित स्व-होस्ट गरिएका फन्ट।'
+				'Bundled locally in Android app/src/main/res/font/ and self-hosted under website/static/fonts/ with full OFL-1.1 license texts. Poppins is modified: its Devanagari digits are removed so Noto Sans Devanagari draws them.',
+				'एन्ड्रोइड app/src/main/res/font/ र website/static/fonts/ भित्र पूर्ण OFL-1.1 इजाजतपत्रसहित स्व-होस्ट गरिएका फन्ट। Poppins परिमार्जित छ: यसका देवनागरी अङ्क हटाइएका छन्, ती Noto Sans Devanagari ले देखाउँछ।'
 			)
 		},
 		{

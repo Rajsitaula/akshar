@@ -154,7 +154,7 @@ Before invoking phonetic expansion, Akshar inspects the active composing token a
 A compiled, weighted Finite-State Transducer (FST) expands the Latin input into a bounded lattice (beam width = 24) of valid Devanagari syllables:
 - **Multi-Convention Consonant Rules:**
   - Aspirates & digraphs: `kh→ख`, `gh→घ`, `ch/c→च`, `chh/ch→छ`, `jh→झ`, `th→थ/ठ`, `dh→ध/ढ`, `ph/f→फ`, `bh→भ`, `sh→श/ष`, `ksh/x→क्ष`, `tr→त्र`, `gy/gya/jn→ज्ञ`, `shr→श्र`.
-  - Case-sensitive explicit overrides (highest prior weight when user shifts): `T→ट`, `Th→ठ`, `D→ड`, `Dh→ढ`, `N→ण`, `S→श/ष`, `R→ऋ/ृ`, `O→ओ`.
+  - Letter case carries no meaning: `Hamro`, `HAMRO` and `haMro` are read as `hamro` (`RomanWordCase`). An early design gave Shift a meaning (`T→ट`, `N→ण`); the engine never implemented it. The only capitals that matter are those that join English words (`getText`), which mark an identifier.
   - Lowercase ambiguity expansion: `t→{त, ट}`, `d→{द, ड}`, `n→{न, ण, ं, ँ, ङ, ञ}`, `s→{स, श, ष}`, `w/v→{व, ब}`, `ri/rri→{रि, री, ऋ, ृ}`.
 - **Contextual Schwa Deletion & Vowel Rules:**
   - Word-initial vowels produce independent vowels (`a→अ/आ`, `aa→आ`, `i→इ/ई`, `u→उ/ऊ`, `e→ए`, `ai→ऐ`, `o→ओ`, `au→औ`, `ri→ऋ`).

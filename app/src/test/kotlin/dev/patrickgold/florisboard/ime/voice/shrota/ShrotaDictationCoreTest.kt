@@ -233,7 +233,8 @@ class ShrotaDictationCoreTest {
         await("microphone opened") { host.microphones.size == 1 }
         assertTrue(host.microphones[0].drained.await(10, TimeUnit.SECONDS), "audio was not read during loading")
         await("listening state") { core.state.value == VoiceState.Listening }
-        assertEquals(1, host.loads.get())
+        // Loading runs on its own thread, which may start after the state changes.
+        await("model load started") { host.loads.get() == 1 }
         assertTrue(host.models.isEmpty(), "the model must still be loading")
         assertTrue(recorder.segments.isEmpty())
 

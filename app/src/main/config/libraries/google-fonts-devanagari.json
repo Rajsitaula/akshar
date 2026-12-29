@@ -1,11 +1,11 @@
 {
   "uniqueId": "google-fonts-devanagari",
-  "name": "Devanagari Display Fonts (Yatra One, Kalam Bold, Rozha One)",
-  "artifactVersion": "1.0",
-  "description": "Unmodified open-source Devanagari display font binaries bundled under app/src/main/res/font/ for offline artistic Nepali text stickers: Yatra One (Copyright 2014 The Yatra Project Authors), Kalam Bold (Copyright (c) 2014, Indian Type Foundry), and Rozha One (Copyright (c) 2014, Indian Type Foundry). Distributed under the SIL Open Font License 1.1 (OFL-1.1).",
+  "name": "Open-Source UI & Devanagari Fonts (Poppins, Yatra One, Kalam Bold, Rozha One)",
+  "artifactVersion": "1.1",
+  "description": "SIL Open Font License 1.1 (OFL-1.1) Latin + Devanagari font binaries bundled under app/src/main/res/font/: Poppins v4.004 (Regular, Medium, SemiBold, Bold, ExtraBold; Copyright 2020 The Poppins Project Authors, https://github.com/itfoundry/Poppins; with only the ten Devanagari digit mappings (U+0966 to U+096F) removed, because Poppins draws them as Latin digits) for Akshar's app UI and keyboard typography, plus the unmodified Yatra One (Copyright 2014 The Yatra Project Authors), Kalam Bold (Copyright (c) 2014, Indian Type Foundry), and Rozha One (Copyright (c) 2014, Indian Type Foundry) for offline artistic Nepali text stickers.",
   "developers": [
     {
-      "name": "The Yatra Project Authors & Indian Type Foundry",
+      "name": "The Poppins Project Authors, The Yatra Project Authors & Indian Type Foundry",
       "organisationUrl": "https://github.com/google/fonts"
     }
   ],

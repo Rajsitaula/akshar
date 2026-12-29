@@ -145,7 +145,8 @@ From `NepaliFullStopSession.kt`. It lives in `app/`, not `core/`, so it is the o
 ### 3.4 Romanized typing
 
 - Letters stay Latin while composing. The first candidate is committed on space when it is marked auto-commit.
-- Addresses, e-mails, `@handles`, `#tags`, anything with a digit or `_`, and camelCase are left alone.
+- Addresses, e-mails, `@handles`, `#tags` and anything with a digit or `_` are left alone. Letters are read the same in every
+  case pattern (`sathi`, `SATHI`, `saTHI`), and the row keeps the letters as they were typed.
 - English words lead when they have no explicit Nepali reading: `meeting` stays Latin, `ram` gives राम.
 - Number words offer digits lower in the row: `pachas` → पचास … ५०.
 - `x` is छ by default and क्ष in known Sanskrit contexts.

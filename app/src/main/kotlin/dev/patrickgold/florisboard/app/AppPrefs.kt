@@ -663,6 +663,25 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         )
     }
 
+    val personalization = Personalization()
+    inner class Personalization {
+        /**
+         * Keeps what the user chose on purpose in ordinary fields (the candidate picked for a
+         * Romanized input, undone corrections, removed suggestions) across restarts, in a file on
+         * this device that is never backed up. Off: nothing is read or written, and choices live
+         * until the keyboard process ends, as before. Incognito, no-learning and password fields
+         * record nothing either way.
+         */
+        val enabled = boolean(
+            key = "personalization__enabled",
+            default = true,
+        )
+        val lastDecayEpochDay = long(
+            key = "personalization__last_decay_epoch_day",
+            default = 0L,
+        )
+    }
+
     val physicalKeyboard = PhysicalKeyboard()
     inner class PhysicalKeyboard {
         val showOnScreenKeyboard = boolean(

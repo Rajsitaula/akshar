@@ -1410,6 +1410,8 @@
     <string name="akshar__setup__appearance__height_preset_tall">अग्लो</string>
     <string name="akshar__setup__appearance__height_preset_extra_tall">धेरै अग्लो</string>
     <string name="akshar__setup__appearance__reset_height">रिसेट</string>
+    <string name="akshar__dictionary__save_choices__label">मेरो शब्द छनोट सम्झनुहोस्</string>
+    <string name="akshar__dictionary__save_choices__summary">तपाईंले छानेका सुझाव यही यन्त्रमा सुरक्षित रहन्छन्, त्यसैले किबोर्ड फेरि सुरु हुँदा पनि अगाडि आउँछन्। कहिल्यै अपलोड वा ब्याकअप हुँदैन। बन्द गर्दा किबोर्ड फेरि सुरु भएपछि नयाँ छनोट बिर्सिन्छ। सुरक्षित छनोट हटाउन सिकेको टाइपिङ डेटा मेटाउनुहोस्।</string>
     <string name="akshar__dictionary__clear_learned__label">सिकेको टाइपिङ डेटा मेटाउनुहोस्</string>
     <string name="akshar__dictionary__clear_learned__summary">स्थानीय रूपमा सिकेको शब्द प्रयोग, सन्दर्भ र पूर्ववत इतिहास रिसेट गर्नुहोस् (व्यक्तिगत शब्दहरू सुरक्षित रहन्छन्)</string>
     <string name="akshar__dictionary__clear_learned__confirm">स्थानीय रूपमा सिकेको शब्द प्रयोग, सन्दर्भ जोडी र स्वतः सुधार अस्वीकृति इतिहास मेटाउने हो? तपाईंले सुरक्षित गरेका व्यक्तिगत शब्दकोश र सर्टकटहरू हट्ने छैनन्।</string>

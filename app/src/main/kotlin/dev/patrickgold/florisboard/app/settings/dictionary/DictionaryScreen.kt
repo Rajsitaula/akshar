@@ -66,6 +66,12 @@ fun DictionaryScreen() = FlorisScreen {
             onClick = { navController.navigate(Routes.Settings.UserDictionary(UserDictionaryType.FLORIS)) },
             enabledIf = { prefs.dictionary.enableFlorisUserDictionary isEqualTo true },
         )
+        // Off keeps new choices in memory only. The saved file is deleted by the entry below.
+        SwitchPreference(
+            prefs.personalization.enabled,
+            title = stringRes(R.string.akshar__dictionary__save_choices__label),
+            summary = stringRes(R.string.akshar__dictionary__save_choices__summary),
+        )
         Preference(
             title = stringRes(R.string.akshar__dictionary__clear_learned__label),
             summary = stringRes(R.string.akshar__dictionary__clear_learned__summary),

@@ -311,7 +311,22 @@ ksp {
     arg("room.expandProjection", "true")
 }
 
+// Robolectric would download its Android jar itself while the tests run, without a retry or a cache,
+// and one failed request fails the build. Gradle resolves the jar instead and the tests stay offline.
+val robolectricSdk = configurations.create("robolectricSdk") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdk")
+val syncRobolectricSdk = tasks.register<Sync>("syncRobolectricSdk") {
+    from(robolectricSdk)
+    into(robolectricSdkDir)
+}
+
 tasks.withType<Test> {
+    dependsOn(syncRobolectricSdk)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricSdkDir.get().asFile.absolutePath)
     testLogging {
         events = setOf(TestLogEvent.FAILED, TestLogEvent.PASSED, TestLogEvent.SKIPPED)
     }
@@ -380,6 +395,7 @@ dependencies {
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    robolectricSdk(libs.robolectric.android.all)
     testImplementation(libs.turbine)
     testRuntimeOnly(libs.junit.vintage.engine)
     androidTestImplementation(libs.androidx.test.ext)

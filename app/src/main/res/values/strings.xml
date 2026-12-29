@@ -1429,6 +1429,8 @@
     <string name="akshar__setup__appearance__height_preset_tall">Tall</string>
     <string name="akshar__setup__appearance__height_preset_extra_tall">Extra tall</string>
     <string name="akshar__setup__appearance__reset_height">Reset</string>
+    <string name="akshar__dictionary__save_choices__label">Remember my word choices</string>
+    <string name="akshar__dictionary__save_choices__summary">Keeps the suggestions you pick on this device, so they still come first after a restart. Never uploaded or backed up. When off, choices are forgotten when the keyboard restarts. To delete saved choices, clear learned typing data.</string>
     <string name="akshar__dictionary__clear_learned__label">Clear learned typing data</string>
     <string name="akshar__dictionary__clear_learned__summary">Reset locally learned word recency, contextual bigrams &amp; undo history (keeps personal words)</string>
     <string name="akshar__dictionary__clear_learned__confirm">Clear locally learned word usage, contextual bigrams, and autocorrect rejection history? Your saved personal dictionary words and shortcuts will not be removed.</string>

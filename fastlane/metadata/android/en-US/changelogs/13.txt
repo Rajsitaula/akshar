@@ -1,0 +1,6 @@
+[Alpha] v0.9.0-alpha.4
+- Romanized Nepali works the same with capital or small letters
+- Deleting and retyping part of a word no longer leaves Roman letters
+- Pick a suggestion three times and it comes first, also after a restart. Saved only on your phone; you can turn it off or clear it in Settings > User dictionaries
+- New Poppins font in the app and on the keys
+- Not yet tested on a physical phone by the project

@@ -395,7 +395,7 @@ Each Akshar Nepali layout registers in `layouts.characters` with `direction: "lt
 
 - **Touch Surface:** Standard 3-row Latin QWERTY (`q..p`, `a..l`, `z..m`) paired with optional `numericRow/devanagari.json` (`१–०` with `1–0` popups) and Devanagari danda `।` on the bottom action bar (long-press `.` for ASCII period).
 - **Live Phonetic Transliteration Bar:** Typing Latin sequences (e.g., `ma ghar janchhu`, `swatantrata`, `kathmandu`) updates the candidate strip in real time with ranked Devanagari candidates (`म घर जान्छु`, `स्वतन्त्रता`, `काठमाडौं`) while **always preserving the verbatim Latin/English token** as a 1-tap candidate so Nepali-English code-switching (`"meeting 3 baje chha"`) works without toggling layouts.
-- **Explicit Case Disambiguation:** Shift allows explicit retroflex/palatal/aspirated hints (`T`→`ट`, `D`→`ड`, `N`→`ण`, `S`→`श/ष`) when the user wants to override statistical ranking, while lowercase input still ranks retroflexes automatically via dictionary lookup.
+- **Letter Case:** Shift and caps lock do not change the reading of a Roman word: `Hamro`, `HAMRO` and `haMro` give the candidates of `hamro`. Retroflexes (`ट`, `ड`, `ण`) are ranked automatically via dictionary lookup.
 - **Engine Architecture:** Full 5-stage hybrid transliteration pipeline is documented in [`docs/LANGUAGE_ENGINE.md` §3](./LANGUAGE_ENGINE.md).
 
 ### 6.2 Direct Nepali Alphabet (`nepali_alphabet` - सरल नेपाली वर्णमाला)

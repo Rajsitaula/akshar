@@ -122,8 +122,8 @@
 			<p class="card-copy">
 				{pickText(
 					prefs.locale,
-					'The bundled transliteration model has no network code and never runs in password fields. In Incognito sessions or no-personalized-learning fields, nothing is cached, learned, or logged. You can turn it off in Settings, Typing, Neural transliteration.',
-					'यसमा नेटवर्क कोड छैन र पासवर्ड फिल्डमा कहिल्यै चल्दैन। Incognito वा सिकाइ निषेध गरिएका फिल्डमा केही पनि बचत वा लग हुँदैन। Settings, Typing, Neural transliteration बाट बन्द गर्न सकिन्छ।'
+					'The bundled transliteration model has no network code and never runs in password fields. In Incognito sessions or no-personalized-learning fields, nothing is cached, learned, or logged. You can turn it off in Settings, Typing, Neural transliteration. In ordinary fields the keyboard remembers the suggestions you pick, in one private file on your phone that is never uploaded or backed up; Settings, User dictionaries turns this off or clears it.',
+					'यसमा नेटवर्क कोड छैन र पासवर्ड फिल्डमा कहिल्यै चल्दैन। Incognito वा सिकाइ निषेध गरिएका फिल्डमा केही पनि बचत वा लग हुँदैन। Settings, Typing, Neural transliteration बाट बन्द गर्न सकिन्छ। सामान्य फिल्डमा तपाईंले छानेका सुझाव फोनभित्रको एउटा निजी फाइलमा सम्झिन्छ, जुन कहिल्यै अपलोड वा ब्याकअप हुँदैन; Settings, User dictionaries बाट बन्द गर्न वा मेटाउन सकिन्छ।'
 				)}
 			</p>
 		</section>

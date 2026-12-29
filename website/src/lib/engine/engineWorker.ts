@@ -58,6 +58,54 @@ function warmUp(): EngineInfo {
 	return engineInfo();
 }
 
+/**
+ * A plain Latin word with a capital after a small letter (`saTHI`, `GitHub`). The engine keeps such a
+ * token as it is and offers nothing else, so it is asked for the same letters in small ones instead.
+ */
+const isMixedCase = (word: string) => /^[A-Za-z]*[a-z][A-Z][A-Za-z]*$/.test(word);
+
+/** Nothing but the typed letters came back. */
+const isVerbatimOnly = (row: Candidate[]) => row.every((candidate) => candidate.isVerbatim);
+
+const withTypedCase = (row: Candidate[], typed: string): Candidate[] =>
+	row.map((candidate) => (candidate.isVerbatim ? { ...candidate, text: typed } : candidate));
+
+function wordRow(
+	input: string,
+	previousWord: string | null,
+	maxCandidates: number,
+	beforePreviousWord: string | null
+): Candidate[] {
+	const ask = (word: string) => transliterateWord(word, previousWord, maxCandidates, beforePreviousWord);
+	const row = ask(input);
+	const typed = input.trim();
+	if (!isMixedCase(typed) || !isVerbatimOnly(row)) return row;
+	return withTypedCase(ask(typed.toLowerCase()), typed);
+}
+
+function sentence(input: string, overridesJson: string | null, maxCandidates: number): SentenceResult {
+	const result = transliterateSentence(input, overridesJson, maxCandidates);
+	const folded = result.tokens.map(({ raw, isWord, candidates }) =>
+		isWord && isMixedCase(raw) && isVerbatimOnly(candidates) ? raw.toLowerCase() : raw
+	);
+	if (result.tokens.every(({ raw }, index) => raw === folded[index])) return result;
+
+	// Only the case of letters differs, so the pieces are the same ones, and the words after a folded
+	// one get its Nepali form as their context.
+	const overrides = JSON.parse(overridesJson ?? '{}') as Record<number, string>;
+	const tokens = transliterateSentence(folded.join(''), overridesJson, maxCandidates).tokens.map((token, index) => {
+		const { raw } = result.tokens[index];
+		if (raw === token.raw) return token;
+		return {
+			...token,
+			raw,
+			selected: index in overrides || token.selected !== token.raw ? token.selected : raw,
+			candidates: withTypedCase(token.candidates, raw)
+		};
+	});
+	return { output: tokens.map(({ selected }) => selected).join(''), tokens };
+}
+
 async function answer(request: EngineRequest): Promise<EngineAnswer> {
 	switch (request.type) {
 		case 'start':
@@ -68,14 +116,14 @@ async function answer(request: EngineRequest): Promise<EngineAnswer> {
 			return warmUp();
 		}
 		case 'word':
-			return transliterateWord(
+			return wordRow(
 				request.input,
 				request.previousWord,
 				request.maxCandidates,
 				request.beforePreviousWord
 			);
 		case 'sentence':
-			return transliterateSentence(request.input, request.overridesJson, request.maxCandidates);
+			return sentence(request.input, request.overridesJson, request.maxCandidates);
 		case 'endSession':
 			endInputSession();
 			return null;

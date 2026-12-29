@@ -49,6 +49,9 @@ import org.akshar.linguistics.softmax
  *   With this evidence in use the model cannot count against a candidate by more than
  *   [modelDeficitCap] below its own best: a short form such as `tha` for `थाहा` is no spelling the
  *   model can score.
+ * - the user's own choice for the typed letters, as the last step
+ *   ([UserLexiconOverlay.applyRomanizedChoice]): the word picked again and again closes its gap to
+ *   the best candidate and, from three consistent picks, leads the row. One pick changes no first place.
  * - optionally `ruleBonus + ruleFirstBonus * ruleRankDecay^rank` for a candidate of the rule engine
  *   (rank 0 is its first). With a decay above zero its first few candidates keep some support,
  *   which is a way to keep several forms of one verb ending in the row.
@@ -275,6 +278,14 @@ class NeuralPrimaryRanker(
                 val after = shifted[word] ?: continue
                 if (after != before) scores[word] = before + config.contextScale * (after - before)
             }
+        }
+        // Last, as in the rule engine: the word the user keeps choosing for these letters moves up and
+        // leads once the choice is confirmed, whatever the model and the lexicon make of it. Without
+        // this step the bounded personal boost above could not close the wide gaps of this ranking,
+        // and the word chosen again and again stayed second.
+        if (overlay != null && config.personalScale > 0.0) {
+            // A pick is worth its boost here and once more through the rule engine's margin.
+            overlay.applyRomanizedChoice(input.token, scores, config.personalScale + config.ruleMarginWeight)
         }
         return scores.entries
             .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
