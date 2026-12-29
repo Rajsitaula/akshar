@@ -16,6 +16,7 @@
 
 package dev.patrickgold.florisboard.app
 
+import dev.patrickgold.florisboard.ime.nlp.personalization.PersonalizationStore
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
@@ -43,7 +44,20 @@ class BackupRulesXmlTest {
             "personal",
             "learn",
             "clipboard",
+            "no_backup",
         )
+    }
+
+    private fun ruleCoversRootRelativePath(domain: String, path: String, targetRootRelativePath: String): Boolean {
+        val normDomain = domain.trim().lowercase()
+        val normPath = path.trim().replace('\\', '/').trim('/').lowercase()
+        val normTarget = targetRootRelativePath.trim().replace('\\', '/').trim('/').lowercase()
+        if (normDomain.contains("no_backup")) return true
+        if (normDomain != "root") return false
+        if (normPath.isEmpty() || normPath == ".") return true
+        return normPath == normTarget ||
+            normTarget.startsWith("$normPath/") ||
+            normPath.startsWith("$normTarget/")
     }
 
     private fun resolveAppDir(): File {
@@ -181,5 +195,41 @@ class BackupRulesXmlTest {
         val deviceTransferSections = directChildElements(root, "device-transfer")
         assertEquals(1, deviceTransferSections.size, "Expected exactly one <device-transfer> section")
         assertSectionMatchesAllowlist(deviceTransferSections.first(), "res/xml/data_extraction_rules.xml <device-transfer>")
+    }
+
+    @Test
+    fun `no backup or extraction include rule covers no_backup personalization directory`() {
+        val appDir = resolveAppDir()
+        val targetPath = "no_backup/${PersonalizationStore.DIRECTORY_NAME}"
+        assertEquals("no_backup/personalization", targetPath)
+        assertEquals("learned-v1.tsv", PersonalizationStore.FILE_NAME)
+
+        val backupDoc = parseXml(File(appDir, "src/main/res/xml/backup_rules.xml"))
+        val extractionDoc = parseXml(File(appDir, "src/main/res/xml/data_extraction_rules.xml"))
+
+        val sections = listOf(
+            "backup_rules.xml <full-backup-content>" to backupDoc.documentElement,
+            "data_extraction_rules.xml <cloud-backup>" to directChildElements(
+                extractionDoc.documentElement,
+                "cloud-backup",
+            ).single(),
+            "data_extraction_rules.xml <device-transfer>" to directChildElements(
+                extractionDoc.documentElement,
+                "device-transfer",
+            ).single(),
+        )
+
+        for ((label, section) in sections) {
+            val includes = directChildElements(section, "include")
+            assertTrue(includes.isNotEmpty(), "$label must keep allowlist <include> semantics")
+            for (rule in includes) {
+                val domain = rule.getAttribute("domain").trim()
+                val path = rule.getAttribute("path").trim()
+                assertFalse(
+                    ruleCoversRootRelativePath(domain, path, targetPath),
+                    "$label include rule domain='$domain' path='$path' must not cover '$targetPath'",
+                )
+            }
+        }
     }
 }

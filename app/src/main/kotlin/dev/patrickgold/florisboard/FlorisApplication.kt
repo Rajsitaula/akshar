@@ -37,6 +37,8 @@ import dev.patrickgold.florisboard.ime.editor.EditorInstance
 import dev.patrickgold.florisboard.ime.keyboard.KeyboardManager
 import dev.patrickgold.florisboard.ime.media.emoji.FlorisEmojiCompat
 import dev.patrickgold.florisboard.ime.nlp.NlpManager
+import dev.patrickgold.florisboard.ime.nlp.nepali.AksharLinguisticsStore
+import dev.patrickgold.florisboard.ime.nlp.personalization.PersonalizationStore
 import dev.patrickgold.florisboard.ime.text.gestures.GlideTypingManager
 import dev.patrickgold.florisboard.ime.theme.ThemeManager
 import dev.patrickgold.florisboard.lib.cache.CacheManager
@@ -44,15 +46,19 @@ import dev.patrickgold.florisboard.lib.crashutility.CrashUtility
 import dev.patrickgold.florisboard.lib.devtools.Flog
 import dev.patrickgold.florisboard.lib.devtools.LogTopic
 import dev.patrickgold.florisboard.lib.devtools.flogError
+import dev.patrickgold.florisboard.lib.devtools.flogWarning
 import dev.patrickgold.florisboard.lib.ext.ExtensionManager
 import dev.patrickgold.jetpref.datastore.runtime.initAndroid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import org.florisboard.lib.kotlin.collectIn
 import org.florisboard.lib.kotlin.io.deleteContentsRecursively
 import org.florisboard.lib.kotlin.tryOrNull
 import org.florisboard.libnative.dummyAdd
+import java.io.File
 import java.lang.ref.WeakReference
 
 /**
@@ -83,6 +89,7 @@ class FlorisApplication : Application() {
     val glideTypingManager = lazy { GlideTypingManager(this) }
     val keyboardManager = lazy { KeyboardManager(this) }
     val nlpManager = lazy { NlpManager(this) }
+    val personalizationStore = lazy { createPersonalizationStore(this) }
     val subtypeManager = lazy { SubtypeManager(this) }
     val themeManager = lazy { ThemeManager(this) }
 
@@ -147,10 +154,36 @@ class FlorisApplication : Application() {
                 prefs.glide.hasMigratedEnabledDefault.set(true)
             }
             preferenceStoreLoaded.value = true
+            val store = personalizationStore.value
+            AksharLinguisticsStore.attachPersonalizationStore(store)
+            // Reads the saved choices once, in the background; a second request does nothing.
+            store.loadIfEnabled()
+            prefs.personalization.enabled.asFlow().collectIn(scope) { enabled ->
+                store.onEnabledChanged(enabled)
+            }
         }
         extensionManager.value.init()
         clipboardManager.value.initializeForContext(this)
         DictionaryManager.init(this)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun createPersonalizationStore(context: Context): PersonalizationStore {
+        val prefs by FlorisPreferenceStore
+        val writerDispatcher = Dispatchers.IO.limitedParallelism(1)
+        return PersonalizationStore(
+            directory = File(context.noBackupFilesDir, PersonalizationStore.DIRECTORY_NAME),
+            overlay = AksharLinguisticsStore.userOverlay,
+            isEnabled = { prefs.personalization.enabled.get() },
+            readLastDecayEpochDay = { prefs.personalization.lastDecayEpochDay.get() },
+            writeLastDecayEpochDay = { day -> prefs.personalization.lastDecayEpochDay.set(day) },
+            ioDispatcher = writerDispatcher,
+            // Only what the user chose on purpose is kept: no counts of typed words.
+            persistUsageHistory = false,
+            onError = { code ->
+                flogWarning(LogTopic.FILE_IO) { "PersonalizationStore error: ${code.name}" }
+            },
+        )
     }
 
     private inner class BootComplete : BroadcastReceiver() {
@@ -194,6 +227,8 @@ fun Context.glideTypingManager() = this.florisApplication().glideTypingManager
 fun Context.keyboardManager() = this.florisApplication().keyboardManager
 
 fun Context.nlpManager() = this.florisApplication().nlpManager
+
+fun Context.personalizationStore() = this.florisApplication().personalizationStore
 
 fun Context.subtypeManager() = this.florisApplication().subtypeManager
 
