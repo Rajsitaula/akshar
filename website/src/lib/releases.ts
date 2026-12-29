@@ -46,7 +46,7 @@ export interface ReleaseChannelInfo {
 	summaryNe: string;
 }
 
-export const CURRENT_RELEASE_TAG = 'v0.9.0-alpha.3';
+export const CURRENT_RELEASE_TAG = 'v0.9.0-alpha.4';
 
 export const PLAY_CLOSED_TESTING: PlayClosedTestingConfig = {
 	active: true,
@@ -121,7 +121,7 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
 		nameNe: 'पूर्ण अफलाइन संस्करण (हस्ताक्षरित अल्फा)',
 		badgeEn: 'Zero INTERNET permission, no microphone',
 		badgeNe: 'शून्य इन्टरनेट अनुमति, माइक्रोफोन छैन',
-		filename: 'akshar-v0.9.0-alpha.3-offline.apk',
+		filename: 'akshar-v0.9.0-alpha.4-offline.apk',
 		sha256: null,
 		internetPermission: false,
 		recordAudioPermission: false,
@@ -144,7 +144,7 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
 		nameNe: 'Offline Complete संस्करण (हस्ताक्षरित अल्फा)',
 		badgeEn: 'Zero INTERNET · on-device Nepali (Shrota) & English (Android on-device) voice typing',
 		badgeNe: 'शून्य इन्टरनेट अनुमति · फोनमै नेपाली (Shrota) र अङ्ग्रेजी (Android अन-डिभाइस) भ्वाइस टाइपिङ',
-		filename: 'akshar-v0.9.0-alpha.3-offline-complete.apk',
+		filename: 'akshar-v0.9.0-alpha.4-offline-complete.apk',
 		sha256: null,
 		internetPermission: false,
 		recordAudioPermission: true,
@@ -167,7 +167,7 @@ export const RELEASE_ARTIFACTS: ReleaseArtifact[] = [
 		nameNe: 'पूर्ण संस्करण (हस्ताक्षरित अल्फा)',
 		badgeEn: 'Zero INTERNET · on-device Nepali & English plus consented Android speech fallback',
 		badgeNe: 'शून्य इन्टरनेट अनुमति · फोनमै नेपाली र अङ्ग्रेजी तथा सहमतिमा Android स्पिच विकल्प',
-		filename: 'akshar-v0.9.0-alpha.3-full.apk',
+		filename: 'akshar-v0.9.0-alpha.4-full.apk',
 		sha256: null,
 		internetPermission: false,
 		recordAudioPermission: true,

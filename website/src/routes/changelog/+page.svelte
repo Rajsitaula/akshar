@@ -54,7 +54,7 @@
 	<article class="card stack-sm">
 		<div class="row-between">
 			<h2 class="release-title">
-				{CURRENT_RELEASE_TAG}: Genuine Material 3 Expressive Redesign, Android Typing-Path Stall Fix &amp; Language Lab Pipeline
+				{CURRENT_RELEASE_TAG}: Romanized Typing Fixes, Learned Choices &amp; Poppins
 			</h2>
 			<div class="row-wrap">
 				<span class="badge badge-forest">{pickText(prefs.locale, 'Latest pre-release', 'नयाँ पूर्व-रिलिज')}</span>
@@ -67,6 +67,22 @@
 					{pickText(prefs.locale, 'GitHub Release', 'GitHub रिलिज')}
 				</a>
 			</div>
+		</div>
+		<ul class="clean-list">
+			<li><strong>Romanized typing no longer depends on capital letters</strong> (<code>versionCode 13</code>), in the app and on this website.</li>
+			<li><strong>Deleting and retyping part of a word works:</strong> Space no longer leaves Roman letters or converts only the end of the word.</li>
+			<li><strong>The Android keyboard follows the word you choose:</strong> three picks of the same suggestion put it first, and it stays first after a restart. Choices are saved only on the phone; Settings, User dictionaries turns this off or clears it.</li>
+			<li><strong>Poppins</strong> is the new typeface of the app, the keys and this website.</li>
+			<li>Checked with automated tests and simulated text editors. The project has not tested it on a physical phone yet.</li>
+		</ul>
+	</article>
+
+	<article class="card stack-sm">
+		<div class="row-between">
+			<h2 class="release-title">
+				v0.9.0-alpha.3: Genuine Material 3 Expressive Redesign, Android Typing-Path Stall Fix &amp; Language Lab Pipeline
+			</h2>
+			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
 		<ul class="clean-list">
 			<li><strong>Genuine Material 3 Expressive across Android &amp; <code>projectakshar.org</code></strong> (<code>versionCode 12</code>, <code>compose-bom:2026.12.00</code> / <code>material3:1.5.0</code>, <code>compileSdk 37.1</code>): migrated Android app &amp; IME themes to <code>MaterialExpressiveTheme</code>, <code>MotionScheme.expressive()</code> + <code>ReducedMotionScheme</code>, <code>SPEC_2025</code> dynamic colors anchored to Akshar Parchment &amp; Himalayan Night brand seeds, 30 typography styles, connected button groups, split buttons, floating toolbars, and morphing loading indicators with <code>0 ms</code> animation blocking on keystrokes.</li>

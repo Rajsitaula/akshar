@@ -20,20 +20,20 @@ Welcome to the official wiki of **Akshar (अक्षर)** - an independent, c
 <!-- AKSHAR:GENERATED:START id="home-status" -->
 | Metric | Current Verified Value | Source |
 | :--- | :--- | :--- |
-| **Current Version** | `0.9.0-alpha.3` (versionCode `12`, Early Alpha - not yet production-ready) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
+| **Current Version** | `0.9.0-alpha.4` (versionCode `13`, Early Alpha - not yet production-ready) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **Application ID** | `org.projectakshar.keyboard` (`.debug` suffix on debug builds) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **Android Support** | Android 8.0+ (`minSdk` `26`, `targetSdk` `36`, `compileSdk` `37`) | [`gradle.properties`](https://github.com/Rajsitaula/akshar/blob/main/gradle.properties) |
 | **Strict Offline Permissions** | Zero `INTERNET`, zero `RECORD_AUDIO` (`2` manifest permissions) | [`app/src/main/AndroidManifest.xml`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/AndroidManifest.xml) |
 | **Bundled Offline Dictionaries** | <!--lex:entries-->165,474<!--/lex--> Nepali entries (<!--lex:from-hunspell-->49,931<!--/lex--> from the MPP Hunspell dictionary, LGPL-2.1-only; <!--lex:from-own-lists-->303<!--/lex--> from the project's own lists; <!--lex:from-admitted-->115,240<!--/lex--> admitted on the evidence of open sources; sources and licences of the parts: [Lexicon provenance](https://github.com/Rajsitaula/akshar/blob/main/docs/LEXICON_PROVENANCE.md)) + 58,000 English words (SCOWL Permissive) | [`PROVENANCE.json`](https://github.com/Rajsitaula/akshar/blob/main/app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json) |
 | **Shared KMP Engine API** | 56 public declarations (`JVM` + `NepaliLinguisticsKit` XCFramework) | [`core/nepali-linguistics/build.gradle.kts`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/build.gradle.kts) |
 | **Benchmark Seed Suite** | 215 provisional seed items (target: 5,000) | [`benchmarks/datasets/MANIFEST.json`](https://github.com/Rajsitaula/akshar/blob/main/benchmarks/datasets/MANIFEST.json) |
-| **Automated Test Suites** | 178 test files (1,843 test cases across KMP, Android, Python, Website) | [`Akshar CI`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/android.yml) |
-| **Source Snapshot** | Commit `80fe08023` (2026-12-28) | [80fe08023](https://github.com/Rajsitaula/akshar/commit/80fe08023190d139c2198bbb533fd157f84e3f72) |
+| **Automated Test Suites** | 187 test files (1,923 test cases across KMP, Android, Python, Website) | [`Akshar CI`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/android.yml) |
+| **Source Snapshot** | Commit `3c0ec6023` (2026-12-29) | [3c0ec6023](https://github.com/Rajsitaula/akshar/commit/3c0ec60237ea60ad40dbf9575a3c23f0d1323c4b) |
 <!-- AKSHAR:GENERATED:END id="home-status" -->
 
 ---
 
-## Download Android Alpha (`v0.9.0-alpha.3`)
+## Download Android Alpha (`v0.9.0-alpha.4`)
 
 Akshar comes in three Android editions. None has the `INTERNET` permission, and all three share one app ID and one signing key, so you can install one over another. Voice typing, neural transliteration, and Emoji Studio remain experimental.
 
@@ -48,12 +48,12 @@ Akshar Alpha (`org.projectakshar.keyboard`) is in **Google Play Closed Testing**
 Use the **same Google account** for both the signup form and Google Play Store.
 
 ### Option 2: Direct Signed APKs (No Account Required)
-Download the permanently signed `v0.9.0-alpha.3` pre-release directly from GitHub Releases (no Google account or login required):
+Download the permanently signed `v0.9.0-alpha.4` pre-release directly from GitHub Releases (no Google account or login required):
 
-- **[Strict Offline Edition (`akshar-v0.9.0-alpha.3-offline.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.3/akshar-v0.9.0-alpha.3-offline.apk)** - CI-verified zero `INTERNET` and zero `RECORD_AUDIO` permissions. All layouts (including Preeti Half-Shift), genuine Material 3 Expressive design, neural Romanized Nepali, Emoji Studio, and Nepali utilities; no speech model and no microphone access.
-- **[Offline Complete Edition (`akshar-v0.9.0-alpha.3-offline-complete.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.3/akshar-v0.9.0-alpha.3-offline-complete.apk)** - Everything in Strict Offline plus automatic on-device voice typing by layout: Shrota ASR for all Nepali layouts (including Romanized) and Android built-in on-device speech for English (Android 12+, zero cloud fallback; `RECORD_AUDIO` for voice typing only; zero `INTERNET`).
-- **[Full Edition (`akshar-v0.9.0-alpha.3-full.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.3/akshar-v0.9.0-alpha.3-full.apk)** - Everything in Offline Complete plus optional Android system speech recognition fallback requiring explicit one-time user consent (`RECORD_AUDIO`; zero `INTERNET` in the app itself).
-- **[Release Notes, SBOMs, licence notices & `SHA256SUMS.txt`](https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.3)** | **[All GitHub Releases](https://github.com/Rajsitaula/akshar/releases)**
+- **[Strict Offline Edition (`akshar-v0.9.0-alpha.4-offline.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.4/akshar-v0.9.0-alpha.4-offline.apk)** - CI-verified zero `INTERNET` and zero `RECORD_AUDIO` permissions. All layouts (including Preeti Half-Shift), genuine Material 3 Expressive design, neural Romanized Nepali, Emoji Studio, and Nepali utilities; no speech model and no microphone access.
+- **[Offline Complete Edition (`akshar-v0.9.0-alpha.4-offline-complete.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.4/akshar-v0.9.0-alpha.4-offline-complete.apk)** - Everything in Strict Offline plus automatic on-device voice typing by layout: Shrota ASR for all Nepali layouts (including Romanized) and Android built-in on-device speech for English (Android 12+, zero cloud fallback; `RECORD_AUDIO` for voice typing only; zero `INTERNET`).
+- **[Full Edition (`akshar-v0.9.0-alpha.4-full.apk`)](https://github.com/Rajsitaula/akshar/releases/download/v0.9.0-alpha.4/akshar-v0.9.0-alpha.4-full.apk)** - Everything in Offline Complete plus optional Android system speech recognition fallback requiring explicit one-time user consent (`RECORD_AUDIO`; zero `INTERNET` in the app itself).
+- **[Release Notes, SBOMs, licence notices & `SHA256SUMS.txt`](https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.4)** | **[All GitHub Releases](https://github.com/Rajsitaula/akshar/releases)**
 
 Releases up to `v0.8.0-alpha.1` used the file names `akshar-<tag>-offline-release.apk` and `akshar-<tag>-full-release.apk`.
 

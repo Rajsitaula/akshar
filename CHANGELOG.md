@@ -8,10 +8,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [0.9.0-alpha.4] - 2026-12-29
+
+Permanently signed Android Alpha pre-release (`org.projectakshar.keyboard`, `versionCode 13`) for [GitHub Releases](https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.4) and Google Play Closed Testing (`voice` / Offline Complete Edition), in three editions: Strict Offline (`akshar-v0.9.0-alpha.4-offline.apk`), Offline Complete (`akshar-v0.9.0-alpha.4-offline-complete.apk`), and Full (`akshar-v0.9.0-alpha.4-full.apk`). Release notes in English and Nepali: [`.github/release-notes/v0.9.0-alpha.4.md`](.github/release-notes/v0.9.0-alpha.4.md). Play Console checklist: [`docs/releases/PLAY_CONSOLE_v0.9.0-alpha.4.md`](docs/releases/PLAY_CONSOLE_v0.9.0-alpha.4.md).
+
+### Romanized Typing: Letter Case
+- **Root cause**: a capital after a small letter made the engine treat the word as a camelCase identifier and drop every Nepali candidate, whatever the word was.
+- **Fix (`RomanWordCase`)**: one place now decides, from lexicon and English word evidence, whether such capitals mean an identifier. Lookup, ranking, caching and learned choices share the case-folded form; the typed form stays available as the Latin candidate.
+
+### Romanized Typing: Deleting and Retyping
+- **Root causes (Android)**: the last commit position stayed inside letters brought back by Backspace, so only the tail of the word was composing; Backspace counted at once as a rejection of the candidate; editors that hide or delay composing spans made Akshar drop its newer state; and the row, word and context were stored separately, so Space could pair a row with other text.
+- **Fix (Android)**: they are one immutable unit (`SuggestionRowStore`), a missing or outdated row is computed by the rule engine at once, and a rejection is recorded only when the user commits the reverted letters as they are.
+- **Fix (website)**: the word is read from the text around the cursor (`RomanComposer`) instead of a separate copy that went stale, and a Space pressed before the engine answers is completed when the answer arrives.
+
 ### Romanized Typing: Learned Choices That Take Effect and Last
 - **Root cause (`NeuralPrimaryRanker`, `RomanizedNepaliTransliterator`, `UserLexiconOverlay`)**: an explicit pick of a lower candidate only added a bounded boost (at most `+1.60` in the rule engine, `+4.8` in the neural-primary ranker) that was nearly flat after the second pick, on a score scale where the first two candidates are usually further apart. Measured with the bundled model over 300 ambiguous inputs taken from the lexicon, the candidate picked five times was first for 23 %. Picks whose target was a one-letter Devanagari word (`म`, `छ`, `हो`) or whose input had two letters (`ma`, `ho`) were not recorded at all, and nothing learned survived a restart of the keyboard process.
 - **Fix**: both stages now end with one shared step, `UserLexiconOverlay.applyRomanizedChoice`, which is relative to the row: one pick is remembered and never changes the first place, two picks move the word two thirds of the way to it, and from three consistent picks the word leads the rule row and the neural row and is what Space commits. Two to four picks of another candidate reverse it, however often the first was picked. Choices are keyed on the case-folded input, an explicit pick clears an earlier undo of the same word, and short inputs and one-letter Devanagari targets can be learned.
-- **Persistence (`PersonalizationStore`, `AksharLinguisticsStore`, `FlorisApplication`)**: explicit choices (Romanized picks, undone corrections, removed suggestions) are written to `no_backup/personalization/learned-v1.tsv` on a single background thread (coalesced, atomic, never on the typing thread) and read back at start. Counts of typed words, word pairs and text are never written. Nothing is recorded in incognito, no-learning or password fields. **Clear learned typing data** deletes the file. **Settings > Dictionary > Remember my word choices** (`personalization__enabled`, default on) switches the file off.
+- **Persistence (`PersonalizationStore`, `AksharLinguisticsStore`, `FlorisApplication`)**: explicit choices (Romanized picks, undone corrections, removed suggestions) are written to `no_backup/personalization/learned-v1.tsv` on a single background thread (coalesced, atomic, never on the typing thread) and read back at start. Counts of typed words, word pairs and text are never written. Nothing is recorded in incognito, no-learning or password fields. **Clear learned typing data** deletes the file. **Settings > User dictionaries > Remember my word choices** (`personalization__enabled`, default on) switches the file off.
+
+### Typography, Website and Tests
+- **Poppins** (SIL OFL 1.1, five weights) in the app, on the keys and on the website. The ten Devanagari digit mappings are removed from the bundled copies, because Poppins draws them as Latin digits; Noto Sans Devanagari draws them.
+- The home page shows only the title, download button and keyboard on the first screen, and the keyboard keeps its proportions on very large screens.
+- Gradle now resolves the Android jar that Robolectric runs on, so a failed download during the tests no longer fails the build.
 
 ---
 
