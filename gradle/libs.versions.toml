@@ -35,6 +35,8 @@ junit-vintage = "5.13.4"
 kotest = "6.1.11"
 kotlinx-kover = "0.9.8"
 robolectric = "4.14.1"
+# The Android 15 (SDK 35) jar that Robolectric 4.14.1 runs on. Update both together.
+robolectric-android-all = "15-robolectric-12650502-i7"
 turbine = "1.2.1"
 
 
@@ -92,6 +94,7 @@ kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotl
 kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+robolectric-android-all = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectric-android-all" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 
 
