@@ -35,7 +35,7 @@
  *   src/lib/keyboard/generated/art-text-stickers.json 116 art-text stickers + fonts/palettes/designs
  *   src/lib/keyboard/generated/manifest.json         source hashes + output sizes
  *   static/keyboard/emoji-catalog.json               lazy-loadable emoji groups + Nepali search terms
- *   static/keyboard/themes/*.png                     20 theme background pictures
+ *   static/keyboard/themes/*.png                     22 theme background pictures
  *   static/stickers/*.svg                            48 Android VectorDrawables converted to SVG
  *   static/brand/akshar-logo.svg, og-image.png       official brand mark + social preview
  *   static/favicon.svg                               pure-vector favicon derived from the logo
@@ -596,7 +596,7 @@ function buildThemes() {
 	}
 
 	const images = fs.existsSync(imagesDir) ? fs.readdirSync(imagesDir).filter((f) => f.endsWith('.png')).sort() : [];
-	assert(images.length === 20, `expected 20 theme pictures, found ${images.length}`);
+	assert(images.length === 22, `expected 22 theme pictures, found ${images.length}`);
 	for (const name of images) {
 		writeIfChanged(
 			path.join(OUT_STATIC, 'keyboard', 'themes', name),

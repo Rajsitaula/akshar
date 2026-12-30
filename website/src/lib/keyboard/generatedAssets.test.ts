@@ -398,9 +398,9 @@ describe('generated themes', () => {
 		}
 	});
 
-	it('ships all 20 theme pictures it references', () => {
+	it('ships all 22 theme pictures it references', () => {
 		const pictures = keyboardThemes.themes.filter((t) => t.backgroundImage);
-		expect(pictures.length).toBe(20);
+		expect(pictures.length).toBe(22);
 		for (const t of pictures) {
 			const file = path.join(WEB, 'static', t.backgroundImage!);
 			expect(fs.existsSync(file), t.backgroundImage!).toBe(true);

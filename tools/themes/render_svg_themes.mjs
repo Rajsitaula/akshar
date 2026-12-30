@@ -202,7 +202,11 @@ function encodeRgbPngAdaptive(width, height, rgb) {
 	ihdr[11] = 0;
 	ihdr[12] = 0;
 
-	const idat = zlib.deflateSync(out, { level: 9 });
+	// Flat artwork usually packs better unfiltered, gradients better filtered: keep the smaller one.
+	const unfiltered = Buffer.alloc((stride + 1) * height);
+	for (let y = 0; y < height; y++) rgb.copy(unfiltered, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+	const packed = [out, unfiltered].map((data) => zlib.deflateSync(data, { level: 9 }));
+	const idat = packed[0].length <= packed[1].length ? packed[0] : packed[1];
 	return Buffer.concat([PNG_SIG, pngChunk('IHDR', ihdr), pngChunk('IDAT', idat), pngChunk('IEND', Buffer.alloc(0))]);
 }
 

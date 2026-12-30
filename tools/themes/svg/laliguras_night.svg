@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <!-- Rhododendron (Night): laliguras trusses with leathery leaves -->
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2A1119"/>
+      <stop offset="50%" stop-color="#200D14"/>
+      <stop offset="100%" stop-color="#160A0F"/>
+    </linearGradient>
+    <g id="leaf">
+      <path fill="#3F8458" d="M90 0 C150 -40 240 -44 322 0 C240 44 150 40 90 0 Z"/>
+      <path fill="#1F5236" d="M90 0 H322 C240 44 150 40 90 0 Z"/>
+      <path d="M95 0 H308" stroke="#69A37B" stroke-width="4" stroke-opacity="0.7"/>
+    </g>
+    <g id="flower">
+      <path fill="#D93552" stroke="#7D0A26" stroke-width="2.2" transform="rotate(0)" d="M0 4 C-20 -6 -43 -26 -39 -50 C-36 -66 -18 -72 -9 -64 C-4 -60 4 -60 9 -64 C18 -72 36 -66 39 -50 C43 -26 20 -6 0 4 Z"/>
+      <path fill="#B3173A" transform="rotate(0)" d="M0 2 C-10 -8 -17 -24 -9 -40 C-5 -34 -3 -44 0 -52 C3 -44 5 -34 9 -40 C17 -24 10 -8 0 2 Z"/>
+      <path fill="#D93552" stroke="#7D0A26" stroke-width="2.2" transform="rotate(72)" d="M0 4 C-20 -6 -43 -26 -39 -50 C-36 -66 -18 -72 -9 -64 C-4 -60 4 -60 9 -64 C18 -72 36 -66 39 -50 C43 -26 20 -6 0 4 Z"/>
+      <path fill="#B3173A" transform="rotate(72)" d="M0 2 C-10 -8 -17 -24 -9 -40 C-5 -34 -3 -44 0 -52 C3 -44 5 -34 9 -40 C17 -24 10 -8 0 2 Z"/>
+      <path fill="#D93552" stroke="#7D0A26" stroke-width="2.2" transform="rotate(144)" d="M0 4 C-20 -6 -43 -26 -39 -50 C-36 -66 -18 -72 -9 -64 C-4 -60 4 -60 9 -64 C18 -72 36 -66 39 -50 C43 -26 20 -6 0 4 Z"/>
+      <path fill="#B3173A" transform="rotate(144)" d="M0 2 C-10 -8 -17 -24 -9 -40 C-5 -34 -3 -44 0 -52 C3 -44 5 -34 9 -40 C17 -24 10 -8 0 2 Z"/>
+      <path fill="#D93552" stroke="#7D0A26" stroke-width="2.2" transform="rotate(216)" d="M0 4 C-20 -6 -43 -26 -39 -50 C-36 -66 -18 -72 -9 -64 C-4 -60 4 -60 9 -64 C18 -72 36 -66 39 -50 C43 -26 20 -6 0 4 Z"/>
+      <path fill="#B3173A" transform="rotate(216)" d="M0 2 C-10 -8 -17 -24 -9 -40 C-5 -34 -3 -44 0 -52 C3 -44 5 -34 9 -40 C17 -24 10 -8 0 2 Z"/>
+      <path fill="#D93552" stroke="#7D0A26" stroke-width="2.2" transform="rotate(288)" d="M0 4 C-20 -6 -43 -26 -39 -50 C-36 -66 -18 -72 -9 -64 C-4 -60 4 -60 9 -64 C18 -72 36 -66 39 -50 C43 -26 20 -6 0 4 Z"/>
+      <path fill="#B3173A" transform="rotate(288)" d="M0 2 C-10 -8 -17 -24 -9 -40 C-5 -34 -3 -44 0 -52 C3 -44 5 -34 9 -40 C17 -24 10 -8 0 2 Z"/>
+      <circle r="17" fill="#5E061C"/>
+      <path d="M0 2 Q-9.2 -15.4 -23.0 -19.3" stroke="#EDB0B7" stroke-width="2.4" fill="none"/><circle cx="-23.0" cy="-19.3" r="3.6" fill="#DDB066"/>
+      <path d="M0 2 Q-5.1 -21.8 -12.7 -27.2" stroke="#EDB0B7" stroke-width="2.4" fill="none"/><circle cx="-12.7" cy="-27.2" r="3.6" fill="#DDB066"/>
+      <path d="M0 2 Q0.0 -24.0 0.0 -30.0" stroke="#EDB0B7" stroke-width="2.4" fill="none"/><circle cx="0.0" cy="-30.0" r="3.6" fill="#DDB066"/>
+      <path d="M0 2 Q5.1 -21.8 12.7 -27.2" stroke="#EDB0B7" stroke-width="2.4" fill="none"/><circle cx="12.7" cy="-27.2" r="3.6" fill="#DDB066"/>
+      <path d="M0 2 Q9.2 -15.4 23.0 -19.3" stroke="#EDB0B7" stroke-width="2.4" fill="none"/><circle cx="23.0" cy="-19.3" r="3.6" fill="#DDB066"/>
+    </g>
+    <path id="loose" fill="#B3173A" d="M0 34 C-22 20 -30 -14 -16 -34 C-8 -42 10 -40 17 -30 C28 -10 18 20 0 34 Z"/>
+  </defs>
+  <rect width="1080" height="720" fill="url(#ground)"/>
+  <path fill="#3A1822" fill-opacity="0.6" d="M0 470 L150 350 L250 420 L420 270 L560 400 L680 320 L860 440 L980 360 L1080 430 V720 H0 Z"/>
+  <g id="petals" fill-opacity="0.8">
+    <use href="#loose" transform="translate(468 150) rotate(25) scale(0.6)"/>
+    <use href="#loose" transform="translate(560 610) rotate(-40) scale(0.7)"/>
+    <use href="#loose" transform="translate(1010 650) rotate(70) scale(0.6)"/>
+    <use href="#loose" transform="translate(60 170) rotate(-20) scale(0.62)"/>
+    <use href="#loose" transform="translate(505 395) rotate(110) scale(0.5)"/>
+  </g>
+  <g transform="translate(772 372) rotate(-8) scale(1.025)">
+    <use href="#leaf" transform="rotate(-172) scale(1.16)"/>
+    <use href="#leaf" transform="rotate(-140) scale(1.10)"/>
+    <use href="#leaf" transform="rotate(-40) scale(1.05)"/>
+    <use href="#leaf" transform="rotate(-8) scale(1.03)"/>
+    <use href="#leaf" transform="rotate(25) scale(1.14)"/>
+    <use href="#leaf" transform="rotate(58) scale(1.01)"/>
+    <use href="#leaf" transform="rotate(92) scale(1.03)"/>
+    <use href="#leaf" transform="rotate(125) scale(1.11)"/>
+    <use href="#leaf" transform="rotate(155) scale(1.00)"/>
+    <use href="#flower" transform="translate(140.6 18.2) rotate(98) scale(0.98)"/>
+    <use href="#flower" transform="translate(72.2 112.5) rotate(149) scale(0.98)"/>
+    <use href="#flower" transform="translate(-50.6 122.1) rotate(201) scale(0.98)"/>
+    <use href="#flower" transform="translate(-135.3 39.7) rotate(252) scale(0.98)"/>
+    <use href="#flower" transform="translate(-118.1 -72.5) rotate(304) scale(0.98)"/>
+    <use href="#flower" transform="translate(-12.0 -130.2) rotate(355) scale(0.98)"/>
+    <use href="#flower" transform="translate(103.1 -89.8) rotate(407) scale(0.98)"/>
+    <use href="#flower" transform="translate(57.2 30.4) rotate(120) scale(1.0)"/>
+    <use href="#flower" transform="translate(-33.0 52.6) rotate(210) scale(1.0)"/>
+    <use href="#flower" transform="translate(-57.2 -30.4) rotate(300) scale(1.0)"/>
+    <use href="#flower" transform="translate(33.0 -52.6) rotate(390) scale(1.0)"/>
+    <use href="#flower" transform="translate(0.0 0.0) rotate(0) scale(1.06)"/>
+  </g>
+  <g transform="translate(238 470) rotate(10) scale(0.825)">
+    <use href="#leaf" transform="rotate(-172) scale(1.03)"/>
+    <use href="#leaf" transform="rotate(-140) scale(1.00)"/>
+    <use href="#leaf" transform="rotate(-40) scale(1.08)"/>
+    <use href="#leaf" transform="rotate(-8) scale(1.16)"/>
+    <use href="#leaf" transform="rotate(25) scale(1.11)"/>
+    <use href="#leaf" transform="rotate(58) scale(1.10)"/>
+    <use href="#leaf" transform="rotate(92) scale(1.02)"/>
+    <use href="#leaf" transform="rotate(125) scale(1.05)"/>
+    <use href="#leaf" transform="rotate(155) scale(1.04)"/>
+    <use href="#flower" transform="translate(140.6 18.2) rotate(98) scale(0.98)"/>
+    <use href="#flower" transform="translate(72.2 112.5) rotate(149) scale(0.98)"/>
+    <use href="#flower" transform="translate(-50.6 122.1) rotate(201) scale(0.98)"/>
+    <use href="#flower" transform="translate(-135.3 39.7) rotate(252) scale(0.98)"/>
+    <use href="#flower" transform="translate(-118.1 -72.5) rotate(304) scale(0.98)"/>
+    <use href="#flower" transform="translate(-12.0 -130.2) rotate(355) scale(0.98)"/>
+    <use href="#flower" transform="translate(103.1 -89.8) rotate(407) scale(0.98)"/>
+    <use href="#flower" transform="translate(57.2 30.4) rotate(120) scale(1.0)"/>
+    <use href="#flower" transform="translate(-33.0 52.6) rotate(210) scale(1.0)"/>
+    <use href="#flower" transform="translate(-57.2 -30.4) rotate(300) scale(1.0)"/>
+    <use href="#flower" transform="translate(33.0 -52.6) rotate(390) scale(1.0)"/>
+    <use href="#flower" transform="translate(0.0 0.0) rotate(0) scale(1.06)"/>
+  </g>
+</svg>

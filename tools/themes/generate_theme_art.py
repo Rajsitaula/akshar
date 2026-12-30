@@ -3,13 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Deterministic stdlib-only artwork generator for Akshar built-in keyboard themes.
 
-Produces six 1080x720 RGBA PNG background images under:
+Produces five 1080x720 RGBA PNG background images under:
   app/src/main/assets/ime/theme/org.projectakshar.themes/images/
 
 Themes:
   - everest.png        (Akshar Everest Day)
   - chandra_surya.png  (Akshar Chandra-Surya Night)
-  - jhanda.png         (Akshar Jhanda Night)
   - rastriya.png       (Akshar Rastriya Day: hills, rhododendron, peaks only)
   - dhaka_topi.png     (Akshar Dhaka Topi Day)
   - daura.png          (Akshar Daura Day)
@@ -837,100 +836,7 @@ def render_chandra_surya(canvas: Canvas) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Theme 3: Jhanda (Night) - Nepali double-pennant flag silhouette with deep blue border
-# ---------------------------------------------------------------------------
-def _offset_polygon_outward(points: Sequence[Point], dist: float) -> List[Point]:
-    """Offset a clockwise polygon (screen coords, y-down) outward by uniform perpendicular dist."""
-    n = len(points)
-    lines: List[Tuple[float, float, float]] = []
-    for i in range(n):
-        x0, y0 = points[i]
-        x1, y1 = points[(i + 1) % n]
-        dx = x1 - x0
-        dy = y1 - y0
-        length = math.hypot(dx, dy)
-        if length == 0.0:
-            raise ValueError("Degenerate zero-length polygon edge")
-        # Outward unit normal for a clockwise polygon in screen coordinates (+x right, +y down).
-        nx = dy / length
-        ny = -dx / length
-        c = nx * x0 + ny * y0 + dist
-        lines.append((nx, ny, c))
-
-    out: List[Point] = []
-    for i in range(n):
-        a1, b1, c1 = lines[(i - 1) % n]
-        a2, b2, c2 = lines[i]
-        det = a1 * b2 - a2 * b1
-        if abs(det) < 1e-9:
-            raise ValueError("Parallel adjacent polygon edges cannot be mitred")
-        out.append(((c1 * b2 - c2 * b1) / det, (a1 * c2 - a2 * c1) / det))
-    return out
-
-
-def _jhanda_polygons() -> Tuple[List[Point], List[Point]]:
-    """Return (outer_border_pts, inner_field_pts) for Nepal's stacked double-pennant flag.
-
-    Positioned centered-left at 85% canvas height on the 1080x720 coordinate grid:
-      - Vertical left hoist shared by both right-pointing triangular pennants.
-      - Smaller upper triangle stacked atop a larger 45-degree lower triangle.
-      - Deep waist notch matching the iconic Schedule 1 proportions (~71% inward cut).
-      - Exact uniform parallel-offset blue border following all five sides.
-    """
-    # Inner crimson field in normalized units (clockwise in screen coords, y-down).
-    inner_u: List[Point] = [
-        (0.0, 0.0),   # top-left sharp hoist apex
-        (2.56, 1.88),  # upper smaller pennant right-pointing tip
-        (0.88, 1.88),  # deep re-entrant waist notch
-        (3.00, 4.00),  # lower larger pennant right-pointing tip (45-deg lower hypotenuse)
-        (0.0, 4.00),  # bottom-left hoist corner
-    ]
-    border_u = 0.20
-    outer_u = _offset_polygon_outward(inner_u, border_u)
-
-    min_x = min(p[0] for p in outer_u)
-    min_y = min(p[1] for p in outer_u)
-    max_y = max(p[1] for p in outer_u)
-
-    target_h = HEIGHT * 0.85  # 612px tall (~85% of 720px)
-    scale = target_h / (max_y - min_y)
-    x_off = 148.0 - min_x * scale
-    y_off = (HEIGHT - target_h) * 0.5 - min_y * scale
-
-    outer_pts = [(x * scale + x_off, y * scale + y_off) for x, y in outer_u]
-    inner_pts = [(x * scale + x_off, y * scale + y_off) for x, y in inner_u]
-    return outer_pts, inner_pts
-
-
-def render_jhanda(canvas: Canvas) -> None:
-    canvas.fill_gradient(
-        [
-            (0.00, _hex_to_rgb("#820C20")),
-            (0.50, _hex_to_rgb("#8E0E24")),
-            (1.00, _hex_to_rgb("#750A1C")),
-        ]
-    )
-
-    outer_pts, inner_pts = _jhanda_polygons()
-
-    # Single continuous mitred deep-blue (#003893) border ring following the entire double-pennant
-    # outline (zero joint overlap; inner cutout removed via even-odd rule).
-    # Drawn as its own opaque-ish pre-mixed deep royal blue band rather than low alpha over crimson,
-    # because #003893 at <=0.35 alpha over #8E0E24 mixes to purple (#5C1D4B). The resulting muted
-    # #0E3488-ish blue keeps luminance low behind keys while reading authentically Nepali flag blue.
-    # Both outer and inner loops start and end at index 0 (top-left apex) so the bridge segment
-    # outer_pts[0] <-> inner_pts[0] retraces itself cleanly inside the top-left corner miter.
-    inner_ccw = [inner_pts[0]] + list(reversed(inner_pts[1:])) + [inner_pts[0]]
-    border_ring = outer_pts + [outer_pts[0]] + inner_ccw
-    border_r, border_g, border_b = _hex_to_rgb("#003893")
-    canvas.fill_polygon(_scale_pts(canvas, border_ring), (border_r, border_g, border_b, 0.90))
-
-    # Inner Nepali crimson (#DC143C) field of the two stacked pennants (no moon/sun here).
-    canvas.fill_polygon(_scale_pts(canvas, inner_pts), _motif_rgba("#DC143C", 0.35))
-
-
-# ---------------------------------------------------------------------------
-# Theme 4: Rastriya (Day) - green hills bottom, white peaks, rhododendron dots ONLY
+# Theme 3: Rastriya (Day) - green hills bottom, white peaks, rhododendron dots ONLY
 # ---------------------------------------------------------------------------
 def _draw_rastriya_hills(canvas: Canvas) -> None:
     """Draw rolling green Mahabharat hills rising cleanly across the lower half."""
@@ -1095,7 +1001,7 @@ def render_rastriya(canvas: Canvas) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Theme 5: Dhaka Topi (Day) - horizontal hand-woven Dhaka geometric bands
+# Theme 4: Dhaka Topi (Day) - horizontal hand-woven Dhaka geometric bands
 # ---------------------------------------------------------------------------
 def _draw_dhaka_tile(tile: Canvas) -> None:
     """Draw a 180x240 seamless Palpali Dhaka horizontal-band textile weave tile.
@@ -1349,7 +1255,7 @@ def render_dhaka_topi(canvas: Canvas) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Theme 6: Daura (Day) - cream with vertical pleat lines and crossed tie-string at left
+# Theme 5: Daura (Day) - cream with vertical pleat lines and crossed tie-string at left
 # ---------------------------------------------------------------------------
 def _draw_daura_pleat_tile(tile: Canvas) -> None:
     """Draw repeating handloom cream cotton vertical pleat fold lines."""
@@ -1444,7 +1350,6 @@ def render_daura(canvas: Canvas) -> None:
 THEME_RENDERERS: Tuple[Tuple[str, Callable[[Canvas], None]], ...] = (
     ("everest", render_everest),
     ("chandra_surya", render_chandra_surya),
-    ("jhanda", render_jhanda),
     ("rastriya", render_rastriya),
     ("dhaka_topi", render_dhaka_topi),
     ("daura", render_daura),
@@ -1452,7 +1357,7 @@ THEME_RENDERERS: Tuple[Tuple[str, Callable[[Canvas], None]], ...] = (
 
 
 def generate(out_dir: Path) -> List[Path]:
-    """Generate all six theme background PNGs into out_dir and return their paths."""
+    """Generate all five theme background PNGs into out_dir and return their paths."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     generated: List[Path] = []

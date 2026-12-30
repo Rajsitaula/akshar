@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <!-- Jhanda (Night): the flag of Nepal, built from the Schedule 1 construction with its moon and sun -->
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#241015"/>
+      <stop offset="50%" stop-color="#1C0B10"/>
+      <stop offset="100%" stop-color="#14070B"/>
+    </linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E0183F"/>
+      <stop offset="100%" stop-color="#BE1032"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="720" fill="url(#ground)"/>
+  <path id="flag-border" fill="#0B45A8" d="M296.36,112.00 L783.64,417.15 L476.03,417.15 L764.88,706.00 L296.36,706.00 Z"/>
+  <path id="flag-field" fill="url(#field)" d="M313.94,143.75 L722.44,399.57 L433.59,399.57 L722.44,688.42 L313.94,688.42 Z"/>
+  <g id="flag-moon" fill="#F4E8EA">
+    <path d="M378.20,341.50 L364.49,331.24 L381.09,327.01 L372.35,312.29 L389.29,314.73 L386.85,297.78 L401.58,306.52 L405.81,289.93 L416.07,303.64 L426.32,289.93 L430.55,306.52 L445.28,297.78 L442.84,314.73 L459.79,312.29 L451.05,327.01 L467.64,331.24 L453.93,341.50 Z"/>
+    <path stroke="#F4E8EA" stroke-width="1" d="M363.48,341.50 L468.65,341.50 A87.42,87.42 0 0 1 363.48,341.50 Z"/>
+    <path d="M334.70,303.64 A81.36,81.36 0 0 0 497.43,303.64 A87.42,87.42 0 0 1 334.70,303.64 Z"/>
+  </g>
+  <path id="flag-sun" fill="#F4E8EA" d="M469.62,558.34 L491.77,587.70 L455.27,583.20 L459.78,619.70 L430.42,597.55 L416.07,631.41 L401.72,597.55 L372.36,619.70 L376.86,583.20 L340.36,587.70 L362.51,558.34 L328.65,543.99 L362.51,529.64 L340.36,500.28 L376.86,504.79 L372.36,468.29 L401.72,490.44 L416.07,456.57 L430.42,490.44 L459.78,468.29 L455.27,504.79 L491.77,500.28 L469.62,529.64 L503.49,543.99 Z"/>
+</svg>

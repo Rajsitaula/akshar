@@ -20,18 +20,18 @@
     "--surface-container-high": "#F4DDE1",
     "--surface-container-highest": "#EFD7DB",
     "--on-surface": "#2B2123",
-    "--on-surface-variant": "#594748",
+    "--on-surface-variant": "#3F2D30",
     "--outline": "#827376",
     "--outline-variant": "#BAA9AC",
     "--error": "#B02500",
     "--background": "#F9E3E6",
     "--background-variant": "#FFECEF",
-    "--smartbar-background": "#FFECEF",
-    "--surface": "#FFFFFF",
+    "--smartbar-background": "#FFECEF68",
+    "--surface": "#FFFFFF9E",
     "--surface-variant": "#FFD6D4",
     "--panel-surface": "#FFFFFF",
-    "--key-function-surface": "#FED6D9",
-    "--key-space-surface": "#F4DDE1",
+    "--key-function-surface": "#FED6D9B2",
+    "--key-space-surface": "#F4DDE1B2",
     "--auto-commit-surface": "#FFD9AE",
     "--on-auto-commit-surface": "#402700",
     "--popup-surface": "#EFD7DB",
@@ -43,6 +43,7 @@
     "--incognito-icon-color": "#2B212314",
     "--on-background": "#2B2123",
     "--on-background-disabled": "#2B212361",
+    "--key-border": "#2B212324",
     "--shape": "rounded-corner(12dp, 12dp, 12dp, 12dp)",
     "--shape-variant": "rounded-corner(16dp, 16dp, 16dp, 16dp)",
     "--shape-large": "rounded-corner(28dp, 28dp, 28dp, 28dp)",
@@ -50,7 +51,9 @@
   },
   "window": {
     "background": "var(--background)",
-    "foreground": "var(--on-background)"
+    "foreground": "var(--on-background)",
+    "background-image": "uri(`flex:/images/laliguras_day.png`)",
+    "content-scale": "crop"
   },
   "window[windowmode=`floating`]": {
     "shadow-elevation": "6dp",
@@ -89,12 +92,16 @@
     "font-size": "22sp",
     "shape": "var(--shape)",
     "shadow-elevation": "0dp",
-    "text-max-lines": "1"
+    "text-max-lines": "1",
+    "border-color": "var(--key-border)",
+    "border-width": "1dp"
   },
   "key:pressed": {
     "background": "var(--primary-container)",
     "foreground": "var(--on-primary-container)",
-    "shape": "rounded-corner(20dp, 20dp, 20dp, 20dp)"
+    "shape": "rounded-corner(20dp, 20dp, 20dp, 20dp)",
+    "border-color": "transparent",
+    "border-width": "0dp"
   },
   "key[code=-227,-212,-205,-204,-203,-202,-201,-13,-11,-7,44,46,2404,8204,8205]": {
     "background": "var(--key-function-surface)",
@@ -104,19 +111,25 @@
   "key[code=-227,-212,-205,-204,-203,-202,-201,-13,-11,-7,44,46,2404,8204,8205]:pressed": {
     "background": "var(--primary-container)",
     "foreground": "var(--on-primary-container)",
-    "shape": "var(--shape-full)"
+    "shape": "var(--shape-full)",
+    "border-color": "transparent",
+    "border-width": "0dp"
   },
   "key[code=10]": {
     "background": "var(--primary)",
     "foreground": "var(--on-primary)",
     "font-weight": "bold",
-    "shape": "var(--shape-full)"
+    "shape": "var(--shape-full)",
+    "border-color": "transparent",
+    "border-width": "0dp"
   },
   "key[code=10]:pressed": {
     "background": "var(--primary-variant)",
     "foreground": "var(--on-primary)",
     "font-weight": "bold",
-    "shape": "var(--shape-variant)"
+    "shape": "var(--shape-variant)",
+    "border-color": "transparent",
+    "border-width": "0dp"
   },
   "key[code=32]": {
     "background": "var(--key-space-surface)",
@@ -128,7 +141,9 @@
   "key[code=32]:pressed": {
     "background": "var(--primary-container)",
     "foreground": "var(--on-primary-container)",
-    "shape": "var(--shape-variant)"
+    "shape": "var(--shape-variant)",
+    "border-color": "transparent",
+    "border-width": "0dp"
   },
   "key[code=-201,-202,-203]": {
     "font-size": "18sp"
@@ -142,12 +157,16 @@
   "key[code=-11][shiftstate=`caps_lock`]": {
     "background": "var(--tertiary-container)",
     "foreground": "var(--on-tertiary-container)",
-    "shape": "var(--shape-full)"
+    "shape": "var(--shape-full)",
+    "border-color": "transparent",
+    "border-width": "0dp"
   },
   "key[code=-11][shiftstate=`caps_lock`]:pressed": {
     "background": "var(--primary-container)",
     "foreground": "var(--on-primary-container)",
-    "shape": "var(--shape-variant)"
+    "shape": "var(--shape-variant)",
+    "border-color": "transparent",
+    "border-width": "0dp"
   },
   "key-hint": {
     "background": "transparent",
