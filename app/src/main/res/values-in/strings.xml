@@ -153,18 +153,8 @@ Klik di sini untuk menyelesaikan masalah ini.</string>
     <string name="settings__localization__subtype_delete_confirmation_title" comment="Title of the subtype delete confirmation dialog">Konfirmasi Hapus</string>
     <string name="settings__localization__subtype_delete_confirmation_warning" comment="Warning message in the confirmation dialog to confirm the user's intent to delete">Yakin, mau hapus tipe ketikan ini?</string>
     <string name="settings__theme__title" comment="Title of the Theme screen">Tema</string>
-    <string name="pref__theme__mode__label" comment="Label of the theme mode preference">Mode tema</string>
     <string name="pref__theme__sunrise_time__label" comment="Label of the sunrise time preference">Waktu matahari terbit</string>
     <string name="pref__theme__sunset_time__label" comment="Label of the sunset time preference">Waktu matahari terbenam</string>
-    <string name="pref__theme__day" comment="Label of the day group (day means light theme)">Tema siang</string>
-    <string name="pref__theme__night" comment="Label of the night group (night means dark theme)">Tema malam</string>
-    <string name="pref__theme__theme_accent_color__label" comment="Label of accent color preference in Theme">        Warna aksen (tema Material You)    </string>
-    <string name="settings__theme_manager__title_manage" comment="Title of the theme manager screen for managing installed and custom themes">Kelola tema terpasang</string>
-    <string name="pref__theme__source_assets" comment="Label for the theme source field">Aset Aplikasi Akshar</string>
-    <string name="pref__theme__source_internal" comment="Label for the theme source field">Penyimpanan Internal</string>
-    <string name="pref__theme__source_external" comment="Label for the theme source field">Penyedia Eksternal</string>
-    <string name="settings__theme_manager__title_day" comment="Title of the theme manager screen for day theme selection">Pilih tema pagi</string>
-    <string name="settings__theme_manager__title_night" comment="Title of the theme manager screen for night theme selection">Pilih tema malam</string>
     <string name="settings__theme_editor__fine_tune__title">Penyunting lanjutan</string>
     <string name="settings__theme_editor__fine_tune__level">Tingkat penyuntingan</string>
     <string name="settings__theme_editor__fine_tune__color_representation">Representasi warna</string>

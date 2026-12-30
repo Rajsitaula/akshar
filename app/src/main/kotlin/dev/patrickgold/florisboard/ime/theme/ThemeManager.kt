@@ -43,10 +43,13 @@ import dev.patrickgold.florisboard.lib.io.ZipUtils
 import dev.patrickgold.florisboard.lib.util.TimeUtils.javaLocalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.florisboard.lib.kotlin.collectIn
@@ -59,6 +62,9 @@ import org.florisboard.lib.snygg.value.SnyggStaticColorValue
 import java.time.LocalTime
 import java.util.*
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.coroutineContext
+
+private const val TIME_BOUNDARY_MARGIN_MS = 50L
 
 /**
  * Core class which manages the keyboard theme. Note, that this does not affect the UI theme of the
@@ -81,6 +87,7 @@ class ThemeManager(context: Context) {
 
     private val cachedThemeInfos = mutableListOf<ThemeInfo>()
     private val activeThemeGuard = Mutex(locked = false)
+    private var timeBoundaryJob: Job? = null
     private val _activeThemeInfo = MutableStateFlow(ThemeInfo.DEFAULT)
     val activeThemeInfo get() = _activeThemeInfo.asStateFlow()
 
@@ -102,10 +109,22 @@ class ThemeManager(context: Context) {
             prefs.theme.mode.asFlow(),
             prefs.theme.dayThemeId.asFlow(),
             prefs.theme.nightThemeId.asFlow(),
+            prefs.theme.sunriseTime.asFlow(),
+            prefs.theme.sunsetTime.asFlow(),
             previewThemeId,
             previewThemeInfo,
             configurationChangeCounter,
         ) {}.collectIn(scope) {
+            updateActiveTheme()
+        }
+    }
+
+    /**
+     * Re-evaluates the active theme (for example when the keyboard window opens across a
+     * sunrise/sunset boundary) and ensures the next boundary timer is scheduled.
+     */
+    fun refreshActiveTheme() {
+        scope.launch {
             updateActiveTheme()
         }
     }
@@ -116,6 +135,7 @@ class ThemeManager(context: Context) {
      */
     suspend fun updateActiveTheme(action: () -> Unit = { }) = activeThemeGuard.withLock {
         action()
+        rescheduleTimeBoundaryLocked()
         previewThemeInfo.value?.let { previewThemeInfo ->
             _activeThemeInfo.value = previewThemeInfo
             return@withLock
@@ -126,7 +146,7 @@ class ThemeManager(context: Context) {
             _activeThemeInfo.value = cachedInfo
             return@withLock
         }
-        val themeExt = extensionManager.getExtensionById(activeName.extensionId) as? ThemeExtension
+        val themeExt = extensionManager.themes.value.find { it.meta.id == activeName.extensionId }
         val themeExtRef = themeExt?.sourceRef
         if (themeExtRef == null) {
             return@withLock
@@ -160,32 +180,40 @@ class ThemeManager(context: Context) {
         )
     }
 
+    private suspend fun rescheduleTimeBoundaryLocked() {
+        val previousJob = timeBoundaryJob
+        timeBoundaryJob = null
+        val callerJob = coroutineContext[Job]
+        if (previousJob != null && previousJob !== callerJob) {
+            previousJob.cancel()
+        }
+        if (prefs.theme.mode.get() != ThemeMode.FOLLOW_TIME) return
+        val delayMs = millisUntilNextBoundary(
+            now = LocalTime.now(),
+            sunrise = prefs.theme.sunriseTime.get().javaLocalTime,
+            sunset = prefs.theme.sunsetTime.get().javaLocalTime,
+        ) ?: return
+        timeBoundaryJob = scope.launch {
+            delay(delayMs + TIME_BOUNDARY_MARGIN_MS)
+            updateActiveTheme()
+        }
+    }
+
     private fun evaluateActiveThemeName(): ExtensionComponentName {
         previewThemeId.value?.let { return migrateLegacyThemeId(it) }
-        val configured = when (prefs.theme.mode.get()) {
-            ThemeMode.ALWAYS_DAY -> {
-                prefs.theme.dayThemeId.get()
-            }
-            ThemeMode.ALWAYS_NIGHT -> {
-                prefs.theme.nightThemeId.get()
-            }
-            ThemeMode.FOLLOW_SYSTEM -> if (appContext.resources.configuration.uiMode and
-                Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-            ) {
-                prefs.theme.nightThemeId.get()
-            } else {
-                prefs.theme.dayThemeId.get()
-            }
-            ThemeMode.FOLLOW_TIME -> {
-                val current = LocalTime.now()
-                val sunrise = prefs.theme.sunriseTime.get().javaLocalTime
-                val sunset = prefs.theme.sunsetTime.get().javaLocalTime
-                if (current in sunrise..sunset) {
-                    prefs.theme.dayThemeId.get()
-                } else {
-                    prefs.theme.nightThemeId.get()
-                }
-            }
+        val isSystemNight = (appContext.resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val useNight = shouldUseNightTheme(
+            mode = prefs.theme.mode.get(),
+            isSystemNight = isSystemNight,
+            now = LocalTime.now(),
+            sunrise = prefs.theme.sunriseTime.get().javaLocalTime,
+            sunset = prefs.theme.sunsetTime.get().javaLocalTime,
+        )
+        val configured = if (useNight) {
+            prefs.theme.nightThemeId.get()
+        } else {
+            prefs.theme.dayThemeId.get()
         }
         return migrateLegacyThemeId(configured)
     }

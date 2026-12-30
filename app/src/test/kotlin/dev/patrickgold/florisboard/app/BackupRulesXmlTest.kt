@@ -36,7 +36,8 @@ class BackupRulesXmlTest {
 
         private val EXPECTED_ALLOWLIST: Set<Pair<String, String>> = setOf(
             "root" to "jetpref_datastore",
-            "file" to "ime",
+            "file" to "ime/keyboard",
+            "file" to "ime/languagepack",
         )
 
         private val FORBIDDEN_PATH_MARKERS: List<String> = listOf(
@@ -45,7 +46,19 @@ class BackupRulesXmlTest {
             "learn",
             "clipboard",
             "no_backup",
+            "ime/theme",
         )
+    }
+
+    private fun ruleCoversFileRelativePath(domain: String, path: String, targetFileRelativePath: String): Boolean {
+        val normDomain = domain.trim().lowercase()
+        val normPath = path.trim().replace('\\', '/').trim('/').lowercase()
+        val normTarget = targetFileRelativePath.trim().replace('\\', '/').trim('/').lowercase()
+        if (normDomain != "file") return false
+        if (normPath.isEmpty() || normPath == ".") return true
+        return normPath == normTarget ||
+            normTarget.startsWith("$normPath/") ||
+            normPath.startsWith("$normTarget/")
     }
 
     private fun ruleCoversRootRelativePath(domain: String, path: String, targetRootRelativePath: String): Boolean {
@@ -227,6 +240,40 @@ class BackupRulesXmlTest {
                 val path = rule.getAttribute("path").trim()
                 assertFalse(
                     ruleCoversRootRelativePath(domain, path, targetPath),
+                    "$label include rule domain='$domain' path='$path' must not cover '$targetPath'",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `no cloud backup or extraction include rule covers ime theme directory`() {
+        val appDir = resolveAppDir()
+        val targetPath = "ime/theme"
+
+        val backupDoc = parseXml(File(appDir, "src/main/res/xml/backup_rules.xml"))
+        val extractionDoc = parseXml(File(appDir, "src/main/res/xml/data_extraction_rules.xml"))
+
+        val sections = listOf(
+            "backup_rules.xml <full-backup-content>" to backupDoc.documentElement,
+            "data_extraction_rules.xml <cloud-backup>" to directChildElements(
+                extractionDoc.documentElement,
+                "cloud-backup",
+            ).single(),
+            "data_extraction_rules.xml <device-transfer>" to directChildElements(
+                extractionDoc.documentElement,
+                "device-transfer",
+            ).single(),
+        )
+
+        for ((label, section) in sections) {
+            val includes = directChildElements(section, "include")
+            assertTrue(includes.isNotEmpty(), "$label must keep allowlist <include> semantics")
+            for (rule in includes) {
+                val domain = rule.getAttribute("domain").trim()
+                val path = rule.getAttribute("path").trim()
+                assertFalse(
+                    ruleCoversFileRelativePath(domain, path, targetPath),
                     "$label include rule domain='$domain' path='$path' must not cover '$targetPath'",
                 )
             }

@@ -157,18 +157,8 @@
     <string name="settings__localization__subtype_delete_confirmation_title" comment="Title of the subtype delete confirmation dialog">删除前确认</string>
     <string name="settings__localization__subtype_delete_confirmation_warning" comment="Warning message in the confirmation dialog to confirm the user's intent to delete">你确定要删除此子类型嘛？</string>
     <string name="settings__theme__title" comment="Title of the Theme screen">主题</string>
-    <string name="pref__theme__mode__label" comment="Label of the theme mode preference">主题模式</string>
     <string name="pref__theme__sunrise_time__label" comment="Label of the sunrise time preference">日出时间</string>
     <string name="pref__theme__sunset_time__label" comment="Label of the sunset time preference">日落时间</string>
-    <string name="pref__theme__day" comment="Label of the day group (day means light theme)">日间主题</string>
-    <string name="pref__theme__night" comment="Label of the night group (night means dark theme)">夜间主题</string>
-    <string name="pref__theme__theme_accent_color__label" comment="Label of accent color preference in Theme">强调色（Material You 主题）</string>
-    <string name="settings__theme_manager__title_manage" comment="Title of the theme manager screen for managing installed and custom themes">管理已安装的主题</string>
-    <string name="pref__theme__source_assets" comment="Label for the theme source field">Akshar应用资源</string>
-    <string name="pref__theme__source_internal" comment="Label for the theme source field">内部存储空间</string>
-    <string name="pref__theme__source_external" comment="Label for the theme source field">外部提供者</string>
-    <string name="settings__theme_manager__title_day" comment="Title of the theme manager screen for day theme selection">选择日间主题</string>
-    <string name="settings__theme_manager__title_night" comment="Title of the theme manager screen for night theme selection">选择夜间主题</string>
     <string name="settings__theme_editor__fine_tune__title">微调编辑器</string>
     <string name="settings__theme_editor__fine_tune__level">编辑等级</string>
     <string name="settings__theme_editor__fine_tune__color_representation">颜色表示</string>

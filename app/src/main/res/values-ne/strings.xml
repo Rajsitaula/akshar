@@ -176,20 +176,9 @@
     <string name="settings__localization__subtype_delete_confirmation_title">हटाउने पुष्टि</string>
     <string name="settings__localization__subtype_delete_confirmation_warning">के तपाईं निश्चित रूपमा यो उपप्रकार हटाउन चाहनुहुन्छ?</string>
 
-    <string name="settings__theme__title">थिम</string>
-    <string name="pref__theme__mode__label">थिम मोड</string>
+    <string name="settings__theme__title">थिमहरू</string>
     <string name="pref__theme__sunrise_time__label">सूर्योदय समय</string>
     <string name="pref__theme__sunset_time__label">सूर्यास्त समय</string>
-    <string name="pref__theme__day">दिनको थिम</string>
-    <string name="pref__theme__night">रातको थिम</string>
-    <string name="pref__theme__theme_accent_color__label">मुख्य रङ (गतिशील M3 Expressive थिमहरू)</string>
-    <string name="settings__theme_manager__title_manage">स्थापित थिमहरू व्यवस्थापन गर्नुहोस्</string>
-    <string name="pref__theme__source_assets">अक्षर एप एसेटहरू</string>
-    <string name="pref__theme__source_internal">आन्तरिक भण्डारण</string>
-    <string name="pref__theme__source_external">बाह्य प्रदायक</string>
-
-    <string name="settings__theme_manager__title_day">दिनको थिम छान्नुहोस्</string>
-    <string name="settings__theme_manager__title_night">रातको थिम छान्नुहोस्</string>
 
     <string name="settings__theme_editor__fine_tune__title">सम्पादक सूक्ष्म सेटिङ</string>
     <string name="settings__theme_editor__fine_tune__level">सम्पादन स्तर</string>
@@ -1282,7 +1271,7 @@
     <string name="akshar__home__section_extras">थप सुविधा</string>
     <string name="akshar__home__section_app">एप</string>
     <string name="akshar__home__localization__summary">नेपाली (बकमान, रोमनाइज्ड, युनिकोड ध्वन्यात्मक, वर्णमाला, प्रीति), अङ्ग्रेजी र लेआउट परिवर्तन</string>
-    <string name="akshar__home__theme__summary">दिन र रातका थिम, अक्षर शैली, गतिशील M3 Expressive र कुञ्जी किनारा</string>
+    <string name="akshar__home__theme__summary">नेपाली थिमहरू, आफ्नै फोटो, दिन र रात</string>
     <string name="akshar__home__keyboard__summary">किबोर्ड उचाइ, चौडाइ, एक-हाते मोड, अङ्क पङ्क्ति, फन्ट आकार, ध्वनि र कम्पन</string>
     <string name="akshar__home__smartbar__summary">सुझाव पट्टी, १-ट्याप पूर्ववत चिप र द्रुत कार्य उपकरणपट्टी</string>
     <string name="akshar__home__typing__summary">नेपाली पूर्वानुमान, स्वतः सुधार, स्वाइप टाइपिङ, इन्कग्निटो गोपनीयता र व्यक्तिगत शब्दकोश</string>
@@ -1405,8 +1394,6 @@
     <string name="akshar__setup__appearance__description">आफ्नो मनपर्ने किबोर्ड थिम र सहज उचाइ छान्नुहोस्। सेटिङबाट जुनसुकै बेला बदल्न सकिन्छ।</string>
     <string name="akshar__setup__appearance__theme_section">किबोर्ड थिम</string>
     <string name="akshar__setup__appearance__height_section">किबोर्ड उचाइ</string>
-    <string name="akshar__setup__appearance__day_tab">दिन</string>
-    <string name="akshar__setup__appearance__night_tab">रात</string>
     <string name="akshar__setup__appearance__height_preset_compact">सानो</string>
     <string name="akshar__setup__appearance__height_preset_default">सामान्य</string>
     <string name="akshar__setup__appearance__height_preset_tall">अग्लो</string>
@@ -1439,8 +1426,8 @@
     <string name="akshar__tour__wakyansa__body">पात्रो प्यानलभित्रको वाक्यांश ट्याबमा तयारी नेपाली अभिवादन, सन्देश र औपचारिक पत्रका ढाँचाहरू छन्। कुनै पनि वाक्यांश ट्याप गरी तुरुन्तै लेख्नुहोस्।</string>
     <string name="akshar__tour__long_press_enter__title">नयाँ पङ्क्तिका लागि Enter लामो थिच्नुहोस्</string>
     <string name="akshar__tour__long_press_enter__body">सामान्य रूपमा Enter थिच्दा सन्देश पठाउँछ वा नयाँ अनुच्छेद सुरु हुन्छ। Enter लामो थिच्दा Shift+Enter जान्छ, जसले च्याटमा सन्देश नपठाई नयाँ पङ्क्ति वा कागजातमा नरम लाइन ब्रेक थप्छ।</string>
-    <string name="akshar__tour__themes__title">नेपालप्रेरित दिन र रातका थिमहरू</string>
-    <string name="akshar__tour__themes__body">सगरमाथा, चन्द्र-सूर्य, ढाका टोपी र हिमाली रातजस्ता आकर्षक थिमहरूबाट छान्नुहोस्। फोनको डार्क मोडअनुसार स्वतः बदलिन दिन र रातका छुट्टाछुट्टै थिम मिलाउन सकिन्छ।</string>
+    <string name="akshar__tour__themes__title">नेपालप्रेरित थिमहरू</string>
+    <string name="akshar__tour__themes__body">नेपाली थिमहरू छान्नुहोस् वा आफ्नै फोटोबाट थिम बनाउनुहोस्। हरेक थिम दिन र रातअनुसार स्वतः बदलिन्छ।</string>
     <string name="akshar__tour__emoji__title">अफलाइन नेपाली इमोजी खोज</string>
     <string name="akshar__tour__emoji__body">उपकरणपट्टीको मुस्कान आइकन ट्याप गरी इमोजी हेर्नुहोस् र पूर्ण रूपमा अफलाइन खोज्नुहोस्। नेपाली, रोमनाइज्ड नेपाली (जस्तै \"khusi\", \"maya\", \"namaste\") वा अङ्ग्रेजीमा खोज्न सकिन्छ। तलको स्टिकर ट्याबबाट एकै ट्यापमा नेपाली स्टिकर पठाउनुहोस्।</string>
     <string name="akshar__tour__preeti__title">अफलाइन प्रीति ↔ युनिकोड रूपान्तरक</string>
@@ -1469,5 +1456,20 @@
     <string name="akshar__widget__bs_date__description">आजको वि.सं. मिति, बार र अङ्ग्रेजी मिति। मध्यरातपछि मिति आफैँ फेरिन्छ। ट्याप गर्दा नेपाली पात्रो खुल्छ।</string>
     <string name="akshar__widget__bs_date__unsupported">नेपाली मिति हेर्न उपकरणको मिति जाँच गर्नुहोस्</string>
     <string name="akshar__calendar__choose_year">वर्ष छान्नुहोस्</string>
+
+    <!-- Simple Themes and photo theme creator -->
+    <string name="akshar__theme__your_photo">तपाईंको फोटो</string>
+    <string name="akshar__theme__dim">अँध्यारो</string>
+    <string name="akshar__theme__day_night_title">दिन र रात</string>
+    <string name="akshar__theme__photo_name_label">नाम</string>
+    <string name="akshar__theme__photo_default_name">मेरो फोटो</string>
+    <string name="akshar__theme__photo_hint">मिलाउन तान्नुहोस् वा जुम गर्नुहोस्</string>
+    <string name="akshar__theme__photo_error_unreadable">यो फोटो खोल्न सकिएन।</string>
+    <string name="akshar__theme__photo_error_too_large">यो फोटो धेरै ठूलो छ।</string>
+    <string name="akshar__theme__photo_error_save_failed">थिम सुरक्षित गर्न सकिएन।</string>
+    <string name="akshar__theme__rename">नाम बदल्नुहोस्</string>
+    <string name="akshar__theme__options_cd">{name} का विकल्पहरू</string>
+    <string name="akshar__theme__rename_failed">थिमको नाम बदल्न सकिएन।</string>
+    <string name="akshar__theme__delete_failed">थिम हटाउन सकिएन।</string>
 
 </resources>

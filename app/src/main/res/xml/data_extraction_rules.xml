@@ -5,11 +5,12 @@
 -->
 <data-extraction-rules>
     <!--
-        Personal dictionary, learned vocabulary, and clipboard databases are
-        intentionally excluded from both cloud backup and device-to-device
-        transfer by omission. Once any <include> rule is present, extraction
-        rules use allowlist semantics: only the paths included below are
-        transferred, and no "database" domain path is included anywhere.
+        Personal dictionary, learned vocabulary, clipboard databases, and user
+        themes (including photo themes under ime/theme) are intentionally
+        excluded from both cloud backup and device-to-device transfer by
+        omission. Once any <include> rule is present, extraction rules use
+        allowlist semantics: only the paths included below are transferred,
+        and no "database" domain path or ime/theme path is included anywhere.
         Explicit <exclude> entries outside an <include> path are rejected by
         Android Lint (DataExtractionRules / FullBackupContent).
     -->
@@ -19,7 +20,10 @@
             path="jetpref_datastore"/>
         <include
             domain="file"
-            path="ime"/>
+            path="ime/keyboard"/>
+        <include
+            domain="file"
+            path="ime/languagepack"/>
     </cloud-backup>
     <device-transfer>
         <include
@@ -27,6 +31,9 @@
             path="jetpref_datastore"/>
         <include
             domain="file"
-            path="ime"/>
+            path="ime/keyboard"/>
+        <include
+            domain="file"
+            path="ime/languagepack"/>
     </device-transfer>
 </data-extraction-rules>
