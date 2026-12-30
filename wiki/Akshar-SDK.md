@@ -19,8 +19,8 @@
 ## Public SDK API Surface
 
 <!-- AKSHAR:GENERATED:START id="sdk-apis" -->
-- **Current SDK Version:** `0.9.0-alpha.4` (pre-`1.0` alpha - see [`sdk/API_STABILITY.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/API_STABILITY.md))
-- **Package:** `org.akshar.linguistics.*` (57 public declarations)
+- **Current SDK Version:** `0.9.0-alpha.5` (pre-`1.0` alpha - see [`sdk/API_STABILITY.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/API_STABILITY.md))
+- **Package:** `org.akshar.linguistics.*` (58 public declarations)
 - **Artifacts:** Gradle module `:core:nepali-linguistics` (`JVM_11`) & Apple `NepaliLinguisticsKit.xcframework` (`iosArm64`, `iosSimulatorArm64`, `iosX64`)
 - **SDK Documentation:** [`sdk/README.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/README.md) · [`sdk/API_STABILITY.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/API_STABILITY.md) · [`sdk/LICENSING.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/LICENSING.md)
 
@@ -34,6 +34,7 @@
 | `AdDate` | `data class` | [`BikramSambatCalendar.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/BikramSambatCalendar.kt) |
 | `BikramSambatCalendar` | `object` | [`BikramSambatCalendar.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/BikramSambatCalendar.kt) |
 | `ComposeAction` | `data class` | [`ComposeAction.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/ComposeAction.kt) |
+| `DateSuggestions` | `object` | [`DateSuggestions.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/DateSuggestions.kt) |
 | `DevanagariDeletionEngine` | `object` | [`DevanagariDeletionEngine.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/DevanagariDeletionEngine.kt) |
 | `DevanagariScript` | `object` | [`DevanagariScript.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/DevanagariScript.kt) |
 | `DevanagariTextNormalizer` | `object` | [`DevanagariTextNormalizer.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/DevanagariTextNormalizer.kt) |

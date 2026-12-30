@@ -54,7 +54,7 @@
 	<article class="card stack-sm">
 		<div class="row-between">
 			<h2 class="release-title">
-				{CURRENT_RELEASE_TAG}: Romanized Typing Fixes, Learned Choices &amp; Poppins
+				{CURRENT_RELEASE_TAG}: Names, Dates &amp; a New Top Bar
 			</h2>
 			<div class="row-wrap">
 				<span class="badge badge-forest">{pickText(prefs.locale, 'Latest pre-release', 'नयाँ पूर्व-रिलिज')}</span>
@@ -67,6 +67,22 @@
 					{pickText(prefs.locale, 'GitHub Release', 'GitHub रिलिज')}
 				</a>
 			</div>
+		</div>
+		<ul class="clean-list">
+			<li><strong>Names and brands stay as you type them</strong> (<code>versionCode 14</code>): <code>eSewa</code>, <code>connectIPS</code>, <code>YouTube</code> and 73,448 mixed-case names in all.</li>
+			<li><strong>31,127 more Nepali words</strong>, and Roman spellings that do not follow the sound: <code>messi</code> gives मेस्सी.</li>
+			<li><strong>Today's date as a suggestion:</strong> type <code>today</code>, <code>date</code>, <code>miti</code>, <code>aaja</code> or <code>gate</code>. The website keyboard offers it in Romanized Nepali.</li>
+			<li><strong>New top bar and emoji key:</strong> calendar, stickers, text editing and clipboard on the bar, and emoji on the bottom row.</li>
+			<li>Checked with automated tests, and the website keyboard in a browser. The project has not tested it on a physical phone yet.</li>
+		</ul>
+	</article>
+
+	<article class="card stack-sm">
+		<div class="row-between">
+			<h2 class="release-title">
+				v0.9.0-alpha.4: Romanized Typing Fixes, Learned Choices &amp; Poppins
+			</h2>
+			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
 		<ul class="clean-list">
 			<li><strong>Romanized typing no longer depends on capital letters</strong> (<code>versionCode 13</code>), in the app and on this website.</li>
