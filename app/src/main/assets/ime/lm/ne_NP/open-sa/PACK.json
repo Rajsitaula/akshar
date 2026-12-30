@@ -1,0 +1,142 @@
+{
+  "id": "open-sa",
+  "component": "language-model",
+  "version": "0.1.0",
+  "class": "pack",
+  "licence_spdx": "CC-BY-SA-4.0",
+  "licence_file": "LICENSE",
+  "licence_file_sha256": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+  "attribution": "Akshar Nepali language model, pack open-sa. Derived from: Large Nepali ASR training data set, OpenSLR 54, copyright Google (O. Kjartansson et al.: Crowd-Sourced Speech Corpora for Javanese, Sundanese, Sinhala, Nepali, and Bangladeshi Bengali. SLTU 2018). CC BY-SA 4.0. Transcripts only. Nepali Wikibooks contributors, dump of 2026-12-01, https://ne.wikibooks.org/ (CC BY-SA 4.0). Nepali Wikipedia contributors, dump of 2026-12-01, https://ne.wikipedia.org/ (CC BY-SA 4.0).",
+  "sources": [
+    {
+      "id": "openslr54-transcripts",
+      "url": "https://www.openslr.org/54/",
+      "licence": "CC BY-SA 4.0",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "attribution": "Large Nepali ASR training data set, OpenSLR 54, copyright Google (O. Kjartansson et al.: Crowd-Sourced Speech Corpora for Javanese, Sundanese, Sinhala, Nepali, and Bangladeshi Bengali. SLTU 2018). CC BY-SA 4.0. Transcripts only.",
+      "sha256": "2e4379f4799a280ef71150bce91dc629cc87e89ae344db1ec1575b00c76740fa",
+      "date": "2026-12-24",
+      "file": "utt_spk_text.tsv"
+    },
+    {
+      "id": "wikimedia-newiki",
+      "url": "https://dumps.wikimedia.org/newiki/20261201/newiki-20261201-pages-articles.xml.bz2",
+      "licence": "CC BY-SA 4.0",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "attribution": "Nepali Wikipedia contributors, dump of 2026-12-01, https://ne.wikipedia.org/ (CC BY-SA 4.0).",
+      "sha256": "789a4e529937dc746f21ffd6ac7927d3049d169c18434eb8d80f66c7dac54b51",
+      "date": "2026-12-24",
+      "file": "newiki-20261201-pages-articles.xml.bz2"
+    },
+    {
+      "id": "wikimedia-newikibooks",
+      "url": "https://dumps.wikimedia.org/newikibooks/20261201/newikibooks-20261201-pages-articles.xml.bz2",
+      "licence": "CC BY-SA 4.0",
+      "licence_spdx": "CC-BY-SA-4.0",
+      "attribution": "Nepali Wikibooks contributors, dump of 2026-12-01, https://ne.wikibooks.org/ (CC BY-SA 4.0).",
+      "sha256": "8300c07970fdff7839a40daf07eeb534eb52c6060d1483a5c01e2867ab2137af",
+      "date": "2026-12-24",
+      "file": "newikibooks-20261201-pages-articles.xml.bz2"
+    }
+  ],
+  "files": [
+    {
+      "file": "ne-open-sa-3g-p1e-6g.aklm",
+      "kind": "word n-gram language model, AKLM/1",
+      "sha256": "13f33196f8f3d0732fa5ff51f880744ae30772b5306860c7715b8d08938c6d15",
+      "size_bytes": 2483130,
+      "order": 3,
+      "vocab_size": 94301,
+      "ngrams": [
+        94301,
+        149672,
+        44259
+      ],
+      "mixture_weight": null,
+      "sources": [
+        "openslr54-transcripts",
+        "wikimedia-newiki",
+        "wikimedia-newikibooks"
+      ],
+      "build_commands": [
+        "python3 -B tools/lm/lmbuild.py --data-dir DATA prepare --pack all --fleurs-dir FLEURS",
+        "python3 -B tools/lm/lmbuild.py --data-dir DATA count --tag open --source openslr54-transcripts --source wikimedia-newiki --source wikimedia-newikibooks",
+        "python3 -B tools/lm/lmbuild.py --data-dir DATA docfreq --tag open --source openslr54-transcripts --source wikimedia-newiki --source wikimedia-newikibooks",
+        "python3 -B tools/lm/lmbuild.py --data-dir DATA build --tag open --pack open-sa --name ne-open-sa-3g-p1e-6g --order 3 --vocab 120000 --min-count 1,3,3 --min-df 1,2,3 --min-word-df 3 --names pair --prune 1e-6 --guard-rounds 8"
+      ],
+      "reconstruction_guard": {
+        "longest_ngram_words": 3,
+        "smallest_count_of_a_stored_ngram_of_two_or_more_words": 3,
+        "smallest_count_by_order": [
+          1,
+          3,
+          3
+        ],
+        "smallest_number_of_documents_by_order": [
+          1,
+          2,
+          3
+        ],
+        "smallest_count_of_a_vocabulary_word": 2,
+        "smallest_number_of_documents_of_a_vocabulary_word": 3,
+        "ngrams_on_the_removal_list": 96,
+        "person_name_filter": {
+          "mode": "pair",
+          "rule": "an n-gram of two or more words is not stored if two adjacent words are both name words, or if a word follows an honorific",
+          "name_words": "tools/dict-pipeline/sources/packs/names/names.tsv.gz, evidence wikidata:person",
+          "name_words_sha256": "e766e21b3511745759f9e2d0a453006d1f1ee37eed71d53d874d4d2d7ecacc9d",
+          "honorifics": [
+            "श्री",
+            "श्रीमती",
+            "श्रीमान्",
+            "सुश्री",
+            "डा",
+            "डाक्टर"
+          ]
+        },
+        "numbers": "every number is the class token <num> and every word in Latin letters <foreign> before counting, so no digit, address, identifier or URL is stored",
+        "note": "counts are occurrences in the training slices; a document is a wiki page or, for sources without pages, a line of the source; exact duplicate sentences are removed within each source before counting; a limit of order 1 other than the vocabulary limits is not applied; entropy pruning removes further n-grams",
+        "targeted_removal": {
+          "rule": "after a build the reconstruction test runs on the finished file; for every span that comes out of one document only, the longest stored n-gram that ends at its last chosen word is put on a removal list; the model is built again without any n-gram that contains a listed one, until no such span is left",
+          "rounds": 4,
+          "ngrams_removed": 96,
+          "list_sha256": "ac2a4526b938096020e5e11170cecb736d53e8a7e721dcbd84c95703d9fe6849"
+        },
+        "reconstruction_test": {
+          "top_1": {
+            "method": "greedy walk of the finished file from every stored start, compared with the training slices",
+            "choices_per_step": 1,
+            "span_words": 8,
+            "sentences": 507170,
+            "tokens": 6203122,
+            "longest_run_words": 16,
+            "starts_by_run_length": {
+              "4": 87706,
+              "5": 23612,
+              "6": 8350,
+              "7": 3317,
+              "8": 1569,
+              "9": 829,
+              "10": 632,
+              "11": 385,
+              "12": 281,
+              "13": 35,
+              "14": 21,
+              "15": 10,
+              "16": 2
+            },
+            "spans_recovered": 255,
+            "spans_recovered_from_one_document": 0,
+            "longest_run_of_chosen_words": 14,
+            "spans_of_chosen_words_only": 85,
+            "spans_of_chosen_words_only_from_one_document": 0,
+            "span_list_truncated": false,
+            "class_tokens": "<num> and <foreign> count as words; an unknown word ends a run",
+            "passed": true
+          }
+        }
+      }
+    }
+  ],
+  "note": "Built only from the sources listed here. No file of this pack holds data computed from a source of another pack; packs are combined when the keyboard runs (AksharMixtureLanguageModel)."
+}

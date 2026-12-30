@@ -84,7 +84,10 @@ Additional Attribution Notices
    PROVENANCE.json there; licence text: LICENSE-FLUENT-EMOJI.txt there and
    THIRD_PARTY_NOTICES.md). Microsoft does not endorse Akshar.
 
-11. Third-Party Dependencies, Native Crates & Dataset Provenance
+11. Akshar Nepali Word Language Model (open-sa pack, CC BY-SA 4.0, All Editions)
+@@LANGUAGE_MODEL_NOTICE@@
+
+12. Third-Party Dependencies, Native Crates & Dataset Provenance
    For the complete inventory of third-party software libraries, Rust Cargo
    crates, bundled datasets and CycloneDX SBOM artifacts, see Settings ->
    About -> Third-party licenses, THIRD_PARTY_NOTICES.md, docs/LICENSING.md,

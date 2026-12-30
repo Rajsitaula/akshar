@@ -19,6 +19,7 @@
     "shrota-asr",
     "shrota-tiny-v9-model",
     "transliteration-lm-v8-compact",
+    "akshar-nepali-lm-open-sa",
     "microsoft-fluent-emoji"
   ],
   "forbidden_aboutlibraries_ids": [
@@ -99,7 +100,7 @@
     "production",
     "pack"
   ],
-  "packaging_rules": "scripts/ci/packaged_assets.py reads this record as an exclusion list (docs/CORPUS_GOVERNANCE.md, section 8): an asset that no group declares is not packaged; a file type of raw_export_file_globs is never an asset, and never a raw resource unless raw_resource_files names it; a file of data_file_globs (a model, count or table file) needs its own entry in a group that states a distribution_class from shippable_distribution_classes and names its manifest (provenance_file or manifest_file), the manifest may declare no other class, and where it states a checksum the packaged bytes must match. A group that describes its own files (model_record.files, file_record) needs no separate manifest: the record is the manifest, it must state a checksum for every model, count or table file of the group, every file it records is compared byte for byte (the voice model, its tokenizer, its statistics, its licence notice, the boundary rules; the transliteration model with its licence text; the reference answers of the parity self-test of a debug build), and where one of its files is present all of them must be (rule recorded-file). The check runs over the tree, over every built APK and AAB in CI, and (declared and forbidden patterns only) in the Gradle build.",
+  "packaging_rules": "scripts/ci/packaged_assets.py reads this record as an exclusion list (docs/CORPUS_GOVERNANCE.md, section 8): an asset that no group declares is not packaged; a file type of raw_export_file_globs is never an asset, and never a raw resource unless raw_resource_files names it; a file of data_file_globs (a model, count or table file) needs its own entry in a group that states a distribution_class from shippable_distribution_classes and names its manifest (provenance_file or manifest_file), the manifest may declare no other class, and where it states a checksum the packaged bytes must match. A group that describes its own files (model_record.files, file_record) needs no separate manifest: the record is the manifest, it must state a checksum for every model, count or table file of the group, every file it records is compared byte for byte (the voice model, its tokenizer, its statistics, its licence notice, the boundary rules; the transliteration model with its licence text; the bundled Nepali word language model pack with its manifest and licence text; the reference answers of the parity self-test of a debug build), and where one of its files is present all of them must be (rule recorded-file). The check runs over the tree, over every built APK and AAB in CI, and (declared and forbidden patterns only) in the Gradle build.",
   "fonts_audit": {
     "bundled_in_apk": true,
     "status": "verified-open-ofl-1.1",
@@ -624,6 +625,129 @@
       "distribution_class": "production",
       "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "microsoft-fluent-emoji"
+    },
+    {
+      "id": "akshar-nepali-lm-open-sa",
+      "name": "Akshar Nepali Word Language Model, open-sa pack (ne-open-sa-3g-p1e-6g.aklm, PACK.json, LICENSE)",
+      "asset_globs": [
+        "ime/lm/ne_NP/open-sa/ne-open-sa-3g-p1e-6g.aklm",
+        "ime/lm/ne_NP/open-sa/PACK.json",
+        "ime/lm/ne_NP/open-sa/LICENSE"
+      ],
+      "license_spdx": "CC-BY-SA-4.0",
+      "license_status": "verified-open",
+      "copyright": "Akshar Nepali language model, pack open-sa. Derived from: Large Nepali ASR training data set, OpenSLR 54, copyright Google (O. Kjartansson et al.: Crowd-Sourced Speech Corpora for Javanese, Sundanese, Sinhala, Nepali, and Bangladeshi Bengali. SLTU 2018). CC BY-SA 4.0. Transcripts only. Nepali Wikibooks contributors, dump of 2026-12-01, https://ne.wikibooks.org/ (CC BY-SA 4.0). Nepali Wikipedia contributors, dump of 2026-12-01, https://ne.wikipedia.org/ (CC BY-SA 4.0).",
+      "source_url": "https://github.com/Rajsitaula/akshar/blob/main/docs/linguistics/LANGUAGE_MODEL.md",
+      "manifest_file": "app/src/main/assets/ime/lm/ne_NP/open-sa/PACK.json",
+      "distribution_class": "pack",
+      "editions": ["offline", "voice", "full"],
+      "aboutlibraries_id": "akshar-nepali-lm-open-sa",
+      "model_record": {
+        "schema": "akshar-language-model-pack-record-v1",
+        "pack_id": "open-sa",
+        "display_name": "Akshar Nepali Word Language Model (open-sa pack)",
+        "version": "0.1.0",
+        "status": "packaged in every build of every edition (Strict Offline, Offline Complete and Full) as a separately licensed CC BY-SA 4.0 data pack under ime/lm/ne_NP/open-sa/; owner decision of 2026-12-25. Shared in-process between voice dictation and typing (next-word prediction), offline with no runtime downloads",
+        "asset_dir": "app/src/main/assets/ime/lm/ne_NP/open-sa",
+        "asset_path_in_package": "assets/ime/lm/ne_NP/open-sa",
+        "owner_approval_date_utc": "2026-12-25",
+        "owner_approval_statement": "Approve the pruned 2.5 MB open-sa language model as a separately licensed pack, subject to final benchmark, privacy and Android compatibility checks. Make it available offline for both typing and voice without requiring runtime downloads.",
+        "licence": {
+          "spdx": "CC-BY-SA-4.0",
+          "name": "Creative Commons Attribution-ShareAlike 4.0 International License",
+          "short_name": "CC BY-SA 4.0",
+          "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "legal_code_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+          "licence_file": "LICENSE"
+        },
+        "attribution": "Akshar Nepali language model, pack open-sa. Derived from: Large Nepali ASR training data set, OpenSLR 54, copyright Google (O. Kjartansson et al.: Crowd-Sourced Speech Corpora for Javanese, Sundanese, Sinhala, Nepali, and Bangladeshi Bengali. SLTU 2018). CC BY-SA 4.0. Transcripts only. Nepali Wikibooks contributors, dump of 2026-12-01, https://ne.wikibooks.org/ (CC BY-SA 4.0). Nepali Wikipedia contributors, dump of 2026-12-01, https://ne.wikipedia.org/ (CC BY-SA 4.0).",
+        "changes": "Statistical word 3-gram and character 4-gram probabilities estimated, entropy-pruned (1e-6), guarded against single-document reconstruction and quantised to AKLM/1 by tools/lm/lmbuild.py; no raw sentences or audio are included.",
+        "separation": "Separate CC BY-SA 4.0 data pack under ime/lm/ne_NP/open-sa/. Built exclusively from CC BY-SA 4.0 sources; contains zero data from base, internal or quarantined sources, and is never merged into akshar_ne_v1.akd or Apache-2.0 source code.",
+        "model_stats": {
+          "format": "AKLM/1",
+          "layout": "byte columns",
+          "order": 3,
+          "vocab_size": 94301,
+          "ngrams": [94301, 149672, 44259],
+          "char_order": 4,
+          "pruning_threshold": 1e-6
+        },
+        "sources": [
+          {
+            "id": "openslr54-transcripts",
+            "url": "https://www.openslr.org/54/",
+            "licence": "CC BY-SA 4.0",
+            "licence_spdx": "CC-BY-SA-4.0",
+            "attribution": "Large Nepali ASR training data set, OpenSLR 54, copyright Google (O. Kjartansson et al.: Crowd-Sourced Speech Corpora for Javanese, Sundanese, Sinhala, Nepali, and Bangladeshi Bengali. SLTU 2018). CC BY-SA 4.0. Transcripts only.",
+            "file": "utt_spk_text.tsv",
+            "sha256": "2e4379f4799a280ef71150bce91dc629cc87e89ae344db1ec1575b00c76740fa",
+            "date": "2026-12-24"
+          },
+          {
+            "id": "wikimedia-newiki",
+            "url": "https://dumps.wikimedia.org/newiki/20261201/newiki-20261201-pages-articles.xml.bz2",
+            "licence": "CC BY-SA 4.0",
+            "licence_spdx": "CC-BY-SA-4.0",
+            "attribution": "Nepali Wikipedia contributors, dump of 2026-12-01, https://ne.wikipedia.org/ (CC BY-SA 4.0).",
+            "file": "newiki-20261201-pages-articles.xml.bz2",
+            "sha256": "789a4e529937dc746f21ffd6ac7927d3049d169c18434eb8d80f66c7dac54b51",
+            "date": "2026-12-24"
+          },
+          {
+            "id": "wikimedia-newikibooks",
+            "url": "https://dumps.wikimedia.org/newikibooks/20261201/newikibooks-20261201-pages-articles.xml.bz2",
+            "licence": "CC BY-SA 4.0",
+            "licence_spdx": "CC-BY-SA-4.0",
+            "attribution": "Nepali Wikibooks contributors, dump of 2026-12-01, https://ne.wikibooks.org/ (CC BY-SA 4.0).",
+            "file": "newikibooks-20261201-pages-articles.xml.bz2",
+            "sha256": "8300c07970fdff7839a40daf07eeb534eb52c6060d1483a5c01e2867ab2137af",
+            "date": "2026-12-24"
+          }
+        ],
+        "files": [
+          {
+            "name": "ne-open-sa-3g-p1e-6g.aklm",
+            "role": "model",
+            "label": "Pruned 3-gram AKLM/1 model",
+            "bytes": 2483130,
+            "sha256": "13f33196f8f3d0732fa5ff51f880744ae30772b5306860c7715b8d08938c6d15",
+            "changes": "derived-statistical-model"
+          },
+          {
+            "name": "PACK.json",
+            "role": "manifest",
+            "label": "Pack manifest",
+            "bytes": 7021,
+            "sha256": "b2a0139821932ae092732954b8254e6958ac0459354bf91eb68a7ab68c375ae9",
+            "changes": "generated-by-lmbuild"
+          },
+          {
+            "name": "LICENSE",
+            "role": "licence-notice",
+            "label": "CC BY-SA 4.0 legal code",
+            "bytes": 20138,
+            "sha256": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+            "changes": "none"
+          }
+        ],
+        "privacy_audit": {
+          "verified_date_utc": "2026-12-30",
+          "vocabulary_words_with_digits": 0,
+          "vocabulary_words_with_latin_or_url_or_email": 0,
+          "meta_emails_or_phones": 0,
+          "stored_person_name_pair_ngrams": 0,
+          "stored_honorific_followed_ngrams": 0,
+          "stored_unigrams_count_le_1": 0,
+          "stored_bigrams_count_le_1": 0,
+          "stored_trigrams_count_le_1": 0,
+          "stored_non_unk_trigrams_docs_lt_3": 0,
+          "reconstruction_test_passed": true,
+          "reconstruction_spans_from_one_document": 0,
+          "reconstruction_chosen_spans_from_one_document": 0,
+          "targeted_removal_rounds": 4,
+          "targeted_removal_ngrams": 96
+        }
+      }
     }
   ],
   "non_asset_bundled_attributions": [

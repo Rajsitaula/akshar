@@ -238,7 +238,34 @@ Additional Attribution Notices
    PROVENANCE.json there; licence text: LICENSE-FLUENT-EMOJI.txt there and
    THIRD_PARTY_NOTICES.md). Microsoft does not endorse Akshar.
 
-11. Third-Party Dependencies, Native Crates & Dataset Provenance
+11. Akshar Nepali Word Language Model (open-sa pack, CC BY-SA 4.0, All Editions)
+   Data pack (CC BY-SA 4.0, not Apache-2.0). The bundled Nepali word language
+   model pack (open-sa, version 0.1.0) under assets/ime/lm/ne_NP/open-sa/ holds
+   ne-open-sa-3g-p1e-6g.aklm (2,483,130 bytes, 94,301 words, order 3),
+   PACK.json and the full CC BY-SA 4.0 legal code in LICENSE. It is a separate
+   work from Akshar's Apache-2.0 source code and from the Nepali lexicon
+   (akshar_ne_v1.akd): Akshar's Apache-2.0 licence does not apply to this pack,
+   and CC BY-SA 4.0 does not extend to Akshar's source code or to other data
+   packs.
+   Attribution: Akshar Nepali language model, pack open-sa. Derived from: Large
+   Nepali ASR training data set, OpenSLR 54, copyright Google (O. Kjartansson
+   et al.: Crowd-Sourced Speech Corpora for Javanese, Sundanese, Sinhala,
+   Nepali, and Bangladeshi Bengali. SLTU 2018). CC BY-SA 4.0. Transcripts only.
+   Nepali Wikibooks contributors, dump of 2026-12-01, https://ne.wikibooks.org/
+   (CC BY-SA 4.0). Nepali Wikipedia contributors, dump of 2026-12-01,
+   https://ne.wikipedia.org/ (CC BY-SA 4.0).
+   Licence: Creative Commons Attribution-ShareAlike 4.0 International License
+   (https://creativecommons.org/licenses/by-sa/4.0/). Statistical word 3-gram
+   and character 4-gram probabilities estimated, entropy-pruned (1e-6), guarded
+   against single-document reconstruction and quantised to AKLM/1 by
+   tools/lm/lmbuild.py; no raw sentences or audio are included.
+   Every build of every edition (Strict Offline, Offline Complete and Full)
+   bundles this pack offline without runtime downloads; voice dictation and
+   typing share one read-only memory-mapped model instance in memory. Full
+   licence text is bundled in assets/ime/lm/ne_NP/open-sa/LICENSE and shown in
+   Settings -> About -> Third-party licenses.
+
+12. Third-Party Dependencies, Native Crates & Dataset Provenance
    For the complete inventory of third-party software libraries, Rust Cargo
    crates, bundled datasets and CycloneDX SBOM artifacts, see Settings ->
    About -> Third-party licenses, THIRD_PARTY_NOTICES.md, docs/LICENSING.md,

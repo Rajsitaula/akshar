@@ -112,6 +112,7 @@ class AksharLicensingComplianceTest {
             "nepali-hunspell-mpp",
             "leipzig-nepali-corpora",
             "akshar-nepali-lexicon-sources",
+            "akshar-nepali-lm-open-sa",
             "scowl-en-us",
             "rust-jni-rs",
         )

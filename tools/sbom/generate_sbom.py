@@ -1252,23 +1252,67 @@ def generate_android_sbom(
             {"name": "akshar:aboutlibraries_id", "value": grp.get("aboutlibraries_id", "")},
             {"name": "akshar:asset_globs", "value": ",".join(grp.get("asset_globs", []))},
         ]
+        model_record = grp.get("model_record")
+        comp_version = (
+            str(model_record["version"])
+            if isinstance(model_record, dict) and model_record.get("schema") == "akshar-language-model-pack-record-v1"
+            else (
+                ne_prov["dictionary_version"] if "nepali" in gid else (
+                    en_prov["dictionary_version"] if "scowl" in gid else (
+                        emoji_prov["dataset_version"] if "emoji-annotations" in gid else version
+                    )
+                )
+            )
+        )
         comp = {
             "type": "data",
             "bom-ref": bom_ref,
             "name": grp["name"],
-            "version": ne_prov["dictionary_version"] if "nepali" in gid else (
-                en_prov["dictionary_version"] if "scowl" in gid else (
-                    emoji_prov["dataset_version"] if "emoji-annotations" in gid else version
-                )
-            ),
+            "version": comp_version,
             "scope": "required",
             "description": grp.get("copyright", ""),
             "licenses": lic_list,
             "externalReferences": [{"type": "website", "url": grp["source_url"]}] if grp.get("source_url") else [],
             "properties": props_list,
         }
-        model_record = grp.get("model_record")
-        if isinstance(model_record, dict) and model_record.get("schema") == "akshar-translit-model-record-v1":
+        if isinstance(model_record, dict) and model_record.get("schema") == "akshar-language-model-pack-record-v1":
+            # Bundled Nepali word language model pack (tools/provenance/language_model.py).
+            model_entry = next(f for f in model_record["files"] if f["role"] == "model")
+            lic_entry = next(f for f in model_record["files"] if f["role"] == "licence-notice")
+            apk_assets = apk_info["asset_hashes"] if apk_info is not None else {}
+            model_rel = f"{model_record['asset_path_in_package'][len('assets/'):]}/{model_entry['name']}"
+            comp["hashes"] = [{"alg": "SHA-256", "content": apk_assets.get(model_rel, model_entry["sha256"])}]
+            comp["copyright"] = model_record["attribution"]
+            comp["externalReferences"] = [
+                {"type": "documentation", "url": grp["source_url"]},
+                {"type": "license", "url": model_record["licence"]["url"]},
+            ]
+            props_list.extend([
+                {"name": "akshar:attribution", "value": model_record["attribution"]},
+                {"name": "akshar:changes", "value": model_record["changes"]},
+                {"name": "akshar:editions", "value": ",".join(grp.get("editions", []))},
+                {"name": "akshar:distribution_class", "value": str(grp.get("distribution_class", "pack"))},
+                {"name": "akshar:pack_id", "value": str(model_record["pack_id"])},
+                {"name": "akshar:lm:vocab_size", "value": str(model_record["model_stats"]["vocab_size"])},
+                {"name": "akshar:lm:order", "value": str(model_record["model_stats"]["order"])},
+                {"name": "akshar:lm:sources", "value": ",".join(s["id"] for s in model_record["sources"])},
+                {"name": "akshar:licence:notice_sha256", "value": lic_entry["sha256"]},
+            ])
+            comp["components"] = [
+                {
+                    "type": "file",
+                    "bom-ref": f"file:{gid}/{entry['name']}@{comp_version}",
+                    "name": entry["name"],
+                    "hashes": [{"alg": "SHA-256", "content": entry["sha256"]}],
+                    "licenses": lic_list,
+                    "properties": [
+                        {"name": "akshar:role", "value": entry["role"]},
+                        {"name": "akshar:changes", "value": entry["changes"]},
+                    ],
+                }
+                for entry in model_record["files"]
+            ]
+        elif isinstance(model_record, dict) and model_record.get("schema") == "akshar-translit-model-record-v1":
             # The transliteration model (tools/provenance/translit_model.py): the same idea, its own record.
             comp["copyright"] = model_record["copyright_notice"]
             comp["externalReferences"] = [

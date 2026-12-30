@@ -27,6 +27,13 @@
 #     moved to a newer tag: ONNX Runtime would have to be built from source in the
 #     recipe, or a flavor without it would have to be built. Not solved here; it is
 #     the project owner's decision. The self-hosted repository is not affected.
+#   - After v0.9.0-alpha.5 every edition also bundles the separately licensed
+#     `open-sa` Nepali word language model pack under
+#     `app/src/main/assets/ime/lm/ne_NP/open-sa/` (CC BY-SA 4.0: OpenSLR 54
+#     transcripts, Nepali Wikipedia, Nepali Wikibooks; ~2.5 MB AKLM/1 data file,
+#     PACK.json, and LICENSE). It contains zero native code, zero network calls,
+#     and zero data from internal or quarantined sources, and stays completely
+#     separate from the Nepali lexicon (`akshar_ne_v1.akd`).
 #
 # AKSHAR:LEXICON:START id="fdroid-notes"
 # State of the lexicon in the source tree (written by tools/provenance/sync.py):

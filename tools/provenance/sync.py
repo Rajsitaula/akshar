@@ -55,6 +55,7 @@ import recognition_tail  # noqa: E402
 
 if str(TOOL_DIR) not in sys.path:
     sys.path.insert(0, str(TOOL_DIR))
+import language_model  # noqa: E402
 import translit_model  # noqa: E402
 import voice_model  # noqa: E402
 
@@ -586,8 +587,15 @@ def render_notice(r: Record) -> str:
     # The transliteration model section comes from that model's record (tools/provenance/translit_model.py).
     if text.count(translit_model.NOTICE_PLACEHOLDER) != 1:
         raise SystemExit(f"{NOTICE_TEMPLATE} must hold {translit_model.NOTICE_PLACEHOLDER} exactly once")
-    return text.replace(
+    text = text.replace(
         translit_model.NOTICE_PLACEHOLDER, translit_model.notice_text(translit_model.TranslitRecord(r.repo_root))
+    )
+    # The language model pack section comes from that pack's record (tools/provenance/language_model.py).
+    if text.count(language_model.NOTICE_PLACEHOLDER) != 1:
+        raise SystemExit(f"{NOTICE_TEMPLATE} must hold {language_model.NOTICE_PLACEHOLDER} exactly once")
+    return text.replace(
+        language_model.NOTICE_PLACEHOLDER,
+        language_model.notice_text(language_model.LanguageModelRecord(r.repo_root)),
     )
 
 

@@ -439,6 +439,9 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                         "ime/dict/data.json",
                         "ime/emoji/akshar_emoji_ne.tsv",
                         "ime/emoji/PROVENANCE.json",
+                        "ime/lm/ne_NP/open-sa/ne-open-sa-3g-p1e-6g.aklm",
+                        "ime/lm/ne_NP/open-sa/PACK.json",
+                        "ime/lm/ne_NP/open-sa/LICENSE",
                     ):
                         zf.write(REPO_ROOT / "app" / "src" / "main" / "assets" / rel, f"assets/{rel}")
                     zf.writestr("classes.dex", b"dex\n035\x00")
@@ -755,6 +758,71 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             build_apk(unrecorded, selftest=selftest_bytes, selftest_extra="other.json")
             errs = val.validate_apk_packaging(unrecorded, "offline", REPO_ROOT, sbom=None)
             self.assertTrue(any("parity self-test file without a record" in e and "other.json" in e for e in errs), errs)
+
+    def test_every_build_carries_the_bundled_language_model_pack_and_sbom_lists_it(self) -> None:
+        prov = json.loads((REPO_ROOT / "docs" / "ASSET_PROVENANCE.json").read_text(encoding="utf-8"))
+        group = next(g for g in prov["bundled_asset_groups"] if g["id"] == "akshar-nepali-lm-open-sa")
+        record = group["model_record"]
+        ab_payload = json.dumps({
+            "libraries": [{"uniqueId": uid, "licenses": ["Apache-2.0"]} for uid in prov["required_aboutlibraries_ids"]],
+            "licenses": {},
+        }).encode("utf-8")
+
+        def build_apk(target: Path, drop_lm: str = "", edit_lm: str = "", extra_lm: str = "") -> None:
+            with zipfile.ZipFile(target, "w") as zf:
+                zf.writestr("classes.dex", b"dex\n035\x00")
+                zf.writestr("lib/arm64-v8a/libfl_native.so", b"\x7fELF")
+                write_translit_model_and_runtime(zf, prov)
+                zf.writestr("res/raw/aboutlibraries.json", ab_payload)
+                assets_root = REPO_ROOT / "app" / "src" / "main" / "assets"
+                for asset in sorted(assets_root.rglob("*")):
+                    if not asset.is_file():
+                        continue
+                    rel = asset.relative_to(assets_root).as_posix()
+                    if drop_lm and rel == f"ime/lm/ne_NP/open-sa/{drop_lm}":
+                        continue
+                    if edit_lm and rel == f"ime/lm/ne_NP/open-sa/{edit_lm}":
+                        zf.writestr(f"assets/{rel}", asset.read_bytes() + b"x")
+                    else:
+                        zf.write(asset, f"assets/{rel}")
+                if extra_lm:
+                    zf.writestr(f"assets/ime/lm/ne_NP/open-sa/{extra_lm}", b"unrecorded")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            good = tdir / "good.apk"
+            build_apk(good)
+            self.assertEqual(val.validate_apk_packaging(good, "offline", REPO_ROOT, sbom=None), [])
+
+            no_lic = tdir / "no-lic.apk"
+            build_apk(no_lic, drop_lm="LICENSE")
+            errs = val.validate_apk_packaging(no_lic, "offline", REPO_ROOT, sbom=None)
+            self.assertTrue(any("missing bundled language model pack file" in e and e.endswith("/LICENSE") for e in errs), errs)
+
+            edited = tdir / "edited.apk"
+            build_apk(edited, edit_lm="ne-open-sa-3g-p1e-6g.aklm")
+            errs = val.validate_apk_packaging(edited, "offline", REPO_ROOT, sbom=None)
+            self.assertTrue(any("does not match the pinned SHA-256" in e and "ne-open-sa-3g-p1e-6g.aklm" in e for e in errs), errs)
+
+            extra = tdir / "extra.apk"
+            build_apk(extra, extra_lm="stray.aklm")
+            errs = val.validate_apk_packaging(extra, "offline", REPO_ROOT, sbom=None)
+            self.assertTrue(any("language model pack file without a record" in e and "stray.aklm" in e for e in errs), errs)
+
+            for edition in ("offline", "voice", "full"):
+                bom = gen.generate_android_sbom(
+                    repo_root=REPO_ROOT, edition=edition, build_type="release", version="0.9.0-alpha.6",
+                    timestamp="2026-12-30T12:00:00Z", apk_path=good,
+                )
+                comps = [c for c in bom["components"] if c["bom-ref"].startswith("data:akshar-nepali-lm-open-sa@")]
+                self.assertEqual(len(comps), 1, edition)
+                comp = comps[0]
+                self.assertEqual(comp["licenses"], [{"license": {"id": "CC-BY-SA-4.0"}}])
+                self.assertEqual(comp["version"], record["version"])
+                self.assertEqual(
+                    {f["name"]: f["hashes"][0]["content"] for f in comp["components"]},
+                    {f["name"]: f["sha256"] for f in record["files"]},
+                )
 
 
 if __name__ == "__main__":
