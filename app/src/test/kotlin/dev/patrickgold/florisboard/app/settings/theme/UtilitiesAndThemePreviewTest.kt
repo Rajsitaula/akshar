@@ -20,7 +20,6 @@ import dev.patrickgold.florisboard.app.ext.formatExtensionComponentDisplayName
 import dev.patrickgold.florisboard.app.ext.formatExtensionDisplayId
 import dev.patrickgold.florisboard.ime.theme.AKSHAR_CORE_THEMES_EXT_ID
 import dev.patrickgold.florisboard.ime.theme.AKSHAR_MATERIAL_YOU_THEMES_EXT_ID
-import dev.patrickgold.florisboard.ime.theme.ThemeExtensionComponentImpl
 import dev.patrickgold.florisboard.ime.theme.migrateLegacyThemeId
 import dev.patrickgold.florisboard.ime.utilities.formatDayOffsetBadge
 import dev.patrickgold.florisboard.ime.utilities.snippetCategoryLabels
@@ -66,38 +65,6 @@ class UtilitiesAndThemePreviewTest {
         assertTrue(formalTexts.indexOf("विषय:") < formalTexts.indexOf("महोदय,"))
         assertTrue(formalTexts.indexOf("महोदय,") < formalTexts.indexOf("भवदीय"))
         assertTrue(formalTexts.indexOf("भवदीय") < formalTexts.indexOf("दस्तखत:"))
-    }
-
-    @Test
-    fun `sortThemeConfigsForDisplay prioritizes Akshar signature themes then standard Akshar themes`() {
-        val configs = listOf(
-            ThemeExtensionComponentImpl(id = "akshar_day", label = "Akshar Day", authors = listOf("a"), isNightTheme = false),
-            ThemeExtensionComponentImpl(id = "akshar_night", label = "Akshar Night", authors = listOf("a"), isNightTheme = true),
-            ThemeExtensionComponentImpl(id = "akshar_himalayan_night", label = "Akshar Himalayan (Night)", authors = listOf("a"), isNightTheme = true),
-            ThemeExtensionComponentImpl(id = "akshar_parchment_day", label = "Akshar Parchment (Day)", authors = listOf("a"), isNightTheme = false),
-            ThemeExtensionComponentImpl(id = "custom_theme", label = "Custom Theme", authors = listOf("a"), isNightTheme = false),
-        )
-
-        val dayPreferred = sortThemeConfigsForDisplay(configs, preferNight = false).map { it.id }
-        assertEquals(
-            listOf("akshar_parchment_day", "akshar_himalayan_night", "akshar_day", "akshar_night", "custom_theme"),
-            dayPreferred,
-        )
-
-        val nightPreferred = sortThemeConfigsForDisplay(configs, preferNight = true).map { it.id }
-        assertEquals(
-            listOf("akshar_himalayan_night", "akshar_parchment_day", "akshar_night", "akshar_day", "custom_theme"),
-            nightPreferred,
-        )
-
-        assertEquals(
-            listOf("akshar_day", "akshar_parchment_day", "custom_theme"),
-            filterThemeConfigs(configs, ThemePreviewFilter.DAY).map { it.id },
-        )
-        assertEquals(
-            listOf("akshar_night", "akshar_himalayan_night"),
-            filterThemeConfigs(configs, ThemePreviewFilter.NIGHT).map { it.id },
-        )
     }
 
     @Test

@@ -23,12 +23,11 @@
 	import {
 		buildKeyboardRows,
 		buildThemeCssStyle,
-		getDefaultThemeForMode,
 		getNextLayoutId,
 		getSubtype,
-		getThemeById,
 		isDevanagariDirectLayout,
 		isNepaliLayout,
+		resolveThemeForMode,
 		type AksharLayoutId,
 		type KeyboardViewMode,
 		type ResolvedKey,
@@ -204,10 +203,8 @@
 		}
 	}
 
-	// Theme & Layout derived values
-	const activeTheme = $derived(
-		themeOverrideId ? getThemeById(themeOverrideId) : getDefaultThemeForMode(prefs.theme)
-	);
+	// Theme & Layout derived values (chosen pair automatically flips between day and night)
+	const activeTheme = $derived(resolveThemeForMode(themeOverrideId, prefs.theme));
 	const themeStyle = $derived(buildThemeCssStyle(activeTheme));
 	const subtype = $derived(getSubtype(layoutId));
 
@@ -994,9 +991,7 @@
 			<div class="panel-stage">
 				<ThemesPanel
 					activeThemeId={activeTheme.id}
-					isAutoTheme={themeOverrideId === null}
 					onSelectTheme={(id) => (themeOverrideId = id)}
-					onResetAuto={() => (themeOverrideId = null)}
 					onClose={() => (activePanel = 'none')}
 				/>
 			</div>
@@ -1307,6 +1302,7 @@
 								class:enter={key.isEnter}
 								class:space={key.isSpace}
 								class:modifier={key.isModifier}
+								class:func-key={key.isFunctionKey}
 								class:caps-lock={key.isShift && shiftState === 'caps_lock'}
 								class:shift-on={key.isShift && shiftState === 'shifted'}
 								class:small-text={key.action === 'VIEW_SYMBOLS' ||
@@ -1718,19 +1714,23 @@
 	.smart-circle {
 		width: 38px;
 		height: 38px;
-		border-radius: 50%;
-		border: 1px solid var(--kb-key-border);
-		background: var(--kb-surface-solid);
-		color: var(--kb-on-surface);
-		box-shadow: var(--kb-key-shadow);
+		border-radius: 9999px;
+		border: 0;
+		background: var(--kb-secondary-container, var(--kb-surface-solid));
+		color: var(--kb-on-secondary-container, var(--kb-on-surface));
+		box-shadow: none;
 		display: inline-grid;
 		place-items: center;
 		cursor: pointer;
 		flex-shrink: 0;
+		transition:
+			background-color 90ms ease,
+			color 90ms ease;
 	}
 
 	.smart-circle:active {
 		background: var(--kb-surface-pressed);
+		color: var(--kb-on-pressed);
 	}
 
 	.smart-circle svg {
@@ -1828,9 +1828,9 @@
 		min-width: 52px;
 		max-width: 180px;
 		height: 36px;
-		padding: 0 12px;
-		border-radius: 9px;
-		border: 1px solid transparent;
+		padding: 0 14px;
+		border-radius: var(--kb-shape-pill, 9999px);
+		border: 0;
 		background: transparent;
 		color: var(--kb-on-bg);
 		font-size: 0.94rem;
@@ -1839,24 +1839,32 @@
 		white-space: nowrap;
 		cursor: pointer;
 		flex-shrink: 0;
+		transition:
+			background-color 90ms ease,
+			color 90ms ease;
 	}
 
 	.cand-chip:hover {
-		background: var(--kb-surface-solid);
-		color: var(--kb-on-surface);
+		background: var(--kb-surface-pressed);
+		color: var(--kb-on-pressed);
 	}
 
 	.cand-chip.auto-commit {
 		background: var(--kb-auto-commit-bg);
 		color: var(--kb-on-auto-commit);
-		border: 1.5px solid var(--kb-primary);
+		border: 0;
 		font-weight: 700;
+	}
+
+	.cand-chip.auto-commit:active {
+		background: var(--kb-primary);
+		color: var(--kb-on-primary);
 	}
 
 	.cand-chip.undo-chip {
 		background: var(--kb-surface-solid);
 		color: var(--kb-on-surface);
-		border: 1px solid var(--kb-key-border);
+		border: 1px solid var(--kb-panel-border, var(--kb-key-border));
 		font-size: 0.84rem;
 	}
 
@@ -1990,18 +1998,18 @@
 		}
 	}
 
-	/* Authentic Rounded Keycap (Screenshots 1-3: ALL non-Enter keys share clean --kb-surface!) */
+	/* Material 3 Expressive keycaps: tonal separation, 0dp shadow, expressive resting & pressed shapes */
 	.keycap {
 		position: relative;
 		flex: var(--key-w, 1) 1 0%;
 		min-width: 0;
 		height: 100%;
 		padding: 0 2px;
-		border-radius: 10px;
-		border: 1px solid var(--kb-key-border);
+		border-radius: var(--kb-shape-letter, 12px);
+		border: 1px solid var(--kb-cap-border, transparent);
 		background: var(--kb-surface);
 		color: var(--kb-on-surface);
-		box-shadow: var(--kb-key-shadow);
+		box-shadow: var(--kb-key-shadow, none);
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -2011,8 +2019,10 @@
 		font-weight: 450;
 		line-height: 1;
 		transition:
-			background-color 65ms ease,
-			transform 65ms ease;
+			background-color 90ms ease,
+			color 90ms ease,
+			border-radius 110ms cubic-bezier(0.22, 1.08, 0.36, 1),
+			transform 80ms ease;
 	}
 
 	.keys-stage[data-rows='5'] .keycap {
@@ -2021,7 +2031,7 @@
 
 	@media (max-width: 640px) {
 		.keycap {
-			border-radius: 8px;
+			border-radius: 10px;
 		}
 	}
 
@@ -2034,28 +2044,96 @@
 	.keycap.pressed,
 	.keycap:active {
 		background: var(--kb-surface-pressed);
-		transform: translateY(1px) scale(0.98);
+		color: var(--kb-on-pressed);
+		border-color: transparent;
+		border-radius: var(--kb-shape-pressed-letter, 20px);
+		transform: scale(0.98);
 	}
 
-	/* ONLY Enter is solid Crimson (#C8102E) with crisp white icon! */
+	@media (max-width: 640px) {
+		.keycap.pressed,
+		.keycap:active {
+			border-radius: 16px;
+		}
+	}
+
+	/* Function keys: secondary-container, 16dp resting -> 50% pill pressed */
+	.keycap.func-key {
+		background: var(--kb-func-surface);
+		color: var(--kb-on-func);
+		border-radius: var(--kb-shape-func, 16px);
+	}
+
+	@media (max-width: 640px) {
+		.keycap.func-key {
+			border-radius: 13px;
+		}
+	}
+
+	.keycap.func-key.pressed,
+	.keycap.func-key:active {
+		background: var(--kb-surface-pressed);
+		color: var(--kb-on-pressed);
+		border-color: transparent;
+		border-radius: var(--kb-shape-pill, 9999px);
+	}
+
+	/* Spacebar: surface-container-high, 50% pill -> 16dp pressed */
+	.keycap.space {
+		background: var(--kb-space-surface);
+		color: var(--kb-on-surface-variant);
+		border-radius: var(--kb-shape-pill, 9999px);
+	}
+
+	.keycap.space.pressed,
+	.keycap.space:active {
+		background: var(--kb-surface-pressed);
+		color: var(--kb-on-pressed);
+		border-color: transparent;
+		border-radius: var(--kb-shape-func, 16px);
+	}
+
+	/* Enter: primary accent, 50% pill -> 16dp pressed, bold emphasised weight, 0dp shadow */
 	.keycap.enter {
 		background: var(--kb-primary);
 		color: var(--kb-on-primary);
+		border-radius: var(--kb-shape-pill, 9999px);
 		border-color: transparent;
-		box-shadow: 0 2px 4px rgba(200, 16, 46, 0.25);
+		box-shadow: none;
+		font-weight: 700;
 	}
 
 	.keycap.enter.pressed,
 	.keycap.enter:active {
 		background: var(--kb-primary-variant);
+		color: var(--kb-on-primary);
+		border-radius: var(--kb-shape-func, 16px);
 	}
 
+	/* Active Caps Lock: tertiary-container pill, no outline */
 	.keycap.caps-lock {
-		color: var(--kb-secondary);
+		background: var(--kb-active-bg);
+		color: var(--kb-on-active);
+		border-color: transparent;
+		border-radius: var(--kb-shape-pill, 9999px);
 	}
 
 	.keycap.shift-on {
-		color: var(--kb-primary);
+		background: var(--kb-surface-pressed);
+		color: var(--kb-on-pressed);
+		border-color: transparent;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.keycap,
+		.smart-circle,
+		.cand-chip {
+			transition: none;
+		}
+		.keycap.pressed,
+		.keycap:active {
+			transform: none;
+		}
 	}
 
 	.keycap.small-text {
@@ -2157,10 +2235,10 @@
 		max-width: min(320px, 90%);
 		gap: 3px;
 		padding: 5px;
-		border-radius: 10px;
+		border-radius: var(--kb-shape-func, 16px);
 		background: var(--kb-popup-bg);
 		color: var(--kb-on-surface);
-		border: 1px solid var(--kb-key-border);
+		border: 1px solid var(--kb-panel-border, var(--kb-key-border));
 		box-shadow: 0 8px 24px rgba(18, 27, 46, 0.24);
 	}
 
@@ -2168,7 +2246,7 @@
 		min-width: 38px;
 		height: 38px;
 		padding: 0 8px;
-		border-radius: 7px;
+		border-radius: var(--kb-shape-letter, 12px);
 		border: 0;
 		background: transparent;
 		color: var(--kb-on-surface);
@@ -2181,6 +2259,7 @@
 	.popup-item.main,
 	.popup-item:hover {
 		background: var(--kb-popup-focus);
+		color: var(--kb-on-pressed);
 		font-weight: 700;
 	}
 

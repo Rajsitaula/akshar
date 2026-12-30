@@ -337,12 +337,32 @@ describe('generated layouts', () => {
 describe('generated themes', () => {
 	const stylesheetDir = path.join(IME, 'theme', 'org.projectakshar.themes', 'stylesheets');
 
-	it('has all 16 web-reproducible Akshar themes', () => {
-		expect(keyboardThemes.themes.length).toBe(16);
-		expect(new Set(keyboardThemes.themes.map((t) => t.id)).size).toBe(16);
+	it('has all 32 web-reproducible Akshar themes (14 mutual day/night pairs + 4 legacy)', () => {
+		expect(keyboardThemes.themes.length).toBe(32);
+		expect(new Set(keyboardThemes.themes.map((t) => t.id)).size).toBe(32);
 		expect(keyboardThemes.themes.some((t) => t.id.includes('_my'))).toBe(false); // exclude Android dynamic color themes
-		const groups = (g: string) => keyboardThemes.themes.filter((t) => t.group === g).length;
-		expect([groups('plain'), groups('picture'), groups('classic')]).toEqual([4, 6, 6]);
+		const byId = new Map(keyboardThemes.themes.map((t) => [t.id, t]));
+		const pairedDays = keyboardThemes.themes.filter((t) => !t.isNight && t.counterpart);
+		const pairedNights = keyboardThemes.themes.filter((t) => t.isNight && t.counterpart);
+		const unpaired = keyboardThemes.themes.filter((t) => !t.counterpart);
+		expect(pairedDays).toHaveLength(14);
+		expect(pairedNights).toHaveLength(14);
+		expect(unpaired).toHaveLength(4);
+
+		for (const day of pairedDays) {
+			const night = byId.get(day.counterpart!);
+			expect(night, `${day.id} missing counterpart`).toBeDefined();
+			expect(night!.isNight).toBe(true);
+			expect(night!.counterpart).toBe(day.id);
+			expect(day.name).toBeTruthy();
+			expect(day.nameNe).toBeTruthy();
+			expect(night!.name).toBe(day.name);
+			expect(night!.nameNe).toBe(day.nameNe);
+		}
+		for (const legacy of unpaired) {
+			expect(legacy.name).toBeNull();
+			expect(legacy.nameNe).toBeNull();
+		}
 	});
 
 	it('uses valid CSS colour values copied verbatim from the stylesheets', () => {
@@ -360,15 +380,27 @@ describe('generated themes', () => {
 			}
 		}
 		const parchment = keyboardThemes.themes.find((t) => t.id === 'akshar_parchment_day')!;
-		expect(parchment.colors['--background'].toLowerCase()).toBe('#efeae2');
+		expect(parchment.colors['--background'].toLowerCase()).toBe('#f4e6d4');
 		expect(parchment.colors['--primary'].toLowerCase()).toBe('#c8102e');
 		const everest = keyboardThemes.themes.find((t) => t.id === 'akshar_everest_day')!;
-		expect(everest.colors['--surface'].toLowerCase()).toBe('#ffffffe6'); // CSS order: alpha last
+		expect(everest.colors['--surface'].toLowerCase()).toBe('#ffffff9e'); // CSS order: alpha last
+		for (const t of keyboardThemes.themes) {
+			expect(t.rules.key?.['shadow-elevation'], `${t.id} 0dp key shadow`).toBe('0dp');
+			expect(t.shapes['--shape'], `${t.id} 12dp letter shape`).toBe('rounded-corner(12dp, 12dp, 12dp, 12dp)');
+			expect(t.shapes['--shape-variant'], `${t.id} 16dp variant shape`).toBe('rounded-corner(16dp, 16dp, 16dp, 16dp)');
+			expect(t.shapes['--shape-large'], `${t.id} 28dp large shape`).toBe('rounded-corner(28dp, 28dp, 28dp, 28dp)');
+			expect(t.shapes['--shape-full'], `${t.id} 50% pill shape`).toBe('rounded-corner(50%, 50%, 50%, 50%)');
+			expect(t.colors['--secondary-container'], `${t.id} secondary-container`).toBeDefined();
+			expect(t.colors['--tertiary-container'], `${t.id} tertiary-container`).toBeDefined();
+		}
+		for (const pic of keyboardThemes.themes.filter((t) => t.backgroundImage)) {
+			expect(pic.colors['--panel-surface'], `${pic.id} opaque --panel-surface`).toMatch(/^#[0-9a-f]{6}$/i);
+		}
 	});
 
-	it('ships the six theme pictures it references', () => {
+	it('ships all 22 theme pictures it references', () => {
 		const pictures = keyboardThemes.themes.filter((t) => t.backgroundImage);
-		expect(pictures.length).toBe(6);
+		expect(pictures.length).toBe(22);
 		for (const t of pictures) {
 			const file = path.join(WEB, 'static', t.backgroundImage!);
 			expect(fs.existsSync(file), t.backgroundImage!).toBe(true);

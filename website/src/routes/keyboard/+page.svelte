@@ -72,7 +72,7 @@
 				class="btn btn-ghost btn-sm"
 				onclick={() => keyboardRef?.openPanel('themes')}
 			>
-				{pickText(prefs.locale, '16 Themes', '१६ थिम')}
+				{pickText(prefs.locale, '14 Themes', '१४ थिम')}
 			</button>
 			<a href="/download" class="btn btn-primary btn-sm">{s.nav.getAkshar}</a>
 		</FloatingToolbar>

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <!-- Deep warm nocturnal Dhaka textile base -->
+    <linearGradient id="dhakaNightBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1D1614"/>
+      <stop offset="50%" stop-color="#191311"/>
+      <stop offset="100%" stop-color="#140F0E"/>
+    </linearGradient>
+
+    <!-- 180x240 seamless Palpali Dhaka horizontal-band textile weave tile (matching Dhaka Day 10-band rhythm) -->
+    <pattern id="dhakaNightWeave" width="180" height="240" patternUnits="userSpaceOnUse">
+      <!-- Band 0 (y=0..8): guard pinstripe border -->
+      <rect x="0" y="0" width="180" height="2.5" fill="#0A0706" fill-opacity="0.7"/>
+      <rect x="0" y="2.5" width="180" height="3" fill="#E6D8C4" fill-opacity="0.24"/>
+      <rect x="0" y="5.5" width="180" height="2.5" fill="#C42236" fill-opacity="0.46"/>
+
+      <!-- Band 1 (y=8..36): interlocking sawtooth triangle row (period 30px) -->
+      <g id="b1-up">
+        <path fill="#C42236" fill-opacity="0.44" fill-rule="evenodd"
+              d="M15,9.5 L29,34.5 L1,34.5 Z M15,17 L23.5,31.5 L6.5,31.5 Z"/>
+        <path fill="#E6D8C4" fill-opacity="0.24" fill-rule="evenodd"
+              d="M15,17 L23.5,31.5 L6.5,31.5 Z M15,22.5 L19.5,29.5 L10.5,29.5 Z"/>
+        <polygon points="15,22.5 19.5,29.5 10.5,29.5" fill="#E08B1B" fill-opacity="0.46"/>
+      </g>
+      <use href="#b1-up" x="30"/><use href="#b1-up" x="60"/><use href="#b1-up" x="90"/><use href="#b1-up" x="120"/><use href="#b1-up" x="150"/>
+
+      <g id="b1-dn">
+        <path fill="#1E8A52" fill-opacity="0.40" fill-rule="evenodd"
+              d="M0,34.5 L-13.5,9.5 L13.5,9.5 Z M0,26.5 L-7.5,12.5 L7.5,12.5 Z"/>
+        <path fill="#E6D8C4" fill-opacity="0.22" fill-rule="evenodd"
+              d="M0,26.5 L-7.5,12.5 L7.5,12.5 Z M0,21.5 L-3.5,14.5 L3.5,14.5 Z"/>
+        <polygon points="0,21.5 -3.5,14.5 3.5,14.5" fill="#0B0807" fill-opacity="0.65"/>
+      </g>
+      <use href="#b1-dn" x="30"/><use href="#b1-dn" x="60"/><use href="#b1-dn" x="90"/><use href="#b1-dn" x="120"/><use href="#b1-dn" x="150"/><use href="#b1-dn" x="180"/>
+
+      <!-- Band 2 (y=36..46): narrow handloom weft-float dash strip (period 15px) -->
+      <rect x="0" y="36" width="180" height="2" fill="#0A0706" fill-opacity="0.68"/>
+      <g id="b2-dash">
+        <rect x="0.5" y="39" width="5" height="4" fill="#E08B1B" fill-opacity="0.44"/>
+        <rect x="6" y="39" width="4" height="4" fill="#E6D8C4" fill-opacity="0.24"/>
+        <rect x="10.5" y="39" width="4" height="4" fill="#C42236" fill-opacity="0.44"/>
+      </g>
+      <use href="#b2-dash" x="15"/><use href="#b2-dash" x="30"/><use href="#b2-dash" x="45"/><use href="#b2-dash" x="60"/><use href="#b2-dash" x="75"/>
+      <use href="#b2-dash" x="90"/><use href="#b2-dash" x="105"/><use href="#b2-dash" x="120"/><use href="#b2-dash" x="135"/><use href="#b2-dash" x="150"/><use href="#b2-dash" x="165"/>
+      <rect x="0" y="44" width="180" height="2" fill="#0A0706" fill-opacity="0.68"/>
+
+      <!-- Band 3 (y=46..106): hero Dhaka stepped-diamond medallion band (period 60px) -->
+      <rect x="0" y="46" width="180" height="2" fill="#E6D8C4" fill-opacity="0.20"/>
+      <rect x="0" y="104" width="180" height="2" fill="#E6D8C4" fill-opacity="0.20"/>
+      <g id="b3-med">
+        <path fill="#C42236" fill-opacity="0.46" fill-rule="evenodd"
+              d="M30,50 L56,76 L30,102 L4,76 Z M30,57 L49,76 L30,95 L11,76 Z"/>
+        <path fill="#E6D8C4" fill-opacity="0.24" fill-rule="evenodd"
+              d="M30,57 L49,76 L30,95 L11,76 Z M30,62.5 L43.5,76 L30,89.5 L16.5,76 Z"/>
+        <path fill="#0C0908" fill-opacity="0.68" fill-rule="evenodd"
+              d="M30,62.5 L43.5,76 L30,89.5 L16.5,76 Z M30,68.5 L37.5,76 L30,83.5 L22.5,76 Z"/>
+        <polygon points="30,68.5 37.5,76 30,83.5 22.5,76" fill="#E08B1B" fill-opacity="0.50"/>
+      </g>
+      <use href="#b3-med" x="60"/><use href="#b3-med" x="120"/>
+
+      <g id="b3-span">
+        <path fill="#1E8A52" fill-opacity="0.42" fill-rule="evenodd"
+              d="M0,70 L-22,48 L22,48 Z M0,62 L-12.5,50 L12.5,50 Z"/>
+        <path fill="#E6D8C4" fill-opacity="0.22" fill-rule="evenodd"
+              d="M0,62 L-12.5,50 L12.5,50 Z M0,57 L-6.5,51 L6.5,51 Z"/>
+        <polygon points="0,57 -6.5,51 6.5,51" fill="#C42236" fill-opacity="0.46"/>
+        <path fill="#1E8A52" fill-opacity="0.42" fill-rule="evenodd"
+              d="M0,82 L22,104 L-22,104 Z M0,90 L12.5,102 L-12.5,102 Z"/>
+        <path fill="#E6D8C4" fill-opacity="0.22" fill-rule="evenodd"
+              d="M0,90 L12.5,102 L-12.5,102 Z M0,95 L6.5,101 L-6.5,101 Z"/>
+        <polygon points="0,95 6.5,101 -6.5,101" fill="#C42236" fill-opacity="0.46"/>
+        <polygon points="0,71 7.5,76 0,81 -7.5,76" fill="#0B0807" fill-opacity="0.72"/>
+      </g>
+      <use href="#b3-span" x="60"/><use href="#b3-span" x="120"/><use href="#b3-span" x="180"/>
+
+      <!-- Band 4 (y=106..116): fine micro-diamond divider (period 18px) -->
+      <rect x="0" y="106" width="180" height="2" fill="#C42236" fill-opacity="0.44"/>
+      <g id="b4-dia">
+        <polygon points="4.5,108.4 8.5,111 4.5,113.6 0.5,111" fill="#0A0706" fill-opacity="0.72"/>
+        <polygon points="13.5,108.4 17.5,111 13.5,113.6 9.5,111" fill="#E6D8C4" fill-opacity="0.26"/>
+      </g>
+      <use href="#b4-dia" x="18"/><use href="#b4-dia" x="36"/><use href="#b4-dia" x="54"/><use href="#b4-dia" x="72"/>
+      <use href="#b4-dia" x="90"/><use href="#b4-dia" x="108"/><use href="#b4-dia" x="126"/><use href="#b4-dia" x="144"/><use href="#b4-dia" x="162"/>
+      <rect x="0" y="114" width="180" height="2" fill="#C42236" fill-opacity="0.44"/>
+
+      <!-- Band 5 (y=116..152): triple parallel zig-zag chevron stripes (period 36px) -->
+      <path d="M-18,130 L0,118 L18,130 L36,118 L54,130 L72,118 L90,130 L108,118 L126,130 L144,118 L162,130 L180,118 L198,130"
+            fill="none" stroke="#E08B1B" stroke-opacity="0.46" stroke-width="4.5" stroke-linejoin="miter"/>
+      <path d="M-18,137.5 L0,125.5 L18,137.5 L36,125.5 L54,137.5 L72,125.5 L90,137.5 L108,125.5 L126,137.5 L144,125.5 L162,137.5 L180,125.5 L198,137.5"
+            fill="none" stroke="#0B0807" stroke-opacity="0.68" stroke-width="5" stroke-linejoin="miter"/>
+      <path d="M-18,145.5 L0,133.5 L18,145.5 L36,133.5 L54,145.5 L72,133.5 L90,145.5 L108,133.5 L126,145.5 L144,133.5 L162,145.5 L180,133.5 L198,145.5"
+            fill="none" stroke="#C42236" stroke-opacity="0.46" stroke-width="4.5" stroke-linejoin="miter"/>
+      <g fill="#E6D8C4" fill-opacity="0.26">
+        <polygon points="18,118.8 22.5,122 18,125.2 13.5,122"/>
+        <polygon points="54,118.8 58.5,122 54,125.2 49.5,122"/>
+        <polygon points="90,118.8 94.5,122 90,125.2 85.5,122"/>
+        <polygon points="126,118.8 130.5,122 126,125.2 121.5,122"/>
+        <polygon points="162,118.8 166.5,122 162,125.2 157.5,122"/>
+      </g>
+      <g fill="#1E8A52" fill-opacity="0.42">
+        <polygon points="0,144 6.5,151 -6.5,151"/>
+        <polygon points="36,144 42.5,151 29.5,151"/>
+        <polygon points="72,144 78.5,151 65.5,151"/>
+        <polygon points="108,144 114.5,151 101.5,151"/>
+        <polygon points="144,144 150.5,151 137.5,151"/>
+        <polygon points="180,144 186.5,151 173.5,151"/>
+      </g>
+
+      <!-- Band 6 (y=152..162): narrow green/white/crimson weft divider (period 20px) -->
+      <rect x="0" y="152" width="180" height="2.5" fill="#1E8A52" fill-opacity="0.42"/>
+      <g id="b6-weft">
+        <rect x="1" y="155" width="8" height="4" fill="#E6D8C4" fill-opacity="0.22"/>
+        <polygon points="14.5,154.5 19,157 14.5,159.5 10,157" fill="#C42236" fill-opacity="0.46"/>
+      </g>
+      <use href="#b6-weft" x="20"/><use href="#b6-weft" x="40"/><use href="#b6-weft" x="60"/><use href="#b6-weft" x="80"/>
+      <use href="#b6-weft" x="100"/><use href="#b6-weft" x="120"/><use href="#b6-weft" x="140"/><use href="#b6-weft" x="160"/>
+      <rect x="0" y="159.5" width="180" height="2.5" fill="#1E8A52" fill-opacity="0.42"/>
+
+      <!-- Band 7 (y=162..204): alternating dual-colour Dhaka diamond row (period 45px) -->
+      <g id="b7-pair">
+        <path fill="#0C0908" fill-opacity="0.68" fill-rule="evenodd"
+              d="M22.5,164.5 L41,183 L22.5,201.5 L4,183 Z M22.5,170.5 L35,183 L22.5,195.5 L10,183 Z"/>
+        <path fill="#E6D8C4" fill-opacity="0.24" fill-rule="evenodd"
+              d="M22.5,170.5 L35,183 L22.5,195.5 L10,183 Z M22.5,175.5 L30,183 L22.5,190.5 L15,183 Z"/>
+        <polygon points="22.5,175.5 30,183 22.5,190.5 15,183" fill="#1E8A52" fill-opacity="0.46"/>
+
+        <path fill="#E08B1B" fill-opacity="0.46" fill-rule="evenodd"
+              d="M67.5,164.5 L86,183 L67.5,201.5 L49,183 Z M67.5,170.5 L80,183 L67.5,195.5 L55,183 Z"/>
+        <path fill="#E6D8C4" fill-opacity="0.24" fill-rule="evenodd"
+              d="M67.5,170.5 L80,183 L67.5,195.5 L55,183 Z M67.5,175.5 L75,183 L67.5,190.5 L60,183 Z"/>
+        <polygon points="67.5,175.5 75,183 67.5,190.5 60,183" fill="#C42236" fill-opacity="0.48"/>
+      </g>
+      <use href="#b7-pair" x="90"/>
+
+      <g id="b7-sp">
+        <polygon points="0,178 -15,163.5 15,163.5" fill="#C42236" fill-opacity="0.40"/>
+        <polygon points="0,188 15,202.5 -15,202.5" fill="#0B0807" fill-opacity="0.65"/>
+      </g>
+      <use href="#b7-sp" x="45"/><use href="#b7-sp" x="90"/><use href="#b7-sp" x="135"/><use href="#b7-sp" x="180"/>
+
+      <!-- Band 8 (y=204..214): weft-dash strip (period 15px) -->
+      <rect x="0" y="204" width="180" height="2" fill="#0A0706" fill-opacity="0.68"/>
+      <g id="b8-dash">
+        <rect x="0.5" y="207" width="4.5" height="4" fill="#C42236" fill-opacity="0.44"/>
+        <rect x="5.5" y="207" width="4" height="4" fill="#E6D8C4" fill-opacity="0.24"/>
+        <rect x="10" y="207" width="4.5" height="4" fill="#1E8A52" fill-opacity="0.42"/>
+      </g>
+      <use href="#b8-dash" x="15"/><use href="#b8-dash" x="30"/><use href="#b8-dash" x="45"/><use href="#b8-dash" x="60"/><use href="#b8-dash" x="75"/>
+      <use href="#b8-dash" x="90"/><use href="#b8-dash" x="105"/><use href="#b8-dash" x="120"/><use href="#b8-dash" x="135"/><use href="#b8-dash" x="150"/><use href="#b8-dash" x="165"/>
+      <rect x="0" y="212" width="180" height="2" fill="#0A0706" fill-opacity="0.68"/>
+
+      <!-- Band 9 (y=214..240): fine interlocking mountain-teeth sawtooth row (period 20px) -->
+      <g id="b9-unit">
+        <polygon points="10,226.5 1,214.5 19,214.5" fill="#0B0807" fill-opacity="0.68"/>
+        <polygon points="30,226.5 21,214.5 39,214.5" fill="#0B0807" fill-opacity="0.68"/>
+        <polygon points="0,227.5 9,239.5 -9,239.5" fill="#E08B1B" fill-opacity="0.44"/>
+        <polygon points="20,227.5 29,239.5 11,239.5" fill="#C42236" fill-opacity="0.44"/>
+      </g>
+      <use href="#b9-unit" x="40"/><use href="#b9-unit" x="80"/><use href="#b9-unit" x="120"/><use href="#b9-unit" x="160"/>
+      <polygon points="180,227.5 189,239.5 171,239.5" fill="#E08B1B" fill-opacity="0.44"/>
+      <path d="M-10,228.8 L0,224.8 L10,228.8 L20,224.8 L30,228.8 L40,224.8 L50,228.8 L60,224.8 L70,228.8 L80,224.8 L90,228.8 L100,224.8 L110,228.8 L120,224.8 L130,228.8 L140,224.8 L150,228.8 L160,224.8 L170,228.8 L180,224.8 L190,228.8"
+            fill="none" stroke="#E6D8C4" stroke-opacity="0.24" stroke-width="2.2"/>
+    </pattern>
+  </defs>
+
+  <rect width="1080" height="720" fill="url(#dhakaNightBg)"/>
+  <rect width="1080" height="720" fill="url(#dhakaNightWeave)"/>
+</svg>

@@ -282,8 +282,6 @@ class WelcomeSetupLayoutTest {
             "akshar__setup__appearance__description",
             "akshar__setup__appearance__theme_section",
             "akshar__setup__appearance__height_section",
-            "akshar__setup__appearance__day_tab",
-            "akshar__setup__appearance__night_tab",
             "akshar__setup__appearance__height_preset_compact",
             "akshar__setup__appearance__height_preset_default",
             "akshar__setup__appearance__height_preset_tall",

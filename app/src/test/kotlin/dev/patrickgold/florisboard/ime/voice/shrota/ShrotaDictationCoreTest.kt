@@ -556,7 +556,8 @@ class ShrotaDictationCoreTest {
         host.audio = speech(1.2)
         val recorder = Recorder()
         core.startDictation(recorder)
-        await("model loaded") { host.models.size == 1 }
+        // The model is made inside the load; the cache holds it only after the load has returned.
+        await("model loaded") { engines.isLoaded }
         assertTrue(host.microphones[0].drained.await(10, TimeUnit.SECONDS))
         core.trimMemory()
         assertTrue(engines.isLoaded, "a running dictation must keep its model")

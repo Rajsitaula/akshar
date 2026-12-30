@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <!-- Deep charcoal-espresso handloom cotton Daura fabric -->
+    <linearGradient id="dauraNightBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1C1915"/>
+      <stop offset="50%" stop-color="#181512"/>
+      <stop offset="100%" stop-color="#12100D"/>
+    </linearGradient>
+
+    <!-- Repeating vertical handloom cotton pleat folds (period 72px, matching Daura Day) -->
+    <pattern id="dauraPleatsNight" width="72" height="72" patternUnits="userSpaceOnUse">
+      <rect x="14.4" y="0" width="4" height="72" fill="#0B0907" fill-opacity="0.46"/>
+      <rect x="18.7" y="0" width="5" height="72" fill="#C9B38C" fill-opacity="0.065"/>
+      <rect x="49.0" y="0" width="1.8" height="72" fill="#B29A72" fill-opacity="0.045"/>
+    </pattern>
+
+    <!-- Traditional Daura crossed tie-string (tunaa) knot in woven warm brass-taupe -->
+    <g id="tunaaKnotNight">
+      <g stroke="#B89B6E" stroke-opacity="0.44" stroke-width="8.8" stroke-linecap="butt">
+        <line x1="-8.2" y1="-4.8" x2="-41.3" y2="-24.0"/>
+        <line x1="8.2" y1="-4.8" x2="41.3" y2="-24.0"/>
+        <line x1="-8.2" y1="4.8" x2="-41.3" y2="24.0"/>
+        <line x1="8.2" y1="4.8" x2="41.3" y2="24.0"/>
+      </g>
+      <g stroke="#B89B6E" stroke-opacity="0.42" stroke-width="7.4" stroke-linecap="butt">
+        <line x1="-3.4" y1="8.8" x2="-23.8" y2="61.4"/>
+        <line x1="3.8" y1="8.7" x2="24.8" y2="57.0"/>
+      </g>
+      <circle cx="0" cy="0" r="11.2" fill="#8C734C" opacity="0.62"/>
+      <circle cx="0" cy="0" r="4.8" fill="#E6D2AE" opacity="0.46"/>
+    </g>
+  </defs>
+
+  <rect width="1080" height="720" fill="url(#dauraNightBg)"/>
+  <rect width="1080" height="720" fill="url(#dauraPleatsNight)"/>
+
+  <!-- Diagonal overlapping chest-panel seam of the Daura along the left -->
+  <polygon points="307,0 313,0 121,441 121,720 115,720 115,439" fill="#B89B6E" opacity="0.24"/>
+  <polygon points="322,0 325,0 134,442 134,720 131,720 131,441" fill="#D4BE96" opacity="0.16"/>
+
+  <!-- Crossed tie-string (tunaa) motifs anchored along the left overlap edge -->
+  <use href="#tunaaKnotNight" transform="translate(212 224) scale(1.0)"/>
+  <use href="#tunaaKnotNight" transform="translate(118 466) scale(0.92)"/>
+</svg>

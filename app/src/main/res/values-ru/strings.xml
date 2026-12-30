@@ -155,19 +155,8 @@
     <string name="settings__localization__subtype_delete_confirmation_title" comment="Title of the subtype delete confirmation dialog">Подтверждение удаления</string>
     <string name="settings__localization__subtype_delete_confirmation_warning" comment="Warning message in the confirmation dialog to confirm the user's intent to delete">Вы уверены, что хотите удалить этот подтип?</string>
     <string name="settings__theme__title" comment="Title of the Theme screen">Темы</string>
-    <string name="pref__theme__mode__label" comment="Label of the theme mode preference">Тема оформления</string>
     <string name="pref__theme__sunrise_time__label" comment="Label of the sunrise time preference">Время восхода</string>
     <string name="pref__theme__sunset_time__label" comment="Label of the sunset time preference">Время заката</string>
-    <string name="pref__theme__day" comment="Label of the day group (day means light theme)">Дневная тема</string>
-    <string name="pref__theme__night" comment="Label of the night group (night means dark theme)">Ночная тема</string>
-    <string name="pref__theme__theme_accent_color__label" comment="Label of accent color preference in Theme">        Цвет акцента (для тем Material You)
-    </string>
-    <string name="settings__theme_manager__title_manage" comment="Title of the theme manager screen for managing installed and custom themes">Установленные темы</string>
-    <string name="pref__theme__source_assets" comment="Label for the theme source field">Наборы приложений Akshar</string>
-    <string name="pref__theme__source_internal" comment="Label for the theme source field">Внутреннее хранилище</string>
-    <string name="pref__theme__source_external" comment="Label for the theme source field">Внешний источник</string>
-    <string name="settings__theme_manager__title_day" comment="Title of the theme manager screen for day theme selection">Выбрать светлую тему</string>
-    <string name="settings__theme_manager__title_night" comment="Title of the theme manager screen for night theme selection">Выбрать темную тему</string>
     <string name="settings__theme_editor__fine_tune__title">Настройки редактора тем</string>
     <string name="settings__theme_editor__fine_tune__level">Уровень редактирования</string>
     <string name="settings__theme_editor__fine_tune__color_representation">Цветопередача</string>

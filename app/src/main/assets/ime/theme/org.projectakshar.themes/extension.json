@@ -2,7 +2,7 @@
   "$": "ime.extension.theme",
   "meta": {
     "id": "org.projectakshar.themes",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "title": "Akshar Built-in Themes",
     "description": "Built-in day and night themes for Akshar Keyboard",
     "maintainers": [ "Akshar Contributors" ],
@@ -13,79 +13,259 @@
       "id": "akshar_parchment_day",
       "label": "Akshar Parchment (Day)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": false
+      "isNight": false,
+      "counterpart": "akshar_himalayan_night",
+      "name": "Akshar",
+      "nameNe": "अक्षर"
     },
     {
       "id": "akshar_himalayan_night",
       "label": "Akshar Himalayan (Night)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": true
+      "isNight": true,
+      "counterpart": "akshar_parchment_day",
+      "name": "Akshar",
+      "nameNe": "अक्षर"
     },
     {
-      "id": "akshar_crimson_day",
-      "label": "Akshar Rhododendron (Day)",
+      "id": "akshar_shivaratri_day",
+      "label": "Akshar Shivaratri (Day)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": false
+      "isNight": false,
+      "counterpart": "akshar_shivaratri_night",
+      "name": "Shivaratri",
+      "nameNe": "शिवरात्री"
     },
     {
-      "id": "akshar_amoled_night",
-      "label": "Akshar AMOLED (Night)",
+      "id": "akshar_shivaratri_night",
+      "label": "Akshar Shivaratri (Night)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": true
+      "isNight": true,
+      "counterpart": "akshar_shivaratri_day",
+      "name": "Shivaratri",
+      "nameNe": "शिवरात्री"
+    },
+    {
+      "id": "akshar_dashain_day",
+      "label": "Akshar Dashain (Day)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": false,
+      "counterpart": "akshar_dashain_night",
+      "name": "Dashain",
+      "nameNe": "दशैं"
+    },
+    {
+      "id": "akshar_dashain_night",
+      "label": "Akshar Dashain (Night)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": true,
+      "counterpart": "akshar_dashain_day",
+      "name": "Dashain",
+      "nameNe": "दशैं"
+    },
+    {
+      "id": "akshar_tihar_day",
+      "label": "Akshar Tihar (Day)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": false,
+      "counterpart": "akshar_tihar_night",
+      "name": "Tihar",
+      "nameNe": "तिहार"
+    },
+    {
+      "id": "akshar_tihar_night",
+      "label": "Akshar Tihar (Night)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": true,
+      "counterpart": "akshar_tihar_day",
+      "name": "Tihar",
+      "nameNe": "तिहार"
+    },
+    {
+      "id": "akshar_kumari_day",
+      "label": "Akshar Kumari (Day)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": false,
+      "counterpart": "akshar_kumari_night",
+      "name": "Kumari",
+      "nameNe": "कुमारी"
+    },
+    {
+      "id": "akshar_kumari_night",
+      "label": "Akshar Kumari (Night)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": true,
+      "counterpart": "akshar_kumari_day",
+      "name": "Kumari",
+      "nameNe": "कुमारी"
     },
     {
       "id": "akshar_everest_day",
       "label": "Akshar Everest (Day)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": false
+      "isNight": false,
+      "counterpart": "akshar_everest_night",
+      "name": "Everest",
+      "nameNe": "सगरमाथा"
+    },
+    {
+      "id": "akshar_everest_night",
+      "label": "Akshar Everest (Night)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": true,
+      "counterpart": "akshar_everest_day",
+      "name": "Everest",
+      "nameNe": "सगरमाथा"
+    },
+    {
+      "id": "akshar_chandra_surya_day",
+      "label": "Akshar Chandra-Surya (Day)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": false,
+      "counterpart": "akshar_chandra_surya_night",
+      "name": "Chandra Surya",
+      "nameNe": "चन्द्र सूर्य"
     },
     {
       "id": "akshar_chandra_surya_night",
       "label": "Akshar Chandra-Surya (Night)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": true
+      "isNight": true,
+      "counterpart": "akshar_chandra_surya_day",
+      "name": "Chandra Surya",
+      "nameNe": "चन्द्र सूर्य"
+    },
+    {
+      "id": "akshar_jhanda_day",
+      "label": "Akshar Jhanda (Day)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": false,
+      "counterpart": "akshar_jhanda_night",
+      "name": "Jhanda",
+      "nameNe": "झन्डा"
     },
     {
       "id": "akshar_jhanda_night",
       "label": "Akshar Jhanda (Night)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": true
+      "isNight": true,
+      "counterpart": "akshar_jhanda_day",
+      "name": "Jhanda",
+      "nameNe": "झन्डा"
     },
     {
       "id": "akshar_rastriya_day",
       "label": "Akshar Rastriya (Day)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": false
+      "isNight": false,
+      "counterpart": "akshar_rastriya_night",
+      "name": "Rastriya",
+      "nameNe": "राष्ट्रिय"
+    },
+    {
+      "id": "akshar_rastriya_night",
+      "label": "Akshar Rastriya (Night)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": true,
+      "counterpart": "akshar_rastriya_day",
+      "name": "Rastriya",
+      "nameNe": "राष्ट्रिय"
     },
     {
       "id": "akshar_dhaka_topi_day",
       "label": "Akshar Dhaka Topi (Day)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": false
+      "isNight": false,
+      "counterpart": "akshar_dhaka_topi_night",
+      "name": "Dhaka",
+      "nameNe": "ढाका"
+    },
+    {
+      "id": "akshar_dhaka_topi_night",
+      "label": "Akshar Dhaka Topi (Night)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": true,
+      "counterpart": "akshar_dhaka_topi_day",
+      "name": "Dhaka",
+      "nameNe": "ढाका"
     },
     {
       "id": "akshar_daura_day",
       "label": "Akshar Daura (Day)",
       "authors": [ "Akshar Contributors" ],
-      "isNight": false
+      "isNight": false,
+      "counterpart": "akshar_daura_night",
+      "name": "Daura",
+      "nameNe": "दौरा"
+    },
+    {
+      "id": "akshar_daura_night",
+      "label": "Akshar Daura (Night)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": true,
+      "counterpart": "akshar_daura_day",
+      "name": "Daura",
+      "nameNe": "दौरा"
+    },
+    {
+      "id": "akshar_crimson_day",
+      "label": "Akshar Rhododendron (Day)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": false,
+      "counterpart": "akshar_crimson_night",
+      "name": "Rhododendron",
+      "nameNe": "लालीगुराँस"
+    },
+    {
+      "id": "akshar_crimson_night",
+      "label": "Akshar Rhododendron (Night)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": true,
+      "counterpart": "akshar_crimson_day",
+      "name": "Rhododendron",
+      "nameNe": "लालीगुराँस"
+    },
+    {
+      "id": "akshar_white_day",
+      "label": "Akshar White (Day)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": false,
+      "counterpart": "akshar_amoled_night",
+      "name": "Black & White",
+      "nameNe": "कालो सेतो"
+    },
+    {
+      "id": "akshar_amoled_night",
+      "label": "Akshar AMOLED (Night)",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": true,
+      "counterpart": "akshar_white_day",
+      "name": "Black & White",
+      "nameNe": "कालो सेतो"
     },
     {
       "id": "akshar_day",
       "label": "Akshar Day",
       "authors": [ "Akshar Contributors" ],
-      "isNight": false
+      "isNight": false,
+      "counterpart": "akshar_night",
+      "name": "Classic",
+      "nameNe": "क्लासिक"
+    },
+    {
+      "id": "akshar_night",
+      "label": "Akshar Night",
+      "authors": [ "Akshar Contributors" ],
+      "isNight": true,
+      "counterpart": "akshar_day",
+      "name": "Classic",
+      "nameNe": "क्लासिक"
     },
     {
       "id": "akshar_day_borderless",
       "label": "Akshar Day (Borderless)",
       "authors": [ "Akshar Contributors" ],
       "isNight": false
-    },
-    {
-      "id": "akshar_night",
-      "label": "Akshar Night",
-      "authors": [ "Akshar Contributors" ],
-      "isNight": true
     },
     {
       "id": "akshar_night_borderless",
