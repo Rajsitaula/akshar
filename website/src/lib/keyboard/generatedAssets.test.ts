@@ -380,10 +380,22 @@ describe('generated themes', () => {
 			}
 		}
 		const parchment = keyboardThemes.themes.find((t) => t.id === 'akshar_parchment_day')!;
-		expect(parchment.colors['--background'].toLowerCase()).toBe('#efeae2');
+		expect(parchment.colors['--background'].toLowerCase()).toBe('#f4e6d4');
 		expect(parchment.colors['--primary'].toLowerCase()).toBe('#c8102e');
 		const everest = keyboardThemes.themes.find((t) => t.id === 'akshar_everest_day')!;
-		expect(everest.colors['--surface'].toLowerCase()).toBe('#ffffffe6'); // CSS order: alpha last
+		expect(everest.colors['--surface'].toLowerCase()).toBe('#ffffff9e'); // CSS order: alpha last
+		for (const t of keyboardThemes.themes) {
+			expect(t.rules.key?.['shadow-elevation'], `${t.id} 0dp key shadow`).toBe('0dp');
+			expect(t.shapes['--shape'], `${t.id} 12dp letter shape`).toBe('rounded-corner(12dp, 12dp, 12dp, 12dp)');
+			expect(t.shapes['--shape-variant'], `${t.id} 16dp variant shape`).toBe('rounded-corner(16dp, 16dp, 16dp, 16dp)');
+			expect(t.shapes['--shape-large'], `${t.id} 28dp large shape`).toBe('rounded-corner(28dp, 28dp, 28dp, 28dp)');
+			expect(t.shapes['--shape-full'], `${t.id} 50% pill shape`).toBe('rounded-corner(50%, 50%, 50%, 50%)');
+			expect(t.colors['--secondary-container'], `${t.id} secondary-container`).toBeDefined();
+			expect(t.colors['--tertiary-container'], `${t.id} tertiary-container`).toBeDefined();
+		}
+		for (const pic of keyboardThemes.themes.filter((t) => t.backgroundImage)) {
+			expect(pic.colors['--panel-surface'], `${pic.id} opaque --panel-surface`).toMatch(/^#[0-9a-f]{6}$/i);
+		}
 	});
 
 	it('ships all 20 theme pictures it references', () => {

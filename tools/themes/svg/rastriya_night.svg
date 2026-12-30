@@ -1,18 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
-<!-- Rastriya (Night): strictly hills, rhododendron, and Himalayan peaks only (no coat of arms). -->
+<!-- Rastriya (Night): strictly hills, rhododendron, and raised Himalayan peaks only (no coat of arms). -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
   <defs>
     <!-- Deep Himalayan forest-night sky -->
     <linearGradient id="rastriyaNightSky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#091410"/>
-      <stop offset="52%" stop-color="#0F2019"/>
-      <stop offset="100%" stop-color="#142920"/>
+      <stop offset="0%" stop-color="#07120E"/>
+      <stop offset="46%" stop-color="#0D1E18"/>
+      <stop offset="100%" stop-color="#132820"/>
     </linearGradient>
 
-    <linearGradient id="peaksNight" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2D4A56"/>
-      <stop offset="100%" stop-color="#162925"/>
+    <radialGradient id="alpineGlowN" cx="56%" cy="30%" r="40%">
+      <stop offset="0%" stop-color="#9AC8C8" stop-opacity="0.24"/>
+      <stop offset="52%" stop-color="#44746E" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0D1E18" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="peaksRockN" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#204049"/>
+      <stop offset="100%" stop-color="#0F201F"/>
+    </linearGradient>
+
+    <linearGradient id="peaksSnowSlopeN" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0%" stop-color="#BBE0DD" stop-opacity="0.58"/>
+      <stop offset="45%" stop-color="#7AA8A6" stop-opacity="0.34"/>
+      <stop offset="85%" stop-color="#3E6765" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#203D3B" stop-opacity="0.04"/>
+    </linearGradient>
+
+    <linearGradient id="peaksSummitBrightN" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0%" stop-color="#CFEAE8" stop-opacity="0.58"/>
+      <stop offset="60%" stop-color="#90BEBC" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#588482" stop-opacity="0.02"/>
     </linearGradient>
 
     <!-- Lali Gurans (rhododendron) 5-petal blossom cluster -->
@@ -27,55 +46,78 @@
   </defs>
 
   <rect width="1080" height="720" fill="url(#rastriyaNightSky)"/>
+  <rect width="1080" height="720" fill="url(#alpineGlowN)"/>
 
-  <!-- Subtle starry sky -->
+  <!-- Subtle starry sky above the high Himalayan summits -->
   <g fill="#E2F2EA">
-    <circle cx="235" cy="76" r="1.4" opacity="0.42"/>
-    <circle cx="362" cy="118" r="1.2" opacity="0.32"/>
-    <circle cx="486" cy="64" r="1.6" opacity="0.46"/>
-    <circle cx="610" cy="108" r="1.3" opacity="0.36"/>
-    <circle cx="728" cy="72" r="1.5" opacity="0.44"/>
-    <circle cx="842" cy="116" r="1.2" opacity="0.32"/>
-    <circle cx="310" cy="214" r="1.1" opacity="0.26"/>
-    <circle cx="545" cy="186" r="1.3" opacity="0.30"/>
-    <circle cx="776" cy="206" r="1.1" opacity="0.26"/>
+    <circle cx="195" cy="54" r="1.4" opacity="0.46"/>
+    <circle cx="312" cy="86" r="1.2" opacity="0.36"/>
+    <circle cx="446" cy="48" r="1.6" opacity="0.50"/>
+    <circle cx="566" cy="74" r="1.3" opacity="0.40"/>
+    <circle cx="696" cy="52" r="1.5" opacity="0.48"/>
+    <circle cx="812" cy="88" r="1.2" opacity="0.36"/>
+    <circle cx="916" cy="56" r="1.4" opacity="0.42"/>
   </g>
 
-  <!-- Motif 1: Moonlit Himalayan snow peaks rising cleanly above the hills -->
+  <!-- Motif 1: Sweeping overlapping Himalayan peaks with diagonal dark-rock vs moonlit-snow slopes -->
   <g id="motif-peaks">
-    <polygon points="0,560 120,442 240,488 365,396 485,466 600,382 720,464 845,410 965,476 1080,434 1080,540 1005,524 875,546 715,518 560,544 415,514 265,548 130,526"
-             fill="url(#peaksNight)" opacity="0.88"/>
-    <!-- Moonlit snow facets -->
-    <g fill="#C6DDE6" opacity="0.26">
-      <polygon points="120,442 188,502 146,514 118,478"/>
-      <polygon points="365,396 446,476 398,492 362,444"/>
-      <polygon points="600,382 682,474 632,492 596,436"/>
-      <polygon points="845,410 924,486 878,498 842,452"/>
-      <polygon points="1080,434 1080,504 1035,504"/>
+    <polygon points="0,428 0,396 98,252 178,286 294,182 406,314 488,224 572,130 664,226 744,314 844,176 956,268 1034,234 1080,276 1080,418 1005,392 875,422 715,382 560,418 415,378 265,424 130,394"
+             fill="url(#peaksRockN)"/>
+
+    <!-- Sweeping shadowed western rock faces descending diagonally to the green foothills -->
+    <g fill="#0A1A1C" opacity="0.76">
+      <polygon points="98,252 0,396 0,428 112,398 94,326"/>
+      <polygon points="294,182 178,286 130,394 232,416 264,316"/>
+      <polygon points="572,130 488,224 406,314 464,392 512,406 534,304 554,212"/>
+      <polygon points="844,176 744,314 692,390 715,382 792,402 818,294"/>
+      <polygon points="1034,234 956,268 968,402 1005,392 1026,316"/>
+    </g>
+
+    <!-- Broad moonlit eastern snow slopes descending organically into the hills -->
+    <g fill="url(#peaksSnowSlopeN)">
+      <polygon points="98,252 178,286 130,394 112,398 94,326"/>
+      <polygon points="294,182 406,314 464,392 415,378 265,424 232,416 264,316"/>
+      <polygon points="572,130 664,226 744,314 692,390 560,418 512,406 534,304 554,212"/>
+      <polygon points="844,176 956,268 968,402 875,422 792,402 818,294"/>
+      <polygon points="1034,234 1080,276 1080,418 1005,392 1026,316"/>
+    </g>
+
+    <!-- Crisp upper moonlit summit snowfields -->
+    <g fill="url(#peaksSummitBrightN)">
+      <polygon points="572,130 656,218 714,302 650,336 612,278 566,352 534,304 554,212"/>
+      <polygon points="294,182 388,294 424,356 366,322 322,370 264,316"/>
+      <polygon points="844,176 940,256 948,344 898,314 854,366 818,294"/>
+      <polygon points="98,252 168,286 146,342 94,326"/>
+    </g>
+
+    <!-- Silver snow crest highlights along western shoulders -->
+    <g fill="#CAE8E6" opacity="0.34">
+      <polygon points="572,130 530,192 546,200 572,162"/>
+      <polygon points="294,182 256,236 270,244 294,210"/>
+      <polygon points="844,176 808,230 822,238 844,204"/>
     </g>
   </g>
 
   <!-- Motif 2: Deep rolling evergreen Mahabharat hills -->
   <g id="motif-hills">
-    <polygon points="0,720 0,560 130,526 265,548 415,514 560,544 715,518 875,546 1005,524 1080,540 1080,720"
-             fill="#1C3D28" opacity="0.92"/>
-    <polygon points="0,720 0,616 165,584 340,618 525,588 695,622 880,582 1080,612 1080,720"
-             fill="#122B1B"/>
+    <polygon points="0,720 0,428 130,394 265,424 415,378 560,418 715,382 875,422 1005,392 1080,418 1080,720"
+             fill="#193A26" opacity="0.96"/>
+    <polygon points="0,720 0,548 165,506 340,546 525,510 695,552 880,504 1080,540 1080,720"
+             fill="#102719"/>
   </g>
 
-  <!-- Motif 3: Subtle Lali Gurans (rhododendron) blossoms on lower hills & top corners -->
+  <!-- Motif 3: Subtle Lali Gurans (rhododendron) blossoms on lower hills and top corners -->
   <g id="motif-rhododendron">
-    <use href="#rhododendronNight" transform="translate(92 646) scale(1.0)" opacity="0.52"/>
-    <use href="#rhododendronNight" transform="translate(164 672) scale(0.8)" opacity="0.46"/>
-    <use href="#rhododendronNight" transform="translate(244 650) scale(0.7)" opacity="0.42"/>
-    <use href="#rhododendronNight" transform="translate(540 668) scale(0.73)" opacity="0.42"/>
-    <use href="#rhododendronNight" transform="translate(988 648) scale(1.0)" opacity="0.52"/>
-    <use href="#rhododendronNight" transform="translate(912 672) scale(0.8)" opacity="0.46"/>
-    <use href="#rhododendronNight" transform="translate(834 652) scale(0.7)" opacity="0.42"/>
-    <!-- Delicate corner blossoms -->
-    <use href="#rhododendronNight" transform="translate(88 82) scale(0.64)" opacity="0.38"/>
-    <use href="#rhododendronNight" transform="translate(136 64) scale(0.50)" opacity="0.32"/>
-    <use href="#rhododendronNight" transform="translate(992 82) scale(0.64)" opacity="0.38"/>
-    <use href="#rhododendronNight" transform="translate(944 64) scale(0.50)" opacity="0.32"/>
+    <use href="#rhododendronNight" transform="translate(92 628) scale(1.0)" opacity="0.58"/>
+    <use href="#rhododendronNight" transform="translate(164 656) scale(0.8)" opacity="0.50"/>
+    <use href="#rhododendronNight" transform="translate(244 634) scale(0.7)" opacity="0.46"/>
+    <use href="#rhododendronNight" transform="translate(540 652) scale(0.73)" opacity="0.46"/>
+    <use href="#rhododendronNight" transform="translate(988 630) scale(1.0)" opacity="0.58"/>
+    <use href="#rhododendronNight" transform="translate(912 656) scale(0.8)" opacity="0.50"/>
+    <use href="#rhododendronNight" transform="translate(834 636) scale(0.7)" opacity="0.46"/>
+    <use href="#rhododendronNight" transform="translate(82 78) scale(0.64)" opacity="0.44"/>
+    <use href="#rhododendronNight" transform="translate(132 60) scale(0.50)" opacity="0.36"/>
+    <use href="#rhododendronNight" transform="translate(998 78) scale(0.64)" opacity="0.44"/>
+    <use href="#rhododendronNight" transform="translate(948 60) scale(0.50)" opacity="0.36"/>
   </g>
 </svg>

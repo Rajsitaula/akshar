@@ -18,12 +18,15 @@ from typing import Dict, List, Sequence, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 THEMES_DIR = REPO_ROOT / "app" / "src" / "main" / "assets" / "ime" / "theme" / "org.projectakshar.themes"
+DYNAMIC_THEMES_DIR = REPO_ROOT / "app" / "src" / "main" / "assets" / "ime" / "theme" / "org.projectakshar.themes.my"
 STYLESHEETS_DIR = THEMES_DIR / "stylesheets"
+DYNAMIC_STYLESHEETS_DIR = DYNAMIC_THEMES_DIR / "stylesheets"
 IMAGES_DIR = THEMES_DIR / "images"
 SVG_DIR = Path(__file__).resolve().parent / "svg"
 EXTENSION_JSON = THEMES_DIR / "extension.json"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import generate_stylesheets  # noqa: E402
 import generate_theme_art  # noqa: E402
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -41,13 +44,36 @@ NEW_THEMES = (
     ("akshar_daura_day", "Akshar Daura (Day)", "daura", False),
 )
 
-EXPECTED_PALETTES = {
-    "akshar_everest_day": ("#DCE8F5", "#FFFFFFE6", "#14284B", "#1F5FA8"),
-    "akshar_chandra_surya_night": ("#0B1B3A", "#16294FE0", "#F3F6FF", "#DC143C"),
-    "akshar_jhanda_night": ("#8E0E24", "#B3122EE0", "#FFFFFF", "#003893"),
-    "akshar_rastriya_day": ("#F4F7F2", "#FFFFFF", "#1E2A1E", "#C8102E"),
-    "akshar_dhaka_topi_day": ("#EFE6DA", "#FFFFFFE8", "#2B1D14", "#9C2A1F"),
-    "akshar_daura_day": ("#F6F1E7", "#FFFDF8", "#2E2A22", "#6E5A3A"),
+REQUIRED_M3E_ROLE_VARS: Tuple[str, ...] = (
+    "--primary",
+    "--on-primary",
+    "--primary-container",
+    "--on-primary-container",
+    "--secondary",
+    "--on-secondary",
+    "--secondary-container",
+    "--on-secondary-container",
+    "--tertiary",
+    "--on-tertiary",
+    "--tertiary-container",
+    "--on-tertiary-container",
+    "--surface-container-lowest",
+    "--surface-container-low",
+    "--surface-container",
+    "--surface-container-high",
+    "--surface-container-highest",
+    "--on-surface",
+    "--on-surface-variant",
+    "--outline",
+    "--outline-variant",
+    "--error",
+)
+
+EXPECTED_M3E_SHAPES: Dict[str, str] = {
+    "--shape": "rounded-corner(12dp, 12dp, 12dp, 12dp)",
+    "--shape-variant": "rounded-corner(16dp, 16dp, 16dp, 16dp)",
+    "--shape-large": "rounded-corner(28dp, 28dp, 28dp, 28dp)",
+    "--shape-full": "rounded-corner(50%, 50%, 50%, 50%)",
 }
 
 # Canonical 14 day/night theme pairs in spec order: (day_id, night_id, name, nameNe).
@@ -461,12 +487,6 @@ class TestThemeArtAndStylesheets(unittest.TestCase):
             sheet = load_stylesheet(theme_id)
             defines = sheet["@defines"]
 
-            exp_bg, exp_surface, exp_on_surface, exp_primary = EXPECTED_PALETTES[theme_id]
-            self.assertEqual(defines["--background"].upper(), exp_bg)
-            self.assertEqual(defines["--surface"].upper(), exp_surface)
-            self.assertEqual(defines["--on-surface"].upper(), exp_on_surface)
-            self.assertEqual(defines["--primary"].upper(), exp_primary)
-
             bg = parse_snygg_hex(defines["--background"])
             surface = parse_snygg_hex(defines["--surface"])
             on_surface = parse_snygg_hex(defines["--on-surface"])
@@ -490,7 +510,7 @@ class TestThemeArtAndStylesheets(unittest.TestCase):
             )
 
     def test_all_28_paired_themes_meet_wcag_aa_over_real_image(self) -> None:
-        """Verify WCAG AA (>= 4.5:1) for key labels, key hints, and smartbar text over actual pixels."""
+        """Verify WCAG AA (>= 4.5:1) for every text role over actual composited pixels in all 28 paired themes."""
         paired_ids: List[str] = []
         for day_id, night_id, _, _ in EXPECTED_PAIRS:
             paired_ids.extend((day_id, night_id))
@@ -501,8 +521,11 @@ class TestThemeArtAndStylesheets(unittest.TestCase):
             defines = sheet["@defines"]
             bg = parse_snygg_hex(defines["--background"])
             surface = parse_snygg_hex(defines["--surface"])
+            func_surface = parse_snygg_hex(defines["--key-function-surface"])
+            space_surface = parse_snygg_hex(defines["--key-space-surface"])
             on_surface = parse_snygg_hex(defines["--on-surface"])
             on_variant = parse_snygg_hex(defines["--on-surface-variant"])
+            on_func = parse_snygg_hex(defines["--on-secondary-container"])
             on_background = parse_snygg_hex(defines["--on-background"])
             sb_raw = defines.get("--smartbar-background", "transparent")
             smartbar_bg = parse_snygg_hex(sb_raw)
@@ -512,16 +535,15 @@ class TestThemeArtAndStylesheets(unittest.TestCase):
                 m = re.match(r"^uri\(`flex:/images/([\w.-]+\.png)`\)$", img_uri)
                 self.assertIsNotNone(m, f"{theme_id}: invalid background-image URI {img_uri!r}")
                 width, height, bpp, buf = _decode_png_raw(IMAGES_DIR / m.group(1))
-                sb_cutoff = int(height * 0.16)
-                min_key = 999.0
-                min_hint = 999.0
-                min_sb = 999.0
+                # Honest Android IME smartbar height (~110px out of 760px window)
+                sb_cutoff = int(height * (110.0 / 760.0))
+                min_key = min_hint = min_func = min_space = min_sb = 999.0
 
-                # Sample a dense 6px grid across smartbar (top 16%) and key area (lower 84%).
-                for y in range(0, height, 6):
+                # Sample a dense 4px grid across smartbar (top 14.5%) and key area (lower 85.5%).
+                for y in range(0, height, 4):
                     row_off = y * width * bpp
                     in_sb = y < sb_cutoff
-                    for x in range(0, width, 6):
+                    for x in range(0, width, 4):
                         idx = row_off + x * bpp
                         px = (buf[idx], buf[idx + 1], buf[idx + 2], 1.0)
                         if in_sb:
@@ -533,51 +555,240 @@ class TestThemeArtAndStylesheets(unittest.TestCase):
                             eff_key = composite_over(surface, px)
                             r_k = contrast_ratio(composite_over(on_surface, (*eff_key, 1.0)), eff_key)
                             r_h = contrast_ratio(composite_over(on_variant, (*eff_key, 1.0)), eff_key)
+                            eff_func = composite_over(func_surface, px)
+                            r_f = contrast_ratio(composite_over(on_func, (*eff_func, 1.0)), eff_func)
+                            eff_space = composite_over(space_surface, px)
+                            r_sp = contrast_ratio(composite_over(on_variant, (*eff_space, 1.0)), eff_space)
                             if r_k < min_key:
                                 min_key = r_k
                             if r_h < min_hint:
                                 min_hint = r_h
+                            if r_f < min_func:
+                                min_func = r_f
+                            if r_sp < min_space:
+                                min_space = r_sp
             else:
                 eff_key = composite_over(surface, bg)
+                eff_func = composite_over(func_surface, bg)
+                eff_space = composite_over(space_surface, bg)
                 eff_sb = composite_over(smartbar_bg, bg)
                 min_key = contrast_ratio(composite_over(on_surface, (*eff_key, 1.0)), eff_key)
                 min_hint = contrast_ratio(composite_over(on_variant, (*eff_key, 1.0)), eff_key)
+                min_func = contrast_ratio(composite_over(on_func, (*eff_func, 1.0)), eff_func)
+                min_space = contrast_ratio(composite_over(on_variant, (*eff_space, 1.0)), eff_space)
                 min_sb = contrast_ratio(composite_over(on_background, (*eff_sb, 1.0)), eff_sb)
 
-            self.assertGreaterEqual(
-                min_key,
-                4.5,
-                f"{theme_id}: worst-case key label contrast {min_key:.2f} < 4.5 WCAG AA",
-            )
-            self.assertGreaterEqual(
-                min_hint,
-                4.5,
-                f"{theme_id}: worst-case key hint contrast {min_hint:.2f} < 4.5 WCAG AA",
-            )
-            self.assertGreaterEqual(
-                min_sb,
-                4.5,
-                f"{theme_id}: worst-case smartbar candidate contrast {min_sb:.2f} < 4.5 WCAG AA",
+            for role_label, ratio in (
+                ("key label", min_key),
+                ("key hint", min_hint),
+                ("function key", min_func),
+                ("spacebar label", min_space),
+                ("smartbar candidate", min_sb),
+            ):
+                self.assertGreaterEqual(
+                    ratio,
+                    4.5,
+                    f"{theme_id}: worst-case {role_label} contrast {ratio:.2f} < 4.5 WCAG AA",
+                )
+
+            # Verify all opaque role pairs meet WCAG AA >= 4.5:1 across EVERY paired theme.
+            for label, bg_var, fg_var in (
+                ("Enter primary", "--primary", "--on-primary"),
+                ("Enter pressed", "--primary-variant", "--on-primary"),
+                ("Pressed primary-container", "--primary-container", "--on-primary-container"),
+                ("Active tertiary-container", "--tertiary-container", "--on-tertiary-container"),
+                ("Auto-commit chip", "--auto-commit-surface", "--on-auto-commit-surface"),
+                ("Popup surface", "--popup-surface", "--on-surface"),
+                ("Focused popup", "--focused-popup-surface", "--on-primary-container"),
+            ):
+                c_bg = parse_snygg_hex(defines[bg_var])
+                c_fg = parse_snygg_hex(defines[fg_var])
+                eff = composite_over(c_bg, bg)
+                r = contrast_ratio(composite_over(c_fg, (*eff, 1.0)), eff)
+                self.assertGreaterEqual(r, 4.5, f"{theme_id}: {label} contrast {r:.2f} < 4.5 WCAG AA")
+
+    def test_all_38_stylesheets_match_generator_output(self) -> None:
+        """Every committed stylesheet in themes and themes.my must equal generate_stylesheets.py byte-for-byte."""
+        expected = generate_stylesheets.render_all()
+        self.assertEqual(len(expected), 38)
+        committed = set(STYLESHEETS_DIR.glob("*.json")) | set(DYNAMIC_STYLESHEETS_DIR.glob("*.json"))
+        self.assertEqual(
+            committed,
+            set(expected.keys()),
+            "Committed stylesheet file set must match generate_stylesheets.py exactly",
+        )
+        for path, expected_text in sorted(expected.items()):
+            self.assertEqual(
+                path.read_text(encoding="utf-8"),
+                expected_text,
+                f"{path.relative_to(REPO_ROOT)} drifted from tools/themes/generate_stylesheets.py",
             )
 
-            # All new stylesheets must also meet WCAG AA on Enter key and auto-commit chip.
-            if theme_id in NEW_STYLESHEET_IDS:
-                primary = parse_snygg_hex(defines["--primary"])
-                on_primary = parse_snygg_hex(defines["--on-primary"])
-                enter_ratio = contrast_ratio(composite_over(on_primary, primary), primary[:3])
-                self.assertGreaterEqual(
-                    enter_ratio,
-                    4.5,
-                    f"{theme_id}: Enter key contrast {enter_ratio:.2f} < 4.5 WCAG AA",
+    def test_every_bundled_stylesheet_follows_material_3_expressive(self) -> None:
+        """Automated M3 Expressive compliance check across all 38 bundled stylesheets."""
+        all_sheets = sorted(STYLESHEETS_DIR.glob("*.json")) + sorted(DYNAMIC_STYLESHEETS_DIR.glob("*.json"))
+        self.assertEqual(len(all_sheets), 38)
+        func_sel = generate_stylesheets.FUNCTION_KEY_SELECTOR
+        func_pressed_sel = f"{func_sel}:pressed"
+
+        for sheet_path in all_sheets:
+            name = str(sheet_path.relative_to(REPO_ROOT))
+            sheet = json.loads(sheet_path.read_text(encoding="utf-8"))
+            defines = sheet.get("@defines", {})
+            is_dynamic = sheet_path.parent == DYNAMIC_STYLESHEETS_DIR
+            is_picture = bool(sheet.get("window", {}).get("background-image"))
+            is_amoled = "amoled" in sheet_path.stem or "pure_night" in sheet_path.stem
+            is_borderless = sheet_path.stem.endswith("_borderless")
+
+            # 1. Exact four M3 Expressive shape variables
+            for shape_var, expected_val in EXPECTED_M3E_SHAPES.items():
+                self.assertEqual(
+                    defines.get(shape_var),
+                    expected_val,
+                    f"{name}: {shape_var} must be {expected_val!r}",
                 )
-                ac_bg = parse_snygg_hex(defines["--auto-commit-surface"])
-                ac_fg = parse_snygg_hex(defines["--on-auto-commit-surface"])
-                ac_eff = composite_over(ac_bg, bg)
-                ac_ratio = contrast_ratio(composite_over(ac_fg, (*ac_eff, 1.0)), ac_eff)
-                self.assertGreaterEqual(
-                    ac_ratio,
-                    4.5,
-                    f"{theme_id}: auto-commit chip contrast {ac_ratio:.2f} < 4.5 WCAG AA",
+
+            # 2. All canonical M3 Expressive colour role variables defined
+            for role_var in REQUIRED_M3E_ROLE_VARS:
+                self.assertIn(role_var, defines, f"{name}: missing M3E colour role {role_var}")
+                self.assertTrue(defines[role_var], f"{name}: empty M3E colour role {role_var}")
+            if is_dynamic:
+                self.assertTrue(
+                    defines["--primary"].startswith(("dynamic-light-color(", "dynamic-dark-color(")),
+                    f"{name}: dynamic theme must keep dynamic colour values",
+                )
+
+            # 3. Zero shadow on keys and toggles
+            for elem in (
+                "key",
+                "smartbar-shared-actions-toggle",
+                "smartbar-extended-actions-toggle",
+                "one-handed-panel-button",
+            ):
+                self.assertEqual(
+                    sheet.get(elem, {}).get("shadow-elevation"),
+                    "0dp",
+                    f"{name}: {elem} must have shadow-elevation 0dp",
+                )
+
+            # 4. Expressive resting and pressed shapes & tone swaps
+            self.assertEqual(sheet["key"].get("shape"), "var(--shape)", f"{name}: letter keys must use --shape (12dp)")
+            self.assertEqual(
+                sheet["key:pressed"].get("shape"),
+                "rounded-corner(20dp, 20dp, 20dp, 20dp)",
+                f"{name}: pressed letter keys must morph to 20dp",
+            )
+            self.assertEqual(sheet["key:pressed"].get("background"), "var(--primary-container)", f"{name}: key:pressed bg")
+            self.assertEqual(sheet["key:pressed"].get("foreground"), "var(--on-primary-container)", f"{name}: key:pressed fg")
+
+            self.assertIn(func_sel, sheet, f"{name}: missing function key rule {func_sel}")
+            self.assertIn(func_pressed_sel, sheet, f"{name}: missing pressed function key rule {func_pressed_sel}")
+            self.assertEqual(sheet[func_sel].get("shape"), "var(--shape-variant)", f"{name}: function keys must be 16dp")
+            self.assertEqual(sheet[func_pressed_sel].get("shape"), "var(--shape-full)", f"{name}: pressed function keys must be 50%")
+
+            self.assertEqual(sheet["key[code=10]"].get("shape"), "var(--shape-full)", f"{name}: Enter must be 50% pill")
+            self.assertIn(sheet["key[code=10]"].get("font-weight"), ("bold", "semi-bold"), f"{name}: Enter needs emphasised weight")
+            self.assertEqual(sheet["key[code=10]:pressed"].get("shape"), "var(--shape-variant)", f"{name}: pressed Enter must be 16dp")
+
+            self.assertEqual(sheet["key[code=32]"].get("shape"), "var(--shape-full)", f"{name}: Space must be 50% pill")
+            self.assertEqual(sheet["key[code=32]:pressed"].get("shape"), "var(--shape-variant)", f"{name}: pressed Space must be 16dp")
+
+            # 5. Pills, emoji keys, popups, panels, and emphasised active states (no outlines)
+            for pill_elem in (
+                "smartbar-candidate-word",
+                "smartbar-candidate-word[auto-commit=1]",
+                "clipboard-filter-chip",
+                "media-emoji-tab",
+            ):
+                self.assertEqual(
+                    sheet.get(pill_elem, {}).get("shape"),
+                    "var(--shape-full)",
+                    f"{name}: {pill_elem} must be 50% pill",
+                )
+            ac_rule = sheet["smartbar-candidate-word[auto-commit=1]"]
+            self.assertIn(ac_rule.get("font-weight"), ("bold", "semi-bold"), f"{name}: auto-commit needs emphasised weight")
+            self.assertNotIn("border-width", ac_rule, f"{name}: active auto-commit candidate must have no outline")
+            self.assertIn(
+                sheet["clipboard-filter-chip[state=`active`]"].get("font-weight"),
+                ("bold", "semi-bold"),
+                f"{name}: active clipboard filter chip needs emphasised weight",
+            )
+            self.assertEqual(sheet["media-emoji-key"].get("shape"), "var(--shape)", f"{name}: emoji key 12dp")
+            self.assertEqual(sheet["media-emoji-key:pressed"].get("shape"), "var(--shape-full)", f"{name}: pressed emoji key 50%")
+            self.assertEqual(sheet["key-popup-box"].get("shape"), "var(--shape-variant)", f"{name}: popup box 16dp")
+            self.assertEqual(sheet["window[windowmode=`floating`]"].get("shape"), "var(--shape-large)", f"{name}: floating window 28dp")
+
+            # 6. Plain keys have no outlines; translucent picture keys keep hairline border
+            if not is_picture and not is_amoled:
+                self.assertNotIn("border-width", sheet["key"], f"{name}: plain non-picture keys must not draw outlines")
+            elif not is_borderless:
+                self.assertEqual(sheet["key"].get("border-width"), "1dp", f"{name}: translucent/AMOLED keys need 1dp hairline")
+
+    def test_picture_themes_use_translucent_flat_keys_and_opaque_panels(self) -> None:
+        """Picture themes must reveal art through translucent 0dp-shadow keys while keeping panels opaque."""
+        opaque_panel_rules = (
+            "window-move-handle[windowmode=`fixed`]",
+            "window-resize-action[windowmode=`floating`]",
+            "key-popup-box",
+            "media-emoji-key-popup-box",
+            "smartbar-shared-actions-toggle",
+            "smartbar-actions-editor",
+            "smartbar-actions-editor-header",
+            "clipboard-filter-chip",
+            "clipboard-item",
+            "clipboard-item-popup",
+            "clipboard-item-actions",
+            "clipboard-clear-all-dialog",
+            "inline-autofill-chip",
+            "one-handed-panel-button",
+            "subtype-panel",
+            "subtype-panel-header",
+        )
+        for theme_id, _ in ALL_PICTURE_THEMES:
+            sheet = load_stylesheet(theme_id)
+            defines = sheet["@defines"]
+            _, _, _, surf_alpha = parse_snygg_hex(defines["--surface"])
+            self.assertGreaterEqual(
+                surf_alpha,
+                0.50,
+                f"{theme_id}: --surface alpha {surf_alpha:.2f} too transparent (< 0.50)",
+            )
+            self.assertLessEqual(
+                surf_alpha,
+                0.76,
+                f"{theme_id}: --surface alpha {surf_alpha:.2f} hides picture art (> 0.76)",
+            )
+            _, _, _, func_alpha = parse_snygg_hex(defines["--key-function-surface"])
+            self.assertGreaterEqual(func_alpha, 0.55, f"{theme_id}: function key alpha {func_alpha:.2f} too low")
+            self.assertLessEqual(func_alpha, 0.78, f"{theme_id}: function key alpha {func_alpha:.2f} hides picture art")
+            key_rule = sheet["key"]
+            self.assertEqual(
+                key_rule.get("shadow-elevation"),
+                "0dp",
+                f"{theme_id}: translucent keys must set shadow-elevation to 0dp",
+            )
+            self.assertEqual(
+                key_rule.get("border-width"),
+                "1dp",
+                f"{theme_id}: translucent keys must include a thin border-width",
+            )
+            self.assertIn("--key-border", defines, f"{theme_id}: missing --key-border definition")
+            self.assertIn("--panel-surface", defines, f"{theme_id}: missing opaque --panel-surface definition")
+
+            for rule_name in opaque_panel_rules:
+                bg_ref = sheet.get(rule_name, {}).get("background", "")
+                self.assertTrue(bg_ref, f"{theme_id}: {rule_name} missing background")
+                if bg_ref.startswith("var(") and bg_ref.endswith(")"):
+                    var_name = bg_ref[4:-1].strip()
+                    self.assertIn(var_name, defines, f"{theme_id}: {rule_name} references undefined {var_name}")
+                    bg_val = defines[var_name]
+                else:
+                    bg_val = bg_ref
+                _, _, _, panel_alpha = parse_snygg_hex(bg_val)
+                self.assertEqual(
+                    panel_alpha,
+                    1.0,
+                    f"{theme_id}: {rule_name} background {bg_ref} ({bg_val}) must be opaque",
                 )
 
     def test_extension_pairs_are_complete_mutual_and_ordered(self) -> None:
@@ -834,6 +1045,35 @@ class TestThemeArtAndStylesheets(unittest.TestCase):
             5.0,
             "dhaka_topi.png should include distinct green horizontal weave accent bands",
         )
+
+    def test_classic_has_no_florisboard_green(self) -> None:
+        """Classic day/night and legacy variants must use Akshar brand colours with zero FlorisBoard green."""
+        classic_ids = (
+            "akshar_day",
+            "akshar_night",
+            "akshar_day_borderless",
+            "akshar_night_borderless",
+            "akshar_pure_night",
+            "akshar_pure_night_borderless",
+        )
+        for theme_id in classic_ids:
+            sheet = load_stylesheet(theme_id)
+            defines = sheet["@defines"]
+            for var_name in (
+                "--primary",
+                "--primary-variant",
+                "--primary-container",
+                "--secondary",
+                "--secondary-container",
+                "--surface-container",
+            ):
+                r, g, b, _ = parse_snygg_hex(defines[var_name])
+                # No green-dominant FlorisBoard leftover anywhere in Classic roles.
+                self.assertFalse(
+                    g > r + 10 and g > b + 10,
+                    f"{theme_id}: {var_name}={defines[var_name]} still has green hue",
+                )
+            self.assertEqual(sheet["key[code=10]"]["background"], "var(--primary)")
 
     def test_everest_back_range_no_self_intersection(self) -> None:
         pts = generate_theme_art.EVEREST_BACK_RANGE_RIGHT

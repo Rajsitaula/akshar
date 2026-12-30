@@ -542,7 +542,7 @@ function buildLayouts() {
 function buildThemes() {
 	const ext = readJson(path.join(THEME_DIR, 'extension.json'));
 	const imagesDir = path.join(THEME_DIR, 'images');
-	const picked = /^(window$|key|smartbar-candidate-word|smartbar-shared-actions-toggle|smartbar-extended-actions-toggle|smartbar-action-key|media-emoji-key)/;
+	const picked = /^(window$|key|smartbar$|smartbar-candidate-word|smartbar-shared-actions-toggle|smartbar-extended-actions-toggle|smartbar-action-key|media-emoji-key)/;
 	const themes = ext.themes.map((t) => {
 		const sheet = readJson(path.join(THEME_DIR, 'stylesheets', `${t.id}.json`));
 		const vars = sheet['@defines'];
