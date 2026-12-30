@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [0.9.0-alpha.5] - 2026-12-30
+
+Permanently signed Android Alpha pre-release (`org.projectakshar.keyboard`, `versionCode 14`) for [GitHub Releases](https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.5) and Google Play Closed Testing (`voice` / Offline Complete Edition), in three editions: Strict Offline (`akshar-v0.9.0-alpha.5-offline.apk`), Offline Complete (`akshar-v0.9.0-alpha.5-offline-complete.apk`), and Full (`akshar-v0.9.0-alpha.5-full.apk`). Release notes in English and Nepali: [`.github/release-notes/v0.9.0-alpha.5.md`](.github/release-notes/v0.9.0-alpha.5.md). Play Console checklist: [`docs/releases/PLAY_CONSOLE_v0.9.0-alpha.5.md`](docs/releases/PLAY_CONSOLE_v0.9.0-alpha.5.md).
+
 ### Date Suggestions, Top Bar and Emoji Key
 - **Today's date while typing (`DateSuggestions`)**: `today` or `date` keeps the word first and offers the Gregorian date behind it (`2026-12-30`, `30 December 2026`, `Wednesday, 30 December 2026` and others). `मिति`, `आज`, `गते` and `miti`, `aaja`, `aja`, `gate`, `gatey` offer the Bikram Sambat date (`२०८३ पुस १५`, `पुस १५ गते`, `2083-09-15` and others). A date replaces the word only when it is tapped, is never learned, and is not offered in password, e-mail or number fields. On the English layout `gate` stays an ordinary word.
 - **Top bar**: Collapse, Calendar, Stickers, Text editing, Clipboard, Options, Voice, Flag. Stickers open with one tap. The buttons shrink a little on narrow phones so that all eight fit. A bar that was customised keeps its order.

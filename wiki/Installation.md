@@ -60,18 +60,19 @@ Akshar builds three Android flavors from the same open-source codebase ([ADR-000
 > **Which should I pick?** Choose the **Strict Offline Edition** if you want manifest proof that the keyboard can never access the internet or the microphone. Choose the **Offline Complete Edition** if you want on-device Nepali (Shrota) and English (Android on-device) voice typing with zero cloud fallback. Choose the **Full Edition** if you also want optional consented Android system speech fallback. Core typing is 100% offline in all three editions.
 
 > [!NOTE]
-> Physical-device profiling for `v0.9.0-alpha.4` by the project is still pending. Voice typing, neural transliteration and Emoji Studio remain experimental.
+> Physical-device profiling for `v0.9.0-alpha.5` by the project is still pending. Voice typing, neural transliteration and Emoji Studio remain experimental.
 
 ---
 
 ## Verified Releases & Direct Downloads
 
 <!-- AKSHAR:GENERATED:START id="installation-releases" -->
-- **Minimum Android Version:** Android 8.0+ (`minSdk` `26`) · Current repository version: `0.9.0-alpha.4` *(Early Alpha - not yet production-ready)*.
+- **Minimum Android Version:** Android 8.0+ (`minSdk` `26`) · Current repository version: `0.9.0-alpha.5` *(Early Alpha - not yet production-ready)*.
 - **Official Releases Page:** [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) · Release workflow: [`.github/workflows/release.yml`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/release.yml).
 
 | Tag | Channel | Release Notes (Repository) | Releases Index |
 | :--- | :--- | :--- | :--- |
+| `v0.9.0-alpha.5` | Pre-Release | [`v0.9.0-alpha.5.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.5.md) | [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) |
 | `v0.9.0-alpha.4` | Pre-Release | [`v0.9.0-alpha.4.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.4.md) | [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) |
 | `v0.9.0-alpha.3` | Pre-Release | [`v0.9.0-alpha.3.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.3.md) | [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) |
 | `v0.9.0-alpha.2` | Pre-Release | [`v0.9.0-alpha.2.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.2.md) | [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) |

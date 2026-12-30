@@ -1,0 +1,7 @@
+[Alpha] v0.9.0-alpha.5
+- Names such as eSewa, connectIPS and YouTube stay as you type them
+- 31,127 more Nepali words; messi gives मेस्सी
+- Type today, date, miti or aaja to get today's date as a suggestion
+- New top bar with stickers and clipboard
+- Emoji key on the bottom row; change it in Settings > Keyboard
+- Not yet tested on a physical phone by the project
