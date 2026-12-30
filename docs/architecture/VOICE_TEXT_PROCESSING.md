@@ -1,6 +1,8 @@
 # Voice text processing: from recogniser output to written Nepali
 
-Status: experimental, like the voice typing it serves. Offline, deterministic, no model, no network.
+Status: experimental, like the voice typing it serves. Offline, deterministic, no network; the
+base rules need no model, and an optional context-aware second pass activates only when a Nepali
+language model is loaded.
 
 The on-device recogniser (`docs/architecture/VOICE_TYPING.md`) returns Nepali words without
 punctuation and with the spelling the acoustic model happened to produce. This document describes
@@ -39,11 +41,19 @@ Findings from the audit of the recogniser assets and the existing engine:
 recogniser segment (raw words, no punctuation)
         |
         v
+ShrotaRecognizer (worker thread, final segments only)
+   ShrotaLexiconDecoder.decodeWithRivals     top text + close kept rivals (gap <= 1.0)
+   ShrotaBoundaryRules.apply
+   NepaliVoiceContextCorrector.repairText    optional: only when a large enough LM is loaded;
+                                             repairs OOV non-words using left + right context
+        |
+        v
 NepaliSpeechPostProcessor.processSegment(raw, wordsOfTheOpenSentence)
    1. NepaliOrthography.normalizeWord        sequence repair, eyelash-ra, plural suffix
    2. NepaliPadayog.apply                    split, then join
    3. NepaliConservativeCorrector.correct    only for tokens that are not words
       + boundary move for a token that is not a word
+      + NepaliVoiceContextCorrector.repairSegment  optional: only if an LM was passed to the stage
       (then step 2 again if anything changed)
    4. NepaliGrammarPostProcessor.agreeSpokenClause
    5. NepaliNumberEngine.normalize           only when the user chose digits for dictated numbers
@@ -231,6 +241,49 @@ rewritten.
 The default is "as spoken". The engine never changes the value of a number, so the share of right
 numbers is the same in all three styles; what was measured is in "On recogniser output" below and in
 `benchmarks/reports/shrota-numbers.md`.
+
+### 8. Context-aware non-word repair (`NepaliVoiceContextCorrector`)
+
+When a Nepali language model with a large vocabulary (`Config.minLanguageModelWords`) is loaded, a
+small deterministic second pass runs on final segments (never on partial previews) on the recogniser's worker thread in
+`ShrotaDictationCore` / `ShrotaRecognizer`. It is off whenever no language model is loaded. The
+same pass is also wired into `NepaliSpeechPostProcessor` when a caller supplies a `languageModel`.
+
+What it repairs and what it leaves alone:
+
+- **Known words stay untouched.** Any token known to the lexicon or morphology
+  (`NepaliWordForms.isKnown`), the user's personal overlay, or the language model's own vocabulary
+  is never replaced, even if another word fits the context better. Numbers, English tokens, nukta
+  tokens, names listed in the language model or lexicon, and tokens that `NepaliPadayog` splits or
+  joins are left alone.
+  When a rival joins a non-word to a known word after it, the known word's letters must survive at
+  the end of the result; otherwise the rival is ignored.
+- **The user's words are protected here, not favoured.** They reach this pass only
+  (`ShrotaCoreLexicon.protectedWords`); the decoder gives them no preference.
+- **Why known-word rivals are not rewritten.** Close N-best swaps between two known words,
+  including same-root ending swaps, right-context-only swaps, minimum-Bayes-risk voting and
+  post-text-stage whole-hypothesis rescoring, were measured on FLEURS Nepali `dev` and fell below
+  the 5 fixes per harm bar (0.5 to 3.8 fixes per harm). Keeping every known word protects right
+  words one sound away from a more common word.
+- **Candidates for a remaining Devanagari non-word.**
+  1. Close alternatives from the single decoder beam search (`ShrotaLexiconDecoder.decodeWithRivals`,
+     score gap `<= 1.0`, at most 7 rivals), aligned word-for-word against the top segment
+     (including 1-to-2 splits and 2-to-1 merges for spans containing a non-word).
+  2. One-edit acoustic confusions: same-sound and near-sound edits for tokens of at least 3 base
+     letters, plus aspiration and single-vowel swaps for tokens of at least 4 base letters.
+     Voicing/place swaps, consonant deletions and consonant-skeleton edits failed the 5:1 bar and
+     are not generated.
+- **Left and right context scoring.** Every candidate must be both in the language model and
+  eligible for autocorrection in the lexicon (or a user personal word; blocked and, unless
+  allowed, offensive entries are excluded). Candidates are scored with both left and right
+  trigram context (`ln P(w_i | w_{i-2}, w_{i-1})` plus the next two words and segment-end
+  probability), which left-to-right decoding cannot see. A confusion edit wins only when its
+  language-model gain is at least `2.0` and it leads any runner-up by at least `1.0`.
+- **Bounded work, zero state.** At most 8 non-word slots are inspected per segment, confusion
+  generation skips tokens over 24 characters and caps at 32 candidates per word, rival alignment
+  skips segments over 96 words, and a bounded second convergence pass checks only neighbours
+  within 2 words of a repaired word so calling the pass twice changes nothing. No text is stored
+  and nothing is logged.
 
 ## Punctuation (`NepaliSentenceBoundary`)
 
@@ -462,6 +515,56 @@ The one change made after this measurement is the own-clause limit of first-pers
 (section 6 above). It was chosen on dev, where it removes two wrong `थिएँ` in one clip, and it
 changes none of the 726 test clips.
 
+### Context-aware second pass (FLEURS dev, pruned `open-sa` language model)
+
+Measured on the stored FLEURS Nepali `dev` acoustic frames (305 recordings, 318 segments, 5,216
+reference words) with the pruned 3-gram `open-sa` model (`ne-open-sa-3g-p1e-6g.aklm`, 2.48 MB,
+94,301 words) active in shallow fusion (`ShrotaDecoderConfig.LANGUAGE_MODEL`), on a Raspberry Pi
+5 (Linux aarch64, JDK 17 server JVM, desktop JVM, not an Android device). Reproducible via
+`benchmarks/shrota/run_context_eval.sh`. FLEURS `test` and `v3_heldout` were not opened or scored.
+
+Remaining errors at the `live` baseline (30.89% WER, 1,611 word errors; shipped `grammar` stage
+30.71% WER, 1,602 word errors):
+
+| Error kind | Count | In kept 8-best | One acoustic confusion away |
+| --- | ---: | ---: | ---: |
+| `real_word_wrong_for_context` | 406 | 48 | 70 |
+| `non_word` | 261 | 33 | 53 |
+| `name` | 212 | 20 | 31 |
+| `number` | 164 | 13 | 17 |
+| `split_or_merged` | 138 | 26 | 0 |
+| `ending_or_agreement` | 125 | 16 | 52 |
+| `spelling_variant` | 86 | 16 | 84 |
+| `deletion_other` | 132 | 15 | 0 |
+| `insertion_other` | 87 | 0 | 0 |
+| Total | 1,611 | 187 | 307 |
+
+Sentence-disjoint split-half cross-validation (Half A vs Half B; acceptance requires at least 5
+fixes per harm on the held-out half and a lower WER on both halves; `f/h/w` = wrong-to-right /
+right-to-wrong / wrong-to-other-wrong):
+
+| Mode (vs shipped `grammar` baseline: A 29.48%, B 32.02%, All 30.71%) | Half A `f/h/w` | WER A (dErr) | Half B `f/h/w` | WER B (dErr) | All `f/h/w` | WER All |
+| --- | --- | ---: | --- | ---: | --- | ---: |
+| Shipped worker+text (`Config.DEFAULT`) | 8/0/15 (inf) | 29.22% (-7) | 13/0/15 (inf) | 31.54% (-12) | 21/0/30 (inf) | 30.35% |
+| Shipped worker only (vs `live` 30.89%) | 9/0/15 (inf) | 29.56% (-8) | 13/0/15 (inf) | 31.54% (-11) | 22/0/30 (inf) | 30.52% |
+| Text-stage only, no N-best rivals | 5/0/7 (inf) | 29.30% (-5) | 5/0/6 (inf) | 31.82% (-5) | 10/0/13 (inf) | 30.52% |
+| CV: chosen on A, read on B (`gap=1.0, multi=true, SNAv4`, PASS) | 8/0/15 (inf) | 29.22% (-7) | 13/0/15 (inf) | 31.54% (-12) | 21/0/30 (inf) | 30.35% |
+| CV: chosen on B, read on A (`gap=1.0, multi=false, SNAv3`, PASS) | 6/1/14 (6.0:1) | 29.30% (-5) | 13/0/12 (inf) | 31.50% (-13) | 19/1/26 (19.0:1) | 30.37% |
+
+Sanity checks:
+
+- Unpruned `ne-open-sa-3g.aklm` (4.22 MB): shipped `Config.DEFAULT` scores 18/0/28 vs `grammar`
+  (A 8/0, 29.82% to 29.56%; B 10/0, 31.86% to 31.46%; All 30.81% to 30.48%).
+- Own corpus (`VoiceTextEvaluationCorpus`, 125 correct dictations, 948 words) with the pruned
+  `open-sa` model attached: 0 harmful edits of 948 words, 0 differences from the no-LM stage.
+- Idempotency on FLEURS `dev`: 0/305 clips changed on a second worker-pass call (same context and
+  rivals), 0/305 changed on a second `NepaliSpeechPostProcessor` call with the LM, and 0/305
+  changed when no LM is loaded.
+- Second-pass latency (`NepaliVoiceContextCorrector.repairText` on FLEURS `dev`, 5 timed passes
+  after 2 warm-ups, n = 1,590 segments, Raspberry Pi 5 desktop JVM): mean 0.17 ms (174 us), p50
+  0.15 ms (146 us), p95 0.48 ms (480 us), p99 0.68 ms (675 us), max 1.19 ms (1,187 us). Time and
+  memory on an Android device: `NOT_MEASURED`.
+
 ### Cost
 
 Measured with a separate benchmark program (not part of the repository) on the same
@@ -494,8 +597,10 @@ Time and memory on an Android device: `NOT_MEASURED`.
 - It cannot recover a word the acoustic model replaced by another word or by a non-word with no
   close lexicon neighbour (`उस्त`, `नरस्कर`). That is the recogniser's work.
 - It cannot choose between two valid words (`कृषकहरूको` and `कृषकहरूले`, `शक` and `सक`).
-- It does not decide between a non-word's several neighbours (`धर्य`: `धैर्य`, `धार्य`, `धुर्य` are
-  all headwords of equal rank).
+- It does not decide between a non-word's several neighbours without a language model (`धर्य`:
+  `धैर्य`, `धार्य`, `धुर्य` are all headwords of equal rank). With a language model loaded,
+  `NepaliVoiceContextCorrector` picks a neighbour only when left and right context give a clear
+  margin.
 - The lexicon has gaps and noise. A correct word that is missing from it and sits one edit from a
   listed word can be changed; the external transcripts show how often (see above).
 - Punctuation inside a segment is never produced.
@@ -511,9 +616,13 @@ Time and memory on an Android device: `NOT_MEASURED`.
 | `.../NepaliWordForms.kt` | Known-word test. |
 | `.../NepaliOrthography.kt` | Eyelash-ra, plural suffix. |
 | `.../NepaliConservativeCorrector.kt` | Correction of non-words. |
+| `.../NepaliVoiceContextCorrector.kt` | Context-aware second pass for OOV non-words using a language model and optional close N-best rivals. |
 | `.../NepaliPadayog.kt` | Joining and splitting. |
 | `.../NepaliSentenceBoundary.kt` | Punctuation decisions. |
 | `.../NepaliGrammarPostProcessor.kt` | `agreeSpokenClause`, shared joining guards. |
+| `app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/shrota/` | `ShrotaLexiconDecoder.decodeWithRivals`, `ShrotaRecognizer`, `ShrotaDictationCore` worker-thread second pass. |
 | `app/src/main/kotlin/dev/patrickgold/florisboard/ime/voice/text/` | `NepaliSpeechPostProcessor`, `VoiceCommitComposer`, `VoiceTextProcessing`. |
 | `core/nepali-linguistics/src/commonTest/kotlin/org/akshar/linguistics/NepaliSpeechTextRulesTest.kt` | Rule tests on the starter lexicon. |
+| `core/nepali-linguistics/src/commonTest/kotlin/org/akshar/linguistics/NepaliVoiceContextCorrectorTest.kt` | Context-aware second pass safety, disambiguation and idempotency tests. |
 | `app/src/test/kotlin/dev/patrickgold/florisboard/ime/voice/text/` | Processor, composer and evaluation tests on the bundled lexicon. |
+| `benchmarks/shrota/ShrotaContextEval.kt`, `run_context_eval.sh` | Reproducible FLEURS `dev` error analysis, split-half cross-validation and latency evaluation. |

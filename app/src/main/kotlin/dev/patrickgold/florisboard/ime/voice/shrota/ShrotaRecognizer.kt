@@ -17,6 +17,7 @@
 
 package dev.patrickgold.florisboard.ime.voice.shrota
 
+import org.akshar.linguistics.NepaliVoiceContextCorrector
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -105,10 +106,19 @@ class ShrotaDecodeRequest(
     val endsWithPause: Boolean = isFinal,
 )
 
+/** One decoded segment: its best transcript and optional close rivals from the beam search. */
+class ShrotaDecodedSegment(
+    val text: String,
+    val rivals: List<NepaliVoiceContextCorrector.Rival> = emptyList(),
+)
+
 /** Turns the model output of one segment into text. [ShrotaLexiconDecoder] is the shipped one. */
 fun interface ShrotaSegmentDecoder {
     /** Normalized text with single spaces for the first `request.frames` output frames. */
     fun decode(request: ShrotaDecodeRequest): String
+
+    /** Same as [decode], optionally returning close alternative hypotheses for a second pass. */
+    fun decodeWithRivals(request: ShrotaDecodeRequest): ShrotaDecodedSegment = ShrotaDecodedSegment(decode(request))
 }
 
 /**
@@ -133,6 +143,10 @@ class ShrotaRecognizer(
     /** Lexicon-aware decoder for previews and final text. Null means plain greedy decoding. */
     private val decoder: ShrotaSegmentDecoder? = null,
     private val nanoTime: () -> Long = System::nanoTime,
+    /** Optional worker-thread context repair for finalized segments (off when null). */
+    private val contextRepair: (
+        (text: String, rivals: List<NepaliVoiceContextCorrector.Rival>, context: String) -> String
+    )? = null,
 ) {
     companion object {
         /** Energy analysis block: 20 ms. */
@@ -435,12 +449,28 @@ class ShrotaRecognizer(
 
     /** Text of the first [frames] output frames. */
     private fun textOf(logProbs: ShrotaLogProbs, frames: Int, isFinal: Boolean, endsWithPause: Boolean): String {
-        val raw = if (decoder == null) tokenizer.greedyText(logProbs, 0, frames) else decoder.decode(
-            ShrotaDecodeRequest(
-                logProbs, frames, isFinal, continuation, silenceBeforeMs(), previousText, endsWithPause,
-            ),
+        val activeDecoder = decoder
+            ?: return boundaryRules.apply(tokenizer.greedyText(logProbs, 0, frames))
+        val request = ShrotaDecodeRequest(
+            logProbs, frames, isFinal, continuation, silenceBeforeMs(), previousText, endsWithPause,
         )
-        return boundaryRules.apply(raw)
+        val repair = if (isFinal) contextRepair else null
+        if (repair == null) return boundaryRules.apply(activeDecoder.decode(request))
+        val decoded = activeDecoder.decodeWithRivals(request)
+        val top = boundaryRules.apply(decoded.text)
+        if (top.isEmpty()) return ""
+        val rivals = if (decoded.rivals.isEmpty()) {
+            emptyList()
+        } else {
+            val out = ArrayList<NepaliVoiceContextCorrector.Rival>(decoded.rivals.size)
+            for (rival in decoded.rivals) {
+                val applied = boundaryRules.apply(rival.words.joinToString(" "))
+                if (applied.isEmpty() || applied == top) continue
+                out.add(NepaliVoiceContextCorrector.Rival(applied.split(' '), rival.scoreGap))
+            }
+            out
+        }
+        return repair(top, rivals, if (continuation) previousText else "")
     }
 
     /** Removes the first [requested] samples (rounded down to a whole block) from the segment. */

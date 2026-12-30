@@ -135,7 +135,9 @@ class ShrotaVoiceController(
             // The keyboard normally has its dictionary loaded already; make sure of it so the
             // decoder can tell Nepali words from non-words. A failure only costs that knowledge.
             runCatching { runBlocking { AksharLinguisticsStore.ensureLoaded(appContext) } }
-            val lexicon = ShrotaCoreLexicon { AksharLinguisticsStore.nepaliLexicon }
+            val lexicon = ShrotaCoreLexicon(
+                protectedWords = { AksharLinguisticsStore.userOverlay },
+            ) { AksharLinguisticsStore.nepaliLexicon }
             // Optional: a pack that is missing or unreadable leaves the decoder as it is without one.
             // The same holder serves typing; whichever asks first maps the files.
             AksharLanguageModels.ensureLoaded(appContext)

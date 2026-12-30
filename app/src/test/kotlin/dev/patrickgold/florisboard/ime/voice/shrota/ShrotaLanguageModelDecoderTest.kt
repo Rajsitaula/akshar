@@ -375,4 +375,23 @@ class ShrotaLanguageModelDecoderTest {
             .decodeNBest(undecided, 0, undecided.frames, 4)
         assertNear(UNKNOWN_LOG_PROB.toDouble(), without.first { it.text == "कलल" }.lmLogProb)
     }
+
+    @Test
+    fun `decodeWithRivals matches decode and keeps only close alternatives`() {
+        val subject = decoder(fused)
+        val finalReq = ShrotaDecodeRequest(undecided, undecided.frames, isFinal = true)
+        val decoded = subject.decodeWithRivals(finalReq)
+        assertEquals(subject.decode(finalReq), decoded.text)
+        assertTrue(decoded.rivals.all { it.scoreGap in 0.0..1.0 })
+
+        // Speech cut off without a pause gives the same first answer as well.
+        val cutReq = ShrotaDecodeRequest(undecided, undecided.frames, isFinal = true, endsWithPause = false)
+        assertEquals(subject.decode(cutReq), subject.decodeWithRivals(cutReq).text)
+
+        // Previews never return rivals.
+        val previewReq = ShrotaDecodeRequest(undecided, undecided.frames, isFinal = false)
+        val preview = subject.decodeWithRivals(previewReq)
+        assertEquals(subject.decode(previewReq), preview.text)
+        assertTrue(preview.rivals.isEmpty())
+    }
 }
