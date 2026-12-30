@@ -98,17 +98,8 @@
     <string name="settings__localization__subtype_error_layout_not_installed" comment="Error message shown in subtype list when a layout is not installed, where %s will be replaced by the layout ID">{layout_id} (نصب نشده)</string>
     <string name="settings__localization__group_layouts__label" comment="Label of layouts group">چیدمان ها</string>
     <string name="settings__theme__title" comment="Title of the Theme screen">تم</string>
-    <string name="pref__theme__mode__label" comment="Label of the theme mode preference">حالت طرح‌زمینه</string>
     <string name="pref__theme__sunrise_time__label" comment="Label of the sunrise time preference">زمان طلوع</string>
     <string name="pref__theme__sunset_time__label" comment="Label of the sunset time preference">زمان غروب</string>
-    <string name="pref__theme__day" comment="Label of the day group (day means light theme)">طرح‌زمینه روز</string>
-    <string name="pref__theme__night" comment="Label of the night group (night means dark theme)">طرح‌زمینه شب</string>
-    <string name="settings__theme_manager__title_manage" comment="Title of the theme manager screen for managing installed and custom themes">مدیریت تم های نصب شده</string>
-    <string name="pref__theme__source_assets" comment="Label for the theme source field">ابزار های برنامه فلوریس بورد</string>
-    <string name="pref__theme__source_internal" comment="Label for the theme source field">حافظه داخلی</string>
-    <string name="pref__theme__source_external" comment="Label for the theme source field">ارائه دهنده خارجی</string>
-    <string name="settings__theme_manager__title_day" comment="Title of the theme manager screen for day theme selection">انتخاب تم روز</string>
-    <string name="settings__theme_manager__title_night" comment="Title of the theme manager screen for night theme selection">انتخاب تم شب</string>
     <string name="settings__theme_editor__fine_tune__title">ویرایشگر دقیق</string>
     <string name="settings__theme_editor__fine_tune__level">سطح ویرایشگر</string>
     <string name="settings__theme_editor__add_rule">افزودن قانون</string>

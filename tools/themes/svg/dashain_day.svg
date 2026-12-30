@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <!-- Clear golden Sharad (autumn) Dashain sky -->
+    <linearGradient id="autumnSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D7E9F7"/>
+      <stop offset="34%" stop-color="#EAF0F2"/>
+      <stop offset="68%" stop-color="#F7EDE0"/>
+      <stop offset="100%" stop-color="#F0DEC6"/>
+    </linearGradient>
+
+    <radialGradient id="sunWash" cx="22%" cy="22%" r="38%">
+      <stop offset="0%" stop-color="#FFE6B6" stop-opacity="0.68"/>
+      <stop offset="48%" stop-color="#FCE7C4" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#EAF0F2" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8CA69C" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#A8B8A2" stop-opacity="0.36"/>
+    </linearGradient>
+    <linearGradient id="hillMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6B8A62" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#8BA068" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="hillNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#587648" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#768448" stop-opacity="0.42"/>
+    </linearGradient>
+
+    <!-- Rich 16-petal ruffled Sayapatri (marigold) rosette -->
+    <g id="marigoldPetal">
+      <path d="M0 0 C-3.2 -5 -3.6 -10.5 0 -13.5 C3.6 -10.5 3.2 -5 0 0 Z" fill="#DE7012"/>
+      <path d="M0 0 C-2.2 -3.8 -2.5 -8 0 -10.4 C2.5 -8 2.2 -3.8 0 0 Z" fill="#F4A822"/>
+    </g>
+    <g id="marigold">
+      <use href="#marigoldPetal" transform="rotate(0)"/>
+      <use href="#marigoldPetal" transform="rotate(30)"/>
+      <use href="#marigoldPetal" transform="rotate(60)"/>
+      <use href="#marigoldPetal" transform="rotate(90)"/>
+      <use href="#marigoldPetal" transform="rotate(120)"/>
+      <use href="#marigoldPetal" transform="rotate(150)"/>
+      <use href="#marigoldPetal" transform="rotate(180)"/>
+      <use href="#marigoldPetal" transform="rotate(210)"/>
+      <use href="#marigoldPetal" transform="rotate(240)"/>
+      <use href="#marigoldPetal" transform="rotate(270)"/>
+      <use href="#marigoldPetal" transform="rotate(300)"/>
+      <use href="#marigoldPetal" transform="rotate(330)"/>
+      <circle cx="0" cy="0" r="6.4" fill="#F8C23A"/>
+      <circle cx="0" cy="0" r="3.8" fill="#C44816"/>
+      <circle cx="0" cy="0" r="1.8" fill="#FFE484"/>
+    </g>
+
+    <filter id="cloudBlur" x="-20%" y="-30%" width="140%" height="160%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+  </defs>
+
+  <rect width="1080" height="720" fill="url(#autumnSky)"/>
+  <rect width="1080" height="720" fill="url(#sunWash)"/>
+
+  <!-- Soft autumn cirrus clouds -->
+  <g fill="#FFFFFF" opacity="0.50" filter="url(#cloudBlur)">
+    <ellipse cx="420" cy="112" rx="165" ry="20"/>
+    <ellipse cx="775" cy="84" rx="145" ry="18"/>
+    <ellipse cx="595" cy="195" rx="190" ry="22" opacity="0.55"/>
+  </g>
+
+  <!-- Distant autumn Himalayas with gentle sunlit snow faces -->
+  <g opacity="0.30">
+    <path d="M0 548 L112 476 L216 512 L346 448 L456 498 L588 432 L708 492 L846 444 L966 496 L1080 458 L1080 572 L0 572 Z"
+          fill="#9EB2C6"/>
+    <g fill="#FFFFFF" opacity="0.72">
+      <polygon points="346,448 408,492 372,502 344,474"/>
+      <polygon points="588,432 656,488 616,500 586,464"/>
+      <polygon points="846,444 912,492 874,502 844,472"/>
+    </g>
+  </g>
+
+  <!-- Rolling Sharad terraced hills -->
+  <path d="M0 720 L0 548 C155 516 290 546 440 526 C605 504 755 538 920 518 C995 510 1045 518 1080 526 L1080 720 Z"
+        fill="url(#hillFar)"/>
+  <path d="M0 720 L0 582 C135 554 275 588 430 572 C595 556 760 588 915 562 C990 550 1045 560 1080 572 L1080 720 Z"
+        fill="url(#hillMid)"/>
+  <!-- Subtle golden terraced hillside contours -->
+  <g fill="none" stroke="#FFF6DF" stroke-opacity="0.28" stroke-width="1.3">
+    <path d="M295 604 Q470 588 655 606"/>
+    <path d="M350 626 Q525 612 710 628"/>
+    <path d="M405 648 Q565 636 740 650"/>
+  </g>
+  <path d="M0 720 L0 618 C165 592 315 628 510 616 C695 604 865 632 1080 598 L1080 720 Z"
+        fill="url(#hillNear)"/>
+
+  <!-- Editorial Nepali Linge Ping (tapered four-pole bamboo swing with natural bamboo fronds) -->
+  <g id="linge-ping" opacity="0.52">
+    <!-- Back pair of tapered bamboo poles (lighter for depth) -->
+    <path d="M90 634 L166 156 L170 156 L98 634 Z" fill="#7D6B4F" opacity="0.72"/>
+    <path d="M242 638 L170 156 L174 156 L250 638 Z" fill="#7D6B4F" opacity="0.72"/>
+    <!-- Front pair of tapered bamboo poles -->
+    <path d="M52 654 Q102 404 162 152 L168 154 Q112 404 63 654 Z" fill="#5A4830"/>
+    <path d="M276 656 Q228 404 172 154 L178 152 Q238 404 287 656 Z" fill="#5A4830"/>
+    <!-- Subtle bamboo node rings along front poles -->
+    <g stroke="#F4E8D4" stroke-opacity="0.45" stroke-width="1.2">
+      <line x1="145" y1="228" x2="152" y2="230"/><line x1="130" y1="304" x2="138" y2="306"/>
+      <line x1="113" y1="384" x2="122" y2="386"/><line x1="94" y1="468" x2="104" y2="470"/>
+      <line x1="188" y1="230" x2="195" y2="228"/><line x1="202" y1="306" x2="210" y2="304"/>
+      <line x1="218" y1="386" x2="227" y2="384"/><line x1="236" y1="470" x2="246" y2="468"/>
+    </g>
+    <!-- Top bamboo crossbar & red tika cloth lashing -->
+    <rect x="148" y="159" width="44" height="5.5" rx="2.5" fill="#4A3A25"/>
+    <path d="M160 152 L180 170 M180 152 L160 170" stroke="#B81D2B" stroke-width="3.2" stroke-linecap="round"/>
+    <!-- Trailing tiny ceremonial crimson cloth ribbon at apex -->
+    <path d="M178 166 C192 178 198 194 208 202" fill="none" stroke="#B81D2B" stroke-width="2" stroke-linecap="round" opacity="0.72"/>
+    <!-- Graceful asymmetric arching bamboo tips with pointed narrow leaves -->
+    <g fill="#4E6D3B" stroke="#4E6D3B">
+      <path d="M163 154 Q146 116 120 96" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M176 154 Q194 114 222 98" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M170 150 Q168 112 178 82" fill="none" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- Slender pointed bamboo leaflets -->
+      <path d="M138 112 C122 104 106 108 98 114 C112 118 126 118 138 112 Z" stroke="none"/>
+      <path d="M148 124 C132 122 116 130 110 138 C124 137 138 133 148 124 Z" stroke="none"/>
+      <path d="M128 102 C118 88 104 82 94 84 C104 94 116 100 128 102 Z" stroke="none"/>
+      <path d="M202 112 C218 102 234 104 242 110 C228 116 214 118 202 112 Z" stroke="none"/>
+      <path d="M192 126 C210 122 224 130 232 138 C216 138 204 134 192 126 Z" stroke="none"/>
+      <path d="M176 106 C188 90 202 82 212 82 C202 94 190 102 176 106 Z" stroke="none"/>
+    </g>
+    <!-- Taut swing ropes sweeping gracefully forward -->
+    <path d="M162 164 Q178 320 202 468" fill="none" stroke="#6E5738" stroke-width="2.2"/>
+    <path d="M178 164 Q194 320 222 464" fill="none" stroke="#6E5738" stroke-width="2.2"/>
+    <!-- Curved wooden swing seat -->
+    <path d="M196 468 Q212 476 228 464" fill="none" stroke="#4A3A25" stroke-width="6.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Painterly Nepali Changa (diamond kites) soaring in crisp autumn sky -->
+  <!-- Kite 1: Hero crimson & gold Nepali changa upper-right -->
+  <g id="kite-hero">
+    <!-- Delicate continuous sweeping kite thread -->
+    <path d="M846 216 C818 294 776 356 752 442 C734 504 742 552 758 602"
+          fill="none" stroke="#7A5B48" stroke-width="1.1" opacity="0.30"/>
+    <g transform="translate(862 150) rotate(18)">
+      <!-- Graceful tapered silk tail ribbon -->
+      <path d="M0 52 C-16 78 18 104 -8 136 C-26 158 -6 182 10 202 C-2 182 -18 158 -2 136 C24 104 -10 78 4 52 Z"
+            fill="#C82032" opacity="0.46"/>
+      <!-- Diamond kite with authentic Nepali diagonal sash panel -->
+      <polygon points="0,-46 42,-4 0,52 -42,-4" fill="#C82032" opacity="0.48"/>
+      <polygon points="0,-46 42,-4 0,-10 -42,-4" fill="#F2A922" opacity="0.44"/>
+      <polygon points="-24,20 24,-22 30,-16 -18,26" fill="#FFF8EE" opacity="0.36"/>
+      <!-- Fine curved bamboo kamaan bow & vertical thadda spine -->
+      <line x1="0" y1="-46" x2="0" y2="52" stroke="#6E2420" stroke-width="1.3" opacity="0.44"/>
+      <path d="M-42 -4 Q0 -26 42 -4" fill="none" stroke="#6E2420" stroke-width="1.3" opacity="0.44"/>
+      <!-- Tail fin (puchhar) -->
+      <polygon points="0,48 11,64 -11,64" fill="#C82032" opacity="0.52"/>
+    </g>
+  </g>
+
+  <!-- Kite 2: Marigold & crimson kite higher toward center-right -->
+  <g id="kite-mid">
+    <path d="M642 136 C628 198 648 258 672 328" fill="none" stroke="#8C6E4E" stroke-width="0.9" opacity="0.22"/>
+    <g transform="translate(652 96) rotate(-14)">
+      <path d="M0 32 C12 50 -10 68 8 88 C-4 68 16 50 3 32 Z" fill="#E08B1B" opacity="0.44"/>
+      <polygon points="0,-29 27,-3 0,33 -27,-3" fill="#E89A22" opacity="0.44"/>
+      <polygon points="0,-29 27,-3 0,-7 -27,-3" fill="#C82032" opacity="0.38"/>
+      <line x1="0" y1="-29" x2="0" y2="33" stroke="#7A4414" stroke-width="1" opacity="0.38"/>
+      <path d="M-27 -3 Q0 -16 27 -3" fill="none" stroke="#7A4414" stroke-width="1" opacity="0.38"/>
+      <polygon points="0,31 7,41 -7,41" fill="#E89A22" opacity="0.48"/>
+    </g>
+  </g>
+
+  <!-- Kite 3: Distant slate-blue kite upper-left -->
+  <g transform="translate(412 114) rotate(12)" opacity="0.34">
+    <path d="M0 24 C-8 38 8 52 -4 68" fill="none" stroke="#2D5F8A" stroke-width="1.4" stroke-linecap="round"/>
+    <polygon points="0,-22 20,-2 0,24 -20,-2" fill="#2D5F8A"/>
+    <polygon points="0,-22 20,-2 0,-5 -20,-2" fill="#E89A22" opacity="0.6"/>
+    <polygon points="0,23 5,30 -5,30" fill="#C82032"/>
+  </g>
+
+  <!-- Lush golden-green Jamara sheaves (tapered arching barley blades) & ruffled Sayapatri marigolds -->
+  <!-- Bottom-right cluster -->
+  <g opacity="0.56">
+    <!-- Tapered golden-green jamara blades -->
+    <path d="M976 720 C962 666 938 616 902 574 C942 612 972 660 988 720 Z" fill="#A6BC34"/>
+    <path d="M992 720 C984 654 968 594 946 544 C976 592 998 650 1006 720 Z" fill="#BDC83C"/>
+    <path d="M1008 720 C1012 652 1008 592 1000 546 C1018 594 1024 652 1020 720 Z" fill="#8EA838"/>
+    <path d="M1024 720 C1036 660 1044 606 1054 562 C1050 612 1044 662 1036 720 Z" fill="#B2C23A"/>
+    <path d="M956 720 C936 672 904 632 864 604 C908 630 946 668 968 720 Z" fill="#829E3C"/>
+    <path d="M1040 720 C1056 672 1068 630 1080 598 L1080 622 C1068 648 1058 680 1050 720 Z" fill="#9BB436"/>
+    <!-- Ruffled Sayapatri marigold rosettes -->
+    <use href="#marigold" transform="translate(954 670) scale(1.65)"/>
+    <use href="#marigold" transform="translate(1018 682) scale(1.48)"/>
+    <use href="#marigold" transform="translate(894 694) scale(1.22)"/>
+    <use href="#marigold" transform="translate(1056 650) scale(1.06)"/>
+  </g>
+
+  <!-- Bottom-left jamara & marigold cluster -->
+  <g opacity="0.50">
+    <path d="M36 720 C26 668 12 622 0 590 L0 616 C14 644 26 678 46 720 Z" fill="#A6BC34"/>
+    <path d="M56 720 C52 662 42 612 30 572 C50 612 64 660 68 720 Z" fill="#BDC83C"/>
+    <path d="M74 720 C82 666 86 620 92 582 C94 622 92 668 86 720 Z" fill="#8EA838"/>
+    <path d="M94 720 C110 676 126 638 148 610 C130 644 116 680 104 720 Z" fill="#B2C23A"/>
+    <use href="#marigold" transform="translate(46 680) scale(1.46)"/>
+    <use href="#marigold" transform="translate(106 692) scale(1.22)"/>
+  </g>
+
+  <!-- Pale daylight veil: keeps the picture quiet behind the letters -->
+  <rect id="day-veil" width="1080" height="720" fill="#F6F4EF" fill-opacity="0.32"/>
+</svg>

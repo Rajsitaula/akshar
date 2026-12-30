@@ -1,27 +1,29 @@
 <script lang="ts">
-	import { keyboardThemes } from './data';
+	import { usePreferences } from '$lib/preferences.svelte';
+	import { getThemePairs, isSameThemePair } from './layoutEngine';
 	import type { KeyboardTheme } from './types';
 
 	interface Props {
 		activeThemeId: string;
-		isAutoTheme: boolean;
 		onSelectTheme: (themeId: string) => void;
-		onResetAuto: () => void;
 		onClose: () => void;
 	}
 
-	let { activeThemeId, isAutoTheme, onSelectTheme, onResetAuto, onClose }: Props = $props();
+	let { activeThemeId, onSelectTheme, onClose }: Props = $props();
 
-	const plainThemes = keyboardThemes.themes.filter((t) => t.group === 'plain');
-	const pictureThemes = keyboardThemes.themes.filter((t) => t.group === 'picture');
-	const classicThemes = keyboardThemes.themes.filter((t) => t.group === 'classic');
+	const prefs = usePreferences();
+	const pairs = getThemePairs();
 
-	function swatchBg(theme: KeyboardTheme): string {
-		const base = theme.colors['--background'] ?? '#EFEAE2';
+	function previewBgStyle(theme: KeyboardTheme): string {
+		const base = theme.colors['--background'] ?? '#F4E6D4';
 		if (theme.backgroundImage) {
 			return `background-color: ${base}; background-image: url('${theme.backgroundImage}'); background-size: cover; background-position: center;`;
 		}
 		return `background-color: ${base};`;
+	}
+
+	function keyBorderColor(theme: KeyboardTheme): string {
+		return theme.colors['--key-border'] ?? 'transparent';
 	}
 
 	function keepFocus(e: PointerEvent) {
@@ -29,103 +31,73 @@
 	}
 </script>
 
-<div class="themes-panel" role="region" aria-label="Akshar keyboard themes">
+<div class="themes-panel" role="region" aria-label={prefs.locale === 'ne' ? 'अक्षर थिमहरू' : 'Akshar themes'}>
 	<div class="panel-topbar">
 		<button
 			type="button"
 			class="back-circle"
 			onpointerdown={keepFocus}
 			onclick={onClose}
-			aria-label="Back to keyboard"
+			aria-label={prefs.locale === 'ne' ? 'किबोर्डमा फर्कनुहोस्' : 'Back to keyboard'}
 		>
 			<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
 				<path d="M19 12H5M11 6l-6 6 6 6" />
 			</svg>
 		</button>
-		<span class="panel-title">Akshar Themes ({keyboardThemes.themes.length})</span>
-		{#if !isAutoTheme}
-			<button type="button" class="auto-btn" onpointerdown={keepFocus} onclick={onResetAuto}>
-				Follow site Light/Dark
-			</button>
-		{/if}
+		<span class="panel-title" lang={prefs.locale === 'ne' ? 'ne' : 'en'}>
+			{prefs.locale === 'ne' ? 'थिमहरू' : 'Themes'}
+		</span>
 	</div>
 
 	<div class="themes-body">
-		<section class="theme-group">
-			<h3>Akshar Signature</h3>
-			<div class="theme-grid">
-				{#each plainThemes as theme (theme.id)}
-					{@const active = theme.id === activeThemeId}
-					<button
-						type="button"
-						class="theme-card"
-						class:active
-						onpointerdown={keepFocus}
-						onclick={() => onSelectTheme(theme.id)}
-						aria-pressed={active}
-					>
-						<div class="swatch" style={swatchBg(theme)}>
-							<span class="mini-key" style:background={theme.colors['--surface']}></span>
-							<span class="mini-key" style:background={theme.colors['--surface']}></span>
-							<span class="mini-key enter" style:background={theme.colors['--primary']}></span>
+		<div class="theme-grid">
+			{#each pairs as pair (pair.day.id)}
+				{@const preview = prefs.theme === 'dark' ? pair.night : pair.day}
+				{@const active = isSameThemePair(activeThemeId, pair.day.id)}
+				{@const keySurface = preview.colors['--surface'] ?? '#FFFFFF'}
+				{@const funcSurface = preview.colors['--key-function-surface'] ?? preview.colors['--secondary-container'] ?? keySurface}
+				{@const onFunc = preview.colors['--on-secondary-container'] ?? preview.colors['--on-surface'] ?? '#1B2A4A'}
+				{@const spaceSurface = preview.colors['--key-space-surface'] ?? preview.colors['--surface-container-high'] ?? keySurface}
+				{@const smartbarBg = preview.colors['--smartbar-background'] ?? 'transparent'}
+				{@const keyInk = preview.colors['--on-surface'] ?? '#1B2A4A'}
+				{@const enterBg = preview.colors['--primary'] ?? '#C8102E'}
+				{@const enterInk = preview.colors['--on-primary'] ?? '#FFFFFF'}
+				{@const keyBorder = keyBorderColor(preview)}
+				<button
+					type="button"
+					class="theme-card"
+					class:active
+					onpointerdown={keepFocus}
+					onclick={() => onSelectTheme(pair.day.id)}
+					aria-pressed={active}
+				>
+					<div class="kb-preview" style={previewBgStyle(preview)} aria-hidden="true">
+						<div class="pv-sb" style:background={smartbarBg}></div>
+						<div class="pv-keys">
+							<div class="pv-row">
+								<span class="pv-key" style:background={keySurface} style:color={keyInk} style:border-color={keyBorder} lang="ne">क</span>
+								<span class="pv-key" style:background={keySurface} style:color={keyInk} style:border-color={keyBorder} lang="ne">ख</span>
+								<span class="pv-key" style:background={keySurface} style:color={keyInk} style:border-color={keyBorder} lang="ne">ग</span>
+								<span class="pv-key" style:background={keySurface} style:color={keyInk} style:border-color={keyBorder} lang="ne">घ</span>
+							</div>
+							<div class="pv-row pv-mid">
+								<span class="pv-key" style:background={keySurface} style:color={keyInk} style:border-color={keyBorder} lang="ne">ब</span>
+								<span class="pv-key" style:background={keySurface} style:color={keyInk} style:border-color={keyBorder} lang="ne">म</span>
+								<span class="pv-key" style:background={keySurface} style:color={keyInk} style:border-color={keyBorder} lang="ne">न</span>
+							</div>
+							<div class="pv-row pv-bottom">
+								<span class="pv-key pv-fn" style:background={funcSurface} style:color={onFunc} style:border-color={keyBorder}></span>
+								<span class="pv-key pv-space" style:background={spaceSurface} style:border-color={keyBorder}></span>
+								<span class="pv-key pv-enter" style:background={enterBg} style:color={enterInk}>↵</span>
+							</div>
 						</div>
-						<span class="theme-name">{theme.label.replace(/^Akshar /, '')}</span>
-					</button>
-				{/each}
-			</div>
-		</section>
-
-		<section class="theme-group">
-			<h3>Nepal Picture Themes</h3>
-			<div class="theme-grid">
-				{#each pictureThemes as theme (theme.id)}
-					{@const active = theme.id === activeThemeId}
-					<button
-						type="button"
-						class="theme-card"
-						class:active
-						onpointerdown={keepFocus}
-						onclick={() => onSelectTheme(theme.id)}
-						aria-pressed={active}
-					>
-						<div class="swatch" style={swatchBg(theme)}>
-							<span class="mini-key" style:background={theme.colors['--surface']}></span>
-							<span class="mini-key" style:background={theme.colors['--surface']}></span>
-							<span class="mini-key enter" style:background={theme.colors['--primary']}></span>
-						</div>
-						<span class="theme-name">{theme.label.replace(/^Akshar /, '')}</span>
-					</button>
-				{/each}
-			</div>
-		</section>
-
-		<section class="theme-group">
-			<h3>Classic Day &amp; Night</h3>
-			<div class="theme-grid">
-				{#each classicThemes as theme (theme.id)}
-					{@const active = theme.id === activeThemeId}
-					<button
-						type="button"
-						class="theme-card"
-						class:active
-						onpointerdown={keepFocus}
-						onclick={() => onSelectTheme(theme.id)}
-						aria-pressed={active}
-					>
-						<div class="swatch" style={swatchBg(theme)}>
-							<span class="mini-key" style:background={theme.colors['--surface']}></span>
-							<span class="mini-key" style:background={theme.colors['--surface']}></span>
-							<span class="mini-key enter" style:background={theme.colors['--primary']}></span>
-						</div>
-						<span class="theme-name">{theme.label.replace(/^Akshar /, '')}</span>
-					</button>
-				{/each}
-			</div>
-		</section>
-
-		<p class="material-note">
-			Dynamic Color (M3 Expressive) wallpaper themes (6 variants) adapt to your Android phone's wallpaper and are available in the Android app.
-		</p>
+					</div>
+					<span class="theme-name" lang={prefs.locale === 'ne' ? 'ne' : 'en'}>
+						{prefs.locale === 'ne' ? pair.nameNe : pair.name}
+					</span>
+				</button>
+			{/each}
+		</div>
 	</div>
 </div>
 
@@ -144,18 +116,18 @@
 		gap: 10px;
 		height: 48px;
 		padding: 4px 10px;
-		border-bottom: 1px solid var(--kb-key-border);
+		border-bottom: 1px solid var(--kb-panel-border, var(--outline-hairline));
 		flex-shrink: 0;
 	}
 
 	.back-circle {
 		width: 36px;
 		height: 36px;
-		border-radius: 50%;
-		border: 1px solid var(--kb-key-border);
-		background: var(--kb-surface-solid);
-		color: var(--kb-on-surface);
-		box-shadow: var(--kb-key-shadow);
+		border-radius: 9999px;
+		border: 0;
+		background: var(--kb-secondary-container, var(--kb-surface-solid));
+		color: var(--kb-on-secondary-container, var(--kb-on-surface));
+		box-shadow: none;
 		display: inline-grid;
 		place-items: center;
 		cursor: pointer;
@@ -171,114 +143,127 @@
 
 	.panel-title {
 		font-weight: 700;
-		font-size: 0.92rem;
-	}
-
-	.auto-btn {
-		margin-left: auto;
-		padding: 5px 12px;
-		border-radius: var(--radius-pill);
-		border: 1px solid var(--kb-key-border);
-		background: var(--kb-surface-solid);
-		color: var(--kb-on-surface);
-		font-size: 0.76rem;
-		font-weight: 600;
-		cursor: pointer;
-		transition:
-			background-color var(--motion-effects-fast),
-			transform var(--motion-effects-fast);
-	}
-
-	.auto-btn:active {
-		transform: scale(0.96);
+		font-size: 0.94rem;
 	}
 
 	.themes-body {
 		flex: 1;
 		overflow-y: auto;
-		padding: 8px 12px 10px;
-		display: flex;
-		flex-direction: column;
-		gap: 9px;
-	}
-
-	.theme-group h3 {
-		font-family: var(--font-ui);
-		font-size: 0.74rem;
-		font-weight: 700;
-		color: var(--kb-on-surface-variant);
-		margin: 0 0 5px;
+		padding: 10px 12px 14px;
 	}
 
 	.theme-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-		gap: 7px;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+		max-width: 560px;
+		margin: 0 auto;
 	}
 
 	.theme-card {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding: 5px;
-		border-radius: var(--shape-morph-active);
-		border: 1px solid var(--kb-key-border);
+		align-items: center;
+		gap: 6px;
+		padding: 6px 6px 8px;
+		border-radius: var(--kb-shape-func, 16px);
+		border: 1.5px solid var(--kb-panel-border, var(--outline-hairline));
 		background: var(--kb-surface-solid);
 		color: var(--kb-on-surface);
-		text-align: left;
 		cursor: pointer;
 		transition:
-			border-radius var(--motion-spatial-fast),
 			border-color var(--motion-effects-fast),
 			box-shadow var(--motion-effects-fast),
 			transform var(--motion-effects-fast);
 	}
 
 	.theme-card:active {
-		transform: scale(0.97);
+		transform: scale(0.98);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.theme-card {
+			transition: none;
+		}
+		.theme-card:active {
+			transform: none;
+		}
 	}
 
 	.theme-card.active {
-		border-radius: var(--radius-lg);
 		border-color: var(--kb-primary);
 		box-shadow: 0 0 0 1.5px var(--kb-primary);
 	}
 
-	.swatch {
-		height: 26px;
-		border-radius: var(--radius-xs);
-		padding: 4px;
+	.kb-preview {
+		width: 100%;
+		aspect-ratio: 1080 / 760;
+		border-radius: 10px;
 		display: flex;
-		align-items: flex-end;
-		gap: 3px;
-		border: 1px solid var(--outline-hairline);
-		transition: border-radius var(--motion-spatial-fast);
+		flex-direction: column;
+		border: 1px solid var(--outline-hairline, rgba(0, 0, 0, 0.08));
+		overflow: hidden;
 	}
 
-	.theme-card.active .swatch {
-		border-radius: var(--radius-sm);
+	.pv-sb {
+		height: 15%;
+		flex-shrink: 0;
 	}
 
-	.mini-key {
-		height: 10px;
+	.pv-keys {
 		flex: 1;
-		border-radius: 3px;
-		box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+		padding: 4px 5px 5px;
+		display: flex;
+		flex-direction: column;
+		gap: 3.5px;
+		min-height: 0;
 	}
 
-	.mini-key.enter {
-		flex: 0.7;
+	.pv-row {
+		flex: 1;
+		display: flex;
+		gap: 3.5px;
+		min-height: 0;
+	}
+
+	.pv-mid {
+		padding: 0 8%;
+	}
+
+	.pv-key {
+		flex: 1;
+		border-radius: 5px;
+		border: 0.75px solid transparent;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 0.62rem;
+		font-weight: 600;
+		line-height: 1;
+	}
+
+	.pv-fn {
+		flex: 0.92;
+		border-radius: 7px;
+	}
+
+	.pv-space {
+		flex: 2.7;
+		border-radius: 9999px;
+	}
+
+	.pv-enter {
+		flex: 1.08;
+		border-radius: 9999px;
+		border-color: transparent;
+		font-size: 0.58rem;
+		font-weight: 700;
 	}
 
 	.theme-name {
-		font-size: 0.76rem;
+		font-size: 0.8rem;
 		font-weight: 600;
-		line-height: 1.2;
-	}
-
-	.material-note {
-		margin: 0;
-		font-size: 0.76rem;
-		color: var(--kb-on-surface-variant);
+		line-height: 1.25;
+		text-align: center;
 	}
 </style>

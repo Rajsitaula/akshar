@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <!-- Deep starry Himalayan night sky -->
+    <linearGradient id="everestNightSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060D1E"/>
+      <stop offset="32%" stop-color="#0A1730"/>
+      <stop offset="68%" stop-color="#13284D"/>
+      <stop offset="100%" stop-color="#091326"/>
+    </linearGradient>
+
+    <!-- Serene alpine moonlight glow rising behind Sagarmatha and Lhotse (kept dark at top for smartbar contrast) -->
+    <radialGradient id="eastMoonGlow" cx="68%" cy="32%" r="38%">
+      <stop offset="0%" stop-color="#9AC0F2" stop-opacity="0.32"/>
+      <stop offset="46%" stop-color="#5882C4" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0A1730" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="backRangeN" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#29467A" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#112242" stop-opacity="0.98"/>
+    </linearGradient>
+
+    <linearGradient id="westRockN" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#152A50"/>
+      <stop offset="56%" stop-color="#0C1B36"/>
+      <stop offset="100%" stop-color="#071022"/>
+    </linearGradient>
+
+    <linearGradient id="eastSnowSlopeN" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0%" stop-color="#BCD6FA" stop-opacity="0.62"/>
+      <stop offset="42%" stop-color="#7EA6DD" stop-opacity="0.38"/>
+      <stop offset="82%" stop-color="#3E649E" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#1E3863" stop-opacity="0.06"/>
+    </linearGradient>
+
+    <linearGradient id="summitSnowBrightN" x1="0" y1="0" x2="0.45" y2="1">
+      <stop offset="0%" stop-color="#CFE3FF" stop-opacity="0.62"/>
+      <stop offset="55%" stop-color="#92B8EC" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#5A82BE" stop-opacity="0.04"/>
+    </linearGradient>
+
+    <linearGradient id="westRidgeRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C8E0FF" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#608AC6" stop-opacity="0.08"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1080" height="720" fill="url(#everestNightSky)"/>
+  <rect width="1080" height="720" fill="url(#eastMoonGlow)"/>
+
+  <!-- Calm Himalayan starfield above the summits -->
+  <g fill="#DCEBFF">
+    <circle cx="78" cy="48" r="1.5" opacity="0.52"/>
+    <circle cx="154" cy="96" r="1.2" opacity="0.38"/>
+    <circle cx="236" cy="42" r="1.7" opacity="0.56"/>
+    <circle cx="312" cy="84" r="1.1" opacity="0.34"/>
+    <circle cx="396" cy="46" r="1.5" opacity="0.48"/>
+    <circle cx="476" cy="78" r="1.2" opacity="0.38"/>
+    <circle cx="598" cy="44" r="1.6" opacity="0.50"/>
+    <circle cx="678" cy="82" r="1.3" opacity="0.40"/>
+    <circle cx="764" cy="48" r="1.7" opacity="0.54"/>
+    <circle cx="848" cy="92" r="1.2" opacity="0.36"/>
+    <circle cx="932" cy="46" r="1.6" opacity="0.50"/>
+    <circle cx="1014" cy="84" r="1.4" opacity="0.42"/>
+    <circle cx="116" cy="176" r="1.1" opacity="0.28"/>
+    <circle cx="272" cy="144" r="1.2" opacity="0.32"/>
+    <circle cx="972" cy="162" r="1.2" opacity="0.32"/>
+    <path d="M236 35 L237.2 40.8 L243 42 L237.2 43.2 L236 49 L234.8 43.2 L229 42 L234.8 40.8 Z" opacity="0.46"/>
+    <path d="M764 41 L765.2 46.8 L771 48 L765.2 49.2 L764 55 L762.8 49.2 L757 48 L762.8 46.8 Z" opacity="0.46"/>
+  </g>
+
+  <!-- Distant hazy Himalayan ridges behind the high saddles -->
+  <polygon points="0,396 0,294 98,232 196,266 368,186 462,214 454,224 372,324 264,214 156,296 64,344"
+           fill="url(#backRangeN)"/>
+  <polygon points="606,198 672,166 734,208 878,172 966,224 1080,198 1080,492 928,514 735,456 712,318 632,224"
+           fill="url(#backRangeN)"/>
+
+  <!-- Main sweeping Sagarmatha (538,124) + Nuptse (264,214) + Lhotse (806,186) massif -->
+  <polygon points="0,504 0,396 64,344 156,296 264,214 372,324 454,224 538,124 632,224 712,318 806,186 918,286 996,254 1080,326 1080,492 928,514 735,456 578,498 468,478 292,518 142,484"
+           fill="url(#westRockN)"/>
+
+  <!-- Sweeping shadowed western rock faces descending along diagonal ridge spines -->
+  <g fill="#071124" opacity="0.76">
+    <polygon points="538,124 454,224 372,324 434,408 468,478 478,412 496,314 516,218"/>
+    <polygon points="264,214 156,296 64,344 0,396 0,504 142,484 176,492 214,392 244,298"/>
+    <polygon points="806,186 712,318 672,412 646,480 735,456 762,378 786,282"/>
+    <polygon points="996,254 918,286 948,394 972,506 986,378"/>
+  </g>
+
+  <!-- Broad moonlit eastern snow slopes flowing cleanly to the alpine valley -->
+  <g fill="url(#eastSnowSlopeN)">
+    <polygon points="538,124 632,224 712,318 672,412 646,480 578,498 468,478 478,412 496,314 516,218"/>
+    <polygon points="264,214 372,324 434,408 468,478 292,518 176,492 214,392 244,298"/>
+    <polygon points="806,186 918,286 948,394 972,506 928,514 735,456 762,378 786,282"/>
+    <polygon points="996,254 1080,326 1080,492 972,506 986,378"/>
+  </g>
+
+  <!-- Upper moonlit summit snowfields with organic couloir contours -->
+  <g fill="url(#summitSnowBrightN)">
+    <polygon points="538,124 626,218 684,304 622,344 582,284 536,368 496,314 516,218"/>
+    <polygon points="806,186 904,274 922,356 866,326 820,382 762,378 786,282"/>
+    <polygon points="264,214 358,310 392,386 332,350 288,404 214,392 244,298"/>
+    <polygon points="996,254 1076,322 1064,394 1020,360 986,378"/>
+  </g>
+
+  <!-- Silver moonlit crest highlights along western shoulders -->
+  <g fill="url(#westRidgeRim)">
+    <polygon points="538,124 492,188 510,198 538,162"/>
+    <polygon points="806,186 764,244 780,252 806,216"/>
+    <polygon points="264,214 226,266 242,274 264,242"/>
+  </g>
+
+  <!-- Soft moonlight spindrift plume blowing gently from Sagarmatha's summit -->
+  <path d="M538 124 C574 114 614 116 654 128 C616 126 580 130 546 138 Z" fill="#C4DCFF" opacity="0.28"/>
+
+  <!-- Foreground dark alpine foothills anchoring bottom edge -->
+  <polygon points="0,720 0,504 142,484 292,518 468,478 578,498 735,456 928,514 1080,492 1080,720"
+           fill="#071020"/>
+</svg>

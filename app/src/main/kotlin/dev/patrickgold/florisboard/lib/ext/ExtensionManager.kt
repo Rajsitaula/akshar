@@ -202,6 +202,12 @@ class ExtensionManager(context: Context) {
             }
         }
 
+        suspend fun refreshNow() {
+            refreshGuard.withLock {
+                refresh()
+            }
+        }
+
         private fun refresh() {
             val dynamicExtensions = staticExtensions + indexInternalModule()
             flow.value = dynamicExtensions

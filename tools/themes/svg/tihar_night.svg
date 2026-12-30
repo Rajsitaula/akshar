@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <!-- Deep warm festive Tihar night sky -->
+    <linearGradient id="tiharNightBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#140A0F"/>
+      <stop offset="44%" stop-color="#221018"/>
+      <stop offset="80%" stop-color="#33171C"/>
+      <stop offset="100%" stop-color="#190A0E"/>
+    </linearGradient>
+
+    <radialGradient id="lampGlow" cx="50%" cy="92%" r="62%">
+      <stop offset="0%" stop-color="#FAA52A" stop-opacity="0.34"/>
+      <stop offset="44%" stop-color="#CE5F1C" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#221018" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Soft sculpted candlelight halo (compact radius for crisp non-muddy glow) -->
+    <radialGradient id="flameAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE07A" stop-opacity="0.76"/>
+      <stop offset="40%" stop-color="#F6921E" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#F6921E" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="flameGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFBE4"/>
+      <stop offset="48%" stop-color="#FFC640"/>
+      <stop offset="100%" stop-color="#E86512"/>
+    </linearGradient>
+
+    <linearGradient id="clayBowl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C85D2C"/>
+      <stop offset="52%" stop-color="#873218"/>
+      <stop offset="100%" stop-color="#45160C"/>
+    </linearGradient>
+
+    <!-- Sculpted 8-petal layered Sayapatri (marigold) rosette -->
+    <g id="mgPetal">
+      <path d="M0 0 C-3.4 -4.4 -3.8 -8.8 0 -11 C3.8 -8.8 3.4 -4.4 0 0 Z" fill="#DC6810"/>
+      <path d="M0 0 C-2.2 -3.2 -2.4 -6.6 0 -8.5 C2.4 -6.6 2.2 -3.2 0 0 Z" fill="#F8B028"/>
+    </g>
+    <g id="marigold">
+      <use href="#mgPetal" transform="rotate(0)"/><use href="#mgPetal" transform="rotate(45)"/>
+      <use href="#mgPetal" transform="rotate(90)"/><use href="#mgPetal" transform="rotate(135)"/>
+      <use href="#mgPetal" transform="rotate(180)"/><use href="#mgPetal" transform="rotate(225)"/>
+      <use href="#mgPetal" transform="rotate(270)"/><use href="#mgPetal" transform="rotate(315)"/>
+      <circle cx="0" cy="0" r="4.8" fill="#FCC840"/>
+      <circle cx="0" cy="0" r="2.6" fill="#AC3814"/>
+      <circle cx="0" cy="0" r="1.2" fill="#FFE898"/>
+    </g>
+
+    <g id="makhamali">
+      <circle cx="0" cy="0" r="7.5" fill="#A4245C"/>
+      <circle cx="-2" cy="-2" r="4.5" fill="#C83C78" opacity="0.82"/>
+      <circle cx="2" cy="1.5" r="3.2" fill="#E4629A" opacity="0.56"/>
+    </g>
+
+    <path id="leaf" d="M0 -10 C4.5 -5 4.5 5 0 10 C-4.5 5 -4.5 -5 0 -10 Z" fill="#2D7B46"/>
+
+    <!-- Sculpted glowing clay Diyo lamp -->
+    <g id="diyo">
+      <circle cx="0" cy="-26" r="46" fill="url(#flameAura)"/>
+      <ellipse cx="0" cy="19" rx="54" ry="9" fill="#F59622" opacity="0.24"/>
+      <path d="M0 -54 C9.5 -39 13.5 -25 9.8 -14 C6.5 -6 -6.5 -6 -9.8 -14 C-13.5 -25 -9.5 -39 0 -54 Z" fill="url(#flameGrad)"/>
+      <path d="M0 -39 C4.4 -29 5.4 -19 3.6 -13 C2 -9 -2 -9 -3.6 -13 C-5.4 -19 -4.4 -29 0 -39 Z" fill="#FFFBE8" opacity="0.96"/>
+      <path d="M-36 -2 C-32 15 -16 22 0 22 C16 22 32 15 36 -2 C20 4 -20 4 -36 -2 Z" fill="url(#clayBowl)"/>
+      <ellipse cx="0" cy="-2" rx="31" ry="5.8" fill="#521C10"/>
+      <ellipse cx="0" cy="-2" rx="22" ry="3.6" fill="#EA8824" opacity="0.66"/>
+      <path d="M-33 -2 Q0 5.5 33 -2" fill="none" stroke="#FAC066" stroke-opacity="0.66" stroke-width="1.3"/>
+      <g fill="#F6B654" opacity="0.58">
+        <circle cx="-17" cy="9.5" r="1.4"/><circle cx="-8.5" cy="12.5" r="1.4"/>
+        <circle cx="0" cy="13.5" r="1.6"/><circle cx="8.5" cy="12.5" r="1.4"/><circle cx="17" cy="9.5" r="1.4"/>
+      </g>
+    </g>
+
+    <g id="mandalaSpoke">
+      <path d="M0 -252 C20 -218 26 -188 0 -166 C-26 -188 -20 -218 0 -252 Z"
+            fill="none" stroke="#EEB446" stroke-width="1.4"/>
+      <path d="M0 -240 C13 -214 16 -192 0 -174 C-16 -192 -13 -214 0 -240 Z"
+            fill="#CE422A" opacity="0.38" stroke="#F6C660" stroke-width="0.85" stroke-opacity="0.64"/>
+      <circle cx="0" cy="-260" r="2.8" fill="#F8C858"/>
+      <path d="M18 -182 Q36 -170 46 -152" fill="none" stroke="#E8A63C" stroke-width="0.95" opacity="0.58"/>
+      <path d="M0 -158 L14 -128 L0 -102 L-14 -128 Z" fill="none" stroke="#EE9F30" stroke-width="1.3"/>
+      <path d="M0 -146 L7 -128 L0 -114 L-7 -128 Z" fill="#EC9E2E" opacity="0.30"/>
+      <path d="M0 -94 C10 -78 10 -60 0 -46 C-10 -60 -10 -78 0 -94 Z"
+            fill="none" stroke="#F8C858" stroke-width="1.2"/>
+    </g>
+  </defs>
+
+  <rect width="1080" height="720" fill="url(#tiharNightBg)"/>
+  <rect width="1080" height="720" fill="url(#lampGlow)"/>
+
+  <!-- Calm central Rangoli / Lotus Mandala watermark behind keys -->
+  <g transform="translate(540 375)" opacity="0.22">
+    <circle cx="0" cy="0" r="268" fill="none" stroke="#EEB446" stroke-width="1" stroke-dasharray="3 6"/>
+    <circle cx="0" cy="0" r="164" fill="none" stroke="#EEB446" stroke-width="1.2"/>
+    <circle cx="0" cy="0" r="98" fill="none" stroke="#EE9F30" stroke-width="1.1"/>
+    <circle cx="0" cy="0" r="44" fill="none" stroke="#F8C858" stroke-width="1.4"/>
+    <circle cx="0" cy="0" r="20" fill="#EEB446" opacity="0.40"/>
+    <circle cx="0" cy="0" r="9" fill="#FFF0B8" opacity="0.48"/>
+    <use href="#mandalaSpoke" transform="rotate(0)"/><use href="#mandalaSpoke" transform="rotate(22.5)"/>
+    <use href="#mandalaSpoke" transform="rotate(45)"/><use href="#mandalaSpoke" transform="rotate(67.5)"/>
+    <use href="#mandalaSpoke" transform="rotate(90)"/><use href="#mandalaSpoke" transform="rotate(112.5)"/>
+    <use href="#mandalaSpoke" transform="rotate(135)"/><use href="#mandalaSpoke" transform="rotate(157.5)"/>
+    <use href="#mandalaSpoke" transform="rotate(180)"/><use href="#mandalaSpoke" transform="rotate(202.5)"/>
+    <use href="#mandalaSpoke" transform="rotate(225)"/><use href="#mandalaSpoke" transform="rotate(247.5)"/>
+    <use href="#mandalaSpoke" transform="rotate(270)"/><use href="#mandalaSpoke" transform="rotate(292.5)"/>
+    <use href="#mandalaSpoke" transform="rotate(315)"/><use href="#mandalaSpoke" transform="rotate(337.5)"/>
+  </g>
+
+  <!-- Soft drifting golden festive embers along edges -->
+  <g fill="#FFD878">
+    <circle cx="48" cy="312" r="3.4" opacity="0.26"/><circle cx="94" cy="378" r="2.2" opacity="0.22"/>
+    <circle cx="58" cy="458" r="4.2" opacity="0.22"/><circle cx="118" cy="522" r="2.6" opacity="0.24"/>
+    <circle cx="38" cy="566" r="2.2" opacity="0.28"/>
+    <circle cx="1032" cy="316" r="3.4" opacity="0.26"/><circle cx="986" cy="382" r="2.2" opacity="0.22"/>
+    <circle cx="1022" cy="454" r="4.2" opacity="0.22"/><circle cx="962" cy="526" r="2.6" opacity="0.24"/>
+    <circle cx="1042" cy="570" r="2.2" opacity="0.28"/>
+  </g>
+
+  <!-- Lush Sayapatri & Makhamali Toran garlands draped across top & deeper into upper corners (clearly visible above Row 1!) -->
+  <g id="marigold-garlands" opacity="0.68">
+    <!-- Main festive catenary swag lines -->
+    <path d="M-10 30 Q148 156 306 28 Q540 124 774 28 Q932 156 1090 30"
+          fill="none" stroke="#A65E18" stroke-width="2.2" opacity="0.76"/>
+    <!-- Corner hanging marigold strands framing left & right edges -->
+    <line x1="28" y1="30" x2="28" y2="278" stroke="#A65E18" stroke-width="1.6" opacity="0.64"/>
+    <line x1="1052" y1="30" x2="1052" y2="278" stroke="#A65E18" stroke-width="1.6" opacity="0.64"/>
+
+    <use href="#marigold" transform="translate(28 60) scale(1.26)"/>
+    <use href="#marigold" transform="translate(28 90) scale(1.22)"/>
+    <use href="#leaf" transform="translate(28 118)"/>
+    <use href="#makhamali" transform="translate(28 140) scale(1.08)"/>
+    <use href="#marigold" transform="translate(28 168) scale(1.18)"/>
+    <use href="#marigold" transform="translate(28 198) scale(1.12)"/>
+    <use href="#leaf" transform="translate(28 224)"/>
+    <use href="#marigold" transform="translate(28 250) scale(1.02)"/>
+    <use href="#makhamali" transform="translate(28 274) scale(0.88)"/>
+
+    <use href="#marigold" transform="translate(1052 60) scale(1.26)"/>
+    <use href="#marigold" transform="translate(1052 90) scale(1.22)"/>
+    <use href="#leaf" transform="translate(1052 118)"/>
+    <use href="#makhamali" transform="translate(1052 140) scale(1.08)"/>
+    <use href="#marigold" transform="translate(1052 168) scale(1.18)"/>
+    <use href="#marigold" transform="translate(1052 198) scale(1.12)"/>
+    <use href="#leaf" transform="translate(1052 224)"/>
+    <use href="#marigold" transform="translate(1052 250) scale(1.02)"/>
+    <use href="#makhamali" transform="translate(1052 274) scale(0.88)"/>
+
+    <!-- Lush Left Swag sweeping down to y~108 in the open band above Row 1 -->
+    <use href="#marigold" transform="translate(52 60) scale(1.22)"/>
+    <use href="#marigold" transform="translate(80 78) scale(1.26)"/>
+    <use href="#leaf" transform="translate(106 90) rotate(20)"/>
+    <use href="#marigold" transform="translate(128 96) scale(1.32)"/>
+    <use href="#makhamali" transform="translate(156 98) scale(1.10)"/>
+    <use href="#marigold" transform="translate(184 95) scale(1.32)"/>
+    <use href="#leaf" transform="translate(210 86) rotate(-20)"/>
+    <use href="#marigold" transform="translate(234 74) scale(1.24)"/>
+    <use href="#marigold" transform="translate(264 56) scale(1.18)"/>
+    <use href="#marigold" transform="translate(294 36) scale(1.12)"/>
+
+    <!-- Center Swag dipping gracefully to y~86 (kept calm over smartbar text) -->
+    <g opacity="0.60">
+      <use href="#leaf" transform="translate(324 38) rotate(14)"/>
+      <use href="#marigold" transform="translate(356 48) scale(1.04)"/>
+      <use href="#marigold" transform="translate(392 59) scale(1.04)"/>
+      <use href="#makhamali" transform="translate(428 67) scale(0.92)"/>
+      <use href="#marigold" transform="translate(464 73) scale(1.06)"/>
+      <use href="#marigold" transform="translate(502 77) scale(1.08)"/>
+      <use href="#leaf" transform="translate(522 78) rotate(8)"/>
+      <use href="#marigold" transform="translate(540 80) scale(1.16)"/>
+      <use href="#leaf" transform="translate(558 78) rotate(-8)"/>
+      <use href="#marigold" transform="translate(578 77) scale(1.08)"/>
+      <use href="#marigold" transform="translate(616 73) scale(1.06)"/>
+      <use href="#makhamali" transform="translate(652 67) scale(0.92)"/>
+      <use href="#marigold" transform="translate(688 59) scale(1.04)"/>
+      <use href="#marigold" transform="translate(724 48) scale(1.04)"/>
+      <use href="#leaf" transform="translate(756 38) rotate(-14)"/>
+    </g>
+
+    <!-- Lush Right Swag -->
+    <use href="#marigold" transform="translate(786 36) scale(1.12)"/>
+    <use href="#marigold" transform="translate(816 56) scale(1.18)"/>
+    <use href="#marigold" transform="translate(846 74) scale(1.24)"/>
+    <use href="#leaf" transform="translate(870 86) rotate(20)"/>
+    <use href="#marigold" transform="translate(896 95) scale(1.32)"/>
+    <use href="#makhamali" transform="translate(924 98) scale(1.10)"/>
+    <use href="#marigold" transform="translate(952 96) scale(1.32)"/>
+    <use href="#leaf" transform="translate(974 90) rotate(-20)"/>
+    <use href="#marigold" transform="translate(1000 78) scale(1.26)"/>
+    <use href="#marigold" transform="translate(1028 60) scale(1.22)"/>
+  </g>
+
+  <!-- Two ceremonial hanging brass-chained upper-corner Diyo lamps suspended from the marigold swags -->
+  <g opacity="0.88">
+    <!-- Left hanging chains from swag to diyo rim -->
+    <g stroke="#E5A840" stroke-opacity="0.58" stroke-width="1.3" fill="none">
+      <line x1="156" y1="98" x2="156" y2="128"/>
+      <line x1="156" y1="128" x2="128" y2="170"/>
+      <line x1="156" y1="128" x2="184" y2="170"/>
+      <circle cx="156" cy="128" r="2.2" fill="#F2BE58"/>
+    </g>
+    <!-- Right hanging chains from swag to diyo rim -->
+    <g stroke="#E5A840" stroke-opacity="0.58" stroke-width="1.3" fill="none">
+      <line x1="924" y1="98" x2="924" y2="128"/>
+      <line x1="924" y1="128" x2="896" y2="170"/>
+      <line x1="924" y1="128" x2="952" y2="170"/>
+      <circle cx="924" cy="128" r="2.2" fill="#F2BE58"/>
+    </g>
+    <use href="#diyo" transform="translate(156 172) scale(0.86)"/>
+    <use href="#diyo" transform="translate(924 172) scale(0.86)"/>
+  </g>
+
+  <!-- Sculpted bottom terracotta ledge & row of 7 glowing Diyo lamps -->
+  <rect x="0" y="662" width="1080" height="58" fill="#12070A" opacity="0.90"/>
+  <line x1="0" y1="663" x2="1080" y2="663" stroke="#EE9F36" stroke-opacity="0.38" stroke-width="1.5"/>
+
+  <g id="diyo-row" opacity="0.92">
+    <use href="#diyo" transform="translate(96 654) scale(1.12)"/>
+    <use href="#diyo" transform="translate(230 658) scale(0.96)"/>
+    <use href="#diyo" transform="translate(382 661) scale(0.88)"/>
+    <use href="#diyo" transform="translate(540 659) scale(0.95)"/>
+    <use href="#diyo" transform="translate(698 661) scale(0.88)"/>
+    <use href="#diyo" transform="translate(850 658) scale(0.96)"/>
+    <use href="#diyo" transform="translate(984 654) scale(1.12)"/>
+  </g>
+</svg>
