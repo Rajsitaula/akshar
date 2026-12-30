@@ -273,6 +273,24 @@ class VoiceEngineSelectorTest {
     }
 
     @Test
+    fun `a private session keeps speech on the device even after consent`() {
+        val english = VoiceRequest("en", systemConsentGiven = true, privateSession = true)
+        assertEquals(
+            VoiceDecision.PrivateSessionOnDeviceOnly(canDictateNepali = true),
+            decide(fullDefaultOnly, english),
+        )
+        // Engines that stay on the phone are not affected.
+        assertEquals(
+            VoiceDecision.Start(VoiceEngine.SYSTEM, VoiceLanguage.ENGLISH, SystemRecognizerMode.ON_DEVICE),
+            decide(full, english),
+        )
+        assertEquals(
+            VoiceDecision.Start(VoiceEngine.ON_DEVICE, VoiceLanguage.NEPALI),
+            decide(fullDefaultOnly, VoiceRequest("ne", privateSession = true)),
+        )
+    }
+
+    @Test
     fun `no combination breaks the privacy rules`() {
         val booleans = listOf(false, true)
         val choices = listOf(
@@ -295,8 +313,9 @@ class VoiceEngineSelectorTest {
                 )
                 for (code in listOf("ne", "en")) for (provider in VoiceProvider.entries) {
                     for (consent in booleans) for (blocked in booleans) for (choice in choices) {
-                        for (failed in failedSets) {
-                            val request = VoiceRequest(code, provider, consent, blocked, choice, failed)
+                        for (failed in failedSets) for (isPrivate in booleans) {
+                            val request =
+                                VoiceRequest(code, provider, consent, blocked, choice, failed, isPrivate)
                             checkRules(env, request, decide(env, request))
                             checkOptions(env, request)
                             checked++
@@ -305,7 +324,7 @@ class VoiceEngineSelectorTest {
                 }
             }
         }
-        assertEquals(64 * 2 * 2 * 2 * 2 * 4 * 3, checked)
+        assertEquals(64 * 2 * 2 * 2 * 2 * 4 * 3 * 2, checked)
     }
 
     private fun checkRules(env: VoiceEnvironment, request: VoiceRequest, decision: VoiceDecision) {
@@ -335,6 +354,7 @@ class VoiceEngineSelectorTest {
                         assertTrue(env.hasSystemVoice, context)
                         assertTrue(env.systemDefaultAvailable, context)
                         assertTrue(request.systemConsentGiven, context)
+                        assertFalse(request.privateSession, context)
                     }
                     null -> throw AssertionError("system engine without a mode: $context")
                 }

@@ -40,7 +40,7 @@ export const POST: RequestHandler = async ({ params, request, getClientAddress }
 		);
 	}
 
-	const reporterFingerprint = deriveClientFingerprint(ip, request.headers.get('user-agent'));
+	const reporterFingerprint = deriveClientFingerprint(ip);
 	const service = getContributionService();
 	const result = await service.reportContribution(params.id, {
 		reporterFingerprint,

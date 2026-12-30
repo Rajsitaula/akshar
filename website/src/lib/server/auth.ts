@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
+import { clientNetwork } from './clientNetwork';
 import { getServerConfig } from './config';
 
 export const ADMIN_SESSION_COOKIE = 'akshar_admin_session';
@@ -95,12 +96,17 @@ export function clearAdminSessionCookie(cookies: Cookies, isSecure: boolean): vo
 	});
 }
 
-export function deriveClientFingerprint(ip: string, userAgent: string | null): string {
+/**
+ * Identifies an anonymous voter or reporter for "one vote per entry". Only the network address
+ * counts: anything the client sends itself, such as the User-Agent header, could be changed to
+ * vote again.
+ */
+export function deriveClientFingerprint(ip: string): string {
 	const cfg = getServerConfig();
 	const salt = cfg.adminSessionSecret || 'akshar-lab-fingerprint-v1';
 	return crypto
 		.createHmac('sha256', salt)
-		.update(`${ip}|${(userAgent ?? '').slice(0, 120)}`, 'utf8')
+		.update(clientNetwork(ip), 'utf8')
 		.digest('hex')
 		.slice(0, 24);
 }

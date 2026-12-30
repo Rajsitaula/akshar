@@ -62,7 +62,7 @@ Before any submission is persisted in PostgreSQL (`contributions`) or the develo
     - `vote` (`.../[id]/vote` of either kind): 45 requests / 10 minutes
     - `report` (`.../[id]/report` of either kind): 10 requests / 10 minutes
     - `admin_login` (`POST /api/admin/login`): 8 attempts / 15 minutes
-- **Voter De-Duplication:** Community review votes derive a salted HMAC-SHA256 fingerprint (never storing raw IP addresses alongside public exports) enforced by a `UNIQUE (contribution_id, voter_fingerprint)` constraint.
+- **Voter De-Duplication:** Community review votes derive a salted HMAC-SHA256 fingerprint of the client network alone (the IPv4 address or the IPv6 /64, never a header the client controls; never storing raw IP addresses alongside public exports) enforced by a `UNIQUE (contribution_id, voter_fingerprint)` constraint.
 
 ---
 
