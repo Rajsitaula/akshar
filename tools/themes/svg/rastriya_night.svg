@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<!-- Rastriya (Night): strictly hills, rhododendron, and Himalayan peaks only (no coat of arms). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <!-- Deep Himalayan forest-night sky -->
+    <linearGradient id="rastriyaNightSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#091410"/>
+      <stop offset="52%" stop-color="#0F2019"/>
+      <stop offset="100%" stop-color="#142920"/>
+    </linearGradient>
+
+    <linearGradient id="peaksNight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2D4A56"/>
+      <stop offset="100%" stop-color="#162925"/>
+    </linearGradient>
+
+    <!-- Lali Gurans (rhododendron) 5-petal blossom cluster -->
+    <g id="rhododendronNight">
+      <circle cx="0" cy="-9.3" r="7.2" fill="#C8102E"/>
+      <circle cx="8.8" cy="-2.9" r="7.2" fill="#C8102E"/>
+      <circle cx="5.5" cy="7.5" r="7.2" fill="#C8102E"/>
+      <circle cx="-5.5" cy="7.5" r="7.2" fill="#C8102E"/>
+      <circle cx="-8.8" cy="-2.9" r="7.2" fill="#C8102E"/>
+      <circle cx="0" cy="0" r="3.9" fill="#E3B146"/>
+    </g>
+  </defs>
+
+  <rect width="1080" height="720" fill="url(#rastriyaNightSky)"/>
+
+  <!-- Subtle starry sky -->
+  <g fill="#E2F2EA">
+    <circle cx="235" cy="76" r="1.4" opacity="0.42"/>
+    <circle cx="362" cy="118" r="1.2" opacity="0.32"/>
+    <circle cx="486" cy="64" r="1.6" opacity="0.46"/>
+    <circle cx="610" cy="108" r="1.3" opacity="0.36"/>
+    <circle cx="728" cy="72" r="1.5" opacity="0.44"/>
+    <circle cx="842" cy="116" r="1.2" opacity="0.32"/>
+    <circle cx="310" cy="214" r="1.1" opacity="0.26"/>
+    <circle cx="545" cy="186" r="1.3" opacity="0.30"/>
+    <circle cx="776" cy="206" r="1.1" opacity="0.26"/>
+  </g>
+
+  <!-- Motif 1: Moonlit Himalayan snow peaks rising cleanly above the hills -->
+  <g id="motif-peaks">
+    <polygon points="0,560 120,442 240,488 365,396 485,466 600,382 720,464 845,410 965,476 1080,434 1080,540 1005,524 875,546 715,518 560,544 415,514 265,548 130,526"
+             fill="url(#peaksNight)" opacity="0.88"/>
+    <!-- Moonlit snow facets -->
+    <g fill="#C6DDE6" opacity="0.26">
+      <polygon points="120,442 188,502 146,514 118,478"/>
+      <polygon points="365,396 446,476 398,492 362,444"/>
+      <polygon points="600,382 682,474 632,492 596,436"/>
+      <polygon points="845,410 924,486 878,498 842,452"/>
+      <polygon points="1080,434 1080,504 1035,504"/>
+    </g>
+  </g>
+
+  <!-- Motif 2: Deep rolling evergreen Mahabharat hills -->
+  <g id="motif-hills">
+    <polygon points="0,720 0,560 130,526 265,548 415,514 560,544 715,518 875,546 1005,524 1080,540 1080,720"
+             fill="#1C3D28" opacity="0.92"/>
+    <polygon points="0,720 0,616 165,584 340,618 525,588 695,622 880,582 1080,612 1080,720"
+             fill="#122B1B"/>
+  </g>
+
+  <!-- Motif 3: Subtle Lali Gurans (rhododendron) blossoms on lower hills & top corners -->
+  <g id="motif-rhododendron">
+    <use href="#rhododendronNight" transform="translate(92 646) scale(1.0)" opacity="0.52"/>
+    <use href="#rhododendronNight" transform="translate(164 672) scale(0.8)" opacity="0.46"/>
+    <use href="#rhododendronNight" transform="translate(244 650) scale(0.7)" opacity="0.42"/>
+    <use href="#rhododendronNight" transform="translate(540 668) scale(0.73)" opacity="0.42"/>
+    <use href="#rhododendronNight" transform="translate(988 648) scale(1.0)" opacity="0.52"/>
+    <use href="#rhododendronNight" transform="translate(912 672) scale(0.8)" opacity="0.46"/>
+    <use href="#rhododendronNight" transform="translate(834 652) scale(0.7)" opacity="0.42"/>
+    <!-- Delicate corner blossoms -->
+    <use href="#rhododendronNight" transform="translate(88 82) scale(0.64)" opacity="0.38"/>
+    <use href="#rhododendronNight" transform="translate(136 64) scale(0.50)" opacity="0.32"/>
+    <use href="#rhododendronNight" transform="translate(992 82) scale(0.64)" opacity="0.38"/>
+    <use href="#rhododendronNight" transform="translate(944 64) scale(0.50)" opacity="0.32"/>
+  </g>
+</svg>

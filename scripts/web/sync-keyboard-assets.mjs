@@ -30,12 +30,12 @@
  *
  * Outputs (all under website/):
  *   src/lib/keyboard/generated/layouts.json          6 subtypes, layouts, mods, popups, currency sets
- *   src/lib/keyboard/generated/themes.json           16 web-reproducible Akshar themes
+ *   src/lib/keyboard/generated/themes.json           32 Akshar themes (14 day/night pairs + 4 legacy)
  *   src/lib/keyboard/generated/stickers.json         36 curated stickers (24 characters + 12 Momo Couple)
  *   src/lib/keyboard/generated/art-text-stickers.json 116 art-text stickers + fonts/palettes/designs
  *   src/lib/keyboard/generated/manifest.json         source hashes + output sizes
  *   static/keyboard/emoji-catalog.json               lazy-loadable emoji groups + Nepali search terms
- *   static/keyboard/themes/*.png                     6 theme background pictures
+ *   static/keyboard/themes/*.png                     20 theme background pictures
  *   static/stickers/*.svg                            48 Android VectorDrawables converted to SVG
  *   static/brand/akshar-logo.svg, og-image.png       official brand mark + social preview
  *   static/favicon.svg                               pure-vector favicon derived from the logo
@@ -572,6 +572,9 @@ function buildThemes() {
 			id: t.id,
 			label: t.label,
 			isNight: t.isNight,
+			counterpart: t.counterpart ?? null,
+			name: t.name ?? null,
+			nameNe: t.nameNe ?? null,
 			group,
 			borderless: t.id.endsWith('_borderless'),
 			backgroundImage,
@@ -581,10 +584,19 @@ function buildThemes() {
 			rules
 		};
 	});
-	assert(themes.length === 16, `expected 16 themes, found ${themes.length}`);
+	assert(themes.length === 32, `expected 32 themes, found ${themes.length}`);
+	const byId = new Map(themes.map((t) => [t.id, t]));
+	const pairedDays = themes.filter((t) => t.counterpart && !t.isNight);
+	assert(pairedDays.length === 14, `expected 14 paired day themes, found ${pairedDays.length}`);
+	for (const day of pairedDays) {
+		const night = byId.get(day.counterpart);
+		assert(night && night.isNight && night.counterpart === day.id, `${day.id}: invalid counterpart ${day.counterpart}`);
+		assert(day.name && day.name === night.name, `${day.id}: mismatched pair name`);
+		assert(day.nameNe && day.nameNe === night.nameNe, `${day.id}: mismatched pair nameNe`);
+	}
 
-	const images = fs.existsSync(imagesDir) ? fs.readdirSync(imagesDir).sort() : [];
-	assert(images.length === 6, `expected 6 theme pictures, found ${images.length}`);
+	const images = fs.existsSync(imagesDir) ? fs.readdirSync(imagesDir).filter((f) => f.endsWith('.png')).sort() : [];
+	assert(images.length === 20, `expected 20 theme pictures, found ${images.length}`);
 	for (const name of images) {
 		writeIfChanged(
 			path.join(OUT_STATIC, 'keyboard', 'themes', name),
@@ -592,6 +604,7 @@ function buildThemes() {
 			'theme-image'
 		);
 	}
+	pruneStale(path.join(OUT_STATIC, 'keyboard', 'themes'), '.png');
 	for (const t of themes) {
 		if (t.backgroundImage) {
 			assert(images.includes(path.basename(t.backgroundImage)), `${t.id}: picture missing`);

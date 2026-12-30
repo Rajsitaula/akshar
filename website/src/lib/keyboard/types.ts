@@ -180,6 +180,12 @@ export interface KeyboardTheme {
 	id: string;
 	label: string;
 	isNight: boolean;
+	/** Id of the day/night counterpart in the same extension, or null for unpaired legacy themes. */
+	counterpart: string | null;
+	/** Short English display name shared by both halves of a pair. */
+	name: string | null;
+	/** Short Nepali display name shared by both halves of a pair. */
+	nameNe: string | null;
 	group: 'plain' | 'picture' | 'classic';
 	borderless: boolean;
 	/** Absolute site path of the background picture, e.g. `/keyboard/themes/everest.png`. */
@@ -190,6 +196,13 @@ export interface KeyboardTheme {
 	shapes: Record<string, string>;
 	/** Keyboard-relevant Snygg rules (units still dp/sp, `var(--x)` references intact). */
 	rules: Record<string, Record<string, string>>;
+}
+
+export interface KeyboardThemePair {
+	day: KeyboardTheme;
+	night: KeyboardTheme;
+	name: string;
+	nameNe: string;
 }
 
 export interface KeyboardThemeData {

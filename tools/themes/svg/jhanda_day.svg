@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <!-- Soft warm daylight parchment-rose ground for Jhanda (Day) -->
+    <linearGradient id="jhandaDayBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF3F3"/>
+      <stop offset="50%" stop-color="#F6ECEC"/>
+      <stop offset="100%" stop-color="#EFE2E3"/>
+    </linearGradient>
+
+    <!-- Soft crimson inner pennant gradient -->
+    <linearGradient id="jhandaFieldDay" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#DC143C" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#B81030" stop-opacity="0.18"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1080" height="720" fill="url(#jhandaDayBg)"/>
+
+  <!-- Continuous mitred Nepali deep-blue (#003893) double-pennant border (exact Schedule-1 proportions matching Jhanda Night) -->
+  <path fill="#003893" fill-opacity="0.54" fill-rule="evenodd"
+        d="M148.00,54.00 L596.87,383.64 L356.15,383.64 L638.51,666.00 L148.00,666.00 Z
+           M174.64,106.61 L515.60,357.00 L291.84,357.00 L574.20,639.36 L174.64,639.36 Z"/>
+
+  <!-- Inner Nepali crimson field of the two stacked pennants (calm daylight tone behind white keys) -->
+  <polygon points="174.64,106.61 515.60,357.00 291.84,357.00 574.20,639.36 174.64,639.36"
+           fill="url(#jhandaFieldDay)"/>
+</svg>

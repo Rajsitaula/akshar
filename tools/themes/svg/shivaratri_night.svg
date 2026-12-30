@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <!-- Deep Maha Shivaratri Himalayan night sky -->
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060B1C"/>
+      <stop offset="40%" stop-color="#0E1838"/>
+      <stop offset="74%" stop-color="#182752"/>
+      <stop offset="100%" stop-color="#0A1126"/>
+    </linearGradient>
+
+    <!-- Luminous sacred moon-aura behind Shiva & Mount Kailash -->
+    <radialGradient id="aura" cx="50%" cy="32%" r="36%">
+      <stop offset="0%" stop-color="#B8D2FA" stop-opacity="0.30"/>
+      <stop offset="30%" stop-color="#6F94DA" stop-opacity="0.16"/>
+      <stop offset="68%" stop-color="#36508E" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0E1838" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="nebulaL" cx="15%" cy="18%" r="30%">
+      <stop offset="0%" stop-color="#4E66B5" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#060B1C" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nebulaR" cx="85%" cy="22%" r="28%">
+      <stop offset="0%" stop-color="#6758A8" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#060B1C" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="farPeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#203360" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#111C3B" stop-opacity="0.94"/>
+    </linearGradient>
+    <linearGradient id="kailashBody" x1="0.25" y1="0" x2="0.75" y2="1">
+      <stop offset="0%" stop-color="#2D467C" stop-opacity="0.92"/>
+      <stop offset="52%" stop-color="#1A2A52" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0D1630" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="kailashSnow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#B8D2FA" stop-opacity="0.34"/>
+      <stop offset="65%" stop-color="#6486C8" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#1A2A52" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="shivaFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#090F22"/>
+      <stop offset="58%" stop-color="#0C142B"/>
+      <stop offset="100%" stop-color="#060B19"/>
+    </linearGradient>
+
+    <linearGradient id="mistUp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#86A8E4" stop-opacity="0"/>
+      <stop offset="46%" stop-color="#7698D6" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#080E20" stop-opacity="0.72"/>
+    </linearGradient>
+
+    <linearGradient id="moonRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E6F1FF" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#9BB9EC" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#5E7DB8" stop-opacity="0.06"/>
+    </linearGradient>
+
+    <!-- Classical sculptural meditating Adi Yogi silhouette (shared path for clean outline + mask) -->
+    <path id="shivaBodyPath" d="
+      M540 148
+      C550 148 558 155 560 165
+      C564 172 563 184 556 193
+      C566 202 570 216 568 232
+      C572 237 571 247 566 252
+      C563 256 559 262 557 269
+      C555 277 558 286 565 292
+      C592 300 626 308 646 328
+      C662 344 667 372 670 404
+      C674 432 686 456 710 474
+      C738 495 758 518 754 544
+      C750 568 724 582 686 588
+      C638 594 588 596 540 596
+      C492 596 442 594 394 588
+      C356 582 330 568 326 544
+      C322 518 342 495 370 474
+      C394 456 406 432 410 404
+      C413 372 418 344 434 328
+      C454 308 488 300 515 292
+      C522 286 525 277 523 269
+      C521 262 517 256 514 252
+      C509 247 508 237 512 232
+      C510 216 514 202 524 193
+      C517 184 516 172 520 165
+      C522 155 530 148 540 148 Z"/>
+
+    <!-- Subtle inner arm-waist openings sculpting graceful seated arms resting on knees -->
+    <path id="armSlitL" d="M474 358 C472 394 476 430 486 462 C464 468 446 464 438 446 C432 426 442 384 474 358 Z"/>
+    <path id="armSlitR" d="M606 358 C608 394 604 430 594 462 C616 468 634 464 642 446 C648 426 638 384 606 358 Z"/>
+
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <filter id="wideMist" x="-20%" y="-30%" width="140%" height="160%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+
+  <!-- Night sky & cosmic glow -->
+  <rect width="1080" height="720" fill="url(#sky)"/>
+  <rect width="1080" height="720" fill="url(#nebulaL)"/>
+  <rect width="1080" height="720" fill="url(#nebulaR)"/>
+  <rect width="1080" height="720" fill="url(#aura)"/>
+
+  <!-- Calm upper starfield -->
+  <g fill="#E8F1FF">
+    <circle cx="78" cy="64" r="1.5" opacity="0.54"/>
+    <circle cx="148" cy="112" r="1.2" opacity="0.38"/>
+    <circle cx="195" cy="48" r="1.8" opacity="0.58"/>
+    <circle cx="256" cy="94" r="1.1" opacity="0.34"/>
+    <circle cx="312" cy="58" r="1.5" opacity="0.46"/>
+    <circle cx="378" cy="128" r="1.2" opacity="0.35"/>
+    <circle cx="430" cy="72" r="1.4" opacity="0.42"/>
+    <circle cx="646" cy="66" r="1.5" opacity="0.44"/>
+    <circle cx="705" cy="118" r="1.1" opacity="0.34"/>
+    <circle cx="764" cy="54" r="1.8" opacity="0.56"/>
+    <circle cx="834" cy="96" r="1.3" opacity="0.42"/>
+    <circle cx="892" cy="62" r="1.6" opacity="0.52"/>
+    <circle cx="956" cy="114" r="1.2" opacity="0.38"/>
+    <circle cx="1012" cy="74" r="1.7" opacity="0.54"/>
+    <circle cx="112" cy="196" r="1.1" opacity="0.28"/>
+    <circle cx="236" cy="176" r="1.4" opacity="0.32"/>
+    <circle cx="342" cy="204" r="1.0" opacity="0.25"/>
+    <circle cx="888" cy="172" r="1.3" opacity="0.34"/>
+    <circle cx="972" cy="208" r="1.1" opacity="0.28"/>
+    <circle cx="58" cy="264" r="1.2" opacity="0.24"/>
+    <circle cx="1030" cy="258" r="1.3" opacity="0.26"/>
+    <path d="M195 40 L196.4 46.6 L203 48 L196.4 49.4 L195 56 L193.6 49.4 L187 48 L193.6 46.6 Z" opacity="0.48"/>
+    <path d="M892 54 L893.3 60.7 L900 62 L893.3 63.3 L892 70 L890.7 63.3 L884 62 L890.7 60.7 Z" opacity="0.44"/>
+  </g>
+
+  <!-- Subtle sacred circular halo rings behind Shiva's crown -->
+  <circle cx="540" cy="228" r="98" fill="none" stroke="#9BB9EC" stroke-width="1.1" opacity="0.18"/>
+  <circle cx="540" cy="228" r="128" fill="none" stroke="#7A9AD4" stroke-width="0.9" stroke-dasharray="3 7" opacity="0.14"/>
+
+  <!-- Far distant Himalayan peaks -->
+  <path d="M0 545 L0 456 L86 402 L180 436 L288 358 L398 422 L540 315 L682 418 L798 352 L908 424 L998 384 L1080 432 L1080 545 Z"
+        fill="url(#farPeak)"/>
+
+  <!-- Majestic Mount Kailash stepped dome massif (distinctive broad cathedral ridge, not a plain triangle) -->
+  <path d="M90 595 L220 486 L310 438 L382 346 L456 292 C486 268 514 252 540 248 C566 252 594 268 624 292 L698 346 L770 438 L860 486 L990 595 Z"
+        fill="url(#kailashBody)"/>
+  <!-- Moonlit eastern snow flank & stepped glacial ribs of Mount Kailash -->
+  <path d="M540 248 C566 252 594 268 624 292 L698 346 L770 438 L860 486 L925 548 L742 508 L644 416 L576 318 Z"
+        fill="url(#kailashSnow)"/>
+  <!-- Subtle glacial ridges & flanking moonlit facets -->
+  <path d="M382 346 L446 392 L412 412 L374 374 Z" fill="#9BB9EC" opacity="0.14"/>
+  <path d="M698 346 L756 398 L720 416 L688 378 Z" fill="#B8D2FA" opacity="0.18"/>
+  <path d="M288 358 L342 404 L308 418 L286 384 Z" fill="#A6C4F4" opacity="0.16"/>
+  <path d="M798 352 L854 404 L818 418 L796 380 Z" fill="#A6C4F4" opacity="0.18"/>
+  <g fill="none" stroke="#BDD6FA" stroke-linecap="round" opacity="0.18">
+    <path d="M446 322 Q540 310 634 322" stroke-width="1.8"/>
+    <path d="M384 376 Q540 360 696 376" stroke-width="1.8"/>
+    <path d="M316 440 Q540 422 764 440" stroke-width="1.6"/>
+  </g>
+
+  <!-- Soft misty veil separating Kailash from Shiva -->
+  <ellipse cx="540" cy="542" rx="530" ry="64" fill="#5D7EC0" opacity="0.13" filter="url(#wideMist)"/>
+
+  <!-- Dignified silhouette of meditating Shiva in padmasana -->
+  <g id="shiva-silhouette">
+    <!-- Soft backlit rim halo -->
+    <use href="#shivaBodyPath" fill="none" stroke="url(#moonRim)" stroke-width="4.8" filter="url(#softGlow)" opacity="0.58"/>
+    <!-- Solid serene silhouette -->
+    <use href="#shivaBodyPath" fill="url(#shivaFill)"/>
+    <!-- Subtle inner arm-waist openings matching dark Kailash shadow behind -->
+    <use href="#armSlitL" fill="#182850" opacity="0.68"/>
+    <use href="#armSlitR" fill="#182850" opacity="0.68"/>
+    <!-- Subtle lotus leg crease & folded palms in dhyana mudra -->
+    <path d="M356 544 C412 512 478 504 540 526 C602 504 668 512 724 544"
+          fill="none" stroke="#8EB0E8" stroke-width="1.2" stroke-linecap="round" opacity="0.22"/>
+    <path d="M498 504 Q540 522 582 504"
+          fill="none" stroke="#A6C4F4" stroke-width="1.2" stroke-linecap="round" opacity="0.22"/>
+    <!-- Whisper-thin silver rim highlight on jata, shoulders, and elbows -->
+    <path d="M520 166 C522 155 530 148 540 148 C550 148 558 155 560 166"
+          fill="none" stroke="#E4F0FF" stroke-width="1.6" opacity="0.55"/>
+    <path d="M436 326 C456 307 490 299 514 292 M644 326 C624 307 590 299 566 292"
+          fill="none" stroke="#C8DFFA" stroke-width="1.5" stroke-linecap="round" opacity="0.44"/>
+    <!-- Delicate Rudraksha garland hint -->
+    <path d="M518 296 Q540 315 562 296" fill="none" stroke="#B4CEF7" stroke-width="1.3" stroke-dasharray="1.8 4.2" opacity="0.28"/>
+
+    <!-- Crescent moon (Chandra) perched gracefully on left side of jata -->
+    <g transform="translate(521 169) rotate(-12)">
+      <circle cx="-4" cy="0" r="20" fill="#DCEAFF" opacity="0.18" filter="url(#softGlow)"/>
+      <path d="M4 -14 A15 15 0 1 0 10 11 A12.2 12.2 0 1 1 4 -14 Z"
+            fill="#F0F6FF" opacity="0.92"/>
+    </g>
+
+    <!-- Delicate flowing Ganga mist arc from crown -->
+    <path d="M548 148 C566 135 588 142 596 162 C601 175 595 189 584 198"
+          fill="none" stroke="#C7DDFC" stroke-width="1.5" stroke-linecap="round" opacity="0.34"/>
+  </g>
+
+  <!-- Poised Trishul with Damaru standing gracefully on the right -->
+  <g transform="rotate(4 824 390)">
+    <ellipse cx="824" cy="196" rx="34" ry="52" fill="#9BB9EC" opacity="0.12" filter="url(#softGlow)"/>
+    <path d="M822 236 L826 236 L827 632 L821 632 Z" fill="#0A1126" stroke="#A6C4F4" stroke-opacity="0.38" stroke-width="1.1"/>
+    <!-- Central spearhead prong -->
+    <path d="M824 128 C830 150 832 175 828 202 L826 238 L822 238 L820 202 C816 175 818 150 824 128 Z"
+          fill="#101B3B" stroke="#E4F0FF" stroke-opacity="0.62" stroke-width="1.3"/>
+    <!-- Curved flanking prongs -->
+    <path d="M822 234 C800 232 789 214 790 191 C791 175 798 164 792 151 C804 157 806 173 802 189 C799 206 807 221 822 224 Z"
+          fill="#101B3B" stroke="#E4F0FF" stroke-opacity="0.58" stroke-width="1.3"/>
+    <path d="M826 234 C848 232 859 214 858 191 C857 175 850 164 856 151 C844 157 842 173 846 189 C849 206 841 221 826 224 Z"
+          fill="#101B3B" stroke="#E4F0FF" stroke-opacity="0.58" stroke-width="1.3"/>
+    <ellipse cx="824" cy="238" rx="8.5" ry="3.2" fill="#2A4074" stroke="#E4F0FF" stroke-opacity="0.48" stroke-width="1"/>
+    <!-- Hourglass Damaru drum -->
+    <g transform="translate(824 266) rotate(-14)">
+      <path d="M-20 -11 L-5 -2 L5 -2 L20 -11 L20 11 L5 2 L-5 2 L-20 11 Z"
+            fill="#142147" stroke="#E4B554" stroke-opacity="0.66" stroke-width="1.3" stroke-linejoin="round"/>
+      <line x1="-18" y1="-9" x2="-18" y2="9" stroke="#E4F0FF" stroke-opacity="0.38" stroke-width="1"/>
+      <line x1="18" y1="-9" x2="18" y2="9" stroke="#E4F0FF" stroke-opacity="0.38" stroke-width="1"/>
+      <path d="M0 3 C-6 14 -12 18 -17 20 M0 3 C6 15 11 19 16 22" fill="none" stroke="#E4B554" stroke-opacity="0.55" stroke-width="1.1"/>
+      <circle cx="-18" cy="20" r="2.2" fill="#E4B554" opacity="0.65"/>
+      <circle cx="17" cy="22" r="2.2" fill="#E4B554" opacity="0.65"/>
+    </g>
+  </g>
+
+  <!-- Layered alpine foothills & nocturnal mist anchoring bottom -->
+  <path d="M0 720 L0 604 C120 578 240 598 370 584 C470 574 610 574 710 584 C840 598 960 578 1080 602 L1080 720 Z"
+        fill="#080E20" opacity="0.84"/>
+  <rect x="0" y="510" width="1080" height="210" fill="url(#mistUp)"/>
+  <path d="M-40 622 Q240 590 540 620 T1120 608 L1120 720 L-40 720 Z" fill="#152346" opacity="0.44"/>
+  <path d="M-40 664 Q300 640 620 664 T1120 652 L1120 720 L-40 720 Z" fill="#080F22" opacity="0.74"/>
+</svg>

@@ -27,6 +27,7 @@ import type {
 	KeyPopup,
 	KeyboardSubtype,
 	KeyboardTheme,
+	KeyboardThemePair,
 	PopupGroup
 } from './types';
 
@@ -104,6 +105,41 @@ export function getThemeById(themeId: string): KeyboardTheme {
 
 export function getDefaultThemeForMode(mode: 'light' | 'dark'): KeyboardTheme {
 	return getThemeById(mode === 'dark' ? 'akshar_himalayan_night' : 'akshar_parchment_day');
+}
+
+const THEME_PAIRS: KeyboardThemePair[] = keyboardThemes.themes
+	.filter((t) => !t.isNight && Boolean(t.counterpart) && Boolean(t.name) && Boolean(t.nameNe))
+	.map((day) => {
+		const night = THEMES_BY_ID.get(day.counterpart!) ?? day;
+		return {
+			day,
+			night,
+			name: day.name!,
+			nameNe: day.nameNe!
+		};
+	});
+
+/** Returns the 14 bundled day/night theme pairs in manifest order. */
+export function getThemePairs(): KeyboardThemePair[] {
+	return THEME_PAIRS;
+}
+
+/** Resolves a chosen theme (or pair half) to its day or night half matching the current mode. */
+export function resolveThemeForMode(themeId: string | null, mode: 'light' | 'dark'): KeyboardTheme {
+	if (!themeId) return getDefaultThemeForMode(mode);
+	const theme = THEMES_BY_ID.get(themeId);
+	if (!theme) return getDefaultThemeForMode(mode);
+	if (!theme.counterpart) return theme;
+	const wantNight = mode === 'dark';
+	if (theme.isNight === wantNight) return theme;
+	return THEMES_BY_ID.get(theme.counterpart) ?? theme;
+}
+
+/** True when two theme ids are the same theme or day/night counterparts of the same pair. */
+export function isSameThemePair(aId: string, bId: string): boolean {
+	if (aId === bId) return true;
+	const a = THEMES_BY_ID.get(aId);
+	return Boolean(a?.counterpart && a.counterpart === bId);
 }
 
 export function isDevanagariDirectLayout(layoutId: string): boolean {

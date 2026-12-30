@@ -141,8 +141,8 @@
 				),
 				pickText(
 					prefs.locale,
-					'Shipped 10 built-in Nepali themes, 9-step Quick Guide, Bikram Sambat calendar, animated Nepali stickers, and Language Lab.',
-					'१० नेपाली थिम, ९-चरण द्रुत मार्गदर्शन, विक्रम संवत् पात्रो, चल्ने नेपाली स्टिकर र भाषा ल्याब सञ्चालन।'
+					'Shipped 14 day and night themes (plus your own photo), 9-step Quick Guide, Bikram Sambat calendar, animated Nepali stickers, and Language Lab.',
+					'१४ दिन र रातका थिम (साथै आफ्नै फोटो), ९-चरण द्रुत मार्गदर्शन, विक्रम संवत् पात्रो, चल्ने नेपाली स्टिकर र भाषा ल्याब सञ्चालन।'
 				)
 			]
 		},

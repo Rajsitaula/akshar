@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <linearGradient id="csDaySky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E3ECF9"/>
+      <stop offset="48%" stop-color="#EDF2FA"/>
+      <stop offset="100%" stop-color="#F5EEF0"/>
+    </linearGradient>
+
+    <radialGradient id="chandraHaloDay" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#BBD2F4" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#E3ECF9" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="suryaHaloDay" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF5D6" stop-opacity="0.88"/>
+      <stop offset="48%" stop-color="#FCD99B" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#EDF2FA" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1080" height="720" fill="url(#csDaySky)"/>
+
+  <!-- Top-left Chandra (soft silky halo + upward crescent moon + 8-ray inner crest) -->
+  <g transform="translate(165 145)">
+    <circle cx="0" cy="0" r="138" fill="url(#chandraHaloDay)"/>
+    <path d="M 65.43,-29.96 A 72,72 0 1 1 -65.43,-29.96 A 58,58 0 0 0 65.43,-29.96 Z"
+          fill="#2B4B8C" opacity="0.28"/>
+    <polygon points="0,-37 6.5,-21.7 21.9,-27.9 15.7,-12.5 31,-6 15.7,0.5 21.9,15.9 6.5,9.7 0,25 -6.5,9.7 -21.9,15.9 -15.7,0.5 -31,-6 -15.7,-12.5 -21.9,-27.9 -6.5,-21.7"
+             fill="#3B5DA3" opacity="0.24"/>
+  </g>
+
+  <!-- Top-right Surya (soft silky halo + 12-ray sun) -->
+  <g transform="translate(915 145)">
+    <circle cx="0" cy="0" r="144" fill="url(#suryaHaloDay)"/>
+    <polygon points="0,-76 11.6,-43.5 38,-65.8 31.8,-31.8 65.8,-38 43.5,-11.6 76,0 43.5,11.6 65.8,38 31.8,31.8 38,65.8 11.6,43.5 0,76 -11.6,43.5 -38,65.8 -31.8,31.8 -65.8,38 -43.5,11.6 -76,0 -43.5,-11.6 -65.8,-38 -31.8,-31.8 -38,-65.8 -11.6,-43.5"
+             fill="#C86D18" opacity="0.28"/>
+    <circle cx="0" cy="0" r="35" fill="#E3982E" opacity="0.22"/>
+    <circle cx="0" cy="0" r="22" fill="#FFF7E2" opacity="0.58"/>
+  </g>
+
+  <!-- Subtle distant crimson-slate Himalayan ridge anchoring bottom edge -->
+  <polygon points="0,720 0,648 190,620 370,644 540,606 725,640 910,614 1080,642 1080,720"
+           fill="#9C2C46" opacity="0.12"/>
+  <polygon points="0,720 0,672 240,652 540,664 840,648 1080,668 1080,720"
+           fill="#2B4B8C" opacity="0.10"/>
+</svg>

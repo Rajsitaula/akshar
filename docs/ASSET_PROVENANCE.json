@@ -146,6 +146,19 @@
       "aboutlibraries_id": "florisboard-upstream"
     },
     {
+      "id": "akshar-theme-artwork",
+      "name": "Akshar Original Theme Background Artwork (20 PNG images)",
+      "asset_globs": [
+        "ime/theme/org.projectakshar.themes/images/*.png"
+      ],
+      "license_spdx": "Apache-2.0",
+      "license_status": "verified-open",
+      "copyright": "Copyright 2026 The Akshar Contributors. Original project artwork generated from tools/themes/generate_theme_art.py (6 PNGs) and tools/themes/svg/*.svg via tools/themes/render_svg_themes.mjs (14 PNGs).",
+      "source_url": "https://github.com/Rajsitaula/akshar",
+      "editions": ["offline", "voice", "full"],
+      "aboutlibraries_id": "florisboard-upstream"
+    },
+    {
       "id": "unicode-cldr-emoji-data",
       "name": "Unicode CLDR v48 Multi-Language Emoji Data",
       "asset_globs": [

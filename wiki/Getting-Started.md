@@ -94,7 +94,7 @@ Open the Smartbar quick-actions tray to access:
 ## Step 5: Personalize Appearance & Preferences
 
 Open the **Akshar** companion app to customize:
-- **Themes (`Snygg v2`):** Choose from 4 original Akshar themes - **Akshar Parchment (Day)**, **Akshar Himalayan (Night)**, **Akshar Rhododendron (Day)**, and **Akshar AMOLED (Night)** - plus 6 upstream FlorisBoard themes.
+- **Themes:** Choose from 14 themes, each with day and night, in a two-column picker, or pick your own photo in **Settings > Themes** (the photo stays on the phone).
 - **App Language:** Switch the companion app UI between **English** and **नेपाली** (`values-ne`, 1,015+ localized strings).
 - **Keyboard Height & Window Modes:** Use standard full-width, one-handed compact (left/right), or freely resizable floating mode.
 - **Personal Dictionary & Shortcuts:** Add custom Nepali/English names or text-expansion shortcuts in **Settings → Dictionary → Personal dictionary** (stored 100% locally and excluded from Android cloud backups).
