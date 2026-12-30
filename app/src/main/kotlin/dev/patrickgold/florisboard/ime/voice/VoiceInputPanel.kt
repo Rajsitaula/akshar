@@ -171,6 +171,7 @@ fun VoiceInputPanel(
         blockedField = blockedField,
         choice = session.choice,
         systemOnDeviceFailedLanguages = failedLanguages,
+        privateSession = activeState.isIncognitoMode || activeInfo.imeOptions.flagNoPersonalizedLearning,
     )
     val decision = remember(environment, request) { VoiceEngineSelector.decide(environment, request) }
     val engineOptions = remember(environment, request) { VoiceEngineSelector.engineOptions(environment, request) }
@@ -283,6 +284,11 @@ fun VoiceInputPanel(
 
     LaunchedEffect(blockedField) {
         if (blockedField) session.cancel()
+    }
+
+    // Incognito was switched on while a recognizer that may use the network was listening.
+    LaunchedEffect(decision) {
+        if (decision is VoiceDecision.PrivateSessionOnDeviceOnly) session.cancel()
     }
 
     // The screen turned off: stop, and return to the keyboard so nothing looks active on unlock.
@@ -554,6 +560,13 @@ fun VoiceInputPanel(
                     is VoicePanelScreen.SystemUnavailable -> VoiceNotice(
                         icon = Icons.Default.MicOff,
                         message = VoicePanelStrings.SYSTEM_UNAVAILABLE,
+                        layout = layout,
+                        primary = if (screen.canDictateNepali) dictateNepali else null,
+                    )
+
+                    is VoicePanelScreen.PrivateSessionOnDeviceOnly -> VoiceNotice(
+                        icon = Icons.Default.MicOff,
+                        message = VoicePanelStrings.PRIVATE_SESSION,
                         layout = layout,
                         primary = if (screen.canDictateNepali) dictateNepali else null,
                     )

@@ -8,13 +8,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Offline Nepali Word Language Model Pack (`open-sa`, CC BY-SA 4.0)
-- **Bundled offline in every edition (`app/src/main/assets/ime/lm/ne_NP/open-sa/`):** the pruned 2.5 MB `open-sa` Nepali 3-gram word language model (`ne-open-sa-3g-p1e-6g.aklm`, 2,483,130 bytes, 94,301 words, order 3, AKLM/1) ships as a separately licensed CC BY-SA 4.0 data pack with `PACK.json` and full `LICENSE` text (owner approval of 2026-12-25). Voice dictation and typing share one read-only memory-mapped instance (`AksharLanguageModels`) with zero runtime downloads, zero native code, and zero network permissions added.
-- **Provenance, licensing & packaging guards:** added `tools/provenance/language_model.py`, wired `@@LANGUAGE_MODEL_NOTICE@@` into `tools/provenance/sync.py` (`NOTICE` and `app/src/main/assets/license/notice.txt`), added the `akshar-nepali-lm-open-sa` record in `docs/ASSET_PROVENANCE.json`, AboutLibraries entries (`akshar-nepali-lm-open-sa.json` + `lm-open-sa-cc-by-sa-4.0.json`), CycloneDX SBOM component + APK validation in `tools/sbom/`, packaging guard verification in `scripts/ci/packaged_assets.py`, and F-Droid metadata notes. Kept completely separate from `akshar_ne_v1.akd` and Apache-2.0 code.
-- **Privacy check on the shipped file:** verified 0 vocabulary words with digits, Latin letters, URLs or e-mails; 0 e-mails or phone numbers in `META`; 0 adjacent person-name pairs or honorific-followed n-grams; 0 stored unigrams, bigrams or trigrams with occurrence count <= 1 across the 95,676 training documents; and `tools/lm/reconstruct.py` passed (`spans_recovered_from_one_document: 0`, `spans_of_chosen_words_only_from_one_document: 0`).
-- **Measured (Raspberry Pi 5, desktop JVM 17; not an Android device):**
-  - **Voice (FLEURS dev, 305 clips, 5,216 reference words; FLEURS test untouched):** live pipeline + text stage (`grammar`/`punct`) WER drops from 32.67% to 30.71% (-1.96 pp; half A 31.46% to 29.48%, half B 33.95% to 32.02%; 47 words right became wrong, 95 wrong became right, net +48); live decoder WER drops from 32.84% to 30.89% (-1.95 pp); `voice_score.py` normalised WER drops from 31.42% to 29.37% (-2.05 pp). Cached single-thread decode time moves from 0.304 to 0.482 ms/s of audio; file map load takes 38 to 62 ms (~0 MB managed heap) and `ShrotaVocabularyBound` takes 217 ms and 4.4 MB of heap while the voice engine is loaded.
-  - **Typing (`seed`, `v2_realworld`, `lm-typing`; `v3_heldout` untouched):** 0 regressions on any set (Romanized words, Romanized sentences, spelling correction, Unicode composition, and GoldenVectors unchanged). Next-word prediction improves on `seed` sentences (Top-1 9.57% to 11.70%, Top-3 14.89% to 20.21%), `v2_realworld` contextual (Top-3/Top-5 95.56% to 97.78%), `v2_realworld` sentences (Top-1 8.95% to 12.63%, Top-3 12.63% to 21.58%), and running dev text (Top-1 1.40% to 8.00%, Top-3 2.50% to 15.07%, 0 words outside lexicon). Key p95 latency unchanged (0.82 vs 1.01 ms); next-word prediction p95 0.16 to 0.30 ms.
+### Words Chosen by Sentence Context (`open-sa` Language Model Pack)
+- **Bundled offline in every edition**: a 2.5 MB Nepali word language model (94,301 words; OpenSLR 54 transcripts, Nepali Wikipedia and Wikibooks; CC BY-SA 4.0, kept as a separately licensed pack in `ime/lm/ne_NP/open-sa/`). Voice typing and typing share it. No download and no new permission.
+- **Voice typing**: word error rate 32.67 % before, 30.71 % after (FLEURS dev, 305 clips; 95 wrong words became right, 47 right words became wrong). Next-word suggestions are right more often (first place 1.40 % to 8.00 % on running text); Romanized typing is unchanged on the test sets. Measured on a Raspberry Pi 5 with a desktop JVM, not on a phone.
+- **Privacy check of the file**: no digits, addresses, e-mails or phone numbers, no word sequence seen fewer than three times, and no text of a single document can be rebuilt from it.
+
+### Security
+- **Language Lab votes and reports**: one visitor could vote on the same entry again by changing the browser's User-Agent header, and so confirm an entry alone. The voter is now identified by the network address only (IPv4 address, or IPv6 /64), and the rate limits use the same rule.
+- **Voice typing in private sessions (Full edition)**: while incognito is on, or in a field that asks keyboards not to learn, a speech service that may send audio off the phone no longer starts, even when it was allowed earlier. On-device recognition is unchanged.
+
+### Themes
+- Updated all built-in and dynamic colour themes to Material 3 Expressive shapes and tonal roles (rounded function keys, pill Space and Enter, shape-morphing pressed keys, flat zero-shadow keys, and translucent keys over picture backgrounds).
+- Simplified theme selection to a plain two-column picker with a keyboard preview and name.
+- Paired built-in themes into 14 day and night themes that follow light and dark mode automatically: Akshar, Shivaratri, Dashain, Tihar, Kumari, Everest, Chandra Surya, Jhanda, Rastriya, Dhaka, Daura, Rhododendron, Black & White, and Classic.
+- Added original day and night background artwork for Shivaratri, Dashain, Tihar, Kumari, and Rhododendron (laliguras flowers), plus day or night counterparts for Everest, Chandra Surya, Rastriya, Dhaka, and Daura.
+- Redrew Jhanda as the flag of Nepal in its official proportions, with the moon and the sun.
+- Kept day mode backgrounds pale so the pictures stay quiet behind the letters.
+- Added support for creating a theme from your own photo in **Settings > Themes** (the photo stays on the phone).
+- Updated the website theme picker to the same 14 day and night themes in a two-column grid with Nepali names when the site language is Nepali.
 
 ---
 

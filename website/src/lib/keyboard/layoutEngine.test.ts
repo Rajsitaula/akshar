@@ -8,6 +8,9 @@ import {
 	formatKeycapDisplay,
 	getDefaultThemeForMode,
 	getNextLayoutId,
+	getThemePairs,
+	isSameThemePair,
+	resolveThemeForMode,
 	type AksharLayoutId
 } from './layoutEngine';
 
@@ -146,17 +149,80 @@ describe('Akshar native keyboard layoutEngine', () => {
 		}
 	});
 
-	it('generates CSS tokens for all 16 Akshar themes', () => {
-		expect(keyboardThemes.themes).toHaveLength(16);
+	it('generates CSS tokens for all 32 Akshar themes and resolves all 14 day/night pairs', () => {
+		expect(keyboardThemes.themes).toHaveLength(32);
 		expect(getDefaultThemeForMode('light').id).toBe('akshar_parchment_day');
 		expect(getDefaultThemeForMode('dark').id).toBe('akshar_himalayan_night');
+
+		const pairs = getThemePairs();
+		expect(pairs).toHaveLength(14);
+		expect(pairs.map((p) => p.name)).toEqual([
+			'Akshar',
+			'Shivaratri',
+			'Dashain',
+			'Tihar',
+			'Kumari',
+			'Everest',
+			'Chandra Surya',
+			'Jhanda',
+			'Rastriya',
+			'Dhaka',
+			'Daura',
+			'Rhododendron',
+			'Black & White',
+			'Classic'
+		]);
+		expect(pairs[1].nameNe).toBe('शिवरात्री');
+		expect(pairs[2].nameNe).toBe('दशैं');
+		expect(pairs[3].nameNe).toBe('तिहार');
+		expect(pairs[4].nameNe).toBe('कुमारी');
+
+		for (const pair of pairs) {
+			expect(resolveThemeForMode(pair.day.id, 'light').id).toBe(pair.day.id);
+			expect(resolveThemeForMode(pair.day.id, 'dark').id).toBe(pair.night.id);
+			expect(resolveThemeForMode(pair.night.id, 'light').id).toBe(pair.day.id);
+			expect(resolveThemeForMode(pair.night.id, 'dark').id).toBe(pair.night.id);
+			expect(isSameThemePair(pair.day.id, pair.night.id)).toBe(true);
+			expect(isSameThemePair(pair.night.id, pair.day.id)).toBe(true);
+		}
+		expect(resolveThemeForMode(null, 'light').id).toBe('akshar_parchment_day');
+		expect(resolveThemeForMode(null, 'dark').id).toBe('akshar_himalayan_night');
 
 		for (const theme of keyboardThemes.themes) {
 			const css = buildThemeCssStyle(theme);
 			expect(css).toContain('--kb-primary:');
 			expect(css).toContain('--kb-bg:');
 			expect(css).toContain('--kb-surface:');
+			expect(css).toContain('--kb-func-surface:');
+			expect(css).toContain('--kb-on-func:');
+			expect(css).toContain('--kb-space-surface:');
+			expect(css).toContain('--kb-surface-pressed:');
+			expect(css).toContain('--kb-active-bg:');
+			expect(css).toContain('--kb-key-shadow: none');
+			expect(css).toContain('--kb-shape-letter: 12px');
+			expect(css).toContain('--kb-shape-func: 16px');
+			expect(css).toContain('--kb-shape-pill: 9999px');
 		}
+
+		// Verify function-key classification aligns with M3 Expressive key[code=...] rules.
+		const romRows = buildKeyboardRows({
+			layoutId: 'nepali_romanized',
+			mode: 'characters',
+			shiftState: 'unshifted',
+			fieldType: 'default',
+			showNumberRow: false
+		});
+		const shiftRow = romRows[2];
+		const bottomRow = romRows[3];
+		expect(shiftRow[0].isFunctionKey).toBe(true); // Shift
+		expect(shiftRow[1].isFunctionKey).toBe(false); // Letter
+		expect(shiftRow[shiftRow.length - 1].isFunctionKey).toBe(true); // Delete
+		expect(bottomRow[0].isFunctionKey).toBe(true); // ?123
+		expect(bottomRow[1].isFunctionKey).toBe(true); // ,
+		expect(bottomRow[2].isFunctionKey).toBe(true); // Emoji
+		expect(bottomRow[3].isFunctionKey).toBe(false); // Space (pill, own role)
+		expect(bottomRow[4].isFunctionKey).toBe(true); // ।
+		expect(bottomRow[5].isFunctionKey).toBe(false); // Enter (primary pill)
 	});
 
 	it('separates Preeti Half-Shift from Traditional Bakaman on both normal and shifted layers with authentic hints, popups, aria labels, and composition', () => {

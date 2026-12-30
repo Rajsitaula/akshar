@@ -44,7 +44,7 @@ export const POST: RequestHandler = async ({ params, request, getClientAddress }
 		);
 	}
 
-	const voterFingerprint = deriveClientFingerprint(ip, request.headers.get('user-agent'));
+	const voterFingerprint = deriveClientFingerprint(ip);
 	const service = getContributionService();
 	const result = await service.voteOnContribution(params.id, {
 		voterFingerprint,

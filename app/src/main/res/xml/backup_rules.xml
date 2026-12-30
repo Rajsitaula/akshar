@@ -9,14 +9,18 @@
         path="jetpref_datastore"/>
     <include
         domain="file"
-        path="ime"/>
+        path="ime/keyboard"/>
+    <include
+        domain="file"
+        path="ime/languagepack"/>
     <!--
-        Personal dictionary, learned vocabulary, and clipboard databases are
-        intentionally excluded from Android Auto Backup (API 30 and below) by
-        omission. Once any <include> rule is present, backup rules use
-        allowlist semantics: only the paths included above are backed up, and
-        no "database" domain path is included. An explicit <exclude> here is
-        rejected by Android Lint (FullBackupContent) because the path is not
-        inside an included path.
+        Personal dictionary, learned vocabulary, clipboard databases, and user
+        themes (including photo themes under ime/theme) are intentionally
+        excluded from Android Auto Backup (API 30 and below) by omission.
+        Once any <include> rule is present, backup rules use allowlist
+        semantics: only the paths included above are backed up, and no
+        "database" domain path or ime/theme path is included. An explicit
+        <exclude> here is rejected by Android Lint (FullBackupContent) because
+        the path is not inside an included path.
     -->
 </full-backup-content>

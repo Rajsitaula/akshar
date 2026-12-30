@@ -27,6 +27,7 @@ import type {
 	KeyPopup,
 	KeyboardSubtype,
 	KeyboardTheme,
+	KeyboardThemePair,
 	PopupGroup
 } from './types';
 
@@ -51,9 +52,27 @@ export interface ResolvedKey {
 	isShift: boolean;
 	isDelete: boolean;
 	isModifier: boolean;
+	isFunctionKey: boolean;
 	popupItems: ResolvedPopupItem[];
 	ariaLabel: string;
 }
+
+const FUNCTION_KEY_CODES = new Set([
+	-227, -212, -205, -204, -203, -202, -201, -13, -11, -7, 44, 46, 2404, 8204, 8205
+]);
+
+const FUNCTION_KEY_ACTIONS = new Set([
+	'LANGUAGE_SWITCH',
+	'IME_UI_MODE_MEDIA',
+	'VIEW_NUMERIC_ADVANCED',
+	'VIEW_NUMERIC',
+	'VIEW_SYMBOLS2',
+	'VIEW_SYMBOLS',
+	'VIEW_CHARACTERS',
+	'CAPS_LOCK',
+	'SHIFT',
+	'DELETE'
+]);
 
 export interface ResolvedPopupItem {
 	label: string;
@@ -104,6 +123,41 @@ export function getThemeById(themeId: string): KeyboardTheme {
 
 export function getDefaultThemeForMode(mode: 'light' | 'dark'): KeyboardTheme {
 	return getThemeById(mode === 'dark' ? 'akshar_himalayan_night' : 'akshar_parchment_day');
+}
+
+const THEME_PAIRS: KeyboardThemePair[] = keyboardThemes.themes
+	.filter((t) => !t.isNight && Boolean(t.counterpart) && Boolean(t.name) && Boolean(t.nameNe))
+	.map((day) => {
+		const night = THEMES_BY_ID.get(day.counterpart!) ?? day;
+		return {
+			day,
+			night,
+			name: day.name!,
+			nameNe: day.nameNe!
+		};
+	});
+
+/** Returns the 14 bundled day/night theme pairs in manifest order. */
+export function getThemePairs(): KeyboardThemePair[] {
+	return THEME_PAIRS;
+}
+
+/** Resolves a chosen theme (or pair half) to its day or night half matching the current mode. */
+export function resolveThemeForMode(themeId: string | null, mode: 'light' | 'dark'): KeyboardTheme {
+	if (!themeId) return getDefaultThemeForMode(mode);
+	const theme = THEMES_BY_ID.get(themeId);
+	if (!theme) return getDefaultThemeForMode(mode);
+	if (!theme.counterpart) return theme;
+	const wantNight = mode === 'dark';
+	if (theme.isNight === wantNight) return theme;
+	return THEMES_BY_ID.get(theme.counterpart) ?? theme;
+}
+
+/** True when two theme ids are the same theme or day/night counterparts of the same pair. */
+export function isSameThemePair(aId: string, bId: string): boolean {
+	if (aId === bId) return true;
+	const a = THEMES_BY_ID.get(aId);
+	return Boolean(a?.counterpart && a.counterpart === bId);
 }
 
 export function isDevanagariDirectLayout(layoutId: string): boolean {
@@ -391,6 +445,11 @@ function buildResolvedKey(
 		leaf.action === 'VIEW_CHARACTERS' ||
 		leaf.action === 'VIEW_NUMERIC_ADVANCED';
 	const isModifier = isShift || isDelete || isViewSwitch || leaf.type === 'modifier' || leaf.type === 'system_gui';
+	const isFunctionKey =
+		!isSpace &&
+		!isEnter &&
+		((leaf.code !== undefined && FUNCTION_KEY_CODES.has(leaf.code)) ||
+			(leaf.action !== undefined && FUNCTION_KEY_ACTIONS.has(leaf.action)));
 
 	let label = leaf.label ?? '';
 	if (isViewSwitch) {
@@ -438,6 +497,7 @@ function buildResolvedKey(
 		isShift,
 		isDelete,
 		isModifier,
+		isFunctionKey,
 		popupItems,
 		ariaLabel: getAriaLabel(leaf, displayLabel, subtype)
 	};
@@ -594,38 +654,66 @@ export function buildThemeCssStyle(theme: KeyboardTheme): string {
 	const c = theme.colors;
 	const primary = c['--primary'] ?? '#C8102E';
 	const primaryVariant = c['--primary-variant'] ?? '#A20D25';
-	const secondary = c['--secondary'] ?? '#C98A2E';
-	const background = c['--background'] ?? '#EFEAE2';
-	const backgroundVariant = c['--background-variant'] ?? '#E5DDD2';
-	const surface = c['--surface'] ?? '#FAF6F0';
-	const surfaceVariant = c['--surface-variant'] ?? '#EAE2D6';
+	const primaryContainer = c['--primary-container'] ?? c['--surface-variant'] ?? '#FFD6D4';
+	const onPrimaryContainer = c['--on-primary-container'] ?? c['--on-surface'] ?? '#1B2A4A';
+	const secondary = c['--secondary'] ?? '#565B6C';
+	const secondaryContainer = c['--secondary-container'] ?? c['--surface'] ?? '#DADFF3';
+	const onSecondaryContainer = c['--on-secondary-container'] ?? c['--on-surface'] ?? '#1B2A4A';
+	const tertiaryContainer = c['--tertiary-container'] ?? c['--auto-commit-surface'] ?? '#FFD9AE';
+	const onTertiaryContainer = c['--on-tertiary-container'] ?? c['--on-auto-commit-surface'] ?? '#402700';
+	const background = c['--background'] ?? '#F4E6D4';
+	const backgroundVariant = c['--background-variant'] ?? '#FCEFDE';
+	const surface = c['--surface'] ?? '#FFFFFF';
+	const panelSurface = c['--panel-surface'] ?? surface;
+	const funcSurface = c['--key-function-surface'] ?? secondaryContainer;
+	const spaceSurface = c['--key-space-surface'] ?? c['--surface-container-high'] ?? surface;
 	const onPrimary = c['--on-primary'] ?? '#FFFFFF';
 	const onBackground = c['--on-background'] ?? '#1B2A4A';
 	const onBackgroundDisabled = c['--on-background-disabled'] ?? 'rgba(27,42,74,0.35)';
 	const onSurface = c['--on-surface'] ?? '#1B2A4A';
 	const onSurfaceVariant = c['--on-surface-variant'] ?? '#4A5878';
-	const autoCommitBg = c['--auto-commit-surface'] ?? surface;
-	const onAutoCommit = c['--on-auto-commit-surface'] ?? primary;
-	const popupBg = c['--popup-surface'] ?? surface;
-	const popupFocus = c['--focused-popup-surface'] ?? surfaceVariant;
-	const keyBorder = c['--key-border'] ?? (theme.isNight ? 'rgba(255,255,255,0.06)' : 'rgba(27,42,74,0.08)');
+	const autoCommitBg = c['--auto-commit-surface'] ?? tertiaryContainer;
+	const onAutoCommit = c['--on-auto-commit-surface'] ?? onTertiaryContainer;
+	const popupBg = c['--popup-surface'] ?? c['--surface-container-highest'] ?? panelSurface;
+	const popupFocus = c['--focused-popup-surface'] ?? primaryContainer;
+	// M3 Expressive: plain keys rely on tonal contrast, not outlines; hairline only when stylesheet sets --key-border.
+	const capBorder = theme.borderless ? 'transparent' : (c['--key-border'] ?? 'transparent');
+	const panelBorder =
+		c['--outline-variant'] ?? (theme.isNight ? 'rgba(255,255,255,0.14)' : 'rgba(27,42,74,0.14)');
+	const keyBorder = c['--key-border'] ?? panelBorder;
 	const spacer = c['--spacer-color'] ?? (theme.isNight ? 'rgba(255,255,255,0.2)' : 'rgba(27,42,74,0.2)');
-	const keyShadow =
-		theme.borderless || theme.isNight
-			? 'none'
-			: '0 1.5px 0 rgba(27, 42, 74, 0.14), 0 1px 2px rgba(27, 42, 74, 0.06)';
+	const noKeyShadow =
+		theme.borderless ||
+		theme.isNight ||
+		theme.rules?.key?.['shadow-elevation'] === '0dp' ||
+		Boolean(theme.backgroundImage);
+	const keyShadow = noKeyShadow
+		? 'none'
+		: '0 1.5px 0 rgba(27, 42, 74, 0.14), 0 1px 2px rgba(27, 42, 74, 0.06)';
 	const smartbarBg = c['--smartbar-background'] ?? 'transparent';
 
 	const vars = [
 		`--kb-primary: ${primary}`,
 		`--kb-primary-variant: ${primaryVariant}`,
+		`--kb-primary-container: ${primaryContainer}`,
+		`--kb-on-primary-container: ${onPrimaryContainer}`,
 		`--kb-secondary: ${secondary}`,
+		`--kb-secondary-container: ${secondaryContainer}`,
+		`--kb-on-secondary-container: ${onSecondaryContainer}`,
+		`--kb-tertiary-container: ${tertiaryContainer}`,
+		`--kb-on-tertiary-container: ${onTertiaryContainer}`,
 		`--kb-bg: ${background}`,
 		`--kb-bg-variant: ${backgroundVariant}`,
 		`--kb-smartbar-bg: ${smartbarBg}`,
 		`--kb-surface: ${theme.borderless ? 'transparent' : surface}`,
-		`--kb-surface-solid: ${surface}`,
-		`--kb-surface-pressed: ${surfaceVariant}`,
+		`--kb-surface-solid: ${panelSurface}`,
+		`--kb-func-surface: ${theme.borderless ? 'transparent' : funcSurface}`,
+		`--kb-on-func: ${theme.borderless ? onSurface : onSecondaryContainer}`,
+		`--kb-space-surface: ${spaceSurface}`,
+		`--kb-surface-pressed: ${primaryContainer}`,
+		`--kb-on-pressed: ${onPrimaryContainer}`,
+		`--kb-active-bg: ${tertiaryContainer}`,
+		`--kb-on-active: ${onTertiaryContainer}`,
 		`--kb-on-primary: ${onPrimary}`,
 		`--kb-on-bg: ${onBackground}`,
 		`--kb-on-bg-disabled: ${onBackgroundDisabled}`,
@@ -635,9 +723,16 @@ export function buildThemeCssStyle(theme: KeyboardTheme): string {
 		`--kb-on-auto-commit: ${onAutoCommit}`,
 		`--kb-popup-bg: ${popupBg}`,
 		`--kb-popup-focus: ${popupFocus}`,
-		`--kb-key-border: ${theme.borderless ? 'transparent' : keyBorder}`,
+		`--kb-cap-border: ${capBorder}`,
+		`--kb-key-border: ${keyBorder}`,
+		`--kb-panel-border: ${panelBorder}`,
 		`--kb-spacer: ${spacer}`,
-		`--kb-key-shadow: ${keyShadow}`
+		`--kb-key-shadow: ${keyShadow}`,
+		`--kb-shape-letter: 12px`,
+		`--kb-shape-pressed-letter: 20px`,
+		`--kb-shape-func: 16px`,
+		`--kb-shape-large: 28px`,
+		`--kb-shape-pill: 9999px`
 	];
 
 	if (theme.backgroundImage) {

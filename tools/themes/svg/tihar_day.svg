@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <!-- Bright sunlit marigold Tihar courtyard gradient -->
+    <linearGradient id="tiharDayBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDEFD0"/>
+      <stop offset="44%" stop-color="#FCE7BA"/>
+      <stop offset="84%" stop-color="#F8D596"/>
+      <stop offset="100%" stop-color="#EFBF74"/>
+    </linearGradient>
+
+    <radialGradient id="daySun" cx="50%" cy="40%" r="54%">
+      <stop offset="0%" stop-color="#FFFDF2" stop-opacity="0.72"/>
+      <stop offset="56%" stop-color="#FDE3AD" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#F4C57A" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="flameAuraDay" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFC22E" stop-opacity="0.56"/>
+      <stop offset="50%" stop-color="#E87C18" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#E87C18" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="flameGradDay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF9DF"/>
+      <stop offset="50%" stop-color="#F8AC22"/>
+      <stop offset="100%" stop-color="#D85810"/>
+    </linearGradient>
+
+    <linearGradient id="clayBowlDay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D06630"/>
+      <stop offset="56%" stop-color="#A0401C"/>
+      <stop offset="100%" stop-color="#6B2812"/>
+    </linearGradient>
+
+    <!-- Sculpted 8-petal layered Sayapatri marigold rosette -->
+    <g id="mgPetalDay">
+      <path d="M0 0 C-3.4 -4.4 -3.8 -8.8 0 -11 C3.8 -8.8 3.4 -4.4 0 0 Z" fill="#E86E0E"/>
+      <path d="M0 0 C-2.2 -3.2 -2.4 -6.6 0 -8.5 C2.4 -6.6 2.2 -3.2 0 0 Z" fill="#FDBE24"/>
+    </g>
+    <g id="marigoldDay">
+      <use href="#mgPetalDay" transform="rotate(0)"/><use href="#mgPetalDay" transform="rotate(45)"/>
+      <use href="#mgPetalDay" transform="rotate(90)"/><use href="#mgPetalDay" transform="rotate(135)"/>
+      <use href="#mgPetalDay" transform="rotate(180)"/><use href="#mgPetalDay" transform="rotate(225)"/>
+      <use href="#mgPetalDay" transform="rotate(270)"/><use href="#mgPetalDay" transform="rotate(315)"/>
+      <circle cx="0" cy="0" r="4.8" fill="#FFD442"/>
+      <circle cx="0" cy="0" r="2.6" fill="#C44412"/>
+      <circle cx="0" cy="0" r="1.2" fill="#FFF2A6"/>
+    </g>
+
+    <g id="makhamaliDay">
+      <circle cx="0" cy="0" r="7.5" fill="#B22866"/>
+      <circle cx="-2" cy="-2" r="4.5" fill="#D84888" opacity="0.84"/>
+      <circle cx="2" cy="1.5" r="3.2" fill="#F076AC" opacity="0.58"/>
+    </g>
+
+    <path id="leafDay" d="M0 -10 C4.5 -5 4.5 5 0 10 C-4.5 5 -4.5 -5 0 -10 Z" fill="#3B8E4C"/>
+
+    <g id="diyoDay">
+      <circle cx="0" cy="-26" r="42" fill="url(#flameAuraDay)"/>
+      <path d="M0 -52 C9 -37 12.5 -25 9.2 -14 C6 -6.5 -6 -6.5 -9.2 -14 C-12.5 -25 -9 -37 0 -52 Z" fill="url(#flameGradDay)"/>
+      <path d="M0 -37 C4 -27 5 -19 3.4 -13 C1.8 -9 -1.8 -9 -3.4 -13 C-5 -19 -4 -27 0 -37 Z" fill="#FFFBE8"/>
+      <path d="M-36 -2 C-32 15 -16 22 0 22 C16 22 32 15 36 -2 C20 4 -20 4 -36 -2 Z" fill="url(#clayBowlDay)"/>
+      <ellipse cx="0" cy="-2" rx="31" ry="5.8" fill="#7D3216"/>
+      <ellipse cx="0" cy="-2" rx="22" ry="3.6" fill="#F09E24" opacity="0.70"/>
+      <path d="M-33 -2 Q0 5.5 33 -2" fill="none" stroke="#FCD882" stroke-opacity="0.78" stroke-width="1.3"/>
+      <g fill="#F8D270" opacity="0.70">
+        <circle cx="-17" cy="9.5" r="1.4"/><circle cx="-8.5" cy="12.5" r="1.4"/>
+        <circle cx="0" cy="13.5" r="1.6"/><circle cx="8.5" cy="12.5" r="1.4"/><circle cx="17" cy="9.5" r="1.4"/>
+      </g>
+    </g>
+
+    <g id="mandalaSpokeDay">
+      <path d="M0 -252 C20 -218 26 -188 0 -166 C-26 -188 -20 -218 0 -252 Z"
+            fill="none" stroke="#CE5C12" stroke-width="1.4"/>
+      <path d="M0 -240 C13 -214 16 -192 0 -174 C-16 -192 -13 -214 0 -240 Z"
+            fill="#E87416" opacity="0.32" stroke="#C84618" stroke-width="0.85" stroke-opacity="0.54"/>
+      <circle cx="0" cy="-260" r="2.8" fill="#C4381E"/>
+      <path d="M18 -182 Q36 -170 46 -152" fill="none" stroke="#D88014" stroke-width="0.95" opacity="0.58"/>
+      <path d="M0 -158 L14 -128 L0 -102 L-14 -128 Z" fill="none" stroke="#D88014" stroke-width="1.3"/>
+      <path d="M0 -146 L7 -128 L0 -114 L-7 -128 Z" fill="#EA8E1C" opacity="0.30"/>
+      <path d="M0 -94 C10 -78 10 -60 0 -46 C-10 -60 -10 -78 0 -94 Z"
+            fill="none" stroke="#C4381E" stroke-width="1.2"/>
+    </g>
+  </defs>
+
+  <rect width="1080" height="720" fill="url(#tiharDayBg)"/>
+  <rect width="1080" height="720" fill="url(#daySun)"/>
+
+  <!-- Bright sunlit courtyard Rangoli / Mandala watermark behind keys -->
+  <g transform="translate(540 375)" opacity="0.24">
+    <circle cx="0" cy="0" r="268" fill="none" stroke="#CE5C12" stroke-width="1" stroke-dasharray="3 6"/>
+    <circle cx="0" cy="0" r="164" fill="none" stroke="#CE5C12" stroke-width="1.2"/>
+    <circle cx="0" cy="0" r="98" fill="none" stroke="#D88014" stroke-width="1.1"/>
+    <circle cx="0" cy="0" r="44" fill="none" stroke="#C4381E" stroke-width="1.4"/>
+    <circle cx="0" cy="0" r="20" fill="#EC961E" opacity="0.46"/>
+    <circle cx="0" cy="0" r="9" fill="#C4381E" opacity="0.42"/>
+    <use href="#mandalaSpokeDay" transform="rotate(0)"/><use href="#mandalaSpokeDay" transform="rotate(22.5)"/>
+    <use href="#mandalaSpokeDay" transform="rotate(45)"/><use href="#mandalaSpokeDay" transform="rotate(67.5)"/>
+    <use href="#mandalaSpokeDay" transform="rotate(90)"/><use href="#mandalaSpokeDay" transform="rotate(112.5)"/>
+    <use href="#mandalaSpokeDay" transform="rotate(135)"/><use href="#mandalaSpokeDay" transform="rotate(157.5)"/>
+    <use href="#mandalaSpokeDay" transform="rotate(180)"/><use href="#mandalaSpokeDay" transform="rotate(202.5)"/>
+    <use href="#mandalaSpokeDay" transform="rotate(225)"/><use href="#mandalaSpokeDay" transform="rotate(247.5)"/>
+    <use href="#mandalaSpokeDay" transform="rotate(270)"/><use href="#mandalaSpokeDay" transform="rotate(292.5)"/>
+    <use href="#mandalaSpokeDay" transform="rotate(315)"/><use href="#mandalaSpokeDay" transform="rotate(337.5)"/>
+  </g>
+
+  <!-- Lush bright Sayapatri & Makhamali Toran garlands framing top & upper corners -->
+  <g id="marigold-garlands-day" opacity="0.68">
+    <path d="M-10 30 Q148 156 306 28 Q540 124 774 28 Q932 156 1090 30"
+          fill="none" stroke="#C06E18" stroke-width="2.2" opacity="0.72"/>
+    <line x1="28" y1="30" x2="28" y2="278" stroke="#C06E18" stroke-width="1.6" opacity="0.60"/>
+    <line x1="1052" y1="30" x2="1052" y2="278" stroke="#C06E18" stroke-width="1.6" opacity="0.60"/>
+
+    <use href="#marigoldDay" transform="translate(28 60) scale(1.26)"/>
+    <use href="#marigoldDay" transform="translate(28 90) scale(1.22)"/>
+    <use href="#leafDay" transform="translate(28 118)"/>
+    <use href="#makhamaliDay" transform="translate(28 140) scale(1.08)"/>
+    <use href="#marigoldDay" transform="translate(28 168) scale(1.18)"/>
+    <use href="#marigoldDay" transform="translate(28 198) scale(1.12)"/>
+    <use href="#leafDay" transform="translate(28 224)"/>
+    <use href="#marigoldDay" transform="translate(28 250) scale(1.02)"/>
+    <use href="#makhamaliDay" transform="translate(28 274) scale(0.88)"/>
+
+    <use href="#marigoldDay" transform="translate(1052 60) scale(1.26)"/>
+    <use href="#marigoldDay" transform="translate(1052 90) scale(1.22)"/>
+    <use href="#leafDay" transform="translate(1052 118)"/>
+    <use href="#makhamaliDay" transform="translate(1052 140) scale(1.08)"/>
+    <use href="#marigoldDay" transform="translate(1052 168) scale(1.18)"/>
+    <use href="#marigoldDay" transform="translate(1052 198) scale(1.12)"/>
+    <use href="#leafDay" transform="translate(1052 224)"/>
+    <use href="#marigoldDay" transform="translate(1052 250) scale(1.02)"/>
+    <use href="#makhamaliDay" transform="translate(1052 274) scale(0.88)"/>
+
+    <!-- Left Swag -->
+    <use href="#marigoldDay" transform="translate(52 60) scale(1.22)"/>
+    <use href="#marigoldDay" transform="translate(80 78) scale(1.26)"/>
+    <use href="#leafDay" transform="translate(106 90) rotate(20)"/>
+    <use href="#marigoldDay" transform="translate(128 96) scale(1.32)"/>
+    <use href="#makhamaliDay" transform="translate(156 98) scale(1.10)"/>
+    <use href="#marigoldDay" transform="translate(184 95) scale(1.32)"/>
+    <use href="#leafDay" transform="translate(210 86) rotate(-20)"/>
+    <use href="#marigoldDay" transform="translate(234 74) scale(1.24)"/>
+    <use href="#marigoldDay" transform="translate(264 56) scale(1.18)"/>
+    <use href="#marigoldDay" transform="translate(294 36) scale(1.12)"/>
+
+    <!-- Center Swag -->
+    <g opacity="0.56">
+      <use href="#leafDay" transform="translate(324 38) rotate(14)"/>
+      <use href="#marigoldDay" transform="translate(356 48) scale(1.04)"/>
+      <use href="#marigoldDay" transform="translate(392 59) scale(1.04)"/>
+      <use href="#makhamaliDay" transform="translate(428 67) scale(0.92)"/>
+      <use href="#marigoldDay" transform="translate(464 73) scale(1.06)"/>
+      <use href="#marigoldDay" transform="translate(502 77) scale(1.08)"/>
+      <use href="#leafDay" transform="translate(522 78) rotate(8)"/>
+      <use href="#marigoldDay" transform="translate(540 80) scale(1.16)"/>
+      <use href="#leafDay" transform="translate(558 78) rotate(-8)"/>
+      <use href="#marigoldDay" transform="translate(578 77) scale(1.08)"/>
+      <use href="#marigoldDay" transform="translate(616 73) scale(1.06)"/>
+      <use href="#makhamaliDay" transform="translate(652 67) scale(0.92)"/>
+      <use href="#marigoldDay" transform="translate(688 59) scale(1.04)"/>
+      <use href="#marigoldDay" transform="translate(724 48) scale(1.04)"/>
+      <use href="#leafDay" transform="translate(756 38) rotate(-14)"/>
+    </g>
+
+    <!-- Right Swag -->
+    <use href="#marigoldDay" transform="translate(786 36) scale(1.12)"/>
+    <use href="#marigoldDay" transform="translate(816 56) scale(1.18)"/>
+    <use href="#marigoldDay" transform="translate(846 74) scale(1.24)"/>
+    <use href="#leafDay" transform="translate(870 86) rotate(20)"/>
+    <use href="#marigoldDay" transform="translate(896 95) scale(1.32)"/>
+    <use href="#makhamaliDay" transform="translate(924 98) scale(1.10)"/>
+    <use href="#marigoldDay" transform="translate(952 96) scale(1.32)"/>
+    <use href="#leafDay" transform="translate(974 90) rotate(-20)"/>
+    <use href="#marigoldDay" transform="translate(1000 78) scale(1.26)"/>
+    <use href="#marigoldDay" transform="translate(1028 60) scale(1.22)"/>
+  </g>
+
+  <!-- Two ceremonial hanging brass-chained daytime Diyo lamps suspended from the marigold swags -->
+  <g opacity="0.72">
+    <g stroke="#BA721A" stroke-opacity="0.56" stroke-width="1.3" fill="none">
+      <line x1="156" y1="98" x2="156" y2="128"/>
+      <line x1="156" y1="128" x2="128" y2="170"/>
+      <line x1="156" y1="128" x2="184" y2="170"/>
+      <circle cx="156" cy="128" r="2.2" fill="#D88E24"/>
+    </g>
+    <g stroke="#BA721A" stroke-opacity="0.56" stroke-width="1.3" fill="none">
+      <line x1="924" y1="98" x2="924" y2="128"/>
+      <line x1="924" y1="128" x2="896" y2="170"/>
+      <line x1="924" y1="128" x2="952" y2="170"/>
+      <circle cx="924" cy="128" r="2.2" fill="#D88E24"/>
+    </g>
+    <use href="#diyoDay" transform="translate(156 172) scale(0.86)"/>
+    <use href="#diyoDay" transform="translate(924 172) scale(0.86)"/>
+  </g>
+
+  <!-- Sunlit marigold-terracotta courtyard ledge & 7 clay Diyo lamps -->
+  <rect x="0" y="662" width="1080" height="58" fill="#E4B670" opacity="0.60"/>
+  <line x1="0" y1="663" x2="1080" y2="663" stroke="#CA6A12" stroke-opacity="0.42" stroke-width="1.5"/>
+
+  <g id="diyo-row-day" opacity="0.74">
+    <use href="#diyoDay" transform="translate(96 654) scale(1.12)"/>
+    <use href="#diyoDay" transform="translate(230 658) scale(0.96)"/>
+    <use href="#diyoDay" transform="translate(382 661) scale(0.88)"/>
+    <use href="#diyoDay" transform="translate(540 659) scale(0.95)"/>
+    <use href="#diyoDay" transform="translate(698 661) scale(0.88)"/>
+    <use href="#diyoDay" transform="translate(850 658) scale(0.96)"/>
+    <use href="#diyoDay" transform="translate(984 654) scale(1.12)"/>
+  </g>
+
+  <!-- Pale daylight veil: keeps the picture quiet behind the letters -->
+  <rect id="day-veil" width="1080" height="720" fill="#FFF4DF" fill-opacity="0.3"/>
+</svg>

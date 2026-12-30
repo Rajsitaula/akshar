@@ -3,13 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Deterministic stdlib-only artwork generator for Akshar built-in keyboard themes.
 
-Produces six 1080x720 RGBA PNG background images under:
+Produces five 1080x720 RGBA PNG background images under:
   app/src/main/assets/ime/theme/org.projectakshar.themes/images/
 
 Themes:
   - everest.png        (Akshar Everest Day)
   - chandra_surya.png  (Akshar Chandra-Surya Night)
-  - jhanda.png         (Akshar Jhanda Night)
   - rastriya.png       (Akshar Rastriya Day: hills, rhododendron, peaks only)
   - dhaka_topi.png     (Akshar Dhaka Topi Day)
   - daura.png          (Akshar Daura Day)
@@ -566,103 +565,150 @@ def _fill_soft_glow(
 
 
 EVEREST_BACK_RANGE_RIGHT: Tuple[Point, ...] = (
-    (578, 457),  # flush on (540, 432) -> (638, 496)
-    (640, 444),
+    (606, 198),
+    (672, 166),
+    (734, 208),
+    (878, 172),
+    (966, 224),
+    (1080, 198),
+    (1080, 492),
+    (928, 514),
     (735, 456),
-    (865, 450),
-    (985, 495),
-    (1080, 468),
-    (1080, 548),
-    (965, 492),
-    (855, 524),
-    (745, 466),
-    (638, 496),
+    (712, 318),
+    (632, 224),
 )
 
 
 def render_everest(canvas: Canvas) -> None:
+    # Crisp clear Himalayan alpine dawn sky with clear contrast against sunlit snow summits.
     canvas.fill_gradient(
         [
-            (0.00, _hex_to_rgb("#D4E3F3")),
-            (0.36, _hex_to_rgb("#DCE8F5")),
-            (0.58, _hex_to_rgb("#ECE6EC")),
-            (0.76, _hex_to_rgb("#DFE7F2")),
-            (1.00, _hex_to_rgb("#CDDDF0")),
+            (0.00, _hex_to_rgb("#9AC2E8")),
+            (0.30, _hex_to_rgb("#BCD7F0")),
+            (0.58, _hex_to_rgb("#E1EBF5")),
+            (0.82, _hex_to_rgb("#D8E4F1")),
+            (1.00, _hex_to_rgb("#C4D7EC")),
         ]
     )
 
-    # Soft Himalayan dawn sun glow behind the eastern ridge.
-    _fill_soft_glow(canvas, 760.0, 440.0, 210.0, "#FFE4BD", step_alpha=0.032, rings=7)
+    # Soft Himalayan dawn sun glow rising behind Lhotse and Sagarmatha.
+    _fill_soft_glow(canvas, 760.0, 196.0, 235.0, "#FFE4BC", step_alpha=0.035, rings=7)
 
-    # Distant back range sitting strictly above the main ridge contour (flush with Everest shoulders).
+    # Distant atmospheric Himalayan peaks peeking through the high cols behind the main massif.
     back_range_left = [
-        (0, 588),
-        (0, 540),
-        (115, 488),
-        (215, 515),
-        (345, 456),
-        (456, 501),  # flush on (420, 530) -> (540, 432)
-        (420, 530),
-        (310, 492),
-        (185, 562),
-        (95, 535),
+        (0, 396),
+        (0, 294),
+        (98, 232),
+        (196, 266),
+        (368, 186),
+        (462, 214),
+        (454, 224),
+        (372, 324),
+        (264, 214),
+        (156, 296),
+        (64, 344),
     ]
-    canvas.fill_polygon(_scale_pts(canvas, back_range_left), _motif_rgba("#5B82B0", 0.18))
-    canvas.fill_polygon(_scale_pts(canvas, EVEREST_BACK_RANGE_RIGHT), _motif_rgba("#5B82B0", 0.18))
+    canvas.fill_polygon(_scale_pts(canvas, back_range_left), _motif_rgba("#4C78AB", 0.22))
+    canvas.fill_polygon(_scale_pts(canvas, EVEREST_BACK_RANGE_RIGHT), _motif_rgba("#4C78AB", 0.22))
 
-    # Main Everest (Sagarmatha) + Nuptse + Lhotse snow ridge (bottom 40%, crest at y=432).
-    main_range = [
-        (0, 642),
-        (0, 588),
-        (95, 535),
-        (185, 562),
-        (310, 492),
-        (420, 530),
-        (540, 432),  # Sagarmatha central pyramid crest
-        (638, 496),
-        (745, 466),
-        (855, 524),
-        (965, 492),
-        (1080, 548),
-        (1080, 604),
-        (930, 632),
-        (775, 598),
-        (610, 628),
-        (445, 594),
-        (295, 636),
-        (145, 608),
+    # Sweeping overlapping wide-base alpine peaks (non-overlapping visible faces, diagonal ridge spines):
+    # 1) Sagarmatha (center, 538,124), 2) Nuptse (left foreground, 264,214), 3) Lhotse (right foreground, 806,186).
+    massif_base = [
+        (0, 504),
+        (0, 396),
+        (64, 344),
+        (156, 296),
+        (264, 214),
+        (372, 324),
+        (454, 224),
+        (538, 124),
+        (632, 224),
+        (712, 318),
+        (806, 186),
+        (918, 286),
+        (996, 254),
+        (1080, 326),
+        (1080, 492),
+        (928, 514),
+        (735, 456),
+        (578, 498),
+        (468, 478),
+        (292, 518),
+        (142, 484),
     ]
-    canvas.fill_polygon(_scale_pts(canvas, main_range), _motif_rgba("#2B5A94", 0.24))
+    canvas.fill_polygon(_scale_pts(canvas, massif_base), _motif_rgba("#295386", 0.35))
 
-    # Dawn-lit snow facets on the right/sunward flanks of major peaks.
-    snow_facets = [
-        [(540, 432), (638, 496), (590, 534), (552, 486)],
-        [(745, 466), (855, 524), (798, 550), (754, 510)],
-        [(310, 492), (390, 534), (344, 552), (316, 520)],
-        [(965, 492), (1048, 544), (998, 560), (968, 525)],
-        [(95, 535), (165, 566), (125, 580), (100, 556)],
+    # Sweeping shadowed western rock faces (diagonal arête spines curving naturally into the valley).
+    west_rock_faces = [
+        # Sagarmatha shadowed Southwest Face (bounded cleanly by Nuptse's right slope)
+        [(538, 124), (454, 224), (372, 324), (434, 408), (468, 478), (478, 412), (496, 314), (516, 218)],
+        # Nuptse shadowed west wall sweeping wide to left edge
+        [(264, 214), (156, 296), (64, 344), (0, 396), (0, 504), (142, 484), (176, 492), (214, 392), (244, 298)],
+        # Lhotse shadowed west face overlapping Everest's lower-right skirt
+        [(806, 186), (712, 318), (672, 412), (646, 480), (735, 456), (762, 378), (786, 282)],
+        # Eastern sub-peak shadowed face
+        [(996, 254), (918, 286), (948, 394), (972, 506), (986, 378)],
     ]
-    for facet in snow_facets:
-        canvas.fill_polygon(_scale_pts(canvas, facet), _motif_rgba("#FFFFFF", 0.34))
+    for shadow in west_rock_faces:
+        canvas.fill_polygon(_scale_pts(canvas, shadow), _motif_rgba("#122B54", 0.35))
 
-    # Crisp snow ridge highlight along Everest's west shoulder.
-    west_snow = [(540, 432), (512, 476), (534, 484), (548, 460)]
-    canvas.fill_polygon(_scale_pts(canvas, west_snow), _motif_rgba("#F2F7FF", 0.28))
+    # Deeper rock couloir shadow directly west of each primary summit arête.
+    deep_ridges = [
+        [(538, 124), (470, 218), (450, 348), (468, 478), (496, 314), (516, 218)],
+        [(806, 186), (736, 304), (706, 464), (735, 456), (762, 378), (786, 282)],
+        [(264, 214), (186, 296), (142, 484), (176, 492), (214, 392), (244, 298)],
+    ]
+    for ridge in deep_ridges:
+        canvas.fill_polygon(_scale_pts(canvas, ridge), _motif_rgba("#0A1D3D", 0.24))
 
-    # Foreground dark alpine foothills anchoring bottom edge (flush against main range).
+    # Broad sunlit eastern snow slopes descending diagonally into the valley.
+    east_snow_slopes = [
+        # Sagarmatha broad sunlit eastern snow face
+        [(538, 124), (632, 224), (712, 318), (672, 412), (646, 480), (578, 498), (468, 478), (478, 412), (496, 314), (516, 218)],
+        # Nuptse broad sunlit eastern slope overlapping Sagarmatha's lower-left flank
+        [(264, 214), (372, 324), (434, 408), (468, 478), (292, 518), (176, 492), (214, 392), (244, 298)],
+        # Lhotse broad sunlit eastern slope
+        [(806, 186), (918, 286), (948, 394), (972, 506), (928, 514), (735, 456), (762, 378), (786, 282)],
+        # Eastern sub-peak sunlit face
+        [(996, 254), (1080, 326), (1080, 492), (972, 506), (986, 378)],
+    ]
+    for slope in east_snow_slopes:
+        pts = _scale_pts(canvas, slope)
+        canvas.fill_polygon(pts, _motif_rgba("#FFFFFF", 0.35))
+        canvas.fill_polygon(pts, _motif_rgba("#FFFFFF", 0.28))
+
+    # Crisp upper summit snowfields with organic diagonal snow-tongue contours (<= 0.35 per pass).
+    summit_snow_bright = [
+        [(538, 124), (626, 218), (684, 304), (622, 344), (582, 284), (536, 368), (496, 314), (516, 218)],
+        [(806, 186), (904, 274), (922, 356), (866, 326), (820, 382), (762, 378), (786, 282)],
+        [(264, 214), (358, 310), (392, 386), (332, 350), (288, 404), (214, 392), (244, 298)],
+        [(996, 254), (1076, 322), (1064, 394), (1020, 360), (986, 378)],
+    ]
+    for cap in summit_snow_bright:
+        pts = _scale_pts(canvas, cap)
+        canvas.fill_polygon(pts, _motif_rgba("#FFFFFF", 0.35))
+        canvas.fill_polygon(pts, _motif_rgba("#FFFFFF", 0.32))
+
+    # Delicate wind-blown spindrift plume and sunlit west-shoulder rim along Sagarmatha's crest.
+    plume = [(538, 124), (588, 114), (646, 124), (602, 130), (552, 140)]
+    canvas.fill_polygon(_scale_pts(canvas, plume), _motif_rgba("#FFFFFF", 0.32))
+    west_rim = [(538, 124), (492, 188), (510, 198), (538, 162)]
+    canvas.fill_polygon(_scale_pts(canvas, west_rim), _motif_rgba("#FFFFFF", 0.34))
+
+    # Foreground alpine foothills meeting the mountain base seamlessly along (735, 456).
     foothills = [
         (0, 720),
-        (0, 642),
-        (145, 608),
-        (295, 636),
-        (445, 594),
-        (610, 628),
-        (775, 598),
-        (930, 632),
-        (1080, 604),
+        (0, 504),
+        (142, 484),
+        (292, 518),
+        (468, 478),
+        (578, 498),
+        (735, 456),
+        (928, 514),
+        (1080, 492),
         (1080, 720),
     ]
-    canvas.fill_polygon(_scale_pts(canvas, foothills), _motif_rgba("#14284B", 0.24))
+    canvas.fill_polygon(_scale_pts(canvas, foothills), _motif_rgba("#142C52", 0.30))
 
 
 # ---------------------------------------------------------------------------
@@ -790,129 +836,36 @@ def render_chandra_surya(canvas: Canvas) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Theme 3: Jhanda (Night) - Nepali double-pennant flag silhouette with deep blue border
-# ---------------------------------------------------------------------------
-def _offset_polygon_outward(points: Sequence[Point], dist: float) -> List[Point]:
-    """Offset a clockwise polygon (screen coords, y-down) outward by uniform perpendicular dist."""
-    n = len(points)
-    lines: List[Tuple[float, float, float]] = []
-    for i in range(n):
-        x0, y0 = points[i]
-        x1, y1 = points[(i + 1) % n]
-        dx = x1 - x0
-        dy = y1 - y0
-        length = math.hypot(dx, dy)
-        if length == 0.0:
-            raise ValueError("Degenerate zero-length polygon edge")
-        # Outward unit normal for a clockwise polygon in screen coordinates (+x right, +y down).
-        nx = dy / length
-        ny = -dx / length
-        c = nx * x0 + ny * y0 + dist
-        lines.append((nx, ny, c))
-
-    out: List[Point] = []
-    for i in range(n):
-        a1, b1, c1 = lines[(i - 1) % n]
-        a2, b2, c2 = lines[i]
-        det = a1 * b2 - a2 * b1
-        if abs(det) < 1e-9:
-            raise ValueError("Parallel adjacent polygon edges cannot be mitred")
-        out.append(((c1 * b2 - c2 * b1) / det, (a1 * c2 - a2 * c1) / det))
-    return out
-
-
-def _jhanda_polygons() -> Tuple[List[Point], List[Point]]:
-    """Return (outer_border_pts, inner_field_pts) for Nepal's stacked double-pennant flag.
-
-    Positioned centered-left at 85% canvas height on the 1080x720 coordinate grid:
-      - Vertical left hoist shared by both right-pointing triangular pennants.
-      - Smaller upper triangle stacked atop a larger 45-degree lower triangle.
-      - Deep waist notch matching the iconic Schedule 1 proportions (~71% inward cut).
-      - Exact uniform parallel-offset blue border following all five sides.
-    """
-    # Inner crimson field in normalized units (clockwise in screen coords, y-down).
-    inner_u: List[Point] = [
-        (0.0, 0.0),   # top-left sharp hoist apex
-        (2.56, 1.88),  # upper smaller pennant right-pointing tip
-        (0.88, 1.88),  # deep re-entrant waist notch
-        (3.00, 4.00),  # lower larger pennant right-pointing tip (45-deg lower hypotenuse)
-        (0.0, 4.00),  # bottom-left hoist corner
-    ]
-    border_u = 0.20
-    outer_u = _offset_polygon_outward(inner_u, border_u)
-
-    min_x = min(p[0] for p in outer_u)
-    min_y = min(p[1] for p in outer_u)
-    max_y = max(p[1] for p in outer_u)
-
-    target_h = HEIGHT * 0.85  # 612px tall (~85% of 720px)
-    scale = target_h / (max_y - min_y)
-    x_off = 148.0 - min_x * scale
-    y_off = (HEIGHT - target_h) * 0.5 - min_y * scale
-
-    outer_pts = [(x * scale + x_off, y * scale + y_off) for x, y in outer_u]
-    inner_pts = [(x * scale + x_off, y * scale + y_off) for x, y in inner_u]
-    return outer_pts, inner_pts
-
-
-def render_jhanda(canvas: Canvas) -> None:
-    canvas.fill_gradient(
-        [
-            (0.00, _hex_to_rgb("#820C20")),
-            (0.50, _hex_to_rgb("#8E0E24")),
-            (1.00, _hex_to_rgb("#750A1C")),
-        ]
-    )
-
-    outer_pts, inner_pts = _jhanda_polygons()
-
-    # Single continuous mitred deep-blue (#003893) border ring following the entire double-pennant
-    # outline (zero joint overlap; inner cutout removed via even-odd rule).
-    # Drawn as its own opaque-ish pre-mixed deep royal blue band rather than low alpha over crimson,
-    # because #003893 at <=0.35 alpha over #8E0E24 mixes to purple (#5C1D4B). The resulting muted
-    # #0E3488-ish blue keeps luminance low behind keys while reading authentically Nepali flag blue.
-    # Both outer and inner loops start and end at index 0 (top-left apex) so the bridge segment
-    # outer_pts[0] <-> inner_pts[0] retraces itself cleanly inside the top-left corner miter.
-    inner_ccw = [inner_pts[0]] + list(reversed(inner_pts[1:])) + [inner_pts[0]]
-    border_ring = outer_pts + [outer_pts[0]] + inner_ccw
-    border_r, border_g, border_b = _hex_to_rgb("#003893")
-    canvas.fill_polygon(_scale_pts(canvas, border_ring), (border_r, border_g, border_b, 0.90))
-
-    # Inner Nepali crimson (#DC143C) field of the two stacked pennants (no moon/sun here).
-    canvas.fill_polygon(_scale_pts(canvas, inner_pts), _motif_rgba("#DC143C", 0.35))
-
-
-# ---------------------------------------------------------------------------
-# Theme 4: Rastriya (Day) - green hills bottom, white peaks, rhododendron dots ONLY
+# Theme 3: Rastriya (Day) - green hills bottom, white peaks, rhododendron dots ONLY
 # ---------------------------------------------------------------------------
 def _draw_rastriya_hills(canvas: Canvas) -> None:
-    """Draw rolling green Mahabharat hills along the lower edge."""
+    """Draw rolling green Mahabharat hills rising cleanly across the lower half."""
     far_hills = [
         (0, 720),
-        (0, 560),
-        (130, 526),
-        (265, 548),
-        (415, 514),
-        (560, 544),
-        (715, 518),
-        (875, 546),
-        (1005, 524),
-        (1080, 540),
+        (0, 428),
+        (130, 394),
+        (265, 424),
+        (415, 378),
+        (560, 418),
+        (715, 382),
+        (875, 422),
+        (1005, 392),
+        (1080, 418),
         (1080, 720),
     ]
     near_hills = [
         (0, 720),
-        (0, 616),
-        (165, 584),
-        (340, 618),
-        (525, 588),
-        (695, 622),
-        (880, 582),
-        (1080, 612),
+        (0, 548),
+        (165, 506),
+        (340, 546),
+        (525, 510),
+        (695, 552),
+        (880, 504),
+        (1080, 540),
         (1080, 720),
     ]
-    canvas.fill_polygon(_scale_pts(canvas, far_hills), _motif_rgba("#3E7C4B", 0.20))
-    canvas.fill_polygon(_scale_pts(canvas, near_hills), _motif_rgba("#285E36", 0.24))
+    canvas.fill_polygon(_scale_pts(canvas, far_hills), _motif_rgba("#387848", 0.28))
+    canvas.fill_polygon(_scale_pts(canvas, near_hills), _motif_rgba("#225832", 0.30))
 
 
 def _draw_rastriya_rhododendron(canvas: Canvas) -> None:
@@ -923,17 +876,17 @@ def _draw_rastriya_rhododendron(canvas: Canvas) -> None:
 
     # Clustered 5-petal dot blossoms in lower hillsides and delicate accents near top edges.
     blossoms = (
-        (92.0, 646.0, 15.0, 0.32),
-        (164.0, 672.0, 12.0, 0.28),
-        (244.0, 650.0, 10.5, 0.26),
-        (540.0, 668.0, 11.0, 0.26),
-        (988.0, 648.0, 15.0, 0.32),
-        (912.0, 672.0, 12.0, 0.28),
-        (834.0, 652.0, 10.5, 0.26),
-        (88.0, 82.0, 9.5, 0.24),
-        (136.0, 64.0, 7.5, 0.19),
-        (992.0, 82.0, 9.5, 0.24),
-        (944.0, 64.0, 7.5, 0.19),
+        (92.0, 628.0, 15.0, 0.34),
+        (164.0, 656.0, 12.0, 0.30),
+        (244.0, 634.0, 10.5, 0.28),
+        (540.0, 652.0, 11.0, 0.28),
+        (988.0, 630.0, 15.0, 0.34),
+        (912.0, 656.0, 12.0, 0.30),
+        (834.0, 636.0, 10.5, 0.28),
+        (82.0, 78.0, 9.5, 0.26),
+        (132.0, 60.0, 7.5, 0.22),
+        (998.0, 78.0, 9.5, 0.26),
+        (948.0, 60.0, 7.5, 0.22),
     )
     petal_angles = tuple(math.radians(a) for a in (-90, -18, 54, 126, 198))
     for cx, cy, size, alpha in blossoms:
@@ -943,44 +896,87 @@ def _draw_rastriya_rhododendron(canvas: Canvas) -> None:
             px = (cx + math.cos(ang) * offset_r) * sx
             py = (cy + math.sin(ang) * offset_r) * sy
             canvas.fill_circle(px, py, petal_r * s_min, _motif_rgba("#C8102E", alpha))
-        canvas.fill_circle(cx * sx, cy * sy, size * 0.26 * s_min, _motif_rgba("#D49B2A", min(alpha, 0.26)))
+        canvas.fill_circle(cx * sx, cy * sy, size * 0.26 * s_min, _motif_rgba("#D49B2A", min(alpha, 0.28)))
 
 
 def _draw_rastriya_peaks(canvas: Canvas) -> None:
-    """Draw crisp white Himalayan snow peaks rising cleanly above the hills."""
-    # Base contour follows the upper valley line (y=514..548) so peaks sit cleanly behind the hills.
-    peaks_shadow = [
-        (0, 560),
-        (120, 442),
-        (240, 488),
-        (365, 396),
-        (485, 466),
-        (600, 382),
-        (720, 464),
-        (845, 410),
-        (965, 476),
-        (1080, 434),
-        (1080, 540),
-        (1005, 524),
-        (875, 546),
-        (715, 518),
-        (560, 544),
-        (415, 514),
-        (265, 548),
-        (130, 526),
+    """Draw sweeping overlapping Himalayan peaks high in the upper half with diagonal rock/snow faces."""
+    # Base silhouette spans the upper half and meets the Mahabharat foothill line cleanly.
+    peaks_rock = [
+        (0, 428),
+        (0, 396),
+        (98, 252),
+        (178, 286),
+        (294, 182),
+        (406, 314),
+        (488, 224),
+        (572, 130),
+        (664, 226),
+        (744, 314),
+        (844, 176),
+        (956, 268),
+        (1034, 234),
+        (1080, 276),
+        (1080, 418),
+        (1005, 392),
+        (875, 422),
+        (715, 382),
+        (560, 418),
+        (415, 378),
+        (265, 424),
+        (130, 394),
     ]
-    canvas.fill_polygon(_scale_pts(canvas, peaks_shadow), _motif_rgba("#6E8FA8", 0.20))
+    canvas.fill_polygon(_scale_pts(canvas, peaks_rock), _motif_rgba("#386078", 0.35))
 
-    # Bright sunlit white snow faces on each peak.
-    snow_caps = [
-        [(120, 442), (188, 502), (146, 514), (118, 478)],
-        [(365, 396), (446, 476), (398, 492), (362, 444)],
-        [(600, 382), (682, 474), (632, 492), (596, 436)],
-        [(845, 410), (924, 486), (878, 498), (842, 452)],
-        [(1080, 434), (1080, 504), (1035, 504)],
+    # Sweeping shadowed western rock faces with diagonal ridge spines curving into the hills.
+    west_rock_faces = [
+        # Far-left shoulder
+        [(98, 252), (0, 396), (0, 428), (112, 398), (94, 326)],
+        # Left foreground massif (294, 182)
+        [(294, 182), (178, 286), (130, 394), (232, 416), (264, 316)],
+        # Central monumental summit (572, 130) framed behind left & right massifs
+        [(572, 130), (488, 224), (406, 314), (464, 392), (512, 406), (534, 304), (554, 212)],
+        # Right foreground massif (844, 176)
+        [(844, 176), (744, 314), (692, 390), (715, 382), (792, 402), (818, 294)],
+        # Far-right spur
+        [(1034, 234), (956, 268), (968, 402), (1005, 392), (1026, 316)],
     ]
-    for cap in snow_caps:
-        canvas.fill_polygon(_scale_pts(canvas, cap), _motif_rgba("#FFFFFF", 0.35))
+    for shadow in west_rock_faces:
+        canvas.fill_polygon(_scale_pts(canvas, shadow), _motif_rgba("#1C3E54", 0.35))
+
+    # Broad sunlit eastern snow slopes descending diagonally into the Mahabharat foothills.
+    east_snow_slopes = [
+        [(98, 252), (178, 286), (130, 394), (112, 398), (94, 326)],
+        [(294, 182), (406, 314), (464, 392), (415, 378), (265, 424), (232, 416), (264, 316)],
+        [(572, 130), (664, 226), (744, 314), (692, 390), (560, 418), (512, 406), (534, 304), (554, 212)],
+        [(844, 176), (956, 268), (968, 402), (875, 422), (792, 402), (818, 294)],
+        [(1034, 234), (1080, 276), (1080, 418), (1005, 392), (1026, 316)],
+    ]
+    for slope in east_snow_slopes:
+        pts = _scale_pts(canvas, slope)
+        canvas.fill_polygon(pts, _motif_rgba("#FFFFFF", 0.35))
+        canvas.fill_polygon(pts, _motif_rgba("#FFFFFF", 0.28))
+
+    # Crisp upper summit snowfields with organic snow-rib contours.
+    summit_snow = [
+        [(572, 130), (656, 218), (714, 302), (650, 336), (612, 278), (566, 352), (534, 304), (554, 212)],
+        [(294, 182), (388, 294), (424, 356), (366, 322), (322, 370), (264, 316)],
+        [(844, 176), (940, 256), (948, 344), (898, 314), (854, 366), (818, 294)],
+        [(98, 252), (168, 286), (146, 342), (94, 326)],
+    ]
+    for cap in summit_snow:
+        pts = _scale_pts(canvas, cap)
+        canvas.fill_polygon(pts, _motif_rgba("#FFFFFF", 0.35))
+        canvas.fill_polygon(pts, _motif_rgba("#FFFFFF", 0.32))
+
+    # Crisp sunlit ridge rims along the three primary western shoulders.
+    ridge_highlights = [
+        [(572, 130), (530, 192), (546, 200), (572, 162)],
+        [(294, 182), (256, 236), (270, 244), (294, 210)],
+        [(844, 176), (808, 230), (822, 238), (844, 204)],
+    ]
+    for ridge in ridge_highlights:
+        canvas.fill_polygon(_scale_pts(canvas, ridge), _motif_rgba("#FFFFFF", 0.32))
 
 
 RASTRIYA_MOTIF_DRAWERS: Dict[str, Callable[[Canvas], None]] = {
@@ -991,11 +987,13 @@ RASTRIYA_MOTIF_DRAWERS: Dict[str, Callable[[Canvas], None]] = {
 
 
 def render_rastriya(canvas: Canvas) -> None:
+    # Clear Himalayan morning sky so bright white snow peaks pop unmistakably behind smartbar & top rows.
     canvas.fill_gradient(
         [
-            (0.00, _hex_to_rgb("#F4F7F2")),
-            (0.55, _hex_to_rgb("#EEF4EB")),
-            (1.00, _hex_to_rgb("#E5EEE1")),
+            (0.00, _hex_to_rgb("#BDD9CE")),
+            (0.32, _hex_to_rgb("#D5E8DF")),
+            (0.62, _hex_to_rgb("#E8F2EC")),
+            (1.00, _hex_to_rgb("#E0ECE0")),
         ]
     )
     for motif in RASTRIYA_MOTIFS:
@@ -1003,7 +1001,7 @@ def render_rastriya(canvas: Canvas) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Theme 5: Dhaka Topi (Day) - horizontal hand-woven Dhaka geometric bands
+# Theme 4: Dhaka Topi (Day) - horizontal hand-woven Dhaka geometric bands
 # ---------------------------------------------------------------------------
 def _draw_dhaka_tile(tile: Canvas) -> None:
     """Draw a 180x240 seamless Palpali Dhaka horizontal-band textile weave tile.
@@ -1257,7 +1255,7 @@ def render_dhaka_topi(canvas: Canvas) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Theme 6: Daura (Day) - cream with vertical pleat lines and crossed tie-string at left
+# Theme 5: Daura (Day) - cream with vertical pleat lines and crossed tie-string at left
 # ---------------------------------------------------------------------------
 def _draw_daura_pleat_tile(tile: Canvas) -> None:
     """Draw repeating handloom cream cotton vertical pleat fold lines."""
@@ -1352,21 +1350,38 @@ def render_daura(canvas: Canvas) -> None:
 THEME_RENDERERS: Tuple[Tuple[str, Callable[[Canvas], None]], ...] = (
     ("everest", render_everest),
     ("chandra_surya", render_chandra_surya),
-    ("jhanda", render_jhanda),
     ("rastriya", render_rastriya),
     ("dhaka_topi", render_dhaka_topi),
     ("daura", render_daura),
 )
 
 
+# Pale daylight veil laid over the busier day pictures so they stay quiet behind the letters.
+DAY_VEILS: Dict[str, Tuple[str, float]] = {
+    "everest": ("#EAF1F9", 0.50),
+    "rastriya": ("#EDF5F0", 0.50),
+    "dhaka_topi": ("#F9F3EC", 0.45),
+}
+
+
+def _draw_day_veil(canvas: Canvas, name: str) -> None:
+    veil = DAY_VEILS.get(name)
+    if veil is None:
+        return
+    r, g, b = _hex_to_rgb(veil[0])
+    corners = [(0, 0), (WIDTH, 0), (WIDTH, HEIGHT), (0, HEIGHT)]
+    canvas.fill_polygon(_scale_pts(canvas, corners), (r, g, b, veil[1]))
+
+
 def generate(out_dir: Path) -> List[Path]:
-    """Generate all six theme background PNGs into out_dir and return their paths."""
+    """Generate all five theme background PNGs into out_dir and return their paths."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     generated: List[Path] = []
     for name, renderer in THEME_RENDERERS:
         canvas = Canvas(WIDTH, HEIGHT, supersample=SUPERSAMPLE)
         renderer(canvas)
+        _draw_day_veil(canvas, name)
         out_path = out_dir / f"{name}.png"
         out_path.write_bytes(canvas.to_png_bytes())
         generated.append(out_path)

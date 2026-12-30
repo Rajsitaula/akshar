@@ -121,13 +121,13 @@
 			badge: pickText(prefs.locale, 'Shipped: Themes', 'उपलब्ध: थिम'),
 			title: pickText(
 				prefs.locale,
-				'10 Nepali Themes and Quick Guide Tour',
-				'१० नेपाली थिम र द्रुत मार्गदर्शन'
+				'14 Day & Night Themes and Quick Guide Tour',
+				'१४ दिन र रातका थिम र द्रुत मार्गदर्शन'
 			),
 			desc: pickText(
 				prefs.locale,
-				'Six original Nepali art themes (Everest, Chandra-Surya, Jhanda, Rastriya, Dhaka Topi, Daura) plus four classic themes, 1-step onboarding, and a 9-step Quick Guide.',
-				'छ मौलिक नेपाली कला थिम र चार क्लासिक थिम, सरल सेटअप र ९-चरणको सचित्र द्रुत मार्गदर्शन।'
+				'14 themes, each with day and night halves (including Shivaratri, Dashain, Tihar, Kumari, Everest, Chandra Surya, Jhanda, Rastriya, Dhaka, and Daura), a two-column picker, plus your own photo on Android (the photo stays on the phone).',
+				'शिवरात्री, दशैं, तिहार, कुमारी, सगरमाथा, चन्द्र सूर्य, झन्डा, राष्ट्रिय, ढाका र दौरासहित १४ दिन र रातका थिम, दुई-स्तम्भको पिकर र एन्ड्रोइडमा आफ्नै फोटो (फोटो फोनमै रहन्छ)।'
 			)
 		},
 		{

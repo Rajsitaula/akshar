@@ -149,17 +149,8 @@
     <string name="settings__localization__subtype_delete_confirmation_title" comment="Title of the subtype delete confirmation dialog">تأكيد الحذف</string>
     <string name="settings__localization__subtype_delete_confirmation_warning" comment="Warning message in the confirmation dialog to confirm the user's intent to delete">هل أنت متيقِّن أنك تريد حذف النوع الفرعي؟</string>
     <string name="settings__theme__title" comment="Title of the Theme screen">المظهر</string>
-    <string name="pref__theme__mode__label" comment="Label of the theme mode preference">وضع الثيم</string>
     <string name="pref__theme__sunrise_time__label" comment="Label of the sunrise time preference">وقت الشروق</string>
     <string name="pref__theme__sunset_time__label" comment="Label of the sunset time preference">وقت الغروب</string>
-    <string name="pref__theme__day" comment="Label of the day group (day means light theme)">نسق نهاري</string>
-    <string name="pref__theme__night" comment="Label of the night group (night means dark theme)">نسق ليلي</string>
-    <string name="settings__theme_manager__title_manage" comment="Title of the theme manager screen for managing installed and custom themes">أدارة السمات المثبتة</string>
-    <string name="pref__theme__source_assets" comment="Label for the theme source field">أصول تطبيق Akshar</string>
-    <string name="pref__theme__source_internal" comment="Label for the theme source field">الذاكرة الداخلية</string>
-    <string name="pref__theme__source_external" comment="Label for the theme source field">مزود خارجي</string>
-    <string name="settings__theme_manager__title_day" comment="Title of the theme manager screen for day theme selection">اختيار النمط الصباحي</string>
-    <string name="settings__theme_manager__title_night" comment="Title of the theme manager screen for night theme selection">اختيار النمط الليلي</string>
     <string name="settings__theme_editor__fine_tune__title">تعديل متقدم</string>
     <string name="settings__theme_editor__fine_tune__level">مستوى التعديل</string>
     <string name="settings__theme_editor__fine_tune__display_kbd_after_dialogs">عرض لوحة المفاتيح بعد مربعات الحوار</string>
