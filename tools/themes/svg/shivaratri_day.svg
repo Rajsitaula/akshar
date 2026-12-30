@@ -271,4 +271,7 @@
         fill="#7E96B8" opacity="0.28"/>
   <rect x="0" y="550" width="1080" height="170" fill="url(#mistDay)"/>
   <path d="M-40 672 Q280 644 560 668 T1120 656 L1120 720 L-40 720 Z" fill="#B4C4DC" opacity="0.34"/>
+
+  <!-- Pale daylight veil: keeps the picture quiet behind the letters -->
+  <rect id="day-veil" width="1080" height="720" fill="#EEF3FB" fill-opacity="0.48"/>
 </svg>

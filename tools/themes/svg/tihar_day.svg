@@ -208,4 +208,7 @@
     <use href="#diyoDay" transform="translate(850 658) scale(0.96)"/>
     <use href="#diyoDay" transform="translate(984 654) scale(1.12)"/>
   </g>
+
+  <!-- Pale daylight veil: keeps the picture quiet behind the letters -->
+  <rect id="day-veil" width="1080" height="720" fill="#FFF4DF" fill-opacity="0.3"/>
 </svg>

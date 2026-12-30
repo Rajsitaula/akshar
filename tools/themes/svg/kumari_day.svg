@@ -244,4 +244,7 @@
     <use href="#lotusUnitDay" transform="translate(820 0)"/><use href="#lotusUnitDay" transform="translate(860 0)"/>
     <use href="#lotusUnitDay" transform="translate(900 0)"/>
   </g>
+
+  <!-- Pale daylight veil: keeps the picture quiet behind the letters -->
+  <rect id="day-veil" width="1080" height="720" fill="#FCF1ED" fill-opacity="0.32"/>
 </svg>

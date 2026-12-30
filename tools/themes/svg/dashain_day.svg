@@ -201,4 +201,7 @@
     <use href="#marigold" transform="translate(46 680) scale(1.46)"/>
     <use href="#marigold" transform="translate(106 692) scale(1.22)"/>
   </g>
+
+  <!-- Pale daylight veil: keeps the picture quiet behind the letters -->
+  <rect id="day-veil" width="1080" height="720" fill="#F6F4EF" fill-opacity="0.32"/>
 </svg>

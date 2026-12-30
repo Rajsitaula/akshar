@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Paired built-in themes into 14 day and night themes that follow light and dark mode automatically: Akshar, Shivaratri, Dashain, Tihar, Kumari, Everest, Chandra Surya, Jhanda, Rastriya, Dhaka, Daura, Rhododendron, Black & White, and Classic.
 - Added original day and night background artwork for Shivaratri, Dashain, Tihar, Kumari, and Rhododendron (laliguras flowers), plus day or night counterparts for Everest, Chandra Surya, Rastriya, Dhaka, and Daura.
 - Redrew Jhanda as the flag of Nepal in its official proportions, with the moon and the sun.
+- Kept day mode backgrounds pale so the pictures stay quiet behind the letters.
 - Added support for creating a theme from your own photo in **Settings > Themes** (the photo stays on the phone).
 - Updated the website theme picker to the same 14 day and night themes in a two-column grid with Nepali names when the site language is Nepali.
 

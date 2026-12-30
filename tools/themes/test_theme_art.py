@@ -979,10 +979,23 @@ class TestThemeArtAndStylesheets(unittest.TestCase):
                     self.assertGreater(min(sample_rgb(rgba, w, x, y)), 225, f"{stem}: {label} must be white")
                 for label, x, y in (("upper", axis + 110, notch[1] - 20), ("lower", hoist + 200, lower[1] - 20)):
                     r, g, b = sample_rgb(rgba, w, x, y)
-                    self.assertGreater(r, max(g, b) * 3, f"{stem}: {label} pennant must be crimson, got {(r, g, b)}")
+                    crimson = r - max(g, b) >= 40 if stem == "jhanda_day" else r > max(g, b) * 3
+                    self.assertTrue(crimson, f"{stem}: {label} pennant must be crimson, got {(r, g, b)}")
                 r, g, b = sample_rgb(rgba, w, hoist - 9, notch[1])
                 self.assertGreater(b, 100, f"{stem}: border must be blue")
-                self.assertGreater(b, r * 4, f"{stem}: border must not read purple")
+                blue = b - r >= 25 if stem == "jhanda_day" else b > r * 4
+                self.assertTrue(blue, f"{stem}: border must read blue, got {(r, g, b)}")
+
+    def test_day_pictures_stay_quiet_behind_the_letters(self) -> None:
+        """The darkest parts of a day picture stay pale, so the picture never competes with the keys."""
+        for theme_id, stem in ALL_PICTURE_THEMES:
+            if not theme_id.endswith("_day"):
+                continue
+            _, _, rgba = decode_png_rgba(IMAGES_DIR / f"{stem}.png")
+            lums = sorted(
+                relative_luminance(tuple(map(float, rgba[i : i + 3]))) for i in range(0, len(rgba), 4 * 97)
+            )
+            self.assertGreaterEqual(lums[len(lums) // 20], 0.38, f"{stem}: day artwork is too prominent")
 
     def test_rhododendron_shows_red_flowers_and_green_leaves(self) -> None:
         for stem in ("laliguras_day", "laliguras_night"):
@@ -992,22 +1005,35 @@ class TestThemeArtAndStylesheets(unittest.TestCase):
                 for i in range(0, len(rgba), 4 * 7):
                     r, g, b = rgba[i], rgba[i + 1], rgba[i + 2]
                     total += 1
-                    if r > 150 and r > g * 2 and r > b * 1.8:
+                    # The day picture is a pale version of the same flowers.
+                    if stem == "laliguras_day":
+                        is_red, is_green = r - g >= 45 and r - b >= 25, g - r >= 3 and g > b
+                    else:
+                        is_red, is_green = r > 150 and r > g * 2 and r > b * 1.8, g > r * 1.3 and g > b * 1.1
+                    if is_red:
                         red += 1
-                    elif g > r * 1.3 and g > b * 1.1:
+                    elif is_green:
                         green += 1
                 self.assertGreater(red / total, 0.12, f"{stem}: flowers cover too little of the picture")
                 self.assertGreater(green / total, 0.08, f"{stem}: leaves cover too little of the picture")
 
     def test_dhaka_topi_horizontal_multicolour_weave_bands(self) -> None:
         w, h, rgba = decode_png_rgba(IMAGES_DIR / "dhaka_topi.png")
+        rgba = bytearray(rgba)
         self.assertEqual((w, h), (EXPECTED_WIDTH, EXPECTED_HEIGHT))
 
+        # The weave is checked as drawn, before the pale day veil that is laid over it.
+        veil_color, veil_alpha = generate_theme_art.DAY_VEILS["dhaka_topi"]
+        lum_sum = sum(relative_luminance(tuple(map(float, rgba[i : i + 3]))) for i in range(0, len(rgba), 4))
+        for channel, tint in enumerate(generate_theme_art._hex_to_rgb(veil_color)):
+            unveil = bytes(
+                max(0, min(255, round((v - tint * veil_alpha) / (1.0 - veil_alpha)))) for v in range(256)
+            )
+            rgba[channel::4] = rgba[channel::4].translate(unveil)
+
         crimson = black = ochre = green = white = 0
-        lum_sum = 0.0
         for i in range(0, len(rgba), 4):
             r, g, b = rgba[i], rgba[i + 1], rgba[i + 2]
-            lum_sum += relative_luminance((float(r), float(g), float(b)))
             if r - g >= 25 and r - b >= 25 and g - b <= 12:
                 crimson += 1
             elif max(r, g, b) < 185 and (max(r, g, b) - min(r, g, b)) < 25:

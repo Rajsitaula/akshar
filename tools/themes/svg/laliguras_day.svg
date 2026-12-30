@@ -9,8 +9,8 @@
       <stop offset="100%" stop-color="#F8DDE0"/>
     </linearGradient>
     <g id="leaf">
-      <path fill="#6DAE7E" d="M90 0 C150 -40 240 -44 322 0 C240 44 150 40 90 0 Z"/>
-      <path fill="#438A5C" d="M90 0 H322 C240 44 150 40 90 0 Z"/>
+      <path fill="#3DB568" d="M90 0 C150 -40 240 -44 322 0 C240 44 150 40 90 0 Z"/>
+      <path fill="#14934A" d="M90 0 H322 C240 44 150 40 90 0 Z"/>
       <path d="M95 0 H308" stroke="#B5DBBC" stroke-width="4" stroke-opacity="0.7"/>
     </g>
     <g id="flower">
@@ -35,13 +35,14 @@
   </defs>
   <rect width="1080" height="720" fill="url(#ground)"/>
   <path fill="#F3CDD3" fill-opacity="0.6" d="M0 470 L150 350 L250 420 L420 270 L560 400 L680 320 L860 440 L980 360 L1080 430 V720 H0 Z"/>
-  <g id="petals" fill-opacity="0.8">
+  <g id="petals" fill-opacity="0.2">
     <use href="#loose" transform="translate(468 150) rotate(25) scale(0.6)"/>
     <use href="#loose" transform="translate(560 610) rotate(-40) scale(0.7)"/>
     <use href="#loose" transform="translate(1010 650) rotate(70) scale(0.6)"/>
     <use href="#loose" transform="translate(60 170) rotate(-20) scale(0.62)"/>
     <use href="#loose" transform="translate(505 395) rotate(110) scale(0.5)"/>
   </g>
+  <g id="flowers" opacity="0.25">
   <g transform="translate(772 372) rotate(-8) scale(1.025)">
     <use href="#leaf" transform="rotate(-172) scale(1.16)"/>
     <use href="#leaf" transform="rotate(-140) scale(1.10)"/>
@@ -87,5 +88,6 @@
     <use href="#flower" transform="translate(-57.2 -30.4) rotate(300) scale(1.0)"/>
     <use href="#flower" transform="translate(33.0 -52.6) rotate(390) scale(1.0)"/>
     <use href="#flower" transform="translate(0.0 0.0) rotate(0) scale(1.06)"/>
+  </g>
   </g>
 </svg>

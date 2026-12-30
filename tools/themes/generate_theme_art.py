@@ -1356,6 +1356,23 @@ THEME_RENDERERS: Tuple[Tuple[str, Callable[[Canvas], None]], ...] = (
 )
 
 
+# Pale daylight veil laid over the busier day pictures so they stay quiet behind the letters.
+DAY_VEILS: Dict[str, Tuple[str, float]] = {
+    "everest": ("#EAF1F9", 0.50),
+    "rastriya": ("#EDF5F0", 0.50),
+    "dhaka_topi": ("#F9F3EC", 0.45),
+}
+
+
+def _draw_day_veil(canvas: Canvas, name: str) -> None:
+    veil = DAY_VEILS.get(name)
+    if veil is None:
+        return
+    r, g, b = _hex_to_rgb(veil[0])
+    corners = [(0, 0), (WIDTH, 0), (WIDTH, HEIGHT), (0, HEIGHT)]
+    canvas.fill_polygon(_scale_pts(canvas, corners), (r, g, b, veil[1]))
+
+
 def generate(out_dir: Path) -> List[Path]:
     """Generate all five theme background PNGs into out_dir and return their paths."""
     out_dir = Path(out_dir)
@@ -1364,6 +1381,7 @@ def generate(out_dir: Path) -> List[Path]:
     for name, renderer in THEME_RENDERERS:
         canvas = Canvas(WIDTH, HEIGHT, supersample=SUPERSAMPLE)
         renderer(canvas)
+        _draw_day_veil(canvas, name)
         out_path = out_dir / f"{name}.png"
         out_path.write_bytes(canvas.to_png_bytes())
         generated.append(out_path)
