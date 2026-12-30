@@ -114,18 +114,18 @@
 
   <!-- Moonlit silhouette of the tapered Linge Ping on the left edge -->
   <g id="linge-ping-night">
-    <path d="M90 634 L166 156 L170 156 L98 634 Z" fill="#2A2E52" opacity="0.72"/>
-    <path d="M242 638 L170 156 L174 156 L250 638 Z" fill="#2A2E52" opacity="0.72"/>
-    <path d="M52 654 Q102 404 162 152 L168 154 Q112 404 63 654 Z" fill="#0E1124"/>
-    <path d="M276 656 Q228 404 172 154 L178 152 Q238 404 287 656 Z" fill="#0E1124"/>
-    <!-- Moonlit silver rim along right-facing bamboo poles -->
-    <path d="M286 656 Q237 404 178 152" fill="none" stroke="#E8D5AE" stroke-opacity="0.28" stroke-width="1.3" stroke-linecap="round"/>
-    <path d="M62 654 Q111 404 168 154" fill="none" stroke="#A6B4DE" stroke-opacity="0.18" stroke-width="1.1" stroke-linecap="round"/>
-    <rect x="148" y="159" width="44" height="5.5" rx="2.5" fill="#0E1124"/>
-    <path d="M160 152 L180 170 M180 152 L160 170" stroke="#CE2838" stroke-opacity="0.72" stroke-width="3.2" stroke-linecap="round"/>
-    <path d="M178 166 C192 178 198 194 208 202" fill="none" stroke="#CE2838" stroke-opacity="0.62" stroke-width="2" stroke-linecap="round"/>
+    <path d="M90 634 L166 156 L170 156 L98 634 Z" fill="#3B426E" opacity="0.82"/>
+    <path d="M242 638 L170 156 L174 156 L250 638 Z" fill="#3B426E" opacity="0.82"/>
+    <path d="M52 654 Q102 404 162 152 L168 154 Q112 404 63 654 Z" fill="#23284A"/>
+    <path d="M276 656 Q228 404 172 154 L178 152 Q238 404 287 656 Z" fill="#23284A"/>
+    <!-- Moonlit warm rim along bamboo poles so linge ping reads cleanly through translucent night keys -->
+    <path d="M286 656 Q237 404 178 152" fill="none" stroke="#F0DCBA" stroke-opacity="0.54" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M62 654 Q111 404 168 154" fill="none" stroke="#D2DCF4" stroke-opacity="0.42" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="148" y="159" width="44" height="5.5" rx="2.5" fill="#2A3054" stroke="#F0DCBA" stroke-opacity="0.34" stroke-width="0.9"/>
+    <path d="M160 152 L180 170 M180 152 L160 170" stroke="#E03848" stroke-opacity="0.86" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M178 166 C192 178 198 194 208 202" fill="none" stroke="#E03848" stroke-opacity="0.78" stroke-width="2.4" stroke-linecap="round"/>
     <!-- Graceful bamboo frond silhouette -->
-    <g fill="#26334E" stroke="#26334E" opacity="0.82">
+    <g fill="#3E5474" stroke="#526C90" opacity="0.88">
       <path d="M163 154 Q146 116 120 96" fill="none" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M176 154 Q194 114 222 98" fill="none" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M170 150 Q168 112 178 82" fill="none" stroke-width="1.8" stroke-linecap="round"/>
@@ -136,35 +136,35 @@
       <path d="M176 106 C188 90 202 82 212 82 C202 94 190 102 176 106 Z" stroke="none"/>
     </g>
     <!-- Swing ropes & wooden seat -->
-    <path d="M162 164 Q178 320 202 468" fill="none" stroke="#BFAEA0" stroke-opacity="0.34" stroke-width="2"/>
-    <path d="M178 164 Q194 320 222 464" fill="none" stroke="#BFAEA0" stroke-opacity="0.34" stroke-width="2"/>
-    <path d="M196 468 Q212 476 228 464" fill="none" stroke="#E0A64A" stroke-opacity="0.50" stroke-width="6" stroke-linecap="round"/>
+    <path d="M162 164 Q178 320 202 468" fill="none" stroke="#DFCCB4" stroke-opacity="0.54" stroke-width="2.2"/>
+    <path d="M178 164 Q194 320 222 464" fill="none" stroke="#DFCCB4" stroke-opacity="0.54" stroke-width="2.2"/>
+    <path d="M196 468 Q212 476 228 464" fill="none" stroke="#ECB452" stroke-opacity="0.78" stroke-width="6.5" stroke-linecap="round"/>
   </g>
 
   <!-- Moonlit Nepali Changa kites soaring near the full moon -->
   <g id="kite-hero-night">
     <path d="M674 224 C654 298 622 365 604 446 C592 496 600 545 612 588"
-          fill="none" stroke="#E8D8B8" stroke-width="1" opacity="0.20"/>
+          fill="none" stroke="#E8D8B8" stroke-width="1.2" opacity="0.30"/>
     <g transform="translate(692 160) rotate(17)">
       <path d="M0 48 C-14 74 14 96 -6 126 C-20 144 -4 164 8 180 C-2 164 -14 144 0 126 C20 96 -8 74 4 48 Z"
-            fill="#D93848" opacity="0.54"/>
-      <polygon points="0,-42 38,-4 0,48 -38,-4" fill="#B81E30" opacity="0.56"/>
-      <polygon points="0,-42 38,-4 0,-9 -38,-4" fill="#E6A635" opacity="0.46"/>
-      <polygon points="-22,18 22,-20 27,-14 -17,24" fill="#FFF2D6" opacity="0.22"/>
-      <polygon points="0,-42 38,-4 0,48 -38,-4" fill="none" stroke="#F4DFB0" stroke-opacity="0.28" stroke-width="1"/>
-      <polygon points="0,46 10,59 -10,59" fill="#D93848" opacity="0.58"/>
+            fill="#E03E4E" opacity="0.70"/>
+      <polygon points="0,-42 38,-4 0,48 -38,-4" fill="#C42236" opacity="0.74"/>
+      <polygon points="0,-42 38,-4 0,-9 -38,-4" fill="#EAA836" opacity="0.64"/>
+      <polygon points="-22,18 22,-20 27,-14 -17,24" fill="#FFF2D6" opacity="0.30"/>
+      <polygon points="0,-42 38,-4 0,48 -38,-4" fill="none" stroke="#F4DFB0" stroke-opacity="0.44" stroke-width="1.2"/>
+      <polygon points="0,46 10,59 -10,59" fill="#E03E4E" opacity="0.74"/>
     </g>
   </g>
 
-  <g transform="translate(476 124) rotate(-14)" opacity="0.46">
-    <path d="M0 30 C10 46 -8 62 6 80 C-4 62 12 46 3 30 Z" fill="#E6A635"/>
-    <polygon points="0,-26 24,-2 0,30 -24,-2" fill="#D98C20"/>
-    <polygon points="0,-26 24,-2 0,-6 -24,-2" fill="#C42436"/>
-    <polygon points="0,29 6,37 -6,37" fill="#E6A635"/>
+  <g transform="translate(476 124) rotate(-14)" opacity="0.62">
+    <path d="M0 30 C10 46 -8 62 6 80 C-4 62 12 46 3 30 Z" fill="#EAA836"/>
+    <polygon points="0,-26 24,-2 0,30 -24,-2" fill="#DE9222"/>
+    <polygon points="0,-26 24,-2 0,-6 -24,-2" fill="#CC263A"/>
+    <polygon points="0,29 6,37 -6,37" fill="#EAA836"/>
   </g>
 
   <!-- Lush moonlit Jamara sheaves & ruffled Sayapatri marigolds -->
-  <g opacity="0.48">
+  <g opacity="0.68">
     <path d="M976 720 C962 666 938 616 902 574 C942 612 972 660 988 720 Z" fill="#789234"/>
     <path d="M992 720 C984 654 968 594 946 544 C976 592 998 650 1006 720 Z" fill="#92A63C"/>
     <path d="M1008 720 C1012 652 1008 592 1000 546 C1018 594 1024 652 1020 720 Z" fill="#6A8434"/>
@@ -175,7 +175,7 @@
     <use href="#marigoldN" transform="translate(894 694) scale(1.18)"/>
   </g>
 
-  <g opacity="0.44">
+  <g opacity="0.64">
     <path d="M56 720 C52 662 42 612 30 572 C50 612 64 660 68 720 Z" fill="#92A63C"/>
     <path d="M74 720 C82 666 86 620 92 582 C94 622 92 668 86 720 Z" fill="#6A8434"/>
     <path d="M94 720 C110 676 126 638 148 610 C130 644 116 680 104 720 Z" fill="#889E38"/>

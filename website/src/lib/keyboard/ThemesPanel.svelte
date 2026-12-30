@@ -55,6 +55,7 @@
 				{@const preview = prefs.theme === 'dark' ? pair.night : pair.day}
 				{@const active = isSameThemePair(activeThemeId, pair.day.id)}
 				{@const keySurface = preview.colors['--surface'] ?? '#FFFFFF'}
+				{@const smartbarBg = preview.colors['--smartbar-background'] ?? 'transparent'}
 				{@const keyInk = preview.colors['--on-surface'] ?? '#1B2A4A'}
 				{@const enterBg = preview.colors['--primary'] ?? '#C8102E'}
 				{@const enterInk = preview.colors['--on-primary'] ?? '#FFFFFF'}
@@ -68,6 +69,7 @@
 					aria-pressed={active}
 				>
 					<div class="kb-preview" style={previewBgStyle(preview)} aria-hidden="true">
+						<div class="pv-sb" style:background={smartbarBg}></div>
 						<div class="pv-keys">
 							<div class="pv-row">
 								<span class="pv-key" style:background={keySurface} style:color={keyInk} style:border-color={keyBorder} lang="ne">क</span>
@@ -183,21 +185,26 @@
 
 	.kb-preview {
 		width: 100%;
-		aspect-ratio: 16 / 10;
+		aspect-ratio: 1080 / 760;
 		border-radius: var(--radius-sm, 9px);
-		padding: 6px;
 		display: flex;
 		flex-direction: column;
-		justify-content: flex-end;
 		border: 1px solid var(--outline-hairline, rgba(0, 0, 0, 0.08));
 		overflow: hidden;
 	}
 
+	.pv-sb {
+		height: 15%;
+		flex-shrink: 0;
+	}
+
 	.pv-keys {
-		height: 60%;
+		flex: 1;
+		padding: 4px 5px 5px;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: 3.5px;
+		min-height: 0;
 	}
 
 	.pv-row {

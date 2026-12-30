@@ -635,21 +635,26 @@ export function buildThemeCssStyle(theme: KeyboardTheme): string {
 	const backgroundVariant = c['--background-variant'] ?? '#E5DDD2';
 	const surface = c['--surface'] ?? '#FAF6F0';
 	const surfaceVariant = c['--surface-variant'] ?? '#EAE2D6';
+	const panelSurface = c['--panel-surface'] ?? surface;
 	const onPrimary = c['--on-primary'] ?? '#FFFFFF';
 	const onBackground = c['--on-background'] ?? '#1B2A4A';
 	const onBackgroundDisabled = c['--on-background-disabled'] ?? 'rgba(27,42,74,0.35)';
 	const onSurface = c['--on-surface'] ?? '#1B2A4A';
 	const onSurfaceVariant = c['--on-surface-variant'] ?? '#4A5878';
-	const autoCommitBg = c['--auto-commit-surface'] ?? surface;
+	const autoCommitBg = c['--auto-commit-surface'] ?? panelSurface;
 	const onAutoCommit = c['--on-auto-commit-surface'] ?? primary;
-	const popupBg = c['--popup-surface'] ?? surface;
+	const popupBg = c['--popup-surface'] ?? panelSurface;
 	const popupFocus = c['--focused-popup-surface'] ?? surfaceVariant;
 	const keyBorder = c['--key-border'] ?? (theme.isNight ? 'rgba(255,255,255,0.06)' : 'rgba(27,42,74,0.08)');
 	const spacer = c['--spacer-color'] ?? (theme.isNight ? 'rgba(255,255,255,0.2)' : 'rgba(27,42,74,0.2)');
-	const keyShadow =
-		theme.borderless || theme.isNight
-			? 'none'
-			: '0 1.5px 0 rgba(27, 42, 74, 0.14), 0 1px 2px rgba(27, 42, 74, 0.06)';
+	const noKeyShadow =
+		theme.borderless ||
+		theme.isNight ||
+		theme.rules?.key?.['shadow-elevation'] === '0dp' ||
+		Boolean(theme.backgroundImage);
+	const keyShadow = noKeyShadow
+		? 'none'
+		: '0 1.5px 0 rgba(27, 42, 74, 0.14), 0 1px 2px rgba(27, 42, 74, 0.06)';
 	const smartbarBg = c['--smartbar-background'] ?? 'transparent';
 
 	const vars = [
@@ -660,7 +665,7 @@ export function buildThemeCssStyle(theme: KeyboardTheme): string {
 		`--kb-bg-variant: ${backgroundVariant}`,
 		`--kb-smartbar-bg: ${smartbarBg}`,
 		`--kb-surface: ${theme.borderless ? 'transparent' : surface}`,
-		`--kb-surface-solid: ${surface}`,
+		`--kb-surface-solid: ${panelSurface}`,
 		`--kb-surface-pressed: ${surfaceVariant}`,
 		`--kb-on-primary: ${onPrimary}`,
 		`--kb-on-bg: ${onBackground}`,

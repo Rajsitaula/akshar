@@ -383,7 +383,11 @@ describe('generated themes', () => {
 		expect(parchment.colors['--background'].toLowerCase()).toBe('#efeae2');
 		expect(parchment.colors['--primary'].toLowerCase()).toBe('#c8102e');
 		const everest = keyboardThemes.themes.find((t) => t.id === 'akshar_everest_day')!;
-		expect(everest.colors['--surface'].toLowerCase()).toBe('#ffffffe6'); // CSS order: alpha last
+		expect(everest.colors['--surface'].toLowerCase()).toBe('#ffffff9e'); // CSS order: alpha last
+		for (const pic of keyboardThemes.themes.filter((t) => t.backgroundImage)) {
+			expect(pic.colors['--panel-surface'], `${pic.id} opaque --panel-surface`).toMatch(/^#[0-9a-f]{6}$/i);
+			expect(pic.rules.key?.['shadow-elevation'], `${pic.id} 0dp key shadow`).toBe('0dp');
+		}
 	});
 
 	it('ships all 20 theme pictures it references', () => {

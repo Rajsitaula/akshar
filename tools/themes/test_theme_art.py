@@ -42,12 +42,12 @@ NEW_THEMES = (
 )
 
 EXPECTED_PALETTES = {
-    "akshar_everest_day": ("#DCE8F5", "#FFFFFFE6", "#14284B", "#1F5FA8"),
-    "akshar_chandra_surya_night": ("#0B1B3A", "#16294FE0", "#F3F6FF", "#DC143C"),
-    "akshar_jhanda_night": ("#8E0E24", "#B3122EE0", "#FFFFFF", "#003893"),
-    "akshar_rastriya_day": ("#F4F7F2", "#FFFFFF", "#1E2A1E", "#C8102E"),
-    "akshar_dhaka_topi_day": ("#EFE6DA", "#FFFFFFE8", "#2B1D14", "#9C2A1F"),
-    "akshar_daura_day": ("#F6F1E7", "#FFFDF8", "#2E2A22", "#6E5A3A"),
+    "akshar_everest_day": ("#DCE8F5", "#FFFFFF9E", "#14284B", "#1F5FA8"),
+    "akshar_chandra_surya_night": ("#0B1B3A", "#1020409E", "#F3F6FF", "#DC143C"),
+    "akshar_jhanda_night": ("#8E0E24", "#961028A8", "#FFFFFF", "#003893"),
+    "akshar_rastriya_day": ("#F4F7F2", "#FFFFFFA6", "#1E2A1E", "#C8102E"),
+    "akshar_dhaka_topi_day": ("#EFE6DA", "#FFFFFFA3", "#2B1D14", "#9C2A1F"),
+    "akshar_daura_day": ("#F6F1E7", "#FFFDF8A6", "#2E2A22", "#6E5A3A"),
 }
 
 # Canonical 14 day/night theme pairs in spec order: (day_id, night_id, name, nameNe).
@@ -512,16 +512,17 @@ class TestThemeArtAndStylesheets(unittest.TestCase):
                 m = re.match(r"^uri\(`flex:/images/([\w.-]+\.png)`\)$", img_uri)
                 self.assertIsNotNone(m, f"{theme_id}: invalid background-image URI {img_uri!r}")
                 width, height, bpp, buf = _decode_png_raw(IMAGES_DIR / m.group(1))
-                sb_cutoff = int(height * 0.16)
+                # Honest Android IME smartbar height (~110px out of 760px window)
+                sb_cutoff = int(height * (110.0 / 760.0))
                 min_key = 999.0
                 min_hint = 999.0
                 min_sb = 999.0
 
-                # Sample a dense 6px grid across smartbar (top 16%) and key area (lower 84%).
-                for y in range(0, height, 6):
+                # Sample a dense 4px grid across smartbar (top 14.5%) and key area (lower 85.5%).
+                for y in range(0, height, 4):
                     row_off = y * width * bpp
                     in_sb = y < sb_cutoff
-                    for x in range(0, width, 6):
+                    for x in range(0, width, 4):
                         idx = row_off + x * bpp
                         px = (buf[idx], buf[idx + 1], buf[idx + 2], 1.0)
                         if in_sb:
@@ -578,6 +579,70 @@ class TestThemeArtAndStylesheets(unittest.TestCase):
                     ac_ratio,
                     4.5,
                     f"{theme_id}: auto-commit chip contrast {ac_ratio:.2f} < 4.5 WCAG AA",
+                )
+
+    def test_picture_themes_use_translucent_flat_keys_and_opaque_panels(self) -> None:
+        """Picture themes must reveal art through translucent 0dp-shadow keys while keeping panels opaque."""
+        opaque_panel_rules = (
+            "window-move-handle[windowmode=`fixed`]",
+            "window-resize-action[windowmode=`floating`]",
+            "key-popup-box",
+            "media-emoji-key-popup-box",
+            "smartbar-shared-actions-toggle",
+            "smartbar-actions-editor",
+            "smartbar-actions-editor-header",
+            "clipboard-filter-chip",
+            "clipboard-item",
+            "clipboard-item-popup",
+            "clipboard-item-actions",
+            "clipboard-clear-all-dialog",
+            "inline-autofill-chip",
+            "one-handed-panel-button",
+            "subtype-panel",
+            "subtype-panel-header",
+        )
+        for theme_id, _ in ALL_PICTURE_THEMES:
+            sheet = load_stylesheet(theme_id)
+            defines = sheet["@defines"]
+            _, _, _, surf_alpha = parse_snygg_hex(defines["--surface"])
+            self.assertGreaterEqual(
+                surf_alpha,
+                0.50,
+                f"{theme_id}: --surface alpha {surf_alpha:.2f} too transparent (< 0.50)",
+            )
+            self.assertLessEqual(
+                surf_alpha,
+                0.76,
+                f"{theme_id}: --surface alpha {surf_alpha:.2f} hides picture art (> 0.76)",
+            )
+            key_rule = sheet["key"]
+            self.assertEqual(
+                key_rule.get("shadow-elevation"),
+                "0dp",
+                f"{theme_id}: translucent keys must set shadow-elevation to 0dp",
+            )
+            self.assertEqual(
+                key_rule.get("border-width"),
+                "1dp",
+                f"{theme_id}: translucent keys must include a thin border-width",
+            )
+            self.assertIn("--key-border", defines, f"{theme_id}: missing --key-border definition")
+            self.assertIn("--panel-surface", defines, f"{theme_id}: missing opaque --panel-surface definition")
+
+            for rule_name in opaque_panel_rules:
+                bg_ref = sheet.get(rule_name, {}).get("background", "")
+                self.assertTrue(bg_ref, f"{theme_id}: {rule_name} missing background")
+                if bg_ref.startswith("var(") and bg_ref.endswith(")"):
+                    var_name = bg_ref[4:-1].strip()
+                    self.assertIn(var_name, defines, f"{theme_id}: {rule_name} references undefined {var_name}")
+                    bg_val = defines[var_name]
+                else:
+                    bg_val = bg_ref
+                _, _, _, panel_alpha = parse_snygg_hex(bg_val)
+                self.assertEqual(
+                    panel_alpha,
+                    1.0,
+                    f"{theme_id}: {rule_name} background {bg_ref} ({bg_val}) must be opaque",
                 )
 
     def test_extension_pairs_are_complete_mutual_and_ordered(self) -> None:
