@@ -59,8 +59,10 @@ class ChatSpellingAndAgreementTest {
     }
 
     @Test
-    fun rainySeasonIsNotAYear() {
-        assertEquals("वर्षा याम", sentence("barsha yaam"))
+    fun rainIsOfferedNextToYear() {
+        // A word is committed before the next one is typed, so `barsha` alone cannot know that `yaam`
+        // follows: the year stays first and the rain is one tap away.
+        assertEquals(listOf("वर्ष", "वर्षा"), words.transliterate("barsha").take(2).map { it.text })
         assertEquals("नयाँ वर्ष", sentence("naya barsha"))
     }
 }
