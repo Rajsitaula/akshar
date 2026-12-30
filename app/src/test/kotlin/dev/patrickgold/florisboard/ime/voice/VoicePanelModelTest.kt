@@ -170,6 +170,7 @@ class VoicePanelModelTest {
             VoicePanelScreen.OnDeviceEnglishUnavailable(canDownloadModel = true, canDictateNepali = true),
             VoicePanelScreen.OnDeviceUnsupported(true),
             VoicePanelScreen.SystemUnavailable(VoiceLanguage.ENGLISH, true),
+            VoicePanelScreen.PrivateSessionOnDeviceOnly(true),
         )
         for (screen in notCapture) {
             assertFalse(VoicePanelModel.shouldStart(true, screen, VoiceState.Idle, VoiceState.Idle), "$screen")
