@@ -79,6 +79,8 @@
     <string name="quick_action__ime_ui_mode_clipboard__tooltip">Open clipboard history</string>
     <string name="quick_action__ime_ui_mode_media" comment="Please mind the limited available space for the quick action strings">Emoji</string>
     <string name="quick_action__ime_ui_mode_media__tooltip">Open emoji panel</string>
+    <string name="quick_action__ime_ui_mode_stickers" comment="Please mind the limited available space for the quick action strings">Stickers</string>
+    <string name="quick_action__ime_ui_mode_stickers__tooltip">Open Nepali stickers</string>
     <string name="quick_action__ime_ui_mode_handwriting" comment="Please mind the limited available space for the quick action strings">Handwriting</string>
     <string name="quick_action__ime_ui_mode_handwriting__tooltip">Open Nepali handwriting pad</string>
     <string name="quick_action__ime_ui_mode_text_editing" comment="Please mind the limited available space for the quick action strings">Text edit</string>
@@ -450,9 +452,9 @@
     <string name="pref__keyboard__number_row__summary" comment="Preference summary">Show a number row above the character layout</string>
     <string name="pref__keyboard__hinted_number_row_mode__label" comment="Preference title">Hinted number row</string>
     <string name="pref__keyboard__hinted_symbols_mode__label" comment="Preference title">Hinted symbols</string>
-    <string name="pref__keyboard__utility_key_enabled__label" comment="Preference title">Language switch key</string>
-    <string name="pref__keyboard__utility_key_enabled__summary" comment="Preference summary">Show the flag/layout switch button next to the space bar (tap to switch layouts, long-press for layout picker)</string>
-    <string name="pref__keyboard__utility_key_action__label" comment="Preference title">Language switch key action</string>
+    <string name="pref__keyboard__utility_key_enabled__label" comment="Preference title">Emoji or language key</string>
+    <string name="pref__keyboard__utility_key_enabled__summary" comment="Preference summary">Show an extra key next to the space bar</string>
+    <string name="pref__keyboard__utility_key_action__label" comment="Preference title">Emoji or language key action</string>
     <string name="pref__keyboard__space_bar_mode__label" comment="Preference title">Spacebar label</string>
     <string name="pref__keyboard__capitalization_behavior__label" comment="Preference title">Capitalization behavior</string>
     <string name="pref__keyboard__font_size_multiplier__label" comment="Preference title">Key font size</string>

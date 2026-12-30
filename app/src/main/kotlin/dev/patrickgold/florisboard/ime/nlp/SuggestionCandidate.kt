@@ -117,6 +117,20 @@ data class WordSuggestionCandidate(
 }
 
 /**
+ * Today's date in one of its written forms, shown behind a word such as `today` or `आज`.
+ *
+ * It replaces the word only when it is tapped. It has no source provider, so a date is never learned.
+ */
+data class DateSuggestionCandidate(override val text: CharSequence) : SuggestionCandidate {
+    override val secondaryText: CharSequence? = null
+    override val confidence: Double = 0.0
+    override val isEligibleForAutoCommit: Boolean = false
+    override val isEligibleForUserRemoval: Boolean = false
+    override val icon: ImageVector? = null
+    override val sourceProvider: SuggestionProvider? = null
+}
+
+/**
  * Default implementation for a clipboard candidate. Should generally not be used by a suggestion provider, except by
  * the clipboard suggestion provider.
  *

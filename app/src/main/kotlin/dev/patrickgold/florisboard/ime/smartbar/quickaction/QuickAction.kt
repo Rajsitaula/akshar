@@ -91,6 +91,7 @@ fun QuickAction.computeDisplayName(evaluator: ComputingEvaluator): String {
             KeyCode.FORWARD_DELETE -> R.string.quick_action__forward_delete
             KeyCode.IME_UI_MODE_CLIPBOARD -> R.string.quick_action__ime_ui_mode_clipboard
             KeyCode.IME_UI_MODE_MEDIA -> R.string.quick_action__ime_ui_mode_media
+            KeyCode.IME_UI_MODE_STICKERS -> R.string.quick_action__ime_ui_mode_stickers
             KeyCode.IME_UI_MODE_HANDWRITING -> R.string.quick_action__ime_ui_mode_handwriting
             KeyCode.IME_UI_MODE_TEXT_EDITING -> R.string.quick_action__ime_ui_mode_text_editing
             KeyCode.IME_UI_MODE_NEPALI_UTILITIES -> R.string.quick_action__ime_ui_mode_nepali_utilities
@@ -134,6 +135,7 @@ fun QuickAction.computeTooltip(evaluator: ComputingEvaluator): String {
             KeyCode.CLIPBOARD_SELECT_ALL -> R.string.quick_action__clipboard_select_all__tooltip
             KeyCode.IME_UI_MODE_CLIPBOARD -> R.string.quick_action__ime_ui_mode_clipboard__tooltip
             KeyCode.IME_UI_MODE_MEDIA -> R.string.quick_action__ime_ui_mode_media__tooltip
+            KeyCode.IME_UI_MODE_STICKERS -> R.string.quick_action__ime_ui_mode_stickers__tooltip
             KeyCode.IME_UI_MODE_HANDWRITING -> R.string.quick_action__ime_ui_mode_handwriting__tooltip
             KeyCode.IME_UI_MODE_TEXT_EDITING -> R.string.quick_action__ime_ui_mode_text_editing__tooltip
             KeyCode.IME_UI_MODE_NEPALI_UTILITIES -> R.string.quick_action__ime_ui_mode_nepali_utilities__tooltip

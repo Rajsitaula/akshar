@@ -39,6 +39,7 @@ import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralRowCounts
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralRowGuard
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
+import dev.patrickgold.florisboard.ime.utilities.currentLocalEpochDay
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.lib.util.NetworkUtils
 import dev.patrickgold.florisboard.subtypeManager
@@ -354,8 +355,11 @@ class NlpManager(context: Context) {
                     )
                 }
             }
+            val dates = dateSuggestions(subtype, content.composingText)
+            fun rowOf(words: List<SuggestionCandidate>) =
+                DateSuggestionRow.build(content.composingText, words, dates, emojiSuggestions, key != null)
             val shouldAssemble = subtypeManager.activeSubtype.id == targetSubtypeId &&
-                rowStore.publish(reqSeq, targetSubtypeId, key, emojiSuggestions + suggestions)
+                rowStore.publish(reqSeq, targetSubtypeId, key, rowOf(suggestions))
             if (shouldAssemble) assembleCandidates()
             // Second step: the rule-based row is on screen. Debounce briefly during rapid typing
             // so intermediate prefix letters do not saturate the ONNX worker thread, then wait for
@@ -366,12 +370,27 @@ class NlpManager(context: Context) {
                 if (!neuralRowGuard.isCurrent(rowTicket) || !rowStore.isNewestRequest(reqSeq)) return@launch
                 val refined = refineStep() ?: return@launch
                 val replaced = subtypeManager.activeSubtype.id == targetSubtypeId &&
-                    rowStore.refine(reqSeq, emojiSuggestions + refined) { swap ->
+                    rowStore.refine(reqSeq, rowOf(refined)) { swap ->
                         neuralRowGuard.replaceIfCurrent(rowTicket, swap)
                     }
                 if (replaced) assembleCandidates()
             }
         }
+    }
+
+    /** Today's date for a word such as `today` or `आज`; none in e-mail, number, phone and date fields. */
+    private fun dateSuggestions(subtype: Subtype, composing: String): List<DateSuggestionCandidate> {
+        val inputAttributes = editorInstance.activeInfo.inputAttributes
+        if (AksharInputPolicy.isNonTextField(inputAttributes.type) ||
+            AksharInputPolicy.isEmailField(keyboardManager.activeState.keyVariation, inputAttributes.variation)
+        ) {
+            return emptyList()
+        }
+        return DateSuggestionRow.candidatesFor(
+            word = composing,
+            epochDay = currentLocalEpochDay(),
+            englishOnly = subtype.nlpProviders.suggestion == LatinLanguageProvider.ProviderId,
+        )
     }
 
     fun suggestDirectly(suggestions: List<SuggestionCandidate>) {

@@ -80,6 +80,8 @@
     <string name="quick_action__ime_ui_mode_clipboard__tooltip">क्लिपबोर्ड इतिहास खोल्नुहोस्</string>
     <string name="quick_action__ime_ui_mode_media">इमोजी</string>
     <string name="quick_action__ime_ui_mode_media__tooltip">इमोजी प्यानल खोल्नुहोस्</string>
+    <string name="quick_action__ime_ui_mode_stickers">स्टिकर</string>
+    <string name="quick_action__ime_ui_mode_stickers__tooltip">नेपाली स्टिकर खोल्नुहोस्</string>
     <string name="quick_action__ime_ui_mode_handwriting">हस्तलेखन</string>
     <string name="quick_action__ime_ui_mode_handwriting__tooltip">नेपाली हस्तलेखन प्याड खोल्नुहोस्</string>
     <string name="quick_action__ime_ui_mode_text_editing">पाठ सम्पादन</string>

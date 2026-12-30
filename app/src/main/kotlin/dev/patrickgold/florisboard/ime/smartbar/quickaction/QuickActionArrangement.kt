@@ -87,12 +87,35 @@ data class QuickActionArrangement(
         return this
     }
 
+    /**
+     * Upgrades the former default order (`[Patro, Emoji, Text Editing, Clipboard, Handwriting, ...]`)
+     * to the present one: Stickers take the place of Emoji, which now has a key on the bottom row and
+     * moves to the end of the option panel. User-customized arrangements are preserved unchanged.
+     */
+    fun migrateEmojiSecondDefault(): QuickActionArrangement {
+        val stickers = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_STICKERS)
+        val emoji = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_MEDIA)
+        val formerPrefix = listOf(
+            QuickAction.InsertKey(TextKeyData.IME_UI_MODE_NEPALI_UTILITIES),
+            emoji,
+            QuickAction.InsertKey(TextKeyData.IME_UI_MODE_TEXT_EDITING),
+            QuickAction.InsertKey(TextKeyData.IME_UI_MODE_CLIPBOARD),
+            QuickAction.InsertKey(TextKeyData.IME_UI_MODE_HANDWRITING),
+        )
+        if (dynamicActions.take(formerPrefix.size) != formerPrefix) return this
+        val rest = dynamicActions.drop(formerPrefix.size).filter { it != stickers }
+        return copy(
+            dynamicActions = formerPrefix.map { if (it == emoji) stickers else it } + rest + emoji,
+            hiddenActions = hiddenActions.filter { it != stickers },
+        )
+    }
+
     companion object {
         val Default = QuickActionArrangement(
             stickyAction = QuickAction.InsertKey(TextKeyData.VOICE_INPUT),
             dynamicActions = listOf(
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_NEPALI_UTILITIES),
-                QuickAction.InsertKey(TextKeyData.IME_UI_MODE_MEDIA),
+                QuickAction.InsertKey(TextKeyData.IME_UI_MODE_STICKERS),
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_TEXT_EDITING),
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_CLIPBOARD),
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_HANDWRITING),
@@ -116,6 +139,8 @@ data class QuickActionArrangement(
                 QuickAction.InsertKey(TextKeyData.LANGUAGE_SWITCH),
                 QuickAction.InsertKey(TextKeyData.FORWARD_DELETE),
                 QuickAction.InsertKey(TextKeyData.IME_HIDE_UI),
+                // On the bottom row; here for those who switch that key off.
+                QuickAction.InsertKey(TextKeyData.IME_UI_MODE_MEDIA),
             ),
             hiddenActions = listOf(
             ),

@@ -17,7 +17,7 @@
 package dev.patrickgold.florisboard.ime.media
 
 /**
- * Top-level tabs of the Emoji / Media panel (opened from the Smartbar Emoji button).
+ * Top-level tabs of the Emoji / Media panel (opened from the Emoji key or the Smartbar Stickers button).
  *
  * Stickers live here, one tap away from Emoji, instead of being buried inside the
  * Calendar / Nepali Utilities panel.
@@ -30,7 +30,7 @@ enum class MediaPanelTab {
     STUDIO;
 
     companion object {
-        /** Tab shown when the Emoji / Media panel is opened. */
+        /** Tab shown when the panel is opened with the Emoji key. */
         val DEFAULT: MediaPanelTab = EMOJI
 
         /** Tabs in the order they appear in the panel's bottom row. */

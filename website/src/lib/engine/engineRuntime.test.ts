@@ -300,6 +300,21 @@ describe('EngineClient', () => {
 		}
 	});
 
+	it('offers the visitor\'s own day behind the words that ask for a date', async () => {
+		const real = await realClient();
+		const today = { year: 2026, month: 12, day: 30 };
+		const texts = async (word: string) => (await real.transliterateWord(word, { today }))!.map((c) => c.text);
+		for (const word of ['aaja', 'aja']) expect((await texts(word)).slice(0, 2), word).toEqual(['आज', '२०८३ पुस १५']);
+		expect((await texts('miti')).slice(0, 2)).toEqual(['मिति', '२०८३ पुस १५']);
+		expect((await texts('gate'))[1]).toBe('२०८३ पुस १५');
+		expect((await texts('gatey')).slice(0, 2)).toEqual(['गते', '२०८३ पुस १५']);
+		expect((await texts('Today')).slice(0, 2)).toEqual(['Today', '2026-12-30']);
+		expect((await texts('Date')).slice(0, 2)).toEqual(['Date', '2026-12-30']);
+		const row = (await real.transliterateWord('aaja', { today }))!;
+		expect(row.filter((c) => c.isAutoCommit).map((c) => c.text)).toEqual(['आज']);
+		expect(await real.transliterateWord('aaja')).toEqual(row.filter((c) => !/[०-९0-9]/.test(c.text)));
+	});
+
 	it('answers with the real engine behind the worker', async () => {
 		const real = await realClient();
 		expect(await real.start()).toMatchObject({ fullDictLoaded: false });

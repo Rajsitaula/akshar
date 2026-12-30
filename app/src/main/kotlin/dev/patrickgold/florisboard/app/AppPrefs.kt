@@ -548,7 +548,7 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         )
         val utilityKeyAction = enum(
             key = "keyboard__utility_key_action",
-            default = UtilityKeyAction.SWITCH_LANGUAGE,
+            default = UtilityKeyAction.SWITCH_TO_EMOJIS,
         )
         val spaceBarMode = enum(
             key = "keyboard__space_bar_display_mode",
@@ -707,6 +707,10 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         )
         val hasMigratedEmojiSmartbarOrder = boolean(
             key = "smartbar__has_migrated_emoji_order",
+            default = false,
+        )
+        val hasMigratedStickerSmartbarOrder = boolean(
+            key = "smartbar__has_migrated_sticker_order",
             default = false,
         )
         val flipToggles = boolean(
@@ -995,6 +999,11 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
                 if (QuickAction.InsertKey(TextKeyData.IME_UI_MODE_TEXT_EDITING) !in newArrangement) {
                     newArrangement = newArrangement.copy(
                         dynamicActions = newArrangement.dynamicActions.plus(QuickAction.InsertKey(TextKeyData.IME_UI_MODE_TEXT_EDITING))
+                    )
+                }
+                if (QuickAction.InsertKey(TextKeyData.IME_UI_MODE_STICKERS) !in newArrangement) {
+                    newArrangement = newArrangement.copy(
+                        dynamicActions = newArrangement.dynamicActions.plus(QuickAction.InsertKey(TextKeyData.IME_UI_MODE_STICKERS))
                     )
                 }
                 val json = QuickActionJsonConfig.encodeToString(

@@ -119,11 +119,31 @@ describe('Akshar native keyboard layoutEngine', () => {
 			'?',
 			null
 		]);
-		// Bottom row hides ime_ui_mode_media and includes joiner ▸|◂ with ◂|▸ hint
+		// Bottom row includes joiner ▸|◂ with ◂|▸ hint
 		const joiner = bakRows[4].find((k) => k.code === 8205);
 		expect(joiner?.displayLabel).toBe('▸|◂');
 		expect(joiner?.hint).toBe('◂|▸');
-		expect(bakRows[4].some((k) => k.action === 'IME_UI_MODE_MEDIA')).toBe(false);
+	});
+
+	it('puts emoji between the comma and Space on the bottom row of every layout', () => {
+		for (const layoutId of LAYOUT_CYCLE_ORDER) {
+			const rows = buildKeyboardRows({
+				layoutId,
+				mode: 'characters',
+				shiftState: 'unshifted',
+				fieldType: 'default',
+				showNumberRow: false
+			});
+			const bottom = rows[rows.length - 1];
+			expect(bottom.slice(0, 4).map((k) => k.ariaLabel.replace(/ \(.*/, '')), layoutId).toEqual([
+				'Symbols',
+				bottom[1].ariaLabel,
+				'Emoji',
+				'Space'
+			]);
+			expect(bottom[1].output, layoutId).toBe(',');
+			expect(bottom[bottom.length - 1].isEnter, layoutId).toBe(true);
+		}
 	});
 
 	it('generates CSS tokens for all 16 Akshar themes', () => {
