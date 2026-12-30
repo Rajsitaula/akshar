@@ -759,12 +759,15 @@ def inspect_apk_actual_contents(apk_path: Path) -> Dict[str, Any]:
                     "license/notice.txt",
                     "ime/dict/ne_NP/akshar_ne_v1.akd",
                     "ime/dict/ne_NP/akshar_ne_v1.tsv",
+                    "ime/dict/ne_NP/akshar_ne_roman_v1.tsv",
                     "ime/dict/ne_NP/LICENSE_LGPL-2.1.txt",
                     "ime/dict/ne_NP/README_ne_NP.txt",
                     "ime/dict/ne_NP/PROVENANCE.json",
                     "ime/dict/en_US/akshar_en_v1.tsv",
                     "ime/dict/en_US/README_en_US.txt",
                     "ime/dict/en_US/PROVENANCE.json",
+                    "ime/dict/names/akshar_names_v1.txt",
+                    "ime/dict/names/PROVENANCE.json",
                     "ime/dict/data.json",
                     "ime/emoji/akshar_emoji_ne.tsv",
                     "ime/emoji/PROVENANCE.json",
@@ -1206,6 +1209,7 @@ def generate_android_sbom(
     asset_prov = json.loads(asset_prov_path.read_text(encoding="utf-8"))
     ne_prov = json.loads((repo_root / "app" / "src" / "main" / "assets" / "ime" / "dict" / "ne_NP" / "PROVENANCE.json").read_text(encoding="utf-8"))
     en_prov = json.loads((repo_root / "app" / "src" / "main" / "assets" / "ime" / "dict" / "en_US" / "PROVENANCE.json").read_text(encoding="utf-8"))
+    names_prov = json.loads((repo_root / "app" / "src" / "main" / "assets" / "ime" / "dict" / "names" / "PROVENANCE.json").read_text(encoding="utf-8"))
     emoji_prov = json.loads((repo_root / "app" / "src" / "main" / "assets" / "ime" / "emoji" / "PROVENANCE.json").read_text(encoding="utf-8"))
 
     # Upstream FlorisBoard derivative notice component
@@ -1342,6 +1346,8 @@ def generate_android_sbom(
             props_list.append({"name": "akshar:akd1_payload_crc32", "value": str(ne_prov["outputs"]["akshar_ne_v1.akd"]["payload_crc32"])})
         elif gid == "scowl-en-us-dictionary":
             comp["hashes"] = [{"alg": "SHA-256", "content": apk_assets.get("ime/dict/en_US/akshar_en_v1.tsv", en_prov["outputs"]["akshar_en_v1.tsv"]["sha256"])}]
+        elif gid == "akshar-mixed-case-names":
+            comp["hashes"] = [{"alg": "SHA-256", "content": apk_assets.get("ime/dict/names/akshar_names_v1.txt", names_prov["outputs"]["akshar_names_v1.txt"]["sha256"])}]
         elif gid == "unicode-cldr-nepali-emoji-annotations":
             comp["hashes"] = [{"alg": "SHA-256", "content": apk_assets.get("ime/emoji/akshar_emoji_ne.tsv", emoji_prov["outputs"]["akshar_emoji_ne.tsv"]["sha256"])}]
 

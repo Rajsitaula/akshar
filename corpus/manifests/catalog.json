@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "catalog_name": "Akshar Corpus Catalog",
-  "updated_at_utc": "2026-12-25T00:00:00Z",
+  "updated_at_utc": "2026-12-29T00:00:00Z",
   "truth_policy_notice": "This catalog reports exact, verifiable counts and provenance. The record of the shipped Nepali lexicon (akshar-ne-lexicon-v1) is written by tools/provenance/sync.py from app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json; its sources, licences and attribution are listed in docs/LEXICON_PROVENANCE.md. The Academy-derived word lists are quarantined and are in no dataset of this catalog.",
   "collection_targets_note": "Targets below are adjustable long-term community goals, NOT completed counts.",
   "schemas": [
@@ -88,7 +88,7 @@
       "target": 100000,
       "current_human_verified": 0,
       "current_imported": 49931,
-      "current_generated_provisional": 115543,
+      "current_generated_provisional": 146654,
       "notes": "Entries of the shipped lexicon (akshar-ne-lexicon-v1). Imported: entries that are roots of the MPP Hunspell dictionary or forms made by its affix rules. Generated: words admitted by the pipeline on the evidence of open sources and the project's own lists (the engine's starter lists are among them and are not counted a second time). None is human-verified as a set."
     },
     "romanized_pairs": {
@@ -131,8 +131,8 @@
       "license": "LGPL-2.1-only",
       "license_spdx": "LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT",
       "redistribution_allowed": true,
-      "record_count": 165474,
-      "sha256": "0a9cfe7744d0462c53c9fe1bb41ea8dd1eb051da4cc268e390ba0dd80fbede48",
+      "record_count": 196585,
+      "sha256": "e717ea1a3be5ce76f8bcc2ff3003c9452e4d7f67db538c9334d482c131b839b4",
       "provisional_frequencies": false,
       "reference_path": "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv"
     },

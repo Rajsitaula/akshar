@@ -539,6 +539,8 @@
     "manifest.json": "per corpus: word_tokens, types, estimated_vocabulary, lidstone (smoothing constant), part (register group)",
     "names.tsv.gz": "word<TAB>evidence kinds (names pack only)",
     "admitted_words.tsv.gz / words.tsv.gz": "word<TAB>ground<TAB>source classes: vocabulary the pack adds",
+    "admitted_modern.tsv.gz": "the same columns: loanwords and names of today, written by roman_spellings.py (base pack only)",
+    "roman_spellings.tsv.gz": "roman<TAB>word<TAB>sources: Roman spellings that the sound of the word does not give (base pack only)",
     "mixing": "per pack a probability U_g(w) from that pack's tables alone (weighting.WeightModel); the engine mixes U(w) = sum_g share_g * U_g(w) with the shares of ../mixture.json renormalised over the installed packs"
   },
   "files": {

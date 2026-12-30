@@ -31,7 +31,7 @@ Additional Attribution Notices
      Distributed under the Unicode License v3 (https://www.unicode.org/license.txt).
 
 3. Nepali Lexicon (sources, licenses and attribution)
-   The Nepali lexicon under app/src/main/assets/ime/dict/ne_NP/ holds 165,474
+   The Nepali lexicon under app/src/main/assets/ime/dict/ne_NP/ holds 196,585
    entries. Its parts keep their own licences and attribution:
 
    a) Madan Puraskar Pustakalaya (MPP) Nepali Hunspell Dictionary (ne_NP,
@@ -46,7 +46,7 @@ Additional Attribution Notices
    app/src/main/assets/ime/dict/ne_NP/LICENSE_LGPL-2.1.txt.
 
    b) 303 entries from the project's own lists (The Akshar Contributors,
-   Apache-2.0) and 115,240 single words admitted by the project's pipeline on
+   Apache-2.0) and 146,351 single words admitted by the project's pipeline on
    the evidence of the open sources listed in
    app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json (lexicon_manifest). No
    definition, sentence or other text of any source is included.

@@ -47,7 +47,7 @@ describe('assetLoader', () => {
 		});
 	}
 
-	it.each([false, true])('loads and verifies the three dictionaries (unpacked by the browser: %s)', async (unpacks) => {
+	it.each([false, true])('loads and verifies every dictionary (unpacked by the browser: %s)', async (unpacks) => {
 		serve({ unpacks });
 		const loaded = await loadDictionaryAssets();
 		expect(loaded.nepali.length).toBe(nepali.bytes);

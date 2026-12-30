@@ -1,24 +1,24 @@
 {
 	"schemaVersion": 1,
 	"generator": "scripts/web/build-core-js.sh",
-	"engineVersion": "0.9.0-alpha.4+core.2d85825c",
-	"sourceCommit": "3c0ec60237ea60ad40dbf9575a3c23f0d1323c4b",
-	"sourceTreeDirty": false,
-	"commonMainSha256": "2d85825c036f16069a8b6ddce4ebb466850a2da877e2e9e5fa8b166c45be1220",
-	"jsMainSha256": "e66fe9921972b9ac8f1a3a7f8fe4116a2d50933a48ecc3dc15be79f7e58b4079",
+	"engineVersion": "0.9.0-alpha.4+core.f4ade370",
+	"sourceCommit": "31fdb0baa0296bdb715c10d3af6a521a1da8ee03",
+	"sourceTreeDirty": true,
+	"commonMainSha256": "f4ade37005c7a39760b3545e39024d2af6528c4d92026f76575034010729a3eb",
+	"jsMainSha256": "3ca446b37a8b4cb70855668156e19d3156ea3c63c632eacf61363abdfe669792",
 	"kotlinVersion": "2.3.20",
 	"esbuildVersion": "0.25.12",
 	"modules": {
 		"akshar-core.mjs": {
-			"sha256": "f051c6f2b3c2f26144214afcd4123dafc9b53155db33ec8269f812888364f1f2",
-			"bytes": 450247
+			"sha256": "0454091e995175cd22f7ed56f95bc6a1d498a1bafe51efde4a11d3302a1dac07",
+			"bytes": 453597
 		},
 		"akshar-core.d.ts": {
-			"sha256": "eb27eb927fd5026867a4d567e5616be6d98ffbb9eb7faccd8a667384ddfdf6b8",
-			"bytes": 4018
+			"sha256": "21eb44cb646eda26ea431f969d51d1bc6cf64b28a943ef554a306bafcd632000",
+			"bytes": 4056
 		},
 		"akshar-typing.mjs": {
-			"sha256": "f592a73bf57e89d8d51cec04035d3410aa56276166d51a02d22e92091de72d5c",
+			"sha256": "bf59c5ad003919400d7f9b7c89d3e31702e628cce114762f362d1403a33b1446",
 			"bytes": 61071
 		},
 		"akshar-typing.d.ts": {
@@ -28,10 +28,10 @@
 	},
 	"dictionaries": {
 		"nepali": {
-			"url": "/engine/akshar_ne_v1.337ac706.akd.gz",
-			"sha256": "337ac706ed985a52f7e95a822f5ab09c1dfaa3169ac2a81e0c7ff2853b7af487",
-			"bytes": 4659342,
-			"gzipBytes": 2051686
+			"url": "/engine/akshar_ne_v1.6901cf13.akd.gz",
+			"sha256": "6901cf13796d3c55f8167e113305c287fc594c81a22b207d48be33c9c9654c07",
+			"bytes": 5687486,
+			"gzipBytes": 2609830
 		},
 		"aliases": {
 			"url": "/engine/akshar_ne_aliases_v1.7506e4d9.tsv.gz",
@@ -39,11 +39,23 @@
 			"bytes": 31230,
 			"gzipBytes": 3329
 		},
+		"roman": {
+			"url": "/engine/akshar_ne_roman_v1.466665da.tsv.gz",
+			"sha256": "466665da4476fdbb9f328a5a5d9a006cd5456db5dbe04946e8e37ba3b39a68e5",
+			"bytes": 371880,
+			"gzipBytes": 103235
+		},
 		"english": {
 			"url": "/engine/akshar_en_v1.f852a0a6.tsv.gz",
 			"sha256": "f852a0a6aeb36984a80d15d140ab02eb5061a786680ab3507472942635c5f49d",
 			"bytes": 843718,
 			"gzipBytes": 209312
+		},
+		"names": {
+			"url": "/engine/akshar_names_v1.d77602b7.txt.gz",
+			"sha256": "d77602b7972b326300643e4fb90882d1d3e2cdcb458303a58cb6c47cd5715c82",
+			"bytes": 757446,
+			"gzipBytes": 325876
 		}
 	}
 }

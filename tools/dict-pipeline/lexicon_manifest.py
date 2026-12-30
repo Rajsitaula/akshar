@@ -31,7 +31,7 @@ from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 SCHEMA = "akshar-lexicon-manifest-v1"
 PACK_FILE = "PACK.json"
-ADMITTED_LISTS = ("admitted_words.tsv.gz", "words.tsv.gz")
+ADMITTED_LISTS = ("admitted_modern.tsv.gz", "admitted_words.tsv.gz", "words.tsv.gz")
 
 # Source tags of nepali_lexicon.Entry.sources, in the order in which an entry is assigned an origin.
 ORIGIN_MPP = "mpp-hunspell"
@@ -51,7 +51,7 @@ ORIGIN_MEANING = {
     ORIGIN_MPP: "roots of the Madan Puraskar Pustakalaya Hunspell dictionary and forms made by its affix rules",
     ORIGIN_OWN: "the project's own lists (living essentials in build_dictionaries.py, the engine's Lexicon*.kt lists)",
     ORIGIN_EXTRA: "words given with --extra-nepali",
-    ORIGIN_ADMITTED: "words admitted by vocabulary_admission.py on the evidence of the pack's sources",
+    ORIGIN_ADMITTED: "words admitted by vocabulary_admission.py and roman_spellings.py on the evidence of the pack's sources",
     ORIGIN_NAMES: "names of the names pack added as entries (--with-names-pack)",
     ORIGIN_OTHER: "entries with no tag above",
 }

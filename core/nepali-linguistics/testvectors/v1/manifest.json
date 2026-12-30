@@ -5,7 +5,7 @@
     "files": {
         "romanized.jsonl": {
             "rows": 2848,
-            "sha256": "7b791c651d0af1adf3fcc7ade840896e52714072a0da0d9f6c3e893337669b75"
+            "sha256": "92654fc36af6fcf73696dda53dd2f5b3509f829e06fd63d3bf594e0c875ba434"
         },
         "compose.jsonl": {
             "rows": 2858,
@@ -48,8 +48,10 @@
         "benchmarks/datasets/unicode_composition.jsonl": "6830930bdb07957d97ee8ca887b03750072ea185134bab70a63a011bcf9260a1"
     },
     "dictionaries": {
-        "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd": "337ac706ed985a52f7e95a822f5ab09c1dfaa3169ac2a81e0c7ff2853b7af487",
+        "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd": "6901cf13796d3c55f8167e113305c287fc594c81a22b207d48be33c9c9654c07",
         "app/src/main/assets/ime/dict/ne_NP/akshar_ne_aliases_v1.tsv": "7506e4d97d46143906e560ee1558ea8613c272b15ceb04db9684659686596cc8",
-        "app/src/main/assets/ime/dict/en_US/akshar_en_v1.tsv": "f852a0a6aeb36984a80d15d140ab02eb5061a786680ab3507472942635c5f49d"
+        "app/src/main/assets/ime/dict/ne_NP/akshar_ne_roman_v1.tsv": "466665da4476fdbb9f328a5a5d9a006cd5456db5dbe04946e8e37ba3b39a68e5",
+        "app/src/main/assets/ime/dict/en_US/akshar_en_v1.tsv": "f852a0a6aeb36984a80d15d140ab02eb5061a786680ab3507472942635c5f49d",
+        "app/src/main/assets/ime/dict/names/akshar_names_v1.txt": "d77602b7972b326300643e4fb90882d1d3e2cdcb458303a58cb6c47cd5715c82"
     }
 }

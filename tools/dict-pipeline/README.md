@@ -42,6 +42,8 @@ Method, formulas, tier rules and every parameter with its origin are in
 | :--- | :--- | :--- |
 | vocabulary | `build_dictionaries.py`, `morphology.py` | roots and affix forms of the pinned Hunspell files, with three affix rules corrected; the project's own word lists; the words of the engine's Kotlin lists |
 | admission | `vocabulary_admission.py` | adds words that independent open sources show, per licence scope; writes `sources/packs/<pack>/admitted_words.tsv.gz` or `words.tsv.gz` |
+| loanwords, names, spellings | `roman_spellings.py` | adds words of today the lexicon lacks and the Roman spellings their sound does not give; writes `sources/packs/base/admitted_modern.tsv.gz` and `roman_spellings.tsv.gz` |
+| mixed-case names | `build_names.py` | writes `ime/dict/names/akshar_names_v1.txt`: names such as `eSewa` that typing leaves alone |
 | counts | `prepare_open_corpora.py`, `corpus_counts.py` | prepares open corpora and reduces them to count tables per licence group under `sources/packs/` |
 | names | `prepare_name_lists.py` | name words from open name lists, for the PROPER_NOUN tier |
 | repairs | `orthography_repairs.py` | eyelash, joiner and conjunct-order rules; the alias table |
@@ -124,6 +126,12 @@ Akshar maintains strict license boundary separation between application source c
 ### `app/src/main/assets/ime/dict/ne_NP/akshar_ne_aliases_v1.tsv`
 - Header `# akshar-aliases-v1`, rows `input<TAB>preferred<TAB>kind`, kind one of `misspelling`, `joiner`, `conjunct-order`, `eyelash`, `variant`.
 - `preferred` is a lexicon entry. An `input` is not an entry and is not offered as output.
+
+### `app/src/main/assets/ime/dict/ne_NP/akshar_ne_roman_v1.tsv`
+`roman<TAB>word[ word ...]`, sorted by the lower-case Roman form, the best shown word first.
+
+### `app/src/main/assets/ime/dict/names/akshar_names_v1.txt`
+One name per line in ASCII order, with its capitals.
 
 ### `app/src/main/assets/ime/dict/ne_NP/akshar_ne_bigrams_v1.tsv`
 - Rows `word1<TAB>word2<TAB>freq`, built from the pair counts of the `base` pack and filtered by rule.

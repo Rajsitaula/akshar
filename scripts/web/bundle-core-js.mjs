@@ -100,7 +100,8 @@ await bundle('akshar-typing', ['TypingFacade']);
 // Dictionaries: the default files of the app, checked against their own provenance records.
 const provenance = {
 	ne: JSON.parse(text(`${DICT}/ne_NP/PROVENANCE.json`)),
-	en: JSON.parse(text(`${DICT}/en_US/PROVENANCE.json`))
+	en: JSON.parse(text(`${DICT}/en_US/PROVENANCE.json`)),
+	names: JSON.parse(text(`${DICT}/names/PROVENANCE.json`))
 };
 if (provenance.ne.configuration !== 'base') {
 	throw new Error(`only the default dictionary may be published, not "${provenance.ne.configuration}"`);
@@ -126,12 +127,15 @@ function dictionary(source, record) {
 const dictionaries = {
 	nepali: dictionary(`${DICT}/ne_NP/akshar_ne_v1.akd`, provenance.ne),
 	aliases: dictionary(`${DICT}/ne_NP/akshar_ne_aliases_v1.tsv`, provenance.ne),
-	english: dictionary(`${DICT}/en_US/akshar_en_v1.tsv`, provenance.en)
+	roman: dictionary(`${DICT}/ne_NP/akshar_ne_roman_v1.tsv`, provenance.ne),
+	english: dictionary(`${DICT}/en_US/akshar_en_v1.tsv`, provenance.en),
+	names: dictionary(`${DICT}/names/akshar_names_v1.txt`, provenance.names)
 };
 
 for (const [target, source] of [
 	['PROVENANCE.json', `${DICT}/ne_NP/PROVENANCE.json`],
 	['PROVENANCE-en_US.json', `${DICT}/en_US/PROVENANCE.json`],
+	['PROVENANCE-names.json', `${DICT}/names/PROVENANCE.json`],
 	['LICENSE-LGPL-2.1.txt', `${DICT}/ne_NP/LICENSE_LGPL-2.1.txt`],
 	['LICENSE-SCOWL.txt', `${DICT}/en_US/README_en_US.txt`]
 ]) {
@@ -142,7 +146,7 @@ files.set(
 	Buffer.from(`Dictionaries of the Akshar keyboard, as shipped in the Android app
 https://github.com/Rajsitaula/akshar
 
-akshar_ne_v1, akshar_ne_aliases_v1 (Nepali)
+akshar_ne_v1, akshar_ne_aliases_v1, akshar_ne_roman_v1 (Nepali)
   Under no single licence: every part keeps the licence of its source.
   ${provenance.ne.license_spdx}
   Sources, licences and attribution: PROVENANCE.json. Text of the LGPL: LICENSE-LGPL-2.1.txt.
@@ -154,6 +158,10 @@ ${provenance.ne.attribution.split(' | ').map((line) => `  - ${line}`).join('\n')
 
 akshar_en_v1 (English)
   SCOWL and contributors: LICENSE-SCOWL.txt, PROVENANCE-en_US.json.
+
+akshar_names_v1 (names with a capital inside)
+  ${provenance.names.license_spdx}
+  Sources: PROVENANCE-names.json.
 `)
 );
 
@@ -188,7 +196,7 @@ files.set(manifestFile, Buffer.from(`${JSON.stringify(manifest, null, '\t')}\n`)
 
 // Dictionaries of an earlier build: the content hash is part of the name.
 const stale = (existsSync(at(STATIC)) ? readdirSync(at(STATIC)) : [])
-	.filter((name) => /^akshar_\w+\.[0-9a-f]{8}\.(?:akd|tsv)\.gz$/.test(name))
+	.filter((name) => /^akshar_\w+\.[0-9a-f]{8}\.(?:akd|tsv|txt)\.gz$/.test(name))
 	.map((name) => `${STATIC}/${name}`)
 	.filter((file) => !files.has(file));
 

@@ -16,7 +16,7 @@
 
 /**
  * Loads the app's dictionaries. This is the only engine module that may use the network, and it can
- * ask for nothing but the three dictionary files of the manifest, from the page's own origin. It is
+ * ask for nothing but the dictionary files of the manifest, from the page's own origin. It is
  * never given anything the visitor typed. `coreParity.test.ts` checks both.
  */
 
@@ -32,8 +32,12 @@ export interface Dictionaries {
 	nepali: Uint8Array;
 	/** `akshar_ne_aliases_v1.tsv` */
 	aliases: string;
+	/** `akshar_ne_roman_v1.tsv` */
+	roman: string;
 	/** `akshar_en_v1.tsv` */
 	english: string;
+	/** `akshar_names_v1.txt` */
+	names: string;
 }
 
 /** Size of the download, to show next to a button. */
@@ -42,7 +46,7 @@ export const DICTIONARY_DOWNLOAD_BYTES = Object.values(manifest.dictionaries).re
 	0
 );
 
-const ASSET_PATH = /^\/engine\/akshar_[a-z0-9_]+\.[0-9a-f]{8}\.(?:akd|tsv)\.gz$/;
+const ASSET_PATH = /^\/engine\/akshar_[a-z0-9_]+\.[0-9a-f]{8}\.(?:akd|tsv|txt)\.gz$/;
 
 /** `true` when the visitor asked their browser to save data. */
 export function prefersReducedData(): boolean {
@@ -52,15 +56,18 @@ export function prefersReducedData(): boolean {
 }
 
 export async function loadDictionaryAssets(): Promise<Dictionaries> {
-	const { nepali, aliases, english } = manifest.dictionaries;
-	const [nepaliBytes, aliasBytes, englishBytes] = await Promise.all(
-		[nepali, aliases, english].map(loadAsset)
+	const { nepali, aliases, roman, english, names } = manifest.dictionaries;
+	const [nepaliBytes, ...texts] = await Promise.all(
+		[nepali, aliases, roman, english, names].map(loadAsset)
 	);
 	const decoder = new TextDecoder('utf-8', { fatal: true });
+	const [aliasText, romanText, englishText, namesText] = texts.map((bytes) => decoder.decode(bytes));
 	return {
 		nepali: nepaliBytes,
-		aliases: decoder.decode(aliasBytes),
-		english: decoder.decode(englishBytes)
+		aliases: aliasText,
+		roman: romanText,
+		english: englishText,
+		names: namesText
 	};
 }
 

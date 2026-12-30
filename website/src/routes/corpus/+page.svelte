@@ -47,6 +47,17 @@
 			)
 		},
 		{
+			name: pickText(prefs.locale, 'Mixed-case names', 'मिश्रित अक्षरका नामहरू'),
+			scope: pickText(prefs.locale, '~73,000 brands, apps and companies', '~७३,००० ब्रान्ड, एप र कम्पनी'),
+			license: 'CC0-1.0, Apache-2.0',
+			status: pickText(prefs.locale, 'Bundled offline', 'अफलाइन समावेश'),
+			notes: pickText(
+				prefs.locale,
+				'From Wikidata and a list of names used in Nepal. Kept as typed.',
+				'Wikidata र नेपालमा चल्ने नामहरूको सूचीबाट। टाइप गरेजस्तै राखिन्छन्।'
+			)
+		},
+		{
 			name: pickText(prefs.locale, 'Akshar Lab transliteration pairs', 'अक्षर ल्याब रूपान्तरण जोडी'),
 			scope: pickText(prefs.locale, 'Growing CC0 community dataset', 'बढ्दो CC0 सामुदायिक तथ्याङ्क'),
 			license: 'CC0-1.0',

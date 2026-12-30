@@ -68,8 +68,20 @@ class LexiconAliasTable private constructor(
     private val kinds: ByteArray,
     /** Number of rows read from the file, before inputs were also indexed in normalized form. */
     val size: Int,
+    private val roman: SortedLines = SortedLines.EMPTY,
 ) {
-    val isEmpty: Boolean get() = inputs.isEmpty()
+    val isEmpty: Boolean get() = inputs.isEmpty() && roman.isEmpty
+
+    /**
+     * This table with the Roman spellings of `akshar_ne_roman_v1.tsv`: `roman<TAB>word[ word ...]`,
+     * sorted by the lower-case Roman form. They are the spellings that do not follow from the sound
+     * of the word, as `messi` for मेस्सी or `stadium`.
+     */
+    fun withRomanSpellings(content: String): LexiconAliasTable =
+        LexiconAliasTable(inputs, preferred, kinds, size, SortedLines.of(content))
+
+    /** The words listed for the lower-case Roman form [lower], the usual one first. */
+    internal fun wordsSpelled(lower: String): List<String> = roman.valueOf(lower)?.split(' ').orEmpty()
 
     /** The alias whose input equals [text], as written or after Devanagari normalization. */
     fun aliasOf(text: String): LexiconAlias? {

@@ -2,10 +2,10 @@
   "schema": "akshar-lexicon-history-v1",
   "note": "Entry counts of the Nepali lexicon. 'current' is written by tools/provenance/sync.py from PROVENANCE.json; when a rebuild changes the count, the old one moves to 'superseded_entry_counts'. The check fails when a tracked file outside the historical records of known_mentions.json still states a superseded count.",
   "current": {
-    "entries": 165474,
-    "built": "2026-12-25",
+    "entries": 196585,
+    "built": "2026-12-29",
     "configuration": "base",
-    "tsv_sha256": "0a9cfe7744d0462c53c9fe1bb41ea8dd1eb051da4cc268e390ba0dd80fbede48"
+    "tsv_sha256": "e717ea1a3be5ce76f8bcc2ff3003c9452e4d7f67db538c9334d482c131b839b4"
   },
   "superseded_entry_counts": [
     {
@@ -19,6 +19,10 @@
     {
       "entries": 193423,
       "what": "binary lexicon of v0.8.0-alpha.1 (commit de72ea7c), with the word lists quarantined on 2026-12-24"
+    },
+    {
+      "entries": 165474,
+      "what": "lexicon built 2026-12-25 (configuration base), replaced by a rebuild"
     }
   ],
   "last_release_with_quarantined_lists": {

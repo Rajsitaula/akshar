@@ -450,6 +450,8 @@
     "manifest.json": "per corpus: word_tokens, types, estimated_vocabulary, lidstone (smoothing constant), part (register group)",
     "names.tsv.gz": "word<TAB>evidence kinds (names pack only)",
     "admitted_words.tsv.gz / words.tsv.gz": "word<TAB>ground<TAB>source classes: vocabulary the pack adds",
+    "admitted_modern.tsv.gz": "the same columns: loanwords and names of today, written by roman_spellings.py (base pack only)",
+    "roman_spellings.tsv.gz": "roman<TAB>word<TAB>sources: Roman spellings that the sound of the word does not give (base pack only)",
     "mixing": "per pack a probability U_g(w) from that pack's tables alone (weighting.WeightModel); the engine mixes U(w) = sum_g share_g * U_g(w) with the shares of ../mixture.json renormalised over the installed packs"
   },
   "files": {
@@ -472,6 +474,10 @@
     "admission.json": {
       "sha256": "5083c868e8c45753caa9ccfda4b1adeb0c59800e7bca0d6af2b15aff35a9b0fb",
       "bytes": 20788
+    },
+    "admitted_modern.tsv.gz": {
+      "sha256": "d3abddfbb3c41bff78a61f0d4fa6d3dac7973d1b403d11e7e63f1cdbfd222efe",
+      "bytes": 158608
     },
     "admitted_words.tsv.gz": {
       "sha256": "5beba5b0e7ce53c61b57d308d1382d46d4cca3e5c8582a0ae5a60f9a75d79cad",
@@ -505,6 +511,10 @@
       "sha256": "f66694ab129f857aca85680eeaaf773414f08f4a714c5b3097c4381468b83091",
       "bytes": 2222
     },
+    "roman_spellings.tsv.gz": {
+      "sha256": "a637061f26851f5be454d12c6e7295e19c483c85939dc8398998c450d93ee606",
+      "bytes": 111401
+    },
     "unigrams/common-voice-sentences-ne.tsv.gz": {
       "sha256": "4cf363c09010176bf18914c22559b9354d219f93a675090d7e5fb0c03bc74783",
       "bytes": 12848
@@ -518,5 +528,5 @@
       "bytes": 22183
     }
   },
-  "bytes": 666155
+  "bytes": 936164
 }

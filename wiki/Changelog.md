@@ -9,7 +9,12 @@ All notable changes to **Akshar (अक्षर)** are tracked canonically in [
 <!-- AKSHAR:GENERATED:START id="changelog-recent" -->
 ### [Unreleased]
 
-See [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md) for complete details.
+- **Mixed-case names stay as typed**: `eSewa`, `connectIPS`, `YouTube` and 73,448 names in all, from Wikidata (CC0-1.0) and a list of names used in Nepal. A name on the list is never converted on Space (`MixedCaseNames`, `ime/dict/names/`). A mixed-case name that is not on the list may still be converted; the typed form stays in the suggestions.
+- **31,127 more Nepali words**: loanwords, places, people and modern terms the lexicon lacked, each shown by an open source and refused when the project's checked word table doubts it.
+- **Roman spellings that do not follow the sound**: `messi` gives मेस्सी, `huawei` gives हुवावे, also with endings (`messiko`). An English word typed as such stays first, a common Nepali word keeps its place (`man` stays मन), and a learned choice still wins.
+- **No Hindi word list is used.** Some sources labelled Nepali hold stray Hindi; words that are Hindi only are refused by rule and by the share of Hindi sentences they appear in.
+- **Measured** on the held-out Aksharantar Nepali test words (4,101, rule engine on a desktop JVM, not a phone): first suggestion right 42.9 % before, 50.3 % after; among the first five 54.7 % and 62.3 %. Foreign names 5.5 % to 17.3 %, Indian names 18.8 % to 32.9 %, common words 70.8 % to 72.9 %. 14 words lost their first place. The neural ranker was not measured.
+- The dictionaries add about 1.1 MB to the download.
 
 ### [0.9.0-alpha.4] - 2026-12-29
 

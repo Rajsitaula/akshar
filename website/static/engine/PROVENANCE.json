@@ -3,7 +3,7 @@
   "lexicon_pipeline": 2,
   "locale": "ne-NP",
   "dictionary_version": "akshar_ne_v1",
-  "generated_date_utc": "2026-12-25",
+  "generated_date_utc": "2026-12-29",
   "generator": "tools/dict-pipeline/build_dictionaries.py",
   "configuration": "base",
   "license": "LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT",
@@ -63,8 +63,8 @@
       "word_tokens_in_rows": 889291,
       "size_calibration_words": 100,
       "size_reference_corpus": "opus-globalvoices-ne",
-      "rows_used": 16017,
-      "rows_of_listed_words": 826,
+      "rows_used": 17549,
+      "rows_of_listed_words": 2358,
       "rows_in_table": 20493,
       "unigram_table_sha256": "9dbcad28bdf98c27e1b6031bc91417c93f37412a4e403c39bda94f8433b520f8",
       "attribution": "Leipzig Corpora Collection (Leipzig University), nep_news_2020_100K. D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012.",
@@ -75,8 +75,8 @@
     "shares": {
       "base": 1.0
     },
-    "zero_evidence_probability": 6.392621141742746e-07,
-    "top_probability": 0.018374622253991987,
+    "zero_evidence_probability": 6.395865192290645e-07,
+    "top_probability": 0.018374583272059437,
     "top_word": "छ",
     "groups": {
       "base": {
@@ -94,9 +94,9 @@
           "words_in_fit": 22820,
           "follower_words_with_bound_uses": 21
         },
-        "shape": 1.0316,
-        "zero_evidence_probability": 6.392621141742746e-07,
-        "top_probability": 0.018374622253991987,
+        "shape": 1.0337,
+        "zero_evidence_probability": 6.395865192290645e-07,
+        "top_probability": 0.018374583272059437,
         "top_word": "छ",
         "parts": {
           "general": [
@@ -198,24 +198,24 @@
     "kotlin_list_words_added": 235,
     "extra_nepali_added": 0,
     "base_vocabulary": 50235,
-    "admitted_words_used": 115243,
+    "admitted_words_used": 146354,
     "name_pack_words_added": 0,
-    "vocabulary_before_repairs": 165478,
+    "vocabulary_before_repairs": 196589,
     "repairs_applied": 475,
-    "repairs_listed_only": 27,
+    "repairs_listed_only": 30,
     "secondary_variant_by_rule": 67,
-    "flagged_offensive_words": 30,
+    "flagged_offensive_words": 33,
     "pairs": {
       "rows_read": 2439,
-      "not_both_entries": 208,
+      "not_both_entries": 194,
       "mapped_from_misspelling_or_encoding": 15,
       "older_table_rows_matched": 540,
-      "distinct_pairs_of_entries": 2083,
+      "distinct_pairs_of_entries": 2097,
       "removed_by_filter": {
         "misspelling_or_fragment": 0,
         "detached_bound_marker": 54,
-        "name_piece": 270,
-        "single_corpus_group": 1265
+        "name_piece": 272,
+        "single_corpus_group": 1277
       },
       "kept_pairs": 494,
       "dropped_by_16_per_head": 5,
@@ -223,44 +223,46 @@
       "pairs_stored": 489
     },
     "entries_per_rule": {
-      "attested-in-independent-groups": 4832,
-      "bare-verb-stem-unattested": 1581,
+      "attested-in-independent-groups": 4942,
+      "bare-verb-stem-unattested": 1582,
       "closed-class-marker": 15,
-      "corpus-word-thin-evidence": 914,
-      "engine-starter-list": 356,
-      "form-of-common-entry": 560,
-      "form-of-entry": 126457,
-      "glued-form-unattested": 245,
-      "lexeme-with-little-evidence": 8074,
-      "lexeme-without-corpus-evidence": 22255,
-      "name-list": 33,
+      "confirmed-misspelling": 1,
+      "corpus-word-thin-evidence": 886,
+      "engine-starter-list": 355,
+      "form-of-common-entry": 568,
+      "form-of-entry": 126475,
+      "glued-form-unattested": 256,
+      "lexeme-with-little-evidence": 10199,
+      "lexeme-without-corpus-evidence": 51110,
+      "name-list": 32,
       "no-lexical-or-corpus-evidence": 139,
-      "participle-and-auxiliary-written-as-one": 12,
+      "participle-and-auxiliary-written-as-one": 24,
       "stray-final-halanta": 1
     },
-    "entries_read_as_forms_by_the_engine": 2471,
-    "legacy_rows_of_listed_words": 826,
-    "entries": 165474,
+    "entries_read_as_forms_by_the_engine": 2470,
+    "legacy_rows_of_listed_words": 2358,
+    "entries": 196585,
     "entries_per_tier": {
       "BOUND_MARKER": 15,
-      "COMMON": 5188,
-      "FRAGMENT": 1582,
-      "INFLECTED": 127017,
-      "PROPER_NOUN": 33,
-      "RARE": 30329,
-      "UNVERIFIED": 1310
+      "COMMON": 5297,
+      "FRAGMENT": 1583,
+      "INFLECTED": 127043,
+      "MISSPELLING": 1,
+      "PROPER_NOUN": 32,
+      "RARE": 61309,
+      "UNVERIFIED": 1305
     },
     "aliases": 488,
     "zero_evidence_weight": 1,
     "number_context_discounted_entries": 21,
     "name_words": 9271,
-    "total_words": 165474
+    "total_words": 196585
   },
   "outputs": {
     "akshar_ne_v1.tsv": {
-      "sha256": "0a9cfe7744d0462c53c9fe1bb41ea8dd1eb051da4cc268e390ba0dd80fbede48",
-      "bytes": 4981404,
-      "entries": 165474
+      "sha256": "e717ea1a3be5ce76f8bcc2ff3003c9452e4d7f67db538c9334d482c131b839b4",
+      "bytes": 5894591,
+      "entries": 196585
     },
     "akshar_ne_bigrams_v1.tsv": {
       "sha256": "8b8c42f26bd5f7d046e851a835fc8bab328366f939448f59ae3a4b329efb7437",
@@ -273,6 +275,12 @@
       "entries": 488,
       "format": "akshar-aliases-v1: input<TAB>preferred<TAB>kind; an input is never offered as output"
     },
+    "akshar_ne_roman_v1.tsv": {
+      "sha256": "466665da4476fdbb9f328a5a5d9a006cd5456db5dbe04946e8e37ba3b39a68e5",
+      "bytes": 371880,
+      "entries": 11315,
+      "format": "akshar-roman-spellings-v1: roman<TAB>word[ word ...]; spellings the sound of the word does not give"
+    },
     "README_ne_NP.txt": {
       "sha256": "3d4a5a1f21be6c552e11bee42b149ac7b2c93879c50206a54f09f6b27c4a7e7f",
       "bytes": 801
@@ -282,13 +290,13 @@
       "bytes": 26419
     },
     "akshar_ne_v1.akd": {
-      "sha256": "337ac706ed985a52f7e95a822f5ab09c1dfaa3169ac2a81e0c7ff2853b7af487",
-      "bytes": 4659342,
-      "gzip_bytes": 2036090,
-      "entries": 165474,
+      "sha256": "6901cf13796d3c55f8167e113305c287fc594c81a22b207d48be33c9c9654c07",
+      "bytes": 5687486,
+      "gzip_bytes": 2590871,
+      "entries": 196585,
       "mwe_and_bigram_heads": 257,
       "format": "AKD1-v1",
-      "payload_crc32": "0x2c470809",
+      "payload_crc32": "0x735a2f96",
       "foss_only": true,
       "compiled_from": [
         "akshar_ne_v1.tsv",
@@ -308,24 +316,24 @@
     ],
     "internal_statistics_used": false,
     "entries": {
-      "total": 165474,
+      "total": 196585,
       "per_origin": {
-        "admitted-words": 115240,
+        "admitted-words": 146351,
         "akshar-own-lists": 303,
         "mpp-hunspell": 49931
       },
       "per_pack": {
         "base": {
-          "total": 165474,
+          "total": 196585,
           "per_origin": {
-            "admitted-words": 115240,
+            "admitted-words": 146351,
             "akshar-own-lists": 303,
             "mpp-hunspell": 49931
           }
         }
       },
       "origin_meaning": {
-        "admitted-words": "words admitted by vocabulary_admission.py on the evidence of the pack's sources",
+        "admitted-words": "words admitted by vocabulary_admission.py and roman_spellings.py on the evidence of the pack's sources",
         "akshar-own-lists": "the project's own lists (living essentials in build_dictionaries.py, the engine's Lexicon*.kt lists)",
         "mpp-hunspell": "roots of the Madan Puraskar Pustakalaya Hunspell dictionary and forms made by its affix rules"
       }
@@ -358,7 +366,7 @@
         "attribution_file": "tools/dict-pipeline/sources/packs/base/ATTRIBUTION.md",
         "pack_manifest": {
           "file": "tools/dict-pipeline/sources/packs/base/PACK.json",
-          "sha256": "c3fe79d1002c9b5b92dabec6e6f9542282626c4677257f55b720e9aea84ed791"
+          "sha256": "95e1c6b9c6346f45bf5c5722c383d5867bceec1afdc0997261d381475c5b417c"
         },
         "vocabulary_sources": [
           {
@@ -626,9 +634,9 @@
         "role": "entries, weights and word pairs of this lexicon",
         "read_by_this_build": true,
         "entries": {
-          "total": 165474,
+          "total": 196585,
           "per_origin": {
-            "admitted-words": 115240,
+            "admitted-words": 146351,
             "akshar-own-lists": 303,
             "mpp-hunspell": 49931
           }
@@ -650,7 +658,7 @@
         "attribution_file": "tools/dict-pipeline/sources/packs/names/ATTRIBUTION.md",
         "pack_manifest": {
           "file": "tools/dict-pipeline/sources/packs/names/PACK.json",
-          "sha256": "6af9a26c193843ea90416538aa844dd25f878437fca6306d0a529f72559ab7be"
+          "sha256": "621f374840e0c25086a8280eb52f78fa61005106b30a6edc4d4c01639671a340"
         },
         "vocabulary_sources": [],
         "sources": [
@@ -717,7 +725,7 @@
         "attribution_file": "tools/dict-pipeline/sources/packs/open-sa/ATTRIBUTION.md",
         "pack_manifest": {
           "file": "tools/dict-pipeline/sources/packs/open-sa/PACK.json",
-          "sha256": "f2454319b861a47bbd633ef9b04a11377b60973064543f7c9fbc3b6ee5f58141"
+          "sha256": "dc606eb72f3dbce85bfe1b65c134c11c9ff09584f264db0b5ac8b3ee796af5bc"
         },
         "vocabulary_sources": [],
         "sources": [
@@ -1081,21 +1089,23 @@
     "fingerprints": {
       "code": {
         "tools/dict-pipeline/akd_compiler.py": "66c43d0820678f7b6d03ca919785291db2f51ae52d8baa338340fff984feb864",
-        "tools/dict-pipeline/build_dictionaries.py": "611353620a6d88db396f71e4e3a11fba9ce386f0db1f651bcbbd2fbf06c6be8d",
+        "tools/dict-pipeline/audit_lexicon.py": "c1b4d422b5367f12af4e3b0f73cea2a4047c82b2bb34e51694400197ac6afd5c",
+        "tools/dict-pipeline/build_dictionaries.py": "af51dfed309b73ac41091db5b14c2103a427730c8db4cf5557303fec4f024d59",
         "tools/dict-pipeline/corpus_counts.py": "24e722e5709e01ae7ec4aa968faac3a6b01e8aef4f9925c9877569531a4b88b8",
         "tools/dict-pipeline/engine_forms.py": "3e022ae4709165da36926bdb4345a6406fe2c75ed6250a74d486a06dd5031614",
-        "tools/dict-pipeline/lexicon_manifest.py": "922c01e4c66c5e5bb120807f9a1899bf56f26e3ffa605e340751e080f55d2db3",
+        "tools/dict-pipeline/lexicon_manifest.py": "0ec9d104108743d280e636fa02e3adc09e5f3c24f8e8131cab9992c1abec01d0",
         "tools/dict-pipeline/morphology.py": "c0eec8f76b3d3121f6e7e8317b27498ec26327da5fe64fcd564cb68cf0cd85f1",
-        "tools/dict-pipeline/nepali_lexicon.py": "778d68e8874cfed96da46b444d741a9dd76f1bedf494e030e8ef2b4314c9fec5",
+        "tools/dict-pipeline/nepali_lexicon.py": "9d14d273f03f9c6d55d2cd7df273730d89c71ed8b8be220a24996aa1ab61950f",
         "tools/dict-pipeline/number_context.py": "37c7ad4c0f4fd435e63b9179221fcd2eaa733a6f6b8ab3307637244bc64e763d",
         "tools/dict-pipeline/orthography_repairs.py": "b574fe78d4b60122222a0b42481166bf7d9acf8dc3fa5fd1403dbaad80ed02ca",
         "tools/dict-pipeline/prepare_name_lists.py": "db080d53a5e910c05dea55bf0c00cba07f7058086de8391e57b9564f568197d8",
         "tools/dict-pipeline/production_list.py": "ba3ba287b47dc9727e359eb0e6162e1588fd931f1506cd327a670acc6ffe7ec0",
         "tools/dict-pipeline/recognition_tail.py": "8099c4f8238dc77bd64e2ef0e909008f5963e970440a763fbce530b37a878b79",
+        "tools/dict-pipeline/roman_spellings.py": "35be3f356ca6947f472238a2e275d782dec975728b0c64d5fd924cc7ab625a13",
         "tools/dict-pipeline/tiers.py": "05e44a73dd585e8ba4a6fe4011b6e52d2207d601b3a578acc74fbcadcb409f18",
         "tools/dict-pipeline/weighting.py": "85b270f73b75d0479a210cd6fa08a2e9dc01d1a13630b19520d5e55efec39884"
       },
-      "code_digest": "19937b5a81376e22b6d749cf9d32957d481d99999ae0c688057c193e387d74e3",
+      "code_digest": "9eaee95e1b528fae6e11a1a7c93362987a9d89f24788346c26da82b91f3e4749",
       "inputs": {
         "hunspell": {
           "ne_NP.aff": "ab53d76a82da5229d484ce0d4c892f6c1ffba5fddeb7bac73685cbf590ae130d",
@@ -1104,11 +1114,11 @@
         "packs": {
           "base": {
             "file": "tools/dict-pipeline/sources/packs/base/PACK.json",
-            "sha256": "c3fe79d1002c9b5b92dabec6e6f9542282626c4677257f55b720e9aea84ed791"
+            "sha256": "95e1c6b9c6346f45bf5c5722c383d5867bceec1afdc0997261d381475c5b417c"
           },
           "names": {
             "file": "tools/dict-pipeline/sources/packs/names/PACK.json",
-            "sha256": "6af9a26c193843ea90416538aa844dd25f878437fca6306d0a529f72559ab7be"
+            "sha256": "621f374840e0c25086a8280eb52f78fa61005106b30a6edc4d4c01639671a340"
           }
         },
         "pack_registry": {
@@ -1131,7 +1141,7 @@
         },
         "extra_inputs": {}
       },
-      "inputs_digest": "43deeefa2f56b88c5f47b44286001714396121eabf2633b91f18f66d6cc22910"
+      "inputs_digest": "8485af44ae04daebe13a98664c010446725b361909dd7bd56b2d1f612e461a95"
     }
   }
 }

@@ -142,7 +142,15 @@ class NepaliCoreLexicon private constructor(
         val autoExact: Boolean,
         val romanization: String = "",
         val inCoreLexicon: Boolean = true,
-    )
+        /**
+         * The table of Roman spellings lists the word for this input and no other word is as good a
+         * reading of it. [LexiconAliasTable.withRomanSpellings]
+         */
+        val listedSpelling: Boolean = false,
+    ) {
+        /** `true` when the input is a full spelling of the word, not only close to one. */
+        val isExact: Boolean get() = explicitAlias || autoExact || listedSpelling
+    }
 
     private class RomanIndex(
         val romanization: Map<String, String>,
@@ -679,6 +687,8 @@ class NepaliCoreLexicon private constructor(
         val index = romanIndex
         val bin = binaryIndex
         val candidates = LinkedHashMap<String, Entry>()
+        val listed = aliases.wordsSpelled(lower)
+        for (word in listed) entry(word)?.let { candidates[word] = it }
         var hasExactLooseHit = false
 
         fun addCore(list: List<Entry>?, exactLoose: Boolean) {
@@ -808,6 +818,7 @@ class NepaliCoreLexicon private constructor(
             }
             val typoQ = typoQualityByWord?.get(e.word)
             if (typoQ != null && typoQ > quality) quality = typoQ
+            if (e.word in listed) quality = maxOf(quality, LISTED_SPELLING_QUALITY)
             if (quality < MIN_MATCH_QUALITY) continue
             val rNoSchwa = if (r.endsWith("a") && !r.endsWith("aa")) r.dropLast(1) else r
             val singleR = NepaliPhonetics.singleVowelRoman(r)
@@ -824,7 +835,26 @@ class NepaliCoreLexicon private constructor(
                 ),
             )
         }
+        if (listed.isNotEmpty()) preferListed(listed, result)
         return result
+    }
+
+    /**
+     * Marks the first listed word as the spelling of the input, unless the lexicon reads the input as
+     * another word that is written so or is at least as common: `man` stays मन.
+     */
+    private fun preferListed(listed: List<String>, matches: MutableList<RomanMatch>) {
+        val at = listed.firstNotNullOfOrNull { word -> matches.indexOfFirst { it.entry.word == word }.takeIf { it >= 0 } }
+            ?: return
+        val m = matches[at]
+        val hasRival = matches.any {
+            it !== m && (it.isExact || it.quality >= RIVAL_QUALITY && it.entry.frequency >= m.entry.frequency) &&
+                it.entry.word !in listed && it.entry.frequency >= RIVAL_FREQUENCY
+        }
+        if (hasRival) return
+        matches[at] = RomanMatch(
+            m.entry, 1.0, m.explicitAlias, m.autoExact, m.romanization, m.inCoreLexicon, listedSpelling = true,
+        )
     }
 
     /** Entries one of whose phonetic keys strictly extends [looseKey], ranked by rank class, weight and word. */
@@ -887,6 +917,13 @@ class NepaliCoreLexicon private constructor(
         private const val TYPO_DELETION_QUALITY = 0.74
         private const val OMITTED_NASAL_QUALITY = 0.96
         private const val GLIDE_ELIDED_QUALITY = 0.96
+
+        /** Quality of a listed spelling that another reading outranks: offered, not leading. */
+        private const val LISTED_SPELLING_QUALITY = 0.97
+
+        /** A reading by sound this close, of a word this common, is not displaced by a listed spelling. */
+        private const val RIVAL_QUALITY = 0.99
+        private const val RIVAL_FREQUENCY = 120
 
         private fun elideIntervocalicY(key: String): String? {
             if (key.length < 4 || !key.contains('y')) return null

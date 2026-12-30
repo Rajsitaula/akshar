@@ -365,7 +365,7 @@ class HybridTransliterationCoordinator(
             if (!m.inCoreLexicon) continue
             val use = lexicon.eligibilityOf(m.entry, LexiconFeature.TRANSLITERATION, allowOffensive = true).use
             if (use != CandidateUse.NORMAL) continue
-            if (m.explicitAlias || m.autoExact) {
+            if (m.isExact) {
                 if (m.entry.frequency > bestExactCoreFreq) {
                     bestExactCoreFreq = m.entry.frequency
                 }

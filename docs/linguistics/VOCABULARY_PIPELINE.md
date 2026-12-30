@@ -168,6 +168,22 @@ and their only strong name evidence was the surname list that left the names pac
 its counts without deciding the other rows again (`admission.json`, `withdrawn_after_the_run`); a
 test fails when a committed `name-list` word is no strong name of the names pack.
 
+### 2.2.1 Loanwords, names and their Roman spellings (`roman_spellings.py`)
+
+`admitted_modern.tsv.gz` holds 31,127 words on the ground `modern-word-or-name`: stems (no inflected
+forms) that the lexicon lacked. Each is shown by the train part of Aksharantar, a pair of Wikidata
+labels or the nepali_transliteration name list. The table of checked words, which also reads internal
+sources, can only refuse a word. Refused are other spellings of an entry, forms with a sign left out
+(आउदै), short words with little evidence, and Hindi: a word that stands in Hindi sentences at least
+half as often as in Nepali ones, and verb forms and pronouns that only Hindi has. Indian names stay.
+
+`roman_spellings.tsv.gz` holds the Roman spellings from the same sources whose word the engine does not
+put among its first two by sound. The build writes them to `akshar_ne_roman_v1.tsv`
+(`roman<TAB>word[ word ...]`, at most three). At run time a listed word leads unless a common word (weight
+120 or more) is read from the same letters. The test and valid parts of Aksharantar are not read by the
+tool; they measure it: first suggestion right 42.9 % before and 50.3 % after on 4,101 test words (rule
+engine, desktop JVM).
+
 ### 2.3 Recognition words (`recognition_tail.py`)
 
 Recognising a word and offering it are different things (`LEXICON_TIERS.md`, "Seven properties,

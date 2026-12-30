@@ -124,6 +124,7 @@ jobs:
       - name: Verify bundled open dictionaries & dictionary pipeline unit tests
         run: |
           python3 tools/dict-pipeline/build_dictionaries.py --verify-only
+          python3 tools/dict-pipeline/build_names.py verify
           python3 -B -m unittest discover -v -s tools/dict-pipeline -p 'test_*.py'
 
       - name: Language model tools & vocabulary pipeline unit tests (synthetic text only, no corpus needed)

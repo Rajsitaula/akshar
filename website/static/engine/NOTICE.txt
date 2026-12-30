@@ -1,7 +1,7 @@
 Dictionaries of the Akshar keyboard, as shipped in the Android app
 https://github.com/Rajsitaula/akshar
 
-akshar_ne_v1, akshar_ne_aliases_v1 (Nepali)
+akshar_ne_v1, akshar_ne_aliases_v1, akshar_ne_roman_v1 (Nepali)
   Under no single licence: every part keeps the licence of its source.
   LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT
   Sources, licences and attribution: PROVENANCE.json. Text of the LGPL: LICENSE-LGPL-2.1.txt.
@@ -21,3 +21,7 @@ akshar_ne_v1, akshar_ne_aliases_v1 (Nepali)
 
 akshar_en_v1 (English)
   SCOWL and contributors: LICENSE-SCOWL.txt, PROVENANCE-en_US.json.
+
+akshar_names_v1 (names with a capital inside)
+  CC0-1.0 AND Apache-2.0
+  Sources: PROVENANCE-names.json.

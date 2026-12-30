@@ -61,7 +61,9 @@ object AksharLinguisticsStore {
     private const val NEPALI_BINARY_DICT_ASSET = "ime/dict/ne_NP/akshar_ne_v1.akd"
     private const val NEPALI_DICT_ASSET = "ime/dict/ne_NP/akshar_ne_v1.tsv"
     private const val NEPALI_ALIASES_ASSET = "ime/dict/ne_NP/akshar_ne_aliases_v1.tsv"
+    private const val NEPALI_ROMAN_ASSET = "ime/dict/ne_NP/akshar_ne_roman_v1.tsv"
     private const val ENGLISH_DICT_ASSET = "ime/dict/en_US/akshar_en_v1.tsv"
+    private const val NAMES_ASSET = "ime/dict/names/akshar_names_v1.txt"
     private const val MILLIS_PER_DAY = 86_400_000L
 
     /**
@@ -179,7 +181,9 @@ object AksharLinguisticsStore {
 
                 val loadedEnglish = runCatching {
                     val tsv = appAssets.readText(ENGLISH_DICT_ASSET)
-                    EnglishWordEngine.fromTsv(tsv)
+                    // Without the names, English still loads: they only keep `eSewa` as typed.
+                    val names = runCatching { appAssets.readText(NAMES_ASSET) }.getOrDefault("")
+                    EnglishWordEngine.fromTsv(tsv, namesText = names)
                 }.getOrElse { EnglishWordEngine.builtIn() }
 
                 nepaliLexicon = loadedNepali
@@ -197,12 +201,13 @@ object AksharLinguisticsStore {
     }
 
     /**
-     * The Nepali lexicon with its correction alias table. The alias file is optional: a build
-     * without it gets a lexicon without aliases.
+     * The Nepali lexicon with its correction alias table and its Roman spellings. Both files are
+     * optional: a build without them gets a lexicon without aliases or listed spellings.
      */
     private fun loadNepaliFromAssets(assets: android.content.res.AssetManager): NepaliCoreLexicon {
         val aliases = runCatching { assets.readText(NEPALI_ALIASES_ASSET) }.getOrNull()
-        return AksharDictionaryLoader.attachAliases(loadNepaliWordsFromAssets(assets), aliases)
+        val roman = runCatching { assets.readText(NEPALI_ROMAN_ASSET) }.getOrNull()
+        return AksharDictionaryLoader.attachAliases(loadNepaliWordsFromAssets(assets), aliases, roman)
     }
 
     private fun loadNepaliWordsFromAssets(assets: android.content.res.AssetManager): NepaliCoreLexicon {
