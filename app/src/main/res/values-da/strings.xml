@@ -148,19 +148,8 @@
     <string name="settings__localization__subtype_delete_confirmation_title" comment="Title of the subtype delete confirmation dialog">Bekræft sletning</string>
     <string name="settings__localization__subtype_delete_confirmation_warning" comment="Warning message in the confirmation dialog to confirm the user's intent to delete">Sikker på, at denne undertype skal slettes?</string>
     <string name="settings__theme__title" comment="Title of the Theme screen">Tema</string>
-    <string name="pref__theme__mode__label" comment="Label of the theme mode preference">Tematilstand</string>
     <string name="pref__theme__sunrise_time__label" comment="Label of the sunrise time preference">Solopgangstidspunkt</string>
     <string name="pref__theme__sunset_time__label" comment="Label of the sunset time preference">Solnedgangstidspunkt</string>
-    <string name="pref__theme__day" comment="Label of the day group (day means light theme)">Dagstema</string>
-    <string name="pref__theme__night" comment="Label of the night group (night means dark theme)">Nattema</string>
-    <string name="pref__theme__theme_accent_color__label" comment="Label of accent color preference in Theme">        Fremhævelsesfarve (Material You-temaer)
-    </string>
-    <string name="settings__theme_manager__title_manage" comment="Title of the theme manager screen for managing installed and custom themes">Håndtér installerede temaer</string>
-    <string name="pref__theme__source_assets" comment="Label for the theme source field">Akshar-app aktiver</string>
-    <string name="pref__theme__source_internal" comment="Label for the theme source field">Intern lagerplads</string>
-    <string name="pref__theme__source_external" comment="Label for the theme source field">Fjernleverandør</string>
-    <string name="settings__theme_manager__title_day" comment="Title of the theme manager screen for day theme selection">Vælg dagstema</string>
-    <string name="settings__theme_manager__title_night" comment="Title of the theme manager screen for night theme selection">Vælg nattema</string>
     <string name="settings__theme_editor__fine_tune__title">Finjustér editor</string>
     <string name="settings__theme_editor__fine_tune__level">Redigér niveau</string>
     <string name="settings__theme_editor__fine_tune__color_representation">Farverepræsentation</string>

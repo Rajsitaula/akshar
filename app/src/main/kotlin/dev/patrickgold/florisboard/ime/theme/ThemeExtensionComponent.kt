@@ -71,6 +71,9 @@ interface ThemeExtensionComponent : ExtensionComponent {
     val isNightTheme: Boolean
     val materialYouFlags: MaterialYouFlags
     val stylesheetPath: String?
+    val counterpart: String? get() = null
+    val name: String? get() = null
+    val nameNe: String? get() = null
 
     fun stylesheetPath(): String = stylesheetPath.takeUnless { it.isNullOrBlank() } ?: defaultStylesheetPath(id)
 }
@@ -87,10 +90,24 @@ data class ThemeExtensionComponentImpl(
     override val materialYouFlags: MaterialYouFlags = MaterialYouFlags(),
     @SerialName("stylesheet")
     override val stylesheetPath: String? = null,
+    @SerialName("counterpart")
+    override val counterpart: String? = null,
+    @SerialName("name")
+    override val name: String? = null,
+    @SerialName("nameNe")
+    override val nameNe: String? = null,
 ) : ThemeExtensionComponent {
 
     fun edit() = ThemeExtensionComponentEditor(
-        id, label, authors, isNightTheme, materialYouFlags, stylesheetPath ?: "",
+        id = id,
+        label = label,
+        authors = authors,
+        isNightTheme = isNightTheme,
+        materialYouFlags = materialYouFlags,
+        stylesheetPath = stylesheetPath ?: "",
+        counterpart = counterpart,
+        name = name,
+        nameNe = nameNe,
     )
 }
 
@@ -101,6 +118,9 @@ class ThemeExtensionComponentEditor(
     override var isNightTheme: Boolean = true,
     override var materialYouFlags: MaterialYouFlags = MaterialYouFlags(),
     override var stylesheetPath: String = "",
+    override var counterpart: String? = null,
+    override var name: String? = null,
+    override var nameNe: String? = null,
 ) : ThemeExtensionComponent {
 
     var stylesheetPathOnLoad: String? = null
@@ -114,6 +134,9 @@ class ThemeExtensionComponentEditor(
             isNightTheme = isNightTheme,
             materialYouFlags = materialYouFlags,
             stylesheetPath = stylesheetPath.takeUnless { it.isBlank() },
+            counterpart = counterpart?.trim()?.takeUnless { it.isBlank() },
+            name = name?.trim()?.takeUnless { it.isBlank() },
+            nameNe = nameNe?.trim()?.takeUnless { it.isBlank() },
         )
         check(id.isNotBlank()) { "Theme component ID cannot be blank" }
         check(label.isNotBlank()) { "Theme component label cannot be blank" }

@@ -92,7 +92,7 @@ Smartbar quick-actions बाट खोल्न सकिने सुविध
 ## चरण ५: रूपरङ र सेटिङ मिलाउनुहोस्
 
 **Akshar** एप खोलेर यी सेटिङहरू मिलाउन सक्नुहुन्छ:
-- **थिमहरू (`Snygg v2`):** ४ मौलिक अक्षर थिमहरू - **Akshar Parchment (Day)**, **Akshar Himalayan (Night)**, **Akshar Rhododendron (Day)** र **Akshar AMOLED (Night)** - साथै ६ FlorisBoard थिमहरू।
+- **थिमहरू:** १४ थिमहरू (प्रत्येकको दिन र रात रूपसहित) दुई-स्तम्भको पिकरमा उपलब्ध छन्, साथै **Settings > Themes** बाट आफ्नै फोटो राख्न सकिन्छ (फोटो फोनमै रहन्छ)।
 - **एपको भाषा:** सेटिङ एपलाई **नेपाली** वा **English** मा चलाउनुहोस् (`values-ne` पूर्ण नेपाली अनुवाद उपलब्ध)।
 - **किबोर्ड उचाइ र मोड:** साधारण, एक-हाते (one-handed) वा तैरने (floating) किबोर्ड।
 - **व्यक्तिगत शब्दकोश (Personal Dictionary):** नाम वा सर्टकट शब्दहरू **Settings → Dictionary → Personal dictionary** मा थप्नुहोस् (पूर्णतः स्थानीय भण्डारण, Android cloud backup बाट बाहिर राखिएको)।

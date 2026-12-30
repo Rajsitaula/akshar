@@ -123,7 +123,7 @@
 			<div class="settings-grid">
 				<button type="button" class="toggle-card" onpointerdown={keepFocus} onclick={onOpenThemes}>
 					<strong>Themes</strong>
-					<span>16 Akshar keyboard themes</span>
+					<span>14 day &amp; night themes</span>
 				</button>
 
 				<button
@@ -299,7 +299,7 @@
 					<span>One-handed mode</span>
 					<span>Keyboard height resize</span>
 					<span>Shrota on-device voice typing</span>
-					<span>Dynamic Color (M3 Expressive) themes</span>
+					<span>Your own photo theme</span>
 					<span>Typing into every app</span>
 				</div>
 				<a href="/download" class="download-link">Compare Android editions</a>

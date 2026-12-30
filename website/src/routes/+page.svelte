@@ -14,8 +14,13 @@
 	import HomeEmojiStudio from '$lib/components/HomeEmojiStudio.svelte';
 	import FlagBadge from '$lib/keyboard/FlagBadge.svelte';
 	import NativeAksharKeyboard from '$lib/keyboard/NativeAksharKeyboard.svelte';
-	import { keyboardThemes, stickerCatalog } from '$lib/keyboard/data';
-	import type { AksharLayoutId } from '$lib/keyboard/layoutEngine';
+	import { stickerCatalog } from '$lib/keyboard/data';
+	import {
+		getThemePairs,
+		isSameThemePair,
+		resolveThemeForMode,
+		type AksharLayoutId
+	} from '$lib/keyboard/layoutEngine';
 	import type { KeyboardTheme } from '$lib/keyboard/types';
 
 	const prefs = usePreferences();
@@ -27,11 +32,8 @@
 	let activeThemeOverride = $state<string | null>(null);
 	let showAllMobileThemes = $state(false);
 
-	const allKeyboardThemes = keyboardThemes.themes;
-	const effectiveThemeId = $derived(
-		activeThemeOverride ??
-			(prefs.theme === 'dark' ? 'akshar_himalayan_night' : 'akshar_parchment_day')
-	);
+	const themePairs = getThemePairs();
+	const effectiveThemeId = $derived(resolveThemeForMode(activeThemeOverride, prefs.theme).id);
 
 	const heroDownloadMenu = $derived<SplitButtonMenuItem[]>([
 		{
@@ -243,7 +245,7 @@
 	</div>
 </section>
 
-<!-- 1B. BELOW THE FOLD: LAYOUT SWITCH TIP + ALL 16 ORIGINAL AKSHAR KEYBOARD THEMES -->
+<!-- 1B. BELOW THE FOLD: LAYOUT SWITCH TIP + ALL 14 AKSHAR DAY & NIGHT KEYBOARD THEMES -->
 <section class="home-section themes-band" aria-labelledby="home-themes-heading">
 	<div class="container">
 		<div class="flag-tip-bar">
@@ -271,20 +273,11 @@
 				<p>
 					{pickText(
 						prefs.locale,
-						'Click any of Akshar’s 16 built-in themes to change the live keyboard above immediately.',
-						'माथिको प्रत्यक्ष किबोर्डको थिम तुरुन्त बदल्न अक्षरका १६ मौलिक थिममध्ये कुनैमा क्लिक गर्नुहोस्।'
+						'Click any of Akshar’s 14 day and night themes to change the live keyboard above immediately.',
+						'माथिको प्रत्यक्ष किबोर्डको थिम तुरुन्त बदल्न अक्षरका १४ दिन र रातका थिममध्ये कुनैमा क्लिक गर्नुहोस्।'
 					)}
 				</p>
 			</div>
-			{#if activeThemeOverride !== null}
-				<button
-					type="button"
-					class="btn btn-tonal btn-sm"
-					onclick={() => (activeThemeOverride = null)}
-				>
-					{pickText(prefs.locale, 'Reset to site theme', 'साइट थिममै फर्काउनुहोस्')}
-				</button>
-			{/if}
 		</div>
 
 		<div
@@ -293,8 +286,9 @@
 			role="group"
 			aria-label={pickText(prefs.locale, 'Akshar themes', 'अक्षर थिमहरू')}
 		>
-			{#each allKeyboardThemes as theme (theme.id)}
-				{@const active = theme.id === effectiveThemeId}
+			{#each themePairs as pair (pair.day.id)}
+				{@const theme = prefs.theme === 'dark' ? pair.night : pair.day}
+				{@const active = isSameThemePair(effectiveThemeId, pair.day.id)}
 				{@const keySurface = theme.colors['--surface'] ?? 'var(--surface-container-lowest)'}
 				{@const keyInk = theme.colors['--on-surface'] ?? 'var(--ink-primary)'}
 				{@const enterBg = theme.colors['--primary'] ?? 'var(--accent-primary)'}
@@ -303,7 +297,7 @@
 					class="theme-tile"
 					class:active
 					aria-pressed={active}
-					onclick={() => selectHeroTheme(theme.id)}
+					onclick={() => selectHeroTheme(pair.day.id)}
 				>
 					<div class="theme-preview" style={themeSwatchStyle(theme)} aria-hidden="true">
 						<div class="tp-row">
@@ -316,7 +310,9 @@
 							<span class="tp-key tp-enter" style:background={enterBg}></span>
 						</div>
 					</div>
-					<span class="theme-tile-name">{theme.label.replace(/^Akshar /, '')}</span>
+					<span class="theme-tile-name" lang={prefs.locale === 'ne' ? 'ne' : 'en'}>
+						{prefs.locale === 'ne' ? pair.nameNe : pair.name}
+					</span>
 				</button>
 			{/each}
 		</div>
@@ -333,8 +329,8 @@
 				{:else}
 					{pickText(
 						prefs.locale,
-						`Load more themes (${allKeyboardThemes.length - 4} more)`,
-						`थप थिम हेर्नुहोस् (थप १२)`
+						`Load more themes (${themePairs.length - 4} more)`,
+						`थप थिम हेर्नुहोस् (थप १०)`
 					)}
 				{/if}
 			</button>
