@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Themes
+- Updated all built-in and dynamic colour themes to Material 3 Expressive shapes and tonal roles (rounded function keys, pill Space and Enter, shape-morphing pressed keys, flat zero-shadow keys, and translucent keys over picture backgrounds).
 - Simplified theme selection to a plain two-column picker with a keyboard preview and name.
 - Paired built-in themes into 14 day and night themes that follow light and dark mode automatically: Akshar, Shivaratri, Dashain, Tihar, Kumari, Everest, Chandra Surya, Jhanda, Rastriya, Dhaka, Daura, Rhododendron, Black & White, and Classic.
 - Added original day and night background artwork for Shivaratri, Dashain, Tihar, and Kumari, plus day or night counterparts for Everest, Chandra Surya, Jhanda, Rastriya, Dhaka, and Daura.

@@ -193,7 +193,36 @@ describe('Akshar native keyboard layoutEngine', () => {
 			expect(css).toContain('--kb-primary:');
 			expect(css).toContain('--kb-bg:');
 			expect(css).toContain('--kb-surface:');
+			expect(css).toContain('--kb-func-surface:');
+			expect(css).toContain('--kb-on-func:');
+			expect(css).toContain('--kb-space-surface:');
+			expect(css).toContain('--kb-surface-pressed:');
+			expect(css).toContain('--kb-active-bg:');
+			expect(css).toContain('--kb-key-shadow: none');
+			expect(css).toContain('--kb-shape-letter: 12px');
+			expect(css).toContain('--kb-shape-func: 16px');
+			expect(css).toContain('--kb-shape-pill: 9999px');
 		}
+
+		// Verify function-key classification aligns with M3 Expressive key[code=...] rules.
+		const romRows = buildKeyboardRows({
+			layoutId: 'nepali_romanized',
+			mode: 'characters',
+			shiftState: 'unshifted',
+			fieldType: 'default',
+			showNumberRow: false
+		});
+		const shiftRow = romRows[2];
+		const bottomRow = romRows[3];
+		expect(shiftRow[0].isFunctionKey).toBe(true); // Shift
+		expect(shiftRow[1].isFunctionKey).toBe(false); // Letter
+		expect(shiftRow[shiftRow.length - 1].isFunctionKey).toBe(true); // Delete
+		expect(bottomRow[0].isFunctionKey).toBe(true); // ?123
+		expect(bottomRow[1].isFunctionKey).toBe(true); // ,
+		expect(bottomRow[2].isFunctionKey).toBe(true); // Emoji
+		expect(bottomRow[3].isFunctionKey).toBe(false); // Space (pill, own role)
+		expect(bottomRow[4].isFunctionKey).toBe(true); // ।
+		expect(bottomRow[5].isFunctionKey).toBe(false); // Enter (primary pill)
 	});
 
 	it('separates Preeti Half-Shift from Traditional Bakaman on both normal and shifted layers with authentic hints, popups, aria labels, and composition', () => {
