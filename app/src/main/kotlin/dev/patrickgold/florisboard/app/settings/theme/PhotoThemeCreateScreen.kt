@@ -30,16 +30,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +66,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.patrickgold.florisboard.R
@@ -99,6 +99,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.florisboard.lib.android.showLongToast
 import org.florisboard.lib.color.MaterialYouFlags
+import org.florisboard.lib.compose.AksharContainedLoadingIndicator
+import org.florisboard.lib.compose.AksharLoadingIndicator
+import org.florisboard.lib.compose.AksharTonalSectionCard
 import org.florisboard.lib.compose.FlorisIconButton
 import org.florisboard.lib.compose.autoMirrorForRtl
 import org.florisboard.lib.compose.stringRes
@@ -327,7 +330,7 @@ internal fun PhotoThemeCreateScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(PHOTO_THEME_ASPECT_RATIO)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .onSizeChanged { newSize ->
                         viewportSize = newSize
@@ -362,7 +365,7 @@ internal fun PhotoThemeCreateScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 if (isLoading || imageBitmap == null) {
-                    CircularProgressIndicator()
+                    AksharContainedLoadingIndicator()
                 } else {
                     Image(
                         bitmap = imageBitmap,
@@ -404,56 +407,73 @@ internal fun PhotoThemeCreateScreen(
                 R.string.unit__percent__symbol,
                 "v" to (dim * 100f).roundToInt(),
             )
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+            AksharTonalSectionCard {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text(
-                        text = dimLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        text = dimPercentLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                Slider(
-                    value = dim,
-                    onValueChange = { dim = it.coerceIn(0f, MAX_PHOTO_DIM) },
-                    valueRange = 0f..MAX_PHOTO_DIM,
-                    enabled = !isLoading && !isSaving,
-                    modifier = Modifier.semantics {
-                        contentDescription = dimLabel
-                        stateDescription = dimPercentLabel
-                    },
-                )
-            }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = dimLabel,
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ) {
+                                Text(
+                                    text = dimPercentLabel,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                        Slider(
+                            value = dim,
+                            onValueChange = { dim = it.coerceIn(0f, MAX_PHOTO_DIM) },
+                            valueRange = 0f..MAX_PHOTO_DIM,
+                            enabled = !isLoading && !isSaving,
+                            modifier = Modifier.semantics {
+                                contentDescription = dimLabel
+                                stateDescription = dimPercentLabel
+                            },
+                        )
+                    }
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = stringRes(R.string.akshar__theme__photo_name_label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
-                JetPrefTextField(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = themeName,
-                    onValueChange = { themeName = it },
-                    singleLine = true,
-                    enabled = !isSaving,
-                )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringRes(R.string.akshar__theme__photo_name_label),
+                            style = MaterialTheme.typography.titleSmallEmphasized,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        JetPrefTextField(
+                            modifier = Modifier.fillMaxWidth(),
+                            value = themeName,
+                            onValueChange = { themeName = it },
+                            singleLine = true,
+                            enabled = !isSaving,
+                        )
+                    }
+                }
             }
 
             Button(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                shape = CircleShape,
                 enabled = bitmap != null && !isLoading && !isSaving && themeName.trim().isNotEmpty(),
                 onClick = {
                     val srcBitmap = bitmap ?: return@Button
@@ -501,14 +521,16 @@ internal fun PhotoThemeCreateScreen(
                 },
             ) {
                 if (isSaving) {
-                    CircularProgressIndicator(
+                    AksharLoadingIndicator(
                         modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(text = stringRes(R.string.action__save))
+                Text(
+                    text = stringRes(R.string.action__save),
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                )
             }
         }
     }
