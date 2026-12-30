@@ -23,12 +23,11 @@
 	import {
 		buildKeyboardRows,
 		buildThemeCssStyle,
-		getDefaultThemeForMode,
 		getNextLayoutId,
 		getSubtype,
-		getThemeById,
 		isDevanagariDirectLayout,
 		isNepaliLayout,
+		resolveThemeForMode,
 		type AksharLayoutId,
 		type KeyboardViewMode,
 		type ResolvedKey,
@@ -204,10 +203,8 @@
 		}
 	}
 
-	// Theme & Layout derived values
-	const activeTheme = $derived(
-		themeOverrideId ? getThemeById(themeOverrideId) : getDefaultThemeForMode(prefs.theme)
-	);
+	// Theme & Layout derived values (chosen pair automatically flips between day and night)
+	const activeTheme = $derived(resolveThemeForMode(themeOverrideId, prefs.theme));
 	const themeStyle = $derived(buildThemeCssStyle(activeTheme));
 	const subtype = $derived(getSubtype(layoutId));
 
@@ -994,9 +991,7 @@
 			<div class="panel-stage">
 				<ThemesPanel
 					activeThemeId={activeTheme.id}
-					isAutoTheme={themeOverrideId === null}
 					onSelectTheme={(id) => (themeOverrideId = id)}
-					onResetAuto={() => (themeOverrideId = null)}
 					onClose={() => (activePanel = 'none')}
 				/>
 			</div>

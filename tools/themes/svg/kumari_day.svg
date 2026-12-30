@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Akshar Contributors. SPDX-License-Identifier: Apache-2.0 -->
+<!-- Reverent architectural and symbolic Kumari Ghar design: carved Newar sanjhyal/ankhijhyal window frame, filigree golden mukut crown, and stylized calligraphic agni chakchhu third-eye motif framed clearly in the upper focal arch. No face or likeness. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" width="1080" height="720">
+  <defs>
+    <linearGradient id="kumariDayBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FCF3EA"/>
+      <stop offset="50%" stop-color="#F8ECE1"/>
+      <stop offset="100%" stop-color="#F0E0D0"/>
+    </linearGradient>
+
+    <radialGradient id="templeAuraDay" cx="50%" cy="22%" r="34%">
+      <stop offset="0%" stop-color="#FDE3AC" stop-opacity="0.68"/>
+      <stop offset="52%" stop-color="#F6D4BA" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#F8ECE1" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="goldDay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#DEA22C"/>
+      <stop offset="50%" stop-color="#BC7E18"/>
+      <stop offset="100%" stop-color="#966010"/>
+    </linearGradient>
+    <linearGradient id="crimsonDay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B81C2B"/>
+      <stop offset="100%" stop-color="#84121D"/>
+    </linearGradient>
+
+    <pattern id="ankhijhyalDay" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#8C1E24" fill-opacity="0.06"/>
+      <path d="M0 16 L16 0 L32 16 L16 32 Z" fill="none" stroke="#8C1E24" stroke-width="1.6" stroke-opacity="0.34"/>
+      <path d="M0 0 L32 32 M32 0 L0 32" stroke="#B87F1E" stroke-width="1.1" stroke-opacity="0.32"/>
+      <polygon points="16,9 23,16 16,23 9,16" fill="none" stroke="#8C1E24" stroke-width="1.2" stroke-opacity="0.32"/>
+      <circle cx="16" cy="16" r="2.2" fill="#B87F1E" fill-opacity="0.38"/>
+      <circle cx="0" cy="0" r="1.8" fill="#8C1E24" fill-opacity="0.30"/>
+      <circle cx="32" cy="0" r="1.8" fill="#8C1E24" fill-opacity="0.30"/>
+      <circle cx="0" cy="32" r="1.8" fill="#8C1E24" fill-opacity="0.30"/>
+      <circle cx="32" cy="32" r="1.8" fill="#8C1E24" fill-opacity="0.30"/>
+    </pattern>
+
+    <g id="lotusUnitDay">
+      <path d="M-18 0 C-14 -14 -5 -18 0 -20 C5 -18 14 -14 18 0 Z" fill="#A61D28" opacity="0.22"/>
+      <path d="M-12 0 C-9 -10 -3 -13 0 -15 C3 -13 9 -10 12 0" fill="none" stroke="#BA821E" stroke-width="1.1" opacity="0.46"/>
+    </g>
+  </defs>
+
+  <rect width="1080" height="720" fill="url(#kumariDayBg)"/>
+  <rect width="1080" height="720" fill="url(#templeAuraDay)"/>
+
+  <!-- Cohesive Carved Newar Wooden Window Architecture -->
+  <g id="newar-top-lintel-day" opacity="0.72">
+    <rect x="0" y="0" width="1080" height="14" fill="#8C1E24" opacity="0.14"/>
+    <line x1="0" y1="14" x2="1080" y2="14" stroke="#8C1E24" stroke-opacity="0.28" stroke-width="2"/>
+    <line x1="0" y1="22" x2="1080" y2="22" stroke="#BA821E" stroke-opacity="0.38" stroke-width="1.2" stroke-dasharray="4 5"/>
+    <path d="M0 54 L176 54 L160 70 L134 70 L134 84 L0 84 Z" fill="#8C1E24" opacity="0.22"/>
+    <path d="M1080 54 L904 54 L920 70 L946 70 L946 84 L1080 84 Z" fill="#8C1E24" opacity="0.22"/>
+    <path d="M154 92 C235 40 375 20 540 20 C705 20 845 40 926 92"
+          fill="none" stroke="#BA821E" stroke-opacity="0.42" stroke-width="2.4"/>
+    <path d="M174 100 C252 52 382 32 540 32 C698 32 828 52 906 100"
+          fill="none" stroke="#8C1E24" stroke-opacity="0.26" stroke-width="1.4"/>
+    <path d="M136 84 C168 84 188 104 188 132 C170 122 156 112 136 112 Z" fill="#BA821E" opacity="0.32"/>
+    <path d="M944 84 C912 84 892 104 892 132 C910 122 924 112 944 112 Z" fill="#BA821E" opacity="0.32"/>
+  </g>
+
+  <!-- Left & Right Carved Ankhijhyal Lattice Bays -->
+  <g id="left-bay-day">
+    <rect x="0" y="84" width="136" height="636" fill="#8C1E24" opacity="0.06"/>
+    <rect x="18" y="94" width="96" height="548" fill="url(#ankhijhyalDay)" stroke="#8C1E24" stroke-opacity="0.34" stroke-width="2.4"/>
+    <rect x="10" y="86" width="112" height="564" fill="none" stroke="#BA821E" stroke-opacity="0.36" stroke-width="1.4"/>
+    <line x1="136" y1="70" x2="136" y2="720" stroke="#8C1E24" stroke-opacity="0.24" stroke-width="2"/>
+    <line x1="144" y1="86" x2="144" y2="652" stroke="#BA821E" stroke-opacity="0.30" stroke-width="1.2"/>
+    <path d="M0 648 L166 648 L152 666 L0 666 Z" fill="#8C1E24" opacity="0.20"/>
+  </g>
+  <g id="right-bay-day" transform="translate(1080 0) scale(-1 1)">
+    <rect x="0" y="84" width="136" height="636" fill="#8C1E24" opacity="0.06"/>
+    <rect x="18" y="94" width="96" height="548" fill="url(#ankhijhyalDay)" stroke="#8C1E24" stroke-opacity="0.34" stroke-width="2.4"/>
+    <rect x="10" y="86" width="112" height="564" fill="none" stroke="#BA821E" stroke-opacity="0.36" stroke-width="1.4"/>
+    <line x1="136" y1="70" x2="136" y2="720" stroke="#8C1E24" stroke-opacity="0.24" stroke-width="2"/>
+    <line x1="144" y1="86" x2="144" y2="652" stroke="#BA821E" stroke-opacity="0.30" stroke-width="1.2"/>
+    <path d="M0 648 L166 648 L152 666 L0 666 Z" fill="#8C1E24" opacity="0.20"/>
+  </g>
+
+  <!-- Upper-center sacred emblem lifted gracefully into the upper arch (both Mukut & Agni Chakchhu clear Row 1!) -->
+  <g id="sacred-emblem-day" opacity="0.56">
+    <circle cx="540" cy="148" r="106" fill="none" stroke="#BA821E" stroke-width="1" stroke-dasharray="3 6" opacity="0.42"/>
+    <circle cx="540" cy="148" r="86" fill="none" stroke="#A61D28" stroke-width="0.9" opacity="0.24"/>
+
+    <!-- Multi-tiered gilded Nepalese Mukut crown (y = 50..136) -->
+    <g transform="translate(540 124) scale(0.86)">
+      <path d="M-98 -6 C-132 4 -162 24 -180 50 C-152 38 -126 24 -100 14 Z" fill="url(#crimsonDay)" opacity="0.52"/>
+      <path d="M98 -6 C132 4 162 24 180 50 C152 38 126 24 100 14 Z" fill="url(#crimsonDay)" opacity="0.52"/>
+      <path d="M-94 2 C-124 12 -148 30 -166 54" fill="none" stroke="url(#goldDay)" stroke-width="1.6" opacity="0.78"/>
+      <path d="M94 2 C124 12 148 30 166 54" fill="none" stroke="url(#goldDay)" stroke-width="1.6" opacity="0.78"/>
+
+      <path d="M-94 4 C-92 -18 -78 -30 -64 -20 C-56 -40 -42 -48 -28 -36 C-20 -58 -10 -72 0 -80 C10 -72 20 -58 28 -36 C42 -48 56 -40 64 -20 C78 -30 92 -18 94 4 Z"
+            fill="url(#goldDay)" opacity="0.34" stroke="url(#goldDay)" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M-74 2 C-70 -12 -60 -18 -50 -12 C-42 -28 -30 -34 -20 -24 C-14 -44 -6 -56 0 -64 C6 -56 14 -44 20 -24 C30 -34 42 -28 50 -12 C60 -18 70 -12 74 2 Z"
+            fill="url(#crimsonDay)" opacity="0.50"/>
+      <path d="M-46 -6 Q-28 -26 0 -46 Q28 -26 46 -6" fill="none" stroke="#FFF2CC" stroke-width="1.4" opacity="0.80"/>
+      <circle cx="0" cy="-34" r="6" fill="#F8DE94" stroke="#A81624" stroke-width="1.6"/>
+      <circle cx="0" cy="-34" r="2.2" fill="#A81624"/>
+      <circle cx="-36" cy="-16" r="4.2" fill="#F8DE94" stroke="#A81624" stroke-width="1.2"/>
+      <circle cx="36" cy="-16" r="4.2" fill="#F8DE94" stroke="#A81624" stroke-width="1.2"/>
+      <circle cx="-64" cy="-6" r="3.4" fill="#F8DE94"/>
+      <circle cx="64" cy="-6" r="3.4" fill="#F8DE94"/>
+      <path d="M0 -98 C4.5 -89 5 -83 0 -78 C-5 -83 -4.5 -89 0 -98 Z" fill="url(#goldDay)"/>
+      <circle cx="0" cy="-82" r="3.2" fill="#FFF3CC"/>
+      <path d="M-98 2 Q0 16 98 2 L94 14 Q0 28 -94 14 Z" fill="url(#goldDay)"/>
+      <g fill="#FFF6D8" opacity="0.90">
+        <circle cx="-74" cy="9" r="2.1"/><circle cx="-50" cy="13" r="2.2"/><circle cx="-25" cy="16" r="2.3"/>
+        <circle cx="0" cy="17" r="2.7"/><circle cx="25" cy="16" r="2.3"/><circle cx="50" cy="13" r="2.2"/><circle cx="74" cy="9" r="2.1"/>
+      </g>
+    </g>
+
+    <!-- Reverent Stylized Agni Chakchhu positioned clearly at y = 178..214 (above Row 1 keys!) -->
+    <g transform="translate(540 190) scale(0.92)">
+      <path d="M0 -34 C4.2 -26 4.8 -21 0 -17 C-4.8 -21 -4.2 -26 0 -34 Z" fill="url(#crimsonDay)"/>
+      <path d="M-86 2 C-56 -16 -24 -22 0 -22 C24 -22 56 -16 86 2 C56 20 24 26 0 26 C-24 26 -56 20 -86 2 Z"
+            fill="#F9DEAE" fill-opacity="0.30" stroke="url(#crimsonDay)" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M-66 2 C-42 -11 -18 -15 0 -15 C18 -15 42 -11 66 2 C42 15 18 19 0 19 C-18 19 -42 15 -66 2 Z"
+            fill="none" stroke="url(#goldDay)" stroke-width="1.6"/>
+      <path d="M-86 2 C-102 -3 -110 -12 -106 -19 C-102 -24 -94 -22 -92 -15"
+            fill="none" stroke="url(#goldDay)" stroke-width="2" stroke-linecap="round"/>
+      <path d="M86 2 C102 -3 110 -12 106 -19 C102 -24 94 -22 92 -15"
+            fill="none" stroke="url(#goldDay)" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="0" cy="2" r="12.5" fill="url(#crimsonDay)" opacity="0.88"/>
+      <circle cx="0" cy="2" r="8.5" fill="none" stroke="#FCE49C" stroke-width="1.5"/>
+      <circle cx="0" cy="2" r="4.2" fill="#FCE49C"/>
+      <g fill="url(#goldDay)">
+        <circle cx="-26" cy="-24" r="2"/><circle cx="26" cy="-24" r="2"/>
+        <circle cx="-24" cy="28" r="2"/><circle cx="0" cy="34" r="2.5"/><circle cx="24" cy="28" r="2"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- Bottom carved lotus-petal architectural sill across center -->
+  <g transform="translate(0 704)">
+    <line x1="136" y1="0" x2="944" y2="0" stroke="#8C1E24" stroke-opacity="0.28" stroke-width="2"/>
+    <line x1="136" y1="-22" x2="944" y2="-22" stroke="#BA821E" stroke-opacity="0.26" stroke-width="1.2"/>
+    <use href="#lotusUnitDay" transform="translate(180 0)"/><use href="#lotusUnitDay" transform="translate(220 0)"/>
+    <use href="#lotusUnitDay" transform="translate(260 0)"/><use href="#lotusUnitDay" transform="translate(300 0)"/>
+    <use href="#lotusUnitDay" transform="translate(340 0)"/><use href="#lotusUnitDay" transform="translate(380 0)"/>
+    <use href="#lotusUnitDay" transform="translate(420 0)"/><use href="#lotusUnitDay" transform="translate(460 0)"/>
+    <use href="#lotusUnitDay" transform="translate(500 0)"/><use href="#lotusUnitDay" transform="translate(540 0)"/>
+    <use href="#lotusUnitDay" transform="translate(580 0)"/><use href="#lotusUnitDay" transform="translate(620 0)"/>
+    <use href="#lotusUnitDay" transform="translate(660 0)"/><use href="#lotusUnitDay" transform="translate(700 0)"/>
+    <use href="#lotusUnitDay" transform="translate(740 0)"/><use href="#lotusUnitDay" transform="translate(780 0)"/>
+    <use href="#lotusUnitDay" transform="translate(820 0)"/><use href="#lotusUnitDay" transform="translate(860 0)"/>
+    <use href="#lotusUnitDay" transform="translate(900 0)"/>
+  </g>
+</svg>

@@ -8,6 +8,9 @@ import {
 	formatKeycapDisplay,
 	getDefaultThemeForMode,
 	getNextLayoutId,
+	getThemePairs,
+	isSameThemePair,
+	resolveThemeForMode,
 	type AksharLayoutId
 } from './layoutEngine';
 
@@ -146,10 +149,44 @@ describe('Akshar native keyboard layoutEngine', () => {
 		}
 	});
 
-	it('generates CSS tokens for all 16 Akshar themes', () => {
-		expect(keyboardThemes.themes).toHaveLength(16);
+	it('generates CSS tokens for all 32 Akshar themes and resolves all 14 day/night pairs', () => {
+		expect(keyboardThemes.themes).toHaveLength(32);
 		expect(getDefaultThemeForMode('light').id).toBe('akshar_parchment_day');
 		expect(getDefaultThemeForMode('dark').id).toBe('akshar_himalayan_night');
+
+		const pairs = getThemePairs();
+		expect(pairs).toHaveLength(14);
+		expect(pairs.map((p) => p.name)).toEqual([
+			'Akshar',
+			'Shivaratri',
+			'Dashain',
+			'Tihar',
+			'Kumari',
+			'Everest',
+			'Chandra Surya',
+			'Jhanda',
+			'Rastriya',
+			'Dhaka',
+			'Daura',
+			'Rhododendron',
+			'Black & White',
+			'Classic'
+		]);
+		expect(pairs[1].nameNe).toBe('शिवरात्री');
+		expect(pairs[2].nameNe).toBe('दशैं');
+		expect(pairs[3].nameNe).toBe('तिहार');
+		expect(pairs[4].nameNe).toBe('कुमारी');
+
+		for (const pair of pairs) {
+			expect(resolveThemeForMode(pair.day.id, 'light').id).toBe(pair.day.id);
+			expect(resolveThemeForMode(pair.day.id, 'dark').id).toBe(pair.night.id);
+			expect(resolveThemeForMode(pair.night.id, 'light').id).toBe(pair.day.id);
+			expect(resolveThemeForMode(pair.night.id, 'dark').id).toBe(pair.night.id);
+			expect(isSameThemePair(pair.day.id, pair.night.id)).toBe(true);
+			expect(isSameThemePair(pair.night.id, pair.day.id)).toBe(true);
+		}
+		expect(resolveThemeForMode(null, 'light').id).toBe('akshar_parchment_day');
+		expect(resolveThemeForMode(null, 'dark').id).toBe('akshar_himalayan_night');
 
 		for (const theme of keyboardThemes.themes) {
 			const css = buildThemeCssStyle(theme);

@@ -337,12 +337,32 @@ describe('generated layouts', () => {
 describe('generated themes', () => {
 	const stylesheetDir = path.join(IME, 'theme', 'org.projectakshar.themes', 'stylesheets');
 
-	it('has all 16 web-reproducible Akshar themes', () => {
-		expect(keyboardThemes.themes.length).toBe(16);
-		expect(new Set(keyboardThemes.themes.map((t) => t.id)).size).toBe(16);
+	it('has all 32 web-reproducible Akshar themes (14 mutual day/night pairs + 4 legacy)', () => {
+		expect(keyboardThemes.themes.length).toBe(32);
+		expect(new Set(keyboardThemes.themes.map((t) => t.id)).size).toBe(32);
 		expect(keyboardThemes.themes.some((t) => t.id.includes('_my'))).toBe(false); // exclude Android dynamic color themes
-		const groups = (g: string) => keyboardThemes.themes.filter((t) => t.group === g).length;
-		expect([groups('plain'), groups('picture'), groups('classic')]).toEqual([4, 6, 6]);
+		const byId = new Map(keyboardThemes.themes.map((t) => [t.id, t]));
+		const pairedDays = keyboardThemes.themes.filter((t) => !t.isNight && t.counterpart);
+		const pairedNights = keyboardThemes.themes.filter((t) => t.isNight && t.counterpart);
+		const unpaired = keyboardThemes.themes.filter((t) => !t.counterpart);
+		expect(pairedDays).toHaveLength(14);
+		expect(pairedNights).toHaveLength(14);
+		expect(unpaired).toHaveLength(4);
+
+		for (const day of pairedDays) {
+			const night = byId.get(day.counterpart!);
+			expect(night, `${day.id} missing counterpart`).toBeDefined();
+			expect(night!.isNight).toBe(true);
+			expect(night!.counterpart).toBe(day.id);
+			expect(day.name).toBeTruthy();
+			expect(day.nameNe).toBeTruthy();
+			expect(night!.name).toBe(day.name);
+			expect(night!.nameNe).toBe(day.nameNe);
+		}
+		for (const legacy of unpaired) {
+			expect(legacy.name).toBeNull();
+			expect(legacy.nameNe).toBeNull();
+		}
 	});
 
 	it('uses valid CSS colour values copied verbatim from the stylesheets', () => {
@@ -366,9 +386,9 @@ describe('generated themes', () => {
 		expect(everest.colors['--surface'].toLowerCase()).toBe('#ffffffe6'); // CSS order: alpha last
 	});
 
-	it('ships the six theme pictures it references', () => {
+	it('ships all 20 theme pictures it references', () => {
 		const pictures = keyboardThemes.themes.filter((t) => t.backgroundImage);
-		expect(pictures.length).toBe(6);
+		expect(pictures.length).toBe(20);
 		for (const t of pictures) {
 			const file = path.join(WEB, 'static', t.backgroundImage!);
 			expect(fs.existsSync(file), t.backgroundImage!).toBe(true);
