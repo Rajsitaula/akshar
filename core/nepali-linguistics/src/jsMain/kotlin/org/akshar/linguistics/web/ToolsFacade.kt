@@ -21,6 +21,7 @@ package org.akshar.linguistics.web
 import org.akshar.linguistics.AdDate
 import org.akshar.linguistics.BikramSambatCalendar
 import org.akshar.linguistics.BsDate
+import org.akshar.linguistics.DateSuggestions
 import org.akshar.linguistics.DevanagariScript
 import org.akshar.linguistics.NepaliSnippets
 import org.akshar.linguistics.PreetiUnicodeConverter
@@ -119,6 +120,14 @@ fun bsToAd(year: Int, month: Int, day: Int): CalendarDate? {
  */
 @JsExport
 fun bsCalendarToday(adYear: Int, adMonth: Int, adDay: Int): BsCalendarDate? = adToBs(adYear, adMonth, adDay)
+
+/**
+ * The ways to write the visitor's own day (Gregorian, as for [bsCalendarToday]) that belong to the
+ * typed [word], best first: `today` gives `2026-12-30`, `aaja` gives `२०८३ पुस १५`. Empty for other words.
+ */
+@JsExport
+fun dateSuggestions(word: String, adYear: Int, adMonth: Int, adDay: Int): Array<String> =
+    DateSuggestions.forWord(word, AdDate(adYear, adMonth, adDay)).toTypedArray()
 
 /** One Bikram Sambat month, or `null` outside BS 1970 to 2100. */
 @JsExport

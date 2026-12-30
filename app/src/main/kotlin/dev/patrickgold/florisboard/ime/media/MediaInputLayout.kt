@@ -97,7 +97,7 @@ fun MediaInputLayout(
     LaunchedEffect(Unit) {
         emojiLayoutDataMap = EmojiData.get(context, "ime/media/emoji/root.txt")
     }
-    var activeTab by remember { mutableStateOf(MediaPanelTab.DEFAULT) }
+    var activeTab by remember { mutableStateOf(keyboardManager.mediaPanelInitialTab) }
 
     SnyggColumn(
         elementName = FlorisImeUi.Media.elementName,

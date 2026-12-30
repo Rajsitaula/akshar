@@ -56,6 +56,7 @@ import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.editor.EditorInstance
 import dev.patrickgold.florisboard.ime.nlp.ClipboardSuggestionCandidate
+import dev.patrickgold.florisboard.ime.nlp.DateSuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.SuggestionCandidate
 import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
 import dev.patrickgold.florisboard.keyboardManager
@@ -148,8 +149,15 @@ fun CandidatesRow(modifier: Modifier = Modifier) {
                             .align(Alignment.CenterVertically),
                     )
                 }
+                // A date is of no use when its end is cut off.
+                val isWideDate = candidate is DateSuggestionCandidate && list.size > 1 &&
+                    displayMode != CandidatesDisplayMode.CLASSIC
                 CandidateItem(
-                    modifier = candidateModifier,
+                    modifier = if (isWideDate) {
+                        Modifier.fillMaxHeight().wrapContentWidth().widthIn(min = 44.dp, max = 320.dp)
+                    } else {
+                        candidateModifier
+                    },
                     candidate = candidate,
                     displayMode = displayMode,
                     totalVisibleCandidates = list.size + if (showLeadingUndoChip) 1 else 0,

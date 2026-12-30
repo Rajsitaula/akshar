@@ -356,6 +356,7 @@ function getActionLabel(action: string | undefined, subtype: KeyboardSubtype): s
 function getAriaLabel(leaf: KeyLeaf, displayLabel: string, subtype: KeyboardSubtype): string {
 	if (leaf.action === 'SHIFT') return 'Shift';
 	if (leaf.action === 'DELETE') return 'Backspace';
+	if (leaf.action === 'IME_UI_MODE_MEDIA') return 'Emoji';
 	if (leaf.action === 'VIEW_SYMBOLS') return 'Symbols';
 	if (leaf.action === 'VIEW_SYMBOLS2') return 'More symbols';
 	if (leaf.action === 'VIEW_CHARACTERS') return 'Letters';
@@ -560,13 +561,12 @@ export function buildKeyboardRows(options: {
 	}
 	if (splicedRow.length > 0) rows.push(splicedRow);
 
-	// Bottom row: modRows[1], omitting hidden `ime_ui_mode_media` key (per doc 03 §2.3 & Screenshots 1-3)
+	// Bottom row: modRows[1]
 	const modBottomRow = modRows[1] ?? [];
 	if (modBottomRow.length > 0) {
 		const bottomRow: ResolvedKey[] = [];
 		for (const def of modBottomRow) {
 			const leaf = resolveKeyDef(def, shiftState, fieldType);
-			if (leaf.action === 'IME_UI_MODE_MEDIA') continue;
 			const hint =
 				leaf.code === 2404
 					? layoutId === 'nepali_bakaman_preeti'

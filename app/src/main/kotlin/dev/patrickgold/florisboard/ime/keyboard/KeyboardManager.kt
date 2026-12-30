@@ -32,6 +32,7 @@ import dev.patrickgold.florisboard.clipboardManager
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.extensionManager
 import dev.patrickgold.florisboard.ime.ImeUiMode
+import dev.patrickgold.florisboard.ime.media.MediaPanelTab
 import dev.patrickgold.florisboard.ime.core.DisplayLanguageNamesIn
 import dev.patrickgold.florisboard.ime.core.Subtype
 import dev.patrickgold.florisboard.ime.core.SubtypePreset
@@ -102,6 +103,10 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
     val resources = KeyboardManagerResources()
     val activeState = ObservableKeyboardState.new()
     var smartbarVisibleDynamicActionsCount by mutableIntStateOf(0)
+
+    /** The tab the media panel shows when it opens. */
+    var mediaPanelInitialTab: MediaPanelTab = MediaPanelTab.DEFAULT
+        private set
     private var lastToastReference = WeakReference<Toast>(null)
     private val handledHardwareKeyCodes = HashSet<Int>()
     private val fullStopSession = NepaliFullStopSession()
@@ -252,6 +257,11 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             return
         }
         nlpManager.suggest(subtypeManager.activeSubtype, effectiveContent)
+    }
+
+    private fun openMediaPanel(tab: MediaPanelTab) {
+        mediaPanelInitialTab = tab
+        activeState.imeUiMode = ImeUiMode.MEDIA
     }
 
     /**
@@ -841,7 +851,8 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             KeyCode.IME_PREV_SUBTYPE -> subtypeManager.switchToPrevSubtype()
             KeyCode.IME_NEXT_SUBTYPE -> subtypeManager.switchToNextSubtype()
             KeyCode.IME_UI_MODE_TEXT -> activeState.imeUiMode = ImeUiMode.TEXT
-            KeyCode.IME_UI_MODE_MEDIA -> activeState.imeUiMode = ImeUiMode.MEDIA
+            KeyCode.IME_UI_MODE_MEDIA -> openMediaPanel(MediaPanelTab.DEFAULT)
+            KeyCode.IME_UI_MODE_STICKERS -> openMediaPanel(MediaPanelTab.STICKERS)
             KeyCode.IME_UI_MODE_CLIPBOARD -> activeState.imeUiMode = ImeUiMode.CLIPBOARD
             KeyCode.IME_UI_MODE_HANDWRITING -> activeState.imeUiMode = ImeUiMode.HANDWRITING
             KeyCode.IME_UI_MODE_TEXT_EDITING -> activeState.imeUiMode = ImeUiMode.TEXT_EDITING

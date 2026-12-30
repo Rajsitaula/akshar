@@ -2,6 +2,8 @@
 	import { STYLISH_TEXT_STYLES } from './engineBridge';
 
 	interface Props {
+		initialTab?: 'settings' | 'clipboard';
+		onOpenThemes: () => void;
 		showKeyPressPopup: boolean;
 		showNumberRow: boolean;
 		preetiIkarReorder: boolean;
@@ -21,6 +23,8 @@
 	}
 
 	let {
+		initialTab = 'settings',
+		onOpenThemes,
 		showKeyPressPopup,
 		showNumberRow,
 		preetiIkarReorder,
@@ -40,7 +44,9 @@
 	}: Props = $props();
 
 	type Tab = 'settings' | 'clipboard' | 'stylish' | 'android';
-	let activeTab = $state<Tab>('settings');
+	// The panel is made anew each time it opens.
+	// svelte-ignore state_referenced_locally
+	let activeTab = $state<Tab>(initialTab);
 	let stylishInput = $state('Project Akshar');
 
 	function keepFocus(e: PointerEvent) {
@@ -115,6 +121,11 @@
 	<div class="qa-body">
 		{#if activeTab === 'settings'}
 			<div class="settings-grid">
+				<button type="button" class="toggle-card" onpointerdown={keepFocus} onclick={onOpenThemes}>
+					<strong>Themes</strong>
+					<span>16 Akshar keyboard themes</span>
+				</button>
+
 				<button
 					type="button"
 					class="toggle-card"

@@ -65,6 +65,7 @@
 	let shiftState = $state<ShiftState>('unshifted');
 	let activePanel = $state<ActivePanel>('none');
 	let mediaInitialTab = $state<'emoji' | 'stickers' | 'art' | 'studio'>('emoji');
+	let moreInitialTab = $state<'settings' | 'clipboard'>('settings');
 	let layoutPickerOpen = $state(false);
 	let actionsCollapsed = $state(false);
 	let showActionsWhileComposing = $state(false);
@@ -127,7 +128,9 @@
 		write: writeText,
 		lookup: async (word, context) => {
 			await ensureEngineWarm();
-			return bridge.transliterateWord(word, context);
+			const now = new Date();
+			const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+			return bridge.transliterateWord(word, { ...context, today });
 		},
 		resolve: async (word, context) => {
 			await ensureEngineWarm();
@@ -485,6 +488,12 @@
 		if (key.action === 'VIEW_NUMERIC_ADVANCED') {
 			composer.commit(true);
 			viewMode = 'numericAdvanced';
+			return;
+		}
+
+		if (key.action === 'IME_UI_MODE_MEDIA') {
+			composer.commit(true);
+			openPanel('media', 'emoji');
 			return;
 		}
 
@@ -994,6 +1003,8 @@
 		{:else if activePanel === 'more'}
 			<div class="panel-stage">
 				<QuickActionsPanel
+					initialTab={moreInitialTab}
+					onOpenThemes={() => (activePanel = 'themes')}
 					{showKeyPressPopup}
 					{showNumberRow}
 					{preetiIkarReorder}
@@ -1127,7 +1138,7 @@
 						{/if}
 					</div>
 				{:else if !actionsCollapsed}
-					<!-- Exact Native Quick Action Icons (Screenshots 1-3 + Themes icon!) -->
+					<!-- The order of the Android app -->
 					<div class="smartbar-actions">
 						<!-- 1. Patro / Nepali Tools (Calendar) -->
 						<button
@@ -1149,23 +1160,22 @@
 							</svg>
 						</button>
 
-						<!-- 2. Emoji / Stickers / Emoji Studio -->
+						<!-- 2. Stickers (emoji has its own key on the bottom row) -->
 						<button
 							type="button"
 							class="smart-action-btn"
-							title="Emoji, Nepali Stickers & Emoji Studio"
-							aria-label="Open Emoji and Stickers"
+							title="Nepali stickers"
+							aria-label="Open Nepali stickers"
 							onpointerdown={keepFocus}
-							onclick={() => {
-								mediaInitialTab = 'emoji';
-								activePanel = 'media';
-							}}
+							onclick={() => openPanel('media', 'stickers')}
 						>
 							<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
-								<circle cx="12" cy="12" r="8.8" />
-								<circle cx="9.2" cy="10.2" r="1.1" fill="currentColor" stroke="none" />
-								<circle cx="14.8" cy="10.2" r="1.1" fill="currentColor" stroke="none" />
-								<path d="M8.6 14.3a4.2 4.2 0 0 0 6.8 0" />
+								<path
+									d="M14 20.5H7A3.5 3.5 0 0 1 3.5 17V7A3.5 3.5 0 0 1 7 3.5h10A3.5 3.5 0 0 1 20.5 7v7L14 20.5V17a3 3 0 0 1 3-3h3.5"
+								/>
+								<path d="M7.8 12.2a4.2 4.2 0 0 0 4 2.4" />
+								<circle cx="8.8" cy="8.7" r="1.1" fill="currentColor" stroke="none" />
+								<circle cx="15.2" cy="8.7" r="1.1" fill="currentColor" stroke="none" />
 							</svg>
 						</button>
 
@@ -1187,23 +1197,22 @@
 							</svg>
 						</button>
 
-						<!-- 4. Themes Palette Icon (16 Real Akshar Themes!) -->
+						<!-- 4. Clipboard -->
 						<button
 							type="button"
 							class="smart-action-btn"
-							title="Akshar Keyboard Themes (16 themes)"
-							aria-label="Open keyboard themes"
+							title="Clipboard"
+							aria-label="Open clipboard"
 							onpointerdown={keepFocus}
-							onclick={() => (activePanel = 'themes')}
+							onclick={() => {
+								moreInitialTab = 'clipboard';
+								activePanel = 'more';
+							}}
 						>
 							<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
-								<path
-									d="M12 3.2a8.8 8.8 0 1 0 0 17.6c1.25 0 2-.75 2-1.75 0-.45-.18-.88-.48-1.22-.28-.33-.45-.72-.45-1.15a1.65 1.65 0 0 1 1.65-1.65h1.95A4.15 4.15 0 0 0 20.8 10.9C20.8 6.55 16.85 3.2 12 3.2Z"
-								/>
-								<circle cx="7.8" cy="11.2" r="1.15" fill="currentColor" stroke="none" />
-								<circle cx="10.2" cy="7.8" r="1.15" fill="currentColor" stroke="none" />
-								<circle cx="14.2" cy="7.8" r="1.15" fill="currentColor" stroke="none" />
-								<circle cx="16.6" cy="11.1" r="1.15" fill="currentColor" stroke="none" />
+								<path d="M9 4.5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-12a2 2 0 0 0-2-2h-2" />
+								<rect x="9" y="3" width="6" height="3.4" rx="1.2" />
+								<path d="M8.5 11.5h7M8.5 15.5h4.5" />
 							</svg>
 						</button>
 
@@ -1211,10 +1220,13 @@
 						<button
 							type="button"
 							class="smart-action-btn"
-							title="Quick actions, number row, clipboard & stylish text"
+							title="Quick actions, themes, number row & stylish text"
 							aria-label="Open quick actions"
 							onpointerdown={keepFocus}
-							onclick={() => (activePanel = 'more')}
+							onclick={() => {
+								moreInitialTab = 'settings';
+								activePanel = 'more';
+							}}
 						>
 							<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
 								<circle cx="6" cy="12" r="1.65" fill="currentColor" stroke="none" />
@@ -1343,6 +1355,13 @@
 									<svg class="key-icon" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true">
 										<path d="M19 6v6a3 3 0 0 1-3 3H6.5" stroke-width="2.2" />
 										<path d="m10 11.5-3.8 3.5L10 18.5" stroke-width="2.2" />
+									</svg>
+								{:else if key.action === 'IME_UI_MODE_MEDIA'}
+									<svg class="key-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+										<circle cx="12" cy="12" r="8.6" />
+										<circle cx="9.2" cy="10.2" r="1.1" fill="currentColor" stroke="none" />
+										<circle cx="14.8" cy="10.2" r="1.1" fill="currentColor" stroke="none" />
+										<path d="M8.4 14a4.3 4.3 0 0 0 7.2 0" />
 									</svg>
 								{:else if key.isSpace}
 									<span class="space-watermark" lang={isNepaliLayout(layoutId) ? 'ne' : 'en'}>

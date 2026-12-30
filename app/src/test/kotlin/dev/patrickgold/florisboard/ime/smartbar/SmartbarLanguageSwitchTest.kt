@@ -21,6 +21,7 @@ import dev.patrickgold.florisboard.ime.core.AksharDefaultSubtypes
 import dev.patrickgold.florisboard.ime.core.AksharSubtypeDisplay
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickAction
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickActionArrangement
+import dev.patrickgold.florisboard.ime.smartbar.quickaction.smartbarSlotCount
 import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -109,12 +110,12 @@ class SmartbarLanguageSwitchTest {
     }
 
     @Test
-    fun `default Smartbar quick action order places Patro Emoji TextEditing Clipboard before overflow and moves Handwriting to overflow`() {
+    fun `default Smartbar quick action order places Patro Stickers TextEditing Clipboard before overflow and Emoji last`() {
         val topFive = QuickActionArrangement.Default.dynamicActions.take(5)
         assertEquals(
             listOf(
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_NEPALI_UTILITIES),
-                QuickAction.InsertKey(TextKeyData.IME_UI_MODE_MEDIA),
+                QuickAction.InsertKey(TextKeyData.IME_UI_MODE_STICKERS),
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_TEXT_EDITING),
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_CLIPBOARD),
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_HANDWRITING),
@@ -122,6 +123,36 @@ class SmartbarLanguageSwitchTest {
             topFive,
         )
         assertEquals(QuickAction.InsertKey(TextKeyData.VOICE_INPUT), QuickActionArrangement.Default.stickyAction)
+        assertEquals(
+            QuickAction.InsertKey(TextKeyData.IME_UI_MODE_MEDIA),
+            QuickActionArrangement.Default.dynamicActions.last(),
+        )
+    }
+
+    @Test
+    fun `former emoji-second default becomes the present default and custom layouts stay`() {
+        val emoji = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_MEDIA)
+        val stickers = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_STICKERS)
+        // As the preference migration leaves it: the new action is appended to the stored order.
+        val stored = QuickActionArrangement.Default.dynamicActions.dropLast(1)
+            .map { if (it == stickers) emoji else it } + stickers
+        val former = QuickActionArrangement.Default.copy(dynamicActions = stored)
+
+        assertEquals(QuickActionArrangement.Default, former.migrateEmojiSecondDefault())
+        assertEquals(QuickActionArrangement.Default, QuickActionArrangement.Default.migrateEmojiSecondDefault())
+
+        val custom = former.copy(dynamicActions = listOf(emoji) + (stored - emoji))
+        assertEquals(custom, custom.migrateEmojiSecondDefault())
+    }
+
+    @Test
+    fun `the option button and the four default actions fit on a narrow phone`() {
+        // 360 dp phone: 360 minus the collapse, voice and flag buttons, at a 44 dp bar height
+        assertEquals(5, smartbarSlotCount(widthDp = 218f, heightDp = 44f))
+        assertEquals(5, smartbarSlotCount(widthDp = 178f, heightDp = 44f))
+        assertEquals(4, smartbarSlotCount(widthDp = 150f, heightDp = 44f))
+        assertEquals(12, smartbarSlotCount(widthDp = 540f, heightDp = 44f))
+        assertEquals(0, smartbarSlotCount(widthDp = 0f, heightDp = 44f))
     }
 
     @Test

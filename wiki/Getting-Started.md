@@ -79,6 +79,9 @@ Akshar places a clear **Flag Language Switch** button (`🇳🇵`, `🇳🇵प`
 - **Per-step Devanagari Backspace:** Pressing Backspace peels off one matra, virama, or consonant at a time (e.g., `कि` → `क`) without erasing the entire syllable, while keeping emoji sequences intact.
 - **Suggestions stay non-intrusive:** Bakaman defaults to **suggestions only** (no aggressive auto-replacement of valid Nepali words or proper nouns).
 
+### Insert Today's Date While Typing
+Type `today` or `date` for the Gregorian date, or `मिति`, `आज`, `गते` (in Romanized Nepali `miti`, `aaja`, `gate`) for the Bikram Sambat date, then tap a format in the suggestion bar.
+
 ### Quick Access to Nepali Productivity Tools
 Open the Smartbar quick-actions tray to access:
 - **Nepali Utilities Panel:** Bikram Sambat (`1970–2100 BS`) month calendar with AD dates (tap a day to insert it; a home screen **Nepali date** widget shows today's date too), categorized Nepali snippets, `१२३ ↔ 123` numeral converter, and clean-room **Preeti ↔ Unicode** converter.

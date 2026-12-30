@@ -21,7 +21,9 @@
  */
 
 import { loadDictionaryAssets } from './assetLoader';
+import type { Day } from './workerClient';
 import {
+	dateSuggestions,
 	endInputSession,
 	engineInfo,
 	loadDictionaries,
@@ -41,6 +43,7 @@ export type EngineRequest =
 			previousWord: string | null;
 			beforePreviousWord: string | null;
 			maxCandidates: number;
+			today?: Day;
 	  }
 	| { type: 'sentence'; input: string; overridesJson: string | null; maxCandidates: number }
 	| { type: 'endSession' };
@@ -83,6 +86,18 @@ function wordRow(
 	return withTypedCase(ask(typed.toLowerCase()), typed);
 }
 
+/** Puts the date behind the first word of the row, when `input` is a word that asks for it. */
+function withDates(row: Candidate[], input: string, today: Day | undefined): Candidate[] {
+	if (!today) return row;
+	const dates = dateSuggestions(input, today.year, today.month, today.day).map((text) => ({
+		text,
+		confidence: 0,
+		isAutoCommit: false,
+		isVerbatim: false
+	}));
+	return [...row.slice(0, 1), ...dates, ...row.slice(1)];
+}
+
 function sentence(input: string, overridesJson: string | null, maxCandidates: number): SentenceResult {
 	const result = transliterateSentence(input, overridesJson, maxCandidates);
 	const folded = result.tokens.map(({ raw, isWord, candidates }) =>
@@ -116,11 +131,15 @@ async function answer(request: EngineRequest): Promise<EngineAnswer> {
 			return warmUp();
 		}
 		case 'word':
-			return wordRow(
+			return withDates(
+				wordRow(
+					request.input,
+					request.previousWord,
+					request.maxCandidates,
+					request.beforePreviousWord
+				),
 				request.input,
-				request.previousWord,
-				request.maxCandidates,
-				request.beforePreviousWord
+				request.today
 			);
 		case 'sentence':
 			return sentence(request.input, request.overridesJson, request.maxCandidates);

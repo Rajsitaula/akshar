@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Date Suggestions, Top Bar and Emoji Key
+- **Today's date while typing (`DateSuggestions`)**: `today` or `date` keeps the word first and offers the Gregorian date behind it (`2026-12-30`, `30 December 2026`, `Wednesday, 30 December 2026` and others). `मिति`, `आज`, `गते` and `miti`, `aaja`, `aja`, `gate`, `gatey` offer the Bikram Sambat date (`२०८३ पुस १५`, `पुस १५ गते`, `2083-09-15` and others). A date replaces the word only when it is tapped, is never learned, and is not offered in password, e-mail or number fields. On the English layout `gate` stays an ordinary word.
+- **Top bar**: Collapse, Calendar, Stickers, Text editing, Clipboard, Options, Voice, Flag. Stickers open with one tap. The buttons shrink a little on narrow phones so that all eight fit. A bar that was customised keeps its order.
+- **Emoji key on the bottom row**: `?123`, `,`, emoji, Space, full stop, Enter. **Settings > Keyboard > Emoji or language key** switches it off or gives it another action.
+- The website keyboard has the same bar and emoji key; its themes are in the options panel. It offers dates in Romanized Nepali.
+
 ### Romanized Typing: Names, Brands and Loanwords
 - **Mixed-case names stay as typed**: `eSewa`, `connectIPS`, `YouTube` and 73,448 names in all, from Wikidata (CC0-1.0) and a list of names used in Nepal. A name on the list is never converted on Space (`MixedCaseNames`, `ime/dict/names/`). A mixed-case name that is not on the list may still be converted; the typed form stays in the suggestions.
 - **31,127 more Nepali words**: loanwords, places, people and modern terms the lexicon lacked, each shown by an open source and refused when the project's checked word table doubts it.

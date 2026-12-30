@@ -282,6 +282,9 @@ fun ComputingEvaluator.computeImageVector(data: KeyData): ImageVector? {
         KeyCode.IME_UI_MODE_MEDIA -> {
             Icons.Default.SentimentSatisfiedAlt
         }
+        KeyCode.IME_UI_MODE_STICKERS -> {
+            context()?.vectorResource(id = R.drawable.ic_sticker)
+        }
         KeyCode.IME_UI_MODE_CLIPBOARD -> {
             Icons.AutoMirrored.Outlined.Assignment
         }

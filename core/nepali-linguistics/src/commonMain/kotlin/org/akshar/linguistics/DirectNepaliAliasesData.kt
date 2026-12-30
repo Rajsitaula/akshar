@@ -617,14 +617,15 @@ sarak	सडक
 """.trimIndent()
 
     /**
-     * Akshar-authored supplement (NOT from upstream `direct_ne.tsv`): high-frequency standard
-     * Nepali nouns absent from the bundled core lexicon whose naive lattice reading is wrong
+     * Akshar-authored supplement (NOT from upstream `direct_ne.tsv`): usual spellings the lattice
+     * reads wrongly (`gatey`), and high-frequency standard Nepali nouns absent from the bundled core lexicon whose naive lattice reading is wrong
      * (e.g. `rajniti` would otherwise yield `रज्ञिति`/`रज्निति`). Entries here are original
      * Akshar data under the Apache License 2.0.
      */
     private val AKSHAR_CURATED_TSV: String = """
 rajniti	राजनीति
 raajniti	राजनीति
+gatey	गते
 """.trimIndent()
 
     val aliases: Map<String, List<String>> by lazy {

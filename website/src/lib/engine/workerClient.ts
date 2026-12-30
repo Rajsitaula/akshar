@@ -49,6 +49,15 @@ export interface WordOptions {
 	/** The word before `previousWord`. */
 	beforePreviousWord?: string | null;
 	maxCandidates?: number;
+	/** The visitor's day. When given, words such as `today` and `aaja` also offer the date. */
+	today?: Day;
+}
+
+/** A Gregorian day by the visitor's own clock; January is month 1. */
+export interface Day {
+	year: number;
+	month: number;
+	day: number;
 }
 
 interface Call {
@@ -224,7 +233,8 @@ export class EngineClient {
 			input,
 			previousWord: options.previousWord ?? null,
 			beforePreviousWord: options.beforePreviousWord ?? null,
-			maxCandidates: options.maxCandidates ?? 8
+			maxCandidates: options.maxCandidates ?? 8,
+			...(options.today && { today: options.today })
 		});
 	}
 

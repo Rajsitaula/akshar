@@ -70,6 +70,7 @@ export declare interface Snippet {
 export declare function adToBs(year: number, month: number, day: number): Nullable<BsCalendarDate>;
 export declare function bsToAd(year: number, month: number, day: number): Nullable<CalendarDate>;
 export declare function bsCalendarToday(adYear: number, adMonth: number, adDay: number): Nullable<BsCalendarDate>;
+export declare function dateSuggestions(word: string, adYear: number, adMonth: number, adDay: number): Array<string>;
 export declare function bsMonthGrid(bsYear: number, bsMonth: number): Nullable<BsMonthGrid>;
 export declare function preetiToUnicode(text: string): string;
 export declare function unicodeToPreeti(text: string): string;
