@@ -714,6 +714,7 @@ private fun <T : ExtensionComponent> CreateComponentScreen(
                                 val componentEditor = (component as? ThemeExtensionComponentImpl)?.edit() ?: return
                                 componentEditor.id = componentId
                                 componentEditor.stylesheetPath = ""
+                                componentEditor.counterpart = null
                                 val externalExt = extensionManager.getExtensionById(componentName.extensionId) ?: return
                                 val stylesheetJson = ZipUtils.readFileFromArchive(
                                     context, externalExt.sourceRef!!, component.stylesheetPath()

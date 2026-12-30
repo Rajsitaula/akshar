@@ -148,17 +148,8 @@
     <string name="settings__localization__subtype_delete_confirmation_title" comment="Title of the subtype delete confirmation dialog">Підтвердження видалення</string>
     <string name="settings__localization__subtype_delete_confirmation_warning" comment="Warning message in the confirmation dialog to confirm the user's intent to delete">Ви впевнені, що хочете видалити цей підтип?</string>
     <string name="settings__theme__title" comment="Title of the Theme screen">Тема</string>
-    <string name="pref__theme__mode__label" comment="Label of the theme mode preference">Режим теми</string>
     <string name="pref__theme__sunrise_time__label" comment="Label of the sunrise time preference">Час сходу</string>
     <string name="pref__theme__sunset_time__label" comment="Label of the sunset time preference">Час заходу</string>
-    <string name="pref__theme__day" comment="Label of the day group (day means light theme)">Денна тема</string>
-    <string name="pref__theme__night" comment="Label of the night group (night means dark theme)">Нічна тема</string>
-    <string name="settings__theme_manager__title_manage" comment="Title of the theme manager screen for managing installed and custom themes">Керування встановленими темами</string>
-    <string name="pref__theme__source_assets" comment="Label for the theme source field">Ресурси Akshar</string>
-    <string name="pref__theme__source_internal" comment="Label for the theme source field">Внутрішня пам\'ять</string>
-    <string name="pref__theme__source_external" comment="Label for the theme source field">Зовнішнє джерело</string>
-    <string name="settings__theme_manager__title_day" comment="Title of the theme manager screen for day theme selection">Виберіть денну тему</string>
-    <string name="settings__theme_manager__title_night" comment="Title of the theme manager screen for night theme selection">Виберіть нічну тему</string>
     <string name="settings__theme_editor__fine_tune__title">Налаштування редактора тем</string>
     <string name="settings__theme_editor__fine_tune__level">Рівень редагування</string>
     <string name="settings__theme_editor__fine_tune__display_kbd_after_dialogs">Показувати клавіатуру після діалогів</string>

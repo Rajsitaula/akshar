@@ -40,15 +40,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ColorLens
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
@@ -91,19 +91,18 @@ import dev.patrickgold.florisboard.app.settings.AksharAppLanguageToggle
 import dev.patrickgold.florisboard.app.settings.keyboard.KeyboardHeightPreviewCard
 import dev.patrickgold.florisboard.app.settings.keyboard.PercentSliderSection
 import dev.patrickgold.florisboard.app.settings.localization.AksharLayoutPresetChecklist
-import dev.patrickgold.florisboard.app.settings.theme.ThemePreviewCard
-import dev.patrickgold.florisboard.app.settings.theme.ThemePreviewEntry
-import dev.patrickgold.florisboard.app.settings.theme.rememberThemePreviewAssetResolvers
-import dev.patrickgold.florisboard.app.settings.theme.rememberThemePreviewStylesheets
-import dev.patrickgold.florisboard.app.settings.theme.themeDisplaySortTier
+import dev.patrickgold.florisboard.app.settings.theme.ThemeFamilyTile
+import dev.patrickgold.florisboard.app.settings.theme.rememberLazyThemePreview
+import dev.patrickgold.florisboard.app.settings.theme.rememberThemePreviewCache
 import dev.patrickgold.florisboard.extensionManager
-import dev.patrickgold.florisboard.ime.theme.ThemeMode
-import dev.patrickgold.florisboard.ime.theme.migrateLegacyThemeId
+import dev.patrickgold.florisboard.ime.theme.buildThemeFamiliesFromExtensions
+import dev.patrickgold.florisboard.ime.theme.findSelectedThemeFamily
+import dev.patrickgold.florisboard.ime.theme.shouldUseNightTheme
 import dev.patrickgold.florisboard.ime.window.AksharWindowConfigHelper
 import dev.patrickgold.florisboard.ime.window.ImeWindowConfig
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
-import dev.patrickgold.florisboard.lib.ext.ExtensionComponentName
 import dev.patrickgold.florisboard.lib.util.InputMethodUtils
+import dev.patrickgold.florisboard.lib.util.TimeUtils.javaLocalTime
 import dev.patrickgold.florisboard.lib.util.launchActivity
 import dev.patrickgold.florisboard.lib.util.launchUrl
 import dev.patrickgold.florisboard.themeManager
@@ -120,6 +119,7 @@ import org.florisboard.lib.compose.FlorisBulletSpacer
 import org.florisboard.lib.compose.florisHorizontalScroll
 import org.florisboard.lib.compose.florisVerticalScroll
 import org.florisboard.lib.compose.stringRes
+import java.time.LocalTime
 import java.util.Locale
 
 private const val WELCOME_ILLUSTRATION_HEIGHT_DP = 120f
@@ -915,50 +915,41 @@ private fun CustomizeAppearanceStepContent(
     val colorScheme = MaterialTheme.colorScheme
 
     val themeMode by prefs.theme.mode.collectAsState()
-    val rawDayThemeId by prefs.theme.dayThemeId.collectAsState()
-    val rawNightThemeId by prefs.theme.nightThemeId.collectAsState()
-    val dayThemeId = migrateLegacyThemeId(rawDayThemeId)
-    val nightThemeId = migrateLegacyThemeId(rawNightThemeId)
+    val sunriseTime by prefs.theme.sunriseTime.collectAsState()
+    val sunsetTime by prefs.theme.sunsetTime.collectAsState()
+    val dayThemeId by prefs.theme.dayThemeId.collectAsState()
+    val nightThemeId by prefs.theme.nightThemeId.collectAsState()
     val accentColor by prefs.theme.accentColor.collectAsState()
+    val storedSettingsLanguage by prefs.other.settingsLanguage.collectAsState()
     val windowConfigByType by prefs.keyboard.windowConfig.collectAsState()
     val numberRowEnabled by prefs.keyboard.numberRow.collectAsState()
 
     val indexedThemeExtensions by extensionManager.themes.collectAsState()
     val activeThemeInfo by themeManager.activeThemeInfo.collectAsState()
-    val stylesheets = rememberThemePreviewStylesheets(indexedThemeExtensions)
-    val assetResolvers = rememberThemePreviewAssetResolvers(indexedThemeExtensions, activeThemeInfo)
-
-    val dayEnabled = themeMode != ThemeMode.ALWAYS_NIGHT
-    val nightEnabled = themeMode != ThemeMode.ALWAYS_DAY
+    val previewCache = rememberThemePreviewCache()
+    val extensionsById = remember(indexedThemeExtensions) {
+        indexedThemeExtensions.associateBy { it.meta.id }
+    }
+    val themeFamilies = remember(indexedThemeExtensions) {
+        buildThemeFamiliesFromExtensions(indexedThemeExtensions)
+    }
+    val selectedFamily = remember(themeFamilies, dayThemeId, nightThemeId) {
+        findSelectedThemeFamily(themeFamilies, dayThemeId, nightThemeId)
+    }
     val isSystemDark = isSystemInDarkTheme()
-    var selectNightSlot by remember(themeMode, isSystemDark) {
-        mutableStateOf(
-            when (themeMode) {
-                ThemeMode.ALWAYS_NIGHT -> true
-                ThemeMode.ALWAYS_DAY -> false
-                else -> isSystemDark
-            }
+    val useNightNow = remember(themeMode, isSystemDark, sunriseTime, sunsetTime) {
+        shouldUseNightTheme(
+            mode = themeMode,
+            isSystemNight = isSystemDark,
+            now = LocalTime.now(),
+            sunrise = sunriseTime.javaLocalTime,
+            sunset = sunsetTime.javaLocalTime,
         )
     }
-    val activeThemeId = if (selectNightSlot) nightThemeId else dayThemeId
-
-    val themeEntries = remember(indexedThemeExtensions, selectNightSlot) {
-        indexedThemeExtensions.flatMap { ext ->
-            ext.themes.map { config ->
-                ThemePreviewEntry(
-                    id = ExtensionComponentName(ext.meta.id, config.id),
-                    extensionTitle = ext.meta.title,
-                    config = config,
-                )
-            }
-        }.sortedWith(
-            compareBy<ThemePreviewEntry>(
-                { themeDisplaySortTier(it.config.id) },
-                { if (it.config.isNightTheme == selectNightSlot) 0 else 1 },
-                { it.config.label.lowercase() },
-            )
-        )
-    }
+    val isNepali = AksharAppLanguagePolicy.resolveActiveLanguage(
+        storedTag = storedSettingsLanguage,
+        systemLanguage = Locale.getDefault().language,
+    ) == AksharAppLanguage.NEPALI
 
     val (portraitType, landscapeType) = remember(configuration.smallestScreenWidthDp) {
         AksharWindowConfigHelper.formFactorPairForDevice(configuration.smallestScreenWidthDp)
@@ -1017,8 +1008,6 @@ private fun CustomizeAppearanceStepContent(
     )
 
     // 1. Keyboard Theme Selector
-    val dayTabLabel = stringRes(R.string.akshar__setup__appearance__day_tab)
-    val nightTabLabel = stringRes(R.string.akshar__setup__appearance__night_tab)
     AksharTonalSectionCard(
         containerColor = colorScheme.surfaceContainerLow,
     ) {
@@ -1034,53 +1023,43 @@ private fun CustomizeAppearanceStepContent(
                 color = colorScheme.onSurface,
             )
 
-            AksharConnectedButtonGroup(
-                options = listOf(
-                    AksharButtonGroupOption(
-                        value = false,
-                        label = dayTabLabel,
-                        icon = Icons.Default.LightMode,
-                        enabled = dayEnabled,
-                    ),
-                    AksharButtonGroupOption(
-                        value = true,
-                        label = nightTabLabel,
-                        icon = Icons.Default.DarkMode,
-                        enabled = nightEnabled,
-                    ),
-                ),
-                selectedValue = selectNightSlot,
-                onSelect = { selectNightSlot = it },
-                equalWidth = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (themeEntries.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .florisHorizontalScroll(),
+            if (themeFamilies.isNotEmpty()) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    for (entry in themeEntries) {
-                        ThemePreviewCard(
-                            config = entry.config,
-                            stylesheet = stylesheets[entry.id],
-                            dynamicAccentColor = accentColor,
-                            selected = activeThemeId == entry.id,
-                            onClick = {
-                                scope.launch {
-                                    if (selectNightSlot) {
-                                        prefs.theme.nightThemeId.set(entry.id)
-                                    } else {
-                                        prefs.theme.dayThemeId.set(entry.id)
+                    items(
+                        items = themeFamilies,
+                        key = { it.id },
+                    ) { family ->
+                        val activeCompId = family.activeComponentId(useNight = useNightNow)
+                        val extension = extensionsById[activeCompId.extensionId]
+                        val config = remember(extension, activeCompId) {
+                            extension?.themes?.firstOrNull { it.id == activeCompId.componentId }
+                        }
+                        if (extension != null && config != null) {
+                            val previewData = rememberLazyThemePreview(
+                                extension = extension,
+                                config = config,
+                                activeThemeInfo = activeThemeInfo,
+                                cache = previewCache,
+                            )
+                            ThemeFamilyTile(
+                                title = family.displayName(isNepali = isNepali),
+                                config = config,
+                                previewData = previewData,
+                                dynamicAccentColor = accentColor,
+                                selected = selectedFamily?.id == family.id,
+                                onClick = {
+                                    scope.launch {
+                                        prefs.theme.dayThemeId.set(family.dayId)
+                                        prefs.theme.nightThemeId.set(family.nightId)
                                     }
-                                }
-                            },
-                            previewHeight = 82.dp,
-                            assetResolver = assetResolvers[entry.id.extensionId],
-                            modifier = Modifier.width(156.dp),
-                        )
+                                },
+                                previewHeight = 82.dp,
+                                modifier = Modifier.width(156.dp),
+                            )
+                        }
                     }
                 }
             }

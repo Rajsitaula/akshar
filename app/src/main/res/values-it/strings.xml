@@ -150,18 +150,8 @@
     <string name="settings__localization__subtype_delete_confirmation_title" comment="Title of the subtype delete confirmation dialog">Conferma eliminazione</string>
     <string name="settings__localization__subtype_delete_confirmation_warning" comment="Warning message in the confirmation dialog to confirm the user's intent to delete">Sei sicuro di voler eliminare questo sottotipo?</string>
     <string name="settings__theme__title" comment="Title of the Theme screen">Tema</string>
-    <string name="pref__theme__mode__label" comment="Label of the theme mode preference">Modalità tema</string>
     <string name="pref__theme__sunrise_time__label" comment="Label of the sunrise time preference">Ora dell\'alba</string>
     <string name="pref__theme__sunset_time__label" comment="Label of the sunset time preference">Ora del tramonto</string>
-    <string name="pref__theme__day" comment="Label of the day group (day means light theme)">Tema giorno</string>
-    <string name="pref__theme__night" comment="Label of the night group (night means dark theme)">Tema scuro</string>
-    <string name="pref__theme__theme_accent_color__label" comment="Label of accent color preference in Theme">        Colore dell\'accentMateria</string>
-    <string name="settings__theme_manager__title_manage" comment="Title of the theme manager screen for managing installed and custom themes">Gestisci temi installati</string>
-    <string name="pref__theme__source_assets" comment="Label for the theme source field">Risorse dell\'app Akshar</string>
-    <string name="pref__theme__source_internal" comment="Label for the theme source field">Memoria interna</string>
-    <string name="pref__theme__source_external" comment="Label for the theme source field">Provider esterno</string>
-    <string name="settings__theme_manager__title_day" comment="Title of the theme manager screen for day theme selection">Seleziona tema chiaro</string>
-    <string name="settings__theme_manager__title_night" comment="Title of the theme manager screen for night theme selection">Seleziona tema scuro</string>
     <string name="settings__theme_editor__fine_tune__title">Editor delle regolazioni</string>
     <string name="settings__theme_editor__fine_tune__level">Livello di modifica</string>
     <string name="settings__theme_editor__fine_tune__color_representation">Colore</string>
