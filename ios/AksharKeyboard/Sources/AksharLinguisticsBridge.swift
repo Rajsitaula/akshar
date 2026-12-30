@@ -488,7 +488,7 @@ public final class KmpAksharLinguisticsBridge: AksharLinguisticsEngine {
         guard !tsv.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw AksharBridgeError.invalidDictionaryContent(reason: "English dictionary TSV is empty.")
         }
-        englishEngine = EnglishWordEngine.companion.fromTsv(content: tsv, bigramsTsv: bigramsTsv)
+        englishEngine = EnglishWordEngine.companion.fromTsv(content: tsv, bigramsTsv: bigramsTsv, namesText: "")
         cachedTransliterator = nil
     }
 
