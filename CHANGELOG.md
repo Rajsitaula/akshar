@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Typing
+- Today's date is offered for every spelling the keyboard reads as `आज`, `मिति` or `गते` (`aaj`, `aj`, `aajaa`, `mitee`), not only for a fixed list.
+- A Roman spelling with a consonant missing or wrong leads to the common word (`namte` gives `नमस्ते`, `dhanbad` offers `धन्यवाद`). A guess comes first only with strong evidence; otherwise it is offered behind the word as typed, so names and rare words stay as they are.
+- `xh` is read as `छ` in chat spelling (`hunxha`, `xha`).
+- Polite requests of any known verb (`khanus` gives `खानुस्`, `nakhanus` gives `नखानुस्`).
+- After `हामी` the verb takes its first-person ending (`hami janchhau` gives `हामी जान्छौँ`).
+
 ### Security
 - **Language Lab votes and reports**: one visitor could vote on the same entry again by changing the browser's User-Agent header, and so confirm an entry alone. The voter is now identified by the network address only (IPv4 address, or IPv6 /64), and the rate limits use the same rule.
 - **Voice typing in private sessions (Full edition)**: while incognito is on, or in a field that asks keyboards not to learn, a speech service that may send audio off the phone no longer starts, even when it was allowed earlier. On-device recognition is unchanged.

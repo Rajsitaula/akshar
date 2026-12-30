@@ -304,7 +304,10 @@ describe('EngineClient', () => {
 		const real = await realClient();
 		const today = { year: 2026, month: 12, day: 30 };
 		const texts = async (word: string) => (await real.transliterateWord(word, { today }))!.map((c) => c.text);
-		for (const word of ['aaja', 'aja']) expect((await texts(word)).slice(0, 2), word).toEqual(['आज', '२०८३ पुस १५']);
+		for (const word of ['aaja', 'aja', 'aaj', 'aj', 'Aaj', 'aajaa', 'ajaa']) {
+			expect((await texts(word)).slice(0, 2), word).toEqual(['आज', '२०८३ पुस १५']);
+		}
+		expect((await texts('aajako')).some((text) => /[०-९]/.test(text))).toBe(false);
 		expect((await texts('miti')).slice(0, 2)).toEqual(['मिति', '२०८३ पुस १५']);
 		expect((await texts('gate'))[1]).toBe('२०८३ पुस १५');
 		expect((await texts('gatey')).slice(0, 2)).toEqual(['गते', '२०८३ पुस १५']);

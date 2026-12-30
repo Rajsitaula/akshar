@@ -82,6 +82,13 @@ internal object NepaliPhonetics {
         return sb.toString()
     }
 
+    /**
+     * `xh` in chat spelling is `छ` like `x` alone (`hunxha`, `gareko xha`). English words with these
+     * letters nearly all begin with `exh` (`exhibition`) and are left as they are.
+     */
+    fun chatXhAsChh(lowerRoman: String): String =
+        if ("xh" !in lowerRoman || lowerRoman.startsWith("exh")) lowerRoman else lowerRoman.replace("xh", "chh")
+
     fun looseKey(latin: String): String = foldLooseKey(latin, LOOSE_RULES_CHAT)
 
     internal fun looseKey(latin: String, xAsKsh: Boolean): String =

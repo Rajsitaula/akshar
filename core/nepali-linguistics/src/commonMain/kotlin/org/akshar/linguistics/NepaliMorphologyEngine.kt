@@ -148,6 +148,7 @@ object NepaliMorphologyEngine {
         VerbSuffix("नुपर्ने", VerbKind.NU_FAMILY, listOf("nuparne")),
         VerbSuffix("नुभयो", VerbKind.NU_FAMILY, listOf("nubhayo", "nuvayo")),
         VerbSuffix("नुहोस्", VerbKind.NU_FAMILY, listOf("nuhosh", "nuhos")),
+        VerbSuffix("नुस्", VerbKind.NU_FAMILY, listOf("nus")),
         VerbSuffix("नेछौं", VerbKind.NU_FAMILY, listOf("nechhaun", "nechaun", "nexaun")),
         VerbSuffix("नेछन्", VerbKind.NU_FAMILY, listOf("nechhan", "nechan", "nexan")),
         VerbSuffix("नेछु", VerbKind.NU_FAMILY, listOf("nechhu", "nechu", "nexu")),
@@ -486,7 +487,7 @@ object NepaliMorphologyEngine {
     private val VERB_FORM_ENDINGS: List<String> = listOf(
         "ने", "नु", "एको", "एकी", "एका", "ेर", "े", "ेको", "ेकी", "ेका", "ेपछि", "ेकाले",
         "छ", "छु", "छौ", "छौं", "छौँ", "छन्", "छिन्", "यो", "दै", "दा", "दिए", "दियो",
-        "हुने", "भएको", "भएकी", "भएका", "लागे", "गरे", "खाने", "जाने", "आउने", "पाउने", "हुनु",
+        "हुने", "भएको", "भएकी", "भएका", "लागे", "गरे", "खाने", "जाने", "आउने", "पाउने", "हुनु", "नुस्",
     )
 
     private val ENHANCED_NOMINAL_SUFFIXES: List<Pair<String, String>> = listOf(
