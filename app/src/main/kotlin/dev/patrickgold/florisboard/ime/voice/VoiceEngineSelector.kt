@@ -75,6 +75,8 @@ data class VoiceRequest(
     val choice: VoiceChoice? = null,
     /** Languages Android's on-device recognizer already refused in this process. */
     val systemOnDeviceFailedLanguages: Set<VoiceLanguage> = emptySet(),
+    /** Incognito is on, or the app asked keyboards not to learn from this field. */
+    val privateSession: Boolean = false,
 )
 
 /** What the voice panel must do for a microphone tap. */
@@ -94,6 +96,12 @@ sealed interface VoiceDecision {
 
     /** The only usable recognizer may send audio off the device and the user has not agreed yet. */
     data class NeedsSystemConsent(val language: VoiceLanguage) : VoiceDecision
+
+    /**
+     * Private session, and the only usable recognizer may send audio off the device. It does not
+     * start here, whatever was agreed to earlier.
+     */
+    data class PrivateSessionOnDeviceOnly(val canDictateNepali: Boolean) : VoiceDecision
 
     /** English keyboard in an edition without any English recognizer. */
     data class EnglishNotInEdition(val canDictateNepali: Boolean) : VoiceDecision
@@ -128,6 +136,7 @@ data class VoiceEngineOption(val engine: VoiceEngine, val language: VoiceLanguag
  * Privacy rules encoded here:
  * - Nepali defaults to the on-device model. The saved engine is honoured in the Full Edition only.
  * - A recognizer that is not guaranteed to stay on the device never starts without consent.
+ * - In a private session (incognito, no-learning field) such a recognizer never starts at all.
  * - A missing on-device engine is reported. It is never replaced by another engine silently.
  */
 object VoiceEngineSelector {
@@ -242,6 +251,7 @@ object VoiceEngineSelector {
         return when {
             onDeviceUsable -> VoiceDecision.Start(VoiceEngine.SYSTEM, language, SystemRecognizerMode.ON_DEVICE)
             !env.systemDefaultAvailable -> VoiceDecision.SystemUnavailable(language, canDictateNepali)
+            request.privateSession -> VoiceDecision.PrivateSessionOnDeviceOnly(canDictateNepali)
             !request.systemConsentGiven -> VoiceDecision.NeedsSystemConsent(language)
             else -> VoiceDecision.Start(VoiceEngine.SYSTEM, language, SystemRecognizerMode.DEFAULT_PREFER_OFFLINE)
         }

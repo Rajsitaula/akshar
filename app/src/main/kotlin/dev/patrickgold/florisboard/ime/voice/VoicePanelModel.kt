@@ -44,6 +44,8 @@ sealed interface VoicePanelScreen {
 
     data class SystemUnavailable(val language: VoiceLanguage, val canDictateNepali: Boolean) : VoicePanelScreen
 
+    data class PrivateSessionOnDeviceOnly(val canDictateNepali: Boolean) : VoicePanelScreen
+
     /** The listening interface for [start]. What it shows inside follows [VoiceCapturePhase]. */
     data class Capture(val start: VoiceDecision.Start) : VoicePanelScreen
 }
@@ -141,6 +143,9 @@ object VoicePanelStrings {
     const val SYSTEM_UNAVAILABLE =
         "यो फोनमा Android स्पिच सेवा भेटिएन। " +
             "No Android speech service was found on this device."
+    const val PRIVATE_SESSION =
+        "गोप्य मोडमा आवाज फोनबाहिर पठाउन सक्ने स्पिच सेवा चल्दैन। " +
+            "In private mode, a speech service that may send your voice off this phone stays off."
     const val NO_VOICE_IN_EDITION =
         "Akshar Strict Offline Edition has zero network and zero microphone permissions. " +
             "Use your device's system voice input method instead."
@@ -191,6 +196,8 @@ object VoicePanelModel {
             is VoiceDecision.OnDeviceUnsupported -> VoicePanelScreen.OnDeviceUnsupported(decision.canUseSystem)
             is VoiceDecision.SystemUnavailable ->
                 VoicePanelScreen.SystemUnavailable(decision.language, decision.canDictateNepali)
+            is VoiceDecision.PrivateSessionOnDeviceOnly ->
+                VoicePanelScreen.PrivateSessionOnDeviceOnly(decision.canDictateNepali)
             is VoiceDecision.NeedsSystemConsent -> if (granted) {
                 VoicePanelScreen.SystemConsent(decision.language)
             } else {

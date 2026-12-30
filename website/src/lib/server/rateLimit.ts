@@ -1,6 +1,8 @@
 /**
- * In-memory sliding-window rate limiter keyed by client IP + route bucket.
+ * In-memory sliding-window rate limiter keyed by client network + route bucket.
  */
+
+import { clientNetwork } from './clientNetwork';
 
 export interface RateLimitRule {
 	maxRequests: number;
@@ -35,7 +37,7 @@ export class SlidingWindowRateLimiter {
 		const effectiveRule = rule ?? DEFAULT_RATE_LIMITS[bucket] ?? { maxRequests: 30, windowMs: 60_000 };
 		const now = this.nowFn();
 		const cutoff = now - effectiveRule.windowMs;
-		const key = `${bucket}:${ip || 'unknown'}`;
+		const key = `${bucket}:${clientNetwork(ip) || 'unknown'}`;
 
 		const existing = this.buckets.get(key) ?? [];
 		const active = existing.filter((ts) => ts > cutoff);

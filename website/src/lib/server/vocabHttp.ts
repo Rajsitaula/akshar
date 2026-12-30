@@ -30,8 +30,8 @@ export function clientIp(event: Pick<RequestEvent, 'getClientAddress'>): string 
 	}
 }
 
-export function voterFingerprint(event: Pick<RequestEvent, 'getClientAddress' | 'request'>): string {
-	return deriveClientFingerprint(clientIp(event), event.request.headers.get('user-agent'));
+export function voterFingerprint(event: Pick<RequestEvent, 'getClientAddress'>): string {
+	return deriveClientFingerprint(clientIp(event));
 }
 
 export function errorResponse(error: ServiceError): Response {
