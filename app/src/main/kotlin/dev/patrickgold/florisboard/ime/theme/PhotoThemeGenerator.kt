@@ -16,6 +16,7 @@
 
 package dev.patrickgold.florisboard.ime.theme
 
+import dev.patrickgold.florisboard.ime.text.key.KeyCode
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -53,6 +54,68 @@ const val PHOTO_LUMINANCE_LOW_PERCENTILE = 0.02
 const val PHOTO_LUMINANCE_HIGH_PERCENTILE = 0.98
 private const val PHOTO_CROP_SAMPLE_MAX_COLS = 36
 private const val PHOTO_CROP_SAMPLE_MAX_ROWS = 24
+
+// Material 3 Expressive keyboard shape scale (SPEC-THEMES.md addendum)
+const val M3E_SHAPE_LETTER = "rounded-corner(12dp, 12dp, 12dp, 12dp)"
+const val M3E_SHAPE_LETTER_PRESSED = "rounded-corner(20dp, 20dp, 20dp, 20dp)"
+const val M3E_SHAPE_VARIANT = "rounded-corner(16dp, 16dp, 16dp, 16dp)"
+const val M3E_SHAPE_LARGE = "rounded-corner(28dp, 28dp, 28dp, 28dp)"
+const val M3E_SHAPE_LARGE_TOP = "rounded-corner(28dp, 28dp, 0dp, 0dp)"
+const val M3E_SHAPE_FULL = "rounded-corner(50%, 50%, 50%, 50%)"
+
+/**
+ * Function key codes styled with the Material 3 Expressive `secondary-container` role and
+ * 16dp -> 50% pressed shape morph (Shift, Delete, view switchers, Emoji/Media, Language, Comma,
+ * Full stop, Nepali danda, and Nepali joiners). Excludes Enter (`10`) and Space (`32`).
+ */
+val M3E_FUNCTION_KEY_CODES: List<Int> = listOf(
+    KeyCode.CAPS_LOCK,
+    KeyCode.SHIFT,
+    KeyCode.FORWARD_DELETE,
+    KeyCode.DELETE_WORD,
+    KeyCode.DELETE,
+    KeyCode.VIEW_PHONE2,
+    KeyCode.VIEW_PHONE,
+    KeyCode.VIEW_NUMERIC_ADVANCED,
+    KeyCode.VIEW_NUMERIC,
+    KeyCode.VIEW_SYMBOLS2,
+    KeyCode.VIEW_SYMBOLS,
+    KeyCode.VIEW_CHARACTERS,
+    KeyCode.IME_UI_MODE_STICKERS,
+    KeyCode.IME_UI_MODE_NEPALI_UTILITIES,
+    KeyCode.IME_UI_MODE_TEXT_EDITING,
+    KeyCode.IME_UI_MODE_HANDWRITING,
+    KeyCode.IME_UI_MODE_CLIPBOARD,
+    KeyCode.IME_UI_MODE_MEDIA,
+    KeyCode.IME_UI_MODE_TEXT,
+    KeyCode.SHOW_SUBTYPE_PICKER,
+    KeyCode.LANGUAGE_SWITCH,
+    KeyCode.IME_NEXT_SUBTYPE,
+    KeyCode.IME_PREV_SUBTYPE,
+    KeyCode.IME_SUBTYPE_PICKER,
+    KeyCode.SYSTEM_NEXT_INPUT_METHOD,
+    KeyCode.SYSTEM_PREV_INPUT_METHOD,
+    KeyCode.SYSTEM_INPUT_METHOD_PICKER,
+    KeyCode.VOICE_INPUT,
+    KeyCode.SETTINGS,
+    KeyCode.PHONE_PAUSE, // ',' (44)
+    46, // '.'
+    2404, // '।' (Devanagari danda full stop)
+    KeyCode.HALF_SPACE,
+    KeyCode.ZERO_WIDTH_JOINER,
+)
+
+/**
+ * Scales a stylesheet corner radius (in dp) down proportionally for miniature keyboard previews.
+ */
+fun scalePreviewCornerDp(
+    cornerDp: Float,
+    scaleFactor: Float = 0.42f,
+    maxCornerDp: Float = 10f,
+): Float {
+    if (!cornerDp.isFinite() || cornerDp <= 0f) return 0f
+    return (cornerDp * scaleFactor).coerceIn(0f, maxCornerDp)
+}
 
 const val PHOTO_THEME_IMAGE_REL_PATH = "images/photo.jpg"
 const val PHOTO_THEME_DAY_ID = "photo_day"
@@ -132,7 +195,7 @@ class PhotoSampleGrid(
 }
 
 /**
- * Resolved day or night color palette for a user photo theme.
+ * Resolved day or night Material 3 Expressive color palette for a user photo theme.
  * All RGB values are opaque 24-bit `0xRRGGBB` integers; surface opacities are in `0f..1f`.
  */
 data class PhotoThemePalette(
@@ -140,8 +203,15 @@ data class PhotoThemePalette(
     val primaryRgb: Int,
     val primaryVariantRgb: Int,
     val onPrimaryRgb: Int,
+    val primaryContainerRgb: Int,
+    val onPrimaryContainerRgb: Int,
     val secondaryRgb: Int,
     val secondaryVariantRgb: Int,
+    val secondaryContainerRgb: Int,
+    val secondaryContainerAlpha: Float,
+    val onSecondaryContainerRgb: Int,
+    val tertiaryContainerRgb: Int,
+    val onTertiaryContainerRgb: Int,
     val backgroundRgb: Int,
     val backgroundVariantRgb: Int,
     val smartbarRgb: Int,
@@ -150,6 +220,8 @@ data class PhotoThemePalette(
     val surfaceAlpha: Float,
     val surfaceVariantRgb: Int,
     val surfaceVariantAlpha: Float,
+    val spaceSurfaceRgb: Int,
+    val spaceSurfaceAlpha: Float,
     val panelSurfaceRgb: Int,
     val keyBorderRgb: Int,
     val keyBorderAlpha: Float,
@@ -592,13 +664,15 @@ fun extractAccentColorRgb(argbPixels: IntArray): Int {
 }
 
 /**
- * Builds a complete WCAG AA compliant [PhotoThemePalette] for either day (`isNight = false`) or
- * night (`isNight = true`) from an extracted [seedRgb] accent color and the cropped, dimmed photo's
- * [luminanceRange].
+ * Builds a complete Material 3 Expressive, WCAG AA compliant [PhotoThemePalette] for either day
+ * (`isNight = false`) or night (`isNight = true`) from an extracted [seedRgb] accent color and the
+ * cropped, dimmed photo's [luminanceRange].
  *
- * Key and smartbar opacities adapt to [luminanceRange] (choosing the lowest opacity in
- * `0.50..0.86`, or up to `0.92` if needed, that keeps WCAG AA >= 4.5:1) so the user's photo stays
- * visible while labels and hints remain readable. Popups and panels use opaque [panelSurfaceRgb].
+ * Letter keys, function keys (`secondary-container`), Space (`surface-container-high`), and
+ * smartbar (`surface-container-low`) each compute the lowest adaptive opacity in `0.50..0.86` (up
+ * to `0.92` if contrast requires it) that preserves WCAG AA >= 4.5:1 over [luminanceRange]. Active
+ * states (`primary-container`, `tertiary-container`), Enter (`primary`), popups, and panels stay
+ * opaque.
  */
 fun buildPhotoThemePalette(
     seedRgb: Int,
@@ -608,14 +682,29 @@ fun buildPhotoThemePalette(
     val cleanSeed = seedRgb and 0xFFFFFF
     val (seedH, seedS, _) = rgbToHsl(cleanSeed)
     val accentS = if (seedS < 0.12f) seedS else seedS.coerceIn(0.45f, 0.85f)
-    val secondaryH = (seedH + 35f) % 360f
+    val secondaryH = (seedH + 28f) % 360f
+    val tertiaryH = (seedH + 68f) % 360f
 
     if (!isNight) {
-        val backgroundRgb = 0xEDEFF4
-        val panelSurfaceRgb = 0xF7F9FC
-        val smartbarRgb = 0xF8F9FC
-        val surfaceRgb = 0xFFFFFF
-        val surfaceVariantRgb = 0xE6EBF3
+        val neutralS = min(accentS * 0.16f, 0.12f)
+        val backgroundRgb = rgbAtTargetLuminance(seedH, neutralS, 0.85)
+        val backgroundVariantRgb = rgbAtTargetLuminance(seedH, neutralS, 0.79)
+        val panelSurfaceRgb = rgbAtTargetLuminance(seedH, min(accentS * 0.12f, 0.08f), 0.95)
+        val popupSurfaceRgb = rgbAtTargetLuminance(seedH, neutralS, 0.92)
+        val smartbarRgb = rgbAtTargetLuminance(seedH, neutralS, 0.88)
+        val surfaceRgb = rgbAtTargetLuminance(seedH, min(accentS * 0.12f, 0.08f), 0.96)
+        val surfaceVariantRgb = rgbAtTargetLuminance(seedH, neutralS, 0.82)
+        val spaceSurfaceRgb = rgbAtTargetLuminance(seedH, min(accentS * 0.18f, 0.14f), 0.80)
+        val secondaryContainerRgb = rgbAtTargetLuminance(
+            hue = secondaryH,
+            saturation = (accentS * 0.48f).coerceIn(0.20f, 0.44f),
+            targetLuminance = 0.72,
+        )
+        val onSecondaryContainerRgb = rgbAtTargetLuminance(
+            hue = secondaryH,
+            saturation = min(accentS * 0.42f, 0.35f),
+            targetLuminance = 0.015,
+        )
         val onBackgroundRgb = 0x14181F
         val onSurfaceRgb = 0x14181F
         val onSurfaceVariantRgb = 0x384152
@@ -624,6 +713,16 @@ fun buildPhotoThemePalette(
         val surfaceAlpha = chooseAdaptiveSurfaceAlpha(
             surfaceRgb = surfaceRgb,
             foregroundRgbs = listOf(onSurfaceRgb, onSurfaceVariantRgb),
+            luminanceRange = luminanceRange,
+        )
+        val secondaryContainerAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = secondaryContainerRgb,
+            foregroundRgbs = listOf(onSecondaryContainerRgb),
+            luminanceRange = luminanceRange,
+        )
+        val spaceSurfaceAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = spaceSurfaceRgb,
+            foregroundRgbs = listOf(onSurfaceVariantRgb),
             luminanceRange = luminanceRange,
         )
         val pressedMinAlpha = chooseAdaptiveSurfaceAlpha(
@@ -647,50 +746,89 @@ fun buildPhotoThemePalette(
         )
         val (pH, pS, pL) = rgbToHsl(primary)
         val primaryVariant = hslToRgb(pH, pS, (pL - 0.07f).coerceAtLeast(0.08f))
-        val secondary = findDaySecondaryRgb(
+        val primaryContainerRgb = rgbAtTargetLuminance(
+            hue = pH,
+            saturation = (pS * 0.65f).coerceIn(0.24f, 0.58f),
+            targetLuminance = 0.76,
+        )
+        val onPrimaryContainerRgb = rgbAtTargetLuminance(
+            hue = pH,
+            saturation = min(pS * 0.45f, 0.35f),
+            targetLuminance = 0.014,
+        )
+        val tertiaryContainerRgb = rgbAtTargetLuminance(
+            hue = tertiaryH,
+            saturation = (accentS * 0.60f).coerceIn(0.24f, 0.55f),
+            targetLuminance = 0.74,
+        )
+        val onTertiaryContainerRgb = rgbAtTargetLuminance(
+            hue = tertiaryH,
+            saturation = min(accentS * 0.45f, 0.35f),
+            targetLuminance = 0.014,
+        )
+        val secondary = findDayAccentRgb(
             hue = secondaryH,
             saturation = (accentS * 0.85f).coerceIn(0f, 0.8f),
             panelSurfaceRgb = panelSurfaceRgb,
             backgroundRgb = backgroundRgb,
-            surfaceRgb = surfaceRgb,
-            surfaceAlpha = surfaceAlpha,
-            luminanceRange = luminanceRange,
         )
         val (sH, sS, sL) = rgbToHsl(secondary)
         val secondaryVariant = hslToRgb(sH, sS, (sL - 0.07f).coerceAtLeast(0.08f))
-        val autoCommitSurface = hslToRgb(pH, min(pS, 0.25f), 0.96f)
         return PhotoThemePalette(
             isNight = false,
             primaryRgb = primary,
             primaryVariantRgb = primaryVariant,
             onPrimaryRgb = onPrimary,
+            primaryContainerRgb = primaryContainerRgb,
+            onPrimaryContainerRgb = onPrimaryContainerRgb,
             secondaryRgb = secondary,
             secondaryVariantRgb = secondaryVariant,
+            secondaryContainerRgb = secondaryContainerRgb,
+            secondaryContainerAlpha = secondaryContainerAlpha,
+            onSecondaryContainerRgb = onSecondaryContainerRgb,
+            tertiaryContainerRgb = tertiaryContainerRgb,
+            onTertiaryContainerRgb = onTertiaryContainerRgb,
             backgroundRgb = backgroundRgb,
-            backgroundVariantRgb = 0xDFE4EE,
+            backgroundVariantRgb = backgroundVariantRgb,
             smartbarRgb = smartbarRgb,
             smartbarAlpha = smartbarAlpha,
             surfaceRgb = surfaceRgb,
             surfaceAlpha = surfaceAlpha,
             surfaceVariantRgb = surfaceVariantRgb,
             surfaceVariantAlpha = surfaceVariantAlpha,
+            spaceSurfaceRgb = spaceSurfaceRgb,
+            spaceSurfaceAlpha = spaceSurfaceAlpha,
             panelSurfaceRgb = panelSurfaceRgb,
             keyBorderRgb = 0x14181F,
             keyBorderAlpha = 0.16f,
-            autoCommitSurfaceRgb = autoCommitSurface,
-            onAutoCommitSurfaceRgb = primary,
-            popupSurfaceRgb = panelSurfaceRgb,
-            focusedPopupSurfaceRgb = 0xDCE5F2,
+            autoCommitSurfaceRgb = primaryContainerRgb,
+            onAutoCommitSurfaceRgb = onPrimaryContainerRgb,
+            popupSurfaceRgb = popupSurfaceRgb,
+            focusedPopupSurfaceRgb = primaryContainerRgb,
             onBackgroundRgb = onBackgroundRgb,
             onSurfaceRgb = onSurfaceRgb,
             onSurfaceVariantRgb = onSurfaceVariantRgb,
         )
     } else {
-        val backgroundRgb = 0x10141C
-        val panelSurfaceRgb = 0x1E2534
-        val smartbarRgb = 0x12161E
-        val surfaceRgb = 0x161A24
-        val surfaceVariantRgb = 0x262C3A
+        val neutralS = min(accentS * 0.20f, 0.16f)
+        val backgroundRgb = rgbAtTargetLuminance(seedH, neutralS, 0.014)
+        val backgroundVariantRgb = rgbAtTargetLuminance(seedH, neutralS, 0.020)
+        val panelSurfaceRgb = rgbAtTargetLuminance(seedH, neutralS, 0.024)
+        val popupSurfaceRgb = rgbAtTargetLuminance(seedH, neutralS, 0.036)
+        val smartbarRgb = rgbAtTargetLuminance(seedH, neutralS, 0.012)
+        val surfaceRgb = rgbAtTargetLuminance(seedH, neutralS, 0.022)
+        val surfaceVariantRgb = rgbAtTargetLuminance(seedH, neutralS, 0.034)
+        val spaceSurfaceRgb = rgbAtTargetLuminance(seedH, neutralS, 0.032)
+        val secondaryContainerRgb = rgbAtTargetLuminance(
+            hue = secondaryH,
+            saturation = (accentS * 0.48f).coerceIn(0.22f, 0.44f),
+            targetLuminance = 0.052,
+        )
+        val onSecondaryContainerRgb = rgbAtTargetLuminance(
+            hue = secondaryH,
+            saturation = min(accentS * 0.35f, 0.28f),
+            targetLuminance = 0.82,
+        )
         val onBackgroundRgb = 0xF5F7FA
         val onSurfaceRgb = 0xF5F7FA
         val onSurfaceVariantRgb = 0xC8D1DF
@@ -699,6 +837,16 @@ fun buildPhotoThemePalette(
         val surfaceAlpha = chooseAdaptiveSurfaceAlpha(
             surfaceRgb = surfaceRgb,
             foregroundRgbs = listOf(onSurfaceRgb, onSurfaceVariantRgb),
+            luminanceRange = luminanceRange,
+        )
+        val secondaryContainerAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = secondaryContainerRgb,
+            foregroundRgbs = listOf(onSecondaryContainerRgb),
+            luminanceRange = luminanceRange,
+        )
+        val spaceSurfaceAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = spaceSurfaceRgb,
+            foregroundRgbs = listOf(onSurfaceVariantRgb),
             luminanceRange = luminanceRange,
         )
         val pressedMinAlpha = chooseAdaptiveSurfaceAlpha(
@@ -721,44 +869,93 @@ fun buildPhotoThemePalette(
         )
         val (pH, pS, pL) = rgbToHsl(primary)
         val primaryVariant = findNightVariantRgb(pH, pS, pL, onPrimary)
-        val secondary = findNightSecondaryRgb(
+        val primaryContainerRgb = rgbAtTargetLuminance(
+            hue = pH,
+            saturation = (pS * 0.58f).coerceIn(0.26f, 0.55f),
+            targetLuminance = 0.060,
+        )
+        val onPrimaryContainerRgb = rgbAtTargetLuminance(
+            hue = pH,
+            saturation = min(pS * 0.30f, 0.24f),
+            targetLuminance = 0.86,
+        )
+        val tertiaryContainerRgb = rgbAtTargetLuminance(
+            hue = tertiaryH,
+            saturation = (accentS * 0.55f).coerceIn(0.26f, 0.52f),
+            targetLuminance = 0.060,
+        )
+        val onTertiaryContainerRgb = rgbAtTargetLuminance(
+            hue = tertiaryH,
+            saturation = min(accentS * 0.30f, 0.24f),
+            targetLuminance = 0.86,
+        )
+        val secondary = findNightAccentRgb(
             hue = secondaryH,
             saturation = (accentS * 0.85f).coerceIn(0f, 0.8f),
             panelSurfaceRgb = panelSurfaceRgb,
-            surfaceRgb = surfaceRgb,
-            surfaceAlpha = surfaceAlpha,
-            luminanceRange = luminanceRange,
         )
         val (sH, sS, sL) = rgbToHsl(secondary)
         val secondaryVariant = findNightVariantRgb(sH, sS, sL, onPrimary)
-        val autoCommitSurface = hslToRgb(pH, min(pS, 0.35f), 0.18f)
         return PhotoThemePalette(
             isNight = true,
             primaryRgb = primary,
             primaryVariantRgb = primaryVariant,
             onPrimaryRgb = onPrimary,
+            primaryContainerRgb = primaryContainerRgb,
+            onPrimaryContainerRgb = onPrimaryContainerRgb,
             secondaryRgb = secondary,
             secondaryVariantRgb = secondaryVariant,
+            secondaryContainerRgb = secondaryContainerRgb,
+            secondaryContainerAlpha = secondaryContainerAlpha,
+            onSecondaryContainerRgb = onSecondaryContainerRgb,
+            tertiaryContainerRgb = tertiaryContainerRgb,
+            onTertiaryContainerRgb = onTertiaryContainerRgb,
             backgroundRgb = backgroundRgb,
-            backgroundVariantRgb = 0x19202D,
+            backgroundVariantRgb = backgroundVariantRgb,
             smartbarRgb = smartbarRgb,
             smartbarAlpha = smartbarAlpha,
             surfaceRgb = surfaceRgb,
             surfaceAlpha = surfaceAlpha,
             surfaceVariantRgb = surfaceVariantRgb,
             surfaceVariantAlpha = surfaceVariantAlpha,
+            spaceSurfaceRgb = spaceSurfaceRgb,
+            spaceSurfaceAlpha = spaceSurfaceAlpha,
             panelSurfaceRgb = panelSurfaceRgb,
             keyBorderRgb = 0xFFFFFF,
             keyBorderAlpha = 0.18f,
-            autoCommitSurfaceRgb = autoCommitSurface,
-            onAutoCommitSurfaceRgb = 0xF5F7FA,
-            popupSurfaceRgb = panelSurfaceRgb,
-            focusedPopupSurfaceRgb = 0x2D384F,
+            autoCommitSurfaceRgb = primaryContainerRgb,
+            onAutoCommitSurfaceRgb = onPrimaryContainerRgb,
+            popupSurfaceRgb = popupSurfaceRgb,
+            focusedPopupSurfaceRgb = primaryContainerRgb,
             onBackgroundRgb = onBackgroundRgb,
             onSurfaceRgb = onSurfaceRgb,
             onSurfaceVariantRgb = onSurfaceVariantRgb,
         )
     }
+}
+
+private fun rgbAtTargetLuminance(hue: Float, saturation: Float, targetLuminance: Double): Int {
+    val target = targetLuminance.coerceIn(0.0, 1.0)
+    var lo = 0f
+    var hi = 1f
+    var best = hslToRgb(hue, saturation, 0.5f)
+    var bestErr = Double.POSITIVE_INFINITY
+    repeat(20) {
+        val mid = (lo + hi) * 0.5f
+        val candidate = hslToRgb(hue, saturation, mid)
+        val lum = relativeLuminance(candidate)
+        val err = abs(lum - target)
+        if (err < bestErr) {
+            bestErr = err
+            best = candidate
+        }
+        if (lum < target) {
+            lo = mid
+        } else {
+            hi = mid
+        }
+    }
+    return best
 }
 
 private fun findDayAccentRgb(
@@ -788,35 +985,6 @@ private fun findDayAccentRgb(
     return best
 }
 
-private fun findDaySecondaryRgb(
-    hue: Float,
-    saturation: Float,
-    panelSurfaceRgb: Int,
-    backgroundRgb: Int,
-    surfaceRgb: Int,
-    surfaceAlpha: Float,
-    luminanceRange: PhotoLuminanceRange,
-): Int {
-    var lo = 0.04f
-    var hi = 0.55f
-    var best = hslToRgb(hue, saturation, lo)
-    repeat(18) {
-        val mid = (lo + hi) * 0.5f
-        val candidate = hslToRgb(hue, saturation, mid)
-        val vsWhite = contrastRatio(0xFFFFFF, candidate)
-        val vsPanel = contrastRatio(candidate, panelSurfaceRgb)
-        val vsBackground = contrastRatio(candidate, backgroundRgb)
-        val vsKey = worstCaseContrastOverLuminanceRange(candidate, surfaceRgb, surfaceAlpha, luminanceRange)
-        if (vsWhite >= 4.8 && vsPanel >= 4.8 && vsBackground >= 4.5 && vsKey >= PHOTO_WCAG_AA_CONTRAST) {
-            best = candidate
-            lo = mid
-        } else {
-            hi = mid
-        }
-    }
-    return best
-}
-
 private fun findNightAccentRgb(
     hue: Float,
     saturation: Float,
@@ -833,33 +1001,6 @@ private fun findNightAccentRgb(
         val vsInk = contrastRatio(0x111418, candidate)
         val vsPanel = contrastRatio(candidate, panelSurfaceRgb)
         if (vsInk >= 4.8 && vsPanel >= 4.8) {
-            best = candidate
-            hi = mid
-        } else {
-            lo = mid
-        }
-    }
-    return best
-}
-
-private fun findNightSecondaryRgb(
-    hue: Float,
-    saturation: Float,
-    panelSurfaceRgb: Int,
-    surfaceRgb: Int,
-    surfaceAlpha: Float,
-    luminanceRange: PhotoLuminanceRange,
-): Int {
-    var lo = 0.40f
-    var hi = 0.96f
-    var best = hslToRgb(hue, saturation, hi)
-    repeat(18) {
-        val mid = (lo + hi) * 0.5f
-        val candidate = hslToRgb(hue, saturation, mid)
-        val vsInk = contrastRatio(0x111418, candidate)
-        val vsPanel = contrastRatio(candidate, panelSurfaceRgb)
-        val vsKey = worstCaseContrastOverLuminanceRange(candidate, surfaceRgb, surfaceAlpha, luminanceRange)
-        if (vsInk >= 4.8 && vsPanel >= 4.8 && vsKey >= PHOTO_WCAG_AA_CONTRAST) {
             best = candidate
             hi = mid
         } else {
@@ -909,7 +1050,7 @@ private val PhotoStylesheetJson = Json {
 }
 
 /**
- * Builds a complete Snygg v2 stylesheet JSON string for a user photo theme.
+ * Builds a complete Material 3 Expressive Snygg v2 stylesheet JSON string for a user photo theme.
  */
 fun buildPhotoThemeStylesheetJson(
     imageRelativePath: String,
@@ -919,19 +1060,30 @@ fun buildPhotoThemeStylesheetJson(
     val spacerRgba = formatRgba(palette.onBackgroundRgb, 0.22f)
     val incognitoRgba = formatRgba(palette.onBackgroundRgb, 0.08f)
     val disabledRgba = formatRgba(palette.onSurfaceVariantRgb, 0.35f)
+    val functionCodesExpr = M3E_FUNCTION_KEY_CODES.joinToString(",")
 
     val root = buildJsonObject {
         put("\$schema", "https://schemas.florisboard.org/snygg/v2/stylesheet")
         putJsonObject("@defines") {
             put("--primary", formatHex6(palette.primaryRgb))
             put("--primary-variant", formatHex6(palette.primaryVariantRgb))
+            put("--primary-container", formatHex6(palette.primaryContainerRgb))
+            put("--on-primary-container", formatHex6(palette.onPrimaryContainerRgb))
             put("--secondary", formatHex6(palette.secondaryRgb))
             put("--secondary-variant", formatHex6(palette.secondaryVariantRgb))
+            put(
+                "--secondary-container",
+                formatRgba(palette.secondaryContainerRgb, palette.secondaryContainerAlpha),
+            )
+            put("--on-secondary-container", formatHex6(palette.onSecondaryContainerRgb))
+            put("--tertiary-container", formatHex6(palette.tertiaryContainerRgb))
+            put("--on-tertiary-container", formatHex6(palette.onTertiaryContainerRgb))
             put("--background", formatHex6(palette.backgroundRgb))
             put("--background-variant", formatHex6(palette.backgroundVariantRgb))
             put("--smartbar-background", formatRgba(palette.smartbarRgb, palette.smartbarAlpha))
             put("--surface", formatRgba(palette.surfaceRgb, palette.surfaceAlpha))
             put("--surface-variant", formatRgba(palette.surfaceVariantRgb, palette.surfaceVariantAlpha))
+            put("--space-surface", formatRgba(palette.spaceSurfaceRgb, palette.spaceSurfaceAlpha))
             put("--panel-surface", formatHex6(palette.panelSurfaceRgb))
             put("--key-border", formatRgba(palette.keyBorderRgb, palette.keyBorderAlpha))
             put("--auto-commit-surface", formatHex6(palette.autoCommitSurfaceRgb))
@@ -948,9 +1100,10 @@ fun buildPhotoThemeStylesheetJson(
             put("--on-background-disabled", disabledRgba)
             put("--on-surface", formatHex6(palette.onSurfaceRgb))
             put("--on-surface-variant", formatHex6(palette.onSurfaceVariantRgb))
-            put("--shape", "rounded-corner(8dp, 8dp, 8dp, 8dp)")
-            put("--shape-variant", "rounded-corner(12dp, 12dp, 12dp, 12dp)")
-            put("--shape-chip", "rounded-corner(50%, 50%, 50%, 50%)")
+            put("--shape", M3E_SHAPE_LETTER)
+            put("--shape-variant", M3E_SHAPE_VARIANT)
+            put("--shape-large", M3E_SHAPE_LARGE)
+            put("--shape-full", M3E_SHAPE_FULL)
         }
         putJsonObject("window") {
             put("background", "var(--background)")
@@ -960,7 +1113,7 @@ fun buildPhotoThemeStylesheetJson(
         }
         putJsonObject("window[windowmode=`floating`]") {
             put("shadow-elevation", "8dp")
-            put("shape", "rounded-corner(5%, 5%, 5%, 5%)")
+            put("shape", "var(--shape-large)")
         }
         putJsonObject("window-move-handle[windowmode=`fixed`]") {
             put("background", "var(--panel-surface)")
@@ -968,7 +1121,7 @@ fun buildPhotoThemeStylesheetJson(
             put("font-size", "24sp")
             put("margin", "16dp 0dp")
             put("padding", "8dp")
-            put("shape", "circle()")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("window-resize-handle") {
             put("background", "var(--primary)")
@@ -978,12 +1131,12 @@ fun buildPhotoThemeStylesheetJson(
             put("foreground", "var(--on-primary)")
             put("font-size", "24sp")
             put("padding", "8dp")
-            put("shape", "circle()")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("window-resize-action[windowmode=`floating`]") {
             put("background", "var(--panel-surface)")
             put("foreground", "var(--primary)")
-            put("shape", "circle()")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("floating-dock-to-fixed-indicator") {
             put("background", "var(--primary)")
@@ -993,29 +1146,54 @@ fun buildPhotoThemeStylesheetJson(
             put("foreground", "var(--on-surface)")
             put("font-size", "22sp")
             put("shape", "var(--shape)")
+            put("clip", "no")
             put("border-color", "var(--key-border)")
             put("border-width", "0.75dp")
             put("shadow-elevation", "0dp")
             put("text-max-lines", "1")
         }
         putJsonObject("key:pressed") {
-            put("background", "var(--surface-variant)")
-            put("foreground", "var(--on-surface)")
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
+            put("shape", M3E_SHAPE_LETTER_PRESSED)
+            put("border-width", "0dp")
+        }
+        putJsonObject("key[code=$functionCodesExpr]") {
+            put("background", "var(--secondary-container)")
+            put("foreground", "var(--on-secondary-container)")
+            put("shape", "var(--shape-variant)")
+        }
+        putJsonObject("key[code=$functionCodesExpr]:pressed") {
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
+            put("shape", "var(--shape-full)")
+            put("border-width", "0dp")
         }
         putJsonObject("key[code=10]") {
             put("background", "var(--primary)")
             put("foreground", "var(--on-primary)")
+            put("font-weight", "bold")
+            put("shape", "var(--shape-full)")
             put("border-width", "0dp")
         }
         putJsonObject("key[code=10]:pressed") {
             put("background", "var(--primary-variant)")
             put("foreground", "var(--on-primary)")
+            put("shape", "var(--shape-variant)")
+            put("border-width", "0dp")
         }
         putJsonObject("key[code=32]") {
-            put("background", "var(--surface)")
+            put("background", "var(--space-surface)")
             put("foreground", "var(--on-surface-variant)")
             put("font-size", "12sp")
+            put("shape", "var(--shape-full)")
             put("text-overflow", "ellipsis")
+        }
+        putJsonObject("key[code=32]:pressed") {
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
+            put("shape", "var(--shape-variant)")
+            put("border-width", "0dp")
         }
         putJsonObject("key[code=-201,-202,-203]") {
             put("font-size", "18sp")
@@ -1027,25 +1205,30 @@ fun buildPhotoThemeStylesheetJson(
             put("text-max-lines", "2")
         }
         putJsonObject("key[code=-11][shiftstate=`caps_lock`]") {
-            put("foreground", "var(--secondary)")
+            put("background", "var(--tertiary-container)")
+            put("foreground", "var(--on-tertiary-container)")
+            put("shape", "var(--shape-full)")
+            put("border-width", "0dp")
         }
         putJsonObject("key-hint") {
             put("background", "transparent")
             put("foreground", "var(--on-surface-variant)")
             put("font-family", "monospace")
             put("font-size", "12sp")
-            put("padding", "0dp 1dp 1dp 0dp")
+            put("padding", "2dp 2dp 3dp 1dp")
             put("text-max-lines", "1")
         }
         putJsonObject("key-popup-box") {
             put("background", "var(--popup-surface)")
             put("foreground", "var(--on-surface)")
             put("font-size", "22sp")
-            put("shape", "var(--shape)")
+            put("shape", "var(--shape-variant)")
+            put("clip", "no")
             put("shadow-elevation", "2dp")
         }
         putJsonObject("key-popup-element:focus") {
-            put("background", "var(--focused-popup-surface)")
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
             put("shape", "var(--shape)")
         }
         putJsonObject("key-popup-element[code=-255]") {
@@ -1060,10 +1243,10 @@ fun buildPhotoThemeStylesheetJson(
             put("font-size", "18sp")
         }
         putJsonObject("smartbar-shared-actions-toggle") {
-            put("background", "var(--surface)")
-            put("foreground", "var(--on-surface)")
+            put("background", "var(--secondary-container)")
+            put("foreground", "var(--on-secondary-container)")
             put("margin", "6dp")
-            put("shape", "circle()")
+            put("shape", "var(--shape-full)")
             put("border-color", "var(--key-border)")
             put("border-width", "0.75dp")
             put("shadow-elevation", "0dp")
@@ -1072,16 +1255,18 @@ fun buildPhotoThemeStylesheetJson(
             put("background", "transparent")
             put("foreground", "var(--on-background)")
             put("margin", "6dp")
-            put("shape", "circle()")
+            put("shape", "var(--shape-full)")
+            put("shadow-elevation", "0dp")
         }
         putJsonObject("smartbar-action-key") {
             put("background", "transparent")
             put("foreground", "var(--on-background)")
-            put("shape", "var(--shape)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("smartbar-action-key:pressed") {
-            put("background", "var(--surface)")
-            put("foreground", "var(--on-surface)")
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("smartbar-action-key:disabled") {
             put("foreground", "var(--on-background-disabled)")
@@ -1095,8 +1280,9 @@ fun buildPhotoThemeStylesheetJson(
             put("background", "var(--primary)")
             put("foreground", "var(--on-primary)")
             put("font-size", "14sp")
+            put("font-weight", "bold")
             put("margin", "0dp 8dp 0dp 0dp")
-            put("shape", "rounded-corner(24dp, 24dp, 24dp, 24dp)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("smartbar-action-tile") {
             put("background", "var(--background-variant)")
@@ -1104,7 +1290,7 @@ fun buildPhotoThemeStylesheetJson(
             put("font-size", "14sp")
             put("margin", "4dp")
             put("padding", "4dp")
-            put("shape", "rounded-corner(20%, 20%, 20%, 20%)")
+            put("shape", "var(--shape-variant)")
             put("text-align", "center")
             put("text-max-lines", "2")
             put("text-overflow", "ellipsis")
@@ -1119,7 +1305,7 @@ fun buildPhotoThemeStylesheetJson(
         putJsonObject("smartbar-actions-editor") {
             put("background", "var(--background)")
             put("foreground", "var(--on-background)")
-            put("shape", "rounded-corner(24dp, 24dp, 0dp, 0dp)")
+            put("shape", M3E_SHAPE_LARGE_TOP)
         }
         putJsonObject("smartbar-actions-editor-header") {
             put("background", "var(--panel-surface)")
@@ -1130,7 +1316,7 @@ fun buildPhotoThemeStylesheetJson(
         }
         putJsonObject("smartbar-actions-editor-header-button") {
             put("margin", "4dp")
-            put("shape", "circle()")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("smartbar-actions-editor-subheader") {
             put("foreground", "var(--secondary)")
@@ -1162,29 +1348,26 @@ fun buildPhotoThemeStylesheetJson(
             put("font-size", "15sp")
             put("margin", "4dp")
             put("padding", "8dp 0dp")
-            put("shape", "var(--shape)")
+            put("shape", "var(--shape-full)")
             put("text-max-lines", "1")
             put("text-overflow", "ellipsis")
         }
         putJsonObject("smartbar-candidate-word:pressed") {
-            put("background", "var(--surface)")
-            put("foreground", "var(--on-surface)")
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("smartbar-candidate-word[auto-commit=1]") {
-            put("background", "var(--auto-commit-surface)")
-            put("foreground", "var(--on-auto-commit-surface)")
-            put("border-color", "var(--primary)")
-            put("border-width", "1dp")
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
             put("font-weight", "bold")
-            put("shape", "var(--shape)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("smartbar-candidate-word[auto-commit=1]:pressed") {
             put("background", "var(--primary)")
             put("foreground", "var(--on-primary)")
-            put("border-color", "var(--primary)")
-            put("border-width", "1dp")
             put("font-weight", "bold")
-            put("shape", "var(--shape)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("smartbar-candidate-word-secondary-text") {
             put("font-size", "8sp")
@@ -1196,13 +1379,14 @@ fun buildPhotoThemeStylesheetJson(
             put("font-size", "14sp")
             put("margin", "4dp")
             put("padding", "8dp 0dp")
-            put("shape", "rounded-corner(8%, 8%, 8%, 8%)")
+            put("shape", "var(--shape-full)")
             put("text-max-lines", "1")
             put("text-overflow", "ellipsis")
         }
         putJsonObject("smartbar-candidate-clip:pressed") {
-            put("background", "var(--surface)")
-            put("foreground", "var(--on-surface)")
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("smartbar-candidate-clip-icon") {
             put("margin", "0dp 0dp 4dp 0dp")
@@ -1217,7 +1401,7 @@ fun buildPhotoThemeStylesheetJson(
         }
         putJsonObject("clipboard-header-button") {
             put("margin", "4dp")
-            put("shape", "circle()")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("clipboard-header-button:disabled") {
             put("foreground", "var(--on-background-disabled)")
@@ -1246,11 +1430,13 @@ fun buildPhotoThemeStylesheetJson(
             put("foreground", "var(--on-surface)")
             put("margin", "4dp 4dp 0dp 4dp")
             put("padding", "8dp 4dp")
-            put("shape", "var(--shape-chip)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("clipboard-filter-chip[state=`active`]") {
-            put("background", "var(--primary)")
-            put("foreground", "var(--on-primary)")
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
+            put("font-weight", "bold")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("clipboard-filter-chip-text") {
             put("margin", "4dp 0dp 0dp 0dp")
@@ -1264,7 +1450,7 @@ fun buildPhotoThemeStylesheetJson(
             put("font-size", "14sp")
             put("margin", "4dp")
             put("shape", "var(--shape-variant)")
-            put("shadow-elevation", "2dp")
+            put("shadow-elevation", "0dp")
             put("text-max-lines", "10")
             put("text-overflow", "ellipsis")
         }
@@ -1307,8 +1493,8 @@ fun buildPhotoThemeStylesheetJson(
         putJsonObject("clipboard-clear-all-dialog") {
             put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
-            put("shape", "var(--shape-variant)")
-            put("shadow-elevation", "1dp")
+            put("shape", "var(--shape-large)")
+            put("shadow-elevation", "2dp")
         }
         putJsonObject("clipboard-clear-all-dialog-message") {
             put("padding", "16dp")
@@ -1319,7 +1505,7 @@ fun buildPhotoThemeStylesheetJson(
         putJsonObject("clipboard-clear-all-dialog-button") {
             put("background", "transparent")
             put("foreground", "var(--on-surface)")
-            put("shape", "var(--shape-variant)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("clipboard-history-disabled-title") {
             put("font-weight", "bold")
@@ -1330,7 +1516,8 @@ fun buildPhotoThemeStylesheetJson(
         putJsonObject("clipboard-history-disabled-button") {
             put("background", "var(--primary)")
             put("foreground", "var(--on-primary)")
-            put("shape", "rounded-corner(24dp, 24dp, 24dp, 24dp)")
+            put("font-weight", "bold")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("clipboard-history-locked-title") {
             put("font-weight", "bold")
@@ -1347,14 +1534,15 @@ fun buildPhotoThemeStylesheetJson(
             put("background", "transparent")
             put("foreground", "var(--on-background)")
             put("font-size", "16sp")
-            put("shape", "rounded-corner(12dp, 12dp, 12dp, 12dp)")
+            put("shape", "var(--shape-variant)")
             put("border-color", "var(--secondary)")
             put("border-width", "2dp")
         }
         putJsonObject("extracted-landscape-input-action") {
             put("background", "var(--primary)")
             put("foreground", "var(--on-primary)")
-            put("shape", "rounded-corner(4dp, 4dp, 4dp, 4dp)")
+            put("font-weight", "bold")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("glide-trail") {
             put("foreground", "var(--primary)")
@@ -1365,6 +1553,7 @@ fun buildPhotoThemeStylesheetJson(
         putJsonObject("inline-autofill-chip") {
             put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("media") {
             put("background", "var(--background)")
@@ -1381,29 +1570,35 @@ fun buildPhotoThemeStylesheetJson(
             put("shape", "var(--shape)")
         }
         putJsonObject("media-emoji-key:pressed") {
-            put("background", "var(--panel-surface)")
-            put("foreground", "var(--on-surface)")
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("media-emoji-key-popup-box") {
             put("background", "var(--popup-surface)")
             put("foreground", "var(--on-surface)")
             put("font-size", "22sp")
-            put("shape", "var(--shape)")
+            put("shape", "var(--shape-variant)")
+            put("clip", "no")
             put("shadow-elevation", "2dp")
         }
         putJsonObject("media-emoji-key-popup-element:focus") {
-            put("background", "var(--focused-popup-surface)")
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
             put("shape", "var(--shape)")
         }
         putJsonObject("media-emoji-tab") {
             put("foreground", "var(--on-background)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("media-emoji-tab:focus") {
-            put("foreground", "var(--primary)")
+            put("background", "var(--primary-container)")
+            put("foreground", "var(--on-primary-container)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("media-bottom-row-button") {
             put("padding", "16dp 0dp")
-            put("shape", "var(--shape)")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("media-emoji-key-popup-extended-indicator") {
             put("foreground", "inherit")
@@ -1417,12 +1612,12 @@ fun buildPhotoThemeStylesheetJson(
             put("font-size", "24sp")
             put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
-            put("shape", "circle()")
+            put("shape", "var(--shape-full)")
         }
         putJsonObject("subtype-panel") {
             put("background", "var(--background)")
             put("foreground", "var(--on-background)")
-            put("shape", "rounded-corner(24dp, 24dp, 0dp, 0dp)")
+            put("shape", M3E_SHAPE_LARGE_TOP)
         }
         putJsonObject("subtype-panel-header") {
             put("background", "var(--panel-surface)")

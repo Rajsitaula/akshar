@@ -21,6 +21,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -39,21 +44,22 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Brightness2
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WbTwilight
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -105,7 +111,11 @@ import dev.patrickgold.jetpref.material.ui.JetPrefTextField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.florisboard.lib.android.showLongToast
+import org.florisboard.lib.compose.AksharExpressiveSelectableCard
+import org.florisboard.lib.compose.AksharMotionSpecs
+import org.florisboard.lib.compose.AksharTonalSectionCard
 import org.florisboard.lib.compose.FlorisIconButton
+import org.florisboard.lib.compose.LocalReducedMotion
 import org.florisboard.lib.compose.florisScrollbar
 import org.florisboard.lib.compose.stringRes
 import java.time.LocalTime
@@ -456,10 +466,9 @@ private fun YourPhotoTile(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(16.dp)
     Surface(
         onClick = onClick,
-        shape = shape,
+        shape = MaterialTheme.shapes.medium,
         color = colorScheme.surfaceContainerLow,
         modifier = modifier.semantics(mergeDescendants = true) {
             role = Role.Button
@@ -476,16 +485,24 @@ private fun YourPhotoTile(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(THEME_TILE_PREVIEW_HEIGHT_DP.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colorScheme.primaryContainer.copy(alpha = 0.55f)),
+                    .clip(MaterialTheme.shapes.small)
+                    .background(colorScheme.secondaryContainer.copy(alpha = 0.65f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(32.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
             }
             Row(
                 modifier = Modifier
@@ -512,60 +529,91 @@ private fun ThemeDayNightDialog(
     onSelectMode: (ThemeMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val options = listOf(
-        ThemeMode.FOLLOW_SYSTEM to R.string.enum__theme_mode__follow_system,
-        ThemeMode.FOLLOW_TIME to R.string.enum__theme_mode__follow_time,
-        ThemeMode.ALWAYS_DAY to R.string.enum__theme_mode__always_day,
-        ThemeMode.ALWAYS_NIGHT to R.string.enum__theme_mode__always_night,
+        Triple(ThemeMode.FOLLOW_SYSTEM, R.string.enum__theme_mode__follow_system, Icons.Default.PhoneAndroid),
+        Triple(ThemeMode.FOLLOW_TIME, R.string.enum__theme_mode__follow_time, Icons.Default.Schedule),
+        Triple(ThemeMode.ALWAYS_DAY, R.string.enum__theme_mode__always_day, Icons.Default.LightMode),
+        Triple(ThemeMode.ALWAYS_NIGHT, R.string.enum__theme_mode__always_night, Icons.Default.DarkMode),
     )
     JetPrefAlertDialog(
         title = stringRes(R.string.akshar__theme__day_night_title),
         confirmLabel = stringRes(R.string.action__done),
         onConfirm = onDismiss,
         onDismiss = onDismiss,
-        contentPadding = PaddingValues(horizontal = 8.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
-                for ((mode, labelRes) in options) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for ((mode, labelRes, icon) in options) {
                     val isSelected = mode == selectedMode
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = isSelected,
-                                role = Role.RadioButton,
-                                onClick = { onSelectMode(mode) },
-                            )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    AksharExpressiveSelectableCard(
+                        selected = isSelected,
+                        onClick = { onSelectMode(mode) },
+                        unselectedRadius = 14.dp,
+                        selectedRadius = 22.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                     ) {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = null,
-                        )
-                        Text(
-                            text = stringRes(labelRes),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = stringRes(labelRes),
+                                style = if (isSelected) {
+                                    MaterialTheme.typography.titleSmallEmphasized
+                                } else {
+                                    MaterialTheme.typography.bodyLarge
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
-            if (selectedMode == ThemeMode.FOLLOW_TIME) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                PreferenceLayout(FlorisPreferenceStore, iconSpaceReserved = false) {
-                    LocalTimePickerPreference(
-                        pref = prefs.theme.sunriseTime,
-                        title = stringRes(R.string.pref__theme__sunrise_time__label),
-                        icon = Icons.Default.WbTwilight,
-                    )
-                    LocalTimePickerPreference(
-                        pref = prefs.theme.sunsetTime,
-                        title = stringRes(R.string.pref__theme__sunset_time__label),
-                        icon = Icons.Default.Brightness2,
-                    )
+            AnimatedVisibility(
+                visible = selectedMode == ThemeMode.FOLLOW_TIME,
+                enter = fadeIn(AksharMotionSpecs.fastEffects(reducedMotion)) +
+                    expandVertically(AksharMotionSpecs.defaultSpatial(reducedMotion)),
+                exit = fadeOut(AksharMotionSpecs.fastEffects(reducedMotion)) +
+                    shrinkVertically(AksharMotionSpecs.defaultSpatial(reducedMotion)),
+            ) {
+                AksharTonalSectionCard(
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    PreferenceLayout(FlorisPreferenceStore, iconSpaceReserved = false) {
+                        LocalTimePickerPreference(
+                            pref = prefs.theme.sunriseTime,
+                            title = stringRes(R.string.pref__theme__sunrise_time__label),
+                            icon = Icons.Default.WbTwilight,
+                        )
+                        LocalTimePickerPreference(
+                            pref = prefs.theme.sunsetTime,
+                            title = stringRes(R.string.pref__theme__sunset_time__label),
+                            icon = Icons.Default.Brightness2,
+                        )
+                    }
                 }
             }
         }
@@ -583,9 +631,11 @@ private fun UserThemeOptionsDialog(
         title = title,
         dismissLabel = stringRes(R.string.action__cancel),
         onDismiss = onDismiss,
-        contentPadding = PaddingValues(horizontal = 8.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        AksharTonalSectionCard(
+            shape = RoundedCornerShape(20.dp),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -601,7 +651,7 @@ private fun UserThemeOptionsDialog(
                 )
                 Text(
                     text = stringRes(R.string.akshar__theme__rename),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLargeEmphasized,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -620,7 +670,7 @@ private fun UserThemeOptionsDialog(
                 )
                 Text(
                     text = stringRes(R.string.action__delete),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLargeEmphasized,
                     color = MaterialTheme.colorScheme.error,
                 )
             }

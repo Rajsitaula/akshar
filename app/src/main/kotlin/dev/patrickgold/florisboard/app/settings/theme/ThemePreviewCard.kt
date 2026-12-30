@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -54,6 +55,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
@@ -78,6 +81,7 @@ import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
 import dev.patrickgold.florisboard.ime.theme.ThemeExtension
 import dev.patrickgold.florisboard.ime.theme.ThemeExtensionComponent
 import dev.patrickgold.florisboard.ime.theme.ThemeManager
+import dev.patrickgold.florisboard.ime.theme.scalePreviewCornerDp
 import dev.patrickgold.florisboard.lib.io.FlorisRef
 import dev.patrickgold.florisboard.lib.io.ZipUtils
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +102,14 @@ import org.florisboard.lib.snygg.ui.rememberSnyggTheme
 import org.florisboard.lib.snygg.ui.rememberSnyggThemeQuery
 import org.florisboard.lib.snygg.ui.uriOrNull
 import org.florisboard.lib.snygg.value.SnyggAssetResolver
+import org.florisboard.lib.snygg.value.SnyggCircleShapeValue
+import org.florisboard.lib.snygg.value.SnyggCutCornerDpShapeValue
+import org.florisboard.lib.snygg.value.SnyggCutCornerPercentShapeValue
+import org.florisboard.lib.snygg.value.SnyggRectangleShapeValue
+import org.florisboard.lib.snygg.value.SnyggRoundedCornerDpShapeValue
+import org.florisboard.lib.snygg.value.SnyggRoundedCornerPercentShapeValue
 import org.florisboard.lib.snygg.value.SnyggStaticColorValue
+import org.florisboard.lib.snygg.value.SnyggValue
 import java.net.URI
 import java.util.UUID
 import java.util.zip.ZipFile
@@ -461,7 +472,7 @@ internal fun ThemeFamilyTile(
     val colorScheme = MaterialTheme.colorScheme
     val reducedMotion = LocalReducedMotion.current
     val cornerRadius by animateDpAsState(
-        targetValue = if (selected) 20.dp else 16.dp,
+        targetValue = if (selected) 24.dp else 16.dp,
         animationSpec = AksharMotionSpecs.fastSpatial(reducedMotion),
         label = "themeTileCorner",
     )
@@ -473,6 +484,11 @@ internal fun ThemeFamilyTile(
         },
         animationSpec = AksharMotionSpecs.fastEffects(reducedMotion),
         label = "themeTileColor",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) colorScheme.primary else Color.Transparent,
+        animationSpec = AksharMotionSpecs.fastEffects(reducedMotion),
+        label = "themeTileBorder",
     )
     val shape = RoundedCornerShape(cornerRadius)
 
@@ -490,7 +506,7 @@ internal fun ThemeFamilyTile(
     Surface(
         shape = shape,
         color = containerColor,
-        border = if (selected) BorderStroke(2.dp, colorScheme.primary) else null,
+        border = if (selected) BorderStroke(2.dp, borderColor) else null,
         modifier = modifier
             .clip(shape)
             .combinedClickable(
@@ -530,7 +546,7 @@ internal fun ThemeFamilyTile(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)),
                     )
                 }
@@ -635,8 +651,8 @@ internal fun KeyboardThemeMiniPreview(
 }
 
 /**
- * Resolved color palette for drawn Akshar keyboard previews and tour illustrations, derived from
- * the active Snygg theme provided by [ProvideSnyggTheme].
+ * Resolved color and shape palette for drawn Akshar keyboard previews and tour illustrations,
+ * derived from the active Snygg theme provided by [ProvideSnyggTheme].
  */
 internal data class IllustrationColors(
     val windowBg: Color,
@@ -655,11 +671,54 @@ internal data class IllustrationColors(
     val frameOutline: Color,
     val hasBackgroundImage: Boolean = false,
     val keyBorder: Color = Color.Unspecified,
+    val modifierKeyFg: Color = mutedFg,
+    val spaceKeyBg: Color = keyBg,
+    val spaceKeyFg: Color = mutedFg,
+    val keyShape: Shape = RoundedCornerShape(3.5.dp),
+    val modifierKeyShape: Shape = keyShape,
+    val spaceKeyShape: Shape = keyShape,
+    val enterKeyShape: Shape = keyShape,
+    val candidatePillShape: Shape = RoundedCornerShape(4.dp),
 )
 
+internal fun scaleSnyggShapeForMiniPreview(
+    shapeValue: SnyggValue,
+    fallbackCornerDp: Float = 3.5f,
+    scaleFactor: Float = 0.42f,
+    maxCornerDp: Float = 10f,
+): Shape = when (shapeValue) {
+    is SnyggRectangleShapeValue -> RectangleShape
+    is SnyggCircleShapeValue -> CircleShape
+    is SnyggRoundedCornerPercentShapeValue -> RoundedCornerShape(
+        shapeValue.topStart.coerceIn(0, 50),
+        shapeValue.topEnd.coerceIn(0, 50),
+        shapeValue.bottomEnd.coerceIn(0, 50),
+        shapeValue.bottomStart.coerceIn(0, 50),
+    )
+    is SnyggRoundedCornerDpShapeValue -> RoundedCornerShape(
+        scalePreviewCornerDp(shapeValue.topStart.value, scaleFactor, maxCornerDp).dp,
+        scalePreviewCornerDp(shapeValue.topEnd.value, scaleFactor, maxCornerDp).dp,
+        scalePreviewCornerDp(shapeValue.bottomEnd.value, scaleFactor, maxCornerDp).dp,
+        scalePreviewCornerDp(shapeValue.bottomStart.value, scaleFactor, maxCornerDp).dp,
+    )
+    is SnyggCutCornerPercentShapeValue -> CutCornerShape(
+        shapeValue.topStart.coerceIn(0, 50),
+        shapeValue.topEnd.coerceIn(0, 50),
+        shapeValue.bottomEnd.coerceIn(0, 50),
+        shapeValue.bottomStart.coerceIn(0, 50),
+    )
+    is SnyggCutCornerDpShapeValue -> CutCornerShape(
+        scalePreviewCornerDp(shapeValue.topStart.value, scaleFactor, maxCornerDp).dp,
+        scalePreviewCornerDp(shapeValue.topEnd.value, scaleFactor, maxCornerDp).dp,
+        scalePreviewCornerDp(shapeValue.bottomEnd.value, scaleFactor, maxCornerDp).dp,
+        scalePreviewCornerDp(shapeValue.bottomStart.value, scaleFactor, maxCornerDp).dp,
+    )
+    else -> RoundedCornerShape(fallbackCornerDp.dp)
+}
+
 /**
- * Resolves [IllustrationColors] from the current Snygg theme queries, falling back to day or night
- * defaults when a stylesheet omits specific tokens.
+ * Resolves [IllustrationColors] from the current Snygg theme queries, falling back cleanly for
+ * legacy or third-party stylesheets that omit Material 3 Expressive role rules.
  */
 @Composable
 internal fun rememberIllustrationColors(
@@ -667,6 +726,14 @@ internal fun rememberIllustrationColors(
 ): IllustrationColors {
     val windowStyle = rememberSnyggThemeQuery(FlorisImeUi.Window.elementName)
     val keyStyle = rememberSnyggThemeQuery(FlorisImeUi.Key.elementName)
+    val functionKeyStyle = rememberSnyggThemeQuery(
+        elementName = FlorisImeUi.Key.elementName,
+        attributes = mapOf(FlorisImeUi.Attr.Code to KeyCode.SHIFT),
+    )
+    val spaceStyle = rememberSnyggThemeQuery(
+        elementName = FlorisImeUi.Key.elementName,
+        attributes = mapOf(FlorisImeUi.Attr.Code to KeyCode.SPACE),
+    )
     val cardStyle = rememberSnyggThemeQuery(FlorisImeUi.ClipboardItem.elementName)
     val trackStyle = rememberSnyggThemeQuery(FlorisImeUi.ClipboardFilterRow.elementName)
     val smartbarStyle = rememberSnyggThemeQuery(FlorisImeUi.Smartbar.elementName)
@@ -688,6 +755,8 @@ internal fun rememberIllustrationColors(
         isNightTheme,
         windowStyle,
         keyStyle,
+        functionKeyStyle,
+        spaceStyle,
         cardStyle,
         trackStyle,
         smartbarStyle,
@@ -714,27 +783,51 @@ internal fun rememberIllustrationColors(
         }
         val keyFg = keyStyle.foreground(Color.Unspecified).takeOrElse { onWindow }
         val keyBorder = (keyStyle.borderColor as? SnyggStaticColorValue)?.color ?: Color.Unspecified
+        val mutedFg = hintStyle.foreground(Color.Unspecified).takeOrElse { onWindow.copy(alpha = 0.65f) }
+
+        val rawFuncBg = functionKeyStyle.background(Color.Unspecified)
+        val hasExplicitFuncRole = rawFuncBg.isSpecified && rawFuncBg != rawKeyBg && rawFuncBg.alpha >= 0.05f
         val modifierKeyBg = when {
+            hasExplicitFuncRole -> rawFuncBg
             isBorderless -> lerp(windowBg, onWindow, 0.08f)
             hasBackgroundImage && keyBg.alpha < 0.99f -> keyBg
             else -> trackStyle.background(Color.Unspecified).takeOrElse { lerp(windowBg, keyBg, 0.45f) }
         }
+        val modifierKeyFg = if (hasExplicitFuncRole) {
+            functionKeyStyle.foreground(Color.Unspecified).takeOrElse { keyFg }
+        } else {
+            mutedFg
+        }
+
+        val rawSpaceBg = spaceStyle.background(Color.Unspecified)
+        val spaceKeyBg = when {
+            isBorderless -> modifierKeyBg
+            rawSpaceBg.isSpecified && rawSpaceBg.alpha >= 0.05f -> rawSpaceBg
+            else -> keyBg
+        }
+        val spaceKeyFg = spaceStyle.foreground(Color.Unspecified).takeOrElse { mutedFg }
+
         val smartbarBg = smartbarStyle.background(Color.Unspecified).takeOrElse {
             trackStyle.background(Color.Unspecified).takeOrElse { lerp(windowBg, onWindow, 0.05f) }
         }
-        val accentBg = activeChipStyle.background(Color.Unspecified).takeOrElse {
-            enterStyle.background(Color.Unspecified).takeOrElse { Color(0xFFC8102E) }
+        val accentBg = enterStyle.background(Color.Unspecified).takeOrElse {
+            activeChipStyle.background(Color.Unspecified).takeOrElse { Color(0xFFC8102E) }
         }
         val enterBg = enterStyle.background(Color.Unspecified).takeOrElse { accentBg }
-        val enterFg = activeChipStyle.foreground(Color.Unspecified).takeOrElse {
-            enterStyle.foreground(Color.Unspecified).takeOrElse { Color.White }
+        val enterFg = enterStyle.foreground(Color.Unspecified).takeOrElse {
+            activeChipStyle.foreground(Color.Unspecified).takeOrElse { Color.White }
         }
         val candidateHighlightBg = autoCommitStyle.background(Color.Unspecified).takeOrElse {
             lerp(smartbarBg, accentBg, 0.16f)
         }
         val candidateHighlightFg = autoCommitStyle.foreground(Color.Unspecified).takeOrElse { accentBg }
-        val mutedFg = hintStyle.foreground(Color.Unspecified).takeOrElse { onWindow.copy(alpha = 0.65f) }
         val frameOutline = onWindow.copy(alpha = 0.14f)
+
+        val keyShape = scaleSnyggShapeForMiniPreview(keyStyle.shape, fallbackCornerDp = 3.5f)
+        val modifierKeyShape = scaleSnyggShapeForMiniPreview(functionKeyStyle.shape, fallbackCornerDp = 3.5f)
+        val spaceKeyShape = scaleSnyggShapeForMiniPreview(spaceStyle.shape, fallbackCornerDp = 3.5f)
+        val enterKeyShape = scaleSnyggShapeForMiniPreview(enterStyle.shape, fallbackCornerDp = 3.5f)
+        val candidatePillShape = scaleSnyggShapeForMiniPreview(autoCommitStyle.shape, fallbackCornerDp = 4f)
 
         IllustrationColors(
             windowBg = windowBg,
@@ -753,6 +846,14 @@ internal fun rememberIllustrationColors(
             frameOutline = frameOutline,
             hasBackgroundImage = hasBackgroundImage,
             keyBorder = keyBorder,
+            modifierKeyFg = modifierKeyFg,
+            spaceKeyBg = spaceKeyBg,
+            spaceKeyFg = spaceKeyFg,
+            keyShape = keyShape,
+            modifierKeyShape = modifierKeyShape,
+            spaceKeyShape = spaceKeyShape,
+            enterKeyShape = enterKeyShape,
+            candidatePillShape = candidatePillShape,
         )
     }
 }
@@ -828,9 +929,9 @@ private fun MiniKeyboardPreviewContent(
             ) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(colors.candidatePillShape)
                         .background(colors.candidateHighlightBg)
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -868,6 +969,7 @@ private fun MiniKeyboardPreviewContent(
                         background = colors.keyBg,
                         foreground = colors.keyFg,
                         borderColor = keyBorder,
+                        shape = colors.keyShape,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -885,6 +987,7 @@ private fun MiniKeyboardPreviewContent(
                         background = colors.keyBg,
                         foreground = colors.keyFg,
                         borderColor = keyBorder,
+                        shape = colors.keyShape,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -899,8 +1002,9 @@ private fun MiniKeyboardPreviewContent(
                 MiniKeyCap(
                     label = "⇧",
                     background = colors.modifierKeyBg,
-                    foreground = colors.mutedFg,
+                    foreground = colors.modifierKeyFg,
                     borderColor = modifierBorder,
+                    shape = colors.modifierKeyShape,
                     modifier = Modifier.weight(1.25f),
                 )
                 for (glyph in row3) {
@@ -909,14 +1013,16 @@ private fun MiniKeyboardPreviewContent(
                         background = colors.keyBg,
                         foreground = colors.keyFg,
                         borderColor = keyBorder,
+                        shape = colors.keyShape,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 MiniKeyCap(
                     label = "⌫",
                     background = colors.modifierKeyBg,
-                    foreground = colors.mutedFg,
+                    foreground = colors.modifierKeyFg,
                     borderColor = modifierBorder,
+                    shape = colors.modifierKeyShape,
                     modifier = Modifier.weight(1.25f),
                 )
             }
@@ -930,16 +1036,18 @@ private fun MiniKeyboardPreviewContent(
                 MiniKeyCap(
                     label = "१२३",
                     background = colors.modifierKeyBg,
-                    foreground = colors.mutedFg,
+                    foreground = colors.modifierKeyFg,
                     borderColor = modifierBorder,
+                    shape = colors.modifierKeyShape,
                     fontSizeSp = 6.5f,
                     modifier = Modifier.weight(1.5f),
                 )
                 MiniKeyCap(
                     label = "नेपाली",
-                    background = if (colors.isBorderless) colors.modifierKeyBg else colors.keyBg,
-                    foreground = colors.mutedFg,
+                    background = colors.spaceKeyBg,
+                    foreground = colors.spaceKeyFg,
                     borderColor = keyBorder,
+                    shape = colors.spaceKeyShape,
                     fontSizeSp = 6.5f,
                     modifier = Modifier.weight(3.8f),
                 )
@@ -948,6 +1056,7 @@ private fun MiniKeyboardPreviewContent(
                     background = colors.enterBg,
                     foreground = colors.enterFg,
                     borderColor = Color.Transparent,
+                    shape = colors.enterKeyShape,
                     fontSizeSp = 8f,
                     modifier = Modifier.weight(1.6f),
                 )
@@ -965,9 +1074,9 @@ internal fun MiniKeyCap(
     modifier: Modifier = Modifier,
     fontSizeSp: Float = 7.5f,
     cornerRadius: Dp = 3.5.dp,
+    shape: Shape = RoundedCornerShape(cornerRadius),
     lineHeight: TextUnit = TextUnit.Unspecified,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
     Box(
         modifier = modifier
             .fillMaxSize()

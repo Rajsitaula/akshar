@@ -16,13 +16,20 @@
 
 package dev.patrickgold.florisboard.ime.theme
 
+import dev.patrickgold.florisboard.ime.text.key.KeyCode
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.florisboard.lib.snygg.SnyggElementRule
+import org.florisboard.lib.snygg.SnyggRule
+import org.florisboard.lib.snygg.SnyggSelector
 import org.florisboard.lib.snygg.SnyggStylesheet
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -169,8 +176,26 @@ class PhotoThemeGeneratorTest {
                         "Surface alpha out of bounds ($label): ${p.surfaceAlpha}",
                     )
                     assertTrue(
+                        p.secondaryContainerAlpha in PHOTO_MIN_SURFACE_ALPHA..PHOTO_HARD_MAX_SURFACE_ALPHA,
+                        "Function key alpha out of bounds ($label): ${p.secondaryContainerAlpha}",
+                    )
+                    assertTrue(
+                        p.spaceSurfaceAlpha in PHOTO_MIN_SURFACE_ALPHA..PHOTO_HARD_MAX_SURFACE_ALPHA,
+                        "Space bar alpha out of bounds ($label): ${p.spaceSurfaceAlpha}",
+                    )
+                    assertTrue(
                         p.smartbarAlpha in PHOTO_MIN_SURFACE_ALPHA..PHOTO_HARD_MAX_SURFACE_ALPHA,
                         "Smartbar alpha out of bounds ($label): ${p.smartbarAlpha}",
+                    )
+                    assertNotEquals(
+                        p.surfaceRgb,
+                        p.secondaryContainerRgb,
+                        "Function key tone must differ from letter key tone ($label)",
+                    )
+                    assertNotEquals(
+                        p.surfaceRgb,
+                        p.spaceSurfaceRgb,
+                        "Space key tone must differ from letter key tone ($label)",
                     )
                     assertTrue(
                         worstCaseContrastOverLuminanceRange(
@@ -192,12 +217,30 @@ class PhotoThemeGeneratorTest {
                     )
                     assertTrue(
                         worstCaseContrastOverLuminanceRange(
+                            p.onSecondaryContainerRgb,
+                            p.secondaryContainerRgb,
+                            p.secondaryContainerAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Function key label failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            p.onSurfaceVariantRgb,
+                            p.spaceSurfaceRgb,
+                            p.spaceSurfaceAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Space label failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
                             p.onSurfaceRgb,
                             p.surfaceVariantRgb,
                             p.surfaceVariantAlpha,
                             range,
                         ) >= PHOTO_WCAG_AA_CONTRAST,
-                        "Pressed key failed WCAG AA ($label)",
+                        "Pressed key fallback failed WCAG AA ($label)",
                     )
                     assertTrue(
                         worstCaseContrastOverLuminanceRange(
@@ -217,6 +260,14 @@ class PhotoThemeGeneratorTest {
                         "Pressed Enter key label failed WCAG AA ($label)",
                     )
                     assertTrue(
+                        contrastRatio(p.onPrimaryContainerRgb, p.primaryContainerRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Primary container text failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        contrastRatio(p.onTertiaryContainerRgb, p.tertiaryContainerRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Tertiary container (caps lock) text failed WCAG AA ($label)",
+                    )
+                    assertTrue(
                         contrastRatio(p.primaryRgb, p.panelSurfaceRgb) >= PHOTO_WCAG_AA_CONTRAST,
                         "Primary accent on opaque panel surface failed WCAG AA ($label)",
                     )
@@ -225,13 +276,8 @@ class PhotoThemeGeneratorTest {
                         "Primary accent on opaque background failed WCAG AA ($label)",
                     )
                     assertTrue(
-                        worstCaseContrastOverLuminanceRange(
-                            p.secondaryRgb,
-                            p.surfaceRgb,
-                            p.surfaceAlpha,
-                            range,
-                        ) >= PHOTO_WCAG_AA_CONTRAST,
-                        "Secondary caps-lock indicator on key failed WCAG AA ($label)",
+                        contrastRatio(p.secondaryRgb, p.backgroundRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Secondary subheader on opaque background failed WCAG AA ($label)",
                     )
                     assertTrue(
                         contrastRatio(p.onAutoCommitSurfaceRgb, p.autoCommitSurfaceRgb) >= PHOTO_WCAG_AA_CONTRAST,
@@ -246,7 +292,7 @@ class PhotoThemeGeneratorTest {
                         "Popup label failed WCAG AA ($label)",
                     )
                     assertTrue(
-                        contrastRatio(p.onSurfaceRgb, p.focusedPopupSurfaceRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        contrastRatio(p.onPrimaryContainerRgb, p.focusedPopupSurfaceRgb) >= PHOTO_WCAG_AA_CONTRAST,
                         "Focused popup label failed WCAG AA ($label)",
                     )
                 }
@@ -269,16 +315,24 @@ class PhotoThemeGeneratorTest {
         val dayBlack = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = false, blackRange)
         val nightBlack = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = true, blackRange)
         assertEquals(PHOTO_MIN_SURFACE_ALPHA, nightBlack.surfaceAlpha)
+        assertEquals(PHOTO_MIN_SURFACE_ALPHA, nightBlack.secondaryContainerAlpha)
+        assertEquals(PHOTO_MIN_SURFACE_ALPHA, nightBlack.spaceSurfaceAlpha)
         assertEquals(PHOTO_MIN_SURFACE_ALPHA, nightBlack.smartbarAlpha)
         assertTrue(dayBlack.surfaceAlpha > PHOTO_MIN_SURFACE_ALPHA)
         assertTrue(dayBlack.surfaceAlpha <= PHOTO_PREFERRED_MAX_SURFACE_ALPHA)
+        assertTrue(dayBlack.secondaryContainerAlpha <= PHOTO_PREFERRED_MAX_SURFACE_ALPHA)
+        assertTrue(dayBlack.spaceSurfaceAlpha <= PHOTO_PREFERRED_MAX_SURFACE_ALPHA)
 
         val dayWhite = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = false, whiteRange)
         val nightWhite = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = true, whiteRange)
         assertEquals(PHOTO_MIN_SURFACE_ALPHA, dayWhite.surfaceAlpha)
+        assertEquals(PHOTO_MIN_SURFACE_ALPHA, dayWhite.secondaryContainerAlpha)
+        assertEquals(PHOTO_MIN_SURFACE_ALPHA, dayWhite.spaceSurfaceAlpha)
         assertEquals(PHOTO_MIN_SURFACE_ALPHA, dayWhite.smartbarAlpha)
         assertTrue(nightWhite.surfaceAlpha > PHOTO_MIN_SURFACE_ALPHA)
         assertTrue(nightWhite.surfaceAlpha <= PHOTO_PREFERRED_MAX_SURFACE_ALPHA)
+        assertTrue(nightWhite.secondaryContainerAlpha <= PHOTO_PREFERRED_MAX_SURFACE_ALPHA)
+        assertTrue(nightWhite.spaceSurfaceAlpha <= PHOTO_PREFERRED_MAX_SURFACE_ALPHA)
 
         val dayHalf = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = false, halfRange)
         val nightHalf = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = true, halfRange)
@@ -297,6 +351,8 @@ class PhotoThemeGeneratorTest {
             for (isNight in listOf(false, true)) {
                 val p = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight, singlePixelRange)
                 val keyBg = compositeOver(p.surfaceRgb, p.surfaceAlpha, color)
+                val funcBg = compositeOver(p.secondaryContainerRgb, p.secondaryContainerAlpha, color)
+                val spaceBg = compositeOver(p.spaceSurfaceRgb, p.spaceSurfaceAlpha, color)
                 val sbBg = compositeOver(p.smartbarRgb, p.smartbarAlpha, color)
                 assertTrue(
                     contrastRatio(p.onSurfaceRgb, keyBg) >= PHOTO_WCAG_AA_CONTRAST,
@@ -305,6 +361,14 @@ class PhotoThemeGeneratorTest {
                 assertTrue(
                     contrastRatio(p.onSurfaceVariantRgb, keyBg) >= PHOTO_WCAG_AA_CONTRAST,
                     "Key hint failed actual-pixel WCAG AA on ${formatHex6(color)} isNight=$isNight",
+                )
+                assertTrue(
+                    contrastRatio(p.onSecondaryContainerRgb, funcBg) >= PHOTO_WCAG_AA_CONTRAST,
+                    "Function key failed actual-pixel WCAG AA on ${formatHex6(color)} isNight=$isNight",
+                )
+                assertTrue(
+                    contrastRatio(p.onSurfaceVariantRgb, spaceBg) >= PHOTO_WCAG_AA_CONTRAST,
+                    "Space label failed actual-pixel WCAG AA on ${formatHex6(color)} isNight=$isNight",
                 )
                 assertTrue(
                     contrastRatio(p.onBackgroundRgb, sbBg) >= PHOTO_WCAG_AA_CONTRAST,
@@ -327,6 +391,8 @@ class PhotoThemeGeneratorTest {
 
         for ((name, pixels) in photos) {
             var prevKeyAlpha = Float.POSITIVE_INFINITY
+            var prevFuncAlpha = Float.POSITIVE_INFINITY
+            var prevSpaceAlpha = Float.POSITIVE_INFINITY
             var prevSmartbarAlpha = Float.POSITIVE_INFINITY
             for (dim in dims) {
                 val range = computeLuminanceRange(pixels, dim = dim)
@@ -336,11 +402,23 @@ class PhotoThemeGeneratorTest {
                     "Night key opacity increased on $name at dim=$dim (${night.surfaceAlpha} > $prevKeyAlpha)",
                 )
                 assertTrue(
+                    night.secondaryContainerAlpha <= prevFuncAlpha,
+                    "Night function key opacity increased on $name at dim=$dim " +
+                        "(${night.secondaryContainerAlpha} > $prevFuncAlpha)",
+                )
+                assertTrue(
+                    night.spaceSurfaceAlpha <= prevSpaceAlpha,
+                    "Night space opacity increased on $name at dim=$dim " +
+                        "(${night.spaceSurfaceAlpha} > $prevSpaceAlpha)",
+                )
+                assertTrue(
                     night.smartbarAlpha <= prevSmartbarAlpha,
                     "Night smartbar opacity increased on $name at dim=$dim " +
                         "(${night.smartbarAlpha} > $prevSmartbarAlpha)",
                 )
                 prevKeyAlpha = night.surfaceAlpha
+                prevFuncAlpha = night.secondaryContainerAlpha
+                prevSpaceAlpha = night.spaceSurfaceAlpha
                 prevSmartbarAlpha = night.smartbarAlpha
 
                 // Also verify WCAG AA still holds on the dimmed photo for both day and night
@@ -359,6 +437,22 @@ class PhotoThemeGeneratorTest {
                             palette.onSurfaceVariantRgb,
                             palette.surfaceRgb,
                             palette.surfaceAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            palette.onSecondaryContainerRgb,
+                            palette.secondaryContainerRgb,
+                            palette.secondaryContainerAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            palette.onSurfaceVariantRgb,
+                            palette.spaceSurfaceRgb,
+                            palette.spaceSurfaceAlpha,
                             range,
                         ) >= PHOTO_WCAG_AA_CONTRAST,
                     )
@@ -445,16 +539,45 @@ class PhotoThemeGeneratorTest {
         assertEquals(1.0, rightRange.minLuminance)
     }
 
+    private fun resolveEffectiveProps(
+        root: JsonObject,
+        elementName: String,
+        queryAttrs: Map<String, Any> = emptyMap(),
+        querySelector: SnyggSelector = SnyggSelector.NONE,
+    ): Map<String, String> {
+        val matching = mutableListOf<Pair<SnyggElementRule, JsonObject>>()
+        for ((ruleKey, elem) in root) {
+            if (ruleKey == "\$schema" || ruleKey == "@defines") continue
+            val parsedRule = SnyggRule.fromOrNull(ruleKey)
+            assertNotNull(parsedRule, "Invalid Snygg rule syntax: $ruleKey")
+            if (parsedRule !is SnyggElementRule) continue
+            if (parsedRule.elementName != elementName) continue
+            val selectorMatches = parsedRule.selector == SnyggSelector.NONE || parsedRule.selector == querySelector
+            if (!selectorMatches) continue
+            val attrsMatch = parsedRule.attributes.all { (attrKey, attrValues) ->
+                val qv = queryAttrs[attrKey]?.toString()
+                qv != null && attrValues.contains(qv)
+            }
+            if (attrsMatch) {
+                matching.add(parsedRule to elem.jsonObject)
+            }
+        }
+        matching.sortBy { it.first }
+        val resolved = linkedMapOf<String, String>()
+        for ((_, props) in matching) {
+            for ((k, v) in props) {
+                resolved[k] = v.jsonPrimitive.content
+            }
+        }
+        return resolved
+    }
+
     @Test
-    fun `buildPhotoThemeStylesheetJson emits valid Snygg v2 with zero key shadows and opaque panels`() {
-        val allowedTranslucentSurfaceRules = setOf(
-            "key",
-            "key[code=32]",
-            "smartbar-shared-actions-toggle",
-            "smartbar-action-key:pressed",
-            "smartbar-candidate-word:pressed",
-            "smartbar-candidate-clip:pressed",
-        )
+    fun `generated photo stylesheets satisfy Material 3 Expressive addendum and SnyggRule precedence`() {
+        assertFalse(KeyCode.ENTER in M3E_FUNCTION_KEY_CODES)
+        assertFalse(KeyCode.SPACE in M3E_FUNCTION_KEY_CODES)
+        assertEquals(M3E_FUNCTION_KEY_CODES.size, M3E_FUNCTION_KEY_CODES.toSet().size)
+
         val expectedOpaquePanelSurfaceRules = setOf(
             "window-move-handle[windowmode=`fixed`]",
             "window-resize-action[windowmode=`floating`]",
@@ -466,9 +589,27 @@ class PhotoThemeGeneratorTest {
             "clipboard-item-actions",
             "clipboard-clear-all-dialog",
             "inline-autofill-chip",
-            "media-emoji-key:pressed",
             "one-handed-panel-button",
             "subtype-panel-header",
+        )
+        val requiredRoleVars = listOf(
+            "--primary",
+            "--on-primary",
+            "--primary-container",
+            "--on-primary-container",
+            "--secondary-container",
+            "--on-secondary-container",
+            "--tertiary-container",
+            "--on-tertiary-container",
+            "--surface",
+            "--space-surface",
+            "--smartbar-background",
+            "--panel-surface",
+            "--popup-surface",
+            "--on-surface",
+            "--on-surface-variant",
+            "--on-background",
+            "--key-border",
         )
 
         for (isNight in listOf(false, true)) {
@@ -486,30 +627,146 @@ class PhotoThemeGeneratorTest {
 
             val root = Json.parseToJsonElement(json).jsonObject
             val defines = root["@defines"]!!.jsonObject
-            val panelSurfaceDef = defines["--panel-surface"]!!.jsonPrimitive.content
-            assertTrue(
-                panelSurfaceDef.matches(Regex("^#[0-9A-F]{6}$")),
-                "Expected opaque 6-digit hex --panel-surface, got $panelSurfaceDef",
+
+            // Exact Material 3 Expressive shape scale
+            assertEquals(M3E_SHAPE_LETTER, defines["--shape"]!!.jsonPrimitive.content)
+            assertEquals(M3E_SHAPE_VARIANT, defines["--shape-variant"]!!.jsonPrimitive.content)
+            assertEquals(M3E_SHAPE_LARGE, defines["--shape-large"]!!.jsonPrimitive.content)
+            assertEquals(M3E_SHAPE_FULL, defines["--shape-full"]!!.jsonPrimitive.content)
+
+            for (roleVar in requiredRoleVars) {
+                assertTrue(defines.containsKey(roleVar), "Missing M3E role variable $roleVar")
+            }
+
+            // Opaque roles must be 6-digit hex
+            val opaqueVars = listOf(
+                "--primary-container",
+                "--tertiary-container",
+                "--panel-surface",
+                "--popup-surface",
             )
-            assertTrue(defines.containsKey("--key-border"))
+            for (opaqueVar in opaqueVars) {
+                val value = defines[opaqueVar]!!.jsonPrimitive.content
+                assertTrue(
+                    value.matches(Regex("^#[0-9A-F]{6}$")),
+                    "Expected opaque 6-digit hex for $opaqueVar, got $value",
+                )
+            }
 
-            // Translucent keys and shared-actions toggle must disable elevation shadows and draw a subtle border
-            val keyRule = root["key"]!!.jsonObject
-            assertEquals("0dp", keyRule["shadow-elevation"]!!.jsonPrimitive.content)
-            assertEquals("var(--key-border)", keyRule["border-color"]!!.jsonPrimitive.content)
-            assertEquals("0.75dp", keyRule["border-width"]!!.jsonPrimitive.content)
+            // Letter key: resting 12dp + 0dp shadow + clip=no; pressed 20dp + primary-container
+            val letterRest = resolveEffectiveProps(root, "key", mapOf("code" to 97))
+            assertEquals("var(--surface)", letterRest["background"])
+            assertEquals("var(--on-surface)", letterRest["foreground"])
+            assertEquals("var(--shape)", letterRest["shape"])
+            assertEquals("0dp", letterRest["shadow-elevation"])
+            assertEquals("no", letterRest["clip"])
+            assertEquals("var(--key-border)", letterRest["border-color"])
+            assertEquals("0.75dp", letterRest["border-width"])
 
-            val enterRule = root["key[code=10]"]!!.jsonObject
-            assertEquals("var(--primary)", enterRule["background"]!!.jsonPrimitive.content)
-            assertEquals("var(--on-primary)", enterRule["foreground"]!!.jsonPrimitive.content)
-            assertEquals("0dp", enterRule["border-width"]!!.jsonPrimitive.content)
+            val letterPressed = resolveEffectiveProps(root, "key", mapOf("code" to 97), SnyggSelector.PRESSED)
+            assertEquals("var(--primary-container)", letterPressed["background"])
+            assertEquals("var(--on-primary-container)", letterPressed["foreground"])
+            assertEquals(M3E_SHAPE_LETTER_PRESSED, letterPressed["shape"])
+            assertEquals("0dp", letterPressed["border-width"])
 
-            val toggleRule = root["smartbar-shared-actions-toggle"]!!.jsonObject
-            assertEquals("0dp", toggleRule["shadow-elevation"]!!.jsonPrimitive.content)
-            assertEquals("var(--key-border)", toggleRule["border-color"]!!.jsonPrimitive.content)
-            assertEquals("0.75dp", toggleRule["border-width"]!!.jsonPrimitive.content)
+            // Function keys: resting secondary-container + 16dp; pressed primary-container + 50%
+            val sampleFuncCodes = listOf(
+                KeyCode.SHIFT,
+                KeyCode.DELETE,
+                KeyCode.VIEW_SYMBOLS,
+                KeyCode.IME_UI_MODE_MEDIA,
+                KeyCode.LANGUAGE_SWITCH,
+                KeyCode.PHONE_PAUSE,
+                46,
+                2404,
+            )
+            for (code in sampleFuncCodes) {
+                val rest = resolveEffectiveProps(root, "key", mapOf("code" to code))
+                assertEquals("var(--secondary-container)", rest["background"], "Function code=$code rest bg")
+                assertEquals("var(--on-secondary-container)", rest["foreground"], "Function code=$code rest fg")
+                assertEquals("var(--shape-variant)", rest["shape"], "Function code=$code rest shape")
+                assertEquals("0dp", rest["shadow-elevation"], "Function code=$code shadow")
 
-            // Every panel/popup/control uses opaque --panel-surface instead of translucent --surface
+                val pressed = resolveEffectiveProps(root, "key", mapOf("code" to code), SnyggSelector.PRESSED)
+                assertEquals("var(--primary-container)", pressed["background"], "Function code=$code pressed bg")
+                assertEquals("var(--on-primary-container)", pressed["foreground"], "Function code=$code pressed fg")
+                assertEquals("var(--shape-full)", pressed["shape"], "Function code=$code pressed shape")
+            }
+
+            // Caps Lock active state: tertiary-container + pill, no outline
+            val capsLock = resolveEffectiveProps(
+                root,
+                "key",
+                mapOf("code" to KeyCode.SHIFT, "shiftstate" to "caps_lock"),
+            )
+            assertEquals("var(--tertiary-container)", capsLock["background"])
+            assertEquals("var(--on-tertiary-container)", capsLock["foreground"])
+            assertEquals("var(--shape-full)", capsLock["shape"])
+            assertEquals("0dp", capsLock["border-width"])
+
+            // Enter: primary + bold + 50% pill; pressed primary-variant + 16dp
+            val enterRest = resolveEffectiveProps(root, "key", mapOf("code" to KeyCode.ENTER))
+            assertEquals("var(--primary)", enterRest["background"])
+            assertEquals("var(--on-primary)", enterRest["foreground"])
+            assertEquals("bold", enterRest["font-weight"])
+            assertEquals("var(--shape-full)", enterRest["shape"])
+            assertEquals("0dp", enterRest["border-width"])
+            assertEquals("0dp", enterRest["shadow-elevation"])
+
+            val enterPressed = resolveEffectiveProps(root, "key", mapOf("code" to KeyCode.ENTER), SnyggSelector.PRESSED)
+            assertEquals("var(--primary-variant)", enterPressed["background"])
+            assertEquals("var(--on-primary)", enterPressed["foreground"])
+            assertEquals("var(--shape-variant)", enterPressed["shape"])
+            assertEquals("0dp", enterPressed["border-width"])
+
+            // Space: surface-container-high (--space-surface) + 50% pill; pressed 16dp
+            val spaceRest = resolveEffectiveProps(root, "key", mapOf("code" to KeyCode.SPACE))
+            assertEquals("var(--space-surface)", spaceRest["background"])
+            assertEquals("var(--on-surface-variant)", spaceRest["foreground"])
+            assertEquals("var(--shape-full)", spaceRest["shape"])
+            assertEquals("0dp", spaceRest["shadow-elevation"])
+
+            val spacePressed = resolveEffectiveProps(root, "key", mapOf("code" to KeyCode.SPACE), SnyggSelector.PRESSED)
+            assertEquals("var(--primary-container)", spacePressed["background"])
+            assertEquals("var(--on-primary-container)", spacePressed["foreground"])
+            assertEquals("var(--shape-variant)", spacePressed["shape"])
+            assertEquals("0dp", spacePressed["border-width"])
+
+            // Smartbar toggles: 0dp shadow + 50% pill
+            val sharedToggle = resolveEffectiveProps(root, "smartbar-shared-actions-toggle")
+            assertEquals("0dp", sharedToggle["shadow-elevation"])
+            assertEquals("var(--shape-full)", sharedToggle["shape"])
+            assertEquals("var(--secondary-container)", sharedToggle["background"])
+            assertEquals("var(--on-secondary-container)", sharedToggle["foreground"])
+
+            val extToggle = resolveEffectiveProps(root, "smartbar-extended-actions-toggle")
+            assertEquals("0dp", extToggle["shadow-elevation"])
+            assertEquals("var(--shape-full)", extToggle["shape"])
+
+            // Auto-commit candidate: primary-container, bold, 50% pill, NO outline
+            val autoCommit = resolveEffectiveProps(root, "smartbar-candidate-word", mapOf("auto-commit" to 1))
+            assertEquals("var(--primary-container)", autoCommit["background"])
+            assertEquals("var(--on-primary-container)", autoCommit["foreground"])
+            assertEquals("bold", autoCommit["font-weight"])
+            assertEquals("var(--shape-full)", autoCommit["shape"])
+            assertNull(autoCommit["border-color"])
+            assertNull(autoCommit["border-width"])
+
+            // Active filter chip: primary-container, bold, 50% pill
+            val activeChip = resolveEffectiveProps(root, "clipboard-filter-chip", mapOf("state" to "active"))
+            assertEquals("var(--primary-container)", activeChip["background"])
+            assertEquals("var(--on-primary-container)", activeChip["foreground"])
+            assertEquals("bold", activeChip["font-weight"])
+            assertEquals("var(--shape-full)", activeChip["shape"])
+
+            // Emoji key: 12dp resting, 50% pressed
+            val emojiRest = resolveEffectiveProps(root, "media-emoji-key")
+            assertEquals("var(--shape)", emojiRest["shape"])
+            val emojiPressed = resolveEffectiveProps(root, "media-emoji-key", querySelector = SnyggSelector.PRESSED)
+            assertEquals("var(--shape-full)", emojiPressed["shape"])
+            assertEquals("var(--primary-container)", emojiPressed["background"])
+
+            // Every panel/popup/control uses opaque --panel-surface instead of translucent surfaces
             for (ruleName in expectedOpaquePanelSurfaceRules) {
                 val bg = root[ruleName]!!.jsonObject["background"]!!.jsonPrimitive.content
                 assertEquals("var(--panel-surface)", bg, "Rule $ruleName must use opaque --panel-surface")
@@ -537,22 +794,27 @@ class PhotoThemeGeneratorTest {
                 root["media-emoji-key-popup-box"]!!.jsonObject["background"]!!.jsonPrimitive.content,
             )
 
-            // Verify no unexpected rule still references translucent var(--surface)
+            // Verify no unexpected rule references translucent var(--surface)
             for ((ruleName, elem) in root) {
                 if (ruleName == "\$schema" || ruleName == "@defines") continue
                 val bg = elem.jsonObject["background"]?.jsonPrimitive?.content
                 if (bg == "var(--surface)") {
-                    assertTrue(
-                        ruleName in allowedTranslucentSurfaceRules,
-                        "Unexpected rule using translucent var(--surface): $ruleName",
-                    )
+                    assertEquals("key", ruleName, "Only base key rule should use translucent var(--surface)")
                 }
-                assertFalse(
-                    bg == "var(--surface)" && ruleName in expectedOpaquePanelSurfaceRules,
-                    "Panel rule $ruleName must not use translucent var(--surface)",
-                )
             }
         }
+    }
+
+    @Test
+    fun `scalePreviewCornerDp scales M3E radii cleanly and handles zero negative and NaN`() {
+        assertEquals(0f, scalePreviewCornerDp(0f))
+        assertEquals(0f, scalePreviewCornerDp(-4f))
+        assertEquals(0f, scalePreviewCornerDp(Float.NaN))
+        val letterCorner = scalePreviewCornerDp(12f)
+        val funcCorner = scalePreviewCornerDp(16f)
+        assertTrue(letterCorner in 4f..6f, "Expected ~5dp for 12dp letter key, got $letterCorner")
+        assertTrue(funcCorner > letterCorner, "Function key corner ($funcCorner) should exceed letter ($letterCorner)")
+        assertEquals(10f, scalePreviewCornerDp(100f))
     }
 
     @Test
