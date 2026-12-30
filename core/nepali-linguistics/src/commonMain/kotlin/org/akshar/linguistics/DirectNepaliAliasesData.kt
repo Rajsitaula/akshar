@@ -142,6 +142,8 @@ chhau	छौ
 chhaun	छौँ
 chheu	छेउ
 chhin	छिन्	छिन
+chhitai	छिट्टै	छिटै
+chhittai	छिट्टै
 chhu	छु
 chiya	चिया
 chiyaa	चिया
@@ -174,6 +176,7 @@ dinus	दिनुस्
 dudh	दूध
 ek	एक
 ekchoti	एकचोटि
+fachcha	फच्चा
 feri	फेरि
 gaeko	गएको
 gaena	गएन
@@ -444,6 +447,7 @@ sabda	शब्द
 sadak	सडक
 sae	सय
 sahar	सहर
+sajh	साँझ	साझ
 sakchhu	सक्छु
 sakdina	सक्दिन
 sakiena	सकिएन
@@ -478,6 +482,7 @@ sikna	सिक्न
 siksha	शिक्षा
 sikshak	शिक्षक
 sikxu	सिक्छु
+sinka	सिन्का
 sita	सित
 skul	स्कुल
 skulma	स्कुलमा

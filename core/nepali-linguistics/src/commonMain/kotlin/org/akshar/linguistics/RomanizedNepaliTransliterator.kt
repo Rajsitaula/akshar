@@ -103,7 +103,7 @@ class RomanizedNepaliTransliterator(
      */
     fun learningInputOf(token: String, overlay: UserLexiconOverlay? = null): String {
         val t = token.trim()
-        val folded = RomanWordCase.fold(t)
+        val folded = NepaliPhonetics.chatXhAsChh(RomanWordCase.fold(t))
         if (folded == t || isBypassedForm(t)) return t
         val known = RomanWordCase.nepaliEvidence(normalizedQuery(folded), lexicon, overlay, readsCuratedAliases)
         return if (known == RomanWordCase.NepaliEvidence.NONE) t else folded
@@ -112,12 +112,14 @@ class RomanizedNepaliTransliterator(
     private val readsCuratedAliases: Boolean
         get() = enhancementConfig.enabled && enhancementConfig.enableDirectNepaliAliases
 
-    private fun normalizedQuery(folded: String): String =
-        if (enhancementConfig.enabled && enhancementConfig.enableChatNormalization) {
-            NikitInspiredEnhancements.normalizeElongation(folded)
+    private fun normalizedQuery(folded: String): String {
+        val query = NepaliPhonetics.chatXhAsChh(folded)
+        return if (enhancementConfig.enabled && enhancementConfig.enableChatNormalization) {
+            NikitInspiredEnhancements.normalizeElongation(query)
         } else {
-            folded
+            query
         }
+    }
 
     private fun caseReading(
         token: String,
@@ -185,6 +187,12 @@ class RomanizedNepaliTransliterator(
         var hasExactNepaliReading = false
         var hasListedSpelling = false
         var hasStrongNepaliLooseMatch = false
+        // The best score of a word that the letters spell as they were typed.
+        var plausibleReading: Double? = null
+        fun offerReading(word: String, score: Double) {
+            offer(word, score)
+            plausibleReading = maxOf(plausibleReading ?: score, score)
+        }
         val typedExactly = HashSet<String>()
         val exactStaticWords = if (activeOverlay != null) HashSet<String>() else null
         val strictAspiration = enh.enabled && enh.enableAspirationFidelity
@@ -268,7 +276,11 @@ class RomanizedNepaliTransliterator(
                     typedExactly.add(m.entry.word)
                     exactStaticWords?.add(m.entry.word)
                 }
-                offer(m.entry.word, s)
+                if (m.quality >= PLAUSIBLE_QUALITY && !penalized) {
+                    offerReading(m.entry.word, s)
+                } else {
+                    offer(m.entry.word, s)
+                }
             }
         }
         scoreLexiconMatches(lower, penalty = 0.0)
@@ -319,7 +331,7 @@ class RomanizedNepaliTransliterator(
 
         // Morphological stem + vibhakti/verb-inflection decomposition (below exact lexicon matches).
         for ((inflected, q) in NepaliMorphologyEngine.decomposeRomanizedInflection(lower, lexicon, activeOverlay)) {
-            offer(inflected, 3.4 + 1.5 * q)
+            offerReading(inflected, 3.4 + 1.5 * q)
         }
         val hasFullReading = hasExplicitNepaliAlias || hasExactNepaliReading || hasListedSpelling
         if (enh.enabled && enh.enableEnhancedMorphology && !hasFullReading) {
@@ -329,7 +341,7 @@ class RomanizedNepaliTransliterator(
                 null
             }
             for ((inflected, q) in NepaliMorphologyEngine.decomposeEnhancedRomanizedInflection(lower, lexicon, activeOverlay, curatedStems)) {
-                offer(inflected, 3.5 + 1.5 * q)
+                offerReading(inflected, 3.5 + 1.5 * q)
             }
             if (altProbe != null) {
                 for ((inflected, q) in NepaliMorphologyEngine.decomposeRomanizedInflection(altProbe, lexicon, activeOverlay)) {
@@ -381,7 +393,21 @@ class RomanizedNepaliTransliterator(
                     }
                     2.4 * rel
                 }
-                offer(g.text, score)
+                val isWord = use == CandidateUse.NORMAL && rel >= PLAUSIBLE_LATTICE_SHARE
+                if (isWord) offerReading(g.text, score) else offer(g.text, score)
+            }
+        }
+
+        // One consonant missing or wrong (`namte`, `maste` for नमस्ते). A guess: it goes behind every
+        // word that the letters do spell, leads only with strong evidence, and is left out when the
+        // letters spell a word exactly.
+        if (enh.enabled && !hasFullReading) {
+            val typedReading = scores.values.maxOrNull()
+            lexicon.misspelledWords(lower).forEachIndexed { rank, m ->
+                if (useOf(m.entry) < CandidateUse.NORMAL) return@forEachIndexed
+                val guess = MISSPELLING_BASE - MISSPELLING_WEIGHT * m.distance + 1.2 * frequencyNorm(m.entry.frequency)
+                val limit = if (m.isConfident) plausibleReading else typedReading
+                offer(m.entry.word, if (limit == null) guess else minOf(guess, limit - MISSPELLING_MARGIN * (rank + 1)))
             }
         }
 
@@ -421,6 +447,16 @@ class RomanizedNepaliTransliterator(
                     val penalty = if (use == CandidateUse.PENALIZED) policy.transliterationCompletionMargin else 0.0
                     offer(e.word, (1.0 + 0.8 * frequencyNorm(e.frequency) - penalty).coerceAtLeast(0.1))
                 }
+            }
+        }
+
+        // `हामी` takes छौँ/यौँ. The nasal is rarely typed (`hami janchhau`), and without it the verb
+        // is the form of `तिमी`, so the first-person form goes just before the one that was typed.
+        if (NepaliGrammarPostProcessor.isFirstPersonPlural(previous) ||
+            NepaliGrammarPostProcessor.isFirstPersonPlural(prevPrev)
+        ) {
+            for ((word, score) in scores.entries.map { it.key to it.value }) {
+                if (NepaliGrammarPostProcessor.isSecondPersonVerb(word)) offer(word + "ँ", score + AGREEMENT_MARGIN)
             }
         }
 
@@ -722,6 +758,14 @@ class RomanizedNepaliTransliterator(
         private const val REJECTION_PENALTY_PER_COUNT = 0.40
         private const val MAX_REJECTION_PENALTY = 2.0
         private const val SECONDARY_VARIANT_PENALTY = 0.25
+        private const val AGREEMENT_MARGIN = 0.05
+
+        /** From this quality on, a lexicon word is what the typed letters spell and no guess. */
+        private const val PLAUSIBLE_QUALITY = 0.88
+        private const val PLAUSIBLE_LATTICE_SHARE = 0.45
+        private const val MISSPELLING_BASE = 4.6
+        private const val MISSPELLING_WEIGHT = 1.4
+        private const val MISSPELLING_MARGIN = 0.05
         private const val BOUND_STEM_PENALTY = 1.4
         private const val PHONETIC_FIDELITY_WEIGHT = 2.0
         private const val UNREQUESTED_ASPIRATION_PENALTY = 2.5

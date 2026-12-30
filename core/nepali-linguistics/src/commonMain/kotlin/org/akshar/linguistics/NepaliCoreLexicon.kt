@@ -161,6 +161,8 @@ class NepaliCoreLexicon private constructor(
         val sortedLooseKeys: Array<String>,
         /** Entries owning [sortedLooseKeys] at the same position. */
         val sortedLooseKeyEntries: Array<Entry>,
+        /** Common words by their keys with one consonant left out. */
+        val misspellings: MisspellingIndex,
     )
 
     /** Romanized phonetic indexes over core in-memory entries only, built lazily on first use. */
@@ -317,6 +319,7 @@ class NepaliCoreLexicon private constructor(
             skeletonIndex = skel,
             sortedLooseKeys = Array(keyPairs.size) { keyPairs[it].first },
             sortedLooseKeyEntries = Array(keyPairs.size) { keyPairs[it].second },
+            misspellings = MisspellingIndex(entries.map { it to keys.getValue(it.word) }),
         )
     }
 
@@ -678,6 +681,10 @@ class NepaliCoreLexicon private constructor(
         }
         return result
     }
+
+    /** Common words that the lowercase Latin token [input] misses by one consonant, closest first. */
+    internal fun misspelledWords(input: String): List<MisspellingIndex.Match> =
+        NepaliPhonetics.looseKeys(input).flatMap { romanIndex.misspellings.find(it) }
 
     /** Phonetic lookup of a lowercase Latin token against core romanizations, aliases, and binary index. */
     internal fun lookupRomanized(input: String): List<RomanMatch> {

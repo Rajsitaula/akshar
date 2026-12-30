@@ -31,7 +31,12 @@ class DateSuggestionRowTest {
     private fun row(typed: String, words: List<String>, isTransliterated: Boolean = false) = DateSuggestionRow.build(
         typed = typed,
         words = words.map { word(it) },
-        dates = DateSuggestionRow.candidatesFor(typed, today, englishOnly = !isTransliterated),
+        dates = DateSuggestionRow.candidatesFor(
+            word = typed,
+            epochDay = today,
+            englishOnly = !isTransliterated,
+            reading = words.firstOrNull()?.takeIf { isTransliterated },
+        ),
         emoji = listOf(word("E")),
         isTransliterated = isTransliterated,
     ).map { it.text.toString() }
@@ -48,6 +53,14 @@ class DateSuggestionRowTest {
         val row = row("aaja", listOf("आज", "aaja"), isTransliterated = true)
         assertEquals(listOf("आज", "२०८३ पुस १५"), row.take(2))
         assertEquals(listOf("aaja", "E"), row.takeLast(2))
+    }
+
+    @Test
+    fun `every spelling that is read as the Nepali word gives the date`() {
+        for (typed in listOf("aaj", "aj", "aja", "Aaj")) {
+            assertEquals(listOf("आज", "२०८३ पुस १५"), row(typed, listOf("आज", typed), true).take(2), typed)
+        }
+        assertEquals(listOf("E", "आजको"), row("aajako", listOf("आजको"), isTransliterated = true))
     }
 
     @Test

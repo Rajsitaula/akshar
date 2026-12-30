@@ -240,6 +240,13 @@ object NepaliGrammarPostProcessor {
         "अनुसार", "बमोजिम", "जति", "सरह", "बापत", "लगत्तै", "सँगै", "बराबर", "जस्तै", "भन्दा", "बाहेक",
     )
 
+    /** `true` for a subject that takes the verb endings `छौँ` and `यौँ`. */
+    internal fun isFirstPersonPlural(word: String?): Boolean = word != null && word in SUBJ_1P
+
+    /** `true` for a verb with an ending of `तिमी` that differs from the one of `हामी` by its nasal only. */
+    internal fun isSecondPersonVerb(word: String): Boolean =
+        word.endsWith("छौ") || word.endsWith("यौ") || word.endsWith("ेनौ")
+
     private fun applyAgreement(
         segs: MutableList<TokenSpan>,
         lexicon: NepaliCoreLexicon,
@@ -345,7 +352,7 @@ object NepaliGrammarPostProcessor {
                 // First-person probable: `म जाउँला`, `हामी जाऔँला`; `म पढुँला`, `हामी पढौँला`.
                 val plural = if (t.endsWith("उँला")) t.dropLast(4) + "औँला" else t.dropLast(4) + "ौँला"
                 segs[i] = segs[i].copy(output = plural)
-            } else if (subj == "1p" && (t.endsWith("छौ") || t.endsWith("यौ") || t.endsWith("ेनौ"))) {
+            } else if (subj == "1p" && isSecondPersonVerb(t)) {
                 segs[i] = segs[i].copy(output = t + "ँ")
             } else if (subj == "2" && (
                 t.endsWith("छौं") || t.endsWith("यौं") || t.endsWith("ेनौं") ||

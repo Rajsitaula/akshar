@@ -355,7 +355,9 @@ class NlpManager(context: Context) {
                     )
                 }
             }
-            val dates = dateSuggestions(subtype, content.composingText)
+            // The dates follow the first word of the rule-based row, also when the neural model reorders it.
+            val reading = if (key != null) suggestions.firstOrNull()?.text?.toString() else null
+            val dates = dateSuggestions(subtype, content.composingText, reading)
             fun rowOf(words: List<SuggestionCandidate>) =
                 DateSuggestionRow.build(content.composingText, words, dates, emojiSuggestions, key != null)
             val shouldAssemble = subtypeManager.activeSubtype.id == targetSubtypeId &&
@@ -379,7 +381,11 @@ class NlpManager(context: Context) {
     }
 
     /** Today's date for a word such as `today` or `आज`; none in e-mail, number, phone and date fields. */
-    private fun dateSuggestions(subtype: Subtype, composing: String): List<DateSuggestionCandidate> {
+    private fun dateSuggestions(
+        subtype: Subtype,
+        composing: String,
+        reading: String?,
+    ): List<DateSuggestionCandidate> {
         val inputAttributes = editorInstance.activeInfo.inputAttributes
         if (AksharInputPolicy.isNonTextField(inputAttributes.type) ||
             AksharInputPolicy.isEmailField(keyboardManager.activeState.keyVariation, inputAttributes.variation)
@@ -390,6 +396,7 @@ class NlpManager(context: Context) {
             word = composing,
             epochDay = currentLocalEpochDay(),
             englishOnly = subtype.nlpProviders.suggestion == LatinLanguageProvider.ProviderId,
+            reading = reading,
         )
     }
 

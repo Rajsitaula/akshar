@@ -124,10 +124,11 @@ fun bsCalendarToday(adYear: Int, adMonth: Int, adDay: Int): BsCalendarDate? = ad
 /**
  * The ways to write the visitor's own day (Gregorian, as for [bsCalendarToday]) that belong to the
  * typed [word], best first: `today` gives `2026-12-30`, `aaja` gives `२०८३ पुस १५`. Empty for other words.
+ * [reading] is the first word of the row for [word], so that every spelling of `आज` gets the date.
  */
 @JsExport
-fun dateSuggestions(word: String, adYear: Int, adMonth: Int, adDay: Int): Array<String> =
-    DateSuggestions.forWord(word, AdDate(adYear, adMonth, adDay)).toTypedArray()
+fun dateSuggestions(word: String, adYear: Int, adMonth: Int, adDay: Int, reading: String? = null): Array<String> =
+    DateSuggestions.forWord(word, AdDate(adYear, adMonth, adDay), reading = reading).toTypedArray()
 
 /** One Bikram Sambat month, or `null` outside BS 1970 to 2100. */
 @JsExport
