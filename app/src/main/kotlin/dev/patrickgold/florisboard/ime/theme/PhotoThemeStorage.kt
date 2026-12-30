@@ -44,13 +44,12 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 private const val PHOTO_JPEG_QUALITY = 88
-private const val ACCENT_SAMPLE_COLS = 24
-private const val ACCENT_SAMPLE_ROWS = 16
 
 sealed interface PhotoDecodeResult {
     data class Success(
         val bitmap: Bitmap,
         val accentSeedRgb: Int,
+        val sampleGrid: PhotoSampleGrid,
     ) : PhotoDecodeResult
 
     data class Failure(
@@ -126,9 +125,13 @@ suspend fun decodePhotoForEditor(
         } ?: return@withContext PhotoDecodeResult.Failure(PhotoValidationError.UNREADABLE)
 
         val orientedBitmap = applyExifTransform(rawBitmap, exifTransformForOrientation(exifOrientation))
-        val samples = samplePixelsForAccent(orientedBitmap)
-        val accentSeed = extractAccentColorRgb(samples)
-        PhotoDecodeResult.Success(bitmap = orientedBitmap, accentSeedRgb = accentSeed)
+        val sampleGrid = buildPhotoSampleGrid(orientedBitmap)
+        val accentSeed = extractAccentColorRgb(sampleGrid.pixels)
+        PhotoDecodeResult.Success(
+            bitmap = orientedBitmap,
+            accentSeedRgb = accentSeed,
+            sampleGrid = sampleGrid,
+        )
     } catch (ce: CancellationException) {
         throw ce
     } catch (_: OutOfMemoryError) {
@@ -176,22 +179,25 @@ private fun applyExifTransform(source: Bitmap, transform: ExifTransform): Bitmap
     return rotated
 }
 
-internal fun samplePixelsForAccent(bitmap: Bitmap): IntArray {
-    val width = bitmap.width
-    val height = bitmap.height
-    if (width <= 0 || height <= 0) return IntArray(0)
-    val cols = ACCENT_SAMPLE_COLS.coerceAtMost(width)
-    val rows = ACCENT_SAMPLE_ROWS.coerceAtMost(height)
-    val samples = IntArray(cols * rows)
-    var idx = 0
-    for (row in 0 until rows) {
-        val y = (((row + 0.5f) / rows) * height).toInt().coerceIn(0, height - 1)
-        for (col in 0 until cols) {
-            val x = (((col + 0.5f) / cols) * width).toInt().coerceIn(0, width - 1)
-            samples[idx++] = bitmap.getPixel(x, y)
+internal fun buildPhotoSampleGrid(bitmap: Bitmap): PhotoSampleGrid {
+    val width = bitmap.width.coerceAtLeast(1)
+    val height = bitmap.height.coerceAtLeast(1)
+    val gridW = width.coerceAtMost(PHOTO_LUMINANCE_GRID_MAX_DIM)
+    val gridH = height.coerceAtMost(PHOTO_LUMINANCE_GRID_MAX_DIM)
+    val scaled = if (gridW == width && gridH == height) {
+        bitmap
+    } else {
+        Bitmap.createScaledBitmap(bitmap, gridW, gridH, true)
+    }
+    val pixels = IntArray(gridW * gridH)
+    try {
+        scaled.getPixels(pixels, 0, gridW, 0, 0, gridW, gridH)
+    } finally {
+        if (scaled !== bitmap) {
+            scaled.recycle()
         }
     }
-    return samples
+    return PhotoSampleGrid(width = gridW, height = gridH, pixels = pixels)
 }
 
 /**
@@ -234,6 +240,7 @@ suspend fun savePhotoThemeExtension(
     dim: Float,
     themeName: String,
     accentSeedRgb: Int,
+    sampleGrid: PhotoSampleGrid? = null,
 ): Result<PhotoThemeSavedIds> = withContext(Dispatchers.IO) {
     runCatching {
         val cleanName = themeName.trim()
@@ -245,6 +252,15 @@ suspend fun savePhotoThemeExtension(
             .subDir(UUID.randomUUID().toString())
         try {
             stagingDir.mkdirs()
+
+            val grid = sampleGrid ?: buildPhotoSampleGrid(source)
+            val luminanceRange = sampleCroppedLuminanceRange(
+                grid = grid,
+                imageWidth = source.width,
+                imageHeight = source.height,
+                cropRect = cropRect,
+                dim = dim,
+            )
 
             val croppedBitmap = renderCroppedDimmedBitmap(
                 source = source,
@@ -263,8 +279,16 @@ suspend fun savePhotoThemeExtension(
                 croppedBitmap.recycle()
             }
 
-            val dayPalette = buildPhotoThemePalette(seedRgb = accentSeedRgb, isNight = false)
-            val nightPalette = buildPhotoThemePalette(seedRgb = accentSeedRgb, isNight = true)
+            val dayPalette = buildPhotoThemePalette(
+                seedRgb = accentSeedRgb,
+                isNight = false,
+                luminanceRange = luminanceRange,
+            )
+            val nightPalette = buildPhotoThemePalette(
+                seedRgb = accentSeedRgb,
+                isNight = true,
+                luminanceRange = luminanceRange,
+            )
             val daySheetJson = buildPhotoThemeStylesheetJson(PHOTO_THEME_IMAGE_REL_PATH, dayPalette)
             val nightSheetJson = buildPhotoThemeStylesheetJson(PHOTO_THEME_IMAGE_REL_PATH, nightPalette)
 

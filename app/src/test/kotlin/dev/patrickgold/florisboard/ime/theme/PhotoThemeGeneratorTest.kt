@@ -16,9 +16,13 @@
 
 package dev.patrickgold.florisboard.ime.theme
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.florisboard.lib.snygg.SnyggStylesheet
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -147,68 +151,407 @@ class PhotoThemeGeneratorTest {
             0xC8102E,
             0x1F5FA8,
         )
+        val ranges = listOf(
+            PhotoLuminanceRange.FULL,
+            PhotoLuminanceRange(0.0, 0.0),
+            PhotoLuminanceRange(1.0, 1.0),
+            PhotoLuminanceRange(0.215, 0.215),
+        )
 
         for (seed in extremeSeeds) {
-            for (isNight in listOf(false, true)) {
-                val p = buildPhotoThemePalette(seedRgb = seed, isNight = isNight)
-                val label = "seed=${formatHex6(seed)} isNight=$isNight"
+            for (range in ranges) {
+                for (isNight in listOf(false, true)) {
+                    val p = buildPhotoThemePalette(seedRgb = seed, isNight = isNight, luminanceRange = range)
+                    val label = "seed=${formatHex6(seed)} isNight=$isNight range=$range"
 
+                    assertTrue(
+                        p.surfaceAlpha in PHOTO_MIN_SURFACE_ALPHA..PHOTO_HARD_MAX_SURFACE_ALPHA,
+                        "Surface alpha out of bounds ($label): ${p.surfaceAlpha}",
+                    )
+                    assertTrue(
+                        p.smartbarAlpha in PHOTO_MIN_SURFACE_ALPHA..PHOTO_HARD_MAX_SURFACE_ALPHA,
+                        "Smartbar alpha out of bounds ($label): ${p.smartbarAlpha}",
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            p.onSurfaceRgb,
+                            p.surfaceRgb,
+                            p.surfaceAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Key label failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            p.onSurfaceVariantRgb,
+                            p.surfaceRgb,
+                            p.surfaceAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Key hint failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            p.onSurfaceRgb,
+                            p.surfaceVariantRgb,
+                            p.surfaceVariantAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Pressed key failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            p.onBackgroundRgb,
+                            p.smartbarRgb,
+                            p.smartbarAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Smartbar text failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        contrastRatio(p.onPrimaryRgb, p.primaryRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Enter key / primary label failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        contrastRatio(p.onPrimaryRgb, p.primaryVariantRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Pressed Enter key label failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        contrastRatio(p.primaryRgb, p.panelSurfaceRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Primary accent on opaque panel surface failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        contrastRatio(p.primaryRgb, p.backgroundRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Primary accent on opaque background failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            p.secondaryRgb,
+                            p.surfaceRgb,
+                            p.surfaceAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Secondary caps-lock indicator on key failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        contrastRatio(p.onAutoCommitSurfaceRgb, p.autoCommitSurfaceRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Auto-commit chip failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        contrastRatio(p.onSurfaceRgb, p.panelSurfaceRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Opaque panel surface text failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        contrastRatio(p.onSurfaceRgb, p.popupSurfaceRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Popup label failed WCAG AA ($label)",
+                    )
+                    assertTrue(
+                        contrastRatio(p.onSurfaceRgb, p.focusedPopupSurfaceRgb) >= PHOTO_WCAG_AA_CONTRAST,
+                        "Focused popup label failed WCAG AA ($label)",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `adaptive opacity adapts to black white half-and-half and mid-grey photos`() {
+        val blackPixels = IntArray(200) { 0xFF000000.toInt() }
+        val whitePixels = IntArray(200) { 0xFFFFFFFF.toInt() }
+        val halfPixels = IntArray(200) { i -> if (i < 100) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+        val midGreyPixels = IntArray(200) { 0xFF808080.toInt() }
+
+        val blackRange = computeLuminanceRange(blackPixels, dim = 0f)
+        val whiteRange = computeLuminanceRange(whitePixels, dim = 0f)
+        val halfRange = computeLuminanceRange(halfPixels, dim = 0f)
+        val greyRange = computeLuminanceRange(midGreyPixels, dim = 0f)
+
+        val dayBlack = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = false, blackRange)
+        val nightBlack = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = true, blackRange)
+        assertEquals(PHOTO_MIN_SURFACE_ALPHA, nightBlack.surfaceAlpha)
+        assertEquals(PHOTO_MIN_SURFACE_ALPHA, nightBlack.smartbarAlpha)
+        assertTrue(dayBlack.surfaceAlpha > PHOTO_MIN_SURFACE_ALPHA)
+        assertTrue(dayBlack.surfaceAlpha <= PHOTO_PREFERRED_MAX_SURFACE_ALPHA)
+
+        val dayWhite = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = false, whiteRange)
+        val nightWhite = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = true, whiteRange)
+        assertEquals(PHOTO_MIN_SURFACE_ALPHA, dayWhite.surfaceAlpha)
+        assertEquals(PHOTO_MIN_SURFACE_ALPHA, dayWhite.smartbarAlpha)
+        assertTrue(nightWhite.surfaceAlpha > PHOTO_MIN_SURFACE_ALPHA)
+        assertTrue(nightWhite.surfaceAlpha <= PHOTO_PREFERRED_MAX_SURFACE_ALPHA)
+
+        val dayHalf = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = false, halfRange)
+        val nightHalf = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = true, halfRange)
+        assertEquals(dayBlack.surfaceAlpha, dayHalf.surfaceAlpha)
+        assertEquals(nightWhite.surfaceAlpha, nightHalf.surfaceAlpha)
+
+        val dayGrey = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = false, greyRange)
+        val nightGrey = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = true, greyRange)
+        assertTrue(dayGrey.surfaceAlpha < dayBlack.surfaceAlpha)
+        assertEquals(PHOTO_MIN_SURFACE_ALPHA, nightGrey.surfaceAlpha)
+
+        // Verify exact WCAG AA on actual pixel colors (including saturated primaries)
+        val saturatedColors = listOf(0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0x808080, 0x000000, 0xFFFFFF)
+        for (color in saturatedColors) {
+            val singlePixelRange = computeLuminanceRange(IntArray(64) { (0xFF shl 24) or color }, dim = 0f)
+            for (isNight in listOf(false, true)) {
+                val p = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight, singlePixelRange)
+                val keyBg = compositeOver(p.surfaceRgb, p.surfaceAlpha, color)
+                val sbBg = compositeOver(p.smartbarRgb, p.smartbarAlpha, color)
                 assertTrue(
-                    worstCaseContrastRatio(p.onSurfaceRgb, p.surfaceRgb, p.surfaceAlpha) >= 4.5,
-                    "Key label failed WCAG AA ($label)",
+                    contrastRatio(p.onSurfaceRgb, keyBg) >= PHOTO_WCAG_AA_CONTRAST,
+                    "Key label failed actual-pixel WCAG AA on ${formatHex6(color)} isNight=$isNight",
                 )
                 assertTrue(
-                    worstCaseContrastRatio(p.onSurfaceVariantRgb, p.surfaceRgb, p.surfaceAlpha) >= 4.5,
-                    "Key hint failed WCAG AA ($label)",
+                    contrastRatio(p.onSurfaceVariantRgb, keyBg) >= PHOTO_WCAG_AA_CONTRAST,
+                    "Key hint failed actual-pixel WCAG AA on ${formatHex6(color)} isNight=$isNight",
                 )
                 assertTrue(
-                    worstCaseContrastRatio(p.onSurfaceRgb, p.surfaceVariantRgb, p.surfaceVariantAlpha) >= 4.5,
-                    "Pressed key failed WCAG AA ($label)",
-                )
-                assertTrue(
-                    worstCaseContrastRatio(p.onBackgroundRgb, p.smartbarRgb, p.smartbarAlpha) >= 4.5,
-                    "Smartbar text failed WCAG AA ($label)",
-                )
-                assertTrue(
-                    contrastRatio(p.onPrimaryRgb, p.primaryRgb) >= 4.5,
-                    "Primary button label failed WCAG AA ($label)",
-                )
-                assertTrue(
-                    contrastRatio(p.onPrimaryRgb, p.primaryVariantRgb) >= 4.5,
-                    "Primary pressed label failed WCAG AA ($label)",
-                )
-                assertTrue(
-                    worstCaseContrastRatio(p.primaryRgb, p.surfaceRgb, p.surfaceAlpha) >= 4.5,
-                    "Primary foreground on surface failed WCAG AA ($label)",
-                )
-                assertTrue(
-                    contrastRatio(p.onAutoCommitSurfaceRgb, p.autoCommitSurfaceRgb) >= 4.5,
-                    "Auto-commit chip failed WCAG AA ($label)",
-                )
-                assertTrue(
-                    contrastRatio(p.onSurfaceRgb, p.popupSurfaceRgb) >= 4.5,
-                    "Popup label failed WCAG AA ($label)",
-                )
-                assertTrue(
-                    contrastRatio(p.onSurfaceRgb, p.focusedPopupSurfaceRgb) >= 4.5,
-                    "Focused popup label failed WCAG AA ($label)",
+                    contrastRatio(p.onBackgroundRgb, sbBg) >= PHOTO_WCAG_AA_CONTRAST,
+                    "Smartbar text failed actual-pixel WCAG AA on ${formatHex6(color)} isNight=$isNight",
                 )
             }
         }
     }
 
     @Test
-    fun `buildPhotoThemeStylesheetJson emits valid Snygg v2 stylesheets for day and night`() {
+    fun `higher dim never increases night key or smartbar opacity`() {
+        val photos = mapOf(
+            "black" to IntArray(200) { 0xFF000000.toInt() },
+            "white" to IntArray(200) { 0xFFFFFFFF.toInt() },
+            "half" to IntArray(200) { i -> if (i < 100) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() },
+            "midGrey" to IntArray(200) { 0xFF808080.toInt() },
+            "brightCyan" to IntArray(200) { 0xFF33E6FF.toInt() },
+        )
+        val dims = listOf(0.0f, 0.15f, 0.30f, 0.45f, 0.60f, 0.75f, 0.85f)
+
+        for ((name, pixels) in photos) {
+            var prevKeyAlpha = Float.POSITIVE_INFINITY
+            var prevSmartbarAlpha = Float.POSITIVE_INFINITY
+            for (dim in dims) {
+                val range = computeLuminanceRange(pixels, dim = dim)
+                val night = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = true, range)
+                assertTrue(
+                    night.surfaceAlpha <= prevKeyAlpha,
+                    "Night key opacity increased on $name at dim=$dim (${night.surfaceAlpha} > $prevKeyAlpha)",
+                )
+                assertTrue(
+                    night.smartbarAlpha <= prevSmartbarAlpha,
+                    "Night smartbar opacity increased on $name at dim=$dim " +
+                        "(${night.smartbarAlpha} > $prevSmartbarAlpha)",
+                )
+                prevKeyAlpha = night.surfaceAlpha
+                prevSmartbarAlpha = night.smartbarAlpha
+
+                // Also verify WCAG AA still holds on the dimmed photo for both day and night
+                val day = buildPhotoThemePalette(PHOTO_THEME_DEFAULT_ACCENT_RGB, isNight = false, range)
+                for (palette in listOf(day, night)) {
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            palette.onSurfaceRgb,
+                            palette.surfaceRgb,
+                            palette.surfaceAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            palette.onSurfaceVariantRgb,
+                            palette.surfaceRgb,
+                            palette.surfaceAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                    )
+                    assertTrue(
+                        worstCaseContrastOverLuminanceRange(
+                            palette.onBackgroundRgb,
+                            palette.smartbarRgb,
+                            palette.smartbarAlpha,
+                            range,
+                        ) >= PHOTO_WCAG_AA_CONTRAST,
+                    )
+                }
+            }
+        }
+
+        // Specifically verify dimming a bright white photo actually lowers night key opacity
+        val nightWhite0 = buildPhotoThemePalette(
+            PHOTO_THEME_DEFAULT_ACCENT_RGB,
+            isNight = true,
+            computeLuminanceRange(photos.getValue("white"), dim = 0.0f),
+        )
+        val nightWhite35 = buildPhotoThemePalette(
+            PHOTO_THEME_DEFAULT_ACCENT_RGB,
+            isNight = true,
+            computeLuminanceRange(photos.getValue("white"), dim = 0.35f),
+        )
+        val nightWhite50 = buildPhotoThemePalette(
+            PHOTO_THEME_DEFAULT_ACCENT_RGB,
+            isNight = true,
+            computeLuminanceRange(photos.getValue("white"), dim = 0.50f),
+        )
+        assertTrue(nightWhite35.surfaceAlpha < nightWhite0.surfaceAlpha)
+        assertTrue(nightWhite50.surfaceAlpha <= nightWhite35.surfaceAlpha)
+        assertEquals(PHOTO_MIN_SURFACE_ALPHA, nightWhite50.surfaceAlpha)
+    }
+
+    @Test
+    fun `chooseAdaptiveSurfaceAlpha allows headroom up to 0_92 and ignores 1 percent outlier`() {
+        // Muted foreground needing > 0.86 opacity over black reaches into (0.86, 0.92]
+        val neededAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = 0xFFFFFF,
+            foregroundRgbs = listOf(0x5E6676),
+            luminanceRange = PhotoLuminanceRange(0.0, 0.0),
+        )
+        assertTrue(neededAlpha > PHOTO_PREFERRED_MAX_SURFACE_ALPHA, "Expected > 0.86, got $neededAlpha")
+        assertTrue(neededAlpha <= PHOTO_HARD_MAX_SURFACE_ALPHA, "Expected <= 0.92, got $neededAlpha")
+
+        // Impossible contrast still caps cleanly at hard max 0.92
+        val capped = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = 0xFFFFFF,
+            foregroundRgbs = listOf(0xCCCCCC),
+            luminanceRange = PhotoLuminanceRange(0.0, 0.0),
+        )
+        assertEquals(PHOTO_HARD_MAX_SURFACE_ALPHA, capped)
+
+        // 1% hot white pixel on a black photo is trimmed by 2nd-98th percentile
+        val mostlyBlack = IntArray(100) { i -> if (i == 0) 0xFFFFFFFF.toInt() else 0xFF000000.toInt() }
+        val trimmedRange = computeLuminanceRange(mostlyBlack, dim = 0f)
+        assertEquals(0.0, trimmedRange.maxLuminance)
+
+        // Crop panning across a split grid updates sampled luminance range
+        val gridW = 20
+        val gridH = 10
+        val splitPixels = IntArray(gridW * gridH) { idx ->
+            val x = idx % gridW
+            if (x < gridW / 2) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+        }
+        val grid = PhotoSampleGrid(gridW, gridH, splitPixels)
+        val leftRange = sampleCroppedLuminanceRange(
+            grid = grid,
+            imageWidth = 2000,
+            imageHeight = 1000,
+            cropRect = PhotoCropRect(0, 0, 900, 1000),
+            dim = 0f,
+        )
+        val rightRange = sampleCroppedLuminanceRange(
+            grid = grid,
+            imageWidth = 2000,
+            imageHeight = 1000,
+            cropRect = PhotoCropRect(1100, 0, 2000, 1000),
+            dim = 0f,
+        )
+        assertEquals(0.0, leftRange.maxLuminance)
+        assertEquals(1.0, rightRange.minLuminance)
+    }
+
+    @Test
+    fun `buildPhotoThemeStylesheetJson emits valid Snygg v2 with zero key shadows and opaque panels`() {
+        val allowedTranslucentSurfaceRules = setOf(
+            "key",
+            "key[code=32]",
+            "smartbar-shared-actions-toggle",
+            "smartbar-action-key:pressed",
+            "smartbar-candidate-word:pressed",
+            "smartbar-candidate-clip:pressed",
+        )
+        val expectedOpaquePanelSurfaceRules = setOf(
+            "window-move-handle[windowmode=`fixed`]",
+            "window-resize-action[windowmode=`floating`]",
+            "smartbar-actions-editor-header",
+            "clipboard-header",
+            "clipboard-filter-chip",
+            "clipboard-item",
+            "clipboard-item-popup",
+            "clipboard-item-actions",
+            "clipboard-clear-all-dialog",
+            "inline-autofill-chip",
+            "media-emoji-key:pressed",
+            "one-handed-panel-button",
+            "subtype-panel-header",
+        )
+
         for (isNight in listOf(false, true)) {
-            val palette = buildPhotoThemePalette(seedRgb = 0x2E7D32, isNight = isNight)
+            val range = if (isNight) PhotoLuminanceRange(0.0, 0.2) else PhotoLuminanceRange(0.8, 1.0)
+            val palette = buildPhotoThemePalette(seedRgb = 0x2E7D32, isNight = isNight, luminanceRange = range)
             val json = buildPhotoThemeStylesheetJson(PHOTO_THEME_IMAGE_REL_PATH, palette)
             assertTrue(json.contains("uri(`flex:/images/photo.jpg`)"))
             assertTrue(json.contains("\"content-scale\": \"crop\""))
+
             val parsed = SnyggStylesheet.fromJson(json)
             assertTrue(
                 parsed.isSuccess,
                 "Failed to parse generated stylesheet (isNight=$isNight): ${parsed.exceptionOrNull()}",
             )
+
+            val root = Json.parseToJsonElement(json).jsonObject
+            val defines = root["@defines"]!!.jsonObject
+            val panelSurfaceDef = defines["--panel-surface"]!!.jsonPrimitive.content
+            assertTrue(
+                panelSurfaceDef.matches(Regex("^#[0-9A-F]{6}$")),
+                "Expected opaque 6-digit hex --panel-surface, got $panelSurfaceDef",
+            )
+            assertTrue(defines.containsKey("--key-border"))
+
+            // Translucent keys and shared-actions toggle must disable elevation shadows and draw a subtle border
+            val keyRule = root["key"]!!.jsonObject
+            assertEquals("0dp", keyRule["shadow-elevation"]!!.jsonPrimitive.content)
+            assertEquals("var(--key-border)", keyRule["border-color"]!!.jsonPrimitive.content)
+            assertEquals("0.75dp", keyRule["border-width"]!!.jsonPrimitive.content)
+
+            val enterRule = root["key[code=10]"]!!.jsonObject
+            assertEquals("var(--primary)", enterRule["background"]!!.jsonPrimitive.content)
+            assertEquals("var(--on-primary)", enterRule["foreground"]!!.jsonPrimitive.content)
+            assertEquals("0dp", enterRule["border-width"]!!.jsonPrimitive.content)
+
+            val toggleRule = root["smartbar-shared-actions-toggle"]!!.jsonObject
+            assertEquals("0dp", toggleRule["shadow-elevation"]!!.jsonPrimitive.content)
+            assertEquals("var(--key-border)", toggleRule["border-color"]!!.jsonPrimitive.content)
+            assertEquals("0.75dp", toggleRule["border-width"]!!.jsonPrimitive.content)
+
+            // Every panel/popup/control uses opaque --panel-surface instead of translucent --surface
+            for (ruleName in expectedOpaquePanelSurfaceRules) {
+                val bg = root[ruleName]!!.jsonObject["background"]!!.jsonPrimitive.content
+                assertEquals("var(--panel-surface)", bg, "Rule $ruleName must use opaque --panel-surface")
+            }
+
+            // Opaque containers for panels & popups
+            assertEquals(
+                "var(--background)",
+                root["clipboard-content"]!!.jsonObject["background"]!!.jsonPrimitive.content,
+            )
+            assertEquals(
+                "var(--background)",
+                root["media"]!!.jsonObject["background"]!!.jsonPrimitive.content,
+            )
+            assertEquals(
+                "var(--background)",
+                root["smartbar-actions-overflow"]!!.jsonObject["background"]!!.jsonPrimitive.content,
+            )
+            assertEquals(
+                "var(--popup-surface)",
+                root["key-popup-box"]!!.jsonObject["background"]!!.jsonPrimitive.content,
+            )
+            assertEquals(
+                "var(--popup-surface)",
+                root["media-emoji-key-popup-box"]!!.jsonObject["background"]!!.jsonPrimitive.content,
+            )
+
+            // Verify no unexpected rule still references translucent var(--surface)
+            for ((ruleName, elem) in root) {
+                if (ruleName == "\$schema" || ruleName == "@defines") continue
+                val bg = elem.jsonObject["background"]?.jsonPrimitive?.content
+                if (bg == "var(--surface)") {
+                    assertTrue(
+                        ruleName in allowedTranslucentSurfaceRules,
+                        "Unexpected rule using translucent var(--surface): $ruleName",
+                    )
+                }
+                assertFalse(
+                    bg == "var(--surface)" && ruleName in expectedOpaquePanelSurfaceRules,
+                    "Panel rule $ruleName must not use translucent var(--surface)",
+                )
+            }
         }
     }
 

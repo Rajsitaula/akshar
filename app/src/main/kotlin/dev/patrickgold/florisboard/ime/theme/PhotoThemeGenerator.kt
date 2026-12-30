@@ -23,6 +23,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -42,6 +43,16 @@ const val MIN_PHOTO_ZOOM = 1.0f
 const val MAX_PHOTO_ZOOM = 4.0f
 const val DEFAULT_PHOTO_DIM = 0.35f
 const val MAX_PHOTO_DIM = 0.85f
+
+const val PHOTO_MIN_SURFACE_ALPHA = 0.50f
+const val PHOTO_PREFERRED_MAX_SURFACE_ALPHA = 0.86f
+const val PHOTO_HARD_MAX_SURFACE_ALPHA = 0.92f
+const val PHOTO_WCAG_AA_CONTRAST = 4.5
+const val PHOTO_LUMINANCE_GRID_MAX_DIM = 96
+const val PHOTO_LUMINANCE_LOW_PERCENTILE = 0.02
+const val PHOTO_LUMINANCE_HIGH_PERCENTILE = 0.98
+private const val PHOTO_CROP_SAMPLE_MAX_COLS = 36
+private const val PHOTO_CROP_SAMPLE_MAX_ROWS = 24
 
 const val PHOTO_THEME_IMAGE_REL_PATH = "images/photo.jpg"
 const val PHOTO_THEME_DAY_ID = "photo_day"
@@ -87,6 +98,40 @@ data class PhotoCropRect(
 }
 
 /**
+ * Robust relative luminance range (`0.0..1.0`) sampled from a cropped and dimmed photo
+ * (default 2nd to 98th percentile so isolated outlier pixels do not skew key opacity).
+ */
+data class PhotoLuminanceRange(
+    val minLuminance: Double,
+    val maxLuminance: Double,
+) {
+    init {
+        require(minLuminance in 0.0..1.0) { "minLuminance must be in 0.0..1.0" }
+        require(maxLuminance in 0.0..1.0) { "maxLuminance must be in 0.0..1.0" }
+        require(minLuminance <= maxLuminance) { "minLuminance must be <= maxLuminance" }
+    }
+
+    companion object {
+        val FULL = PhotoLuminanceRange(minLuminance = 0.0, maxLuminance = 1.0)
+    }
+}
+
+/**
+ * Compact downsampled sRGB grid computed once per decoded photo so crop luminance ranges can be
+ * recomputed cheaply while dragging or moving the Dim slider.
+ */
+class PhotoSampleGrid(
+    val width: Int,
+    val height: Int,
+    val pixels: IntArray,
+) {
+    init {
+        require(width > 0 && height > 0) { "Grid dimensions must be positive" }
+        require(pixels.size >= width * height) { "Pixel array smaller than width * height" }
+    }
+}
+
+/**
  * Resolved day or night color palette for a user photo theme.
  * All RGB values are opaque 24-bit `0xRRGGBB` integers; surface opacities are in `0f..1f`.
  */
@@ -105,6 +150,9 @@ data class PhotoThemePalette(
     val surfaceAlpha: Float,
     val surfaceVariantRgb: Int,
     val surfaceVariantAlpha: Float,
+    val panelSurfaceRgb: Int,
+    val keyBorderRgb: Int,
+    val keyBorderAlpha: Float,
     val autoCommitSurfaceRgb: Int,
     val onAutoCommitSurfaceRgb: Int,
     val popupSurfaceRgb: Int,
@@ -255,13 +303,17 @@ fun computePhotoOutputSize(
     return targetW to targetH
 }
 
+private val SRGB_LINEAR_LUT: DoubleArray = DoubleArray(256) { i ->
+    linearizeChannel(i / 255.0)
+}
+
 /**
  * Computes the WCAG 2.1 relative luminance of a 24-bit `0xRRGGBB` sRGB color.
  */
 fun relativeLuminance(rgb: Int): Double {
-    val r = linearizeChannel(((rgb ushr 16) and 0xFF) / 255.0)
-    val g = linearizeChannel(((rgb ushr 8) and 0xFF) / 255.0)
-    val b = linearizeChannel((rgb and 0xFF) / 255.0)
+    val r = SRGB_LINEAR_LUT[(rgb ushr 16) and 0xFF]
+    val g = SRGB_LINEAR_LUT[(rgb ushr 8) and 0xFF]
+    val b = SRGB_LINEAR_LUT[rgb and 0xFF]
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
@@ -273,15 +325,28 @@ private fun linearizeChannel(channel: Double): Double {
     }
 }
 
+private fun greyRgbForLuminance(luminance: Double): Int {
+    val l = luminance.coerceIn(0.0, 1.0)
+    val srgb = if (l <= 0.0031308) {
+        l * 12.92
+    } else {
+        1.055 * l.pow(1.0 / 2.4) - 0.055
+    }
+    val ch = (srgb * 255.0).roundToInt().coerceIn(0, 255)
+    return (ch shl 16) or (ch shl 8) or ch
+}
+
+private fun contrastFromLuminances(l1: Double, l2: Double): Double {
+    val lighter = max(l1, l2)
+    val darker = min(l1, l2)
+    return (lighter + 0.05) / (darker + 0.05)
+}
+
 /**
  * Computes the WCAG 2.1 contrast ratio (`1.0..21.0`) between two opaque 24-bit `0xRRGGBB` colors.
  */
 fun contrastRatio(fgRgb: Int, bgRgb: Int): Double {
-    val l1 = relativeLuminance(fgRgb)
-    val l2 = relativeLuminance(bgRgb)
-    val lighter = max(l1, l2)
-    val darker = min(l1, l2)
-    return (lighter + 0.05) / (darker + 0.05)
+    return contrastFromLuminances(relativeLuminance(fgRgb), relativeLuminance(bgRgb))
 }
 
 /**
@@ -297,13 +362,185 @@ fun compositeOver(fgRgb: Int, fgAlpha: Float, bgRgb: Int): Int {
 }
 
 /**
+ * Applies a black scrim of opacity [dim] (`0f..1f`) to an sRGB pixel, matching Android's `SRC_OVER`
+ * black scrim compositing.
+ */
+fun dimPixelRgb(rgb: Int, dim: Float): Int {
+    val safeDim = if (dim.isFinite()) dim.coerceIn(0f, 1f) else 0f
+    val keep = 1f - safeDim
+    val r = (((rgb ushr 16) and 0xFF) * keep).roundToInt().coerceIn(0, 255)
+    val g = (((rgb ushr 8) and 0xFF) * keep).roundToInt().coerceIn(0, 255)
+    val b = ((rgb and 0xFF) * keep).roundToInt().coerceIn(0, 255)
+    return (r shl 16) or (g shl 8) or b
+}
+
+/**
+ * Computes the robust relative luminance range (default 2nd to 98th percentile) of [argbPixels]
+ * after applying a black scrim of opacity [dim]. Returns [PhotoLuminanceRange.FULL] if empty.
+ */
+fun computeLuminanceRange(
+    argbPixels: IntArray,
+    dim: Float = 0f,
+    lowPercentile: Double = PHOTO_LUMINANCE_LOW_PERCENTILE,
+    highPercentile: Double = PHOTO_LUMINANCE_HIGH_PERCENTILE,
+): PhotoLuminanceRange {
+    if (argbPixels.isEmpty()) return PhotoLuminanceRange.FULL
+    val safeDim = if (dim.isFinite()) dim.coerceIn(0f, 1f) else 0f
+    val luminances = DoubleArray(argbPixels.size) { i ->
+        relativeLuminance(dimPixelRgb(argbPixels[i], safeDim))
+    }
+    return luminanceRangeFromSamples(luminances, lowPercentile, highPercentile)
+}
+
+/**
+ * Samples the robust relative luminance range of [cropRect] inside a downsampled [grid] with black
+ * scrim opacity [dim]. Designed to be cheap enough for interactive dragging and slider changes.
+ */
+fun sampleCroppedLuminanceRange(
+    grid: PhotoSampleGrid,
+    imageWidth: Int,
+    imageHeight: Int,
+    cropRect: PhotoCropRect,
+    dim: Float = 0f,
+    lowPercentile: Double = PHOTO_LUMINANCE_LOW_PERCENTILE,
+    highPercentile: Double = PHOTO_LUMINANCE_HIGH_PERCENTILE,
+): PhotoLuminanceRange {
+    val safeImgW = imageWidth.coerceAtLeast(1)
+    val safeImgH = imageHeight.coerceAtLeast(1)
+    val u0 = (cropRect.left.toFloat() / safeImgW.toFloat()).coerceIn(0f, 1f)
+    val u1 = (cropRect.right.toFloat() / safeImgW.toFloat()).coerceIn(u0, 1f)
+    val v0 = (cropRect.top.toFloat() / safeImgH.toFloat()).coerceIn(0f, 1f)
+    val v1 = (cropRect.bottom.toFloat() / safeImgH.toFloat()).coerceIn(v0, 1f)
+
+    val gxStart = floor(u0 * grid.width).toInt().coerceIn(0, grid.width - 1)
+    val gxEnd = (ceil(u1 * grid.width).toInt() - 1).coerceIn(gxStart, grid.width - 1)
+    val gyStart = floor(v0 * grid.height).toInt().coerceIn(0, grid.height - 1)
+    val gyEnd = (ceil(v1 * grid.height).toInt() - 1).coerceIn(gyStart, grid.height - 1)
+
+    val spanX = gxEnd - gxStart + 1
+    val spanY = gyEnd - gyStart + 1
+    val cols = min(spanX, PHOTO_CROP_SAMPLE_MAX_COLS)
+    val rows = min(spanY, PHOTO_CROP_SAMPLE_MAX_ROWS)
+
+    val safeDim = if (dim.isFinite()) dim.coerceIn(0f, 1f) else 0f
+    val luminances = DoubleArray(cols * rows)
+    var idx = 0
+    for (r in 0 until rows) {
+        val gy = if (rows == 1) gyStart else gyStart + ((r * (spanY - 1)) / (rows - 1))
+        val rowOffset = gy * grid.width
+        for (c in 0 until cols) {
+            val gx = if (cols == 1) gxStart else gxStart + ((c * (spanX - 1)) / (cols - 1))
+            luminances[idx++] = relativeLuminance(dimPixelRgb(grid.pixels[rowOffset + gx], safeDim))
+        }
+    }
+    return luminanceRangeFromSamples(luminances, lowPercentile, highPercentile)
+}
+
+private fun luminanceRangeFromSamples(
+    luminances: DoubleArray,
+    lowPercentile: Double,
+    highPercentile: Double,
+): PhotoLuminanceRange {
+    if (luminances.isEmpty()) return PhotoLuminanceRange.FULL
+    luminances.sort()
+    val last = luminances.size - 1
+    val lowP = lowPercentile.coerceIn(0.0, 1.0)
+    val highP = highPercentile.coerceIn(lowP, 1.0)
+    val lowIdx = (last * lowP).roundToInt().coerceIn(0, last)
+    val highIdx = (last * highP).roundToInt().coerceIn(lowIdx, last)
+    return PhotoLuminanceRange(
+        minLuminance = luminances[lowIdx].coerceIn(0.0, 1.0),
+        maxLuminance = luminances[highIdx].coerceIn(0.0, 1.0),
+    )
+}
+
+private fun compositedLuminanceBounds(
+    surfaceRgb: Int,
+    surfaceAlpha: Float,
+    luminanceRange: PhotoLuminanceRange,
+): Pair<Double, Double> {
+    val lumOverBlack = relativeLuminance(compositeOver(surfaceRgb, surfaceAlpha, 0x000000))
+    val lumOverWhite = relativeLuminance(compositeOver(surfaceRgb, surfaceAlpha, 0xFFFFFF))
+    val minL = luminanceRange.minLuminance
+    val maxL = luminanceRange.maxLuminance
+
+    // Because channel compositing over sRGB luminance is concave, the linear chord lower-bounds
+    // every color (including saturated primaries) of luminance minL, while neutral grey upper-bounds
+    // every color of luminance maxL.
+    val chordMin = (1.0 - minL) * lumOverBlack + minL * lumOverWhite
+    val greyMin = relativeLuminance(compositeOver(surfaceRgb, surfaceAlpha, greyRgbForLuminance(minL)))
+    val minComp = min(chordMin, greyMin)
+
+    val chordMax = (1.0 - maxL) * lumOverBlack + maxL * lumOverWhite
+    val greyMax = relativeLuminance(compositeOver(surfaceRgb, surfaceAlpha, greyRgbForLuminance(maxL)))
+    val maxComp = max(chordMax, greyMax)
+    return minComp to maxComp
+}
+
+/**
+ * Returns the minimum WCAG contrast ratio of [fgRgb] on a semi-transparent
+ * [surfaceRgb]/[surfaceAlpha] over any background color whose luminance lies in [luminanceRange].
+ */
+fun worstCaseContrastOverLuminanceRange(
+    fgRgb: Int,
+    surfaceRgb: Int,
+    surfaceAlpha: Float,
+    luminanceRange: PhotoLuminanceRange,
+): Double {
+    val fgLum = relativeLuminance(fgRgb)
+    val (minComp, maxComp) = compositedLuminanceBounds(surfaceRgb, surfaceAlpha, luminanceRange)
+    if (fgLum >= minComp && fgLum <= maxComp) return 1.0
+    val cMin = contrastFromLuminances(fgLum, minComp)
+    val cMax = contrastFromLuminances(fgLum, maxComp)
+    return min(cMin, cMax)
+}
+
+/**
  * Returns the minimum WCAG contrast ratio of [fgRgb] on a semi-transparent [surfaceRgb]/[surfaceAlpha]
  * across the full extreme range of possible photo backgrounds (pure black and pure white).
  */
 fun worstCaseContrastRatio(fgRgb: Int, surfaceRgb: Int, surfaceAlpha: Float): Double {
-    val overBlack = compositeOver(surfaceRgb, surfaceAlpha, 0x000000)
-    val overWhite = compositeOver(surfaceRgb, surfaceAlpha, 0xFFFFFF)
-    return min(contrastRatio(fgRgb, overBlack), contrastRatio(fgRgb, overWhite))
+    return worstCaseContrastOverLuminanceRange(fgRgb, surfaceRgb, surfaceAlpha, PhotoLuminanceRange.FULL)
+}
+
+/**
+ * Picks the lowest surface opacity in `[minAlpha, maxAlpha]` (preferring `[minAlpha, preferredMaxAlpha]`
+ * and allowing up to [maxAlpha] if contrast requires more) at which every color in [foregroundRgbs]
+ * maintains at least [minContrast] WCAG contrast over [luminanceRange].
+ */
+fun chooseAdaptiveSurfaceAlpha(
+    surfaceRgb: Int,
+    foregroundRgbs: List<Int>,
+    luminanceRange: PhotoLuminanceRange,
+    minAlpha: Float = PHOTO_MIN_SURFACE_ALPHA,
+    preferredMaxAlpha: Float = PHOTO_PREFERRED_MAX_SURFACE_ALPHA,
+    maxAlpha: Float = PHOTO_HARD_MAX_SURFACE_ALPHA,
+    minContrast: Double = PHOTO_WCAG_AA_CONTRAST,
+): Float {
+    val lowPct = (minAlpha.coerceIn(0f, 1f) * 100f).roundToInt()
+    val prefPct = (preferredMaxAlpha.coerceIn(minAlpha, 1f) * 100f).roundToInt()
+    val hardPct = (maxAlpha.coerceIn(preferredMaxAlpha, 1f) * 100f).roundToInt()
+    if (foregroundRgbs.isEmpty()) return lowPct / 100f
+
+    for (pct in lowPct..prefPct) {
+        val alpha = pct / 100f
+        if (foregroundRgbs.all { fg ->
+                worstCaseContrastOverLuminanceRange(fg, surfaceRgb, alpha, luminanceRange) >= minContrast
+            }
+        ) {
+            return alpha
+        }
+    }
+    for (pct in (prefPct + 1)..hardPct) {
+        val alpha = pct / 100f
+        if (foregroundRgbs.all { fg ->
+                worstCaseContrastOverLuminanceRange(fg, surfaceRgb, alpha, luminanceRange) >= minContrast
+            }
+        ) {
+            return alpha
+        }
+    }
+    return hardPct / 100f
 }
 
 /**
@@ -356,38 +593,72 @@ fun extractAccentColorRgb(argbPixels: IntArray): Int {
 
 /**
  * Builds a complete WCAG AA compliant [PhotoThemePalette] for either day (`isNight = false`) or
- * night (`isNight = true`) from an extracted [seedRgb] accent color.
+ * night (`isNight = true`) from an extracted [seedRgb] accent color and the cropped, dimmed photo's
+ * [luminanceRange].
  *
- * Key surfaces use 0.86 opacity and smartbar uses 0.84/0.86 opacity so labels keep >= 4.5:1
- * contrast even if the underlying photo is pure black or pure white.
+ * Key and smartbar opacities adapt to [luminanceRange] (choosing the lowest opacity in
+ * `0.50..0.86`, or up to `0.92` if needed, that keeps WCAG AA >= 4.5:1) so the user's photo stays
+ * visible while labels and hints remain readable. Popups and panels use opaque [panelSurfaceRgb].
  */
-fun buildPhotoThemePalette(seedRgb: Int, isNight: Boolean): PhotoThemePalette {
+fun buildPhotoThemePalette(
+    seedRgb: Int,
+    isNight: Boolean,
+    luminanceRange: PhotoLuminanceRange = PhotoLuminanceRange.FULL,
+): PhotoThemePalette {
     val cleanSeed = seedRgb and 0xFFFFFF
     val (seedH, seedS, _) = rgbToHsl(cleanSeed)
     val accentS = if (seedS < 0.12f) seedS else seedS.coerceIn(0.45f, 0.85f)
     val secondaryH = (seedH + 35f) % 360f
 
     if (!isNight) {
+        val backgroundRgb = 0xEDEFF4
+        val panelSurfaceRgb = 0xF7F9FC
+        val smartbarRgb = 0xF8F9FC
         val surfaceRgb = 0xFFFFFF
-        val surfaceAlpha = 0.86f
+        val surfaceVariantRgb = 0xE6EBF3
+        val onBackgroundRgb = 0x14181F
+        val onSurfaceRgb = 0x14181F
+        val onSurfaceVariantRgb = 0x384152
         val onPrimary = 0xFFFFFF
+
+        val surfaceAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = surfaceRgb,
+            foregroundRgbs = listOf(onSurfaceRgb, onSurfaceVariantRgb),
+            luminanceRange = luminanceRange,
+        )
+        val pressedMinAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = surfaceVariantRgb,
+            foregroundRgbs = listOf(onSurfaceRgb),
+            luminanceRange = luminanceRange,
+            maxAlpha = 0.95f,
+        )
+        val surfaceVariantAlpha = max((surfaceAlpha + 0.08f).coerceAtMost(0.95f), pressedMinAlpha)
+        val smartbarAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = smartbarRgb,
+            foregroundRgbs = listOf(onBackgroundRgb),
+            luminanceRange = luminanceRange,
+        )
+
         val primary = findDayAccentRgb(
             hue = seedH,
             saturation = accentS,
-            surfaceRgb = surfaceRgb,
-            surfaceAlpha = surfaceAlpha,
+            panelSurfaceRgb = panelSurfaceRgb,
+            backgroundRgb = backgroundRgb,
         )
         val (pH, pS, pL) = rgbToHsl(primary)
         val primaryVariant = hslToRgb(pH, pS, (pL - 0.07f).coerceAtLeast(0.08f))
-        val secondary = findDayAccentRgb(
+        val secondary = findDaySecondaryRgb(
             hue = secondaryH,
             saturation = (accentS * 0.85f).coerceIn(0f, 0.8f),
+            panelSurfaceRgb = panelSurfaceRgb,
+            backgroundRgb = backgroundRgb,
             surfaceRgb = surfaceRgb,
             surfaceAlpha = surfaceAlpha,
+            luminanceRange = luminanceRange,
         )
         val (sH, sS, sL) = rgbToHsl(secondary)
         val secondaryVariant = hslToRgb(sH, sS, (sL - 0.07f).coerceAtLeast(0.08f))
-        val autoCommitSurface = hslToRgb(pH, min(pS, 0.35f), 0.94f)
+        val autoCommitSurface = hslToRgb(pH, min(pS, 0.25f), 0.96f)
         return PhotoThemePalette(
             isNight = false,
             primaryRgb = primary,
@@ -395,39 +666,68 @@ fun buildPhotoThemePalette(seedRgb: Int, isNight: Boolean): PhotoThemePalette {
             onPrimaryRgb = onPrimary,
             secondaryRgb = secondary,
             secondaryVariantRgb = secondaryVariant,
-            backgroundRgb = 0xEDEFF4,
+            backgroundRgb = backgroundRgb,
             backgroundVariantRgb = 0xDFE4EE,
-            smartbarRgb = 0xF8F9FC,
-            smartbarAlpha = 0.86f,
+            smartbarRgb = smartbarRgb,
+            smartbarAlpha = smartbarAlpha,
             surfaceRgb = surfaceRgb,
             surfaceAlpha = surfaceAlpha,
-            surfaceVariantRgb = 0xE6EBF3,
-            surfaceVariantAlpha = 0.90f,
+            surfaceVariantRgb = surfaceVariantRgb,
+            surfaceVariantAlpha = surfaceVariantAlpha,
+            panelSurfaceRgb = panelSurfaceRgb,
+            keyBorderRgb = 0x14181F,
+            keyBorderAlpha = 0.16f,
             autoCommitSurfaceRgb = autoCommitSurface,
             onAutoCommitSurfaceRgb = primary,
-            popupSurfaceRgb = 0xF7F9FC,
+            popupSurfaceRgb = panelSurfaceRgb,
             focusedPopupSurfaceRgb = 0xDCE5F2,
-            onBackgroundRgb = 0x14181F,
-            onSurfaceRgb = 0x14181F,
-            onSurfaceVariantRgb = 0x384152,
+            onBackgroundRgb = onBackgroundRgb,
+            onSurfaceRgb = onSurfaceRgb,
+            onSurfaceVariantRgb = onSurfaceVariantRgb,
         )
     } else {
+        val backgroundRgb = 0x10141C
+        val panelSurfaceRgb = 0x1E2534
+        val smartbarRgb = 0x12161E
         val surfaceRgb = 0x161A24
-        val surfaceAlpha = 0.86f
+        val surfaceVariantRgb = 0x262C3A
+        val onBackgroundRgb = 0xF5F7FA
+        val onSurfaceRgb = 0xF5F7FA
+        val onSurfaceVariantRgb = 0xC8D1DF
         val onPrimary = 0x111418
+
+        val surfaceAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = surfaceRgb,
+            foregroundRgbs = listOf(onSurfaceRgb, onSurfaceVariantRgb),
+            luminanceRange = luminanceRange,
+        )
+        val pressedMinAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = surfaceVariantRgb,
+            foregroundRgbs = listOf(onSurfaceRgb),
+            luminanceRange = luminanceRange,
+            maxAlpha = 0.95f,
+        )
+        val surfaceVariantAlpha = max((surfaceAlpha + 0.08f).coerceAtMost(0.95f), pressedMinAlpha)
+        val smartbarAlpha = chooseAdaptiveSurfaceAlpha(
+            surfaceRgb = smartbarRgb,
+            foregroundRgbs = listOf(onBackgroundRgb),
+            luminanceRange = luminanceRange,
+        )
+
         val primary = findNightAccentRgb(
             hue = seedH,
             saturation = accentS,
-            surfaceRgb = surfaceRgb,
-            surfaceAlpha = surfaceAlpha,
+            panelSurfaceRgb = panelSurfaceRgb,
         )
         val (pH, pS, pL) = rgbToHsl(primary)
         val primaryVariant = findNightVariantRgb(pH, pS, pL, onPrimary)
-        val secondary = findNightAccentRgb(
+        val secondary = findNightSecondaryRgb(
             hue = secondaryH,
             saturation = (accentS * 0.85f).coerceIn(0f, 0.8f),
+            panelSurfaceRgb = panelSurfaceRgb,
             surfaceRgb = surfaceRgb,
             surfaceAlpha = surfaceAlpha,
+            luminanceRange = luminanceRange,
         )
         val (sH, sS, sL) = rgbToHsl(secondary)
         val secondaryVariant = findNightVariantRgb(sH, sS, sL, onPrimary)
@@ -439,21 +739,24 @@ fun buildPhotoThemePalette(seedRgb: Int, isNight: Boolean): PhotoThemePalette {
             onPrimaryRgb = onPrimary,
             secondaryRgb = secondary,
             secondaryVariantRgb = secondaryVariant,
-            backgroundRgb = 0x10141C,
+            backgroundRgb = backgroundRgb,
             backgroundVariantRgb = 0x19202D,
-            smartbarRgb = 0x12161E,
-            smartbarAlpha = 0.86f,
+            smartbarRgb = smartbarRgb,
+            smartbarAlpha = smartbarAlpha,
             surfaceRgb = surfaceRgb,
             surfaceAlpha = surfaceAlpha,
-            surfaceVariantRgb = 0x262C3A,
-            surfaceVariantAlpha = 0.90f,
+            surfaceVariantRgb = surfaceVariantRgb,
+            surfaceVariantAlpha = surfaceVariantAlpha,
+            panelSurfaceRgb = panelSurfaceRgb,
+            keyBorderRgb = 0xFFFFFF,
+            keyBorderAlpha = 0.18f,
             autoCommitSurfaceRgb = autoCommitSurface,
             onAutoCommitSurfaceRgb = 0xF5F7FA,
-            popupSurfaceRgb = 0x1E2534,
+            popupSurfaceRgb = panelSurfaceRgb,
             focusedPopupSurfaceRgb = 0x2D384F,
-            onBackgroundRgb = 0xF5F7FA,
-            onSurfaceRgb = 0xF5F7FA,
-            onSurfaceVariantRgb = 0xC8D1DF,
+            onBackgroundRgb = onBackgroundRgb,
+            onSurfaceRgb = onSurfaceRgb,
+            onSurfaceVariantRgb = onSurfaceVariantRgb,
         )
     }
 }
@@ -461,11 +764,11 @@ fun buildPhotoThemePalette(seedRgb: Int, isNight: Boolean): PhotoThemePalette {
 private fun findDayAccentRgb(
     hue: Float,
     saturation: Float,
-    surfaceRgb: Int,
-    surfaceAlpha: Float,
+    panelSurfaceRgb: Int,
+    backgroundRgb: Int,
 ): Int {
-    // Search for the brightest lightness that keeps >= 4.8:1 contrast against white AND
-    // >= 4.6:1 contrast against the worst-case day key surface over a pure black photo.
+    // Search for the brightest lightness that keeps >= 4.8:1 against white (Enter key label)
+    // and opaque panel surfaces, and >= 4.5:1 against opaque panel backgrounds.
     var lo = 0.06f
     var hi = 0.60f
     var best = hslToRgb(hue, saturation, lo)
@@ -473,8 +776,38 @@ private fun findDayAccentRgb(
         val mid = (lo + hi) * 0.5f
         val candidate = hslToRgb(hue, saturation, mid)
         val vsWhite = contrastRatio(0xFFFFFF, candidate)
-        val vsSurface = worstCaseContrastRatio(candidate, surfaceRgb, surfaceAlpha)
-        if (vsWhite >= 4.8 && vsSurface >= 4.6) {
+        val vsPanel = contrastRatio(candidate, panelSurfaceRgb)
+        val vsBackground = contrastRatio(candidate, backgroundRgb)
+        if (vsWhite >= 4.8 && vsPanel >= 4.8 && vsBackground >= 4.5) {
+            best = candidate
+            lo = mid
+        } else {
+            hi = mid
+        }
+    }
+    return best
+}
+
+private fun findDaySecondaryRgb(
+    hue: Float,
+    saturation: Float,
+    panelSurfaceRgb: Int,
+    backgroundRgb: Int,
+    surfaceRgb: Int,
+    surfaceAlpha: Float,
+    luminanceRange: PhotoLuminanceRange,
+): Int {
+    var lo = 0.04f
+    var hi = 0.55f
+    var best = hslToRgb(hue, saturation, lo)
+    repeat(18) {
+        val mid = (lo + hi) * 0.5f
+        val candidate = hslToRgb(hue, saturation, mid)
+        val vsWhite = contrastRatio(0xFFFFFF, candidate)
+        val vsPanel = contrastRatio(candidate, panelSurfaceRgb)
+        val vsBackground = contrastRatio(candidate, backgroundRgb)
+        val vsKey = worstCaseContrastOverLuminanceRange(candidate, surfaceRgb, surfaceAlpha, luminanceRange)
+        if (vsWhite >= 4.8 && vsPanel >= 4.8 && vsBackground >= 4.5 && vsKey >= PHOTO_WCAG_AA_CONTRAST) {
             best = candidate
             lo = mid
         } else {
@@ -487,11 +820,10 @@ private fun findDayAccentRgb(
 private fun findNightAccentRgb(
     hue: Float,
     saturation: Float,
-    surfaceRgb: Int,
-    surfaceAlpha: Float,
+    panelSurfaceRgb: Int,
 ): Int {
-    // Search for the richest (lowest lightness) bright accent that keeps >= 4.8:1 contrast
-    // against dark ink (#111418) AND >= 4.8:1 against worst-case night key surface over white.
+    // Search for the richest (lowest lightness) bright accent that keeps >= 4.8:1 against dark ink
+    // (#111418, Enter key label) and opaque dark panel surfaces.
     var lo = 0.35f
     var hi = 0.90f
     var best = hslToRgb(hue, saturation, hi)
@@ -499,8 +831,35 @@ private fun findNightAccentRgb(
         val mid = (lo + hi) * 0.5f
         val candidate = hslToRgb(hue, saturation, mid)
         val vsInk = contrastRatio(0x111418, candidate)
-        val vsSurface = worstCaseContrastRatio(candidate, surfaceRgb, surfaceAlpha)
-        if (vsInk >= 4.8 && vsSurface >= 4.8) {
+        val vsPanel = contrastRatio(candidate, panelSurfaceRgb)
+        if (vsInk >= 4.8 && vsPanel >= 4.8) {
+            best = candidate
+            hi = mid
+        } else {
+            lo = mid
+        }
+    }
+    return best
+}
+
+private fun findNightSecondaryRgb(
+    hue: Float,
+    saturation: Float,
+    panelSurfaceRgb: Int,
+    surfaceRgb: Int,
+    surfaceAlpha: Float,
+    luminanceRange: PhotoLuminanceRange,
+): Int {
+    var lo = 0.40f
+    var hi = 0.96f
+    var best = hslToRgb(hue, saturation, hi)
+    repeat(18) {
+        val mid = (lo + hi) * 0.5f
+        val candidate = hslToRgb(hue, saturation, mid)
+        val vsInk = contrastRatio(0x111418, candidate)
+        val vsPanel = contrastRatio(candidate, panelSurfaceRgb)
+        val vsKey = worstCaseContrastOverLuminanceRange(candidate, surfaceRgb, surfaceAlpha, luminanceRange)
+        if (vsInk >= 4.8 && vsPanel >= 4.8 && vsKey >= PHOTO_WCAG_AA_CONTRAST) {
             best = candidate
             hi = mid
         } else {
@@ -573,6 +932,8 @@ fun buildPhotoThemeStylesheetJson(
             put("--smartbar-background", formatRgba(palette.smartbarRgb, palette.smartbarAlpha))
             put("--surface", formatRgba(palette.surfaceRgb, palette.surfaceAlpha))
             put("--surface-variant", formatRgba(palette.surfaceVariantRgb, palette.surfaceVariantAlpha))
+            put("--panel-surface", formatHex6(palette.panelSurfaceRgb))
+            put("--key-border", formatRgba(palette.keyBorderRgb, palette.keyBorderAlpha))
             put("--auto-commit-surface", formatHex6(palette.autoCommitSurfaceRgb))
             put("--on-auto-commit-surface", formatHex6(palette.onAutoCommitSurfaceRgb))
             put("--popup-surface", formatHex6(palette.popupSurfaceRgb))
@@ -602,7 +963,7 @@ fun buildPhotoThemeStylesheetJson(
             put("shape", "rounded-corner(5%, 5%, 5%, 5%)")
         }
         putJsonObject("window-move-handle[windowmode=`fixed`]") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--primary)")
             put("font-size", "24sp")
             put("margin", "16dp 0dp")
@@ -620,7 +981,7 @@ fun buildPhotoThemeStylesheetJson(
             put("shape", "circle()")
         }
         putJsonObject("window-resize-action[windowmode=`floating`]") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--primary)")
             put("shape", "circle()")
         }
@@ -632,7 +993,9 @@ fun buildPhotoThemeStylesheetJson(
             put("foreground", "var(--on-surface)")
             put("font-size", "22sp")
             put("shape", "var(--shape)")
-            put("shadow-elevation", "2dp")
+            put("border-color", "var(--key-border)")
+            put("border-width", "0.75dp")
+            put("shadow-elevation", "0dp")
             put("text-max-lines", "1")
         }
         putJsonObject("key:pressed") {
@@ -642,6 +1005,7 @@ fun buildPhotoThemeStylesheetJson(
         putJsonObject("key[code=10]") {
             put("background", "var(--primary)")
             put("foreground", "var(--on-primary)")
+            put("border-width", "0dp")
         }
         putJsonObject("key[code=10]:pressed") {
             put("background", "var(--primary-variant)")
@@ -700,11 +1064,13 @@ fun buildPhotoThemeStylesheetJson(
             put("foreground", "var(--on-surface)")
             put("margin", "6dp")
             put("shape", "circle()")
-            put("shadow-elevation", "2dp")
+            put("border-color", "var(--key-border)")
+            put("border-width", "0.75dp")
+            put("shadow-elevation", "0dp")
         }
         putJsonObject("smartbar-extended-actions-toggle") {
             put("background", "transparent")
-            put("foreground", "var(--on-surface-variant)")
+            put("foreground", "var(--on-background)")
             put("margin", "6dp")
             put("shape", "circle()")
         }
@@ -721,6 +1087,8 @@ fun buildPhotoThemeStylesheetJson(
             put("foreground", "var(--on-background-disabled)")
         }
         putJsonObject("smartbar-actions-overflow") {
+            put("background", "var(--background)")
+            put("foreground", "var(--on-background)")
             put("margin", "4dp")
         }
         putJsonObject("smartbar-actions-overflow-customize-button") {
@@ -754,7 +1122,7 @@ fun buildPhotoThemeStylesheetJson(
             put("shape", "rounded-corner(24dp, 24dp, 0dp, 0dp)")
         }
         putJsonObject("smartbar-actions-editor-header") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
             put("font-size", "16sp")
             put("text-max-lines", "1")
@@ -843,7 +1211,8 @@ fun buildPhotoThemeStylesheetJson(
             put("foreground", "var(--spacer-color)")
         }
         putJsonObject("clipboard-header") {
-            put("foreground", "var(--on-background)")
+            put("background", "var(--panel-surface)")
+            put("foreground", "var(--on-surface)")
             put("font-size", "16sp")
         }
         putJsonObject("clipboard-header-button") {
@@ -862,6 +1231,8 @@ fun buildPhotoThemeStylesheetJson(
             put("margin", "6dp 10dp 6dp 6dp")
         }
         putJsonObject("clipboard-content") {
+            put("background", "var(--background)")
+            put("foreground", "var(--on-background)")
             put("padding", "10dp 0dp")
         }
         putJsonObject("clipboard-filter-row") {
@@ -871,7 +1242,7 @@ fun buildPhotoThemeStylesheetJson(
             put("shape", "var(--shape-variant)")
         }
         putJsonObject("clipboard-filter-chip") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
             put("margin", "4dp 4dp 0dp 4dp")
             put("padding", "8dp 4dp")
@@ -888,7 +1259,7 @@ fun buildPhotoThemeStylesheetJson(
             put("shape", "var(--shape-variant)")
         }
         putJsonObject("clipboard-item") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
             put("font-size", "14sp")
             put("margin", "4dp")
@@ -905,7 +1276,7 @@ fun buildPhotoThemeStylesheetJson(
             put("font-style", "italic")
         }
         putJsonObject("clipboard-item-popup") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
             put("font-size", "14sp")
             put("margin", "4dp")
@@ -920,7 +1291,7 @@ fun buildPhotoThemeStylesheetJson(
             put("padding", "16dp 8dp")
         }
         putJsonObject("clipboard-item-actions") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
             put("margin", "4dp")
             put("shape", "var(--shape-variant)")
@@ -934,7 +1305,7 @@ fun buildPhotoThemeStylesheetJson(
             put("margin", "4dp 0dp 0dp 0dp")
         }
         putJsonObject("clipboard-clear-all-dialog") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
             put("shape", "var(--shape-variant)")
             put("shadow-elevation", "1dp")
@@ -992,8 +1363,12 @@ fun buildPhotoThemeStylesheetJson(
             put("foreground", "var(--incognito-icon-color)")
         }
         putJsonObject("inline-autofill-chip") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
+        }
+        putJsonObject("media") {
+            put("background", "var(--background)")
+            put("foreground", "var(--on-background)")
         }
         putJsonObject("media-emoji-subheader") {
             put("font-weight", "bold")
@@ -1006,7 +1381,7 @@ fun buildPhotoThemeStylesheetJson(
             put("shape", "var(--shape)")
         }
         putJsonObject("media-emoji-key:pressed") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
         }
         putJsonObject("media-emoji-key-popup-box") {
@@ -1040,7 +1415,8 @@ fun buildPhotoThemeStylesheetJson(
         putJsonObject("one-handed-panel-button") {
             put("padding", "8dp")
             put("font-size", "24sp")
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
+            put("foreground", "var(--on-surface)")
             put("shape", "circle()")
         }
         putJsonObject("subtype-panel") {
@@ -1049,7 +1425,7 @@ fun buildPhotoThemeStylesheetJson(
             put("shape", "rounded-corner(24dp, 24dp, 0dp, 0dp)")
         }
         putJsonObject("subtype-panel-header") {
-            put("background", "var(--surface)")
+            put("background", "var(--panel-surface)")
             put("foreground", "var(--on-surface)")
             put("font-size", "18sp")
             put("padding", "12dp")

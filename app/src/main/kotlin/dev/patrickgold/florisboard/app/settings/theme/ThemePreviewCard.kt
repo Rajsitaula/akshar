@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalContext
@@ -97,6 +98,7 @@ import org.florisboard.lib.snygg.ui.rememberSnyggTheme
 import org.florisboard.lib.snygg.ui.rememberSnyggThemeQuery
 import org.florisboard.lib.snygg.ui.uriOrNull
 import org.florisboard.lib.snygg.value.SnyggAssetResolver
+import org.florisboard.lib.snygg.value.SnyggStaticColorValue
 import java.net.URI
 import java.util.UUID
 import java.util.zip.ZipFile
@@ -652,6 +654,7 @@ internal data class IllustrationColors(
     val mutedFg: Color,
     val frameOutline: Color,
     val hasBackgroundImage: Boolean = false,
+    val keyBorder: Color = Color.Unspecified,
 )
 
 /**
@@ -710,10 +713,11 @@ internal fun rememberIllustrationColors(
             }
         }
         val keyFg = keyStyle.foreground(Color.Unspecified).takeOrElse { onWindow }
-        val modifierKeyBg = if (isBorderless) {
-            lerp(windowBg, onWindow, 0.08f)
-        } else {
-            trackStyle.background(Color.Unspecified).takeOrElse { lerp(windowBg, keyBg, 0.45f) }
+        val keyBorder = (keyStyle.borderColor as? SnyggStaticColorValue)?.color ?: Color.Unspecified
+        val modifierKeyBg = when {
+            isBorderless -> lerp(windowBg, onWindow, 0.08f)
+            hasBackgroundImage && keyBg.alpha < 0.99f -> keyBg
+            else -> trackStyle.background(Color.Unspecified).takeOrElse { lerp(windowBg, keyBg, 0.45f) }
         }
         val smartbarBg = smartbarStyle.background(Color.Unspecified).takeOrElse {
             trackStyle.background(Color.Unspecified).takeOrElse { lerp(windowBg, onWindow, 0.05f) }
@@ -748,6 +752,7 @@ internal fun rememberIllustrationColors(
             mutedFg = mutedFg,
             frameOutline = frameOutline,
             hasBackgroundImage = hasBackgroundImage,
+            keyBorder = keyBorder,
         )
     }
 }
@@ -765,7 +770,23 @@ private fun MiniKeyboardPreviewContent(
     val row2 = remember { listOf("त", "थ", "द", "न", "प", "म", "र") }
     val row3 = remember { listOf("ल", "व", "स", "ह", "य") }
 
-    val keyBorder = if (colors.isBorderless) Color.Transparent else colors.frameOutline.copy(alpha = 0.10f)
+    val keyBorder = when {
+        colors.isBorderless -> Color.Transparent
+        colors.keyBorder.isSpecified -> colors.keyBorder
+        else -> colors.frameOutline.copy(alpha = 0.10f)
+    }
+    val translucentImageKeys = colors.hasBackgroundImage && !colors.isBorderless && colors.keyBg.alpha < 0.99f
+    val modifierBorder = if (translucentImageKeys) keyBorder else Color.Transparent
+    val renderedSmartbarBg = if (colors.smartbarBg.alpha < 0.99f) {
+        colors.smartbarBg
+    } else {
+        colors.smartbarBg.copy(alpha = 0.85f)
+    }
+    val smartbarSecondaryText = if (colors.hasBackgroundImage && colors.smartbarBg.alpha < 0.99f) {
+        colors.onWindow
+    } else {
+        colors.mutedFg
+    }
 
     val frameModifier = if (showWindowBackground) {
         modifier
@@ -800,7 +821,7 @@ private fun MiniKeyboardPreviewContent(
                     .fillMaxWidth()
                     .height(15.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .background(colors.smartbarBg.copy(alpha = 0.85f))
+                    .background(renderedSmartbarBg)
                     .padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -822,7 +843,7 @@ private fun MiniKeyboardPreviewContent(
                 }
                 Text(
                     text = "नेपाल",
-                    color = colors.mutedFg,
+                    color = smartbarSecondaryText,
                     fontSize = 6.5.sp,
                     maxLines = 1,
                 )
@@ -879,7 +900,7 @@ private fun MiniKeyboardPreviewContent(
                     label = "⇧",
                     background = colors.modifierKeyBg,
                     foreground = colors.mutedFg,
-                    borderColor = Color.Transparent,
+                    borderColor = modifierBorder,
                     modifier = Modifier.weight(1.25f),
                 )
                 for (glyph in row3) {
@@ -895,7 +916,7 @@ private fun MiniKeyboardPreviewContent(
                     label = "⌫",
                     background = colors.modifierKeyBg,
                     foreground = colors.mutedFg,
-                    borderColor = Color.Transparent,
+                    borderColor = modifierBorder,
                     modifier = Modifier.weight(1.25f),
                 )
             }
@@ -910,7 +931,7 @@ private fun MiniKeyboardPreviewContent(
                     label = "१२३",
                     background = colors.modifierKeyBg,
                     foreground = colors.mutedFg,
-                    borderColor = Color.Transparent,
+                    borderColor = modifierBorder,
                     fontSizeSp = 6.5f,
                     modifier = Modifier.weight(1.5f),
                 )
