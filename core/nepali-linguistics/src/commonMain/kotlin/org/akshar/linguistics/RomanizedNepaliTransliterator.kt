@@ -103,7 +103,7 @@ class RomanizedNepaliTransliterator(
      */
     fun learningInputOf(token: String, overlay: UserLexiconOverlay? = null): String {
         val t = token.trim()
-        val folded = RomanWordCase.fold(t)
+        val folded = NepaliPhonetics.chatXhAsChh(RomanWordCase.fold(t))
         if (folded == t || isBypassedForm(t)) return t
         val known = RomanWordCase.nepaliEvidence(normalizedQuery(folded), lexicon, overlay, readsCuratedAliases)
         return if (known == RomanWordCase.NepaliEvidence.NONE) t else folded
@@ -112,12 +112,14 @@ class RomanizedNepaliTransliterator(
     private val readsCuratedAliases: Boolean
         get() = enhancementConfig.enabled && enhancementConfig.enableDirectNepaliAliases
 
-    private fun normalizedQuery(folded: String): String =
-        if (enhancementConfig.enabled && enhancementConfig.enableChatNormalization) {
-            NikitInspiredEnhancements.normalizeElongation(folded)
+    private fun normalizedQuery(folded: String): String {
+        val query = NepaliPhonetics.chatXhAsChh(folded)
+        return if (enhancementConfig.enabled && enhancementConfig.enableChatNormalization) {
+            NikitInspiredEnhancements.normalizeElongation(query)
         } else {
-            folded
+            query
         }
+    }
 
     private fun caseReading(
         token: String,
@@ -424,6 +426,16 @@ class RomanizedNepaliTransliterator(
             }
         }
 
+        // `हामी` takes छौँ/यौँ. The nasal is rarely typed (`hami janchhau`), and without it the verb
+        // is the form of `तिमी`, so the first-person form goes just before the one that was typed.
+        if (NepaliGrammarPostProcessor.isFirstPersonPlural(previous) ||
+            NepaliGrammarPostProcessor.isFirstPersonPlural(prevPrev)
+        ) {
+            for ((word, score) in scores.entries.map { it.key to it.value }) {
+                if (NepaliGrammarPostProcessor.isSecondPersonVerb(word)) offer(word + "ँ", score + AGREEMENT_MARGIN)
+            }
+        }
+
         // Contextual bigram, trigram, MWE, and local user bigram boost.
         if (previous != null) {
             val mweList = lexicon.mweNextWords(previous, MWE_CONTEXT_LIMIT)
@@ -722,6 +734,7 @@ class RomanizedNepaliTransliterator(
         private const val REJECTION_PENALTY_PER_COUNT = 0.40
         private const val MAX_REJECTION_PENALTY = 2.0
         private const val SECONDARY_VARIANT_PENALTY = 0.25
+        private const val AGREEMENT_MARGIN = 0.05
         private const val BOUND_STEM_PENALTY = 1.4
         private const val PHONETIC_FIDELITY_WEIGHT = 2.0
         private const val UNREQUESTED_ASPIRATION_PENALTY = 2.5

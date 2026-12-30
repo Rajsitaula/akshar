@@ -148,6 +148,7 @@ object NepaliMorphologyEngine {
         VerbSuffix("नुपर्ने", VerbKind.NU_FAMILY, listOf("nuparne")),
         VerbSuffix("नुभयो", VerbKind.NU_FAMILY, listOf("nubhayo", "nuvayo")),
         VerbSuffix("नुहोस्", VerbKind.NU_FAMILY, listOf("nuhosh", "nuhos")),
+        VerbSuffix("नुस्", VerbKind.NU_FAMILY, listOf("nus")),
         VerbSuffix("नेछौं", VerbKind.NU_FAMILY, listOf("nechhaun", "nechaun", "nexaun")),
         VerbSuffix("नेछन्", VerbKind.NU_FAMILY, listOf("nechhan", "nechan", "nexan")),
         VerbSuffix("नेछु", VerbKind.NU_FAMILY, listOf("nechhu", "nechu", "nexu")),
