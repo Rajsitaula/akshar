@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +79,8 @@ import dev.patrickgold.florisboard.ime.theme.PHOTO_THEME_ASPECT_RATIO
 import dev.patrickgold.florisboard.ime.theme.PHOTO_THEME_DEFAULT_ACCENT_RGB
 import dev.patrickgold.florisboard.ime.theme.PHOTO_THEME_IMAGE_REL_PATH
 import dev.patrickgold.florisboard.ime.theme.PhotoDecodeResult
+import dev.patrickgold.florisboard.ime.theme.PhotoSampleGrid
+import dev.patrickgold.florisboard.ime.theme.PhotoThemePalette
 import dev.patrickgold.florisboard.ime.theme.PhotoThemeSavedIds
 import dev.patrickgold.florisboard.ime.theme.PhotoTransform
 import dev.patrickgold.florisboard.ime.theme.PhotoValidationError
@@ -86,10 +89,14 @@ import dev.patrickgold.florisboard.ime.theme.buildPhotoThemeStylesheetJson
 import dev.patrickgold.florisboard.ime.theme.clampPhotoTransform
 import dev.patrickgold.florisboard.ime.theme.computePhotoCropRect
 import dev.patrickgold.florisboard.ime.theme.decodePhotoForEditor
+import dev.patrickgold.florisboard.ime.theme.sampleCroppedLuminanceRange
 import dev.patrickgold.florisboard.ime.theme.savePhotoThemeExtension
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
 import dev.patrickgold.jetpref.material.ui.JetPrefTextField
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.florisboard.lib.android.showLongToast
 import org.florisboard.lib.color.MaterialYouFlags
 import org.florisboard.lib.compose.FlorisIconButton
@@ -97,6 +104,20 @@ import org.florisboard.lib.compose.autoMirrorForRtl
 import org.florisboard.lib.compose.stringRes
 import org.florisboard.lib.snygg.SnyggStylesheet
 import kotlin.math.roundToInt
+
+private data class PhotoPreviewInput(
+    val imageWidth: Int,
+    val imageHeight: Int,
+    val grid: PhotoSampleGrid,
+    val accentSeedRgb: Int,
+    val useNightNow: Boolean,
+    val dim: Float,
+    val zoom: Float,
+    val offsetX: Float,
+    val offsetY: Float,
+    val viewportWidth: Float,
+    val viewportHeight: Float,
+)
 
 /**
  * Simple photo theme creator: drag and pinch the picked photo inside a live keyboard preview,
@@ -120,6 +141,7 @@ internal fun PhotoThemeCreateScreen(
     val saveErrorText = stringRes(R.string.akshar__theme__photo_error_save_failed)
 
     var decodedBitmap by remember(photoUri) { mutableStateOf<Bitmap?>(null) }
+    var sampleGrid by remember(photoUri) { mutableStateOf<PhotoSampleGrid?>(null) }
     var accentSeedRgb by remember(photoUri) { mutableIntStateOf(PHOTO_THEME_DEFAULT_ACCENT_RGB) }
     var isLoading by remember(photoUri) { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
@@ -130,13 +152,52 @@ internal fun PhotoThemeCreateScreen(
     var dim by rememberSaveable(photoUri.toString()) { mutableFloatStateOf(DEFAULT_PHOTO_DIM) }
     var themeName by rememberSaveable(photoUri.toString()) { mutableStateOf(defaultName) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var appliedPalette by remember(photoUri) { mutableStateOf<PhotoThemePalette?>(null) }
+    var previewStylesheet by remember(photoUri) { mutableStateOf<SnyggStylesheet?>(null) }
 
     LaunchedEffect(photoUri) {
         isLoading = true
         when (val result = decodePhotoForEditor(context, photoUri)) {
             is PhotoDecodeResult.Success -> {
+                val vpW = if (viewportSize.width > 0) {
+                    viewportSize.width.toFloat()
+                } else {
+                    PHOTO_THEME_ASPECT_RATIO * 100f
+                }
+                val vpH = if (viewportSize.height > 0) {
+                    viewportSize.height.toFloat()
+                } else {
+                    100f
+                }
+                val (initialPalette, initialSheet) = withContext(Dispatchers.Default) {
+                    val cropRect = computePhotoCropRect(
+                        imageWidth = result.bitmap.width,
+                        imageHeight = result.bitmap.height,
+                        viewportWidth = vpW,
+                        viewportHeight = vpH,
+                        transform = PhotoTransform(zoom = zoom, offsetX = offsetX, offsetY = offsetY),
+                    )
+                    val range = sampleCroppedLuminanceRange(
+                        grid = result.sampleGrid,
+                        imageWidth = result.bitmap.width,
+                        imageHeight = result.bitmap.height,
+                        cropRect = cropRect,
+                        dim = dim,
+                    )
+                    val palette = buildPhotoThemePalette(
+                        seedRgb = result.accentSeedRgb,
+                        isNight = useNightNow,
+                        luminanceRange = range,
+                    )
+                    val json = buildPhotoThemeStylesheetJson(PHOTO_THEME_IMAGE_REL_PATH, palette)
+                    val sheet = SnyggStylesheet.fromJson(json).getOrNull() ?: FlorisImeThemeBaseStyle
+                    palette to sheet
+                }
                 decodedBitmap = result.bitmap
+                sampleGrid = result.sampleGrid
                 accentSeedRgb = result.accentSeedRgb
+                appliedPalette = initialPalette
+                previewStylesheet = initialSheet
                 isLoading = false
             }
             is PhotoDecodeResult.Failure -> {
@@ -163,10 +224,73 @@ internal fun PhotoThemeCreateScreen(
         offsetY = clamped.offsetY
     }
 
-    val previewStylesheet = remember(accentSeedRgb, useNightNow) {
-        val palette = buildPhotoThemePalette(seedRgb = accentSeedRgb, isNight = useNightNow)
-        val json = buildPhotoThemeStylesheetJson(PHOTO_THEME_IMAGE_REL_PATH, palette)
-        SnyggStylesheet.fromJson(json).getOrNull() ?: FlorisImeThemeBaseStyle
+    LaunchedEffect(photoUri, useNightNow) {
+        snapshotFlow {
+            val bitmap = decodedBitmap ?: return@snapshotFlow null
+            val grid = sampleGrid ?: return@snapshotFlow null
+            val vpW = if (viewportSize.width > 0) {
+                viewportSize.width.toFloat()
+            } else {
+                PHOTO_THEME_ASPECT_RATIO * 100f
+            }
+            val vpH = if (viewportSize.height > 0) {
+                viewportSize.height.toFloat()
+            } else {
+                100f
+            }
+            PhotoPreviewInput(
+                imageWidth = bitmap.width,
+                imageHeight = bitmap.height,
+                grid = grid,
+                accentSeedRgb = accentSeedRgb,
+                useNightNow = useNightNow,
+                dim = dim,
+                zoom = zoom,
+                offsetX = offsetX,
+                offsetY = offsetY,
+                viewportWidth = vpW,
+                viewportHeight = vpH,
+            )
+        }
+            .conflate()
+            .collect { input ->
+                if (input == null) return@collect
+                val nextPalette = withContext(Dispatchers.Default) {
+                    val cropRect = computePhotoCropRect(
+                        imageWidth = input.imageWidth,
+                        imageHeight = input.imageHeight,
+                        viewportWidth = input.viewportWidth,
+                        viewportHeight = input.viewportHeight,
+                        transform = PhotoTransform(
+                            zoom = input.zoom,
+                            offsetX = input.offsetX,
+                            offsetY = input.offsetY,
+                        ),
+                    )
+                    val range = sampleCroppedLuminanceRange(
+                        grid = input.grid,
+                        imageWidth = input.imageWidth,
+                        imageHeight = input.imageHeight,
+                        cropRect = cropRect,
+                        dim = input.dim,
+                    )
+                    buildPhotoThemePalette(
+                        seedRgb = input.accentSeedRgb,
+                        isNight = input.useNightNow,
+                        luminanceRange = range,
+                    )
+                }
+                if (nextPalette != appliedPalette) {
+                    val parsed = withContext(Dispatchers.Default) {
+                        val json = buildPhotoThemeStylesheetJson(PHOTO_THEME_IMAGE_REL_PATH, nextPalette)
+                        SnyggStylesheet.fromJson(json).getOrNull()
+                    }
+                    if (parsed != null) {
+                        appliedPalette = nextPalette
+                        previewStylesheet = parsed
+                    }
+                }
+            }
     }
 
     fun handleBack() {
@@ -259,7 +383,7 @@ internal fun PhotoThemeCreateScreen(
                             .background(Color.Black.copy(alpha = dim)),
                     )
                     KeyboardThemeMiniPreview(
-                        stylesheet = previewStylesheet,
+                        stylesheet = previewStylesheet ?: FlorisImeThemeBaseStyle,
                         materialYouFlags = MaterialYouFlags(),
                         dynamicAccentColor = Color.Unspecified,
                         isNightTheme = useNightNow,
@@ -362,6 +486,7 @@ internal fun PhotoThemeCreateScreen(
                             dim = dim,
                             themeName = cleanName,
                             accentSeedRgb = accentSeedRgb,
+                            sampleGrid = sampleGrid,
                         ).fold(
                             onSuccess = { savedIds ->
                                 isSaving = false
