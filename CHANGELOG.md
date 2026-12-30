@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Words Chosen by Sentence Context (`open-sa` Language Model Pack)
+- **Bundled offline in every edition**: a 2.5 MB Nepali word language model (94,301 words; OpenSLR 54 transcripts, Nepali Wikipedia and Wikibooks; CC BY-SA 4.0, kept as a separately licensed pack in `ime/lm/ne_NP/open-sa/`). Voice typing and typing share it. No download and no new permission.
+- **Voice typing**: word error rate 32.67 % before, 30.71 % after (FLEURS dev, 305 clips; 95 wrong words became right, 47 right words became wrong). Next-word suggestions are right more often (first place 1.40 % to 8.00 % on running text); Romanized typing is unchanged on the test sets. Measured on a Raspberry Pi 5 with a desktop JVM, not on a phone.
+- **Privacy check of the file**: no digits, addresses, e-mails or phone numbers, no word sequence seen fewer than three times, and no text of a single document can be rebuilt from it.
+
 ### Typing
 - Today's date is offered for every spelling the keyboard reads as `आज`, `मिति` or `गते` (`aaj`, `aj`, `aajaa`, `mitee`), not only for a fixed list.
 - A Roman spelling with a consonant missing or wrong leads to the common word (`namte` gives `नमस्ते`, `dhanbad` offers `धन्यवाद`). A guess comes first only with strong evidence; otherwise it is offered behind the word as typed, so names and rare words stay as they are.

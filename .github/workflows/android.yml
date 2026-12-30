@@ -143,6 +143,9 @@ jobs:
           python3 -B tools/provenance/translit_model.py --check
           python3 -B -m unittest -v tools/provenance/test_translit_model.py
 
+          python3 -B tools/provenance/language_model.py --check
+          python3 -B -m unittest -v tools/provenance/test_language_model.py
+
       - name: Verify CycloneDX 1.5 SBOM tooling, asset provenance & notice compliance
         run: |
           python3 -B -m unittest -v tools/sbom/test_sbom.py

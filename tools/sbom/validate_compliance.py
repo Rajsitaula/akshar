@@ -396,6 +396,42 @@ def shrota_pinned_sha256(prov: Dict[str, Any]) -> Dict[str, str]:
 VOICE_MODEL_SCHEMA = "akshar-voice-model-record-v1"
 TRANSLIT_MODEL_SCHEMA = "akshar-translit-model-record-v1"
 TRANSLIT_APK_PREFIX = "assets/ime/translit/"
+LANGUAGE_MODEL_SCHEMA = "akshar-language-model-pack-record-v1"
+LANGUAGE_MODEL_APK_PREFIX = "assets/ime/lm/"
+
+
+def language_model_records(prov: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The records of the bundled Nepali word language model packs (``tools/provenance/language_model.py``)."""
+    return [
+        grp["model_record"]
+        for grp in prov.get("bundled_asset_groups", [])
+        if isinstance(grp.get("model_record"), dict) and grp["model_record"].get("schema") == LANGUAGE_MODEL_SCHEMA
+    ]
+
+
+def language_model_apk_entries(prov: Dict[str, Any]) -> Dict[str, str]:
+    """APK entry -> SHA-256 of every recorded language model pack file (model, PACK.json, LICENSE)."""
+    pinned: Dict[str, str] = {}
+    for record in language_model_records(prov):
+        for entry in record.get("files", []):
+            pinned[f"{record['asset_path_in_package']}/{entry['name']}"] = entry["sha256"]
+    return pinned
+
+
+def validate_language_model_in_apk(edition: str, names: Set[str], read: Any, prov: Dict[str, Any]) -> List[str]:
+    """Every build of every edition carries the recorded language model pack byte for byte, with
+    its PACK.json and CC BY-SA 4.0 LICENSE file, and nothing unrecorded under assets/ime/lm/."""
+    errors: List[str] = []
+    pinned = language_model_apk_entries(prov)
+    present = sorted(n for n in names if n.startswith(LANGUAGE_MODEL_APK_PREFIX) and not n.endswith("/"))
+    for extra in (n for n in present if n not in pinned):
+        errors.append(f"{edition} APK contains a language model pack file without a record: {extra}")
+    for entry, expected in sorted(pinned.items()):
+        if entry not in names:
+            errors.append(f"{edition} APK is missing bundled language model pack file: {entry}")
+        elif sha256_bytes(read(entry)) != expected:
+            errors.append(f"{edition} APK {entry} does not match the pinned SHA-256")
+    return errors
 
 
 def translit_model_records(prov: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -518,6 +554,27 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
             for extra in sorted(p.name for p in model_dir.glob("*") if p.is_file() and p.name not in recorded):
                 errors.append(
                     f"Transliteration model file without a pinned SHA-256 in docs/ASSET_PROVENANCE.json: {extra}"
+                )
+
+    # Separately licensed Nepali word language model pack (CC BY-SA 4.0): every file pinned by SHA-256.
+    for record in language_model_records(json.loads(asset_prov_file.read_text(encoding="utf-8"))):
+        lm_dir = repo_root / record["asset_dir"]
+        recorded = {entry["name"]: entry["sha256"] for entry in record.get("files", [])}
+        roles = {entry.get("role") for entry in record.get("files", [])}
+        if not {"model", "manifest", "licence-notice"}.issubset(roles):
+            errors.append(
+                f"docs/ASSET_PROVENANCE.json must pin model, manifest and licence-notice for {record['display_name']}"
+            )
+        for fname, expected in recorded.items():
+            fpath = lm_dir / fname
+            if not fpath.is_file():
+                errors.append(f"Missing bundled language model pack file: {record['asset_dir']}/{fname}")
+            elif sha256_file(fpath) != expected:
+                errors.append(f"Bundled language model pack file {fname} does not match the pinned SHA-256")
+        if lm_dir.is_dir():
+            for extra in sorted(p.name for p in lm_dir.glob("*") if p.is_file() and p.name not in recorded):
+                errors.append(
+                    f"Language model pack file without a pinned SHA-256 in docs/ASSET_PROVENANCE.json: {extra}"
                 )
 
     # Edition permission guarantees, checked on the source manifests so a mistake fails before a build.
@@ -779,6 +836,7 @@ def validate_apk_packaging(
                 errors.append(f"{edition} APK contains unexpected native library: {so}")
         # The transliteration model and the runtime that runs it are in every build of every edition.
         errors.extend(validate_translit_model_in_apk(edition, names, zf.read, prov))
+        errors.extend(validate_language_model_in_apk(edition, names, zf.read, prov))
         errors.extend(validate_inference_runtime_in_apk(edition, so_files))
         # On-device voice typing (the Shrota assets) ships in the Offline Complete and Full Editions
         # only. The Strict Offline Edition links the inference runtime for one purpose: to run the

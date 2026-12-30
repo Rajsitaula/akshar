@@ -1,0 +1,16 @@
+{
+  "uniqueId": "akshar-nepali-lm-open-sa",
+  "name": "Akshar Nepali Word Language Model (open-sa pack) (CC BY-SA 4.0)",
+  "artifactVersion": "0.1.0",
+  "description": "Akshar Nepali language model, pack open-sa. Derived from: Large Nepali ASR training data set, OpenSLR 54, copyright Google (O. Kjartansson et al.: Crowd-Sourced Speech Corpora for Javanese, Sundanese, Sinhala, Nepali, and Bangladeshi Bengali. SLTU 2018). CC BY-SA 4.0. Transcripts only. Nepali Wikibooks contributors, dump of 2026-12-01, https://ne.wikibooks.org/ (CC BY-SA 4.0). Nepali Wikipedia contributors, dump of 2026-12-01, https://ne.wikipedia.org/ (CC BY-SA 4.0). Bundled offline in every edition (Strict Offline, Offline Complete and Full) under assets/ime/lm/ne_NP/open-sa/ as a separately licensed CC BY-SA 4.0 pack: ne-open-sa-3g-p1e-6g.aklm (2,483,130 bytes, SHA-256 13f33196f8f3d0732fa5ff51f880744ae30772b5306860c7715b8d08938c6d15, 94,301 words, order 3), PACK.json, and LICENSE. Statistical word 3-gram and character 4-gram probabilities estimated, entropy-pruned (1e-6), guarded against single-document reconstruction and quantised to AKLM/1 by tools/lm/lmbuild.py; no raw sentences or audio are included. Separate CC BY-SA 4.0 data pack under ime/lm/ne_NP/open-sa/. Built exclusively from CC BY-SA 4.0 sources; contains zero data from base, internal or quarantined sources, and is never merged into akshar_ne_v1.akd or Apache-2.0 source code. The licence (https://creativecommons.org/licenses/by-sa/4.0/) applies to this pack and does not extend to Akshar's Apache-2.0 source code or to the separate Nepali lexicon.",
+  "developers": [
+    {
+      "name": "The Akshar Contributors (derived from OpenSLR 54, Nepali Wikipedia and Nepali Wikibooks)",
+      "organisationUrl": "https://projectakshar.org"
+    }
+  ],
+  "website": "https://github.com/Rajsitaula/akshar/blob/main/docs/linguistics/LANGUAGE_MODEL.md",
+  "licenses": [
+    "lm-open-sa-cc-by-sa-4.0"
+  ]
+}

@@ -553,21 +553,31 @@ measured again; section 7 has them for fusion without look-ahead.
 
 ### 11.5 The path that loads a model in the app
 
-`ShrotaVoiceController.loadEngine` now looks for language model packs in the APK's assets
+`ShrotaVoiceController.loadEngine` looks for language model packs in the APK's assets
 (`ime/lm/ne_NP/<pack>/` with `PACK.json`, the licence file it names and one `.aklm` file), maps
 the model file in place, mixes several packs with the weights stored in their files, and hands
 the model and its look-ahead index to the engine. `docs/linguistics/LANGUAGE_MODEL.md`,
-section 6.1, has the rules. No pack is committed, so the build behaves as before; any failure
-means no model. Nothing is downloaded.
+section 6.1, has the rules. Following the owner's approval of 2026-12-25, the pruned 2.5 MB
+`open-sa` pack (`ne-open-sa-3g-p1e-6g.aklm`, CC BY-SA 4.0, 2,483,130 bytes, 94,301 words) is now
+bundled at `app/src/main/assets/ime/lm/ne_NP/open-sa/` in every edition; any failure still falls
+back cleanly to no model, and nothing is downloaded.
+
+**Bundled pack live + text-stage verification (2026-12-30, Raspberry Pi 5 desktop JVM 17, not
+Android; FLEURS dev only, 305 clips, 5,216 reference words):** through the live pipeline plus
+`ShrotaBenchAksharTextStage`, `live` WER drops from 32.84% to 30.89% (-1.95 pp; half A 31.72% to
+29.85%, half B 34.03% to 31.98%; 50 right->wrong, 101 wrong->right) and `grammar`/`punct` WER
+drops from 32.67% to 30.71% (-1.96 pp; half A 31.46% to 29.48%, half B 33.95% to 32.02%; 47
+right->wrong, 95 wrong->right). On cached FLEURS dev (`lab time`, 3 passes, single thread), decode
+time moves from 0.304 to 0.482 ms/s of audio, file map load is 38 to 62 ms (~0 MB managed heap),
+and `ShrotaVocabularyBound` builds in 217 ms using 4.4 MB of heap.
 
 - Compiled with kotlinc and unit-tested on the desktop JVM: the pack loader and its holder
-  (`ShrotaLanguageModelPacks.kt`, tests on a directory with the tiny models of
-  `tools/lm/fixture/`), the look-ahead index, the decoder and the dictation core.
-- Not compiled here, only by the Android build: `ShrotaVoiceController.kt` (the asset reader
-  `AssetPackFiles`, `AssetManager.list` and `openFd`, the holder in the companion) and the
-  `noCompress += "aklm"` rule in `app/build.gradle.kts`.
-- Not run anywhere: a model read from an APK on a device, its load time, the index build time
-  and memory on a phone, and dictation with a model on a phone.
+  (`LanguageModelPacks.kt`, tests on both `tools/lm/fixture/` and the bundled `open-sa` pack),
+  the look-ahead index, the decoder and the dictation core.
+- Type-checked with Android stubs on the desktop and built in CI: `AksharLanguageModels.kt`,
+  `ShrotaVoiceController.kt` and the `noCompress += "aklm"` rule in `app/build.gradle.kts`.
+- Not run on a physical phone yet: a model read from an APK on a device, its load time, the index
+  build time and memory on a phone, and dictation with a model on a phone.
 
 To reproduce this section:
 

@@ -241,4 +241,30 @@ class ShrotaLanguageModelPacksTest {
         holder.release()
         assertNull(holder.current)
     }
+
+    @Test
+    fun `the bundled open-sa pack in app assets passes its hash loads and has its licence`() {
+        val repoRoot = fixtureDir.parentFile.parentFile.parentFile
+        val assetsDir = File(repoRoot, "app/src/main/assets")
+        val files = object : LanguageModelPackFiles {
+            override fun list(dir: String): List<String> = File(assetsDir, dir).list()?.toList().orEmpty()
+            override fun read(path: String): ByteArray? = File(assetsDir, path).takeIf { it.isFile }?.readBytes()
+            override fun openModel(path: String): AksharNgramLanguageModel = AklmFiles.map(File(assetsDir, path))
+        }
+        val loaded = assertNotNull(LanguageModelPacks.load(files))
+        assertEquals(1, loaded.packs.size)
+        val pack = loaded.packs.single()
+        assertEquals("open-sa", pack.id)
+        assertEquals("CC-BY-SA-4.0", pack.licence)
+        assertEquals("ne-open-sa-3g-p1e-6g.aklm", pack.file)
+        assertTrue(pack.words >= ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS)
+        val packDir = File(assetsDir, "${LanguageModelPacks.ASSET_DIR}/${pack.id}")
+        val licenceFile = File(packDir, "LICENSE")
+        assertTrue(licenceFile.isFile && licenceFile.length() > 0L)
+        val modelFile = File(packDir, pack.file)
+        val manifestText = File(packDir, LanguageModelPacks.MANIFEST).readText(Charsets.UTF_8)
+        assertTrue(manifestText.contains(sha256(modelFile.readBytes())), "Model SHA-256 missing from PACK.json")
+        assertTrue(manifestText.contains(sha256(licenceFile.readBytes())), "Licence SHA-256 missing from PACK.json")
+        assertTrue(loaded.model.wordId("नेपाल") != NepaliLanguageModel.UNKNOWN)
+    }
 }

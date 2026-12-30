@@ -185,8 +185,9 @@ def declared_classes(manifest: object) -> List[str]:
 
 
 def stated_checksum(manifest: object, file_name: str) -> Optional[str]:
-    """The sha256 a manifest states for a file: ``outputs`` or ``files`` keyed by the file name, or a
-    manifest that describes exactly that file (``file`` and ``sha256`` side by side)."""
+    """The sha256 a manifest states for a file: ``outputs`` or ``files`` keyed by the file name,
+    a ``files`` list of ``{file, sha256}`` entries (``PACK.json``), or a manifest that describes
+    exactly that file (``file`` and ``sha256`` side by side)."""
     if not isinstance(manifest, dict):
         return None
     for key in ("outputs", "files"):
@@ -194,6 +195,13 @@ def stated_checksum(manifest: object, file_name: str) -> Optional[str]:
         if isinstance(table, dict):
             for name, entry in table.items():
                 if str(name).split("/")[-1] == file_name and isinstance(entry, dict) and entry.get("sha256"):
+                    return str(entry["sha256"]).lower()
+        elif isinstance(table, list):
+            for entry in table:
+                if not isinstance(entry, dict) or not entry.get("sha256"):
+                    continue
+                entry_name = entry.get("file") or entry.get("name")
+                if entry_name and str(entry_name).split("/")[-1] == file_name:
                     return str(entry["sha256"]).lower()
     if manifest.get("file") == file_name and manifest.get("sha256"):
         return str(manifest["sha256"]).lower()

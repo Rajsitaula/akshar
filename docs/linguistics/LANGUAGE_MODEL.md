@@ -9,14 +9,14 @@ question through one interface, `NepaliLanguageModel`.
 It is not a neural model. It has no native code, needs no network and adds no runtime
 dependency. A model is one file that is read in place, from a `ByteArray` or from a mapped file.
 
-Status on 2026-12-24: the pipeline, the file format, the reader, the run-time mixture, the
-safeguards against reconstruction and their tests exist, and two model files that follow the
-shipping rules have been built and measured. No model file is committed and no build bundles
-one; the app reads an installed pack for dictation and, since 2026-12-25, for next-word
-prediction and Romanized candidates (section 10), and without a pack every result is what it
-was. Section 8 says what has been measured (Raspberry Pi 5, Python 3 and JDK 17; nothing here is
-an Android measurement, and a lower perplexity or a higher word coverage is not a measurement of
-voice recognition) and section 9 what has not.
+Status on 2026-12-30: the pipeline, the file format, the reader, the run-time mixture, the
+safeguards against reconstruction and their tests exist, and the pruned 2.5 MB `open-sa` pack
+(`ne-open-sa-3g-p1e-6g.aklm`, 2,483,130 bytes, 94,301 words, order 3, CC BY-SA 4.0) is bundled in
+`app/src/main/assets/ime/lm/ne_NP/open-sa/` in every edition (Strict Offline, Offline Complete and
+Full) following the owner's approval of 2026-12-25. Voice dictation and typing share one mapped
+read-only model instance offline with no runtime downloads; if no pack can be read every feature
+falls back cleanly to `null`. Sections 8 and 10 record what has been measured on a Raspberry Pi 5
+desktop JVM 17 (nothing here is an Android device measurement) and section 9 records what remains.
 
 ## Contents
 
@@ -337,9 +337,11 @@ Tests (all run on the JVM with kotlinc; see section 8 for what was run):
 
 ### 6.1 Packs in the app
 
-The app looks for installed packs in its own assets and nowhere else. No pack is committed: the
-default build has none, and behaves exactly as it did before this path existed. Whether a pack
-ships is the owner's decision.
+The app looks for installed packs in its own assets and nowhere else. Every edition bundles the
+separately licensed `open-sa` pack (`app/src/main/assets/ime/lm/ne_NP/open-sa/`), holding
+`ne-open-sa-3g-p1e-6g.aklm` (2,483,130 bytes, 94,301 words, order 3), `PACK.json` and the full
+CC BY-SA 4.0 legal code in `LICENSE` (owner approval of 2026-12-25). If no usable pack is present
+or a file fails validation, the app runs without a language model as before.
 
 ```
 app/src/<source set>/assets/ime/lm/ne_NP/<pack>/
@@ -735,25 +737,27 @@ pass; the whole core module 365 tests pass.
 
 ## 9. What is not done
 
-- Nothing has run on Android: no load time, memory or speed on a phone. The app has the path
-  that reads an installed pack (section 6.1), but no pack is installed in any build, and that
-  path's Android part has only been compiled by the Android build, never run on a device.
-  Raspberry Pi numbers do not show production readiness.
-- Voice recognition with these files is measured in `benchmarks/reports/shrota-decoder-lm.md`,
-  section 11 (FLEURS dev, Raspberry Pi 5): word error rate 32.98 % without a model, 31.10 to
-  31.19 % with the open-sa files or the base and open-sa mixture. Perplexity and word coverage do
-  not stand in for it.
+- Nothing has run on a physical Android device yet: no load time, memory or speed on a phone.
+  The pruned `open-sa` pack is bundled in `app/src/main/assets/ime/lm/ne_NP/open-sa/` and tested
+  on the JVM (unit tests for `LanguageModelPacks`, `AklmFiles`, `AksharLanguageModels`, compliance
+  and packaging guards), and `AssetLanguageModelPackFiles` is type-checked against the Android
+  stubs, but on-device Android verification remains open. Raspberry Pi numbers do not replace
+  Android phone measurements.
+- Voice recognition with the bundled `ne-open-sa-3g-p1e-6g.aklm` file is measured in section 10.7
+  and `benchmarks/reports/shrota-decoder-lm.md` (FLEURS dev, Raspberry Pi 5 desktop JVM): live +
+  text stage WER drops from 32.67% to 30.71% (-1.96 pp; both halves improve). Perplexity and word
+  coverage do not stand in for it.
 - The base pack is 86 thousand tokens. A base-only model leaves 18 to 51 % of the words of the
   development sets unknown. More production-class text is the only remedy.
 - Conversational Nepali is thin in every pack: 299 development sentences, and the training
   text of that register is Tatoeba and the Common Voice sentence collection.
-- Pack descriptions (`PACK.json` with attribution and licence text) were assembled for both
-  packs in the data directory with `lmbuild.py pack`. The app can read such a pack from its
-  assets (section 6.1); no build step copies one there, and none is committed.
+- Only the `open-sa` pack is bundled today (CC BY-SA 4.0, separate from the lexicon and code); the
+  small `base` pack is not bundled because its 4,761-word vocabulary is below
+  `ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS`.
 - Autocorrect, Devanagari word completion and glide typing do not ask the model (section 10.5).
 - A morphology-aware variant (scoring an unknown inflected form through its stem).
 - Loading without the checksum pass, and a mapped file on Android, are written and tested on
-  the JVM but not measured.
+  the JVM but not measured on a phone.
 - Word ids shared with the lexicon (section 6).
 
 ## 10. Typing: next words and Romanized candidates
@@ -767,10 +771,12 @@ behind the shipped tables and never a replacement: `NepaliWordPredictor` has no 
 Everything in this section was measured on a Raspberry Pi 5 with a desktop JVM 17, on the
 development material only: the `seed` and `v2_realworld` typing sets and the development slices
 of the model (`spoken.txt`, `conversational.txt`, `fleurs-dev.txt`). The held-out typing set was
-not read. Nothing was measured on Android. The three model configurations are the base file
-alone (140,350 bytes), base with the open-sa 3-gram file (4,357,531 bytes together) and base
-with the pruned open-sa file (2,623,480 bytes together). No model file is committed, and whether
-the open-sa pack ships is the owner's decision.
+not read. Nothing was measured on Android. The three model configurations studied earlier were the
+base file alone (140,350 bytes), base with the open-sa 3-gram file (4,357,531 bytes together) and
+base with the pruned open-sa file (2,623,480 bytes together). On 2026-12-25 the owner approved
+bundling the pruned 2.5 MB `open-sa` file (`ne-open-sa-3g-p1e-6g.aklm`, 2,483,130 bytes) as a
+separately licensed CC BY-SA 4.0 pack for both typing and voice; section 10.7 records the final
+privacy, voice and typing verification on the shipped file.
 
 ### 10.1 No pack, no change
 
@@ -1040,7 +1046,68 @@ two rules, an unseen context, a full list returned as it is, evidence inside its
 cap, no context and unseen context leave scores alone and do not ask the model, the shipped
 configuration), `Sha256Test` (common), `LanguageModelSharingTest` (JVM: the digest against the
 platform, pack loading, eight threads on one holder open the file once, a failed load is
-remembered until `release`), `AksharLanguageModelsTest` (app: which fields may use the model).
+remembered until `release`), `BundledLanguageModelPackTest` (JVM: verifies the shipped `open-sa`
+pack in `app/src/main/assets/ime/lm/ne_NP/open-sa/`), `AksharLanguageModelsTest` (app: which fields
+may use the model).
+
+### 10.7 Bundled `open-sa` pack verification (2026-12-30)
+
+All measurements below ran on a Raspberry Pi 5 (Linux aarch64, desktop JVM 17, not Android) against
+the exact file bundled at `app/src/main/assets/ime/lm/ne_NP/open-sa/ne-open-sa-3g-p1e-6g.aklm`
+(2,483,130 bytes, SHA-256 `13f33196f8f3d0732fa5ff51f880744ae30772b5306860c7715b8d08938c6d15`,
+order 3, 94,301 vocabulary words, n-grams `[94301, 149672, 44259]`, CC BY-SA 4.0).
+
+**Privacy audit:**
+- Sources in `PACK.json` and binary `META`: `openslr54-transcripts`, `wikimedia-newiki`,
+  `wikimedia-newikibooks` (all CC BY-SA 4.0, class `pack`; zero internal or quarantined sources).
+- Vocabulary inspection (94,296 non-special words + 5 specials): 0 words with ASCII or Devanagari
+  digits, 0 words with non-Devanagari/Latin characters, 0 words with e-mail or URL characters
+  (`@:/._`, `http`, `www`), max word length 26 characters; 0 e-mails or phone numbers in `META`.
+- Stored n-grams checked directly against all 95,676 training documents of the three slices:
+  0 unigrams, 0 bigrams and 0 trigrams with occurrence count <= 1 (minimum count 3 at every order);
+  0 non-`<unk>` trigrams in fewer than 3 documents (all 305 trigrams with `< 3` documents include
+  `<unk>`, and the 34 non-`<unk>` bigrams with 1 document have count >= 3 and are forced prefixes
+  of `<unk>`-ending trigrams from public Wikipedia pages).
+- Person-name and honorific filter (`wikidata:person`, 2,113 names; 6 honorifics): 0 adjacent
+  person-name pair bigrams/trigrams and 0 honorific-followed bigrams/trigrams.
+- `tools/lm/reconstruct.py` on `ne-open-sa-3g-p1e-6g.aklm`: `passed: true`, 507,170 sentences,
+  6,203,122 tokens, `spans_recovered_from_one_document: 0`,
+  `spans_of_chosen_words_only_from_one_document: 0` (4 targeted removal rounds, 96 n-grams removed).
+
+**Voice benchmark (FLEURS dev only, 305 clips, 3,264.7 s audio, 5,216 reference words; FLEURS test
+was not touched):**
+
+| Pipeline stage | Split | Without LM WER % | With `open-sa` WER % | Delta (pp) | Right -> wrong | Wrong -> right | Net words |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Live decoder (`live`) | All (305) | 32.84 | 30.89 | -1.95 | 50 | 101 | +51 |
+| Live decoder (`live`) | Half A (155) | 31.72 | 29.85 | -1.86 | 22 | 54 | +32 |
+| Live decoder (`live`) | Half B (150) | 34.03 | 31.98 | -2.05 | 28 | 47 | +19 |
+| Live + text stage (`grammar`/`punct`) | All (305) | 32.67 | 30.71 | -1.96 | 47 | 95 | +48 |
+| Live + text stage (`grammar`/`punct`) | Half A (155) | 31.46 | 29.48 | -1.98 | 18 | 50 | +32 |
+| Live + text stage (`grammar`/`punct`) | Half B (150) | 33.95 | 32.02 | -1.93 | 29 | 45 | +16 |
+
+On `voice_score.py` normalised scoring (5,203 reference words), live + text stage WER drops from
+31.42% to 29.37% (-2.05 pp). On cached FLEURS dev (`ShrotaDecoderLab time`, single thread, 3 timed
+passes, 318 segments), decode time moves from 0.304 to 0.482 ms/s of audio (segment p50 2.64 to
+4.29 ms, p95 6.59 to 10.26 ms); file map load takes 38 to 62 ms with ~0 MB added managed heap, and
+`ShrotaVocabularyBound` takes 217 ms to build and 4.4 MB of heap while the voice engine is loaded.
+
+**Typing benchmark (`seed`, `v2_realworld`, `lm-typing`, `GoldenVectors`; `v3_heldout` untouched):**
+- `seed` (215 items): 0 / 215 prediction differences across Romanized words (Top-1 99.17%),
+  Romanized sentences (Top-1 100.00%, WER 0.00%), spelling correction (Top-1 90.00%, FAR 0.00%),
+  and Unicode composition (100.00%). Next-word prediction (94 pairs) improves from 9.57% to 11.70%
+  Top-1 (+2.13 pp) and 14.89% to 20.21% Top-3 (+5.32 pp).
+- `v2_realworld` (490 items): Romanized words (Top-1 99.63%), Romanized sentences (Top-1 98.46%,
+  WER 0.34%), and spelling correction (Top-1 100.00%, FAR 0.00%) are 100% identical. Contextual
+  prediction (45 items) improves Top-3 and Top-5 from 95.56% to 97.78% (+2.22 pp; Top-1 unchanged at
+  93.33%); aligned sentence next-word prediction (190 pairs) improves from 8.95% to 12.63% Top-1
+  (+3.68 pp) and 12.63% to 21.58% Top-3 (+8.95 pp).
+- Running dev text (`openslr54-transcripts` + `wikimedia-newiki` dev slices, 6,876 probes, shipped
+  rule `lexicon_words`, seen context only, 3 slots): Top-1 rises from 1.40% (96) to 8.00% (550) and
+  Top-3 from 2.50% (172) to 15.07% (1,036), with 0 filled words outside the lexicon.
+- Typing timing (`lm-typing --mode timing`, 3 passes): key p50 0.279 to 0.242 ms (p95 1.012 to
+  0.815 ms); next-word prediction p50 0.067 to 0.151 ms (p95 0.159 to 0.304 ms); model load 114 ms,
+  ~0 MB heap added. No typing metric regressed, so the pack stays shared for both typing and voice.
 
 ## 11. Romanized keys with two readings: the kind of the previous word
 

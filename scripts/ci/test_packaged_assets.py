@@ -549,6 +549,40 @@ class RepositoryTests(unittest.TestCase):
             self.assertIn(f"recorded-file: app.apk!assets/voice/shrota/{name}: group shrota-tiny-v9-model: other files", done.stderr)
         self.assertNotIn("boundary-rules", done.stderr)
 
+    def test_the_bundled_language_model_pack_is_recorded_and_verified(self):
+        lm_dir = "ime/lm/ne_NP/open-sa"
+        lm_names = ("ne-open-sa-3g-p1e-6g.aklm", "PACK.json", "LICENSE")
+        record = rules.load_record(REPO)
+        for name in lm_names:
+            rel = f"{lm_dir}/{name}"
+            self.assertIn(rel, record.recorded)
+            data = (REPO / "app/src/main/assets" / rel).read_bytes()
+            self.assertEqual(rules.check_recorded_file(rel, data, record), [], rel)
+            self.assertEqual(
+                [p.rule for p in rules.check_recorded_file(rel, data + b"\n", record)], ["recorded-file"], rel
+            )
+        pack_manifest = json.loads((REPO / "app/src/main/assets" / lm_dir / "PACK.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            rules.stated_checksum(pack_manifest, "ne-open-sa-3g-p1e-6g.aklm"),
+            sha((REPO / "app/src/main/assets" / lm_dir / "ne-open-sa-3g-p1e-6g.aklm").read_bytes()),
+        )
+        entries = {"assets/license/notice.txt": b"n"}
+        for name in lm_names:
+            entries[f"assets/{lm_dir}/{name}"] = (REPO / "app/src/main/assets" / lm_dir / name).read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            whole = Path(tmp) / "whole.apk"
+            whole.write_bytes(package(entries))
+            findings, _ = guard.check_archive(whole, REPO, NO_PRINTS, NO_IDS)
+            self.assertEqual([f.render() for f in findings], [])
+            del entries[f"assets/{lm_dir}/LICENSE"]
+            bare = Path(tmp) / "bare.apk"
+            bare.write_bytes(package(entries))
+            findings, _ = guard.check_archive(bare, REPO, NO_PRINTS, NO_IDS)
+        self.assertEqual(
+            [(f.rule, f.where) for f in findings],
+            [("recorded-file", f"bare.apk!assets/{lm_dir}/LICENSE")],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

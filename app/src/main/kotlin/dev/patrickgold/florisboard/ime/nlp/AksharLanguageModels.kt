@@ -59,8 +59,9 @@ class AssetLanguageModelPackFiles(private val assets: AssetManager) : LanguageMo
  * candidates) and voice dictation ask this object, so the installed packs are opened once and
  * the same mapped model serves both; nothing is loaded twice.
  *
- * - No pack is bundled by default. Without one, or when a pack cannot be read, [current] and
- *   [typingModelFor] are null and every feature behaves exactly as it does without a model.
+ * - The pruned `open-sa` pack (CC BY-SA 4.0) is bundled under `ime/lm/ne_NP/open-sa/`. If no
+ *   usable pack is present or a pack cannot be read, [current] and [typingModelFor] are null and
+ *   every feature behaves as it does without a model.
  * - The model is read-only. Nothing the user types reaches it, and nothing is learned or written.
  * - Nothing is downloaded. Any failure while loading means no model, never a crash.
  */

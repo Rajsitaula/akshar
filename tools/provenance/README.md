@@ -87,6 +87,8 @@ the pipeline is in progress and a rebuild takes minutes. `--strict-code` makes i
 | `test_voice_model.py` | its tests, and the test that the repository is in step |
 | `translit_model.py` | the same idea for the transliteration model that every edition carries (below) |
 | `test_translit_model.py` | its tests, and the test that the repository is in step |
+| `language_model.py` | the same idea for the bundled Nepali word language model pack (`open-sa`, CC BY-SA 4.0) |
+| `test_language_model.py` | its tests, and the test that the repository is in step |
 | `evidence/shrota-tiny-v9/` | upstream's checksum list, the earlier licence notice and the file listings behind the record |
 | `history.json` | superseded entry counts and the last release that shipped the quarantined lists |
 | `owner_decisions.json` | licence decisions only the owner can take; empty means open |
@@ -166,3 +168,22 @@ repository.
 To change the default profile: fetch the new profile's files from a pinned revision, replace the five files,
 rewrite the record (files, checksums, revision, evidence), run the two write commands, and change
 `TransliterationModelPack.kt` until the check passes. The uncleared upstream files stay out whatever the profile.
+
+## The Nepali word language model pack: a fifth record, the same rule
+
+The pruned 2.5 MB `open-sa` Nepali word language model pack bundled in every edition has a record of its own:
+`model_record` (`akshar-language-model-pack-record-v1`) in the group `akshar-nepali-lm-open-sa` of
+`docs/ASSET_PROVENANCE.json`, cross-checked against `app/src/main/assets/ime/lm/ne_NP/open-sa/PACK.json`.
+
+| | |
+| :--- | :--- |
+| Regenerate everything derived | `python3 tools/provenance/language_model.py`, then `python3 tools/provenance/sync.py` (which writes `NOTICE`) |
+| Prove everything is in step | `python3 tools/provenance/language_model.py --check` |
+| Unit tests | `python3 -B -m unittest -v tools/provenance/test_language_model.py` |
+
+Derived from it: the in-app Third-party licenses entry (`akshar-nepali-lm-open-sa.json`) and its CC BY-SA 4.0
+licence entry (`lm-open-sa-cc-by-sa-4.0.json`), section 11 of `NOTICE` and of its copy in the APK, the row and
+sources block in `THIRD_PARTY_NOTICES.md`, section 1.5 of `docs/LICENSING.md`, and the row in
+`wiki/Licensing.md`. Blocks are marked `AKSHAR:LANGUAGE-MODEL:START id="..."` and single values
+`<!--lm:key-->...<!--/lm-->`. The SBOM generator, `tools/sbom/validate_compliance.py` and the packaging guard
+(`scripts/ci/packaged_assets.py`) read the record directly.

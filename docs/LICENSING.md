@@ -95,6 +95,23 @@ The Strict Offline Edition therefore links ONNX Runtime too, as a prebuilt libra
 transliteration only. The training data of the model is not specified by upstream; the record states that as it is.
 Upstream's lexicons, counts and context resources are not cleared and are in no build.
 
+### 1.5 Akshar's Code and the Nepali Word Language Model Pack (`open-sa`) **[VERIFIED]**
+
+Every edition (Strict Offline, Offline Complete and Full) carries the pruned 2.5 MB `open-sa` Nepali word language model
+pack under `app/src/main/assets/ime/lm/ne_NP/open-sa/` as a separately licensed CC BY-SA 4.0 data pack (owner approval
+of 2026-12-25). The table is written from [`ASSET_PROVENANCE.json`](ASSET_PROVENANCE.json) by
+`tools/provenance/language_model.py`; details are in [`linguistics/LANGUAGE_MODEL.md`](linguistics/LANGUAGE_MODEL.md).
+
+<!-- AKSHAR:LANGUAGE-MODEL:START id="separation" -->
+| Part | Where | Holder / Sources | Licence |
+| --- | --- | --- | --- |
+| Akshar's language-model reader, pack loader, voice decoder and typing integration | `core/nepali-linguistics/`, `app/src/main/kotlin/.../ime/nlp/`, `app/src/main/kotlin/.../ime/voice/shrota/` | The Akshar Contributors | **Apache-2.0** |
+| Pruned Nepali word language model `ne-open-sa-3g-p1e-6g.aklm` and manifest `PACK.json` | `app/src/main/assets/ime/lm/ne_NP/open-sa/` | Derived from OpenSLR 54 (Google), Nepali Wikipedia and Nepali Wikibooks | **CC BY-SA 4.0** (`CC-BY-SA-4.0`) |
+| Full licence legal code `LICENSE` | `app/src/main/assets/ime/lm/ne_NP/open-sa/` | Creative Commons | **CC BY-SA 4.0** (`CC-BY-SA-4.0`) |
+
+The language model pack is statistical data that the app memory-maps at run time (`LanguageModelPacks`, `AksharLanguageModels`), with no native library and no network access. It is a separate work under CC BY-SA 4.0: Akshar's Apache-2.0 licence does not apply to the pack, and CC BY-SA 4.0 does not extend to Akshar's source code or to the separate Nepali lexicon (`akshar_ne_v1.akd`). No raw sentences or audio are included, and no internal or quarantined source was read. Anyone who redistributes a build passes on both under their respective licences and keeps the pack manifest, licence text and attribution: "Akshar Nepali language model, pack open-sa. Derived from: Large Nepali ASR training data set, OpenSLR 54, copyright Google (O. Kjartansson et al.: Crowd-Sourced Speech Corpora for Javanese, Sundanese, Sinhala, Nepali, and Bangladeshi Bengali. SLTU 2018). CC BY-SA 4.0. Transcripts only. Nepali Wikibooks contributors, dump of 2026-12-01, https://ne.wikibooks.org/ (CC BY-SA 4.0). Nepali Wikipedia contributors, dump of 2026-12-01, https://ne.wikipedia.org/ (CC BY-SA 4.0)."
+<!-- AKSHAR:LANGUAGE-MODEL:END id="separation" -->
+
 ---
 
 ## 2. Verified Direct Maven Dependencies (`2a44855c`)

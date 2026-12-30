@@ -215,9 +215,11 @@ the APK's own assets, `ime/lm/ne_NP/<pack>/` with a `PACK.json`, the licence tex
 `.aklm` model file (`LanguageModelPacks` in `core/nepali-linguistics`; the rules are in
 `docs/linguistics/LANGUAGE_MODEL.md`, section 6.1). The model belongs to the whole keyboard:
 `AksharLanguageModels` holds it for the process, and next-word prediction and Romanized
-candidates use the same object, so nothing is loaded twice. **No pack is in the repository or in any
-build today**, so dictation runs without a model exactly as before; whether a pack ships is the
-owner's decision.
+candidates use the same object, so nothing is loaded twice. Every edition (Strict Offline,
+Offline Complete and Full) bundles the pruned 2.5 MB `open-sa` pack (`ne-open-sa-3g-p1e-6g.aklm`,
+CC BY-SA 4.0, 94,301 words, order 3) under `app/src/main/assets/ime/lm/ne_NP/open-sa/` as a
+separately licensed data pack (owner approval of 2026-12-25), available offline without runtime
+downloads.
 
 - The model file is mapped in place from the APK and not copied, which is why `aklm` is on the
   `noCompress` list of `app/build.gradle.kts` next to `onnx`. Several packs are mixed with the
@@ -233,15 +235,20 @@ owner's decision.
 - The supplier only hands out what is already loaded. A dictation keeps the model it started
   with.
 
-Measured on FLEURS dev on a Raspberry Pi 5 with a desktop JVM (not a phone; nothing here was run
-on Android) with the `open-sa` pack model (CC BY-SA 4.0, 94,301 words, 4.2 MB; its 2.5 MB builds
-score the same): 32.98% to 31.17% word error rate, better on both halves of the split (31.79 to
-30.19, 34.23 to 32.21), with words outside the lexicon right more often than before (67 to 79 of
-452). The small model of the default build (4,761 words) made such words worse and is therefore
-not used: the gain needs the pack. Decode time rises from 0.23 to 0.44 ms per second of audio;
-the look-ahead index takes 4.4 MB of heap while the voice engine is loaded. What was tried and
-not adopted (N-best rescoring, a larger word bonus, a length term, scoring only at word ends,
-stem backoff, confusion-aware respelling, wider beams) and every number are in
+Measured on FLEURS dev on a Raspberry Pi 5 with a desktop JVM 17 (not a phone; nothing here was
+run on Android) with the bundled pruned `open-sa` pack (`ne-open-sa-3g-p1e-6g.aklm`, CC BY-SA 4.0,
+94,301 words, 2,483,130 bytes) through the live pipeline plus text stage (`ShrotaBenchAksharTextStage`,
+305 clips, 5,216 reference words): live WER drops from 32.84% to 30.89% (-1.95 pp; half A 31.72% to
+29.85%, half B 34.03% to 31.98%), and live + text stage (`grammar` and `punct`) WER drops from
+32.67% to 30.71% (-1.96 pp; half A 31.46% to 29.48%, half B 33.95% to 32.02%; 47 words right became
+wrong, 95 words wrong became right, net +48). On `voice_score.py` normalised scoring (5,203 words),
+live + text stage WER drops from 31.42% to 29.37% (-2.05 pp). The small model of the default build
+(4,761 words) made words outside the lexicon worse and is therefore not used: the gain needs the
+pack. Single-thread decode time on cached acoustic output rises from 0.304 to 0.482 ms per second of
+audio; mapping the file adds ~0 MB of managed heap (38 to 62 ms load) and the look-ahead index takes
+4.4 MB of heap (217 ms build) while the voice engine is loaded. What was tried and not adopted
+(N-best rescoring, a larger word bonus, a length term, scoring only at word ends, stem backoff,
+confusion-aware respelling, wider beams) and every number are in
 `benchmarks/reports/shrota-decoder-lm.md`.
 
 The model's vocabulary has no punctuation, no ASCII digits, and neither ZWJ nor ZWNJ. Forms that
@@ -511,9 +518,9 @@ asked, its buttons, and its strings in both languages.
 - Not yet verified on a physical Android device; see
   `benchmarks/reports/shrota-android-evaluation.md`.
 - The Shrota model itself is Nepali only; English voice typing in Offline Complete and Full uses Android's built-in on-device speech recognizer (Android 12+, with the offline English pack installed on the phone). No mixed-language on-device recognition.
-- The decoder can use a word language model and a user word list, but `ShrotaVoiceController`
-  passes neither yet, and the model that qualifies ships only as a separate pack. Nothing about
-  it is measured on a phone.
+- `ShrotaVoiceController` loads and passes the bundled `open-sa` word language model pack
+  (CC BY-SA 4.0, offline), but does not pass a user word list yet. Nothing about the language model
+  pack has been measured on a physical Android phone yet.
 - The session controller and the Compose UI have no instrumented tests yet. The panel, the
   permission flow and the system recognizer path have not been run on a device.
 - Android's recognizer hears one utterance per tap; the on-device engine keeps listening across
