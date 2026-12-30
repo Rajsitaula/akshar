@@ -111,8 +111,8 @@ async function answer(request: EngineRequest): Promise<EngineAnswer> {
 		case 'start':
 			return warmUp();
 		case 'loadDictionaries': {
-			const { nepali, aliases, english } = await loadDictionaryAssets();
-			loadDictionaries(nepali, aliases, english);
+			const { nepali, aliases, roman, english, names } = await loadDictionaryAssets();
+			loadDictionaries(nepali, aliases, roman, english, names);
 			return warmUp();
 		}
 		case 'word':

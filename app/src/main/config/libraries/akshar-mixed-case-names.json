@@ -1,0 +1,20 @@
+{
+  "uniqueId": "akshar-mixed-case-names",
+  "name": "Akshar list of mixed-case names",
+  "description": "Names of companies, brands, apps and products with a capital inside (eSewa, YouTube). The keyboard leaves them as typed. Taken from Wikidata labels (CC0-1.0) and a list of names used in Nepal by The Akshar Contributors (Apache-2.0). The names are the trademarks of their owners; listing one implies no endorsement.",
+  "developers": [
+    {
+      "name": "Wikidata contributors",
+      "organisationUrl": "https://www.wikidata.org/"
+    },
+    {
+      "name": "The Akshar Contributors",
+      "organisationUrl": "https://projectakshar.org/"
+    }
+  ],
+  "website": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+  "licenses": [
+    "lexicon-cc0-1.0",
+    "Apache-2.0"
+  ]
+}

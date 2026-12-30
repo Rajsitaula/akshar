@@ -31,7 +31,7 @@ export declare interface SentenceResult {
 export declare function engineInfo(): EngineInfo;
 export declare function transliterateWord(input: string, previousWord?: Nullable<string>, maxCandidates?: number, previousPreviousWord?: Nullable<string>): Array<Candidate>;
 export declare function transliterateSentence(input: string, overridesJson?: Nullable<string>, maxCandidates?: number): SentenceResult;
-export declare function loadDictionaries(akdBytes: Uint8Array, aliasesText: string, englishText: string): EngineInfo;
+export declare function loadDictionaries(akdBytes: Uint8Array, aliasesText: string, romanText: string, englishText: string, namesText: string): EngineInfo;
 export declare function endInputSession(): void;
 export declare interface CalendarDate {
     year: number;

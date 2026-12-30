@@ -22,6 +22,12 @@ internal enum class RomanCaseReading {
     WORD,
 
     /**
+     * A listed name with exactly its capitals (`eSewa`). The typed form stays first, whatever was
+     * learned for the lower-case letters, and nothing is committed in its place.
+     */
+    NAME,
+
+    /**
      * A capital inside a word that neither language knows, or inside an abbreviation. The candidates
      * of the lower-case form are offered, the typed form stays first and nothing is committed in its
      * place.
@@ -102,7 +108,7 @@ internal object RomanWordCase {
             if (overlay.personalWordsMatchingRoman(query).any { it.second >= 1.0 }) return NepaliEvidence.EXACT
         }
         val matches = lexicon.lookupRomanized(query)
-        if (matches.any { it.explicitAlias || it.autoExact }) return NepaliEvidence.EXACT
+        if (matches.any { it.isExact }) return NepaliEvidence.EXACT
         if (matches.any { it.quality >= LOOSE_QUALITY }) return NepaliEvidence.LOOSE
         val forms = NepaliMorphologyEngine.decomposeRomanizedInflection(query, lexicon, overlay)
         return if (forms.isEmpty()) NepaliEvidence.NONE else NepaliEvidence.LOOSE

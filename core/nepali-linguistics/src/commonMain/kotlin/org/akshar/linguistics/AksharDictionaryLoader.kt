@@ -222,10 +222,16 @@ object AksharDictionaryLoader {
      * Reads the correction alias table (`akshar_ne_aliases_v1.tsv`, see [LexiconAliasTable]) and
      * attaches it to [lexicon]. A `null`, empty or malformed [content] leaves the lexicon without
      * aliases, so a build that does not ship the file behaves as before.
+     *
+     * @param romanSpellings the text of `akshar_ne_roman_v1.tsv`, or `null` for none.
      */
-    fun attachAliases(lexicon: NepaliCoreLexicon, content: String?): NepaliCoreLexicon {
-        if (content.isNullOrEmpty()) return lexicon
-        val table = LexiconAliasTable.parse(content)
+    fun attachAliases(
+        lexicon: NepaliCoreLexicon,
+        content: String?,
+        romanSpellings: String? = null,
+    ): NepaliCoreLexicon {
+        var table = if (content.isNullOrEmpty()) LexiconAliasTable.EMPTY else LexiconAliasTable.parse(content)
+        if (!romanSpellings.isNullOrEmpty()) table = table.withRomanSpellings(romanSpellings)
         return if (table.isEmpty) lexicon else lexicon.withAliases(table)
     }
 

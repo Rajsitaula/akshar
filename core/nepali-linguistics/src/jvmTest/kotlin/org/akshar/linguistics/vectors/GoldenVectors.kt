@@ -67,8 +67,10 @@ object GoldenVectors {
 
     private const val NEPALI = "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.akd"
     private const val ALIASES = "app/src/main/assets/ime/dict/ne_NP/akshar_ne_aliases_v1.tsv"
+    private const val ROMAN = "app/src/main/assets/ime/dict/ne_NP/akshar_ne_roman_v1.tsv"
     private const val ENGLISH = "app/src/main/assets/ime/dict/en_US/akshar_en_v1.tsv"
-    private val DICTIONARIES = listOf(NEPALI, ALIASES, ENGLISH)
+    private const val NAMES = "app/src/main/assets/ime/dict/names/akshar_names_v1.txt"
+    private val DICTIONARIES = listOf(NEPALI, ALIASES, ROMAN, ENGLISH, NAMES)
 
     private val WORD_SETS = listOf(
         "benchmarks/datasets/romanized_words.jsonl",
@@ -133,10 +135,12 @@ object GoldenVectors {
         val lexicon = AksharDictionaryLoader.attachAliases(
             AksharDictionaryLoader.loadNepaliBinaryLexicon(File(root, NEPALI).readBytes()),
             File(root, ALIASES).readText(),
+            File(root, ROMAN).readText(),
         )
+        val english = EnglishWordEngine.fromTsv(File(root, ENGLISH).readText(), namesText = File(root, NAMES).readText())
         return listOf(
             Profile("builtin", "b", NepaliCoreLexicon.default(), EnglishWordEngine.builtIn()),
-            Profile("full", "f", lexicon, EnglishWordEngine.fromTsv(File(root, ENGLISH).readText())),
+            Profile("full", "f", lexicon, english),
         )
     }
 

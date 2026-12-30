@@ -289,6 +289,7 @@ def validate_android_sbom_pair(
             "data:nepali-compiled-akd1-lexicon@",
             "data:leipzig-nep-news-2020-100k@",
             "data:scowl-en-us-dictionary@",
+            "data:akshar-mixed-case-names@",
             "data:unicode-cldr-emoji-data@",
             "data:unicode-cldr-nepali-emoji-annotations@",
             "rust:jni@",
@@ -650,7 +651,7 @@ def validate_repo_assets_and_notices(repo_root: Path) -> List[str]:
     if sha256_file(emoji_tsv) != emoji_prov["outputs"]["akshar_emoji_ne.tsv"]["sha256"]:
         errors.append("akshar_emoji_ne.tsv SHA-256 does not match app/src/main/assets/ime/emoji/PROVENANCE.json")
 
-    for locale_dir in ("ne_NP", "en_US"):
+    for locale_dir in ("ne_NP", "en_US", "names"):
         pfile = assets_root / "ime" / "dict" / locale_dir / "PROVENANCE.json"
         pdata = json.loads(pfile.read_text(encoding="utf-8"))
         for rel_out, meta in pdata.get("outputs", {}).items():
@@ -714,9 +715,12 @@ def validate_apk_packaging(
         "assets/ime/dict/ne_NP/PROVENANCE.json",
         "assets/ime/dict/ne_NP/akshar_ne_v1.akd",
         "assets/ime/dict/ne_NP/akshar_ne_v1.tsv",
+        "assets/ime/dict/ne_NP/akshar_ne_roman_v1.tsv",
         "assets/ime/dict/en_US/README_en_US.txt",
         "assets/ime/dict/en_US/PROVENANCE.json",
         "assets/ime/dict/en_US/akshar_en_v1.tsv",
+        "assets/ime/dict/names/akshar_names_v1.txt",
+        "assets/ime/dict/names/PROVENANCE.json",
         "assets/ime/dict/data.json",
         "assets/ime/emoji/akshar_emoji_ne.tsv",
         "assets/ime/emoji/PROVENANCE.json",
@@ -737,7 +741,9 @@ def validate_apk_packaging(
         for checked_asset in (
             "ime/dict/ne_NP/akshar_ne_v1.akd",
             "ime/dict/ne_NP/akshar_ne_v1.tsv",
+            "ime/dict/ne_NP/akshar_ne_roman_v1.tsv",
             "ime/dict/en_US/akshar_en_v1.tsv",
+            "ime/dict/names/akshar_names_v1.txt",
             "ime/dict/data.json",
             "ime/emoji/akshar_emoji_ne.tsv",
         ):

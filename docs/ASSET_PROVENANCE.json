@@ -14,6 +14,7 @@
     "leipzig-nepali-corpora",
     "akshar-nepali-lexicon-sources",
     "scowl-en-us",
+    "akshar-mixed-case-names",
     "rust-jni-rs",
     "shrota-asr",
     "shrota-tiny-v9-model",
@@ -194,11 +195,12 @@
     },
     {
       "id": "nepali-compiled-akd1-lexicon",
-      "name": "Compiled Akshar Nepali Binary Lexicon (akshar_ne_v1.akd) with its word-pair and alias tables",
+      "name": "Compiled Akshar Nepali Binary Lexicon (akshar_ne_v1.akd) with its word-pair, alias and Roman spelling tables",
       "asset_globs": [
         "ime/dict/ne_NP/akshar_ne_v1.akd",
         "ime/dict/ne_NP/akshar_ne_bigrams_v1.tsv",
-        "ime/dict/ne_NP/akshar_ne_aliases_v1.tsv"
+        "ime/dict/ne_NP/akshar_ne_aliases_v1.tsv",
+        "ime/dict/ne_NP/akshar_ne_roman_v1.tsv"
       ],
       "license_spdx": null,
       "license_name": "Each part keeps its own licence. The parts and their licences are recorded in lexicon_manifest in app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json and are carried as components of the SBOM; no single licence has been chosen for the combined file",
@@ -232,6 +234,22 @@
       "distribution_class": "production",
       "editions": ["offline", "voice", "full"],
       "aboutlibraries_id": "scowl-en-us"
+    },
+    {
+      "id": "akshar-mixed-case-names",
+      "name": "Names with a capital inside (akshar_names_v1.txt): brands, apps, companies and products left as typed",
+      "asset_globs": [
+        "ime/dict/names/akshar_names_v1.txt",
+        "ime/dict/names/PROVENANCE.json"
+      ],
+      "license_spdx": "CC0-1.0 AND Apache-2.0",
+      "license_status": "verified-open",
+      "copyright": "Wikidata contributors (CC0-1.0); names used in Nepal: The Akshar Contributors (Apache-2.0)",
+      "source_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "provenance_file": "app/src/main/assets/ime/dict/names/PROVENANCE.json",
+      "distribution_class": "production",
+      "editions": ["offline", "voice", "full"],
+      "aboutlibraries_id": "akshar-mixed-case-names"
     },
     {
       "id": "shrota-boundary-rules",

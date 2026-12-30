@@ -172,8 +172,8 @@ class TestGenerateWiki(unittest.TestCase):
         # tools/provenance/sync.py keeps in step after a rebuild.
         ne_prov = generate.load_json(REPO_ROOT / "app/src/main/assets/ime/dict/ne_NP/PROVENANCE.json")
         ne_entries = f"{ne_prov['lexicon_manifest']['entries']['total']:,}"
-        self.assertIn(f"<!--lex:entries-->165,474<!--/lex-->", blocks["home-status"])
-        self.assertIn(f"<!--lex:entries-->165,474<!--/lex-->", blocks["home-status-ne"])
+        self.assertIn(f"<!--lex:entries-->196,585<!--/lex-->", blocks["home-status"])
+        self.assertIn(f"<!--lex:entries-->196,585<!--/lex-->", blocks["home-status-ne"])
         self.assertNotIn("MPP LGPL-2.1 base", blocks["home-status"])
         self.assertIn("58,000", blocks["home-status"])
         self.assertIn("android.permission.VIBRATE", blocks["permissions-matrix"])
@@ -191,7 +191,7 @@ class TestGenerateWiki(unittest.TestCase):
             self.assertIn(f"`{dataset['dataset_id']}`", blocks["corpus-catalog"])
         for dataset in catalog.get("retired_datasets", []):
             self.assertNotIn(f"`{dataset['dataset_id']}`", blocks["corpus-catalog"])
-        self.assertIn(f"<!--lex:entries-->165,474<!--/lex-->", blocks["corpus-catalog"])
+        self.assertIn(f"<!--lex:entries-->196,585<!--/lex-->", blocks["corpus-catalog"])
         self.assertNotEqual(facts["gradle_version"], "unknown")
         self.assertIn(facts["gradle_version"], blocks["android-toolchain"])
         self.assertIn(facts["libs_versions"]["kotlin"], blocks["android-toolchain"])

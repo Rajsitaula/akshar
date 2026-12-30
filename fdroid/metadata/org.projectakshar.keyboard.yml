@@ -31,10 +31,10 @@
 # AKSHAR:LEXICON:START id="fdroid-notes"
 # State of the lexicon in the source tree (written by tools/provenance/sync.py):
 #   The Nepali lexicon in this source tree (akshar_ne_v1, configuration base, built
-#   2026-12-25) holds 165,474 entries, 489 word pairs and 488 aliases.
+#   2026-12-29) holds 196,585 entries, 489 word pairs and 488 aliases.
 #   Origin of the entries: 49,931 from the Madan Puraskar Pustakalaya Hunspell dictionary
 #   (its roots and the forms its affix rules make, LGPL-2.1-only); 303 from the project's
-#   own lists (Apache-2.0); 115,240 words admitted by the project's pipeline on the
+#   own lists (Apache-2.0); 146,351 words admitted by the project's pipeline on the
 #   evidence of the open sources listed for the pack.
 #   Weights and word pairs are computed from aggregate counts of the corpora of the same
 #   pack; no sentence of any source is shipped.

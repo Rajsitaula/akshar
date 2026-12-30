@@ -288,7 +288,7 @@ object NepaliMorphologyEngine {
                 if (m.quality < MIN_STEM_QUALITY) continue
                 val stemDeva = m.entry.word
                 if (!isValidNominalStem(stemDeva, suf)) continue
-                val exact = m.explicitAlias || m.autoExact
+                val exact = m.isExact
                 val score = scoreCandidate(m.quality, m.entry.frequency, exact, romanSuf.length)
                 offer(stemDeva + suf.devanagari, score)
             }
@@ -317,7 +317,7 @@ object NepaliMorphologyEngine {
                     val fidelity = stemPhoneticFidelity(probe, m)
                     if (probe.length >= 4 && fidelity < MIN_STEM_FIDELITY && !dropsOnlyAspiration(probe, m)) continue
                     val fused = fuseVerbInflection(m.entry.word, suf) ?: continue
-                    val exact = m.explicitAlias || m.autoExact
+                    val exact = m.isExact
                     val effectiveQuality = minOf(m.quality, fidelity)
                     val score = scoreCandidate(effectiveQuality, m.entry.frequency, exact, romanSuf.length)
                     offer(fused, score)
@@ -366,7 +366,7 @@ object NepaliMorphologyEngine {
                 if (m.quality < MIN_STEM_QUALITY) continue
                 val stemDeva = m.entry.word
                 if (stemDeva in NON_NOMINAL_STEMS || baseLetterCount(stemDeva) < 2) continue
-                val exact = m.explicitAlias || m.autoExact
+                val exact = m.isExact
                 val score = scoreCandidate(m.quality, m.entry.frequency, exact, romanSuf.length)
                 offer(stemDeva + devSuf, score)
             }
@@ -389,7 +389,7 @@ object NepaliMorphologyEngine {
                     val fidelity = stemPhoneticFidelity(probe, m)
                     if (probe.length >= 4 && fidelity < MIN_STEM_FIDELITY && !dropsOnlyAspiration(probe, m)) continue
                     val fused = fuseVerbInflection(m.entry.word, suf) ?: continue
-                    val exact = m.explicitAlias || m.autoExact
+                    val exact = m.isExact
                     val effectiveQuality = minOf(m.quality, fidelity)
                     offer(fused, scoreCandidate(effectiveQuality, m.entry.frequency, exact, romanSuf.length))
                 }
@@ -405,7 +405,7 @@ object NepaliMorphologyEngine {
                 if (m.quality < 0.94) continue
                 val posWord = m.entry.word
                 if (looksLikeNepaliVerbForm(posWord)) {
-                    val exact = m.explicitAlias || m.autoExact
+                    val exact = m.isExact
                     val score = scoreCandidate(m.quality, m.entry.frequency, exact, 3)
                     offer("न" + posWord, score)
                 }
@@ -424,7 +424,7 @@ object NepaliMorphologyEngine {
                 for (m in lexicon.lookupRomanized(innerVerb)) {
                     if (m.quality < 0.95) continue
                     if (looksLikeNepaliVerbForm(m.entry.word)) {
-                        val exact = m.explicitAlias || m.autoExact
+                        val exact = m.isExact
                         offer("न" + m.entry.word + suf.devanagari, scoreCandidate(m.quality, m.entry.frequency, exact, romanSuf.length + 2))
                     }
                 }
@@ -783,7 +783,7 @@ object NepaliMorphologyEngine {
     }
 
     private fun stemPhoneticFidelity(probe: String, match: NepaliCoreLexicon.RomanMatch): Double {
-        if (match.explicitAlias) return 1.0
+        if (match.explicitAlias || match.listedSpelling) return 1.0
         val roman = match.romanization.ifEmpty { NepaliPhonetics.romanize(match.entry.word) }
         return NepaliPhonetics.phoneticFidelity(
             lowerLatin = probe,

@@ -27,7 +27,7 @@ The website ships as a **single GHCR container image** (`ghcr.io/rajsitaula/aksh
      - **`akshar-typing.mjs`** (~55 KB) — main-thread Devanagari composition, deletion, smart full-stop, double-space, and physical hardware-key mapping (zero dictionary, instant key echo).
      - **`akshar-core.mjs`** (~441 KB) — full rule engine, BS calendar, Preeti↔Unicode conversion, snippets, numerals, and Romanized transliteration run inside a dedicated **Web Worker** (`src/lib/engine/engineWorker.ts`, client in `workerClient.ts`).
      - **`akshar-core.manifest.json`** — source commit, `commonMain`/`jsMain` SHA-256 hashes, Kotlin/esbuild versions, and hashed dictionary URLs.
-   - Lazy-loads the full compressed dictionaries from `static/engine/` (`akshar_ne_v1.*.akd.gz`, `akshar_en_v1.*.tsv.gz`, `akshar_ne_aliases_v1.*.tsv.gz` — skipped automatically when `saveData` is enabled) alongside LGPL-2.1, SCOWL, NOTICE, and provenance files.
+   - Lazy-loads the full compressed dictionaries from `static/engine/` (`akshar_ne_v1.*.akd.gz`, `akshar_en_v1.*.tsv.gz`, `akshar_ne_aliases_v1.*.tsv.gz`, `akshar_ne_roman_v1.*.tsv.gz`, `akshar_names_v1.*.txt.gz` — skipped automatically when `saveData` is enabled) alongside LGPL-2.1, SCOWL, NOTICE, and provenance files.
    - Verified against **12,068 JVM↔JS golden parity vectors** in `core/nepali-linguistics/testvectors/v1/*.jsonl` (`calendar`: 2,572 · `compose`: 2,858 · `delete`: 1,368 · `full_stop`: 1,656 · `hardware_keys`: 6 · `numbers`: 100 · `preeti`: 651 · `romanized`: 2,848 · `snippets`: 9) via `src/lib/engine/coreParity.test.ts`.
 
 4. **Go `/api/v1` Backend (`website/api/`)**

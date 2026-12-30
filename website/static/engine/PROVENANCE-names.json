@@ -1,0 +1,226 @@
+{
+  "schema_version": "1.0",
+  "dictionary_version": "akshar_names_v1",
+  "generated_date_utc": "2026-12-29",
+  "generator": "tools/dict-pipeline/build_names.py",
+  "license": "CC0-1.0 AND Apache-2.0",
+  "license_spdx": "CC0-1.0 AND Apache-2.0",
+  "attribution": "Names from Wikidata (CC0-1.0) and a list of names used in Nepal by The Akshar Contributors.",
+  "purpose": "Names with a capital inside, left as typed in Romanized typing. Never offered as suggestions.",
+  "sources": {
+    "wikidata": {
+      "license_spdx": "CC0-1.0",
+      "url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "endpoint": "https://qlever.dev/api/wikidata",
+      "files": {
+        "Q4830453-label.csv": {
+          "class": "business",
+          "rows": 38679,
+          "sha256": "1f9c73e0458623166bb4b2e6c951aafb51c38dac72d303690064bcc9a292cdb8"
+        },
+        "Q4830453-altLabel.csv": {
+          "class": "business",
+          "rows": 21847,
+          "sha256": "32f4ba37aad9a1576726d00ce3522fe8a676517a3fd46bbcb9812ef642f89573"
+        },
+        "Q43229-label.csv": {
+          "class": "organization",
+          "rows": 61303,
+          "sha256": "a5a5f2b8dee579cce56fcba1af3ed53c5cd760c932f63ae0d070da5fe4279959"
+        },
+        "Q43229-altLabel.csv": {
+          "class": "organization",
+          "rows": 34669,
+          "sha256": "d6e526d28b007b4c58a148676fe22ef8a6e1686dc0e9f7b2c3ea2f620e78beea"
+        },
+        "Q431289-label.csv": {
+          "class": "brand",
+          "rows": 1915,
+          "sha256": "81eb35917559556c5c73e5ff2ceab55f211401b45a2869de30aa617c7fd7e042"
+        },
+        "Q431289-altLabel.csv": {
+          "class": "brand",
+          "rows": 1258,
+          "sha256": "29e5f37bca7a79681657f03c7dab3cd80988f3795fb69cda8b3e376c76098593"
+        },
+        "Q7397-label.csv": {
+          "class": "software",
+          "rows": 36909,
+          "sha256": "fc765fcc1475d311c7e30c1272a9362fbb07a014b3eae11e235413b0c8f2e319"
+        },
+        "Q7397-altLabel.csv": {
+          "class": "software",
+          "rows": 9324,
+          "sha256": "5d6c580f132c35f5d7423fad35fe0ba5341cc37a81be955d6562e2fdce8f66e2"
+        },
+        "Q35127-label.csv": {
+          "class": "website",
+          "rows": 7151,
+          "sha256": "83c3dd7efa502d0a6f670e12cb10a4c02d091b8e32b328e4637c3e860c4db3ae"
+        },
+        "Q35127-altLabel.csv": {
+          "class": "website",
+          "rows": 4139,
+          "sha256": "197a22c2b185b6484eff3da575b4215556f9508baa53ca16dff9753721288b3b"
+        },
+        "Q620615-label.csv": {
+          "class": "mobile app",
+          "rows": 1143,
+          "sha256": "3277ee42af1b07013de8f9e17fdc1bfd9bd63fdfd65ee3600fdcd46ed838dc8f"
+        },
+        "Q620615-altLabel.csv": {
+          "class": "mobile app",
+          "rows": 868,
+          "sha256": "5e03fbae29db9a7f1b80e8d92dc4c1d4b755f46788f2fa2325b5e921593b964e"
+        },
+        "Q2424752-label.csv": {
+          "class": "product",
+          "rows": 203793,
+          "sha256": "cdce9f0ac72f95e133cda239c74827a7a014a85fd17360330ca8e0bda1390441"
+        },
+        "Q2424752-altLabel.csv": {
+          "class": "product",
+          "rows": 217759,
+          "sha256": "57d33f6f5a54754cc46e4596bb70f798b82da291197ba521bd1e1fd8b553ef1c"
+        },
+        "Q7889-label.csv": {
+          "class": "video game",
+          "rows": 17426,
+          "sha256": "98c1da5c810b72179a60f860ee8ebb1f61039d756f4f48739bbb53bd447f90d8"
+        },
+        "Q7889-altLabel.csv": {
+          "class": "video game",
+          "rows": 2449,
+          "sha256": "947af78e9a98f1e533a5356b9f6ac5148394189689ea7a271f818d057ebc64cb"
+        },
+        "Q215380-label.csv": {
+          "class": "musical group",
+          "rows": 2079,
+          "sha256": "725ba58a4195a6c55721e361f55e9c4a837085c4c38e2e684a368536261c57ca"
+        },
+        "Q215380-altLabel.csv": {
+          "class": "musical group",
+          "rows": 608,
+          "sha256": "c79686b5f95ec171644b4064a5c1aa64e15b805e40f79cfb6f261ac9fc5f7138"
+        },
+        "Q15416-label.csv": {
+          "class": "television program",
+          "rows": 3527,
+          "sha256": "98452e5b716ed39663c9a01441e230b54c5d62e3943d51e732675843ce877ac7"
+        },
+        "Q15416-altLabel.csv": {
+          "class": "television program",
+          "rows": 994,
+          "sha256": "d1478146b40cb977f68ec0562a9dbc52b6039da8d3d4c67bad5873d52db71b7d"
+        },
+        "Q11424-label.csv": {
+          "class": "film",
+          "rows": 1548,
+          "sha256": "c5d91be382489be194186f475fc70e8ea7212609afc860710fcc1a1a60d85c36"
+        },
+        "Q11424-altLabel.csv": {
+          "class": "film",
+          "rows": 571,
+          "sha256": "62b2ae233eb34ad6e25e6bca65ae3b16d0b764cc3aab035dbc7103cf83104792"
+        },
+        "Q1002697-label.csv": {
+          "class": "periodical",
+          "rows": 3375,
+          "sha256": "edbecf2d3770646f540529f13de62ecd80b7da1b60efe49aec19dd0514df70e3"
+        },
+        "Q1002697-altLabel.csv": {
+          "class": "periodical",
+          "rows": 1470,
+          "sha256": "8cdda3a32b09f2a6a79d2200ebfc5368ab52c459be632467ea09c9806d664962"
+        },
+        "Q101352-label.csv": {
+          "class": "family name",
+          "rows": 7445,
+          "sha256": "8de3931540f56dc61b8ee127c921518ef44789c08319bf2088a76a9d309bdd55"
+        },
+        "Q101352-altLabel.csv": {
+          "class": "family name",
+          "rows": 1059,
+          "sha256": "f6c685a42b8026cd5911eea06de4821ad55758926b6688750f640cd149f9ab74"
+        },
+        "Q202444-label.csv": {
+          "class": "given name",
+          "rows": 666,
+          "sha256": "6a2f87505b0db9e49853fd2ce2000e9613dedb95c9866f9954067219964994c2"
+        },
+        "Q202444-altLabel.csv": {
+          "class": "given name",
+          "rows": 58,
+          "sha256": "dc18e45ad1f13f149352f43a69911846ec61d2e475464e10eeebee4ade787a0a"
+        },
+        "Q986008-label.csv": {
+          "class": "payment system",
+          "rows": 182,
+          "sha256": "67369d5322bc414ff58cf4baf679a08028bd755a500bde4b2673a11bbf65cda2"
+        },
+        "Q986008-altLabel.csv": {
+          "class": "payment system",
+          "rows": 69,
+          "sha256": "da22ac8d34a2bbdf13eb6461e4b3d1a708062137f1eb9c9bc7bd70ca96d0fb9c"
+        },
+        "Q9143-label.csv": {
+          "class": "programming language",
+          "rows": 272,
+          "sha256": "e0b7c597bec2bd39a7515ae1b257ccb4446cc33b03b822d5fcd945b38696705c"
+        },
+        "Q9143-altLabel.csv": {
+          "class": "programming language",
+          "rows": 85,
+          "sha256": "0b01dec657877bc528af637810fa054e4f390c31a33b7b90c887f1cd43b768ed"
+        },
+        "Q1656682-label.csv": {
+          "class": "event",
+          "rows": 19747,
+          "sha256": "84fb4fcb60dec0b4b5b6caaf9ebc9778b9585cb666658e9a76e2464698ea05d7"
+        },
+        "Q1656682-altLabel.csv": {
+          "class": "event",
+          "rows": 4569,
+          "sha256": "b816f3750bb271c00c07fffde8bde8d5d0a5a49e3ed7a972689b29d4112d585c"
+        },
+        "Q811979-label.csv": {
+          "class": "architectural structure",
+          "rows": 18491,
+          "sha256": "cc5bfa1f111f59e7eb3b3799aa40efadce1736e295eb7cef787d474cc0d24d8c"
+        },
+        "Q811979-altLabel.csv": {
+          "class": "architectural structure",
+          "rows": 5487,
+          "sha256": "829b7f8d83e8e89adaf4a74b87721add8c1c199f6f48384e580e73cd90eff8e1"
+        },
+        "Q486972-label.csv": {
+          "class": "human settlement",
+          "rows": 2105,
+          "sha256": "48b7b37fa0d1b211abbcad83f4b98907183ce2ea7d92f1832aef43bf485892af"
+        },
+        "Q486972-altLabel.csv": {
+          "class": "human settlement",
+          "rows": 2532,
+          "sha256": "bf8d8e3ceb0d70be70c8fba1dc5ae7eded35d53f1554f957a72a78d87cc2ee09"
+        }
+      }
+    },
+    "names_nepal": {
+      "license_spdx": "Apache-2.0",
+      "path": "tools/dict-pipeline/sources/akshar/names_nepal.tsv",
+      "sha256": "2094a1300d71fb1d1c5760327c2134983f1fd81669ac4a5de7292e6be95eccad"
+    }
+  },
+  "counts": {
+    "distinct_tokens_read": 118544,
+    "nepal_list": 41,
+    "names": 73448
+  },
+  "outputs": {
+    "akshar_names_v1.txt": {
+      "sha256": "d77602b7972b326300643e4fb90882d1d3e2cdcb458303a58cb6c47cd5715c82",
+      "bytes": 757446,
+      "entries": 73448
+    }
+  }
+}

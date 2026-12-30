@@ -39,6 +39,8 @@ package org.akshar.linguistics
 class EnglishWordEngine(
     rows: List<DictionaryRow> = emptyList(),
     bigrams: List<NepaliCoreLexicon.Bigram> = emptyList(),
+    /** Names with a capital inside, which Romanized typing leaves as typed. */
+    val names: MixedCaseNames = MixedCaseNames.EMPTY,
 ) {
 
     private val keys: Array<String>
@@ -533,8 +535,12 @@ class EnglishWordEngine(
         )
 
         /** Parses an `akshar_en_v1.tsv` file into an engine. */
-        fun fromTsv(content: String, bigramsTsv: String = ""): EnglishWordEngine =
-            EnglishWordEngine(AksharDictionaryLoader.parseTsv(content), AksharDictionaryLoader.parseBigramsTsv(bigramsTsv))
+        fun fromTsv(content: String, bigramsTsv: String = "", namesText: String = ""): EnglishWordEngine =
+            EnglishWordEngine(
+                rows = AksharDictionaryLoader.parseTsv(content),
+                bigrams = AksharDictionaryLoader.parseBigramsTsv(bigramsTsv),
+                names = if (namesText.isEmpty()) MixedCaseNames.EMPTY else MixedCaseNames.fromText(namesText),
+            )
 
         private val BUILT_IN: EnglishWordEngine by lazy { EnglishWordEngine() }
 

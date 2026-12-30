@@ -35,6 +35,7 @@ import akd_compiler  # noqa: E402
 import corpus_counts  # noqa: E402
 import engine_forms  # noqa: E402
 import recognition_tail  # noqa: E402
+import roman_spellings  # noqa: E402
 import lexicon_manifest  # noqa: E402
 import nepali_lexicon  # noqa: E402
 import orthography_repairs  # noqa: E402
@@ -476,6 +477,7 @@ NEPALI_TRIGRAMS_HEADER = "# akshar-trigrams-v1 locale=ne-NP " + NEPALI_LICENCE_F
 NEPALI_ROMANIZED_HEADER = "# akshar-romanized-v1 locale=ne-NP " + NEPALI_LICENCE_FIELDS
 NEPALI_PAIRS_FILE = "akshar_ne_bigrams_v1.tsv"
 NEPALI_ALIASES_FILE = "akshar_ne_aliases_v1.tsv"
+NEPALI_ROMAN_FILE = "akshar_ne_roman_v1.tsv"
 NEPALI_CONFIGURATIONS = ("base", "base+open-sa", "experimental")
 # Size of the vocabulary taken from the base dictionary and its affix rules before admissions.
 DEFAULT_MAX_NEPALI = 50000
@@ -562,7 +564,7 @@ def nepali_build_inputs(
     groups = nepali_evidence_groups(configuration, packs_dir, internal_dir)
     admitted: Dict[str, Tuple[str, str]] = {}
     for group in groups:
-        for name in ("admitted_words.tsv.gz", "words.tsv.gz"):
+        for name in lexicon_manifest.ADMITTED_LISTS:
             admitted.update(nepali_lexicon.read_admitted_words(packs_dir / group.name / name))
     for path in extra_admitted:
         admitted.update(nepali_lexicon.read_admitted_words(path))
@@ -1819,6 +1821,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     write_bigram_tsv(pairs_path, NEPALI_PAIRS_HEADER, pair_rows)
     aliases_path = ne_dir / NEPALI_ALIASES_FILE
     alias_count = orthography_repairs.write_alias_table(aliases_path, build.aliases)
+    roman_path = ne_dir / NEPALI_ROMAN_FILE
+    roman_count = roman_spellings.write_asset(
+        [args.packs_dir / g.name / roman_spellings.PACK_FILE for g in inputs.groups if g.name != "internal"],
+        set(build.entries) - set(inputs.offensive), roman_path,
+    )
     if args.report_dir is not None:
         write_review_lists(build, args.report_dir)
 
@@ -1838,6 +1845,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "bytes": aliases_path.stat().st_size,
             "entries": alias_count,
             "format": "akshar-aliases-v1: input<TAB>preferred<TAB>kind; an input is never offered as output",
+        },
+        NEPALI_ROMAN_FILE: {
+            "sha256": sha256_file(roman_path),
+            "bytes": roman_path.stat().st_size,
+            "entries": roman_count,
+            "format": "akshar-roman-spellings-v1: roman<TAB>word[ word ...]; spellings the sound of the word does not give",
         },
         "README_ne_NP.txt": {
             "sha256": sha256_file(ne_readme_dst),

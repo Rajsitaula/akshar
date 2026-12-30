@@ -37,6 +37,7 @@ class RomanCaseEquivalenceTest {
         val LEXICON = AksharDictionaryLoader.attachAliases(
             AksharDictionaryLoader.loadNepaliBinaryLexicon(File(DICTIONARIES, "ne_NP/akshar_ne_v1.akd").readBytes()),
             File(DICTIONARIES, "ne_NP/akshar_ne_aliases_v1.tsv").readText(),
+            File(DICTIONARIES, "ne_NP/akshar_ne_roman_v1.tsv").readText(),
         )
         val ENGLISH = EnglishWordEngine.fromTsv(File(DICTIONARIES, "en_US/akshar_en_v1.tsv").readText())
         val ENGINE = RomanizedNepaliTransliterator(LEXICON, ENGLISH, TransliterationEnhancementConfig.ARCHITECTURE_A)

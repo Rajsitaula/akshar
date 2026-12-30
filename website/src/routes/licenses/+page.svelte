@@ -58,6 +58,16 @@
 			)
 		},
 		{
+			component: pickText(prefs.locale, 'Mixed-case names', 'मिश्रित अक्षरका नामहरू'),
+			license: 'CC0-1.0, Apache-2.0',
+			attribution: 'Wikidata contributors, The Akshar Contributors',
+			notes: pickText(
+				prefs.locale,
+				'Brands, apps and companies such as eSewa, kept as typed.',
+				'eSewa जस्ता ब्रान्ड, एप र कम्पनीका नाम, टाइप गरेजस्तै राखिन्छन्।'
+			)
+		},
+		{
 			component: 'Unicode CLDR v48 Emoji Data',
 			license: 'Unicode License v3',
 			attribution: 'Copyright (c) 1991-2026 Unicode, Inc.',

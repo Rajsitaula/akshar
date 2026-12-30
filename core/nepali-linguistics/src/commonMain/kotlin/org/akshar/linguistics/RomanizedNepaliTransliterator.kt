@@ -124,6 +124,7 @@ class RomanizedNepaliTransliterator(
         english: EnglishWordEngine?,
         overlay: UserLexiconOverlay?,
     ): RomanCaseReading {
+        if (english != null && token in english.names) return RomanCaseReading.NAME
         if (!RomanWordCase.hasInnerCapital(token)) return RomanCaseReading.WORD
         val query = normalizedQuery(RomanWordCase.fold(token))
         return RomanWordCase.read(token, query, lexicon, english, overlay, readsCuratedAliases)
@@ -182,6 +183,7 @@ class RomanizedNepaliTransliterator(
         // Lexicon: explicit aliases, romanization and phonetic keys.
         var hasExplicitNepaliAlias = false
         var hasExactNepaliReading = false
+        var hasListedSpelling = false
         var hasStrongNepaliLooseMatch = false
         val typedExactly = HashSet<String>()
         val exactStaticWords = if (activeOverlay != null) HashSet<String>() else null
@@ -201,7 +203,7 @@ class RomanizedNepaliTransliterator(
             val precompVBh = if (query.length >= 3) NepaliPhonetics.precomputeFineKeyVBh(query) else null
             for (m in matches) {
                 val use = useOf(m.entry)
-                val exactReading = penalty == 0.0 && (m.explicitAlias || m.autoExact)
+                val exactReading = penalty == 0.0 && m.isExact
                 if (use == CandidateUse.NEVER) {
                     // Never written. Typed exactly, a confirmed misspelling leads to its preferred form.
                     val preferred = if (exactReading) {
@@ -216,7 +218,7 @@ class RomanizedNepaliTransliterator(
                     continue
                 }
                 if (use == CandidateUse.EXACT_ONLY && !exactReading) continue
-                val penalized = use < CandidateUse.NORMAL
+                val penalized = use < CandidateUse.NORMAL && !m.listedSpelling
                 val isDanglingBoundStem = isDanglingBoundVerbStem(m.entry.word, m.inCoreLexicon)
                 val isUnattestedShortExtended = isShortFormOfLargeDictionary(m.entry, m.inCoreLexicon, penalized)
                 val suppressExactBonus = isDanglingBoundStem || isUnattestedShortExtended
@@ -228,12 +230,16 @@ class RomanizedNepaliTransliterator(
                 if (m.explicitAlias && penalty == 0.0) {
                     s += 1.5
                     hasExplicitNepaliAlias = true
+                } else if (m.listedSpelling && penalty == 0.0) {
+                    // Not an alias of the engine: an English word typed as such stays first.
+                    s += 1.5
+                    hasListedSpelling = true
                 }
                 if (m.autoExact && !suppressExactBonus && penalty == 0.0) {
                     s += 0.8
                     hasExactNepaliReading = true
                 }
-                if (!m.explicitAlias && query.length >= 3) {
+                if (!m.explicitAlias && !m.listedSpelling && query.length >= 3) {
                     val fidelity = NepaliPhonetics.phoneticFidelity(
                         lowerLatin = query,
                         devanagariWord = m.entry.word,
@@ -254,10 +260,11 @@ class RomanizedNepaliTransliterator(
                     }
                 }
                 val strongLoose = !suppressExactBonus && !penalized && m.quality >= 0.99 && m.entry.frequency >= 120
-                if (penalty == 0.0 && strongLoose) {
+                // A listed spelling is no reading by sound: `off` stays English.
+                if (penalty == 0.0 && strongLoose && !m.listedSpelling) {
                     hasStrongNepaliLooseMatch = true
                 }
-                if (penalty == 0.0 && (m.explicitAlias || (m.autoExact && !suppressExactBonus))) {
+                if (penalty == 0.0 && (m.explicitAlias || m.listedSpelling || (m.autoExact && !suppressExactBonus))) {
                     typedExactly.add(m.entry.word)
                     exactStaticWords?.add(m.entry.word)
                 }
@@ -278,7 +285,7 @@ class RomanizedNepaliTransliterator(
                 }
             }
         }
-        val altProbe = if (enh.enabled && enh.enableChatNormalization && !hasExplicitNepaliAlias) {
+        val altProbe = if (enh.enabled && enh.enableChatNormalization && !hasExplicitNepaliAlias && !hasListedSpelling) {
             NikitInspiredEnhancements.chatAltRoman(lower).takeIf { it != lower }
         } else {
             null
@@ -314,7 +321,8 @@ class RomanizedNepaliTransliterator(
         for ((inflected, q) in NepaliMorphologyEngine.decomposeRomanizedInflection(lower, lexicon, activeOverlay)) {
             offer(inflected, 3.4 + 1.5 * q)
         }
-        if (enh.enabled && enh.enableEnhancedMorphology && !hasExplicitNepaliAlias && !hasExactNepaliReading) {
+        val hasFullReading = hasExplicitNepaliAlias || hasExactNepaliReading || hasListedSpelling
+        if (enh.enabled && enh.enableEnhancedMorphology && !hasFullReading) {
             val curatedStems: ((String) -> List<String>?)? = if (enh.enableDirectNepaliAliases) {
                 NikitInspiredEnhancements::directCandidates
             } else {
@@ -332,7 +340,7 @@ class RomanizedNepaliTransliterator(
                 }
             }
         }
-        if (enh.enabled && enh.enableCompoundSplit && !hasExplicitNepaliAlias && !hasExactNepaliReading) {
+        if (enh.enabled && enh.enableCompoundSplit && !hasFullReading) {
             for ((compound, compScore) in NikitInspiredEnhancements.decomposeCompound(lower, lexicon)) {
                 offer(compound, compScore)
             }
@@ -538,9 +546,11 @@ class RomanizedNepaliTransliterator(
             (englishEngine.isKnownEnglishWord(token) || englishEngine.isKnownEnglishWord(lower.replaceFirstChar { it.uppercaseChar() })) &&
             (allowPossiblyOffensive || !englishEngine.isPossiblyOffensive(token))
         val uncertainCase = !isNepaliOnlyMode && caseReading == RomanCaseReading.UNCERTAIN
-        val isEnglish = curatedEnglish || personalEnglish || engineEnglish || confirmedVerbatimPref
+        val isListedName = !isNepaliOnlyMode && caseReading == RomanCaseReading.NAME
+        val isEnglish = curatedEnglish || personalEnglish || engineEnglish || confirmedVerbatimPref || isListedName
         val englishFirst = when {
             isNepaliOnlyMode -> false
+            isListedName -> true
             confirmedVerbatimPref -> true
             confirmedNepaliPref -> false
             uncertainCase -> true

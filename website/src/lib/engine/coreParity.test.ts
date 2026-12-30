@@ -86,8 +86,10 @@ describe('golden vectors of the JVM engine', () => {
 			if (profile === 'full') {
 				const read = (asset: { url: string }) =>
 					gunzipSync(readFileSync(path.join(staticDir, asset.url)));
-				const { nepali, aliases, english } = manifest.dictionaries;
-				core.loadDictionaries(read(nepali), read(aliases).toString(), read(english).toString());
+				const { nepali, ...texts } = manifest.dictionaries;
+				const { aliases, roman, english, names } = texts;
+				const [first, second, third, fourth] = [aliases, roman, english, names].map((asset) => read(asset).toString());
+				core.loadDictionaries(read(nepali), first, second, third, fourth);
 			}
 			expect(core.engineInfo().fullDictLoaded).toBe(profile === 'full');
 			expectEveryRow(rows, romanizedAnswer);
@@ -98,12 +100,12 @@ describe('golden vectors of the JVM engine', () => {
 		expect(core.engineInfo()).toEqual({
 			engineVersion: manifest.engineVersion,
 			fullDictLoaded: true,
-			lexiconEntryCount: 165_474
+			lexiconEntryCount: 196_585
 		});
 	});
 
 	it('refuses a damaged dictionary and keeps the one it has', () => {
-		expect(() => core.loadDictionaries(new Uint8Array(100), '', '')).toThrow();
+		expect(() => core.loadDictionaries(new Uint8Array(100), '', '', '', '')).toThrow();
 		expect(core.engineInfo().fullDictLoaded).toBe(true);
 	});
 

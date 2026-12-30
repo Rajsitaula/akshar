@@ -96,6 +96,7 @@ class DictionaryAssetsTest(unittest.TestCase):
             "akshar_ne_v1.akd",
             "akshar_ne_bigrams_v1.tsv",
             "akshar_ne_aliases_v1.tsv",
+            "akshar_ne_roman_v1.tsv",
             "README_ne_NP.txt",
             "LICENSE_LGPL-2.1.txt",
         ):
@@ -337,8 +338,8 @@ class DictionaryAssetsTest(unittest.TestCase):
         total_bytes = sum(p.stat().st_size for p in DICT_DIR.rglob("*") if p.is_file())
         self.assertLess(
             total_bytes,
-            11 * 1024 * 1024,
-            f"Uncompressed dict assets (TSV, AKD1, pair and alias tables) should stay < 11 MB, got {total_bytes} bytes",
+            15 * 1024 * 1024,
+            f"Uncompressed dict assets (TSV, AKD1, pair, alias and spelling tables, names) should stay < 15 MB, got {total_bytes} bytes",
         )
         akd_info = akd.verify_akd(DICT_DIR / "ne_NP" / "akshar_ne_v1.akd")
         self.assertLess(

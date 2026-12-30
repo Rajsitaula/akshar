@@ -87,6 +87,10 @@ object AksharBenchmarkCli {
             TypingContextCli.run(parseArgs(args.copyOfRange(1, args.size)))
             return
         }
+        if (args.firstOrNull() == RomanSpellingCli.COMMAND) {
+            RomanSpellingCli.run(parseArgs(args.copyOfRange(1, args.size)))
+            return
+        }
         if (args.firstOrNull() == SpellingStudyCli.COMMAND) {
             SpellingStudyCli.run(parseArgs(args.copyOfRange(1, args.size)))
             return

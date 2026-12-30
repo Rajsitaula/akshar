@@ -125,16 +125,29 @@ fun transliterateSentence(input: String, overridesJson: String? = null, maxCandi
  * intact dictionary file. The engine keeps reading [akdBytes]: do not change or transfer it.
  *
  * @param aliasesText `akshar_ne_aliases_v1.tsv`; empty for none.
+ * @param romanText `akshar_ne_roman_v1.tsv`; empty for none.
  * @param englishText `akshar_en_v1.tsv`; empty keeps the built-in English words.
+ * @param namesText `akshar_names_v1.txt`; empty for none.
  */
 @JsExport
-fun loadDictionaries(akdBytes: Uint8Array, aliasesText: String, englishText: String): EngineInfo {
+fun loadDictionaries(
+    akdBytes: Uint8Array,
+    aliasesText: String,
+    romanText: String,
+    englishText: String,
+    namesText: String,
+): EngineInfo {
     val bytes = Int8Array(akdBytes.buffer, akdBytes.byteOffset, akdBytes.length).unsafeCast<ByteArray>()
     val nepali = AksharDictionaryLoader.attachAliases(
         AksharDictionaryLoader.loadNepaliBinaryLexicon(bytes, NepaliCoreLexicon.default(), verifyChecksum = true),
         aliasesText,
+        romanText,
     )
-    val english = if (englishText.isEmpty()) EnglishWordEngine.builtIn() else EnglishWordEngine.fromTsv(englishText)
+    val english = if (englishText.isEmpty()) {
+        EnglishWordEngine.builtIn()
+    } else {
+        EnglishWordEngine.fromTsv(englishText, namesText = namesText)
+    }
     engine = Engine(nepali, english, hasFullDictionary = true)
     return engineInfo()
 }
