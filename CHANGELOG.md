@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Typing
+- Today's date is offered for every spelling the keyboard reads as `आज`, `मिति` or `गते` (`aaj`, `aj`, `aajaa`, `mitee`), not only for a fixed list.
+- `xh` is read as `छ` in chat spelling (`hunxha`, `xha`).
+- Polite requests of any known verb (`khanus` gives `खानुस्`, `nakhanus` gives `नखानुस्`).
+- After `हामी` the verb takes its first-person ending (`hami janchhau` gives `हामी जान्छौँ`).
+
 ---
 
 ## [0.9.0-alpha.5] - 2026-12-30

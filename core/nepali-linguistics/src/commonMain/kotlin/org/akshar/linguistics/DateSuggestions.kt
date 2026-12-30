@@ -20,7 +20,8 @@ package org.akshar.linguistics
  * Today's date as suggestions, for the words people type when they are about to write one.
  *
  * `today` and `date` give the Gregorian date; `मिति`, `आज`, `गते` and their usual Roman spellings
- * give the Bikram Sambat date. The caller passes the day, because which day it is depends on the
+ * give the Bikram Sambat date, and so does every other spelling that the engine reads as one of
+ * them (`aaj`, `aj`, `mitee`). The caller passes the day, because which day it is depends on the
  * clock of the device. Nothing here is a word: a date is never committed on Space and never learned.
  */
 object DateSuggestions {
@@ -41,9 +42,16 @@ object DateSuggestions {
      * for a day outside the Bikram Sambat table when [word] asks for a Nepali date.
      *
      * @param englishOnly the user types on an English layout, where `gate` is the English word.
+     * @param reading the Nepali word the engine puts first for [word], if it transliterates.
      */
-    fun forWord(word: String, today: AdDate, englishOnly: Boolean = false): List<String> {
-        val key = word.trim().lowercase()
+    fun forWord(
+        word: String,
+        today: AdDate,
+        englishOnly: Boolean = false,
+        reading: String? = null,
+    ): List<String> {
+        val typed = word.trim().lowercase()
+        val key = if (typed in GREGORIAN_WORDS || typed in NEPALI_WORDS || reading == null) typed else reading
         return when {
             key in GREGORIAN_WORDS -> gregorian(today)
             key !in NEPALI_WORDS || (englishOnly && key == "gate") -> emptyList()

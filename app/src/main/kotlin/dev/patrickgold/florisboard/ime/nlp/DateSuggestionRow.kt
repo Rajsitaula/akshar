@@ -21,9 +21,17 @@ import org.akshar.linguistics.DateSuggestions
 
 /** Puts today's date into the suggestion row of a word such as `today` or `आज`. */
 internal object DateSuggestionRow {
-    /** @param epochDay today, as days since 1970-01-01 AD in the time zone of the device. */
-    fun candidatesFor(word: String, epochDay: Long, englishOnly: Boolean): List<DateSuggestionCandidate> =
-        DateSuggestions.forWord(word, BikramSambatCalendar.adFromEpochDay(epochDay), englishOnly)
+    /**
+     * @param epochDay today, as days since 1970-01-01 AD in the time zone of the device.
+     * @param reading the Nepali word that is first for [word], when the engine transliterates it.
+     */
+    fun candidatesFor(
+        word: String,
+        epochDay: Long,
+        englishOnly: Boolean,
+        reading: String? = null,
+    ): List<DateSuggestionCandidate> =
+        DateSuggestions.forWord(word, BikramSambatCalendar.adFromEpochDay(epochDay), englishOnly, reading)
             .map { DateSuggestionCandidate(it) }
 
     /**

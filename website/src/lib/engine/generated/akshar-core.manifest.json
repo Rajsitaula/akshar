@@ -1,24 +1,24 @@
 {
 	"schemaVersion": 1,
 	"generator": "scripts/web/build-core-js.sh",
-	"engineVersion": "0.9.0-alpha.5+core.f614b43f",
-	"sourceCommit": "8bf7d8006b473de7d03d7a6d12608f6fa932eb9f",
-	"sourceTreeDirty": false,
-	"commonMainSha256": "f614b43f2b03951eafb668ab25337a65d0575f4aaea176dbb6b3bdaefda3ca66",
-	"jsMainSha256": "7786e69340ea2a0cac35b49731a9fc699592f513a1be18c1daed872d35b1474d",
+	"engineVersion": "0.9.0-alpha.5+core.742d4bb3",
+	"sourceCommit": "7fe15bba6b59884fd2932766134bbf362ecdb1dd",
+	"sourceTreeDirty": true,
+	"commonMainSha256": "742d4bb3bc1ecb1dd28863b982ed36d65311917f0905429467a6789c0db9b219",
+	"jsMainSha256": "d116bdd56f7955eb76f35747a7cbdbc731ce784047e56941d2182a2c1483c531",
 	"kotlinVersion": "2.3.20",
 	"esbuildVersion": "0.25.12",
 	"modules": {
 		"akshar-core.mjs": {
-			"sha256": "3fd2ea74f67c9c8cdca09a9176380db1dade858a6540cc6a96facf4b26c8b15a",
-			"bytes": 454844
+			"sha256": "d4f811b316318cb687d44db85f1663af7ef7bc606077db57902fcd812a6d91e8",
+			"bytes": 460752
 		},
 		"akshar-core.d.ts": {
-			"sha256": "b18673c1946be1cc3f02c83be895585ceb770403aa3eaaef5987d6ae4e882026",
-			"bytes": 4174
+			"sha256": "a7fc49096d4d1cb8ff2d6bb96909c995f8ce92726292d5f75c8dbed844507126",
+			"bytes": 4202
 		},
 		"akshar-typing.mjs": {
-			"sha256": "19df00b58fcb8809c3dc2848149650ea600e93dce873a1e0e3e8740d588b4452",
+			"sha256": "623debb3e84abdca8c3b1ee300393b2d579ab33f108a03c79d1800ded788b245",
 			"bytes": 61071
 		},
 		"akshar-typing.d.ts": {

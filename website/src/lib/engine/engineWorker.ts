@@ -89,7 +89,7 @@ function wordRow(
 /** Puts the date behind the first word of the row, when `input` is a word that asks for it. */
 function withDates(row: Candidate[], input: string, today: Day | undefined): Candidate[] {
 	if (!today) return row;
-	const dates = dateSuggestions(input, today.year, today.month, today.day).map((text) => ({
+	const dates = dateSuggestions(input, today.year, today.month, today.day, row[0]?.text).map((text) => ({
 		text,
 		confidence: 0,
 		isAutoCommit: false,

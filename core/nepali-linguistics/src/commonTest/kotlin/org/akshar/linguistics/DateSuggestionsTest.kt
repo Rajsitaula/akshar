@@ -62,6 +62,17 @@ class DateSuggestionsTest {
     }
 
     @Test
+    fun everySpellingReadAsTodayGivesTheDate() {
+        val words = RomanizedNepaliTransliterator(NepaliCoreLexicon.default(), EnglishWordEngine.builtIn())
+        for (word in listOf("aaja", "aja", "aaj", "aj", "Aaj", "aajaa", "ajaa")) {
+            val reading = words.transliterate(word).first().text
+            assertEquals("२०८३ पुस १५", DateSuggestions.forWord(word, today, reading = reading).firstOrNull(), word)
+        }
+        assertTrue(DateSuggestions.forWord("aajako", today, reading = "आजको").isEmpty())
+        assertEquals("2026-12-30", DateSuggestions.forWord("date", today, reading = "डेट").first())
+    }
+
+    @Test
     fun otherWordsGiveNothing() {
         for (word in listOf("", " ", "dat", "dates", "todays", "आजको", "mitini", "gates")) {
             assertTrue(DateSuggestions.forWord(word, today).isEmpty(), word)
