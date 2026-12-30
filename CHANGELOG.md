@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Typing
 - Today's date is offered for every spelling the keyboard reads as `आज`, `मिति` or `गते` (`aaj`, `aj`, `aajaa`, `mitee`), not only for a fixed list.
+- A Roman spelling with a consonant missing or wrong leads to the common word (`namte` gives `नमस्ते`, `dhanbad` offers `धन्यवाद`). A guess comes first only with strong evidence; otherwise it is offered behind the word as typed, so names and rare words stay as they are.
 - `xh` is read as `छ` in chat spelling (`hunxha`, `xha`).
 - Polite requests of any known verb (`khanus` gives `खानुस्`, `nakhanus` gives `नखानुस्`).
 - After `हामी` the verb takes its first-person ending (`hami janchhau` gives `हामी जान्छौँ`).

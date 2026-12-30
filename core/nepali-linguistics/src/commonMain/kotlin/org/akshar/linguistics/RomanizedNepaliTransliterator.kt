@@ -187,6 +187,12 @@ class RomanizedNepaliTransliterator(
         var hasExactNepaliReading = false
         var hasListedSpelling = false
         var hasStrongNepaliLooseMatch = false
+        // The best score of a word that the letters spell as they were typed.
+        var plausibleReading: Double? = null
+        fun offerReading(word: String, score: Double) {
+            offer(word, score)
+            plausibleReading = maxOf(plausibleReading ?: score, score)
+        }
         val typedExactly = HashSet<String>()
         val exactStaticWords = if (activeOverlay != null) HashSet<String>() else null
         val strictAspiration = enh.enabled && enh.enableAspirationFidelity
@@ -270,7 +276,11 @@ class RomanizedNepaliTransliterator(
                     typedExactly.add(m.entry.word)
                     exactStaticWords?.add(m.entry.word)
                 }
-                offer(m.entry.word, s)
+                if (m.quality >= PLAUSIBLE_QUALITY && !penalized) {
+                    offerReading(m.entry.word, s)
+                } else {
+                    offer(m.entry.word, s)
+                }
             }
         }
         scoreLexiconMatches(lower, penalty = 0.0)
@@ -321,7 +331,7 @@ class RomanizedNepaliTransliterator(
 
         // Morphological stem + vibhakti/verb-inflection decomposition (below exact lexicon matches).
         for ((inflected, q) in NepaliMorphologyEngine.decomposeRomanizedInflection(lower, lexicon, activeOverlay)) {
-            offer(inflected, 3.4 + 1.5 * q)
+            offerReading(inflected, 3.4 + 1.5 * q)
         }
         val hasFullReading = hasExplicitNepaliAlias || hasExactNepaliReading || hasListedSpelling
         if (enh.enabled && enh.enableEnhancedMorphology && !hasFullReading) {
@@ -331,7 +341,7 @@ class RomanizedNepaliTransliterator(
                 null
             }
             for ((inflected, q) in NepaliMorphologyEngine.decomposeEnhancedRomanizedInflection(lower, lexicon, activeOverlay, curatedStems)) {
-                offer(inflected, 3.5 + 1.5 * q)
+                offerReading(inflected, 3.5 + 1.5 * q)
             }
             if (altProbe != null) {
                 for ((inflected, q) in NepaliMorphologyEngine.decomposeRomanizedInflection(altProbe, lexicon, activeOverlay)) {
@@ -383,7 +393,21 @@ class RomanizedNepaliTransliterator(
                     }
                     2.4 * rel
                 }
-                offer(g.text, score)
+                val isWord = use == CandidateUse.NORMAL && rel >= PLAUSIBLE_LATTICE_SHARE
+                if (isWord) offerReading(g.text, score) else offer(g.text, score)
+            }
+        }
+
+        // One consonant missing or wrong (`namte`, `maste` for नमस्ते). A guess: it goes behind every
+        // word that the letters do spell, leads only with strong evidence, and is left out when the
+        // letters spell a word exactly.
+        if (enh.enabled && !hasFullReading) {
+            val typedReading = scores.values.maxOrNull()
+            lexicon.misspelledWords(lower).forEachIndexed { rank, m ->
+                if (useOf(m.entry) < CandidateUse.NORMAL) return@forEachIndexed
+                val guess = MISSPELLING_BASE - MISSPELLING_WEIGHT * m.distance + 1.2 * frequencyNorm(m.entry.frequency)
+                val limit = if (m.isConfident) plausibleReading else typedReading
+                offer(m.entry.word, if (limit == null) guess else minOf(guess, limit - MISSPELLING_MARGIN * (rank + 1)))
             }
         }
 
@@ -735,6 +759,13 @@ class RomanizedNepaliTransliterator(
         private const val MAX_REJECTION_PENALTY = 2.0
         private const val SECONDARY_VARIANT_PENALTY = 0.25
         private const val AGREEMENT_MARGIN = 0.05
+
+        /** From this quality on, a lexicon word is what the typed letters spell and no guess. */
+        private const val PLAUSIBLE_QUALITY = 0.88
+        private const val PLAUSIBLE_LATTICE_SHARE = 0.45
+        private const val MISSPELLING_BASE = 4.6
+        private const val MISSPELLING_WEIGHT = 1.4
+        private const val MISSPELLING_MARGIN = 0.05
         private const val BOUND_STEM_PENALTY = 1.4
         private const val PHONETIC_FIDELITY_WEIGHT = 2.0
         private const val UNREQUESTED_ASPIRATION_PENALTY = 2.5
