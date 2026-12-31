@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Performance
+- **Faster typing engine and glide typing, same suggestions**: Devanagari, English and Romanized suggestions, glide typing and engine start-up do less work and create far less temporary memory. Words, order and scores are unchanged, checked against the previous engine over 367,701 recorded results. Reusable buffers are wiped after each lookup and swipe.
+
 ### Languages
 - **Burmese (Myanmar) keyboard** for Nepali speakers who also write Burmese: add it under **Settings > Languages & Layouts**. Standard Unicode key order, Burmese digits and punctuation. Typing only: no word suggestions, spell check or swipe typing.
 

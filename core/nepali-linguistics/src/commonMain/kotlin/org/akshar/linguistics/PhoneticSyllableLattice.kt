@@ -56,6 +56,7 @@ internal object PhoneticSyllableLattice {
 
     private val LOG_SCHWA_BETWEEN = ln(0.42)
     private val LOG_FINAL_HALANTA = ln(0.18)
+    private val STATE_SCORE_ORDER = Comparator<State> { a, b -> b.score.compareTo(a.score) }
 
     fun generate(latinWord: String, maxResults: Int = 8, enhancedMode: Boolean = false): List<Generated> {
         val units = tokenize(latinWord.lowercase(), enhancedMode)
@@ -88,8 +89,9 @@ internal object PhoneticSyllableLattice {
                 finals.add(State(state.text + DevanagariScript.VIRAMA, state.score + LOG_FINAL_HALANTA, false, false))
             }
         }
+        finals.sortWith(STATE_SCORE_ORDER)
         val best = LinkedHashMap<String, Double>()
-        for (s in finals.sortedByDescending { it.score }) {
+        for (s in finals) {
             if (s.text.isEmpty()) continue
             val text = DevanagariUnicodeComposer.normalizeDevanagari(s.text)
             if (text !in best) best[text] = s.score
@@ -129,12 +131,24 @@ internal object PhoneticSyllableLattice {
         else -> 0.5
     }
 
-    private fun prune(states: List<State>): List<State> {
-        val seen = HashSet<String>()
+    private fun prune(states: MutableList<State>): List<State> {
+        states.sortWith(STATE_SCORE_ORDER)
+        val seenPending = HashSet<String>(BEAM_WIDTH * 2)
+        val seenReady = HashSet<String>(BEAM_WIDTH * 2)
+        var seenPendingSkip: HashSet<String>? = null
+        var seenReadySkip: HashSet<String>? = null
         val result = ArrayList<State>(BEAM_WIDTH)
-        for (s in states.sortedByDescending { it.score }) {
-            val key = s.text + (if (s.pendingConsonant) "|c" else "|v") + (if (s.skipNext) "|s" else "")
-            if (seen.add(key)) {
+        for (s in states) {
+            val added = if (!s.skipNext) {
+                if (s.pendingConsonant) seenPending.add(s.text) else seenReady.add(s.text)
+            } else if (s.pendingConsonant) {
+                val set = seenPendingSkip ?: HashSet<String>().also { seenPendingSkip = it }
+                set.add(s.text)
+            } else {
+                val set = seenReadySkip ?: HashSet<String>().also { seenReadySkip = it }
+                set.add(s.text)
+            }
+            if (added) {
                 result.add(s)
                 if (result.size >= BEAM_WIDTH) break
             }
@@ -184,7 +198,7 @@ internal object PhoneticSyllableLattice {
                     afterHaru == "samma" || afterHaru == "dekhi" || afterHaru == "prati" ||
                     afterHaru == "mathi" || afterHaru == "dwara" || afterHaru.startsWith("madhye")
                 if (looksLikePlural) {
-                    units.add(Cons("haru", opts("\u0939\u0930\u0942" to 0.95, "\u0939\u0930\u0941" to 0.35), emptyList()))
+                    units.add(UNIT_HARU)
                     i += 4
                     continue
                 }
@@ -213,7 +227,7 @@ internal object PhoneticSyllableLattice {
             val end = i + pattern.length
             // Word-final "ng" is ङ (भन्ज्याङ, सुरुङ).
             if (pattern == "n" && end < s.length && s[end] == 'g' && end + 1 == s.length) {
-                units.add(Cons("ng", opts("\u0919" to 0.9, "\u0919\u094D\u0917" to 0.3), nasal(0.35, 0.2)))
+                units.add(UNIT_FINAL_NG)
                 i = end + 1
                 continue
             }
@@ -259,108 +273,71 @@ internal object PhoneticSyllableLattice {
     ): Cons {
         val nextIsConsonant = end < s.length && !isVowelStart(s, end)
         val atEnd = end >= s.length
-        val nextTwo = if (end < s.length) s.substring(end, minOf(end + 3, s.length)) else ""
+        val nextCh = if (end < s.length) s[end] else '\u0000'
         val options: List<Option> = when (p) {
-            "ksh" -> opts("\u0915\u094D\u0937" to 1.0)
-            "chh" -> opts("\u091B" to 1.0)
-            "shr" -> opts("\u0936\u094D\u0930" to 1.0, "\u0938\u094D\u0930" to 0.3)
-            "kx" -> if (isSanskritXContext(s, start, end, isKx = true)) {
-                opts("\u0915\u094D\u0937" to 0.95, "\u0915\u094D\u091B" to 0.35)
-            } else {
-                opts("\u0915\u094D\u091B" to 0.95, "\u0915\u094D\u0937" to 0.35)
-            }
-            "kh" -> opts("\u0916" to 1.0)
-            "gh" -> opts("\u0918" to 1.0)
-            "ch" -> opts("\u091A" to 0.85, "\u091B" to 0.6)
-            "jh" -> opts("\u091D" to 1.0)
-            "th" -> opts("\u0925" to 0.8, "\u0920" to 0.6)
-            "dh" -> opts("\u0927" to 0.8, "\u0922" to 0.5)
-            "ph" -> opts("\u092B" to 1.0)
-            "bh" -> opts("\u092D" to 1.0)
-            "sh" -> opts("\u0936" to 0.8, "\u0937" to 0.6, "\u0938" to 0.3)
-            "gy", "jn" -> opts("\u091C\u094D\u091E" to 0.85, "\u0917\u094D\u092F" to 0.45)
-            "k" -> opts("\u0915" to 1.0)
-            "g" -> opts("\u0917" to 1.0)
-            "c" -> if (enhancedMode && (atEnd || nextTwo.startsWith("a") || nextTwo.startsWith("o") ||
-                    nextTwo.startsWith("u") || nextTwo.startsWith("l") || nextTwo.startsWith("r") ||
-                    nextTwo.startsWith("k") || nextTwo.startsWith("t"))
+            "ksh" -> OPT_KSH
+            "chh" -> OPT_CHH
+            "shr" -> OPT_SHR
+            "kx" -> if (isSanskritXContext(s, start, end, isKx = true)) OPT_KX_SANSKRIT else OPT_KX_CHAT
+            "kh" -> OPT_KH
+            "gh" -> OPT_GH
+            "ch" -> OPT_CH
+            "jh" -> OPT_JH
+            "th" -> OPT_TH
+            "dh" -> OPT_DH
+            "ph" -> OPT_PH
+            "bh" -> OPT_BH
+            "sh" -> OPT_SH
+            "gy", "jn" -> OPT_GY
+            "k" -> OPT_K
+            "g" -> OPT_G
+            "c" -> if (enhancedMode && (atEnd || nextCh == 'a' || nextCh == 'o' || nextCh == 'u' ||
+                    nextCh == 'l' || nextCh == 'r' || nextCh == 'k' || nextCh == 't')
             ) {
-                opts("\u0915" to 0.85, "\u091A" to 0.55, "\u091B" to 0.3)
-            } else if (enhancedMode && (nextTwo.startsWith("i") || nextTwo.startsWith("e") || nextTwo.startsWith("y"))) {
-                opts("\u0938" to 0.70, "\u091A" to 0.65, "\u0915" to 0.35)
+                OPT_C_HARD
+            } else if (enhancedMode && (nextCh == 'i' || nextCh == 'e' || nextCh == 'y')) {
+                OPT_C_SOFT
             } else {
-                opts("\u091A" to 0.7, "\u091B" to 0.4, "\u0915" to 0.3)
+                OPT_C_DEFAULT
             }
-            "j" -> opts("\u091C" to 1.0)
-            "t" -> opts("\u0924" to 0.8, "\u091F" to 0.6)
-            "d" -> opts("\u0926" to 0.8, "\u0921" to 0.6)
+            "j" -> OPT_J
+            "t" -> OPT_T
+            "d" -> OPT_D
             "n" -> when {
-                nextTwo.startsWith("k") || nextTwo.startsWith("g") -> opts("\u0919" to 0.75, "\u0928" to 0.45)
-                nextTwo.startsWith("c") || nextTwo.startsWith("j") -> if (enhancedMode) {
-                    opts("\u091E" to 0.72, "\u0928" to 0.68)
-                } else {
-                    opts("\u0928" to 0.7, "\u091E" to 0.5)
-                }
-                atEnd || nextIsConsonant -> opts("\u0928" to 1.0)
-                else -> opts("\u0928" to 1.0, "\u0923" to 0.15)
+                nextCh == 'k' || nextCh == 'g' -> OPT_N_VELAR
+                nextCh == 'c' || nextCh == 'j' -> if (enhancedMode) OPT_N_PALATAL_ENH else OPT_N_PALATAL
+                atEnd || nextIsConsonant -> OPT_N_PLAIN
+                else -> OPT_N_VOWEL
             }
-            "p" -> opts("\u092A" to 1.0)
-            "f" -> opts("\u092B" to 1.0)
-            "b" -> opts("\u092C" to 0.9, "\u0935" to 0.4)
-            "m" -> opts("\u092E" to 1.0)
-            "y" -> opts("\u092F" to 1.0)
-            "r" -> opts("\u0930" to 1.0)
-            "l" -> opts("\u0932" to 1.0)
-            "v", "w" -> opts("\u0935" to 1.0)
-            "s" -> opts("\u0938" to 0.9, "\u0936" to 0.4, "\u0937" to 0.25)
-            "h" -> opts("\u0939" to 1.0)
-            "x" -> if (isSanskritXContext(s, start, end, isKx = false)) {
-                opts("\u0915\u094D\u0937" to 0.95, "\u091B" to 0.35, "\u0915\u094D\u0938" to 0.2)
-            } else {
-                opts("\u091B" to 0.95, "\u0915\u094D\u0937" to 0.35, "\u0915\u094D\u0938" to 0.15)
-            }
-            "q" -> opts("\u0915" to 1.0)
-            "z" -> opts("\u091C" to 1.0)
+            "p" -> OPT_P
+            "f" -> OPT_F
+            "b" -> OPT_B
+            "m" -> OPT_M
+            "y" -> OPT_Y
+            "r" -> OPT_R
+            "l" -> OPT_L
+            "v", "w" -> OPT_V
+            "s" -> OPT_S
+            "h" -> OPT_H
+            "x" -> if (isSanskritXContext(s, start, end, isKx = false)) OPT_X_SANSKRIT else OPT_X_CHAT
+            "q" -> OPT_K
+            "z" -> OPT_J
             else -> emptyList()
         }
         val nasalMods = when {
-            (p == "n" || p == "m") && prevIsVowel && nextIsConsonant -> nasal(0.5, 0.3)
-            p == "n" && prevIsVowel && atEnd -> nasal(0.3, 0.2)
+            (p == "n" || p == "m") && prevIsVowel && nextIsConsonant -> NASAL_MEDIAL
+            p == "n" && prevIsVowel && atEnd -> NASAL_FINAL
             else -> emptyList()
         }
         return Cons(p, options, nasalMods)
     }
 
     private fun nasalVowelUnit(v: String, isFinal: Boolean): Vow = when (v) {
-        "aaun" -> Vow(
-            v,
-            opts("\u093E\u0909\u0901" to 0.9, "\u093E\u090A\u0901" to 0.8, "\u093E\u0914\u0902" to 0.55),
-            opts("\u0906\u0909\u0901" to 0.9, "\u0906\u090A\u0901" to 0.8),
-        )
-        "aun" -> if (isFinal) {
-            Vow(
-                v,
-                opts("\u093E\u0909\u0901" to 0.85, "\u094C\u0902" to 0.85, "\u093E\u090A\u0901" to 0.75, "\u094C\u0928" to 0.35),
-                opts("\u0914\u0902" to 0.85, "\u0909\u0901" to 0.75, "\u0906\u0909\u0901" to 0.7, "\u0914\u0928" to 0.35),
-            )
-        } else {
-            Vow(
-                v,
-                opts("\u093E\u0909\u0901" to 0.85, "\u094C\u0902" to 0.8, "\u094C\u0928" to 0.35),
-                opts("\u0906\u0909\u0901" to 0.85, "\u0914\u0902" to 0.75, "\u0909\u0901" to 0.65),
-            )
-        }
-        "aen" -> Vow(
-            v,
-            opts("\u090F\u0901" to 0.85, "\u093E\u090F\u0901" to 0.8, "\u090F\u0928" to 0.4),
-            opts("\u0906\u090F\u0901" to 0.85, "\u090F\u0901" to 0.7, "\u0906\u090F\u0928" to 0.4),
-        )
-        "ain" -> Vow(
-            v,
-            opts("\u0948\u0902" to 0.85, "\u0907\u0901" to 0.5, "\u0948\u0928" to 0.45),
-            opts("\u0910\u0902" to 0.85, "\u0905\u0907\u0901" to 0.65, "\u0910\u0928" to 0.45),
-        )
-        else -> Vow(v, opts("" to 1.0), opts("" to 1.0))
+        "aaun" -> VOW_AAUN
+        "aun" -> if (isFinal) VOW_AUN_FINAL else VOW_AUN_MEDIAL
+        "aen" -> VOW_AEN
+        "ain" -> VOW_AIN
+        else -> Vow(v, OPT_EMPTY_STR, OPT_EMPTY_STR)
     }
 
     private fun vowelUnit(
@@ -375,79 +352,203 @@ internal object PhoneticSyllableLattice {
                 fullWord.endsWith("ma") || fullWord.endsWith("ka") || fullWord.endsWith("ta") ||
                     fullWord.endsWith("dwara") || fullWord.endsWith("bata")
                 )
-            if (favorFinalAa) {
-                Vow(v, opts("\u093E" to 0.82, "" to 0.50), opts("\u0905" to 0.8, "\u0906" to 0.5))
-            } else {
-                Vow(v, opts("" to 0.65, "\u093E" to 0.6), opts("\u0905" to 0.8, "\u0906" to 0.5))
-            }
+            if (favorFinalAa) VOW_A_FINAL_AA else VOW_A_FINAL
         } else {
-            Vow(v, opts("" to 0.8, "\u093E" to 0.55), opts("\u0905" to 0.8, "\u0906" to 0.5))
+            VOW_A_MEDIAL
         }
-        "aa" -> Vow(v, opts("\u093E" to 1.0), opts("\u0906" to 1.0))
-        "ai" -> Vow(v, opts("\u0948" to 0.75, "\u093E\u0908" to 0.55, "\u093E\u0907" to 0.35), opts("\u0910" to 0.75, "\u0906\u0908" to 0.5))
-        "aai" -> Vow(v, opts("\u093E\u0908" to 0.8, "\u093E\u0907" to 0.5), opts("\u0906\u0908" to 0.8, "\u0906\u0907" to 0.5))
-        "au" -> if (enhancedMode && fullWord.startsWith("nu", startIndex + 2)) {
-            Vow(v, opts("\u093E\u0909" to 0.88, "\u094C" to 0.55), opts("\u0906\u0909" to 0.88, "\u0914" to 0.55))
-        } else {
-            Vow(v, opts("\u094C" to 0.75, "\u093E\u0909" to 0.55), opts("\u0914" to 0.75, "\u0906\u0909" to 0.5))
-        }
-        "aau" -> Vow(
-            v,
-            opts("\u093E\u0909" to 0.85, "\u093E\u0909\u0901" to 0.7, "\u094C" to 0.3),
-            opts("\u0906\u0909" to 0.85, "\u0906\u0909\u0901" to 0.75),
-        )
-        "ae" -> if (isFinal) {
-            Vow(
-                v,
-                opts("\u090F" to 0.75, "\u093E\u090F" to 0.65, "\u090F\u0901" to 0.55, "\u093E\u090F\u0901" to 0.5, "\u0948" to 0.4),
-                opts("\u0906\u090F" to 0.75, "\u090F" to 0.7, "\u0906\u090F\u0901" to 0.55, "\u0910" to 0.45),
-            )
-        } else {
-            Vow(
-                v,
-                opts("\u090F" to 0.75, "\u093E\u090F" to 0.65, "\u0948" to 0.45),
-                opts("\u0906\u090F" to 0.75, "\u090F" to 0.7, "\u0910" to 0.45),
-            )
-        }
-        "ao" -> Vow(
-            v,
-            opts("\u093E\u0913" to 0.75, "\u094B" to 0.65, "\u0913" to 0.45),
-            opts("\u0906\u0913" to 0.75, "\u0913" to 0.7),
-        )
-        "ia" -> Vow(
-            v,
-            opts("\u093F\u092F\u093E" to 0.75, "\u093F\u0906" to 0.4),
-            opts("\u0907\u092F\u093E" to 0.75, "\u0907\u0906" to 0.4),
-        )
-        "iu" -> Vow(
-            v,
-            opts("\u093F\u0909" to 0.85, "\u093F\u0909\u0901" to 0.5),
-            opts("\u0907\u0909" to 0.85),
-        )
-        "ui" -> Vow(
-            v,
-            opts("\u0941\u0908" to 0.75, "\u0941\u0907" to 0.7),
-            opts("\u0909\u0907" to 0.75, "\u0909\u0908" to 0.65),
-        )
-        "eo" -> Vow(v, opts("\u0947\u0913" to 0.8), opts("\u090F\u0913" to 0.8))
-        "oe" -> Vow(v, opts("\u094B\u090F" to 0.8), opts("\u0913\u090F" to 0.8))
-        "i" -> if (isFinal) {
-            Vow(v, opts("\u0940" to 0.75, "\u093F" to 0.7), opts("\u0907" to 0.8, "\u0908" to 0.6))
-        } else {
-            Vow(v, opts("\u093F" to 0.8, "\u0940" to 0.55), opts("\u0907" to 0.8, "\u0908" to 0.5))
-        }
-        "ee", "ii" -> Vow(v, opts("\u0940" to 1.0), opts("\u0908" to 1.0))
-        "u" -> Vow(v, opts("\u0941" to 0.8, "\u0942" to 0.5), opts("\u0909" to 0.8, "\u090A" to 0.45))
-        "oo", "uu" -> Vow(v, opts("\u0942" to 1.0), opts("\u090A" to 1.0))
-        "e" -> Vow(v, opts("\u0947" to 1.0), opts("\u090F" to 1.0))
-        "ei" -> Vow(v, opts("\u0948" to 0.6, "\u0947\u0908" to 0.4), opts("\u0910" to 0.6, "\u090F\u0908" to 0.4))
-        "o" -> Vow(v, opts("\u094B" to 1.0), opts("\u0913" to 1.0))
-        "ou" -> Vow(v, opts("\u094C" to 0.8, "\u094B\u0909" to 0.3), opts("\u0914" to 0.8))
-        else -> Vow(v, opts("" to 1.0), opts("" to 1.0))
+        "aa" -> VOW_AA
+        "ai" -> VOW_AI
+        "aai" -> VOW_AAI
+        "au" -> if (enhancedMode && fullWord.startsWith("nu", startIndex + 2)) VOW_AU_NU else VOW_AU
+        "aau" -> VOW_AAU
+        "ae" -> if (isFinal) VOW_AE_FINAL else VOW_AE_MEDIAL
+        "ao" -> VOW_AO
+        "ia" -> VOW_IA
+        "iu" -> VOW_IU
+        "ui" -> VOW_UI
+        "eo" -> VOW_EO
+        "oe" -> VOW_OE
+        "i" -> if (isFinal) VOW_I_FINAL else VOW_I_MEDIAL
+        "ee" -> VOW_EE
+        "ii" -> VOW_II
+        "u" -> VOW_U
+        "oo" -> VOW_OO
+        "uu" -> VOW_UU
+        "e" -> VOW_E
+        "ei" -> VOW_EI
+        "o" -> VOW_O
+        "ou" -> VOW_OU
+        else -> Vow(v, OPT_EMPTY_STR, OPT_EMPTY_STR)
     }
 
     private fun nasal(anusvara: Double, candrabindu: Double): List<Option> =
         opts("\u0902" to anusvara, "\u0901" to candrabindu)
 
     private fun opts(vararg pairs: Pair<String, Double>): List<Option> = pairs.map { Option(it.first, ln(it.second)) }
+
+    // Precomputed constant option tables (avoids per-keystroke Pair/Double/ln()/List allocations).
+    private val OPT_EMPTY_STR = opts("" to 1.0)
+    private val NASAL_MEDIAL = nasal(0.5, 0.3)
+    private val NASAL_FINAL = nasal(0.3, 0.2)
+    private val UNIT_HARU = Cons("haru", opts("\u0939\u0930\u0942" to 0.95, "\u0939\u0930\u0941" to 0.35), emptyList())
+    private val UNIT_FINAL_NG = Cons("ng", opts("\u0919" to 0.9, "\u0919\u094D\u0917" to 0.3), nasal(0.35, 0.2))
+
+    private val OPT_KSH = opts("\u0915\u094D\u0937" to 1.0)
+    private val OPT_CHH = opts("\u091B" to 1.0)
+    private val OPT_SHR = opts("\u0936\u094D\u0930" to 1.0, "\u0938\u094D\u0930" to 0.3)
+    private val OPT_KX_SANSKRIT = opts("\u0915\u094D\u0937" to 0.95, "\u0915\u094D\u091B" to 0.35)
+    private val OPT_KX_CHAT = opts("\u0915\u094D\u091B" to 0.95, "\u0915\u094D\u0937" to 0.35)
+    private val OPT_KH = opts("\u0916" to 1.0)
+    private val OPT_GH = opts("\u0918" to 1.0)
+    private val OPT_CH = opts("\u091A" to 0.85, "\u091B" to 0.6)
+    private val OPT_JH = opts("\u091D" to 1.0)
+    private val OPT_TH = opts("\u0925" to 0.8, "\u0920" to 0.6)
+    private val OPT_DH = opts("\u0927" to 0.8, "\u0922" to 0.5)
+    private val OPT_PH = opts("\u092B" to 1.0)
+    private val OPT_BH = opts("\u092D" to 1.0)
+    private val OPT_SH = opts("\u0936" to 0.8, "\u0937" to 0.6, "\u0938" to 0.3)
+    private val OPT_GY = opts("\u091C\u094D\u091E" to 0.85, "\u0917\u094D\u092F" to 0.45)
+    private val OPT_K = opts("\u0915" to 1.0)
+    private val OPT_G = opts("\u0917" to 1.0)
+    private val OPT_C_HARD = opts("\u0915" to 0.85, "\u091A" to 0.55, "\u091B" to 0.3)
+    private val OPT_C_SOFT = opts("\u0938" to 0.70, "\u091A" to 0.65, "\u0915" to 0.35)
+    private val OPT_C_DEFAULT = opts("\u091A" to 0.7, "\u091B" to 0.4, "\u0915" to 0.3)
+    private val OPT_J = opts("\u091C" to 1.0)
+    private val OPT_T = opts("\u0924" to 0.8, "\u091F" to 0.6)
+    private val OPT_D = opts("\u0926" to 0.8, "\u0921" to 0.6)
+    private val OPT_N_VELAR = opts("\u0919" to 0.75, "\u0928" to 0.45)
+    private val OPT_N_PALATAL_ENH = opts("\u091E" to 0.72, "\u0928" to 0.68)
+    private val OPT_N_PALATAL = opts("\u0928" to 0.7, "\u091E" to 0.5)
+    private val OPT_N_PLAIN = opts("\u0928" to 1.0)
+    private val OPT_N_VOWEL = opts("\u0928" to 1.0, "\u0923" to 0.15)
+    private val OPT_P = opts("\u092A" to 1.0)
+    private val OPT_F = opts("\u092B" to 1.0)
+    private val OPT_B = opts("\u092C" to 0.9, "\u0935" to 0.4)
+    private val OPT_M = opts("\u092E" to 1.0)
+    private val OPT_Y = opts("\u092F" to 1.0)
+    private val OPT_R = opts("\u0930" to 1.0)
+    private val OPT_L = opts("\u0932" to 1.0)
+    private val OPT_V = opts("\u0935" to 1.0)
+    private val OPT_S = opts("\u0938" to 0.9, "\u0936" to 0.4, "\u0937" to 0.25)
+    private val OPT_H = opts("\u0939" to 1.0)
+    private val OPT_X_SANSKRIT = opts("\u0915\u094D\u0937" to 0.95, "\u091B" to 0.35, "\u0915\u094D\u0938" to 0.2)
+    private val OPT_X_CHAT = opts("\u091B" to 0.95, "\u0915\u094D\u0937" to 0.35, "\u0915\u094D\u0938" to 0.15)
+
+    private val VOW_AAUN = Vow(
+        "aaun",
+        opts("\u093E\u0909\u0901" to 0.9, "\u093E\u090A\u0901" to 0.8, "\u093E\u0914\u0902" to 0.55),
+        opts("\u0906\u0909\u0901" to 0.9, "\u0906\u090A\u0901" to 0.8),
+    )
+    private val VOW_AUN_FINAL = Vow(
+        "aun",
+        opts(
+            "\u093E\u0909\u0901" to 0.85,
+            "\u094C\u0902" to 0.85,
+            "\u093E\u090A\u0901" to 0.75,
+            "\u094C\u0928" to 0.35,
+        ),
+        opts("\u0914\u0902" to 0.85, "\u0909\u0901" to 0.75, "\u0906\u0909\u0901" to 0.7, "\u0914\u0928" to 0.35),
+    )
+    private val VOW_AUN_MEDIAL = Vow(
+        "aun",
+        opts("\u093E\u0909\u0901" to 0.85, "\u094C\u0902" to 0.8, "\u094C\u0928" to 0.35),
+        opts("\u0906\u0909\u0901" to 0.85, "\u0914\u0902" to 0.75, "\u0909\u0901" to 0.65),
+    )
+    private val VOW_AEN = Vow(
+        "aen",
+        opts("\u090F\u0901" to 0.85, "\u093E\u090F\u0901" to 0.8, "\u090F\u0928" to 0.4),
+        opts("\u0906\u090F\u0901" to 0.85, "\u090F\u0901" to 0.7, "\u0906\u090F\u0928" to 0.4),
+    )
+    private val VOW_AIN = Vow(
+        "ain",
+        opts("\u0948\u0902" to 0.85, "\u0907\u0901" to 0.5, "\u0948\u0928" to 0.45),
+        opts("\u0910\u0902" to 0.85, "\u0905\u0907\u0901" to 0.65, "\u0910\u0928" to 0.45),
+    )
+    private val VOW_A_IND = opts("\u0905" to 0.8, "\u0906" to 0.5)
+    private val VOW_A_FINAL_AA = Vow("a", opts("\u093E" to 0.82, "" to 0.50), VOW_A_IND)
+    private val VOW_A_FINAL = Vow("a", opts("" to 0.65, "\u093E" to 0.6), VOW_A_IND)
+    private val VOW_A_MEDIAL = Vow("a", opts("" to 0.8, "\u093E" to 0.55), VOW_A_IND)
+    private val VOW_AA = Vow("aa", opts("\u093E" to 1.0), opts("\u0906" to 1.0))
+    private val VOW_AI = Vow(
+        "ai",
+        opts("\u0948" to 0.75, "\u093E\u0908" to 0.55, "\u093E\u0907" to 0.35),
+        opts("\u0910" to 0.75, "\u0906\u0908" to 0.5),
+    )
+    private val VOW_AAI = Vow(
+        "aai",
+        opts("\u093E\u0908" to 0.8, "\u093E\u0907" to 0.5),
+        opts("\u0906\u0908" to 0.8, "\u0906\u0907" to 0.5),
+    )
+    private val VOW_AU_NU = Vow(
+        "au",
+        opts("\u093E\u0909" to 0.88, "\u094C" to 0.55),
+        opts("\u0906\u0909" to 0.88, "\u0914" to 0.55),
+    )
+    private val VOW_AU = Vow(
+        "au",
+        opts("\u094C" to 0.75, "\u093E\u0909" to 0.55),
+        opts("\u0914" to 0.75, "\u0906\u0909" to 0.5),
+    )
+    private val VOW_AAU = Vow(
+        "aau",
+        opts("\u093E\u0909" to 0.85, "\u093E\u0909\u0901" to 0.7, "\u094C" to 0.3),
+        opts("\u0906\u0909" to 0.85, "\u0906\u0909\u0901" to 0.75),
+    )
+    private val VOW_AE_FINAL = Vow(
+        "ae",
+        opts(
+            "\u090F" to 0.75,
+            "\u093E\u090F" to 0.65,
+            "\u090F\u0901" to 0.55,
+            "\u093E\u090F\u0901" to 0.5,
+            "\u0948" to 0.4,
+        ),
+        opts("\u0906\u090F" to 0.75, "\u090F" to 0.7, "\u0906\u090F\u0901" to 0.55, "\u0910" to 0.45),
+    )
+    private val VOW_AE_MEDIAL = Vow(
+        "ae",
+        opts("\u090F" to 0.75, "\u093E\u090F" to 0.65, "\u0948" to 0.45),
+        opts("\u0906\u090F" to 0.75, "\u090F" to 0.7, "\u0910" to 0.45),
+    )
+    private val VOW_AO = Vow(
+        "ao",
+        opts("\u093E\u0913" to 0.75, "\u094B" to 0.65, "\u0913" to 0.45),
+        opts("\u0906\u0913" to 0.75, "\u0913" to 0.7),
+    )
+    private val VOW_IA = Vow(
+        "ia",
+        opts("\u093F\u092F\u093E" to 0.75, "\u093F\u0906" to 0.4),
+        opts("\u0907\u092F\u093E" to 0.75, "\u0907\u0906" to 0.4),
+    )
+    private val VOW_IU = Vow(
+        "iu",
+        opts("\u093F\u0909" to 0.85, "\u093F\u0909\u0901" to 0.5),
+        opts("\u0907\u0909" to 0.85),
+    )
+    private val VOW_UI = Vow(
+        "ui",
+        opts("\u0941\u0908" to 0.75, "\u0941\u0907" to 0.7),
+        opts("\u0909\u0907" to 0.75, "\u0909\u0908" to 0.65),
+    )
+    private val VOW_EO = Vow("eo", opts("\u0947\u0913" to 0.8), opts("\u090F\u0913" to 0.8))
+    private val VOW_OE = Vow("oe", opts("\u094B\u090F" to 0.8), opts("\u0913\u090F" to 0.8))
+    private val VOW_I_FINAL = Vow("i", opts("\u0940" to 0.75, "\u093F" to 0.7), opts("\u0907" to 0.8, "\u0908" to 0.6))
+    private val VOW_I_MEDIAL = Vow("i", opts("\u093F" to 0.8, "\u0940" to 0.55), opts("\u0907" to 0.8, "\u0908" to 0.5))
+    private val VOW_EE_MATRA = opts("\u0940" to 1.0)
+    private val VOW_EE_IND = opts("\u0908" to 1.0)
+    private val VOW_EE = Vow("ee", VOW_EE_MATRA, VOW_EE_IND)
+    private val VOW_II = Vow("ii", VOW_EE_MATRA, VOW_EE_IND)
+    private val VOW_U = Vow("u", opts("\u0941" to 0.8, "\u0942" to 0.5), opts("\u0909" to 0.8, "\u090A" to 0.45))
+    private val VOW_OO_MATRA = opts("\u0942" to 1.0)
+    private val VOW_OO_IND = opts("\u090A" to 1.0)
+    private val VOW_OO = Vow("oo", VOW_OO_MATRA, VOW_OO_IND)
+    private val VOW_UU = Vow("uu", VOW_OO_MATRA, VOW_OO_IND)
+    private val VOW_E = Vow("e", opts("\u0947" to 1.0), opts("\u090F" to 1.0))
+    private val VOW_EI = Vow(
+        "ei",
+        opts("\u0948" to 0.6, "\u0947\u0908" to 0.4),
+        opts("\u0910" to 0.6, "\u090F\u0908" to 0.4),
+    )
+    private val VOW_O = Vow("o", opts("\u094B" to 1.0), opts("\u0913" to 1.0))
+    private val VOW_OU = Vow("ou", opts("\u094C" to 0.8, "\u094B\u0909" to 0.3), opts("\u0914" to 0.8))
 }

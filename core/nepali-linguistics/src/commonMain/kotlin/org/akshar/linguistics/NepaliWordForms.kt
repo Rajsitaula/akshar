@@ -74,8 +74,16 @@ object NepaliWordForms {
     }
 
     /** `true` when [word] is a headword, a personal word or a regular inflection. */
-    fun isKnown(word: String, lexicon: NepaliCoreLexicon, overlay: UserLexiconOverlay? = null): Boolean =
-        describe(word, lexicon, overlay).isKnown
+    fun isKnown(word: String, lexicon: NepaliCoreLexicon, overlay: UserLexiconOverlay? = null): Boolean {
+        if (word.isEmpty()) return false
+        val key = lookupKey(word)
+        if (overlay != null && overlay.isBlocked(key)) return false
+        val known = NepaliMorphology.recognise(key, lexicon, overlay, weakRoots = true)
+        if (known.isListed && !known.isPersonal && !known.isKnown()) return false
+        if (known.isListed || known.isPersonal) return true
+        if (known.analysis != null || known.weakAnalysis != null) return true
+        return NepaliVerbForms.analyze(key, lexicon) != null
+    }
 
     /**
      * `true` when [word] is known and the headword behind it belongs to the ranked core vocabulary

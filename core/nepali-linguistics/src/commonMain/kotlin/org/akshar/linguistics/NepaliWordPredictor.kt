@@ -181,8 +181,12 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
                 if (totalPersonalBoost > 0.0) s += totalPersonalBoost
             }
             w to s
-        }.sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenBy { it.first })
-            .take(if (expansion != null) maxCandidates - 1 else maxCandidates)
+        }.sortedWith(
+            Comparator { a, b ->
+                val sCmp = b.second.compareTo(a.second)
+                if (sCmp != 0) sCmp else a.first.compareTo(b.first)
+            },
+        ).take(if (expansion != null) maxCandidates - 1 else maxCandidates)
 
         val conf = softmax(scored.map { it.second })
         val body = scored.mapIndexed { i, (w, _) -> TransliterationCandidate(w, conf[i], isAutoCommit = false) }
@@ -269,9 +273,12 @@ class NepaliWordPredictor(private val lexicon: NepaliCoreLexicon = NepaliCoreLex
             ranked.add(NextWord(word, weight, known.weight))
         }
         ranked.sortWith(
-            compareByDescending<NextWord> { it.weight }
-                .thenByDescending { it.frequency }
-                .thenBy { it.word },
+            Comparator { a, b ->
+                val wCmp = b.weight.compareTo(a.weight)
+                if (wCmp != 0) return@Comparator wCmp
+                val fCmp = b.frequency.compareTo(a.frequency)
+                if (fCmp != 0) fCmp else a.word.compareTo(b.word)
+            },
         )
         keepFollowerOrderAfterNumber(ranked, previous)
         val next = ranked.take(maxCandidates)

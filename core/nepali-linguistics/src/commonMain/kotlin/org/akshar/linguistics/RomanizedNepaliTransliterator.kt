@@ -134,15 +134,15 @@ class RomanizedNepaliTransliterator(
 
     /** Tokens that are no Roman word by their form alone; [t] is trimmed. */
     private fun isBypassedForm(t: String): Boolean {
-        if (t.isEmpty()) return true
-        if (t[0] == '@' || t[0] == '#') return true
-        if (t.contains("://") || t.startsWith("www.", ignoreCase = true)) return true
-        if (EMAIL.matches(t)) return true
-        if (DOMAIN.matches(t)) return true
-        if (t.any { it.isDigit() }) return true
-        if (t.contains('_')) return true
-        // Anything that is not a plain ASCII word (Devanagari, punctuation, symbols, emoji) is kept as is.
-        return !t.all { it in 'a'..'z' || it in 'A'..'Z' }
+        val len = t.length
+        if (len == 0) return true
+        // Every non-ASCII-letter form (URLs, emails, domains, @handles, #tags, digits, _, punctuation)
+        // contains at least one character outside ASCII a..z / A..Z.
+        for (i in 0 until len) {
+            val c = t[i]
+            if (c !in 'a'..'z' && c !in 'A'..'Z') return true
+        }
+        return false
     }
 
     fun transliterate(
@@ -209,6 +209,9 @@ class RomanizedNepaliTransliterator(
             if (matches.isEmpty()) return
             val precompFine = if (query.length >= 3) NepaliPhonetics.precomputeFineKey(query, xAsKsh = false) else null
             val precompVBh = if (query.length >= 3) NepaliPhonetics.precomputeFineKeyVBh(query) else null
+            val fineBuf0 = if (query.length >= 3) DoubleArray(32) else null
+            val fineBuf1 = if (query.length >= 3) DoubleArray(32) else null
+            val fineBuf2 = if (query.length >= 3) DoubleArray(32) else null
             for (m in matches) {
                 val use = useOf(m.entry)
                 val exactReading = penalty == 0.0 && m.isExact
@@ -248,6 +251,11 @@ class RomanizedNepaliTransliterator(
                     hasExactNepaliReading = true
                 }
                 if (!m.explicitAlias && !m.listedSpelling && query.length >= 3) {
+                    val targetFineNoKsha = if (strictAspiration) {
+                        NepaliPhonetics.precomputeFineKey(m.romanization, xAsKsh = false)
+                    } else {
+                        null
+                    }
                     val fidelity = NepaliPhonetics.phoneticFidelity(
                         lowerLatin = query,
                         devanagariWord = m.entry.word,
@@ -255,6 +263,10 @@ class RomanizedNepaliTransliterator(
                         strictAspiration = strictAspiration,
                         precomputedQueryNoKsha = precompFine,
                         precomputedQueryVBhNoKsha = precompVBh,
+                        precomputedTargetNoKsha = targetFineNoKsha,
+                        buf0 = fineBuf0,
+                        buf1 = fineBuf1,
+                        buf2 = fineBuf2,
                     )
                     s += PHONETIC_FIDELITY_WEIGHT * (fidelity - PHONETIC_FIDELITY_PIVOT)
                     if (strictAspiration) {
@@ -263,6 +275,7 @@ class RomanizedNepaliTransliterator(
                             lowerLatin = query,
                             romanizedWord = m.romanization,
                             precomputedQueryNoKsha = precompFine,
+                            precomputedTargetNoKsha = targetFineNoKsha,
                         )
                         if (flips > 0) s -= UNREQUESTED_ASPIRATION_PENALTY * flips
                     }
@@ -414,17 +427,19 @@ class RomanizedNepaliTransliterator(
         // Architecture A: Nepal Academy orthographic canonicalization (`hdkey` snapping) bounded to
         // the top non-exact candidates so warm latency stays well under the 5 ms budget.
         if (enh.enabled && enh.enableOrthographicSnap && scores.isNotEmpty()) {
-            val topSnapTargets = scores.entries
-                .asSequence()
-                .filter { it.key !in typedExactly }
-                .sortedByDescending { it.value }
-                .take(MAX_ORTHOGRAPHIC_SNAP_CANDIDATES)
-                .map { it.key to it.value }
-                .toList()
-            for ((cand, sc) in topSnapTargets) {
+            val snapPool = ArrayList<Map.Entry<String, Double>>(scores.size)
+            for (entry in scores.entries) {
+                if (entry.key !in typedExactly) snapPool.add(entry)
+            }
+            snapPool.sortWith(Comparator { a, b -> b.value.compareTo(a.value) })
+            val snapCount = minOf(MAX_ORTHOGRAPHIC_SNAP_CANDIDATES, snapPool.size)
+            val snapKeys = Array(snapCount) { snapPool[it].key }
+            val snapScores = DoubleArray(snapCount) { snapPool[it].value }
+            for (idx in 0 until snapCount) {
+                val cand = snapKeys[idx]
                 val canonical = NikitInspiredEnhancements.canonicalizeOrthography(cand, lower, lexicon)
                 if (canonical != cand) {
-                    offer(canonical, sc + 0.12)
+                    offer(canonical, snapScores[idx] + 0.12)
                 }
             }
         }
@@ -603,14 +618,25 @@ class RomanizedNepaliTransliterator(
             lower.length >= UserLexiconOverlay.MIN_ROMAN_PREFIX_LENGTH &&
             activeOverlay.snapshot.words.isNotEmpty()
         ) {
-            val topBeforePrefixes = scores.entries
-                .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
-                .firstOrNull()
+            var topKey: String? = null
+            var topVal = Double.NEGATIVE_INFINITY
+            for ((k, v) in scores) {
+                if (topKey == null) {
+                    topKey = k
+                    topVal = v
+                } else {
+                    val cmp = v.compareTo(topVal)
+                    if (cmp > 0 || (cmp == 0 && k < topKey)) {
+                        topKey = k
+                        topVal = v
+                    }
+                }
+            }
             val protectedAutoCommit: Pair<String, Double>? = if (!englishFirst &&
-                topBeforePrefixes != null &&
-                topBeforePrefixes.key !in noAutoCommit
+                topKey != null &&
+                topKey !in noAutoCommit
             ) {
-                topBeforePrefixes.key to topBeforePrefixes.value
+                topKey to topVal
             } else {
                 null
             }
@@ -651,7 +677,12 @@ class RomanizedNepaliTransliterator(
         }
 
         val ranked = scores.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
+            .sortedWith(
+                Comparator { a, b ->
+                    val vCmp = b.value.compareTo(a.value)
+                    if (vCmp != 0) vCmp else a.key.compareTo(b.key)
+                },
+            )
             .map { it.key to it.value }
         val bodyMax = if (expansion != null) maxCandidates - 1 else maxCandidates
         val devanagariSlots = if (bodyMax == 1) 1 else bodyMax - 1
@@ -774,8 +805,6 @@ class RomanizedNepaliTransliterator(
         private const val MWE_CONTEXT_LIMIT = 16
         private const val MIN_ENGINE_ENGLISH_LENGTH = 3
         private const val MAX_ORTHOGRAPHIC_SNAP_CANDIDATES = 8
-        private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
-        private val DOMAIN = Regex("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(/\\S*)?$")
 
         /** `true` for English locale tags such as `en`, `en_US` or `en-GB` (case-insensitive). */
         private fun isEnglishLocaleTag(localeTag: String): Boolean =

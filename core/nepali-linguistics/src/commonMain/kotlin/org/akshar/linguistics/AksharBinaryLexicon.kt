@@ -16,6 +16,9 @@
 
 package org.akshar.linguistics
 
+import kotlin.concurrent.atomics.AtomicArray
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+
 /**
  * Compact, zero-materialization binary lexicon decoder and encoder for the Akshar `AKD1` v1 format.
  *
@@ -73,16 +76,6 @@ class AksharBinaryLexicon private constructor(
         val dataStart: Int,
         val blockOffsets: IntArray,
     )
-
-    /** [rank] is the pool rank class of the entry ([LexiconEligibilityConfig.rankClass]). */
-    private class WordMeta(
-        val wordId: Int,
-        val frequency: Int,
-        val rank: Int,
-    )
-
-    /** Pool order of whole entries: rank class, then descending weight, then the word. */
-    private val entryOrder: Comparator<NepaliCoreLexicon.Entry> = NepaliCoreLexicon.entryOrder(eligibility)
 
     /**
      * The same binary lexicon read with another eligibility configuration. The bytes and the
@@ -203,8 +196,13 @@ class AksharBinaryLexicon private constructor(
     fun wordId(word: String): Int {
         if (word.isEmpty() || wordCount == 0) return -1
         val canonical = canonicalIfNeeded(word)
-        val queryUtf8 = canonical.encodeToByteArray()
-        return findWordIdUtf8(queryUtf8)
+        val qBuf = borrowScratch(canonical.length * 3)
+        return try {
+            val qLen = encodeUtf8Into(canonical, qBuf)
+            findWordIdUtf8(qBuf, qLen)
+        } finally {
+            returnScratch(qBuf)
+        }
     }
 
     /**
@@ -273,37 +271,50 @@ class AksharBinaryLexicon private constructor(
         val cap = minOf(limit, wordCount)
         val maxFreq = AksharDictionaryLoader.MAX_FREQUENCY
         val counts = IntArray(maxScore + 1)
+        var totalMatching = 0
         for (id in 0 until wordCount) {
             val packed = meta[id]
             val s = score((packed ushr 8).coerceIn(1, maxFreq), packed and 0xFF)
-            if (s >= 0) counts[s]++
+            if (s >= 0) {
+                counts[s]++
+                totalMatching++
+            }
         }
-        var remaining = cap
+        if (totalMatching == 0) return emptyList()
+        val take = minOf(cap, totalMatching)
+        var remaining = take
         var minScore = maxScore
         while (minScore > 0 && remaining > counts[minScore]) {
             remaining -= counts[minScore]
             minScore--
         }
-        val buckets = HashMap<Int, ArrayList<Int>>()
+        val offsets = IntArray(maxScore + 1)
+        var cursor = 0
+        for (s in maxScore downTo minScore) {
+            offsets[s] = cursor
+            cursor += if (s > minScore) counts[s] else remaining
+        }
+        val selectedIds = IntArray(take)
         var tiesAllowed = remaining
         for (id in 0 until wordCount) {
             val packed = meta[id]
             val s = score((packed ushr 8).coerceIn(1, maxFreq), packed and 0xFF)
             if (s < 0) continue
             if (s > minScore) {
-                buckets.getOrPut(s) { ArrayList() }.add(id)
+                selectedIds[offsets[s]++] = id
             } else if (s == minScore && tiesAllowed > 0) {
-                buckets.getOrPut(s) { ArrayList() }.add(id)
+                selectedIds[offsets[s]++] = id
                 tiesAllowed--
             }
         }
-        val selected = ArrayList<NepaliCoreLexicon.Entry>(cap)
-        for (s in maxScore downTo minScore) {
-            val ids = buckets[s] ?: continue
-            for (id in ids) {
-                selected.add(entryAt(id))
-                if (selected.size >= cap) return selected
+        val selected = ArrayList<NepaliCoreLexicon.Entry>(take)
+        val scratch = borrowScratch()
+        try {
+            for (i in 0 until take) {
+                selected.add(decodeEntryWithScratch(selectedIds[i], scratch))
             }
+        } finally {
+            returnScratch(scratch)
         }
         return selected
     }
@@ -319,8 +330,13 @@ class AksharBinaryLexicon private constructor(
     fun entry(word: String): NepaliCoreLexicon.Entry? {
         if (word.isEmpty() || wordCount == 0) return null
         val canonical = canonicalIfNeeded(word)
-        val queryUtf8 = canonical.encodeToByteArray()
-        val id = findWordIdUtf8(queryUtf8)
+        val qBuf = borrowScratch(canonical.length * 3)
+        val id = try {
+            val qLen = encodeUtf8Into(canonical, qBuf)
+            findWordIdUtf8(qBuf, qLen)
+        } finally {
+            returnScratch(qBuf)
+        }
         if (id < 0) {
             val tail = recognitionTail ?: return null
             if (!tailContains(tail, canonical)) return null
@@ -339,8 +355,50 @@ class AksharBinaryLexicon private constructor(
         }
         val blockIdx = wordId / blockSize
         val targetJ = wordId % blockSize
+        if (targetJ == 0) {
+            var pos = wordDataStart + wordBlockOffsets[blockIdx]
+            val p = readUVarintPacked(bytes, pos)
+            val len = unpackedValue(p)
+            pos = unpackedPos(p)
+            if (len < 0 || pos + len > bytes.size) {
+                throw IllegalArgumentException("Corrupt AKD1 word entry at block $blockIdx")
+            }
+            val metaPos = pos + len
+            if (metaPos + 3 > bytes.size) {
+                throw IllegalArgumentException("Truncated AKD1 word metadata at wordId $wordId")
+            }
+            val freq = readUInt16BE(bytes, metaPos).coerceIn(1, AksharDictionaryLoader.MAX_FREQUENCY)
+            val flags = bytes[metaPos + 2].toInt() and 0xFF
+            return NepaliCoreLexicon.Entry(bytes.decodeToString(pos, metaPos), freq, emptyList(), flags)
+        }
+        val scratch = borrowScratch()
+        return try {
+            decodeEntryWithScratch(wordId, scratch)
+        } finally {
+            returnScratch(scratch)
+        }
+    }
+
+    private fun decodeEntryWithScratch(wordId: Int, scratch: ByteArray): NepaliCoreLexicon.Entry {
+        val blockIdx = wordId / blockSize
+        val targetJ = wordId % blockSize
         var pos = wordDataStart + wordBlockOffsets[blockIdx]
-        var buf = ByteArray(128)
+        if (targetJ == 0) {
+            val p = readUVarintPacked(bytes, pos)
+            val len = unpackedValue(p)
+            pos = unpackedPos(p)
+            if (len < 0 || pos + len > bytes.size) {
+                throw IllegalArgumentException("Corrupt AKD1 word entry at block $blockIdx")
+            }
+            val metaPos = pos + len
+            if (metaPos + 3 > bytes.size) {
+                throw IllegalArgumentException("Truncated AKD1 word metadata at wordId $wordId")
+            }
+            val freq = readUInt16BE(bytes, metaPos).coerceIn(1, AksharDictionaryLoader.MAX_FREQUENCY)
+            val flags = bytes[metaPos + 2].toInt() and 0xFF
+            return NepaliCoreLexicon.Entry(bytes.decodeToString(pos, metaPos), freq, emptyList(), flags)
+        }
+        var buf = scratch
         var curLen = 0
         for (j in 0..targetJ) {
             if (j == 0) {
@@ -393,65 +451,101 @@ class AksharBinaryLexicon private constructor(
     fun wordsWithPrefix(prefix: String, limit: Int = 16): List<NepaliCoreLexicon.Entry> {
         if (prefix.isEmpty() || limit <= 0 || wordCount == 0) return emptyList()
         val canonicalPrefix = canonicalIfNeeded(prefix)
-        val prefixUtf8 = canonicalPrefix.encodeToByteArray()
+        val scratch = borrowScratch(canonicalPrefix.length * 3)
+        return try {
+            val pLen = encodeUtf8Into(canonicalPrefix, scratch)
+            val startBlock = findFirstPrefixBlock(wordDataStart, wordBlockOffsets, scratch, pLen)
+            val cap = minOf(limit, wordCount)
+            var bestMeta = LongArray(minOf(cap, 64))
+            var bestSize = 0
+            var worstPacked = Long.MAX_VALUE
+            val blockCount = wordBlockOffsets.size
 
-        val startBlock = findFirstPrefixBlock(wordDataStart, wordBlockOffsets, prefixUtf8)
-        val best = ArrayList<NepaliCoreLexicon.Entry>(minOf(limit, 64))
-        var buf = ByteArray(128)
-        val blockCount = wordBlockOffsets.size
-
-        outer@ for (b in startBlock until blockCount) {
-            var pos = wordDataStart + wordBlockOffsets[b]
-            val entriesInBlock = minOf(blockSize, wordCount - b * blockSize)
-            var curLen = 0
-            for (j in 0 until entriesInBlock) {
-                if (j == 0) {
-                    val p = readUVarintPacked(bytes, pos)
-                    val len = unpackedValue(p)
-                    pos = unpackedPos(p)
-                    if (len > buf.size) buf = ByteArray(maxOf(len, buf.size * 2))
-                    bytes.copyInto(buf, 0, pos, pos + len)
-                    curLen = len
-                    pos += len
-                } else {
-                    val pShared = readUVarintPacked(bytes, pos)
-                    val shared = unpackedValue(pShared)
-                    pos = unpackedPos(pShared)
-                    val pSuf = readUVarintPacked(bytes, pos)
-                    val sufLen = unpackedValue(pSuf)
-                    pos = unpackedPos(pSuf)
-                    val newLen = shared + sufLen
-                    if (newLen > buf.size) buf = buf.copyOf(maxOf(newLen, buf.size * 2))
-                    bytes.copyInto(buf, shared, pos, pos + sufLen)
-                    curLen = newLen
-                    pos += sufLen
-                }
-                val freq = readUInt16BE(bytes, pos).coerceIn(1, AksharDictionaryLoader.MAX_FREQUENCY)
-                val flags = bytes[pos + 2].toInt() and 0xFF
-                pos += 3
-
-                if (!startsWithUtf8(buf, curLen, prefixUtf8)) {
-                    if (compareUtf8(buf, 0, curLen, prefixUtf8, 0, prefixUtf8.size) > 0) {
-                        break@outer
+            outer@ for (b in startBlock until blockCount) {
+                var pos = wordDataStart + wordBlockOffsets[b]
+                val entriesInBlock = minOf(blockSize, wordCount - b * blockSize)
+                val baseWordId = b * blockSize
+                var matchLen = 0
+                for (j in 0 until entriesInBlock) {
+                    val matched: Boolean
+                    if (j == 0) {
+                        val p = readUVarintPacked(bytes, pos)
+                        val len = unpackedValue(p)
+                        pos = unpackedPos(p)
+                        var m = 0
+                        val minLen = minOf(len, pLen)
+                        while (m < minLen && bytes[pos + m] == scratch[m]) m++
+                        matchLen = m
+                        if (m == pLen) {
+                            matched = true
+                        } else if (m < minLen && (bytes[pos + m].toInt() and 0xFF) > (scratch[m].toInt() and 0xFF)) {
+                            break@outer
+                        } else {
+                            matched = false
+                        }
+                        pos += len
+                    } else {
+                        val pShared = readUVarintPacked(bytes, pos)
+                        val shared = unpackedValue(pShared)
+                        pos = unpackedPos(pShared)
+                        val pSuf = readUVarintPacked(bytes, pos)
+                        val sufLen = unpackedValue(pSuf)
+                        pos = unpackedPos(pSuf)
+                        if (matchLen == pLen) {
+                            if (shared >= pLen) {
+                                matched = true
+                            } else {
+                                break@outer
+                            }
+                        } else if (shared > matchLen) {
+                            matched = false
+                        } else if (shared < matchLen) {
+                            break@outer
+                        } else {
+                            var k = 0
+                            val remP = pLen - shared
+                            val minRem = minOf(sufLen, remP)
+                            while (k < minRem && bytes[pos + k] == scratch[shared + k]) k++
+                            matchLen = shared + k
+                            if (matchLen == pLen) {
+                                matched = true
+                            } else if (k < minRem &&
+                                (bytes[pos + k].toInt() and 0xFF) > (scratch[shared + k].toInt() and 0xFF)
+                            ) {
+                                break@outer
+                            } else {
+                                matched = false
+                            }
+                        }
+                        pos += sufLen
                     }
-                    continue
+                    if (matched) {
+                        val freq = readUInt16BE(bytes, pos).coerceIn(1, AksharDictionaryLoader.MAX_FREQUENCY)
+                        val flags = bytes[pos + 2].toInt() and 0xFF
+                        val packed = packRankedMeta(eligibility.rankClass(flags), freq, baseWordId + j)
+                        if (packed < worstPacked) {
+                            if (bestSize == bestMeta.size && bestSize < cap) {
+                                bestMeta = bestMeta.copyOf(minOf(bestMeta.size * 2, cap))
+                            }
+                            bestSize = insertRankedMeta(bestMeta, bestSize, cap, packed)
+                            if (bestSize == cap) worstPacked = bestMeta[cap - 1]
+                        }
+                    }
+                    pos += 3
                 }
-
-                // Entries are scanned in strictly ascending word order, so an equal-(tier, freq)
-                // candidate can never beat an already-collected entry on the lexicographic tiebreak.
-                val candRank = eligibility.rankClass(flags)
-                if (best.size >= limit) {
-                    val worst = best[limit - 1]
-                    val worstRank = eligibility.rankClass(worst.flags)
-                    if (candRank > worstRank) continue
-                    if (candRank == worstRank && freq <= worst.frequency) continue
-                }
-
-                val entry = NepaliCoreLexicon.Entry(buf.decodeToString(0, curLen), freq, emptyList(), flags)
-                insertRankedEntry(best, entry, limit, entryOrder)
             }
+            if (bestSize == 0) {
+                emptyList()
+            } else {
+                val out = ArrayList<NepaliCoreLexicon.Entry>(bestSize)
+                for (i in 0 until bestSize) {
+                    out.add(decodeEntryWithScratch((bestMeta[i] and 0xFFFFFFFFL).toInt(), scratch))
+                }
+                out
+            }
+        } finally {
+            returnScratch(scratch)
         }
-        return best
     }
 
     /** Exact lookup in the Romanized loose-key posting index, top [limit] by rank class, weight and word. */
@@ -476,94 +570,130 @@ class AksharBinaryLexicon private constructor(
         strictlyLonger: Boolean,
     ): List<NepaliCoreLexicon.Entry> {
         val sec = romanSection ?: return emptyList()
-        if (looseKeyPrefix.isEmpty() || limit <= 0 || sec.keyCount == 0) return emptyList()
-        val prefixUtf8 = looseKeyPrefix.encodeToByteArray()
-        val startBlock = findFirstPrefixBlock(sec.dataStart, sec.blockOffsets, prefixUtf8)
-        val metaTable = wordMetaTable
-        val bestMeta = ArrayList<WordMeta>(minOf(limit, 64))
-        var buf = ByteArray(64)
-        val blockCount = sec.blockOffsets.size
+        if (looseKeyPrefix.isEmpty() || limit <= 0 || sec.keyCount == 0 || wordCount == 0) return emptyList()
+        val scratch = borrowScratch(looseKeyPrefix.length * 3)
+        return try {
+            val pLen = encodeUtf8Into(looseKeyPrefix, scratch)
+            val startBlock = findFirstPrefixBlock(sec.dataStart, sec.blockOffsets, scratch, pLen)
+            val metaTable = wordMetaTable
+            val cap = minOf(limit, wordCount)
+            var bestMeta = LongArray(minOf(cap, 64))
+            var bestSize = 0
+            var worstPacked = Long.MAX_VALUE
+            val blockCount = sec.blockOffsets.size
 
-        outer@ for (b in startBlock until blockCount) {
-            var pos = sec.dataStart + sec.blockOffsets[b]
-            val entriesInBlock = minOf(blockSize, sec.keyCount - b * blockSize)
-            var curLen = 0
-            for (j in 0 until entriesInBlock) {
-                if (j == 0) {
-                    val p = readUVarintPacked(bytes, pos)
-                    val len = unpackedValue(p)
-                    pos = unpackedPos(p)
-                    if (len > buf.size) buf = ByteArray(maxOf(len, buf.size * 2))
-                    bytes.copyInto(buf, 0, pos, pos + len)
-                    curLen = len
-                    pos += len
-                } else {
-                    val pShared = readUVarintPacked(bytes, pos)
-                    val shared = unpackedValue(pShared)
-                    pos = unpackedPos(pShared)
-                    val pSuf = readUVarintPacked(bytes, pos)
-                    val sufLen = unpackedValue(pSuf)
-                    pos = unpackedPos(pSuf)
-                    val newLen = shared + sufLen
-                    if (newLen > buf.size) buf = buf.copyOf(maxOf(newLen, buf.size * 2))
-                    bytes.copyInto(buf, shared, pos, pos + sufLen)
-                    curLen = newLen
-                    pos += sufLen
-                }
-
-                val pCount = readUVarintPacked(bytes, pos)
-                val postingCount = unpackedValue(pCount)
-                pos = unpackedPos(pCount)
-
-                val matchesPrefix = startsWithUtf8(buf, curLen, prefixUtf8)
-                if (!matchesPrefix) {
-                    if (compareUtf8(buf, 0, curLen, prefixUtf8, 0, prefixUtf8.size) > 0) {
-                        break@outer
+            outer@ for (b in startBlock until blockCount) {
+                var pos = sec.dataStart + sec.blockOffsets[b]
+                val entriesInBlock = minOf(blockSize, sec.keyCount - b * blockSize)
+                var matchLen = 0
+                for (j in 0 until entriesInBlock) {
+                    val curLen: Int
+                    val matched: Boolean
+                    if (j == 0) {
+                        val p = readUVarintPacked(bytes, pos)
+                        val len = unpackedValue(p)
+                        pos = unpackedPos(p)
+                        curLen = len
+                        var m = 0
+                        val minLen = minOf(len, pLen)
+                        while (m < minLen && bytes[pos + m] == scratch[m]) m++
+                        matchLen = m
+                        if (m == pLen) {
+                            matched = true
+                        } else if (m < minLen && (bytes[pos + m].toInt() and 0xFF) > (scratch[m].toInt() and 0xFF)) {
+                            break@outer
+                        } else {
+                            matched = false
+                        }
+                        pos += len
+                    } else {
+                        val pShared = readUVarintPacked(bytes, pos)
+                        val shared = unpackedValue(pShared)
+                        pos = unpackedPos(pShared)
+                        val pSuf = readUVarintPacked(bytes, pos)
+                        val sufLen = unpackedValue(pSuf)
+                        pos = unpackedPos(pSuf)
+                        curLen = shared + sufLen
+                        if (matchLen == pLen) {
+                            if (shared >= pLen) {
+                                matched = true
+                            } else {
+                                break@outer
+                            }
+                        } else if (shared > matchLen) {
+                            matched = false
+                        } else if (shared < matchLen) {
+                            break@outer
+                        } else {
+                            var k = 0
+                            val remP = pLen - shared
+                            val minRem = minOf(sufLen, remP)
+                            while (k < minRem && bytes[pos + k] == scratch[shared + k]) k++
+                            matchLen = shared + k
+                            if (matchLen == pLen) {
+                                matched = true
+                            } else if (k < minRem &&
+                                (bytes[pos + k].toInt() and 0xFF) > (scratch[shared + k].toInt() and 0xFF)
+                            ) {
+                                break@outer
+                            } else {
+                                matched = false
+                            }
+                        }
+                        pos += sufLen
                     }
-                    pos = skipUVarints(pos, postingCount)
-                    continue
-                }
 
-                if (strictlyLonger && curLen <= prefixUtf8.size) {
-                    pos = skipUVarints(pos, postingCount)
-                    continue
-                }
+                    val pCount = readUVarintPacked(bytes, pos)
+                    val postingCount = unpackedValue(pCount)
+                    pos = unpackedPos(pCount)
 
-                var wordId = 0
-                for (pIdx in 0 until postingCount) {
-                    val pd = readUVarintPacked(bytes, pos)
-                    val delta = unpackedValue(pd)
-                    pos = unpackedPos(pd)
-                    wordId = if (pIdx == 0) delta else wordId + delta
-                    if (wordId in 0 until wordCount) {
-                        val packed = metaTable[wordId]
-                        val freq = packed ushr 8
-                        val flags = packed and 0xFF
-                        val candRank = eligibility.rankClass(flags)
-                        if (bestMeta.size >= limit) {
-                            val worst = bestMeta[limit - 1]
-                            if (candRank > worst.rank) continue
-                            if (candRank == worst.rank) {
-                                if (freq < worst.frequency) continue
-                                if (freq == worst.frequency && wordId >= worst.wordId) continue
+                    if (!matched || (strictlyLonger && curLen <= pLen)) {
+                        pos = skipUVarints(pos, postingCount)
+                        continue
+                    }
+
+                    var wordId = 0
+                    for (pIdx in 0 until postingCount) {
+                        val pd = readUVarintPacked(bytes, pos)
+                        val delta = unpackedValue(pd)
+                        pos = unpackedPos(pd)
+                        wordId = if (pIdx == 0) delta else wordId + delta
+                        if (wordId in 0 until wordCount) {
+                            val packedWord = metaTable[wordId]
+                            val freq = packedWord ushr 8
+                            val flags = packedWord and 0xFF
+                            val ranked = packRankedMeta(eligibility.rankClass(flags), freq, wordId)
+                            if (ranked >= worstPacked) continue
+                            var duplicate = false
+                            for (k in 0 until bestSize) {
+                                if ((bestMeta[k] and 0xFFFFFFFFL).toInt() == wordId) {
+                                    duplicate = true
+                                    break
+                                }
                             }
-                        }
-                        var duplicate = false
-                        for (k in 0 until bestMeta.size) {
-                            if (bestMeta[k].wordId == wordId) {
-                                duplicate = true
-                                break
+                            if (!duplicate) {
+                                if (bestSize == bestMeta.size && bestSize < cap) {
+                                    bestMeta = bestMeta.copyOf(minOf(bestMeta.size * 2, cap))
+                                }
+                                bestSize = insertRankedMeta(bestMeta, bestSize, cap, ranked)
+                                if (bestSize == cap) worstPacked = bestMeta[cap - 1]
                             }
-                        }
-                        if (!duplicate) {
-                            insertRankedMeta(bestMeta, WordMeta(wordId, freq, candRank), limit)
                         }
                     }
                 }
             }
+            if (bestSize == 0) {
+                emptyList()
+            } else {
+                val out = ArrayList<NepaliCoreLexicon.Entry>(bestSize)
+                for (i in 0 until bestSize) {
+                    out.add(decodeEntryWithScratch((bestMeta[i] and 0xFFFFFFFFL).toInt(), scratch))
+                }
+                out
+            }
+        } finally {
+            returnScratch(scratch)
         }
-        if (bestMeta.isEmpty()) return emptyList()
-        return bestMeta.map { entryAt(it.wordId) }
     }
 
     /** Exact lookup in the Devanagari phonetic-skeleton posting index, top [limit] by rank class, weight and word. */
@@ -577,74 +707,103 @@ class AksharBinaryLexicon private constructor(
         val sec = mweSection ?: return emptyList()
         if (firstWord.isEmpty() || limit <= 0 || sec.keyCount == 0) return emptyList()
         val canonical = canonicalIfNeeded(firstWord)
-        val queryUtf8 = canonical.encodeToByteArray()
+        val scratch = borrowScratch(canonical.length * 3)
+        return try {
+            val qLen = encodeUtf8Into(canonical, scratch)
+            val blockIdx = findCandidateBlock(sec.dataStart, sec.blockOffsets, scratch, qLen)
+            if (blockIdx < 0) return emptyList()
 
-        val blockIdx = findCandidateBlock(sec.dataStart, sec.blockOffsets, queryUtf8)
-        if (blockIdx < 0) return emptyList()
+            var pos = sec.dataStart + sec.blockOffsets[blockIdx]
+            val entriesInBlock = minOf(blockSize, sec.keyCount - blockIdx * blockSize)
+            var matchLen = 0
 
-        var pos = sec.dataStart + sec.blockOffsets[blockIdx]
-        val entriesInBlock = minOf(blockSize, sec.keyCount - blockIdx * blockSize)
-        var buf = ByteArray(128)
-        var curLen = 0
+            for (j in 0 until entriesInBlock) {
+                val cmp: Int
+                if (j == 0) {
+                    val p = readUVarintPacked(bytes, pos)
+                    val len = unpackedValue(p)
+                    pos = unpackedPos(p)
+                    var m = 0
+                    val minLen = minOf(len, qLen)
+                    while (m < minLen && bytes[pos + m] == scratch[m]) m++
+                    matchLen = m
+                    cmp = when {
+                        m == len && m == qLen -> 0
+                        m == qLen -> 1
+                        m < minLen && (bytes[pos + m].toInt() and 0xFF) > (scratch[m].toInt() and 0xFF) -> 1
+                        else -> -1
+                    }
+                    pos += len
+                } else {
+                    val pShared = readUVarintPacked(bytes, pos)
+                    val shared = unpackedValue(pShared)
+                    pos = unpackedPos(pShared)
+                    val pSuf = readUVarintPacked(bytes, pos)
+                    val sufLen = unpackedValue(pSuf)
+                    pos = unpackedPos(pSuf)
+                    cmp = when {
+                        shared > matchLen -> -1
+                        shared < matchLen -> 1
+                        else -> {
+                            var k = 0
+                            val remQ = qLen - shared
+                            val minRem = minOf(sufLen, remQ)
+                            while (k < minRem && bytes[pos + k] == scratch[shared + k]) k++
+                            matchLen = shared + k
+                            when {
+                                k == sufLen && k == remQ -> 0
+                                k == remQ -> 1
+                                k < minRem &&
+                                    (bytes[pos + k].toInt() and 0xFF) > (scratch[shared + k].toInt() and 0xFF) -> 1
+                                else -> -1
+                            }
+                        }
+                    }
+                    pos += sufLen
+                }
 
-        for (j in 0 until entriesInBlock) {
-            if (j == 0) {
-                val p = readUVarintPacked(bytes, pos)
-                val len = unpackedValue(p)
-                pos = unpackedPos(p)
-                if (len > buf.size) buf = ByteArray(maxOf(len, buf.size * 2))
-                bytes.copyInto(buf, 0, pos, pos + len)
-                curLen = len
-                pos += len
-            } else {
-                val pShared = readUVarintPacked(bytes, pos)
-                val shared = unpackedValue(pShared)
-                pos = unpackedPos(pShared)
-                val pSuf = readUVarintPacked(bytes, pos)
-                val sufLen = unpackedValue(pSuf)
-                pos = unpackedPos(pSuf)
-                val newLen = shared + sufLen
-                if (newLen > buf.size) buf = buf.copyOf(maxOf(newLen, buf.size * 2))
-                bytes.copyInto(buf, shared, pos, pos + sufLen)
-                curLen = newLen
-                pos += sufLen
-            }
+                val pCount = readUVarintPacked(bytes, pos)
+                val targetCount = unpackedValue(pCount)
+                pos = unpackedPos(pCount)
 
-            val pCount = readUVarintPacked(bytes, pos)
-            val targetCount = unpackedValue(pCount)
-            pos = unpackedPos(pCount)
+                if (cmp == 0) {
+                    val targets = ArrayList<Pair<String, Int>>(targetCount)
+                    for (t in 0 until targetCount) {
+                        val pLen = readUVarintPacked(bytes, pos)
+                        val tLen = unpackedValue(pLen)
+                        pos = unpackedPos(pLen)
+                        val targetWord = bytes.decodeToString(pos, pos + tLen)
+                        pos += tLen
+                        val weight = bytes[pos++].toInt() and 0xFF
+                        targets.add(targetWord to weight)
+                    }
+                    targets.sortWith(
+                        Comparator { a, b ->
+                            val wCmp = b.second.compareTo(a.second)
+                            if (wCmp != 0) wCmp else a.first.compareTo(b.first)
+                        },
+                    )
+                    return if (targets.size > limit) targets.subList(0, limit).toList() else targets
+                }
+                if (cmp > 0) return emptyList()
 
-            val cmp = compareUtf8(buf, 0, curLen, queryUtf8, 0, queryUtf8.size)
-            if (cmp == 0) {
-                val targets = ArrayList<Pair<String, Int>>(targetCount)
+                // Skip targets for this non-matching key.
                 for (t in 0 until targetCount) {
                     val pLen = readUVarintPacked(bytes, pos)
                     val tLen = unpackedValue(pLen)
-                    pos = unpackedPos(pLen)
-                    val targetWord = bytes.decodeToString(pos, pos + tLen)
-                    pos += tLen
-                    val weight = bytes[pos++].toInt() and 0xFF
-                    targets.add(targetWord to weight)
+                    pos = unpackedPos(pLen) + tLen + 1
                 }
-                targets.sortWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
-                return if (targets.size > limit) targets.subList(0, limit).toList() else targets
             }
-            if (cmp > 0) return emptyList()
-
-            // Skip targets for this non-matching key.
-            for (t in 0 until targetCount) {
-                val pLen = readUVarintPacked(bytes, pos)
-                val tLen = unpackedValue(pLen)
-                pos = unpackedPos(pLen) + tLen + 1
-            }
+            emptyList()
+        } finally {
+            returnScratch(scratch)
         }
-        return emptyList()
     }
 
     // ---------------------------------------------------------------------------------------------
     // Internal binary search and decoding primitives
 
-    private fun findWordIdUtf8(queryUtf8: ByteArray): Int {
+    private fun findWordIdUtf8(queryUtf8: ByteArray, queryLen: Int): Int {
         val blockCount = wordBlockOffsets.size
         if (blockCount == 0) return -1
         var lo = 0
@@ -652,7 +811,7 @@ class AksharBinaryLexicon private constructor(
         var blockIdx = -1
         while (lo <= hi) {
             val mid = (lo + hi) ushr 1
-            val cmp = compareBlockAnchor(wordDataStart + wordBlockOffsets[mid], queryUtf8)
+            val cmp = compareBlockAnchor(wordDataStart + wordBlockOffsets[mid], queryUtf8, queryLen)
             if (cmp == 0) return mid * blockSize
             if (cmp < 0) {
                 blockIdx = mid
@@ -665,17 +824,17 @@ class AksharBinaryLexicon private constructor(
 
         var pos = wordDataStart + wordBlockOffsets[blockIdx]
         val entriesInBlock = minOf(blockSize, wordCount - blockIdx * blockSize)
-        var buf = ByteArray(128)
-        var curLen = 0
+        var matchLen = 0
         for (j in 0 until entriesInBlock) {
             if (j == 0) {
                 val p = readUVarintPacked(bytes, pos)
                 val len = unpackedValue(p)
                 pos = unpackedPos(p)
-                if (len > buf.size) buf = ByteArray(maxOf(len, buf.size * 2))
-                bytes.copyInto(buf, 0, pos, pos + len)
-                curLen = len
-                pos += len
+                var m = 0
+                val minLen = minOf(len, queryLen)
+                while (m < minLen && bytes[pos + m] == queryUtf8[m]) m++
+                matchLen = m
+                pos += len + 3
             } else {
                 val pShared = readUVarintPacked(bytes, pos)
                 val shared = unpackedValue(pShared)
@@ -683,18 +842,20 @@ class AksharBinaryLexicon private constructor(
                 val pSuf = readUVarintPacked(bytes, pos)
                 val sufLen = unpackedValue(pSuf)
                 pos = unpackedPos(pSuf)
-                val newLen = shared + sufLen
-                if (newLen > buf.size) buf = buf.copyOf(maxOf(newLen, buf.size * 2))
-                bytes.copyInto(buf, shared, pos, pos + sufLen)
-                curLen = newLen
-                pos += sufLen
-            }
-            pos += 3 // freq (2) + flags (1)
-
-            if (j > 0) {
-                val cmp = compareUtf8(buf, 0, curLen, queryUtf8, 0, queryUtf8.size)
-                if (cmp == 0) return blockIdx * blockSize + j
-                if (cmp > 0) return -1
+                if (shared < matchLen) return -1
+                if (shared == matchLen) {
+                    var k = 0
+                    val remQ = queryLen - shared
+                    val minRem = minOf(sufLen, remQ)
+                    while (k < minRem && bytes[pos + k] == queryUtf8[shared + k]) k++
+                    matchLen = shared + k
+                    if (k == sufLen && k == remQ) return blockIdx * blockSize + j
+                    if (k == remQ) return -1
+                    if (k < minRem && (bytes[pos + k].toInt() and 0xFF) > (queryUtf8[shared + k].toInt() and 0xFF)) {
+                        return -1
+                    }
+                }
+                pos += sufLen + 3
             }
         }
         return -1
@@ -705,86 +866,126 @@ class AksharBinaryLexicon private constructor(
         queryKey: String,
         limit: Int,
     ): List<NepaliCoreLexicon.Entry> {
-        if (queryKey.isEmpty() || limit <= 0 || sec.keyCount == 0) return emptyList()
-        val queryUtf8 = queryKey.encodeToByteArray()
-        val blockIdx = findCandidateBlock(sec.dataStart, sec.blockOffsets, queryUtf8)
-        if (blockIdx < 0) return emptyList()
+        if (queryKey.isEmpty() || limit <= 0 || sec.keyCount == 0 || wordCount == 0) return emptyList()
+        val scratch = borrowScratch(queryKey.length * 3)
+        return try {
+            val qLen = encodeUtf8Into(queryKey, scratch)
+            val blockIdx = findCandidateBlock(sec.dataStart, sec.blockOffsets, scratch, qLen)
+            if (blockIdx < 0) return emptyList()
 
-        var pos = sec.dataStart + sec.blockOffsets[blockIdx]
-        val entriesInBlock = minOf(blockSize, sec.keyCount - blockIdx * blockSize)
-        var buf = ByteArray(64)
-        var curLen = 0
+            var pos = sec.dataStart + sec.blockOffsets[blockIdx]
+            val entriesInBlock = minOf(blockSize, sec.keyCount - blockIdx * blockSize)
+            var matchLen = 0
 
-        for (j in 0 until entriesInBlock) {
-            if (j == 0) {
-                val p = readUVarintPacked(bytes, pos)
-                val len = unpackedValue(p)
-                pos = unpackedPos(p)
-                if (len > buf.size) buf = ByteArray(maxOf(len, buf.size * 2))
-                bytes.copyInto(buf, 0, pos, pos + len)
-                curLen = len
-                pos += len
-            } else {
-                val pShared = readUVarintPacked(bytes, pos)
-                val shared = unpackedValue(pShared)
-                pos = unpackedPos(pShared)
-                val pSuf = readUVarintPacked(bytes, pos)
-                val sufLen = unpackedValue(pSuf)
-                pos = unpackedPos(pSuf)
-                val newLen = shared + sufLen
-                if (newLen > buf.size) buf = buf.copyOf(maxOf(newLen, buf.size * 2))
-                bytes.copyInto(buf, shared, pos, pos + sufLen)
-                curLen = newLen
-                pos += sufLen
-            }
-
-            val pCount = readUVarintPacked(bytes, pos)
-            val postingCount = unpackedValue(pCount)
-            pos = unpackedPos(pCount)
-
-            val cmp = compareUtf8(buf, 0, curLen, queryUtf8, 0, queryUtf8.size)
-            if (cmp == 0) {
-                if (postingCount == 0) return emptyList()
-                val bestMeta = ArrayList<WordMeta>(minOf(postingCount, limit))
-                var wordId = 0
-                val metaTable = wordMetaTable
-                for (pIdx in 0 until postingCount) {
-                    val pd = readUVarintPacked(bytes, pos)
-                    val delta = unpackedValue(pd)
-                    pos = unpackedPos(pd)
-                    wordId = if (pIdx == 0) delta else wordId + delta
-                    if (wordId in 0 until wordCount) {
-                        val packed = metaTable[wordId]
-                        val freq = packed ushr 8
-                        val flags = packed and 0xFF
-                        val candRank = eligibility.rankClass(flags)
-                        if (bestMeta.size >= limit) {
-                            val worst = bestMeta[limit - 1]
-                            if (candRank > worst.rank) continue
-                            if (candRank == worst.rank) {
-                                if (freq < worst.frequency) continue
-                                if (freq == worst.frequency && wordId >= worst.wordId) continue
+            for (j in 0 until entriesInBlock) {
+                val cmp: Int
+                if (j == 0) {
+                    val p = readUVarintPacked(bytes, pos)
+                    val len = unpackedValue(p)
+                    pos = unpackedPos(p)
+                    var m = 0
+                    val minLen = minOf(len, qLen)
+                    while (m < minLen && bytes[pos + m] == scratch[m]) m++
+                    matchLen = m
+                    cmp = when {
+                        m == len && m == qLen -> 0
+                        m == qLen -> 1
+                        m < minLen && (bytes[pos + m].toInt() and 0xFF) > (scratch[m].toInt() and 0xFF) -> 1
+                        else -> -1
+                    }
+                    pos += len
+                } else {
+                    val pShared = readUVarintPacked(bytes, pos)
+                    val shared = unpackedValue(pShared)
+                    pos = unpackedPos(pShared)
+                    val pSuf = readUVarintPacked(bytes, pos)
+                    val sufLen = unpackedValue(pSuf)
+                    pos = unpackedPos(pSuf)
+                    cmp = when {
+                        shared > matchLen -> -1
+                        shared < matchLen -> 1
+                        else -> {
+                            var k = 0
+                            val remQ = qLen - shared
+                            val minRem = minOf(sufLen, remQ)
+                            while (k < minRem && bytes[pos + k] == scratch[shared + k]) k++
+                            matchLen = shared + k
+                            when {
+                                k == sufLen && k == remQ -> 0
+                                k == remQ -> 1
+                                k < minRem &&
+                                    (bytes[pos + k].toInt() and 0xFF) > (scratch[shared + k].toInt() and 0xFF) -> 1
+                                else -> -1
                             }
                         }
-                        insertRankedMeta(bestMeta, WordMeta(wordId, freq, candRank), limit)
                     }
+                    pos += sufLen
                 }
-                return bestMeta.map { entryAt(it.wordId) }
+
+                val pCount = readUVarintPacked(bytes, pos)
+                val postingCount = unpackedValue(pCount)
+                pos = unpackedPos(pCount)
+
+                if (cmp == 0) {
+                    if (postingCount == 0) return emptyList()
+                    if (postingCount == 1) {
+                        val pd = readUVarintPacked(bytes, pos)
+                        val wordId = unpackedValue(pd)
+                        return if (wordId in 0 until wordCount) {
+                            listOf(decodeEntryWithScratch(wordId, scratch))
+                        } else {
+                            emptyList()
+                        }
+                    }
+                    val cap = minOf(postingCount, limit)
+                    var bestMeta = LongArray(minOf(cap, 64))
+                    var bestSize = 0
+                    var worstPacked = Long.MAX_VALUE
+                    var wordId = 0
+                    val metaTable = wordMetaTable
+                    for (pIdx in 0 until postingCount) {
+                        val pd = readUVarintPacked(bytes, pos)
+                        val delta = unpackedValue(pd)
+                        pos = unpackedPos(pd)
+                        wordId = if (pIdx == 0) delta else wordId + delta
+                        if (wordId in 0 until wordCount) {
+                            val packedWord = metaTable[wordId]
+                            val freq = packedWord ushr 8
+                            val flags = packedWord and 0xFF
+                            val ranked = packRankedMeta(eligibility.rankClass(flags), freq, wordId)
+                            if (ranked < worstPacked) {
+                                if (bestSize == bestMeta.size && bestSize < cap) {
+                                    bestMeta = bestMeta.copyOf(minOf(bestMeta.size * 2, cap))
+                                }
+                                bestSize = insertRankedMeta(bestMeta, bestSize, cap, ranked)
+                                if (bestSize == cap) worstPacked = bestMeta[cap - 1]
+                            }
+                        }
+                    }
+                    if (bestSize == 0) return emptyList()
+                    val out = ArrayList<NepaliCoreLexicon.Entry>(bestSize)
+                    for (i in 0 until bestSize) {
+                        out.add(decodeEntryWithScratch((bestMeta[i] and 0xFFFFFFFFL).toInt(), scratch))
+                    }
+                    return out
+                }
+                if (cmp > 0) return emptyList()
+                pos = skipUVarints(pos, postingCount)
             }
-            if (cmp > 0) return emptyList()
-            pos = skipUVarints(pos, postingCount)
+            emptyList()
+        } finally {
+            returnScratch(scratch)
         }
-        return emptyList()
     }
 
-    /** Largest block index whose anchor is `<= queryUtf8`, or `-1` if all anchors are `> queryUtf8`. */
-    private fun findCandidateBlock(dataStart: Int, blockOffsets: IntArray, queryUtf8: ByteArray): Int {
+    /** Largest block index whose anchor is `<= queryUtf8[0..queryLen)`, or `-1` if all anchors are greater. */
+    private fun findCandidateBlock(dataStart: Int, blockOffsets: IntArray, queryUtf8: ByteArray, queryLen: Int): Int {
         var lo = 0
         var hi = blockOffsets.size - 1
         var best = -1
         while (lo <= hi) {
             val mid = (lo + hi) ushr 1
-            val cmp = compareBlockAnchor(dataStart + blockOffsets[mid], queryUtf8)
+            val cmp = compareBlockAnchor(dataStart + blockOffsets[mid], queryUtf8, queryLen)
             if (cmp <= 0) {
                 best = mid
                 lo = mid + 1
@@ -795,14 +996,19 @@ class AksharBinaryLexicon private constructor(
         return best
     }
 
-    /** First block index that could contain a key starting with [prefixUtf8]. */
-    private fun findFirstPrefixBlock(dataStart: Int, blockOffsets: IntArray, prefixUtf8: ByteArray): Int {
+    /** First block index that could contain a key starting with `prefixUtf8[0..prefixLen)`. */
+    private fun findFirstPrefixBlock(
+        dataStart: Int,
+        blockOffsets: IntArray,
+        prefixUtf8: ByteArray,
+        prefixLen: Int,
+    ): Int {
         var lo = 0
         var hi = blockOffsets.size - 1
         var startBlock = 0
         while (lo <= hi) {
             val mid = (lo + hi) ushr 1
-            val cmp = compareBlockAnchor(dataStart + blockOffsets[mid], prefixUtf8)
+            val cmp = compareBlockAnchor(dataStart + blockOffsets[mid], prefixUtf8, prefixLen)
             if (cmp < 0) {
                 startBlock = mid
                 lo = mid + 1
@@ -816,14 +1022,14 @@ class AksharBinaryLexicon private constructor(
         return startBlock
     }
 
-    private fun compareBlockAnchor(entryStart: Int, queryUtf8: ByteArray): Int {
+    private fun compareBlockAnchor(entryStart: Int, queryUtf8: ByteArray, queryLen: Int): Int {
         val p = readUVarintPacked(bytes, entryStart)
         val len = unpackedValue(p)
         val strStart = unpackedPos(p)
         if (len < 0 || strStart + len > bytes.size) {
             throw IllegalArgumentException("Corrupt AKD1 anchor length at offset $entryStart")
         }
-        return compareUtf8(bytes, strStart, len, queryUtf8, 0, queryUtf8.size)
+        return compareUtf8(bytes, strStart, len, queryUtf8, 0, queryLen)
     }
 
     /** Reads `(freq, flags)` for [wordId] in O(1) via [wordMetaTable] without decoding UTF-8 blocks. */
@@ -1507,47 +1713,92 @@ class AksharBinaryLexicon private constructor(
         }
 
         // -----------------------------------------------------------------------------------------
+        // Lock-free KMP scratch buffer pool (each borrowed buffer is exclusively owned until returned)
+
+        private const val SCRATCH_POOL_SIZE: Int = 12
+        private const val DEFAULT_SCRATCH_SIZE: Int = 256
+        private const val MAX_POOLED_SCRATCH_SIZE: Int = 1024
+
+        @OptIn(ExperimentalAtomicApi::class)
+        private val scratchPool: AtomicArray<ByteArray?> = AtomicArray(arrayOfNulls<ByteArray>(SCRATCH_POOL_SIZE))
+
+        @OptIn(ExperimentalAtomicApi::class)
+        private fun borrowScratch(minSize: Int = DEFAULT_SCRATCH_SIZE): ByteArray {
+            for (i in 0 until SCRATCH_POOL_SIZE) {
+                val buf = scratchPool.exchangeAt(i, null)
+                if (buf != null) {
+                    if (buf.size >= minSize) return buf
+                    scratchPool.compareAndSetAt(i, null, buf)
+                    return ByteArray(maxOf(minSize, DEFAULT_SCRATCH_SIZE))
+                }
+            }
+            return ByteArray(maxOf(minSize, DEFAULT_SCRATCH_SIZE))
+        }
+
+        @OptIn(ExperimentalAtomicApi::class)
+        private fun returnScratch(buf: ByteArray) {
+            if (buf.size > MAX_POOLED_SCRATCH_SIZE) return
+            // The buffer may hold the word being typed: never keep it in memory between lookups.
+            buf.fill(0)
+            for (i in 0 until SCRATCH_POOL_SIZE) {
+                if (scratchPool.compareAndSetAt(i, null, buf)) return
+            }
+        }
+
+        /**
+         * Encodes [str] as UTF-8 into [dst] (which must hold at least `str.length * 3` bytes),
+         * matching [String.encodeToByteArray] including surrogate pairs and U+FFFD replacement for
+         * unpaired surrogates. Returns the number of bytes written.
+         */
+        private fun encodeUtf8Into(str: String, dst: ByteArray): Int {
+            val len = str.length
+            var out = 0
+            var i = 0
+            while (i < len) {
+                val code = str[i].code
+                when {
+                    code < 0x80 -> {
+                        dst[out++] = code.toByte()
+                    }
+                    code < 0x800 -> {
+                        dst[out++] = (0xC0 or (code ushr 6)).toByte()
+                        dst[out++] = (0x80 or (code and 0x3F)).toByte()
+                    }
+                    code in 0xD800..0xDBFF -> {
+                        if (i + 1 < len) {
+                            val low = str[i + 1].code
+                            if (low in 0xDC00..0xDFFF) {
+                                val cp = 0x10000 + ((code - 0xD800) shl 10) + (low - 0xDC00)
+                                dst[out++] = (0xF0 or (cp ushr 18)).toByte()
+                                dst[out++] = (0x80 or ((cp ushr 12) and 0x3F)).toByte()
+                                dst[out++] = (0x80 or ((cp ushr 6) and 0x3F)).toByte()
+                                dst[out++] = (0x80 or (cp and 0x3F)).toByte()
+                                i += 2
+                                continue
+                            }
+                        }
+                        dst[out++] = 0xEF.toByte()
+                        dst[out++] = 0xBF.toByte()
+                        dst[out++] = 0xBD.toByte()
+                    }
+                    code in 0xDC00..0xDFFF -> {
+                        dst[out++] = 0xEF.toByte()
+                        dst[out++] = 0xBF.toByte()
+                        dst[out++] = 0xBD.toByte()
+                    }
+                    else -> {
+                        dst[out++] = (0xE0 or (code ushr 12)).toByte()
+                        dst[out++] = (0x80 or ((code ushr 6) and 0x3F)).toByte()
+                        dst[out++] = (0x80 or (code and 0x3F)).toByte()
+                    }
+                }
+                i++
+            }
+            return out
+        }
+
+        // -----------------------------------------------------------------------------------------
         // Low-level byte & ranking helpers
-
-        private fun insertRankedEntry(
-            best: MutableList<NepaliCoreLexicon.Entry>,
-            candidate: NepaliCoreLexicon.Entry,
-            limit: Int,
-            order: Comparator<NepaliCoreLexicon.Entry>,
-        ) {
-            if (best.size >= limit && order.compare(candidate, best[limit - 1]) >= 0) {
-                return
-            }
-            var pos = best.size
-            while (pos > 0 && order.compare(candidate, best[pos - 1]) < 0) {
-                pos--
-            }
-            best.add(pos, candidate)
-            if (best.size > limit) best.removeAt(best.size - 1)
-        }
-
-        private fun compareMeta(a: WordMeta, b: WordMeta): Int {
-            if (a.rank != b.rank) return a.rank.compareTo(b.rank)
-            val freqCmp = b.frequency.compareTo(a.frequency)
-            if (freqCmp != 0) return freqCmp
-            return a.wordId.compareTo(b.wordId)
-        }
-
-        private fun insertRankedMeta(
-            best: MutableList<WordMeta>,
-            candidate: WordMeta,
-            limit: Int,
-        ) {
-            if (best.size >= limit && compareMeta(candidate, best[limit - 1]) >= 0) {
-                return
-            }
-            var pos = best.size
-            while (pos > 0 && compareMeta(candidate, best[pos - 1]) < 0) {
-                pos--
-            }
-            best.add(pos, candidate)
-            if (best.size > limit) best.removeAt(best.size - 1)
-        }
 
         private fun unpackMetaFreq(packed: Long): Int = (packed ushr 8).toInt()
 
@@ -1558,51 +1809,6 @@ class AksharBinaryLexicon private constructor(
             var i = 0
             while (i < max && a[i] == b[i]) i++
             return i
-        }
-
-        private fun compareUtf8(
-            a: ByteArray,
-            aOffset: Int,
-            aLen: Int,
-            b: ByteArray,
-            bOffset: Int,
-            bLen: Int,
-        ): Int {
-            val minLen = minOf(aLen, bLen)
-            for (i in 0 until minLen) {
-                val av = a[aOffset + i].toInt() and 0xFF
-                val bv = b[bOffset + i].toInt() and 0xFF
-                if (av != bv) return av - bv
-            }
-            return aLen - bLen
-        }
-
-        private fun startsWithUtf8(text: ByteArray, textLen: Int, prefix: ByteArray): Boolean {
-            if (textLen < prefix.size) return false
-            for (i in prefix.indices) {
-                if (text[i] != prefix[i]) return false
-            }
-            return true
-        }
-
-        private fun readUVarintPacked(buf: ByteArray, offset: Int): Long {
-            var pos = offset
-            var result = 0
-            var shift = 0
-            while (true) {
-                if (pos >= buf.size) {
-                    throw IllegalArgumentException("Truncated AKD1 varint at offset $pos")
-                }
-                val b = buf[pos++].toInt() and 0xFF
-                result = result or ((b and 0x7F) shl shift)
-                if ((b and 0x80) == 0) {
-                    return (pos.toLong() shl 32) or (result.toLong() and 0xFFFFFFFFL)
-                }
-                shift += 7
-                if (shift >= 35) {
-                    throw IllegalArgumentException("AKD1 varint overflow at offset $offset")
-                }
-            }
         }
 
         private fun unpackedValue(packed: Long): Int = (packed and 0xFFFFFFFFL).toInt()
@@ -1648,41 +1854,8 @@ class AksharBinaryLexicon private constructor(
         }
 
         /** Zero-allocation fast path: returns [word] unchanged when already canonically normalized. */
-        private fun canonicalIfNeeded(word: String): String {
-            var prevCombining = false
-            var prevRank = 0
-            for (i in word.indices) {
-                val c = word[i]
-                if (c in '\u0958'..'\u095F') {
-                    return DevanagariUnicodeComposer.normalizeDevanagari(word)
-                }
-                if (c == DevanagariScript.NUKTA && i > 0) {
-                    val prev = word[i - 1]
-                    if (prev == '\u0928' || prev == '\u0930' || prev == '\u0933') {
-                        return DevanagariUnicodeComposer.normalizeDevanagari(word)
-                    }
-                }
-                if (DevanagariScript.isCombiningMark(c)) {
-                    val rank = combiningMarkRank(c)
-                    if (prevCombining && prevRank > rank) {
-                        return DevanagariUnicodeComposer.normalizeDevanagari(word)
-                    }
-                    prevCombining = true
-                    prevRank = rank
-                } else {
-                    prevCombining = false
-                }
-            }
-            return word
-        }
-
-        private fun combiningMarkRank(c: Char): Int = when {
-            c == DevanagariScript.NUKTA -> 0
-            c == DevanagariScript.VIRAMA || DevanagariScript.isDependentVowel(c) -> 1
-            DevanagariScript.isVowelModifier(c) -> 2
-            DevanagariScript.isVedicMark(c) -> 3
-            else -> 1
-        }
+        private fun canonicalIfNeeded(word: String): String =
+            DevanagariUnicodeComposer.normalizeDevanagari(word)
     }
 
     private class ByteBufferBuilder(initialCapacity: Int = 256) {
@@ -1737,5 +1910,66 @@ class AksharBinaryLexicon private constructor(
         fun rawArray(): ByteArray = buf
 
         fun toByteArray(): ByteArray = buf.copyOf(size)
+    }
+}
+
+/**
+ * Packs `(rank, freq, wordId)` into a non-negative `Long` whose ascending signed order is
+ * ascending [rank], descending [freq], then ascending [wordId].
+ */
+private fun packRankedMeta(rank: Int, freq: Int, wordId: Int): Long =
+    ((rank.toLong() and 0x7FFFL) shl 48) or
+        (((0xFFFF - freq).toLong() and 0xFFFFL) shl 32) or
+        (wordId.toLong() and 0xFFFFFFFFL)
+
+private fun insertRankedMeta(best: LongArray, size: Int, limit: Int, packed: Long): Int {
+    if (size >= limit && packed >= best[limit - 1]) return size
+    var pos = if (size < limit) size else limit - 1
+    while (pos > 0 && packed < best[pos - 1]) {
+        best[pos] = best[pos - 1]
+        pos--
+    }
+    best[pos] = packed
+    return if (size < limit) size + 1 else limit
+}
+
+private fun compareUtf8(
+    a: ByteArray,
+    aOffset: Int,
+    aLen: Int,
+    b: ByteArray,
+    bOffset: Int,
+    bLen: Int,
+): Int {
+    val minLen = if (aLen < bLen) aLen else bLen
+    for (i in 0 until minLen) {
+        val av = a[aOffset + i].toInt() and 0xFF
+        val bv = b[bOffset + i].toInt() and 0xFF
+        if (av != bv) return av - bv
+    }
+    return aLen - bLen
+}
+
+private fun readUVarintPacked(buf: ByteArray, offset: Int): Long {
+    if (offset < buf.size) {
+        val b0 = buf[offset].toInt()
+        if (b0 >= 0) return ((offset + 1).toLong() shl 32) or b0.toLong()
+    }
+    var pos = offset
+    var result = 0
+    var shift = 0
+    while (true) {
+        if (pos >= buf.size) {
+            throw IllegalArgumentException("Truncated AKD1 varint at offset $pos")
+        }
+        val b = buf[pos++].toInt() and 0xFF
+        result = result or ((b and 0x7F) shl shift)
+        if ((b and 0x80) == 0) {
+            return (pos.toLong() shl 32) or (result.toLong() and 0xFFFFFFFFL)
+        }
+        shift += 7
+        if (shift >= 35) {
+            throw IllegalArgumentException("AKD1 varint overflow at offset $offset")
+        }
     }
 }

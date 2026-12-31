@@ -128,8 +128,15 @@ object NepaliPadayog {
             if (NepaliWordForms.isKnown(head, lexicon, overlay)) return head to "लागि"
         }
 
-        // मपनि, घरनै: a particle glued to a word.
-        if (!NepaliWordForms.isKnown(word, lexicon, overlay)) {
+        // मपनि, घरनै: a particle glued to a word. Check particle endings before full recognition.
+        var hasParticleEnding = false
+        for (particle in SEPARATE_PARTICLES) {
+            if (word.length > particle.length && word.endsWith(particle)) {
+                hasParticleEnding = true
+                break
+            }
+        }
+        if (hasParticleEnding && !NepaliWordForms.isKnown(word, lexicon, overlay)) {
             for (particle in SEPARATE_PARTICLES) {
                 if (word.length <= particle.length || !word.endsWith(particle)) continue
                 val head = word.substring(0, word.length - particle.length)

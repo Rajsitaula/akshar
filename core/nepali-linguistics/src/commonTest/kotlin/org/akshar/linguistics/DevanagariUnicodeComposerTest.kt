@@ -19,6 +19,7 @@ package org.akshar.linguistics
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class DevanagariUnicodeComposerTest {
@@ -202,6 +203,33 @@ class DevanagariUnicodeComposerTest {
         }
         assertEquals("Hello, world!", DevanagariUnicodeComposer.normalizeDevanagari("Hello, world!"))
         assertEquals("नमस्ते 👋 hi", DevanagariUnicodeComposer.normalizeDevanagari("नमस्ते 👋 hi"))
+    }
+
+    @Test
+    fun canonicalTextReturnsSameStringInstance() {
+        val canonical = complexWords + listOf(
+            "",
+            "Hello, world!",
+            "नमस्ते 👋 hi",
+            "\u0929",
+            "\u0931\u094D",
+            "\u0934\u093F",
+            "\u0915\u093C\u093F\u0902\u0951",
+            "\u0915\u093C\u093C",
+            "\u0929\u093C",
+            "\u0902\uA8E0",
+            "\u093C",
+        )
+        for (s in canonical) {
+            val copy = StringBuilder(s).toString()
+            assertSame(copy, DevanagariUnicodeComposer.normalizeDevanagari(copy), "same instance for $s")
+        }
+        // Non-canonical edge cases must still normalize identically.
+        assertEquals("\u0929\u093C\u094D", DevanagariUnicodeComposer.normalizeDevanagari("\u0929\u094D\u093C"))
+        assertEquals("\u0929\u094D", DevanagariUnicodeComposer.normalizeDevanagari("\u0928\u094D\u093C"))
+        assertEquals("\u0929\u093C", DevanagariUnicodeComposer.normalizeDevanagari("\u0928\u093C\u093C"))
+        assertEquals("\u0902\uA8E0", DevanagariUnicodeComposer.normalizeDevanagari("\uA8E0\u0902"))
+        assertEquals("\u0929\uA8E0", DevanagariUnicodeComposer.normalizeDevanagari("\u0928\uA8E0\u093C"))
     }
 
     @Test
