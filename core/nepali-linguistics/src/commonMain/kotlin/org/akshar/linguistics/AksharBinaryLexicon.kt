@@ -1738,6 +1738,8 @@ class AksharBinaryLexicon private constructor(
         @OptIn(ExperimentalAtomicApi::class)
         private fun returnScratch(buf: ByteArray) {
             if (buf.size > MAX_POOLED_SCRATCH_SIZE) return
+            // The buffer may hold the word being typed: never keep it in memory between lookups.
+            buf.fill(0)
             for (i in 0 until SCRATCH_POOL_SIZE) {
                 if (scratchPool.compareAndSetAt(i, null, buf)) return
             }

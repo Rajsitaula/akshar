@@ -270,8 +270,8 @@ class GlideGestureMatcher(
     /**
      * Thread-local primitive scratch buffers reused across candidate words and swipes so
      * [match] and [extractKeyPath] allocate no path arrays on the hot path.
-     * Memory cost: ~33.5 KB per calling thread (primitive arrays only; candidate references are
-     * cleared in `finally` at the end of every [match] call).
+     * Memory cost: ~33.5 KB per calling thread (primitive arrays only). Everything derived
+     * from the swipe is wiped in `finally` at the end of every call.
      */
     private class MatchScratch {
         var userCum = FloatArray(GlideGesturePath.MAX_SIZE)
@@ -297,6 +297,10 @@ class GlideGestureMatcher(
         var corners = IntArray(GlideGesturePath.MAX_SIZE)
         val keyPathChars = CharArray(20)
 
+        private val matchBuffers = arrayOf(
+            userX, userY, normUserX, normUserY, idealX, idealY, loopX, loopY, wordCum, wordX, wordY,
+        )
+
         var candWords = arrayOfNulls<String>(16)
         var candScores = DoubleArray(16)
 
@@ -311,6 +315,21 @@ class GlideGestureMatcher(
                 rdpIndices = IntArray(n)
                 corners = IntArray(n)
             }
+        }
+
+        /** Forgets the swipe [match] worked on, so no user input stays in memory between swipes. */
+        fun wipeMatch(candCount: Int) {
+            Arrays.fill(candWords, 0, candCount, null)
+            Arrays.fill(candScores, 0, candCount, 0.0)
+            for (buffer in matchBuffers) Arrays.fill(buffer, 0f)
+            Arrays.fill(userCum, 0f)
+        }
+
+        /** Forgets the swipe [extractKeyPath] worked on. */
+        fun wipeKeyPath(pointCount: Int) {
+            Arrays.fill(smoothX, 0, pointCount, 0f)
+            Arrays.fill(smoothY, 0, pointCount, 0f)
+            Arrays.fill(keyPathChars, '\u0000')
         }
 
         fun ensureCandCapacity(maxSuggestions: Int) {
@@ -468,6 +487,14 @@ class GlideGestureMatcher(
 
         val scratch = matchScratch.get()
         scratch.ensureUserCapacity(n)
+        try {
+            return extractKeyPath(gesture, n, scratch)
+        } finally {
+            scratch.wipeKeyPath(n)
+        }
+    }
+
+    private fun extractKeyPath(gesture: GlideGesturePath, n: Int, scratch: MatchScratch): String? {
         val gxs = gesture.xs
         val gys = gesture.ys
         val sx = scratch.smoothX
@@ -888,7 +915,7 @@ class GlideGestureMatcher(
             }
             return result
         } finally {
-            Arrays.fill(candWords, 0, candCount, null)
+            scratch.wipeMatch(candCount)
         }
     }
 
