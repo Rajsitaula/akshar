@@ -618,8 +618,12 @@ svg {
 }
 
 .btn:active:not(:disabled) {
-	transform: scale(0.97);
 	border-radius: var(--shape-morph-active);
+}
+
+/* Finger and mouse presses are animated by lib/pressFeedback.ts; this is the Space key. */
+.btn:focus-visible:active:not(:disabled) {
+	transform: scale(0.97);
 }
 
 .btn:disabled {
@@ -729,7 +733,7 @@ svg {
 	}
 }
 
-.chip:active:not(:disabled) {
+.chip:focus-visible:active:not(:disabled) {
 	transform: scale(0.97);
 }
 

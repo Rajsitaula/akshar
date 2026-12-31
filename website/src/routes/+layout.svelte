@@ -5,6 +5,7 @@
 	import Header from '$lib/components/Header.svelte';
 	import Footer from '$lib/components/Footer.svelte';
 	import { initPreferences } from '$lib/preferences.svelte';
+	import { installPressFeedback } from '$lib/pressFeedback';
 
 	interface Props {
 		data: LayoutData;
@@ -29,6 +30,8 @@
 			document.documentElement.lang = prefs.locale === 'ne' ? 'ne' : 'en';
 		}
 	});
+
+	$effect(() => installPressFeedback());
 </script>
 
 <svelte:head>
