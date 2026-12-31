@@ -1,0 +1,22 @@
+# Copyright (C) 2026 The Akshar Contributors
+# Licensed under the Apache License, Version 2.0
+
+[package]
+name = "akshar-jni"
+description = "Android and JVM JNI boundary and mmap wrapper for akshar-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "akshar_jni"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+akshar-core = { path = "../akshar-core" }
+jni = "0.21.1"
+memmap2 = "0.9"
+
+[lints]
+workspace = true

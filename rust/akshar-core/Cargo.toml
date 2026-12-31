@@ -1,0 +1,16 @@
+# Copyright (C) 2026 The Akshar Contributors
+# Licensed under the Apache License, Version 2.0
+
+[package]
+name = "akshar-core"
+description = "Pure safe Rust linguistic engine core for Akshar"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# Zero external dependencies by design (see docs/research/rust-core/INTERFACE.md).
+
+[lints]
+workspace = true

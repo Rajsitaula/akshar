@@ -1,0 +1,17 @@
+# Copyright (C) 2026 The Akshar Contributors
+# Licensed under the Apache License, Version 2.0
+
+[package]
+name = "akshar-bench"
+description = "Standalone Rust benchmark and parity runner for akshar-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+akshar-core = { path = "../akshar-core" }
+memmap2 = "0.9"
+
+[lints]
+workspace = true
