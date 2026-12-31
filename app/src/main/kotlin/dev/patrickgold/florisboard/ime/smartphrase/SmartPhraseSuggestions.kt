@@ -46,15 +46,18 @@ object SmartPhraseSuggestions {
     /**
      * Returns `true` when Smart Phrase suggestions may be offered in the current input field.
      *
-     * Suppressed in private/incognito sessions, when personal data is forbidden (sensitive hints),
-     * and in password or non-text (number, phone, date/time) fields.
+     * Suppressed in incognito, when personal data is forbidden (sensitive hints), where the app asks
+     * keyboards not to learn, and in password or non-text (number, phone, date/time) fields. Email
+     * and web address fields teach the keyboard nothing, but a phrase the user saved may be typed
+     * there, so [PersonalizationPrivacyDecision.canLearn] does not count.
      */
     fun canSuggest(
         decision: PersonalizationPrivacyDecision,
         isPasswordField: Boolean,
         isNonTextField: Boolean,
-    ): Boolean = !decision.isPrivateSession &&
-        decision.canUsePersonalData &&
+        isNoLearningField: Boolean,
+    ): Boolean = decision.canUsePersonalData &&
+        !isNoLearningField &&
         !isPasswordField &&
         !isNonTextField
 
@@ -69,8 +72,9 @@ object SmartPhraseSuggestions {
         decision: PersonalizationPrivacyDecision,
         isPasswordField: Boolean,
         isNonTextField: Boolean,
+        isNoLearningField: Boolean,
     ): SmartPhraseMatch? {
-        if (!canSuggest(decision, isPasswordField, isNonTextField)) return null
+        if (!canSuggest(decision, isPasswordField, isNonTextField, isNoLearningField)) return null
         if (!content.selection.isCursorMode) return null
         val composing = content.composingText.ifEmpty { content.currentWordText }
         return index.match(content.textBeforeSelection, content.textAfterSelection, composing)

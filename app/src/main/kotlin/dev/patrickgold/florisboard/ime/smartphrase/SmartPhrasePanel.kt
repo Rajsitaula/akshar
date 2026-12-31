@@ -377,7 +377,7 @@ private fun SmartPhraseBannerOverlay(
 }
 
 @Composable
-private fun SmartPhraseHeaderRow(
+internal fun SmartPhraseHeaderRow(
     deviceLocked: Boolean,
     canSearch: Boolean,
     onBack: () -> Unit,
@@ -491,7 +491,7 @@ private fun SmartPhraseSearchHeader(
 }
 
 @Composable
-private fun SmartPhraseRow(
+internal fun SmartPhraseRow(
     phrase: SmartPhrase,
     palette: UtilitiesPalette,
     onInsert: () -> Unit,
@@ -633,7 +633,7 @@ private fun PanelActionIconButton(
 }
 
 @Composable
-private fun SmartPhraseEmptyView(
+internal fun SmartPhraseEmptyView(
     palette: UtilitiesPalette,
     hasBottomBanner: Boolean,
     onAdd: () -> Unit,
@@ -754,7 +754,7 @@ private fun SmartPhraseLockedView(palette: UtilitiesPalette) {
 }
 
 @Composable
-private fun SmartPhraseUndoBanner(
+internal fun SmartPhraseUndoBanner(
     deletedPhrase: SmartPhrase,
     palette: UtilitiesPalette,
     onUndo: () -> Unit,

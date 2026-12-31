@@ -19,6 +19,7 @@ import dev.patrickgold.florisboard.ime.editor.EditorContent
 import dev.patrickgold.florisboard.ime.editor.EditorRange
 import dev.patrickgold.florisboard.ime.editor.InputAttributes
 import dev.patrickgold.florisboard.ime.keyboard.IncognitoMode
+import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
 import dev.patrickgold.florisboard.ime.nlp.PersonalizationPrivacyDecision
 import dev.patrickgold.florisboard.ime.nlp.PersonalizationPrivacyGate
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
@@ -74,6 +75,7 @@ class SmartPhraseSuggestionsTest {
                     decision = PersonalizationPrivacyDecision.ALLOW_ALL,
                     isPasswordField = false,
                     isNonTextField = false,
+                    isNoLearningField = false,
                 ),
                 typed,
             )
@@ -89,6 +91,7 @@ class SmartPhraseSuggestionsTest {
                 decision = PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = false,
             ),
         )
         assertEquals("/home", signWithLetters.typed)
@@ -101,6 +104,7 @@ class SmartPhraseSuggestionsTest {
                 decision = PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = false,
             ),
         )
         assertEquals("/home", signNoComposing.typed)
@@ -113,6 +117,7 @@ class SmartPhraseSuggestionsTest {
                 decision = PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = false,
             ),
         )
         assertEquals("ias", bracketed.typed)
@@ -135,6 +140,7 @@ class SmartPhraseSuggestionsTest {
                 decision = PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = false,
             ),
         )
         assertNull(
@@ -144,6 +150,7 @@ class SmartPhraseSuggestionsTest {
                 decision = PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = false,
             ),
         )
         assertNull(
@@ -153,6 +160,7 @@ class SmartPhraseSuggestionsTest {
                 decision = PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = false,
             ),
         )
         assertNotNull(
@@ -162,6 +170,7 @@ class SmartPhraseSuggestionsTest {
                 decision = PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = false,
             ),
         )
     }
@@ -176,6 +185,7 @@ class SmartPhraseSuggestionsTest {
                 PersonalizationPrivacyDecision.BLOCK_ALL,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = false,
             ),
         )
         assertNull(
@@ -185,6 +195,7 @@ class SmartPhraseSuggestionsTest {
                 PersonalizationPrivacyDecision.READ_ONLY,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = true,
             ),
         )
         assertNull(
@@ -194,6 +205,7 @@ class SmartPhraseSuggestionsTest {
                 PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = true,
                 isNonTextField = false,
+                isNoLearningField = false,
             ),
         )
         assertNull(
@@ -203,62 +215,45 @@ class SmartPhraseSuggestionsTest {
                 PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = false,
                 isNonTextField = true,
+                isNoLearningField = false,
             ),
         )
 
         // End-to-end with PersonalizationPrivacyGate rules.
-        val blockedGates = listOf(
-            PersonalizationPrivacyGate.evaluate(
-                inputType = InputAttributes.Type.TEXT,
-                inputVariation = InputAttributes.Variation.PASSWORD,
-                keyVariation = KeyVariation.PASSWORD,
-                flagNoPersonalizedLearning = false,
-                incognitoMode = IncognitoMode.FORCE_OFF,
+        fun offered(
+            type: InputAttributes.Type = InputAttributes.Type.TEXT,
+            variation: InputAttributes.Variation = InputAttributes.Variation.NORMAL,
+            key: KeyVariation = KeyVariation.NORMAL,
+            noLearning: Boolean = false,
+            incognito: IncognitoMode = IncognitoMode.DYNAMIC_ON_OFF,
+            hint: String? = null,
+        ): Boolean = SmartPhraseSuggestions.canSuggest(
+            decision = PersonalizationPrivacyGate.evaluate(
+                inputType = type,
+                inputVariation = variation,
+                keyVariation = key,
+                flagNoPersonalizedLearning = noLearning,
+                incognitoMode = incognito,
                 isUserIncognitoToggled = false,
+                hintText = hint,
             ),
-            PersonalizationPrivacyGate.evaluate(
-                inputType = InputAttributes.Type.TEXT,
-                inputVariation = InputAttributes.Variation.NORMAL,
-                keyVariation = KeyVariation.NORMAL,
-                flagNoPersonalizedLearning = false,
-                incognitoMode = IncognitoMode.FORCE_ON,
-                isUserIncognitoToggled = false,
-            ),
-            PersonalizationPrivacyGate.evaluate(
-                inputType = InputAttributes.Type.TEXT,
-                inputVariation = InputAttributes.Variation.NORMAL,
-                keyVariation = KeyVariation.NORMAL,
-                flagNoPersonalizedLearning = true,
-                incognitoMode = IncognitoMode.FORCE_OFF,
-                isUserIncognitoToggled = false,
-            ),
-            PersonalizationPrivacyGate.evaluate(
-                inputType = InputAttributes.Type.TEXT,
-                inputVariation = InputAttributes.Variation.NORMAL,
-                keyVariation = KeyVariation.NORMAL,
-                flagNoPersonalizedLearning = false,
-                incognitoMode = IncognitoMode.DYNAMIC_ON_OFF,
-                isUserIncognitoToggled = false,
-                hintText = "Enter OTP code",
-            ),
-            PersonalizationPrivacyGate.evaluate(
-                inputType = InputAttributes.Type.NUMBER,
-                inputVariation = InputAttributes.Variation.NORMAL,
-                keyVariation = KeyVariation.NORMAL,
-                flagNoPersonalizedLearning = false,
-                incognitoMode = IncognitoMode.DYNAMIC_ON_OFF,
-                isUserIncognitoToggled = false,
-            ),
+            isPasswordField = AksharInputPolicy.isPasswordField(key, variation),
+            isNonTextField = AksharInputPolicy.isNonTextField(type),
+            isNoLearningField = noLearning,
         )
-        for (decision in blockedGates) {
-            assertFalse(
-                SmartPhraseSuggestions.canSuggest(
-                    decision = decision,
-                    isPasswordField = false,
-                    isNonTextField = false,
-                ),
-            )
-        }
+        assertFalse(offered(variation = InputAttributes.Variation.PASSWORD, key = KeyVariation.PASSWORD))
+        assertFalse(offered(incognito = IncognitoMode.FORCE_ON))
+        assertFalse(offered(noLearning = true))
+        assertFalse(offered(noLearning = true, incognito = IncognitoMode.FORCE_OFF))
+        assertFalse(offered(hint = "Enter OTP code"))
+        assertFalse(offered(type = InputAttributes.Type.NUMBER))
+
+        // Saved phrases are typed into email and web address fields too.
+        assertTrue(offered())
+        assertTrue(
+            offered(variation = InputAttributes.Variation.EMAIL_ADDRESS, key = KeyVariation.EMAIL_ADDRESS),
+        )
+        assertTrue(offered(variation = InputAttributes.Variation.URI, key = KeyVariation.URI))
     }
 
     @Test

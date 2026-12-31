@@ -300,6 +300,7 @@ class SmartPhraseSuggestionsRowTest {
                 decision = PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = false,
             ),
         )
         assertEquals("/home", match.typed)
@@ -359,6 +360,7 @@ class SmartPhraseSuggestionsRowTest {
                 decision = PersonalizationPrivacyDecision.ALLOW_ALL,
                 isPasswordField = false,
                 isNonTextField = false,
+                isNoLearningField = false,
             )?.let(::SmartPhraseSuggestionCandidate)
             rowStore.updateSmartPhrase(1L, candidate)
         }

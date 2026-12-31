@@ -422,6 +422,7 @@ class NlpManager(context: Context) {
                     decision = decision,
                     isPasswordField = isPasswordField,
                     isNonTextField = isNonTextField,
+                    isNoLearningField = editorInstance.activeInfo.imeOptions.flagNoPersonalizedLearning,
                 )?.let(::SmartPhraseSuggestionCandidate)
                 return SmartPhraseSuggestionsRow.buildRow(smartPhrase, baseRow)
             }
@@ -517,6 +518,7 @@ class NlpManager(context: Context) {
             decision = currentPrivacyDecision(),
             isPasswordField = isPasswordField,
             isNonTextField = isNonTextField,
+            isNoLearningField = editorInstance.activeInfo.imeOptions.flagNoPersonalizedLearning,
         )?.let(::SmartPhraseSuggestionCandidate)
         if (rowStore.updateSmartPhrase(subtypeManager.activeSubtype.id, smartPhrase)) {
             assembleCandidates()
@@ -697,9 +699,10 @@ class NlpManager(context: Context) {
         )
         val isNonTextField = AksharInputPolicy.isNonTextField(inputAttributes.type)
         val decision = currentPrivacyDecision()
-        val allowSmartPhrase = SmartPhraseSuggestions.canSuggest(decision, isPasswordField, isNonTextField)
-        val clipboardPrivate = !decision.canUsePersonalData ||
-            editorInstance.activeInfo.imeOptions.flagNoPersonalizedLearning
+        val isNoLearningField = editorInstance.activeInfo.imeOptions.flagNoPersonalizedLearning
+        val allowSmartPhrase =
+            SmartPhraseSuggestions.canSuggest(decision, isPasswordField, isNonTextField, isNoLearningField)
+        val clipboardPrivate = !decision.canUsePersonalData || isNoLearningField
         val candidates = when {
             isPasswordField -> emptyList()
             isSuggestionOn() -> {

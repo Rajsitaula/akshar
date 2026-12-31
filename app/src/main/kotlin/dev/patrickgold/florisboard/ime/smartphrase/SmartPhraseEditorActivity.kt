@@ -266,7 +266,7 @@ class SmartPhraseEditorActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SmartPhraseEditorSheet(
+internal fun SmartPhraseEditorSheet(
     isEditing: Boolean,
     draft: SmartPhraseDraft,
     error: SmartPhraseError?,
@@ -310,8 +310,8 @@ private fun SmartPhraseEditorSheet(
             contentColor = cs.onSurface,
             tonalElevation = 6.dp,
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 560.dp)
+                .fillMaxWidth()
                 .imePadding()
                 .navigationBarsPadding()
                 .clickable(

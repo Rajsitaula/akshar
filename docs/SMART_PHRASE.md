@@ -20,5 +20,5 @@ Smart Phrase lets you save any frequently used text with a Nepali shortcut, a Ro
 
 - **Offline in all editions:** Available in Strict Offline, Offline Complete, and Full editions with zero new permissions and zero network calls.
 - **Excluded from backups:** Phrases are stored locally in `no_backup/smart_phrases/phrases-v1.json` (`Context.noBackupFilesDir`), so Android cloud backups and device-to-device transfers do not copy them.
-- **Fast and private:** Typing reads an immutable in-memory hash index (no disk I/O per keystroke). Suggestions are suppressed in password, sensitive, non-text, and Incognito fields, and phrase contents are never logged.
+- **Fast and private:** Typing reads an immutable in-memory hash index (no disk I/O per keystroke). Suggestions are suppressed in password, sensitive, non-text, and Incognito fields and where an app asks keyboards not to learn; email and web address fields do offer them, and phrase contents are never logged.
 - **Deletion:** Remove any phrase with **X** in the Smart Phrase panel or from the long-press menu on its suggestion, or wipe all phrases via Android App Storage or uninstalling Akshar.
