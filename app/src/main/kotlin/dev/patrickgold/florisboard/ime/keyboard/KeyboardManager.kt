@@ -48,6 +48,7 @@ import dev.patrickgold.florisboard.ime.input.InputShiftState
 import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
 import dev.patrickgold.florisboard.ime.nlp.ClipboardSuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.PunctuationRule
+import dev.patrickgold.florisboard.ime.nlp.SmartPhraseSuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.SuggestionCandidate
 import dev.patrickgold.florisboard.ime.popup.PopupMappingComponent
 import dev.patrickgold.florisboard.ime.text.composing.Composer
@@ -318,6 +319,13 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
     fun commitCandidate(candidate: SuggestionCandidate, isAutoCommitted: Boolean = false) {
         // First of all: the row has been used. A late neural result must not replace it any more.
         nlpManager.onCandidateCommitted()
+        if (candidate is SmartPhraseSuggestionCandidate) {
+            editorInstance.commitSmartPhrase(
+                typed = candidate.match.typed,
+                text = candidate.match.phrase.text,
+            )
+            return
+        }
         // Decide about learning now, for the field this candidate is committed into. The coroutine
         // can run after the app has already moved focus to another field (for example on Enter).
         if (candidate is ClipboardSuggestionCandidate || nlpManager.currentPrivacyDecision().canLearn) {

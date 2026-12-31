@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import dev.patrickgold.florisboard.ime.clipboard.provider.ClipboardItem
 import dev.patrickgold.florisboard.ime.clipboard.provider.ItemType
 import dev.patrickgold.florisboard.ime.media.emoji.Emoji
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseMatch
 import dev.patrickgold.florisboard.lib.util.NetworkUtils
 
 /**
@@ -122,6 +123,24 @@ data class WordSuggestionCandidate(
  * It replaces the word only when it is tapped. It has no source provider, so a date is never learned.
  */
 data class DateSuggestionCandidate(override val text: CharSequence) : SuggestionCandidate {
+    override val secondaryText: CharSequence? = null
+    override val confidence: Double = 0.0
+    override val isEligibleForAutoCommit: Boolean = false
+    override val isEligibleForUserRemoval: Boolean = false
+    override val icon: ImageVector? = null
+    override val sourceProvider: SuggestionProvider? = null
+}
+
+/**
+ * A user-saved Smart Phrase offered for the shortcut directly before the cursor.
+ *
+ * It replaces the typed shortcut only on an explicit tap, has no source provider (so it is never
+ * learned), and is never eligible for auto-commit.
+ */
+data class SmartPhraseSuggestionCandidate(
+    val match: SmartPhraseMatch,
+) : SuggestionCandidate {
+    override val text: CharSequence get() = match.phrase.text
     override val secondaryText: CharSequence? = null
     override val confidence: Double = 0.0
     override val isEligibleForAutoCommit: Boolean = false

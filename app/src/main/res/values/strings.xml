@@ -1491,4 +1491,16 @@
     <string name="akshar__theme__rename_failed">Could not rename theme.</string>
     <string name="akshar__theme__delete_failed">Could not delete theme.</string>
 
+    <!-- Smart Phrase (Part A) -->
+    <string name="akshar__smart_phrase__row_a11y_candidate">Smart Phrase: {text}</string>
+    <string name="akshar__smart_phrase__row_a11y_menu">Smart Phrase options</string>
+    <string name="akshar__smart_phrase__row_edit">Edit Smart Phrase</string>
+    <string name="akshar__smart_phrase__row_edit_short">Edit</string>
+    <string name="akshar__smart_phrase__row_delete">Delete Smart Phrase</string>
+    <string name="akshar__smart_phrase__row_delete_short">Delete</string>
+    <string name="akshar__smart_phrase__row_close">Close</string>
+    <string name="akshar__smart_phrase__row_deleted">Smart Phrase deleted</string>
+    <string name="akshar__smart_phrase__row_undo">Undo</string>
+    <string name="akshar__smart_phrase__row_undo_failed">Could not restore Smart Phrase</string>
+
 </resources>
