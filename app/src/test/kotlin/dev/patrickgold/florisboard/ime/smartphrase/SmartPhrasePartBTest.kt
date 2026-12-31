@@ -53,7 +53,10 @@ class SmartPhrasePartBTest {
     fun `ImeUiMode SMART_PHRASE value 7 packs into KeyboardState without colliding with adjacent flags`() {
         assertEquals(7, ImeUiMode.SMART_PHRASE.value)
         assertEquals(ImeUiMode.SMART_PHRASE, ImeUiMode.fromInt(7))
-        assertEquals(TextKeyData.IME_UI_MODE_SMART_PHRASE, TextKeyData.getCodeInfoAsTextKeyData(KeyCode.IME_UI_MODE_SMART_PHRASE))
+        assertEquals(
+            TextKeyData.IME_UI_MODE_SMART_PHRASE,
+            TextKeyData.getCodeInfoAsTextKeyData(KeyCode.IME_UI_MODE_SMART_PHRASE),
+        )
 
         val state = KeyboardState.new()
         state.isKanaSmall = true

@@ -134,6 +134,12 @@ fun SmartPhrasePanel(
     var undoCandidate by remember { mutableStateOf<SmartPhrase?>(null) }
     var restoreRefusedError by remember { mutableStateOf<SmartPhraseError?>(null) }
 
+    LaunchedEffect(deviceLocked) {
+        if (!deviceLocked) {
+            store.load()
+        }
+    }
+
     LaunchedEffect(undoCandidate) {
         if (undoCandidate != null) {
             delay(UNDO_BANNER_DURATION_MS)
@@ -264,10 +270,12 @@ fun SmartPhrasePanel(
                         .fillMaxWidth()
                         .weight(1f),
                 ) {
+                    val hasBottomBanner = undoCandidate != null || restoreRefusedError != null
                     when {
                         index.phrases.isEmpty() -> {
                             SmartPhraseEmptyView(
                                 palette = palette,
+                                hasBottomBanner = hasBottomBanner,
                                 onAdd = onAddPhrase,
                             )
                         }
@@ -281,7 +289,7 @@ fun SmartPhrasePanel(
                                     start = 10.dp,
                                     end = 10.dp,
                                     top = 6.dp,
-                                    bottom = if (undoCandidate != null || restoreRefusedError != null) 56.dp else 8.dp,
+                                    bottom = if (hasBottomBanner) 56.dp else 8.dp,
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
@@ -298,45 +306,19 @@ fun SmartPhrasePanel(
                         }
                     }
 
-                    val enter = if (reducedMotion) EnterTransition.None else VerticalEnterTransition
-                    val exit = if (reducedMotion) ExitTransition.None else VerticalExitTransition
-
-                    AnimatedVisibility(
-                        visible = undoCandidate != null,
-                        enter = enter,
-                        exit = exit,
+                    SmartPhraseBannerOverlay(
+                        undoCandidate = undoCandidate,
+                        restoreRefusedError = restoreRefusedError,
+                        reducedMotion = reducedMotion,
+                        palette = palette,
+                        onUndo = onUndoDelete,
+                        onDismissUndo = { undoCandidate = null },
+                        onDismissNotice = { restoreRefusedError = null },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        undoCandidate?.let { deleted ->
-                            SmartPhraseUndoBanner(
-                                deletedPhrase = deleted,
-                                palette = palette,
-                                onUndo = onUndoDelete,
-                                onDismiss = { undoCandidate = null },
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = undoCandidate == null && restoreRefusedError != null,
-                        enter = enter,
-                        exit = exit,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        restoreRefusedError?.let { refused ->
-                            SmartPhraseNoticeBanner(
-                                message = smartPhraseRestoreRefusedMessage(refused),
-                                palette = palette,
-                                onDismiss = { restoreRefusedError = null },
-                            )
-                        }
-                    }
+                    )
                 }
 
                 if (isSearchOpen) {
@@ -345,6 +327,50 @@ fun SmartPhrasePanel(
                         onQueryChange = { searchQuery = it },
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmartPhraseBannerOverlay(
+    undoCandidate: SmartPhrase?,
+    restoreRefusedError: SmartPhraseError?,
+    reducedMotion: Boolean,
+    palette: UtilitiesPalette,
+    onUndo: () -> Unit,
+    onDismissUndo: () -> Unit,
+    onDismissNotice: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val enter = if (reducedMotion) EnterTransition.None else VerticalEnterTransition
+    val exit = if (reducedMotion) ExitTransition.None else VerticalExitTransition
+    Box(modifier = modifier) {
+        AnimatedVisibility(
+            visible = undoCandidate != null,
+            enter = enter,
+            exit = exit,
+        ) {
+            undoCandidate?.let { deleted ->
+                SmartPhraseUndoBanner(
+                    deletedPhrase = deleted,
+                    palette = palette,
+                    onUndo = onUndo,
+                    onDismiss = onDismissUndo,
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = undoCandidate == null && restoreRefusedError != null,
+            enter = enter,
+            exit = exit,
+        ) {
+            restoreRefusedError?.let { refused ->
+                SmartPhraseNoticeBanner(
+                    message = smartPhraseRestoreRefusedMessage(refused),
+                    palette = palette,
+                    onDismiss = onDismissNotice,
+                )
             }
         }
     }
@@ -609,12 +635,18 @@ private fun PanelActionIconButton(
 @Composable
 private fun SmartPhraseEmptyView(
     palette: UtilitiesPalette,
+    hasBottomBanner: Boolean,
     onAdd: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(
+                start = 24.dp,
+                end = 24.dp,
+                top = 12.dp,
+                bottom = if (hasBottomBanner) 56.dp else 12.dp,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

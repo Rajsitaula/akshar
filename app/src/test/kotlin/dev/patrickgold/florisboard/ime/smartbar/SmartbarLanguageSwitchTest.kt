@@ -282,7 +282,8 @@ class SmartbarLanguageSwitchTest {
         val expected = custom.copy(dynamicActions = listOf(undo, clipboard, smartPhrase, stickers, settings))
         assertEquals(expected, custom.migrateSmartPhraseDefault())
         // Also when AppPrefs.migrate already appended Smart Phrase at the end.
-        assertEquals(expected, custom.copy(dynamicActions = custom.dynamicActions + smartPhrase).migrateSmartPhraseDefault())
+        val customAppended = custom.copy(dynamicActions = custom.dynamicActions + smartPhrase)
+        assertEquals(expected, customAppended.migrateSmartPhraseDefault())
         // Idempotent once migrated.
         assertEquals(expected, expected.migrateSmartPhraseDefault())
 

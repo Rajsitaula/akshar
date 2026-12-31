@@ -25,8 +25,10 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -40,7 +42,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -538,13 +539,13 @@ private fun SmartPhraseInputField(
                         hint = placeholder
                         contentDescription = label
                         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                        isSingleLine = singleLine
                         this.inputType = inputType
                         if (forceDefaultTypeface) {
                             // VISIBLE_PASSWORD switches EditText to monospace; restore sans-serif.
                             typeface = Typeface.DEFAULT
                         }
                         this.imeOptions = imeOptions
-                        isSingleLine = singleLine
                         if (!singleLine) {
                             this.minLines = minLines
                             this.maxLines = maxLines
@@ -559,8 +560,13 @@ private fun SmartPhraseInputField(
                         setOnFocusChangeListener { _, hasFocus ->
                             isFocused = hasFocus
                         }
-                        setOnEditorActionListener { _, actionId, _ ->
-                            if (actionId == EditorInfo.IME_ACTION_DONE && stateHolder.onDone != null) {
+                        setOnEditorActionListener { _, actionId, event ->
+                            val isHardwareEnter = actionId == EditorInfo.IME_NULL &&
+                                event?.action == KeyEvent.ACTION_DOWN &&
+                                event.keyCode == KeyEvent.KEYCODE_ENTER
+                            if ((actionId == EditorInfo.IME_ACTION_DONE || isHardwareEnter) &&
+                                stateHolder.onDone != null
+                            ) {
                                 stateHolder.onDone?.invoke()
                                 true
                             } else {
@@ -592,7 +598,12 @@ private fun SmartPhraseInputField(
                     }
                     if (requestInitialFocus && stateHolder.appliedFocusKey != focusKey) {
                         stateHolder.appliedFocusKey = focusKey
-                        editText.post { editText.requestFocus() }
+                        editText.post {
+                            if (editText.requestFocus()) {
+                                val imm = editText.context.getSystemService(InputMethodManager::class.java)
+                                imm?.showSoftInput(editText, InputMethodManager.SHOW_IMPLICIT)
+                            }
+                        }
                     }
                 },
             )

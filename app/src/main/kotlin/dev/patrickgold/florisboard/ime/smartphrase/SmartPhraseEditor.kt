@@ -136,13 +136,17 @@ internal class SmartPhraseEditorSessionManager {
         return createSessionLocked(request, resolvePhrase)
     }
 
-    fun updateDraft(sessionId: Long, draft: SmartPhraseDraft, error: SmartPhraseError?) = synchronized(lock) {
-        val existing = activeSessions[sessionId] ?: return
-        activeSessions[sessionId] = existing.copy(draft = draft, error = error)
+    fun updateDraft(sessionId: Long, draft: SmartPhraseDraft, error: SmartPhraseError?) {
+        synchronized(lock) {
+            val existing = activeSessions[sessionId] ?: return
+            activeSessions[sessionId] = existing.copy(draft = draft, error = error)
+        }
     }
 
-    fun close(sessionId: Long) = synchronized(lock) {
-        activeSessions.remove(sessionId)
+    fun close(sessionId: Long) {
+        synchronized(lock) {
+            activeSessions.remove(sessionId)
+        }
     }
 
     private fun createSessionLocked(
