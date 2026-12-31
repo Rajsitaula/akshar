@@ -39,6 +39,7 @@ import dev.patrickgold.florisboard.ime.media.emoji.FlorisEmojiCompat
 import dev.patrickgold.florisboard.ime.nlp.NlpManager
 import dev.patrickgold.florisboard.ime.nlp.nepali.AksharLinguisticsStore
 import dev.patrickgold.florisboard.ime.nlp.personalization.PersonalizationStore
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseStore
 import dev.patrickgold.florisboard.ime.text.gestures.GlideTypingManager
 import dev.patrickgold.florisboard.ime.theme.ThemeManager
 import dev.patrickgold.florisboard.lib.cache.CacheManager
@@ -90,6 +91,9 @@ class FlorisApplication : Application() {
     val keyboardManager = lazy { KeyboardManager(this) }
     val nlpManager = lazy { NlpManager(this) }
     val personalizationStore = lazy { createPersonalizationStore(this) }
+    val smartPhraseStore = lazy {
+        SmartPhraseStore(directory = File(noBackupFilesDir, SmartPhraseStore.DIRECTORY_NAME))
+    }
     val subtypeManager = lazy { SubtypeManager(this) }
     val themeManager = lazy { ThemeManager(this) }
 
@@ -155,6 +159,14 @@ class FlorisApplication : Application() {
                 }
                 prefs.smartbar.hasMigratedStickerSmartbarOrder.set(true)
             }
+            if (!prefs.smartbar.hasMigratedSmartPhraseSmartbarOrder.get()) {
+                val existingArrangement = prefs.smartbar.actionArrangement.get()
+                val upgradedArrangement = existingArrangement.migrateSmartPhraseDefault()
+                if (upgradedArrangement != existingArrangement) {
+                    prefs.smartbar.actionArrangement.set(upgradedArrangement)
+                }
+                prefs.smartbar.hasMigratedSmartPhraseSmartbarOrder.set(true)
+            }
             if (!prefs.glide.hasMigratedEnabledDefault.get()) {
                 if (!prefs.glide.enabled.get()) {
                     prefs.glide.enabled.set(true)
@@ -170,6 +182,7 @@ class FlorisApplication : Application() {
                 store.onEnabledChanged(enabled)
             }
         }
+        scope.launch { smartPhraseStore.value.load() }
         extensionManager.value.init()
         clipboardManager.value.initializeForContext(this)
         DictionaryManager.init(this)
@@ -237,6 +250,8 @@ fun Context.keyboardManager() = this.florisApplication().keyboardManager
 fun Context.nlpManager() = this.florisApplication().nlpManager
 
 fun Context.personalizationStore() = this.florisApplication().personalizationStore
+
+fun Context.smartPhraseStore() = this.florisApplication().smartPhraseStore
 
 fun Context.subtypeManager() = this.florisApplication().subtypeManager
 

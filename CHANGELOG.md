@@ -45,6 +45,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **A misheard word that is not a real word is repaired from its sentence** (`NepaliVoiceContextCorrector`): the words before and after it and the recogniser's own close second choices decide. Words the keyboard, its language model or the user knows are never replaced, nor are numbers or English words. Final text only, on the voice worker thread, without logging or storing anything.
 - **Measured** on FLEURS Nepali dev (305 clips, 5,216 words, Raspberry Pi 5, not a phone): word error rate 30.71 % before, 30.35 % after. 21 wrong words became right, none became wrong, and 30 wrong words became a different wrong word. Reproduce with `benchmarks/shrota/run_context_eval.sh`.
 
+### Smart Phrase
+- **Offline shortcut expansion and panel (`ime/smartphrase/`)**: save any text (multiline, punctuation, emoji, mixed scripts) with a Nepali shortcut, a Roman shortcut, or both. Typing a shortcut offers the phrase first in the suggestion bar with a visual ⚡ mark and expands only on an explicit tap (never on Space, Enter, or punctuation). Long-pressing a Smart Phrase suggestion opens an inline Edit / Delete bar with Undo.
+- **In-keyboard Smart Phrase panel and editor sheet**: tap ⚡ on the Smartbar to list saved phrases with shortcut chips, tap to insert, add (`+`), edit, delete (`X`) with Undo, and search using the shared in-panel keypad (Roman queries also search their Nepali transliteration off the main thread). Adding or editing opens a translucent bottom-sheet activity (`SmartPhraseEditorActivity`, non-exported, excluded from recents, in-memory handoff, `IME_FLAG_NO_PERSONALIZED_LEARNING`, literal Latin Roman field).
+- **Nine-control Smartbar**: `Collapse, Calendar, Sticker, Options, Clipboard, Smart Phrase, Keyboard Settings, Voice, Language Flag`, with equal slots fitting down to 320 dp width and full bar-height touch targets. Default alpha.5 and alpha.6 bars migrate cleanly; customised bars keep their order with Smart Phrase added right after Clipboard. Text editing moves to the options panel.
+- **Selection toolbar**: updated to `Sticker | Style | Smart Phrase | Convert` (opening the form pre-filled with the exact selected text without changing the editor; offline translation stays in the Nepali Utilities panel).
+- **Privacy and storage**: stored locally in `no_backup/smart_phrases/phrases-v1.json` (excluded from cloud backups and device transfers), looked up from an immutable in-memory index, suppressed in password, sensitive, and Incognito fields, and never logged.
+
 ---
 
 ## [0.9.0-alpha.5] - 2026-12-30

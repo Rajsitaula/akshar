@@ -138,6 +138,7 @@ data class TextKeyData(
                 IME_UI_MODE_TEXT_EDITING,
                 IME_UI_MODE_NEPALI_UTILITIES,
                 IME_UI_MODE_STICKERS,
+                IME_UI_MODE_SMART_PHRASE,
                 SYSTEM_INPUT_METHOD_PICKER,
                 SYSTEM_PREV_INPUT_METHOD,
                 SYSTEM_NEXT_INPUT_METHOD,
@@ -458,6 +459,12 @@ data class TextKeyData(
             type = KeyType.SYSTEM_GUI,
             code = KeyCode.IME_UI_MODE_STICKERS,
             label = "ime_ui_mode_stickers",
+        )
+        /** Predefined key data for [KeyCode.IME_UI_MODE_SMART_PHRASE] */
+        val IME_UI_MODE_SMART_PHRASE = TextKeyData(
+            type = KeyType.SYSTEM_GUI,
+            code = KeyCode.IME_UI_MODE_SMART_PHRASE,
+            label = "ime_ui_mode_smart_phrase",
         )
 
         /** Predefined key data for [KeyCode.SYSTEM_INPUT_METHOD_PICKER] */

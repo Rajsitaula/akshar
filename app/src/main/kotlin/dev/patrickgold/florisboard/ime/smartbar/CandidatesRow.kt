@@ -17,6 +17,12 @@
 
 package dev.patrickgold.florisboard.ime.smartbar
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -32,7 +38,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,8 +54,10 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -55,14 +65,26 @@ import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.editor.EditorInstance
+import dev.patrickgold.florisboard.ime.input.LocalInputFeedbackController
 import dev.patrickgold.florisboard.ime.nlp.ClipboardSuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.DateSuggestionCandidate
+import dev.patrickgold.florisboard.ime.nlp.SmartPhraseSuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.SuggestionCandidate
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhrase
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseActionMenuRow
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseEditRequest
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseEditor
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseSuggestions
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseUndoRow
+import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
 import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.nlpManager
 import dev.patrickgold.florisboard.subtypeManager
 import dev.patrickgold.jetpref.datastore.model.collectAsState
+import org.florisboard.lib.android.showShortToast
+import org.florisboard.lib.compose.AksharMotionSpecs
+import org.florisboard.lib.compose.LocalReducedMotion
 import org.florisboard.lib.compose.conditional
 import org.florisboard.lib.compose.florisHorizontalScroll
 import org.florisboard.lib.compose.stringRes
@@ -76,6 +98,12 @@ import org.florisboard.lib.snygg.ui.SnyggText
 
 val CandidatesRowScrollbarHeight = 2.dp
 
+private sealed interface CandidatesRowUiState {
+    data object Candidates : CandidatesRowUiState
+    data class Menu(val phrase: SmartPhrase) : CandidatesRowUiState
+    data class Undo(val phrase: SmartPhrase) : CandidatesRowUiState
+}
+
 @Composable
 fun CandidatesRow(modifier: Modifier = Modifier) {
     val prefs by FlorisPreferenceStore
@@ -84,102 +112,198 @@ fun CandidatesRow(modifier: Modifier = Modifier) {
     val keyboardManager by context.keyboardManager()
     val nlpManager by context.nlpManager()
     val subtypeManager by context.subtypeManager()
+    val inputFeedbackController = LocalInputFeedbackController.current
+    val reducedMotion = LocalReducedMotion.current
 
     val displayMode by prefs.suggestion.displayMode.collectAsState()
     val candidates by nlpManager.activeCandidatesFlow.collectAsState()
     val lastCommitted by editorInstance.lastCommittedCandidateFlow.collectAsState()
+    val pendingDeletedSmartPhrase by nlpManager.pendingDeletedSmartPhraseFlow.collectAsState()
+    val smartPhraseRowEventVersion by nlpManager.smartPhraseRowEventVersion.collectAsState()
+    val undoFailedMsg = stringRes(R.string.akshar__smart_phrase__row_undo_failed)
 
-    val showLeadingUndoChip = lastCommitted?.isAutoCommitted == true && candidates.isNotEmpty()
-    val totalItemCount = candidates.size + if (showLeadingUndoChip) 1 else 0
+    var menuPhrase by remember { mutableStateOf<SmartPhrase?>(null) }
+    // Close the inline menu whenever the row changes or the user types/switches session.
+    LaunchedEffect(candidates, smartPhraseRowEventVersion) {
+        if (menuPhrase != null) {
+            menuPhrase = null
+        }
+    }
 
-    SnyggRow(
-        elementName = FlorisImeUi.SmartbarCandidatesRow.elementName,
-        modifier = modifier
-            .fillMaxSize()
-            .conditional(displayMode == CandidatesDisplayMode.DYNAMIC_SCROLLABLE && totalItemCount > 1) {
-                florisHorizontalScroll(scrollbarHeight = CandidatesRowScrollbarHeight)
-            },
-        horizontalArrangement = if (totalItemCount > 1) {
-            Arrangement.Start
-        } else {
-            Arrangement.Center
-        },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (candidates.isNotEmpty()) {
-            if (showLeadingUndoChip) {
-                UndoLastCommitChip(
-                    lastCommitted = lastCommitted!!,
-                    onUndoClick = { keyboardManager.revertLastCommittedCandidate() },
-                )
-                SnyggSpacer(
-                    elementName = FlorisImeUi.SmartbarCandidateSpacer.elementName,
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight(0.55f)
-                        .align(Alignment.CenterVertically),
-                )
-            }
-            val maxClassicCandidates = if (showLeadingUndoChip) 2 else 3
-            val list = when (displayMode) {
-                CandidatesDisplayMode.CLASSIC -> candidates.subList(0, maxClassicCandidates.coerceAtMost(candidates.size))
-                else -> candidates
-            }
-            val candidateModifier = if (list.size == 1 && !showLeadingUndoChip) {
-                Modifier
-                    .fillMaxHeight()
-                    .weight(1f, fill = false)
+    val rowUiState = when {
+        menuPhrase != null -> CandidatesRowUiState.Menu(menuPhrase!!)
+        pendingDeletedSmartPhrase != null -> CandidatesRowUiState.Undo(pendingDeletedSmartPhrase!!)
+        else -> CandidatesRowUiState.Candidates
+    }
+
+    AnimatedContent(
+        targetState = rowUiState,
+        modifier = modifier.fillMaxSize(),
+        transitionSpec = {
+            if (reducedMotion) {
+                EnterTransition.None togetherWith ExitTransition.None
             } else {
-                Modifier
-                    .fillMaxHeight()
-                    .conditional(displayMode == CandidatesDisplayMode.CLASSIC) {
-                        weight(1f)
-                    }
-                    .conditional(displayMode != CandidatesDisplayMode.CLASSIC) {
-                        wrapContentWidth().widthIn(min = 44.dp, max = 148.dp)
-                    }
+                fadeIn(AksharMotionSpecs.fastEffects(false)) togetherWith
+                    fadeOut(AksharMotionSpecs.fastEffects(false))
             }
-            for ((n, candidate) in list.withIndex()) {
-                if (n > 0) {
-                    SnyggSpacer(
-                        elementName = FlorisImeUi.SmartbarCandidateSpacer.elementName,
-                        modifier = Modifier
-                            .width(1.dp)
-                            .fillMaxHeight(0.55f)
-                            .align(Alignment.CenterVertically),
-                    )
-                }
-                // A date is of no use when its end is cut off.
-                val isWideDate = candidate is DateSuggestionCandidate && list.size > 1 &&
-                    displayMode != CandidatesDisplayMode.CLASSIC
-                CandidateItem(
-                    modifier = if (isWideDate) {
-                        Modifier.fillMaxHeight().wrapContentWidth().widthIn(min = 44.dp, max = 320.dp)
-                    } else {
-                        candidateModifier
+        },
+        contentAlignment = Alignment.Center,
+        label = "candidatesRowSmartPhraseMode",
+        contentKey = { it::class },
+    ) { state ->
+        when (state) {
+            is CandidatesRowUiState.Menu -> {
+                SmartPhraseActionMenuRow(
+                    onEdit = {
+                        inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
+                        menuPhrase = null
+                        SmartPhraseEditor.open(context, SmartPhraseEditRequest.Edit(state.phrase.id))
                     },
-                    candidate = candidate,
-                    displayMode = displayMode,
-                    totalVisibleCandidates = list.size + if (showLeadingUndoChip) 1 else 0,
-                    onClick = {
-                        candidates.getOrNull(n)?.let { keyboardManager.commitCandidate(it) }
+                    onDelete = {
+                        inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
+                        menuPhrase = null
+                        nlpManager.deleteSmartPhraseWithUndo(state.phrase.id)
                     },
-                    onLongPress = {
-                        val candidateItem = candidates.getOrNull(n)
-                        if (candidateItem != null && candidateItem.isEligibleForUserRemoval) {
-                            nlpManager.removeSuggestion(subtypeManager.activeSubtype, candidateItem)
-                        } else {
-                            false
-                        }
+                    onClose = {
+                        inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
+                        menuPhrase = null
                     },
-                    longPressDelay = prefs.keyboard.longPressDelay.get().toLong(),
                 )
             }
-        } else if (lastCommitted != null) {
-            UndoLastCommitChip(
-                lastCommitted = lastCommitted!!,
-                onUndoClick = { keyboardManager.revertLastCommittedCandidate() },
-            )
+            is CandidatesRowUiState.Undo -> {
+                SmartPhraseUndoRow(
+                    onUndo = {
+                        inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
+                        nlpManager.undoDeletedSmartPhrase(
+                            onRefused = { runCatching { context.showShortToast(undoFailedMsg) } },
+                        )
+                    },
+                    onDismiss = {
+                        inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
+                        nlpManager.dismissSmartPhraseUndo()
+                    },
+                )
+            }
+            CandidatesRowUiState.Candidates -> {
+                val showLeadingUndoChip = lastCommitted?.isAutoCommitted == true && candidates.isNotEmpty()
+                val totalItemCount = candidates.size + if (showLeadingUndoChip) 1 else 0
+
+                SnyggRow(
+                    elementName = FlorisImeUi.SmartbarCandidatesRow.elementName,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .conditional(displayMode == CandidatesDisplayMode.DYNAMIC_SCROLLABLE && totalItemCount > 1) {
+                            florisHorizontalScroll(scrollbarHeight = CandidatesRowScrollbarHeight)
+                        },
+                    horizontalArrangement = if (totalItemCount > 1) {
+                        Arrangement.Start
+                    } else {
+                        Arrangement.Center
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (candidates.isNotEmpty()) {
+                        if (showLeadingUndoChip) {
+                            UndoLastCommitChip(
+                                lastCommitted = lastCommitted!!,
+                                onUndoClick = { keyboardManager.revertLastCommittedCandidate() },
+                            )
+                            SnyggSpacer(
+                                elementName = FlorisImeUi.SmartbarCandidateSpacer.elementName,
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .fillMaxHeight(0.55f)
+                                    .align(Alignment.CenterVertically),
+                            )
+                        }
+                        val maxClassicCandidates = if (showLeadingUndoChip) 2 else 3
+                        val list = when (displayMode) {
+                            CandidatesDisplayMode.CLASSIC -> {
+                                candidates.subList(0, maxClassicCandidates.coerceAtMost(candidates.size))
+                            }
+                            else -> candidates
+                        }
+                        val candidateModifier = if (list.size == 1 && !showLeadingUndoChip) {
+                            Modifier
+                                .fillMaxHeight()
+                                .weight(1f, fill = false)
+                        } else {
+                            Modifier
+                                .fillMaxHeight()
+                                .conditional(displayMode == CandidatesDisplayMode.CLASSIC) {
+                                    weight(1f)
+                                }
+                                .conditional(displayMode != CandidatesDisplayMode.CLASSIC) {
+                                    wrapContentWidth().widthIn(min = 44.dp, max = 148.dp)
+                                }
+                        }
+                        for ((n, candidate) in list.withIndex()) {
+                            if (n > 0) {
+                                SnyggSpacer(
+                                    elementName = FlorisImeUi.SmartbarCandidateSpacer.elementName,
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .fillMaxHeight(0.55f)
+                                        .align(Alignment.CenterVertically),
+                                )
+                            }
+                            // A date or Smart Phrase is of no use when its end is cut off.
+                            val isWideChip = (candidate is DateSuggestionCandidate ||
+                                candidate is SmartPhraseSuggestionCandidate) &&
+                                list.size > 1 &&
+                                displayMode != CandidatesDisplayMode.CLASSIC
+                            CandidateItem(
+                                modifier = if (isWideChip) {
+                                    Modifier.fillMaxHeight().wrapContentWidth().widthIn(min = 44.dp, max = 320.dp)
+                                } else {
+                                    candidateModifier
+                                },
+                                candidate = candidate,
+                                displayMode = displayMode,
+                                totalVisibleCandidates = list.size + if (showLeadingUndoChip) 1 else 0,
+                                onClick = {
+                                    candidates.getOrNull(n)?.let { keyboardManager.commitCandidate(it) }
+                                },
+                                onLongPress = {
+                                    val candidateItem = candidates.getOrNull(n)
+                                    when {
+                                        candidateItem is SmartPhraseSuggestionCandidate -> {
+                                            inputFeedbackController.keyLongPress(TextKeyData.UNSPECIFIED)
+                                            menuPhrase = candidateItem.match.phrase
+                                            true
+                                        }
+                                        candidateItem != null && candidateItem.isEligibleForUserRemoval -> {
+                                            nlpManager.removeSuggestion(subtypeManager.activeSubtype, candidateItem)
+                                        }
+                                        else -> false
+                                    }
+                                },
+                                onSmartPhraseEdit = {
+                                    val item = candidates.getOrNull(n) as? SmartPhraseSuggestionCandidate
+                                    if (item != null) {
+                                        SmartPhraseEditor.open(
+                                            context,
+                                            SmartPhraseEditRequest.Edit(item.match.phrase.id),
+                                        )
+                                    }
+                                },
+                                onSmartPhraseDelete = {
+                                    val item = candidates.getOrNull(n) as? SmartPhraseSuggestionCandidate
+                                    if (item != null) {
+                                        nlpManager.deleteSmartPhraseWithUndo(item.match.phrase.id)
+                                    }
+                                },
+                                longPressDelay = prefs.keyboard.longPressDelay.get().toLong(),
+                            )
+                        }
+                    } else if (lastCommitted != null) {
+                        UndoLastCommitChip(
+                            lastCommitted = lastCommitted!!,
+                            onUndoClick = { keyboardManager.revertLastCommittedCandidate() },
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -242,6 +366,8 @@ private fun CandidateItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = { },
     onLongPress: () -> Boolean = { false },
+    onSmartPhraseEdit: () -> Unit = { },
+    onSmartPhraseDelete: () -> Unit = { },
     longPressDelay: Long,
 ) = with(LocalDensity.current) {
     var isPressed by remember { mutableStateOf(false) }
@@ -302,7 +428,15 @@ private fun CandidateItem(
             R.string.akshar__a11y__candidate_secondary,
             "text" to candidate.text.toString(),
         )
+        CandidateVisualRole.SMART_PHRASE -> stringRes(
+            R.string.akshar__smart_phrase__row_a11y_candidate,
+            "text" to SmartPhraseSuggestions.collapseWhitespace(candidate.text.toString()),
+        )
     }
+
+    val isSmartPhrase = candidate is SmartPhraseSuggestionCandidate
+    val editActionLabel = if (isSmartPhrase) stringRes(R.string.akshar__smart_phrase__row_edit) else ""
+    val deleteActionLabel = if (isSmartPhrase) stringRes(R.string.akshar__smart_phrase__row_delete) else ""
 
     val elementName = if (candidate is ClipboardSuggestionCandidate) {
         FlorisImeUi.SmartbarCandidateClip
@@ -315,6 +449,8 @@ private fun CandidateItem(
     val selector = if (isPressed) SnyggSelector.PRESSED else SnyggSelector.NONE
     val latestOnClick by rememberUpdatedState(onClick)
     val latestOnLongPress by rememberUpdatedState(onLongPress)
+    val latestOnSmartPhraseEdit by rememberUpdatedState(onSmartPhraseEdit)
+    val latestOnSmartPhraseDelete by rememberUpdatedState(onSmartPhraseDelete)
     val latestLongPressDelay by rememberUpdatedState(longPressDelay)
 
     SnyggRow(
@@ -326,6 +462,18 @@ private fun CandidateItem(
             .semantics(mergeDescendants = true) {
                 contentDescription = a11yDescription
                 role = Role.Button
+                if (isSmartPhrase) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(editActionLabel) {
+                            latestOnSmartPhraseEdit()
+                            true
+                        },
+                        CustomAccessibilityAction(deleteActionLabel) {
+                            latestOnSmartPhraseDelete()
+                            true
+                        },
+                    )
+                }
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -364,8 +512,11 @@ private fun CandidateItem(
             }
         }
         SnyggColumn(
-            modifier = (if (displayMode == CandidatesDisplayMode.CLASSIC) Modifier.weight(1f) else Modifier)
-                .padding(horizontal = 2.dp),
+            modifier = when {
+                isSmartPhrase -> Modifier.weight(1f, fill = false)
+                displayMode == CandidatesDisplayMode.CLASSIC -> Modifier.weight(1f)
+                else -> Modifier
+            }.padding(horizontal = 2.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -383,6 +534,14 @@ private fun CandidateItem(
                     text = visibleSecondaryText,
                 )
             }
+        }
+        if (isSmartPhrase) {
+            Spacer(modifier = Modifier.width(3.dp))
+            SnyggIcon(
+                modifier = Modifier.size(16.dp),
+                imageVector = Icons.Default.Bolt,
+                contentDescription = null,
+            )
         }
     }
 }

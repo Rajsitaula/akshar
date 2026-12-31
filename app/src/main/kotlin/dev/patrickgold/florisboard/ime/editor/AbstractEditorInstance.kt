@@ -488,7 +488,7 @@ abstract class AbstractEditorInstance(private val host: EditorHost) {
 
     open fun commitText(text: String): Boolean = commitTextInternal(text)
 
-    private fun commitTextInternal(text: String): Boolean {
+    protected fun commitTextInternal(text: String, markCommitted: Boolean = false): Boolean {
         val ic = currentInputConnection() ?: return false
         val content = activeContent
         val selection = content.selection
@@ -501,7 +501,8 @@ abstract class AbstractEditorInstance(private val host: EditorHost) {
             // Replacing a selection deletes it: the commit position must not stay behind the cursor.
             if (selection.isSelectionMode) _lastCommitPosition.handleUpdateSelection(selection)
             val newSelection = EditorRange.cursor(selection.start + text.length)
-            val newContent = content.generateCopy(
+            if (markCommitted) _lastCommitPosition.handleCommit(newSelection)
+            val baseContent = content.generateCopy(
                 selection = newSelection,
                 textBeforeSelection = buildString {
                     append(content.textBeforeSelection)
@@ -509,9 +510,19 @@ abstract class AbstractEditorInstance(private val host: EditorHost) {
                 },
                 selectedText = "",
             )
+            val newContent = if (markCommitted) {
+                baseContent.copy(
+                    localComposing = EditorRange.Unspecified,
+                    localCurrentWord = EditorRange.Unspecified,
+                )
+            } else {
+                baseContent
+            }
             expectedContentQueue.push(newContent)
             ic.commitText(text, 1)
-            ic.applyEditorComposingRegion(newContent.composing)
+            if (!markCommitted) {
+                ic.applyEditorComposingRegion(newContent.composing)
+            }
         }
         ic.endBatchEdit()
         return true
@@ -676,9 +687,16 @@ abstract class AbstractEditorInstance(private val host: EditorHost) {
     /**
      * Atomically replaces [charsToDelete] UTF-16 code units immediately preceding the cursor
      * with [replacement] and updates the expected editor state + composing region.
-     * Used for 1-tap correction / transliteration undo.
+     * Used for 1-tap correction / transliteration undo and verbatim Smart Phrase expansion.
+     *
+     * @param markCommitted When `true`, keeps the replacement finalized (no composing span on its
+     *   tail) so pressing Space afterwards never transliterates or autocorrects the inserted text.
      */
-    protected fun replaceTextBeforeCursor(charsToDelete: Int, replacement: String): Boolean {
+    protected fun replaceTextBeforeCursor(
+        charsToDelete: Int,
+        replacement: String,
+        markCommitted: Boolean = false,
+    ): Boolean {
         val ic = currentInputConnection() ?: return false
         val content = activeContent
         if (activeInfo.isRawInputEditor || content.selection.isNotValid || content.selection.isSelectionMode) {
@@ -692,13 +710,25 @@ abstract class AbstractEditorInstance(private val host: EditorHost) {
             append(replacement)
         }
         val newSelection = EditorRange.cursor(content.selection.start - charsToDelete + replacement.length)
-        // The committed text is taken back, so no commit position may remain inside the replacement.
-        _lastCommitPosition.handleDelete(EditorRange.cursor(content.selection.start - charsToDelete))
-        val newContent = content.generateCopy(
+        if (markCommitted) {
+            _lastCommitPosition.handleCommit(newSelection)
+        } else {
+            // The committed text is taken back, so no commit position may remain inside the replacement.
+            _lastCommitPosition.handleDelete(EditorRange.cursor(content.selection.start - charsToDelete))
+        }
+        val baseContent = content.generateCopy(
             selection = newSelection,
             textBeforeSelection = newTextBefore,
             selectedText = "",
         )
+        val newContent = if (markCommitted) {
+            baseContent.copy(
+                localComposing = EditorRange.Unspecified,
+                localCurrentWord = EditorRange.Unspecified,
+            )
+        } else {
+            baseContent
+        }
         expectedContentQueue.push(newContent)
         ic.beginBatchEdit()
         ic.finishComposingText()
@@ -707,7 +737,9 @@ abstract class AbstractEditorInstance(private val host: EditorHost) {
         if (replacement.isNotEmpty()) {
             ic.commitText(replacement, 1)
         }
-        ic.applyEditorComposingRegion(newContent.composing)
+        if (!markCommitted) {
+            ic.applyEditorComposingRegion(newContent.composing)
+        }
         ic.endBatchEdit()
         return true
     }

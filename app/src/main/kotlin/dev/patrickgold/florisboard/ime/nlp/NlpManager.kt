@@ -38,11 +38,19 @@ import dev.patrickgold.florisboard.ime.nlp.nepali.RomanizedWordBoundary
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralRowCounts
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralRowGuard
 import dev.patrickgold.florisboard.ime.nlp.nepali.neural.NeuralTransliteration
+import dev.patrickgold.florisboard.ime.smartphrase.AutoCommitRowLookup
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhrase
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseResult
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseSuggestions
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseSuggestionsRow
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseUndoTracker
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
 import dev.patrickgold.florisboard.ime.utilities.currentLocalEpochDay
 import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.lib.util.NetworkUtils
+import dev.patrickgold.florisboard.smartPhraseStore
 import dev.patrickgold.florisboard.subtypeManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,11 +58,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.florisboard.lib.kotlin.collectIn
 import org.florisboard.lib.kotlin.collectLatestIn
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -69,6 +79,7 @@ class NlpManager(context: Context) {
     private val clipboardManager by context.clipboardManager()
     private val editorInstance by context.editorInstance()
     private val keyboardManager by context.keyboardManager()
+    private val smartPhraseStore by context.smartPhraseStore()
     private val subtypeManager by context.subtypeManager()
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -105,6 +116,14 @@ class NlpManager(context: Context) {
             _activeCandidatesFlow.value = v
         }
 
+    private val smartPhraseUndoTracker = SmartPhraseUndoTracker()
+    @Volatile
+    private var smartPhraseUndoJob: Job? = null
+    private val _pendingDeletedSmartPhraseFlow = MutableStateFlow<SmartPhrase?>(null)
+    val pendingDeletedSmartPhraseFlow = _pendingDeletedSmartPhraseFlow.asStateFlow()
+    private val _smartPhraseRowEventVersion = MutableStateFlow(0L)
+    val smartPhraseRowEventVersion = _smartPhraseRowEventVersion.asStateFlow()
+
     val debugOverlaySuggestionsInfos = LruCache<Long, Pair<String, SpellingResult>>(10)
     var debugOverlayVersion = MutableStateFlow(0)
 
@@ -130,8 +149,12 @@ class NlpManager(context: Context) {
         }
         subtypeManager.activeSubtypeFlow.collectLatestIn(scope) { subtype ->
             revertedWord.onTextEdited()
+            dismissSmartPhraseUndo()
             clearSuggestions()
             preload(subtype)
+        }
+        smartPhraseStore.index.drop(1).collectIn(scope) {
+            refreshSmartPhraseInRow()
         }
     }
 
@@ -257,7 +280,11 @@ class NlpManager(context: Context) {
     }
 
     /** The user typed, deleted or committed something. Called before the text changes. */
-    fun onTextEdited() = revertedWord.onTextEdited()
+    fun onTextEdited() {
+        revertedWord.onTextEdited()
+        _smartPhraseRowEventVersion.update { it + 1L }
+        dismissSmartPhraseUndo()
+    }
 
     /** The user committed the letters of a reverted candidate as they are: that is a rejection. */
     private fun recordKeptReversion(subtype: Subtype) {
@@ -280,14 +307,17 @@ class NlpManager(context: Context) {
     )
 
     fun suggest(subtype: Subtype, content: EditorContent) {
-        if (AksharInputPolicy.isPasswordField(
-                keyVariation = keyboardManager.activeState.keyVariation,
-                inputVariation = editorInstance.activeInfo.inputAttributes.variation,
-            )
-        ) {
+        val inputAttributes = editorInstance.activeInfo.inputAttributes
+        val keyVariation = keyboardManager.activeState.keyVariation
+        val isPasswordField = AksharInputPolicy.isPasswordField(
+            keyVariation = keyVariation,
+            inputVariation = inputAttributes.variation,
+        )
+        if (isPasswordField) {
             clearSuggestions()
             return
         }
+        val isNonTextField = AksharInputPolicy.isNonTextField(inputAttributes.type)
         val decision = currentPrivacyDecision()
         val reqSeq = rowStore.newRequest()
         val targetSubtypeId = subtype.id
@@ -308,14 +338,20 @@ class NlpManager(context: Context) {
         lastSuggestionJob = scope.launch {
             val emojiSuggestions = when {
                 prefs.emoji.suggestionEnabled.get() -> {
-                    emojiSuggestionProvider.suggest(
-                        subtype = subtype,
-                        content = content,
-                        maxCandidateCount = prefs.emoji.suggestionCandidateMaxCount.get(),
-                        allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
-                        isPrivateSession = decision.isPrivateSession,
-                        canUsePersonalData = decision.canUsePersonalData,
-                    )
+                    try {
+                        emojiSuggestionProvider.suggest(
+                            subtype = subtype,
+                            content = content,
+                            maxCandidateCount = prefs.emoji.suggestionCandidateMaxCount.get(),
+                            allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
+                            isPrivateSession = decision.isPrivateSession,
+                            canUsePersonalData = decision.canUsePersonalData,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        emptyList()
+                    }
                 }
                 else -> emptyList()
             }
@@ -327,41 +363,73 @@ class NlpManager(context: Context) {
                 null
             }
             var refine: (suspend () -> List<SuggestionCandidate>?)? = null
+            var providerFailed = false
             val suggestions = when {
                 emojiSuggestions.isNotEmpty() && prefs.emoji.suggestionType.get().prefix.isNotEmpty() -> {
                     emptyList()
                 }
                 provider is NepaliRomanizedProvider -> {
-                    val staged = provider.suggestStaged(
-                        subtype = subtype,
-                        content = content,
-                        maxCandidateCount = 8,
-                        allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
-                        isPrivateSession = decision.isPrivateSession,
-                        canUsePersonalData = decision.canUsePersonalData,
-                        neuralToken = neuralToken,
-                    )
-                    refine = staged.refine
-                    staged.first
+                    try {
+                        val staged = provider.suggestStaged(
+                            subtype = subtype,
+                            content = content,
+                            maxCandidateCount = 8,
+                            allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
+                            isPrivateSession = decision.isPrivateSession,
+                            canUsePersonalData = decision.canUsePersonalData,
+                            neuralToken = neuralToken,
+                        )
+                        refine = staged.refine
+                        staged.first
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        providerFailed = true
+                        emptyList()
+                    }
                 }
                 else -> {
-                    provider.suggest(
-                        subtype = subtype,
-                        content = content,
-                        maxCandidateCount = 8,
-                        allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
-                        isPrivateSession = decision.isPrivateSession,
-                        canUsePersonalData = decision.canUsePersonalData,
-                    )
+                    try {
+                        provider.suggest(
+                            subtype = subtype,
+                            content = content,
+                            maxCandidateCount = 8,
+                            allowPossiblyOffensive = !prefs.suggestion.blockPossiblyOffensive.get(),
+                            isPrivateSession = decision.isPrivateSession,
+                            canUsePersonalData = decision.canUsePersonalData,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        providerFailed = true
+                        emptyList()
+                    }
                 }
             }
             // The dates follow the first word of the rule-based row, also when the neural model reorders it.
             val reading = if (key != null) suggestions.firstOrNull()?.text?.toString() else null
             val dates = dateSuggestions(subtype, content.composingText, reading)
-            fun rowOf(words: List<SuggestionCandidate>) =
-                DateSuggestionRow.build(content.composingText, words, dates, emojiSuggestions, key != null)
+            fun rowOf(words: List<SuggestionCandidate>): List<SuggestionCandidate> {
+                val baseRow = DateSuggestionRow.build(
+                    content.composingText,
+                    words,
+                    dates,
+                    emojiSuggestions,
+                    key != null,
+                )
+                val smartPhrase = SmartPhraseSuggestions.match(
+                    index = smartPhraseStore.index.value,
+                    content = content,
+                    decision = decision,
+                    isPasswordField = isPasswordField,
+                    isNonTextField = isNonTextField,
+                    isNoLearningField = editorInstance.activeInfo.imeOptions.flagNoPersonalizedLearning,
+                )?.let(::SmartPhraseSuggestionCandidate)
+                return SmartPhraseSuggestionsRow.buildRow(smartPhrase, baseRow)
+            }
+            val publishKey = if (providerFailed) null else key
             val shouldAssemble = subtypeManager.activeSubtype.id == targetSubtypeId &&
-                rowStore.publish(reqSeq, targetSubtypeId, key, rowOf(suggestions))
+                rowStore.publish(reqSeq, targetSubtypeId, publishKey, rowOf(suggestions))
             if (shouldAssemble) assembleCandidates()
             // Second step: the rule-based row is on screen. Debounce briefly during rapid typing
             // so intermediate prefix letters do not saturate the ONNX worker thread, then wait for
@@ -370,13 +438,91 @@ class NlpManager(context: Context) {
             if (shouldAssemble && refineStep != null) {
                 delay(NEURAL_STAGE2_DEBOUNCE_MS)
                 if (!neuralRowGuard.isCurrent(rowTicket) || !rowStore.isNewestRequest(reqSeq)) return@launch
-                val refined = refineStep() ?: return@launch
+                val refined = try {
+                    refineStep()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
+                } ?: return@launch
                 val replaced = subtypeManager.activeSubtype.id == targetSubtypeId &&
                     rowStore.refine(reqSeq, rowOf(refined)) { swap ->
                         neuralRowGuard.replaceIfCurrent(rowTicket, swap)
                     }
                 if (replaced) assembleCandidates()
             }
+        }
+    }
+
+    /**
+     * Deletes [phraseId] at once and keeps an Undo pill available for ~6 seconds or until the
+     * next key press. The Undo state is staged before disk I/O so the Smartbar does not collapse
+     * back to quick actions if this was the only candidate in the row.
+     */
+    fun deleteSmartPhraseWithUndo(phraseId: Long) {
+        val target = smartPhraseStore.index.value.byId(phraseId) ?: return
+        val token = smartPhraseUndoTracker.stage(target)
+        _pendingDeletedSmartPhraseFlow.value = target
+        smartPhraseUndoJob?.cancel()
+        smartPhraseUndoJob = scope.launch {
+            val deleted = smartPhraseStore.delete(phraseId)
+            if (deleted == null) {
+                if (smartPhraseUndoTracker.expire(token)) {
+                    _pendingDeletedSmartPhraseFlow.value = null
+                    autoExpandCollapseSmartbarActions(activeCandidates, NlpInlineAutofill.suggestions.value)
+                }
+                return@launch
+            }
+            if (!smartPhraseUndoTracker.confirm(token, deleted)) return@launch
+            _pendingDeletedSmartPhraseFlow.value = deleted
+            delay(SmartPhraseSuggestions.UNDO_TIMEOUT_MS)
+            if (smartPhraseUndoTracker.expire(token)) {
+                _pendingDeletedSmartPhraseFlow.value = null
+                autoExpandCollapseSmartbarActions(activeCandidates, NlpInlineAutofill.suggestions.value)
+            }
+        }
+    }
+
+    /** Restores the most recently deleted Smart Phrase from the inline Undo pill. */
+    fun undoDeletedSmartPhrase(onRefused: suspend () -> Unit = {}) {
+        smartPhraseUndoJob?.cancel()
+        val phrase = smartPhraseUndoTracker.takeForUndo() ?: return
+        _pendingDeletedSmartPhraseFlow.value = null
+        scope.launch {
+            val result = smartPhraseStore.restore(phrase)
+            if (result is SmartPhraseResult.Refused) {
+                onRefused()
+                autoExpandCollapseSmartbarActions(activeCandidates, NlpInlineAutofill.suggestions.value)
+            }
+        }
+    }
+
+    /** Dismisses any active Smart Phrase Undo pill (next key press, Close tap, or session end). */
+    fun dismissSmartPhraseUndo() {
+        smartPhraseUndoJob?.cancel()
+        if (smartPhraseUndoTracker.dismiss()) {
+            _pendingDeletedSmartPhraseFlow.value = null
+            autoExpandCollapseSmartbarActions(activeCandidates, NlpInlineAutofill.suggestions.value)
+        }
+    }
+
+    private suspend fun refreshSmartPhraseInRow() {
+        val inputAttributes = editorInstance.activeInfo.inputAttributes
+        val isPasswordField = AksharInputPolicy.isPasswordField(
+            keyVariation = keyboardManager.activeState.keyVariation,
+            inputVariation = inputAttributes.variation,
+        )
+        val isNonTextField = AksharInputPolicy.isNonTextField(inputAttributes.type)
+        val smartPhrase = SmartPhraseSuggestions.match(
+            index = smartPhraseStore.index.value,
+            content = editorInstance.effectiveContentForNlp(),
+            decision = currentPrivacyDecision(),
+            isPasswordField = isPasswordField,
+            isNonTextField = isNonTextField,
+            isNoLearningField = editorInstance.activeInfo.imeOptions.flagNoPersonalizedLearning,
+        )?.let(::SmartPhraseSuggestionCandidate)
+        if (rowStore.updateSmartPhrase(subtypeManager.activeSubtype.id, smartPhrase)) {
+            assembleCandidates()
         }
     }
 
@@ -435,6 +581,8 @@ class NlpManager(context: Context) {
         lastSuggestionJob?.invokeOnCompletion { AksharLinguisticsStore.endInputSession() }
         neuralRowGuard.wordEnded()
         revertedWord.onTextEdited()
+        _smartPhraseRowEventVersion.update { it + 1L }
+        dismissSmartPhraseUndo()
         NeuralTransliteration.endSession()
     }
 
@@ -471,14 +619,11 @@ class NlpManager(context: Context) {
         val isRomanizedSubtype = AksharInputPolicy.isTransliterationInputMethod(activeProviderId)
         if (isRomanizedSubtype) {
             val decision = currentPrivacyDecision()
-            val row = rowStore.freshRow(rowKey(activeSubtype, content, decision.canUsePersonalData))
-                ?.filter {
-                    AksharInputPolicy.isCandidateMatchingActiveSubtype(
-                        candidateProviderId = it.sourceProvider?.providerId,
-                        activeSubtypeProviderId = activeProviderId,
-                    )
-                }
-            if (!row.isNullOrEmpty()) return row.firstOrNull { it.isEligibleForAutoCommit }
+            val lookup = SmartPhraseSuggestionsRow.selectAutoCommitFromFreshRow(
+                row = rowStore.freshRow(rowKey(activeSubtype, content, decision.canUsePersonalData)),
+                activeProviderId = activeProviderId,
+            )
+            if (lookup is AutoCommitRowLookup.Resolved) return lookup.candidate
             // The row for this word is not there yet or was built for other text.
             return nepaliRomanizedProvider.resolveAutoCommitCandidateSync(
                 content = content,
@@ -487,14 +632,11 @@ class NlpManager(context: Context) {
                 canUsePersonalData = decision.canUsePersonalData,
             )
         }
-        val candidate = activeCandidates.firstOrNull { candidate ->
-            candidate.isEligibleForAutoCommit &&
-                AksharInputPolicy.isCandidateMatchingActiveSubtype(
-                    candidateProviderId = candidate.sourceProvider?.providerId,
-                    activeSubtypeProviderId = activeProviderId,
-                )
-        } ?: return null
-        return candidate.takeIf { prefs.correction.autoCorrect.get() }
+        return SmartPhraseSuggestionsRow.selectAutoCommitFromCandidates(
+            candidates = activeCandidates,
+            activeProviderId = activeProviderId,
+            autoCorrectEnabled = prefs.correction.autoCorrect.get(),
+        )
     }
 
     suspend fun notifySuggestionAccepted(
@@ -528,7 +670,7 @@ class NlpManager(context: Context) {
                     if (candidate is ClipboardSuggestionCandidate) {
                         assembleCandidates()
                     } else {
-                        suggest(subtypeManager.activeSubtype, editorInstance.activeContent)
+                        suggest(subtypeManager.activeSubtype, editorInstance.effectiveContentForNlp())
                     }
                 }
             }
@@ -551,13 +693,17 @@ class NlpManager(context: Context) {
     }
 
     private suspend fun assembleCandidates() {
+        val inputAttributes = editorInstance.activeInfo.inputAttributes
         val isPasswordField = AksharInputPolicy.isPasswordField(
             keyVariation = keyboardManager.activeState.keyVariation,
-            inputVariation = editorInstance.activeInfo.inputAttributes.variation,
+            inputVariation = inputAttributes.variation,
         )
+        val isNonTextField = AksharInputPolicy.isNonTextField(inputAttributes.type)
         val decision = currentPrivacyDecision()
-        val clipboardPrivate = !decision.canUsePersonalData ||
-            editorInstance.activeInfo.imeOptions.flagNoPersonalizedLearning
+        val isNoLearningField = editorInstance.activeInfo.imeOptions.flagNoPersonalizedLearning
+        val allowSmartPhrase =
+            SmartPhraseSuggestions.canSuggest(decision, isPasswordField, isNonTextField, isNoLearningField)
+        val clipboardPrivate = !decision.canUsePersonalData || isNoLearningField
         val candidates = when {
             isPasswordField -> emptyList()
             isSuggestionOn() -> {
@@ -569,8 +715,13 @@ class NlpManager(context: Context) {
                     isPrivateSession = clipboardPrivate,
                     canUsePersonalData = decision.canUsePersonalData,
                 ).ifEmpty {
-                    rowStore.candidatesFor(subtypeManager.activeSubtype.id)
+                    val row = rowStore.candidatesFor(subtypeManager.activeSubtype.id)
+                    if (allowSmartPhrase) row else row.filterNot { it is SmartPhraseSuggestionCandidate }
                 }
+            }
+            allowSmartPhrase -> {
+                rowStore.candidatesFor(subtypeManager.activeSubtype.id)
+                    .filterIsInstance<SmartPhraseSuggestionCandidate>()
             }
             else -> emptyList()
         }
@@ -587,8 +738,10 @@ class NlpManager(context: Context) {
             return
         }
         val hasRevertableAutoCommit = editorInstance.lastCommittedCandidate?.isAutoCommitted == true
+        val hasPendingSmartPhraseUndo = _pendingDeletedSmartPhraseFlow.value != null
         val isSelection = editorInstance.activeContent.selection.isSelectionMode
-        val isExpanded = (list1.isNullOrEmpty() && list2.isNullOrEmpty() && !hasRevertableAutoCommit) || isSelection
+        val isExpanded = (list1.isNullOrEmpty() && list2.isNullOrEmpty() &&
+            !hasRevertableAutoCommit && !hasPendingSmartPhraseUndo) || isSelection
         if (prefs.smartbar.sharedActionsExpanded.get() == isExpanded) {
             return
         }

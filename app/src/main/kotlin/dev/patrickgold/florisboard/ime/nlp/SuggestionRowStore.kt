@@ -16,6 +16,7 @@
 
 package dev.patrickgold.florisboard.ime.nlp
 
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseSuggestionsRow
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -75,6 +76,27 @@ class SuggestionRowStore {
 
     fun candidatesFor(subtypeId: Long): List<SuggestionCandidate> =
         row.let { if (it.subtypeId == subtypeId) it.candidates else emptyList() }
+
+    /**
+     * Replaces any leading [SmartPhraseSuggestionCandidate] in the active row of [subtypeId] with
+     * [smartPhrase] (or removes it when `null`), keeping the request sequence, Romanized [Key],
+     * and all other candidates untouched.
+     */
+    fun updateSmartPhrase(
+        subtypeId: Long,
+        smartPhrase: SmartPhraseSuggestionCandidate?,
+    ): Boolean = synchronized(lock) {
+        val current = row
+        if (current.subtypeId != subtypeId) {
+            if (smartPhrase == null) return@synchronized false
+            row = Row(current.sequence, subtypeId, key = null, candidates = listOf(smartPhrase))
+            return@synchronized true
+        }
+        val updated = SmartPhraseSuggestionsRow.replaceInRow(current.candidates, smartPhrase)
+        if (updated == current.candidates) return@synchronized false
+        row = Row(current.sequence, current.subtypeId, current.key, updated)
+        true
+    }
 
     /** The row built for exactly [key], or `null` when it is missing or outdated. Takes no lock. */
     fun freshRow(key: Key): List<SuggestionCandidate>? = row.let { if (it.key == key) it.candidates else null }

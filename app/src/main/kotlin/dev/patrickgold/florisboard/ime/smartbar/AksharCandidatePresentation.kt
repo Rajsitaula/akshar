@@ -18,8 +18,10 @@ package dev.patrickgold.florisboard.ime.smartbar
 
 import dev.patrickgold.florisboard.ime.nlp.ClipboardSuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.EmojiSuggestionCandidate
+import dev.patrickgold.florisboard.ime.nlp.SmartPhraseSuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.SuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.WordSuggestionCandidate
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseSuggestions
 
 /**
  * Semantic presentation roles for items displayed in [CandidatesRow], enabling crisp visual
@@ -32,6 +34,7 @@ enum class CandidateVisualRole {
     VERBATIM,
     CLIPBOARD,
     EMOJI,
+    SMART_PHRASE,
 }
 
 object AksharCandidatePresentation {
@@ -43,6 +46,7 @@ object AksharCandidatePresentation {
      */
     fun classifyRole(candidate: SuggestionCandidate): CandidateVisualRole {
         return when (candidate) {
+            is SmartPhraseSuggestionCandidate -> CandidateVisualRole.SMART_PHRASE
             is ClipboardSuggestionCandidate -> CandidateVisualRole.CLIPBOARD
             is EmojiSuggestionCandidate -> CandidateVisualRole.EMOJI
             else -> when {
@@ -65,10 +69,14 @@ object AksharCandidatePresentation {
         role: CandidateVisualRole = classifyRole(candidate),
     ): String {
         val raw = candidate.text.toString()
-        return if (role == CandidateVisualRole.VERBATIM && raw.isNotEmpty()) {
-            "$VERBATIM_OPEN_QUOTE$raw$VERBATIM_CLOSE_QUOTE"
-        } else {
-            raw
+        return when (role) {
+            CandidateVisualRole.VERBATIM -> if (raw.isNotEmpty()) {
+                "$VERBATIM_OPEN_QUOTE$raw$VERBATIM_CLOSE_QUOTE"
+            } else {
+                raw
+            }
+            CandidateVisualRole.SMART_PHRASE -> SmartPhraseSuggestions.previewLabel(raw)
+            else -> raw
         }
     }
 
@@ -131,7 +139,10 @@ object AksharCandidatePresentation {
             CandidateVisualRole.EMOJI -> true
             CandidateVisualRole.PRIMARY_AUTO_COMMIT -> true
             CandidateVisualRole.SECONDARY -> !(displayMode == CandidatesDisplayMode.CLASSIC && totalVisibleCandidates >= 3)
-            CandidateVisualRole.VERBATIM, CandidateVisualRole.CLIPBOARD -> false
+            CandidateVisualRole.VERBATIM,
+            CandidateVisualRole.CLIPBOARD,
+            CandidateVisualRole.SMART_PHRASE,
+            -> false
         }
     }
 
