@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { replaceSample } from '$lib/sampleText';
 	import { onMount } from 'svelte';
 	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
 	import {
@@ -65,12 +66,14 @@
 
 	// Numerals state
 	let numeralInput = $state('2083');
+	let numeralIsSample = true;
 	let numeralToNepali = $state(true);
 	let convertedNumeral = $state('२०८३');
 	let formattedNepaliNum = $state<string | null>(null);
 
 	// Preeti state
 	let preetiInput = $state('g]kfnL efiff');
+	let preetiIsSample = true;
 	let preetiDirection = $state<'toUnicode' | 'toPreeti'>('toUnicode');
 	let convertedPreeti = $state('');
 
@@ -532,6 +535,8 @@
 							type="text"
 							class="tool-input"
 							bind:value={numeralInput}
+							use:replaceSample={() => numeralIsSample}
+							oninput={() => (numeralIsSample = false)}
 							placeholder="Type digits like 2083 or 150000"
 						/>
 					</label>
@@ -593,6 +598,7 @@
 						onclick={() => {
 							preetiDirection = 'toUnicode';
 							preetiInput = 'g]kfnL efiff /f]df~rs 5 .';
+							preetiIsSample = true;
 						}}
 					>
 						Sample Preeti
@@ -606,6 +612,8 @@
 							class="tool-textarea"
 							rows="2"
 							bind:value={preetiInput}
+							use:replaceSample={() => preetiIsSample}
+							oninput={() => (preetiIsSample = false)}
 							placeholder={preetiDirection === 'toUnicode' ? 'Paste Preeti text…' : 'Paste Nepali Unicode…'}
 						></textarea>
 					</label>

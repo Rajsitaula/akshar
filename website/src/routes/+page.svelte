@@ -27,7 +27,8 @@
 	const s = $derived(SITE_COPY[prefs.locale]);
 
 	let heroKeyboard = $state<NativeAksharKeyboard | null>(null);
-	let composerValue = $state('नमस्ते! हाम्रो भाषा, हाम्रो अक्षर। ');
+	const COMPOSER_SAMPLE = 'नमस्ते! हाम्रो भाषा, हाम्रो अक्षर। ';
+	let composerValue = $state(COMPOSER_SAMPLE);
 	let activeLayoutId = $state<AksharLayoutId>('nepali_romanized');
 	let activeThemeOverride = $state<string | null>(null);
 	let showAllMobileThemes = $state(false);
@@ -238,6 +239,7 @@
 			<NativeAksharKeyboard
 				bind:this={heroKeyboard}
 				bind:value={composerValue}
+				sampleText={COMPOSER_SAMPLE}
 				bind:layoutId={activeLayoutId}
 				bind:themeOverrideId={activeThemeOverride}
 			/>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { replaceSample } from '$lib/sampleText';
 	import { STYLISH_TEXT_STYLES } from './engineBridge';
 
 	interface Props {
@@ -48,6 +49,7 @@
 	// svelte-ignore state_referenced_locally
 	let activeTab = $state<Tab>(initialTab);
 	let stylishInput = $state('Project Akshar');
+	let stylishIsSample = true;
 
 	function keepFocus(e: PointerEvent) {
 		const target = e.target as HTMLElement | null;
@@ -257,6 +259,8 @@
 						type="text"
 						class="tool-input"
 						bind:value={stylishInput}
+						use:replaceSample={() => stylishIsSample}
+						oninput={() => (stylishIsSample = false)}
 						placeholder="Enter Latin text to style…"
 						aria-label="Latin text for stylish Unicode preview"
 					/>
@@ -265,7 +269,10 @@
 							type="button"
 							class="mini-pill"
 							onpointerdown={keepFocus}
-							onclick={() => (stylishInput = composerText.trim())}
+							onclick={() => {
+								stylishInput = composerText.trim();
+								stylishIsSample = false;
+							}}
 						>
 							Use composer text
 						</button>
