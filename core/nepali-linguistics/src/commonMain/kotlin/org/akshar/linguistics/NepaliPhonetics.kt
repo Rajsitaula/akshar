@@ -89,10 +89,9 @@ internal object NepaliPhonetics {
     fun chatXhAsChh(lowerRoman: String): String =
         if ("xh" !in lowerRoman || lowerRoman.startsWith("exh")) lowerRoman else lowerRoman.replace("xh", "chh")
 
-    fun looseKey(latin: String): String = foldLooseKey(latin, LOOSE_RULES_CHAT)
+    fun looseKey(latin: String): String = foldLooseKey(latin, xAsKsh = false)
 
-    internal fun looseKey(latin: String, xAsKsh: Boolean): String =
-        foldLooseKey(latin, if (xAsKsh) LOOSE_RULES_SANSKRIT else LOOSE_RULES_CHAT)
+    internal fun looseKey(latin: String, xAsKsh: Boolean): String = foldLooseKey(latin, xAsKsh)
 
     /**
      * Generates all candidate loose keys for [latin]. When [latin] contains `'x'`, emits both the
@@ -100,33 +99,181 @@ internal object NepaliPhonetics {
      * (`x -> ksh/ks`, e.g. `xetra` -> `क्षेत्र`, `parikxa` -> `परीक्षा`).
      */
     fun looseKeys(latin: String): List<String> {
-        val chat = foldLooseKey(latin, LOOSE_RULES_CHAT)
-        if (!latin.any { it == 'x' || it == 'X' }) {
+        var hasX = false
+        for (i in 0 until latin.length) {
+            val c = latin[i]
+            if (c == 'x' || c == 'X') {
+                hasX = true
+                break
+            }
+        }
+        val chat = foldLooseKey(latin, xAsKsh = false)
+        if (!hasX) {
             return if (chat.isEmpty()) emptyList() else listOf(chat)
         }
-        val sanskrit = foldLooseKey(latin, LOOSE_RULES_SANSKRIT)
+        val sanskrit = foldLooseKey(latin, xAsKsh = true)
         val out = ArrayList<String>(2)
         if (chat.isNotEmpty()) out.add(chat)
         if (sanskrit.isNotEmpty() && sanskrit != chat) out.add(sanskrit)
         return out
     }
 
-    private fun foldLooseKey(latin: String, rules: List<Pair<String, String>>): String {
-        val sb = StringBuilder(latin.length)
-        for (ch in latin) {
-            val c = ch.lowercaseChar()
-            if (c in 'a'..'z') sb.append(c)
+    /**
+     * Single-pass equivalent of the ordered loose-key replacement rules:
+     * `chh->c`, `ch->c`, `ksh->ks`, `x->c|ks`, `sh->s`, `ph->p`, `f->p`, `kh->k`, `gh->g`,
+     * `jh->j`, `th->t`, `dh->d`, `bh->b`, `rh->r`, `w->b`, `v->b`, `q->k`, `z->j`, `jn->gy`,
+     * `ee->i`, `oo->u`, `ou->au`, followed by adjacent deduplication and trailing `'a'` strip.
+     */
+    private fun foldLooseKey(latin: String, xAsKsh: Boolean): String {
+        val len = latin.length
+        if (len == 0) return ""
+        var allLowerAscii = true
+        for (i in 0 until len) {
+            if (latin[i] !in 'a'..'z') {
+                allLowerAscii = false
+                break
+            }
         }
-        var s = sb.toString()
-        for ((from, to) in rules) {
-            if (s.contains(from)) s = s.replace(from, to)
+        val src: CharSequence
+        val n: Int
+        if (allLowerAscii) {
+            src = latin
+            n = len
+        } else {
+            val filtered = CharArray(len)
+            var count = 0
+            for (i in 0 until len) {
+                val ch = latin[i]
+                val c = if (ch in 'A'..'Z') (ch.code + 32).toChar() else ch.lowercaseChar()
+                if (c in 'a'..'z') filtered[count++] = c
+            }
+            if (count == 0) return ""
+            src = CharArraySequence(filtered, count)
+            n = count
         }
-        val out = StringBuilder(s.length)
-        for (c in s) {
-            if (out.isEmpty() || out[out.length - 1] != c) out.append(c)
+
+        val out = CharArray(if (xAsKsh) n * 2 else n)
+        var outLen = 0
+        var i = 0
+        while (i < n) {
+            val c = src[i]
+            val next = if (i + 1 < n) src[i + 1] else '\u0000'
+            val next2 = if (i + 2 < n) src[i + 2] else '\u0000'
+            val next3 = if (i + 3 < n) src[i + 3] else '\u0000'
+            when (c) {
+                'c' -> {
+                    if (outLen == 0 || out[outLen - 1] != 'c') out[outLen++] = 'c'
+                    i += if (next == 'h') {
+                        if (next2 == 'h') {
+                            if (next3 == 'h') 4 else 3
+                        } else {
+                            2
+                        }
+                    } else {
+                        1
+                    }
+                }
+                'k' -> {
+                    if (next == 's' && next2 == 'h') {
+                        if (outLen == 0 || out[outLen - 1] != 'k') out[outLen++] = 'k'
+                        if (outLen == 0 || out[outLen - 1] != 's') out[outLen++] = 's'
+                        i += if (next3 == 'h') 4 else 3
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'k') out[outLen++] = 'k'
+                        i += if (next == 'h') 2 else 1
+                    }
+                }
+                'x' -> {
+                    if (xAsKsh) {
+                        if (outLen == 0 || out[outLen - 1] != 'k') out[outLen++] = 'k'
+                        if (outLen == 0 || out[outLen - 1] != 's') out[outLen++] = 's'
+                        i += if (next == 'h') 2 else 1
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'c') out[outLen++] = 'c'
+                        i++
+                    }
+                }
+                's', 'p', 'g', 't', 'd', 'b', 'r' -> {
+                    if (outLen == 0 || out[outLen - 1] != c) out[outLen++] = c
+                    i += if (next == 'h') 2 else 1
+                }
+                'f' -> {
+                    if (outLen == 0 || out[outLen - 1] != 'p') out[outLen++] = 'p'
+                    i++
+                }
+                'j' -> {
+                    if (next == 'h') {
+                        if (next2 == 'n') {
+                            if (outLen == 0 || out[outLen - 1] != 'g') out[outLen++] = 'g'
+                            if (outLen == 0 || out[outLen - 1] != 'y') out[outLen++] = 'y'
+                            i += 3
+                        } else {
+                            if (outLen == 0 || out[outLen - 1] != 'j') out[outLen++] = 'j'
+                            i += 2
+                        }
+                    } else if (next == 'n') {
+                        if (outLen == 0 || out[outLen - 1] != 'g') out[outLen++] = 'g'
+                        if (outLen == 0 || out[outLen - 1] != 'y') out[outLen++] = 'y'
+                        i += 2
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'j') out[outLen++] = 'j'
+                        i++
+                    }
+                }
+                'z' -> {
+                    if (next == 'n') {
+                        if (outLen == 0 || out[outLen - 1] != 'g') out[outLen++] = 'g'
+                        if (outLen == 0 || out[outLen - 1] != 'y') out[outLen++] = 'y'
+                        i += 2
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'j') out[outLen++] = 'j'
+                        i++
+                    }
+                }
+                'w', 'v' -> {
+                    if (outLen == 0 || out[outLen - 1] != 'b') out[outLen++] = 'b'
+                    i++
+                }
+                'q' -> {
+                    if (outLen == 0 || out[outLen - 1] != 'k') out[outLen++] = 'k'
+                    i++
+                }
+                'e' -> {
+                    if (next == 'e') {
+                        if (outLen == 0 || out[outLen - 1] != 'i') out[outLen++] = 'i'
+                        i += 2
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'e') out[outLen++] = 'e'
+                        i++
+                    }
+                }
+                'o' -> {
+                    if (next == 'o') {
+                        if (outLen == 0 || out[outLen - 1] != 'u') out[outLen++] = 'u'
+                        i += 2
+                    } else if (next == 'u') {
+                        if (outLen == 0 || out[outLen - 1] != 'a') out[outLen++] = 'a'
+                        if (outLen == 0 || out[outLen - 1] != 'u') out[outLen++] = 'u'
+                        i += 2
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'o') out[outLen++] = 'o'
+                        i++
+                    }
+                }
+                else -> {
+                    if (outLen == 0 || out[outLen - 1] != c) out[outLen++] = c
+                    i++
+                }
+            }
         }
-        if (out.length > 1 && out[out.length - 1] == 'a') out.setLength(out.length - 1)
-        return out.toString()
+        if (outLen > 1 && out[outLen - 1] == 'a') outLen--
+        return out.concatToString(0, outLen)
+    }
+
+    private class CharArraySequence(private val chars: CharArray, override val length: Int) : CharSequence {
+        override fun get(index: Int): Char = chars[index]
+        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+            chars.concatToString(startIndex, endIndex)
     }
 
     fun skeleton(looseKey: String): String {
@@ -368,44 +515,6 @@ internal object NepaliPhonetics {
         }
         return prev[b.length]
     }
-
-    /** Shared folding rules after handling `'x'`; longer patterns first. */
-    private val COMMON_LOOSE_RULES: List<Pair<String, String>> = listOf(
-        "sh" to "s",
-        "ph" to "p",
-        "f" to "p",
-        "kh" to "k",
-        "gh" to "g",
-        "jh" to "j",
-        "th" to "t",
-        "dh" to "d",
-        "bh" to "b",
-        "rh" to "r",
-        "w" to "b",
-        "v" to "b",
-        "q" to "k",
-        "z" to "j",
-        "jn" to "gy",
-        "ee" to "i",
-        "oo" to "u",
-        "ou" to "au",
-    )
-
-    /** Ordered folding rules with Nepali chat `x -> chh (c)` mapping. */
-    private val LOOSE_RULES_CHAT: List<Pair<String, String>> = listOf(
-        "chh" to "c",
-        "ch" to "c",
-        "ksh" to "ks",
-        "x" to "c",
-    ) + COMMON_LOOSE_RULES
-
-    /** Ordered folding rules with Sanskrit `x -> ksh (ks)` mapping. */
-    private val LOOSE_RULES_SANSKRIT: List<Pair<String, String>> = listOf(
-        "chh" to "c",
-        "ch" to "c",
-        "ksh" to "ks",
-        "x" to "ks",
-    ) + COMMON_LOOSE_RULES
 
     private fun consonantRoman(c: Char): String = when (c) {
         '\u0915' -> "k"
