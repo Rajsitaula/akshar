@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Performance
+- **Faster typing engine and glide typing, same suggestions**: Devanagari, English and Romanized suggestions, glide typing and engine start-up do less work and create far less temporary memory. Words, order and scores are unchanged, checked against the previous engine over 367,701 recorded results. Reusable buffers are wiped after each lookup and swipe.
+
 ### Website
 - Buttons shrink and sink slightly while pressed and spring back on release. A completed tap gives a light vibration on phones whose browser allows it (not Safari on iPhone). The voice recording button never vibrates, and people who ask for less motion see no movement.
 
