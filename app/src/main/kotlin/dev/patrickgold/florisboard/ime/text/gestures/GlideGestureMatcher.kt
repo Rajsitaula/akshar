@@ -260,10 +260,12 @@ class GlideGestureMatcher(
     private val frequencyProvider: (String) -> Double,
 ) {
     private class WordBucket(
-        val words: Array<String>,
-        val idealLengths: FloatArray,
-        val loopLengths: FloatArray?,
-    )
+        var words: Array<String>,
+    ) {
+        @Volatile
+        var idealLengths: FloatArray? = null
+        var loopLengths: FloatArray? = null
+    }
 
     /**
      * Thread-local primitive scratch buffers reused across candidate words and swipes so
@@ -403,7 +405,6 @@ class GlideGestureMatcher(
         val useFlat = kCount in 1..FLAT_BUCKET_MAX_KEYS
         val tempFlat = if (useFlat) arrayOfNulls<ArrayList<String>>(kCount * kCount) else null
         val tempSparse = if (!useFlat && kCount > 0) HashMap<Long, ArrayList<String>>(512) else null
-        val seen = HashSet<String>(words.size * 2)
         var anyWord = false
 
         for (word in words) {
@@ -412,7 +413,6 @@ class GlideGestureMatcher(
             if (fIdx < 0) continue
             val lIdx = baseKeyIndex(word[word.length - 1])
             if (lIdx < 0) continue
-            if (!seen.add(word)) continue
             anyWord = true
             if (tempFlat != null) {
                 val slot = fIdx * kCount + lIdx
@@ -428,37 +428,7 @@ class GlideGestureMatcher(
             }
         }
 
-        val idealX = FloatArray(GlideGesturePath.MAX_SIZE)
-        val idealY = FloatArray(GlideGesturePath.MAX_SIZE)
-        val loopX = FloatArray(GlideGesturePath.MAX_SIZE)
-        val loopY = FloatArray(GlideGesturePath.MAX_SIZE)
-
-        fun buildBucket(list: ArrayList<String>): WordBucket {
-            val n = list.size
-            val arr = arrayOfNulls<String>(n)
-            val idealLens = FloatArray(n)
-            var loopLens: FloatArray? = null
-            for (i in 0 until n) {
-                val w = list[i]
-                arr[i] = w
-                val packedSizes = fillIdealPaths(w, idealX, idealY, loopX, loopY)
-                val idealSize = packedSizes ushr 16
-                val loopSize = packedSizes and 0xFFFF
-                idealLens[i] = pathLength(idealX, idealY, idealSize)
-                if (loopSize > 0) {
-                    if (loopLens == null) {
-                        loopLens = FloatArray(n) { -1f }
-                    }
-                    loopLens[i] = if (hasConsecutiveDuplicate(w)) {
-                        pathLength(loopX, loopY, loopSize)
-                    } else {
-                        -2f
-                    }
-                }
-            }
-            @Suppress("UNCHECKED_CAST")
-            return WordBucket(arr as Array<String>, idealLens, loopLens)
-        }
+        fun buildBucket(list: ArrayList<String>): WordBucket = WordBucket(list.toTypedArray())
 
         if (tempFlat != null) {
             val built = arrayOfNulls<WordBucket>(kCount * kCount)
@@ -861,8 +831,8 @@ class GlideGestureMatcher(
 
         fun processBucket(skIdx: Int, ekIdx: Int) {
             val bucket = bucketFor(skIdx, ekIdx) ?: return
+            val bLens = bucket.idealLengths ?: computeBucketLengths(bucket, scratch)
             val bWords = bucket.words
-            val bLens = bucket.idealLengths
             val bLoopLens = bucket.loopLengths
             val bStartDist = GlideGesturePath.distance(
                 keyCentersX[skIdx], keyCentersY[skIdx], userFirstX, userFirstY,
@@ -920,6 +890,65 @@ class GlideGestureMatcher(
         } finally {
             Arrays.fill(candWords, 0, candCount, null)
         }
+    }
+
+    private fun computeBucketLengths(bucket: WordBucket, scratch: MatchScratch): FloatArray {
+        synchronized(bucket) {
+            bucket.idealLengths?.let { return it }
+            val rawWords = bucket.words
+            val words = if (rawWords.size > 1) deduplicateBucketWords(rawWords) else rawWords
+            val idealX = scratch.idealX
+            val idealY = scratch.idealY
+            val loopX = scratch.loopX
+            val loopY = scratch.loopY
+            val n = words.size
+            val idealLens = FloatArray(n)
+            var loopLens: FloatArray? = null
+            for (i in 0 until n) {
+                val w = words[i]
+                val packedSizes = fillIdealPaths(w, idealX, idealY, loopX, loopY)
+                val idealSize = packedSizes ushr 16
+                val loopSize = packedSizes and 0xFFFF
+                idealLens[i] = pathLength(idealX, idealY, idealSize)
+                if (loopSize > 0) {
+                    if (loopLens == null) {
+                        loopLens = FloatArray(n) { -1f }
+                    }
+                    loopLens[i] = if (hasConsecutiveDuplicate(w)) {
+                        pathLength(loopX, loopY, loopSize)
+                    } else {
+                        -2f
+                    }
+                }
+            }
+            // Write words and loopLengths before volatile publish of idealLengths (happens-before).
+            bucket.words = words
+            bucket.loopLengths = loopLens
+            bucket.idealLengths = idealLens
+            return idealLens
+        }
+    }
+
+    private fun deduplicateBucketWords(rawWords: Array<String>): Array<String> {
+        val seen = HashSet<String>(rawWords.size * 2)
+        var uniqueCount = 0
+        for (i in rawWords.indices) {
+            if (seen.add(rawWords[i])) {
+                uniqueCount++
+            }
+        }
+        if (uniqueCount == rawWords.size) return rawWords
+        val compact = arrayOfNulls<String>(uniqueCount)
+        seen.clear()
+        var pos = 0
+        for (i in rawWords.indices) {
+            val w = rawWords[i]
+            if (seen.add(w)) {
+                compact[pos++] = w
+            }
+        }
+        @Suppress("UNCHECKED_CAST")
+        return compact as Array<String>
     }
 
     private fun bucketFor(skIdx: Int, ekIdx: Int): WordBucket? {
