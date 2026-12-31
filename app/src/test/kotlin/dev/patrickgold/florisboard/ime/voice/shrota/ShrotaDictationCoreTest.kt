@@ -18,6 +18,8 @@
 package dev.patrickgold.florisboard.ime.voice.shrota
 
 import dev.patrickgold.florisboard.ime.voice.VoiceState
+import org.akshar.linguistics.AksharDictionaryLoader
+import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.lm.NepaliLanguageModel
 import org.akshar.linguistics.lm.NepaliWordPrediction
 import java.util.concurrent.CopyOnWriteArrayList
@@ -567,6 +569,99 @@ class ShrotaDictationCoreTest {
         await("released") { !engines.isLoaded }
         assertTrue(host.models.single().closed.get())
         assertTrue(timers.delays.isEmpty())
+    }
+
+    @Test
+    fun `context repair runs on the worker thread when a large language model is loaded`() {
+        val observedThreads = CopyOnWriteArrayList<String>()
+        val lexicon = AksharDictionaryLoader.mergeIntoNepaliLexicon(
+            NepaliCoreLexicon.default(),
+            AksharDictionaryLoader.parseTsv("धैर्य\t400\nधार्य\t300\n"),
+        )
+        val lm = object : NepaliLanguageModel {
+            private val vocab = listOf("<unk>", "उनले", "धैर्य", "धार्य", "राख्नुपर्छ")
+            override val order = 2
+            override val vocabularySize = ShrotaDecoderConfig.MIN_LANGUAGE_MODEL_WORDS
+            override val startState = 1L
+            override fun wordId(word: CharSequence): Int {
+                observedThreads.add(Thread.currentThread().name)
+                return vocab.indexOf(word.toString()).coerceAtLeast(0)
+            }
+            override fun wordOf(id: Int): String? = if (id in 1 until vocab.size) vocab[id] else null
+            override fun nextState(state: Long, wordId: Int): Long =
+                if (wordId in 1 until vocab.size) wordId.toLong() + 10L else 0L
+            override fun logProb(state: Long, wordId: Int): Float {
+                if (wordId == NepaliLanguageModel.UNKNOWN) return -14f
+                val w = vocab[wordId]
+                val prev = if (state >= 10L) vocab.getOrNull((state - 10L).toInt()) else null
+                if (prev == "धैर्य" && w == "राख्नुपर्छ") return -1.0f
+                if (prev == "धार्य" && w == "राख्नुपर्छ") return -7.5f
+                return -6.0f
+            }
+            override fun unknownWordLogProb(state: Long, word: CharSequence): Float = -14f
+            override fun logProbEnd(state: Long): Float = -3f
+            override fun predict(state: Long, limit: Int) = emptyList<NepaliWordPrediction>()
+        }
+
+        // Emits the three words `उनले धर्य राख्नुपर्छ` with high confidence.
+        val phraseTokenizer = ShrotaTokenizer(
+            listOf("<blank>", "<unk>", "\u2581", "\u2581उनले", "\u2581धर्य", "\u2581राख्नुपर्छ"),
+        )
+        val phraseModel = object : ShrotaAcousticModel {
+            override fun logProbs(features: FloatArray, frames: Int): ShrotaLogProbs {
+                val out = frames / 4
+                val v = phraseTokenizer.size
+                val data = FloatArray(out * v) { -12f }
+                for (t in 0 until out) {
+                    val tok = when (t) {
+                        1 -> 3
+                        3 -> 4
+                        5 -> 5
+                        else -> 0
+                    }
+                    data[t * v + tok] = -0.05f
+                }
+                return ShrotaLogProbs(data, out, v)
+            }
+            override fun close() = Unit
+        }
+
+        val executor = Executors.newSingleThreadExecutor { Thread(it, MAIN) }
+        var activeLm: NepaliLanguageModel? = lm
+        val customHost = object : ShrotaDictationHost {
+            override val isSupported = true
+            override fun loadEngine() = ShrotaEngine(
+                phraseModel,
+                CMVN,
+                phraseTokenizer,
+                ShrotaBoundaryRules.NONE,
+                ShrotaCoreLexicon { lexicon },
+                languageModel = { activeLm },
+            )
+            override fun openMicrophone() = FakeMicrophone(speech(1.2) + silence(1.0), endsByItself = true)
+            override fun isMainThread() = Thread.currentThread().name == MAIN
+            override fun postToMain(block: () -> Unit) = executor.execute(block)
+        }
+        val customEngines = ShrotaEngineCache(45_000L, timers.schedule, closeAsync = { it.model.close() })
+        val subject = ShrotaDictationCore(customHost, customEngines)
+        try {
+            val recWithLm = Recorder()
+            subject.startDictation(recWithLm)
+            await("with-lm end") { recWithLm.ends.isNotEmpty() }
+            assertEquals(listOf("उनले धैर्य राख्नुपर्छ"), recWithLm.segments.map { it.text })
+            assertTrue(observedThreads.isNotEmpty())
+            assertTrue(observedThreads.none { it == MAIN }, "context repair must run on worker thread, not main")
+
+            // Off when no language model is loaded.
+            activeLm = null
+            val recNoLm = Recorder()
+            subject.startDictation(recNoLm)
+            await("no-lm end") { recNoLm.ends.isNotEmpty() }
+            assertEquals(listOf("उनले धर्य राख्नुपर्छ"), recNoLm.segments.map { it.text })
+        } finally {
+            subject.cancel()
+            executor.shutdown()
+        }
     }
 }
 

@@ -17,6 +17,7 @@
 
 package dev.patrickgold.florisboard.ime.voice.shrota
 
+import org.akshar.linguistics.NepaliVoiceContextCorrector
 import org.akshar.linguistics.lm.NepaliLanguageModel
 import org.akshar.linguistics.numbers.NepaliNumberEngine
 import kotlin.math.exp
@@ -488,6 +489,38 @@ class ShrotaLexiconDecoder(
     override fun decode(request: ShrotaDecodeRequest): String = best(
         request.logProbs, 0, request.frames, contextOf(request), request.isFinal, endsWithPause = request.isFinal,
     )
+
+    override fun decodeWithRivals(request: ShrotaDecodeRequest): ShrotaDecodedSegment {
+        if (!request.isFinal || model == null || !fusion) return ShrotaDecodedSegment(decode(request))
+        // The same question [decode] asks of final text, so the first answer is the same too.
+        val endsWithPause = request.isFinal
+        val context = contextOf(request)
+        val width = config.beamWidth.coerceIn(1, beamCap)
+        search(request.logProbs, 0, request.frames, context, width, useModel = true)
+        val list = ranked(endsWithPause, useModel = true)
+        val top = list.firstOrNull()
+        val contested = guardNumbers && numberIsContested(endsWithPause, useModel = true)
+        if (wordMemo.size > MEMO_LIMIT) clearMemos()
+        if (contested) {
+            val fallback = plain().best(
+                request.logProbs, 0, request.frames, context, isFinal = true, endsWithPause = endsWithPause,
+            )
+            return ShrotaDecodedSegment(fallback)
+        }
+        if (top == null || top.text.isEmpty()) return ShrotaDecodedSegment("")
+        val maxGap = NepaliVoiceContextCorrector.Config.DEFAULT.maxScoreGap
+        val maxRivals = NepaliVoiceContextCorrector.Config.DEFAULT.maxRivals
+        val rivals = ArrayList<NepaliVoiceContextCorrector.Rival>()
+        for (i in 1 until list.size) {
+            if (rivals.size >= maxRivals) break
+            val alt = list[i]
+            val gap = top.score - alt.score
+            if (gap > maxGap) break
+            if (alt.text.isEmpty() || alt.text == top.text) continue
+            rivals.add(NepaliVoiceContextCorrector.Rival(alt.text.split(' '), gap))
+        }
+        return ShrotaDecodedSegment(top.text, rivals)
+    }
 
     /**
      * The best alternatives for output frames `[fromFrame, toFrame)`, best first, at most [limit]

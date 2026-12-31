@@ -22,8 +22,10 @@ import org.akshar.linguistics.NepaliGrammarPostProcessor
 import org.akshar.linguistics.NepaliOrthography
 import org.akshar.linguistics.NepaliPadayog
 import org.akshar.linguistics.NepaliSentenceBoundary
+import org.akshar.linguistics.NepaliVoiceContextCorrector
 import org.akshar.linguistics.NepaliWordForms
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.lm.NepaliLanguageModel
 import org.akshar.linguistics.numbers.NepaliNumberEngine
 import org.akshar.linguistics.numbers.NumberOptions
 
@@ -56,6 +58,9 @@ class NepaliSpeechPostProcessor(
     private val boundaryConfig: NepaliSentenceBoundary.Config = NepaliSentenceBoundary.DEFAULT_CONFIG,
     private val rules: Rules = Rules(),
     private val numbers: NumberOptions? = null,
+    private val languageModel: NepaliLanguageModel? = null,
+    private val allowOffensive: Boolean = false,
+    private val contextRepairConfig: NepaliVoiceContextCorrector.Config = NepaliVoiceContextCorrector.Config.DEFAULT,
 ) {
 
     /**
@@ -89,24 +94,58 @@ class NepaliSpeechPostProcessor(
          * number (`पच्चिस` to `पच्चीस`). Off: they are treated like any other word, as before this switch.
          */
         val protectNumbers: Boolean = true,
+        /**
+         * Context-aware repair of remaining OOV non-words ([NepaliVoiceContextCorrector]). Active
+         * only when [languageModel] is provided and has enough vocabulary; off when null.
+         */
+        val contextRepair: Boolean = true,
     )
 
     /** Processes a whole utterance and returns it as one string without punctuation. */
-    fun process(rawText: String): String = processSegment(rawText, emptyList()).joinToString(" ")
+    fun process(rawText: String): String = processSegment(rawText, emptyList(), emptyList()).joinToString(" ")
+
+    /** Same as [process], supplying close alternative hypotheses from the decoder. */
+    fun process(rawText: String, rivals: List<NepaliVoiceContextCorrector.Rival>): String =
+        processSegment(rawText, emptyList(), rivals).joinToString(" ")
 
     /**
      * Returns the words of one recogniser segment in written form. [context] holds the words of
      * the same sentence that were already committed; they are read (for agreement and honorific
      * evidence) and never changed. The returned list is new and belongs to the caller.
      */
-    fun processSegment(rawText: String, context: List<String>): MutableList<String> {
+    fun processSegment(rawText: String, context: List<String>): MutableList<String> =
+        processSegment(rawText, context, emptyList())
+
+    /** Same as [processSegment], with optional close alternative hypotheses from the decoder. */
+    fun processSegment(
+        rawText: String,
+        context: List<String>,
+        rivals: List<NepaliVoiceContextCorrector.Rival>,
+    ): MutableList<String> {
         val words = ArrayList<String>()
         splitWords(rawText, words)
         if (words.isEmpty()) return words
         for (i in words.indices) words[i] = orthography(words[i])
 
         if (rules.joining) NepaliPadayog.apply(words, context, lexicon, overlay)
-        if ((rules.correction || rules.boundaryMove) && correctUnknownWords(words, context) && rules.joining) {
+        var changed = if (rules.correction || rules.boundaryMove) correctUnknownWords(words, context) else false
+        if (rules.contextRepair && languageModel != null) {
+            val repaired = NepaliVoiceContextCorrector.repairSegment(
+                words = words,
+                context = context,
+                lexicon = lexicon,
+                languageModel = languageModel,
+                rivals = rivals,
+                overlay = overlay,
+                allowOffensive = allowOffensive,
+                config = contextRepairConfig,
+            )
+            if (repaired) {
+                for (i in words.indices) words[i] = orthography(words[i])
+                changed = true
+            }
+        }
+        if (changed && rules.joining) {
             NepaliPadayog.apply(words, context, lexicon, overlay)
         }
         if (rules.agreement) agree(words, context)

@@ -16,7 +16,10 @@
 
 package dev.patrickgold.florisboard.ime.voice.text
 
+import org.akshar.linguistics.NepaliVoiceContextCorrector
 import org.akshar.linguistics.UserLexiconOverlay
+import org.akshar.linguistics.lm.NepaliLanguageModel
+import org.akshar.linguistics.lm.NepaliWordPrediction
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -222,5 +225,93 @@ class NepaliSpeechPostProcessorTest {
         assertEquals("", fix(""))
         assertEquals("", fix("   "))
         assertEquals(emptyList(), processor.processSegment("\n", emptyList()))
+    }
+
+    private class ContextTestModel(
+        words: List<String>,
+        private val unigrams: Map<String, Float> = emptyMap(),
+        private val bigrams: Map<Pair<String, String>, Float> = emptyMap(),
+        private val reportedVocabSize: Int = 60_000,
+    ) : NepaliLanguageModel {
+        private val vocab = listOf("<unk>") + words.distinct()
+        private val ids = vocab.withIndex().associate { (i, w) -> w to i }
+
+        override val order: Int = 2
+        override val vocabularySize: Int get() = reportedVocabSize
+        override val startState: Long = 1L
+
+        override fun wordId(word: CharSequence): Int = ids[word.toString()] ?: NepaliLanguageModel.UNKNOWN
+        override fun wordOf(id: Int): String? = if (id in 1 until vocab.size) vocab[id] else null
+        override fun nextState(state: Long, wordId: Int): Long =
+            if (wordId in 1 until vocab.size) wordId.toLong() + 10L else 0L
+
+        override fun logProb(state: Long, wordId: Int): Float {
+            if (wordId == NepaliLanguageModel.UNKNOWN) return -14f
+            val word = vocab.getOrNull(wordId) ?: return -14f
+            val prev = if (state >= 10L) vocab.getOrNull((state - 10L).toInt()) else null
+            if (prev != null) bigrams[prev to word]?.let { return it }
+            return unigrams[word] ?: -7f
+        }
+
+        override fun unknownWordLogProb(state: Long, word: CharSequence): Float = -14f
+        override fun logProbEnd(state: Long): Float = -3f
+        override fun predict(state: Long, limit: Int): List<NepaliWordPrediction> = emptyList()
+    }
+
+    @Test
+    fun `context repair fixes misheard non-words while keeping correct sentences byte-identical`() {
+        val model = ContextTestModel(
+            words = listOf(
+                "उनले", "धैर्य", "धार्य", "राख्नुपर्छ", "मेरो", "काम", "नाम", "राम्रो", "छ",
+                "दिन", "तीन", "साथ", "हात", "मन", "धन", "पानी", "पनि", "आजको", "कार्यक्रम", "भयो",
+            ),
+            unigrams = mapOf(
+                "नाम" to -1f, "तीन" to -1f, "हात" to -1f, "धन" to -1f, "पनि" to -1f,
+                "काम" to -10f, "दिन" to -10f, "साथ" to -10f, "मन" to -10f, "पानी" to -10f,
+                "धैर्य" to -6f, "धार्य" to -6f, "कार्यक्रम" to -3f,
+            ),
+            bigrams = mapOf(
+                ("मेरो" to "नाम") to -0.5f,
+                ("धैर्य" to "राख्नुपर्छ") to -1.0f,
+                ("धार्य" to "राख्नुपर्छ") to -7.5f,
+                ("आजको" to "कार्यक्रम") to -1.5f,
+                ("कार्यक्रम" to "राम्रो") to -1.5f,
+            ),
+        )
+        val withLm = NepaliSpeechPostProcessor(VoiceTextTestSupport.lexicon, languageModel = model)
+
+        // Without LM, ambiguous non-word धर्य stays untouched.
+        assertEquals("उनले धर्य राख्नुपर्छ", fix("उनले धर्य राख्नुपर्छ"))
+        // With LM, right context selects धैर्य, and aspiration confusion खार्यक्रम becomes कार्यक्रम.
+        val fixed = withLm.process("उनले धर्य राख्नुपर्छ")
+        assertEquals("उनले धैर्य राख्नुपर्छ", fixed)
+        assertEquals(fixed, withLm.process(fixed))
+
+        val fixedAsp = withLm.process("आजको खार्यक्रम राम्रो भयो")
+        assertEquals("आजको कार्यक्रम राम्रो भयो", fixedAsp)
+        assertEquals(fixedAsp, withLm.process(fixedAsp))
+
+        // Correct sentences (including common words one sound away from a more common one) stay byte-identical.
+        val correct = listOf(
+            "मेरो काम राम्रो छ",
+            "राम्रो दिन छ",
+            "मेरो साथ राम्रो छ",
+            "मेरो मन राम्रो छ",
+            "पानी राम्रो छ",
+            "सुलोचना र किसन आए",
+            "म computer मा email पठाउँछु",
+            "उनन्तीस जना आए",
+        )
+        for (sentence in correct) {
+            assertEquals(sentence, withLm.process(sentence), "correct sentence changed: $sentence")
+        }
+
+        // Personal words stay untouched even with LM active.
+        val overlay = UserLexiconOverlay()
+        overlay.addWord("धर्य")
+        val withPersonal = NepaliSpeechPostProcessor(
+            VoiceTextTestSupport.lexicon, overlay = overlay, languageModel = model,
+        )
+        assertEquals("उनले धर्य राख्नुपर्छ", withPersonal.process("उनले धर्य राख्नुपर्छ"))
     }
 }

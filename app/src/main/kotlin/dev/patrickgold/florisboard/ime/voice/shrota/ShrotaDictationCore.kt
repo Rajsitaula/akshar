@@ -21,6 +21,7 @@ import dev.patrickgold.florisboard.ime.voice.VoiceState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.akshar.linguistics.NepaliVoiceContextCorrector
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.math.log10
@@ -348,8 +349,32 @@ class ShrotaDictationCore(
                     engine.userWords,
                     if (languageModel == null) null else engine.lookAhead,
                 )
+                val coreLexicon = engine.lexicon as? ShrotaCoreLexicon
+                val contextRepair: (
+                    (String, List<NepaliVoiceContextCorrector.Rival>, String) -> String
+                )? = if (languageModel != null && coreLexicon != null) {
+                    { text, rivals, previous ->
+                        NepaliVoiceContextCorrector.repairText(
+                            text = text,
+                            contextText = previous,
+                            lexicon = coreLexicon.currentLexicon(),
+                            languageModel = languageModel,
+                            rivals = rivals,
+                            overlay = coreLexicon.currentProtectedWords(),
+                            allowOffensive = coreLexicon.allowsOffensive(),
+                        )
+                    }
+                } else {
+                    null
+                }
                 val active = ShrotaRecognizer(
-                    engine.model, features, engine.tokenizer, engine.rules, recognizerConfig, decoder,
+                    engine.model,
+                    features,
+                    engine.tokenizer,
+                    engine.rules,
+                    recognizerConfig,
+                    decoder,
+                    contextRepair = contextRepair,
                 )
                 recognizer = active
                 var total = 0L

@@ -34,6 +34,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Added support for creating a theme from your own photo in **Settings > Themes** (the photo stays on the phone).
 - Updated the website theme picker to the same 14 day and night themes in a two-column grid with Nepali names when the site language is Nepali.
 
+### Misheard Words in Voice Typing
+- **A misheard word that is not a real word is repaired from its sentence** (`NepaliVoiceContextCorrector`): the words before and after it and the recogniser's own close second choices decide. Words the keyboard, its language model or the user knows are never replaced, nor are numbers or English words. Final text only, on the voice worker thread, without logging or storing anything.
+- **Measured** on FLEURS Nepali dev (305 clips, 5,216 words, Raspberry Pi 5, not a phone): word error rate 30.71 % before, 30.35 % after. 21 wrong words became right, none became wrong, and 30 wrong words became a different wrong word. Reproduce with `benchmarks/shrota/run_context_eval.sh`.
+
 ---
 
 ## [0.9.0-alpha.5] - 2026-12-30

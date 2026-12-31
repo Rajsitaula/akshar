@@ -49,12 +49,15 @@ import org.akshar.linguistics.morph.Spelling
  * root is believed). With [strictMorphology] off it is the older lenient check, which also accepts
  * joined and misspelt forms; the benchmark harness uses that to compare the two. Answers come from
  * the lexicon's shared recognition cache, so each word is analysed once.
+ * [protectedWords] is read by the context repair only, which never changes a word in it; it gives
+ * the decoder no preference.
  * [lexicon] is the last parameter so that `ShrotaCoreLexicon { dictionary }` keeps working.
  */
 class ShrotaCoreLexicon(
     private val allowOffensive: () -> Boolean = { false },
     private val overlay: () -> UserLexiconOverlay? = { null },
     private val strictMorphology: Boolean = true,
+    private val protectedWords: () -> UserLexiconOverlay? = overlay,
     private val lexicon: () -> NepaliCoreLexicon,
 ) : ShrotaLexicon {
     private companion object {
@@ -63,6 +66,13 @@ class ShrotaCoreLexicon(
 
     /** True when the decoder may give [word] any known-word bonus. */
     override fun contains(word: String): Boolean = bonusShare(word) > 0f
+
+    internal fun currentLexicon(): NepaliCoreLexicon = lexicon()
+
+    /** The words the user taught the keyboard, which a later repair must leave alone. */
+    internal fun currentProtectedWords(): UserLexiconOverlay? = protectedWords()
+
+    internal fun allowsOffensive(): Boolean = allowOffensive()
 
     /**
      * Share of the known-word bonus the decoder should give [word]: `1` for an ordinary known
