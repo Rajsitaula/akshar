@@ -36,7 +36,7 @@ object PersonalizationNormalizer {
      */
     fun normalizeDisplay(text: String): String {
         val len = text.length
-        if (len == 0) return ""
+        if (len == 0) return text
         val first = text[0]
         val last = text[len - 1]
         if (isCleanEdgeChar(first) && isCleanEdgeChar(last) && DevanagariUnicodeComposer.isAlreadyCanonical(text)) {

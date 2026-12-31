@@ -109,7 +109,7 @@ class PersonalizationOverlayAndRankingTest {
     }
 
     @Test
-    fun lookupKeyFastPathReturnsSameInstanceAndMatchesSlowPathOnEdgeCases() {
+    fun lookupKeyAndDisplayFastPathsReturnTheSameInstance() {
         val alreadyKeys = listOf(
             "",
             "kathmandu",
@@ -128,7 +128,10 @@ class PersonalizationOverlayAndRankingTest {
             assertSame(copy, PersonalizationNormalizer.lookupKey(copy), "lookupKey same instance for $k")
             assertSame(copy, PersonalizationNormalizer.normalizeDisplay(copy), "normalizeDisplay same instance for $k")
         }
-        // Cases that MUST take the slow path and normalize accurately.
+    }
+
+    @Test
+    fun lookupKeySlowPathNormalizesEdgeCases() {
         assertEquals("kathmandu", PersonalizationNormalizer.lookupKey("Kathmandu"))
         assertEquals("kathmandu", PersonalizationNormalizer.lookupKey("  kathmandu "))
         assertEquals("kathmandu", PersonalizationNormalizer.lookupKey("\u00A0kathmandu\u00A0"))
@@ -138,8 +141,10 @@ class PersonalizationOverlayAndRankingTest {
         assertEquals("गर्\u200Dयो", PersonalizationNormalizer.lookupKey("\u200Dगर्\u200Dयो\u200C"))
         assertEquals("गर्\u200Dयो", PersonalizationNormalizer.lookupKey("ग\u0931\u0902\u094Dयो").replace("ं", ""))
         assertEquals("गर्\u200Dयों", PersonalizationNormalizer.lookupKey("ग\u0931\u094Dयो\u0902"))
+    }
 
-        // Empty overlay short-circuits cleanly and filled overlay matches bigram/rejection lookups.
+    @Test
+    fun emptyOverlayShortCircuitsAndFilledOverlayMatchesLookups() {
         val empty = UserLexiconOverlay()
         assertTrue(empty.personalWordsWithPrefix("  \u0958  ").isEmpty())
         assertTrue(empty.personalWordsWithRomanPrefix("  namaste  ").isEmpty())
