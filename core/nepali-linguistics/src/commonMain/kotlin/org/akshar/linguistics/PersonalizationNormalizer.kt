@@ -35,6 +35,13 @@ object PersonalizationNormalizer {
      * `ZWJ`/`ZWNJ` while preserving medial joiners. Does not rewrite eyelash-ra encoding.
      */
     fun normalizeDisplay(text: String): String {
+        val len = text.length
+        if (len == 0) return ""
+        val first = text[0]
+        val last = text[len - 1]
+        if (isCleanEdgeChar(first) && isCleanEdgeChar(last) && DevanagariUnicodeComposer.isAlreadyCanonical(text)) {
+            return text
+        }
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return ""
         val normalized = DevanagariUnicodeComposer.normalizeDevanagari(trimmed)
@@ -48,6 +55,7 @@ object PersonalizationNormalizer {
      * `ZWJ`/`ZWNJ` (keeping medial ones), and lowercases.
      */
     fun lookupKey(text: String): String {
+        if (isAlreadyLookupKey(text)) return text
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return ""
         val normalized = DevanagariUnicodeComposer.normalizeDevanagari(trimmed)
@@ -56,16 +64,93 @@ object PersonalizationNormalizer {
     }
 
     /**
+     * Single-pass allocation-free check for whether [lookupKey] would return [text] unchanged.
+     * Non-ASCII, non-Devanagari characters conservatively fall back to the slow path.
+     */
+    internal fun isAlreadyLookupKey(text: String): Boolean {
+        val len = text.length
+        if (len == 0) return true
+        if (text[0] <= ' ' || text[len - 1] <= ' ') return false
+        for (i in 0 until len) {
+            val c = text[i]
+            if (c >= '\u0080') return isAlreadyNonAsciiLookupKey(text, i)
+            if (c in 'A'..'Z') return false
+        }
+        return true
+    }
+
+    private fun isAlreadyNonAsciiLookupKey(text: String, start: Int): Boolean {
+        val len = text.length
+        val first = text[0]
+        if (first == DevanagariScript.ZWJ || first == DevanagariScript.ZWNJ) return false
+        val last = text[len - 1]
+        if (last == DevanagariScript.ZWJ || last == DevanagariScript.ZWNJ) return false
+        var prevRank = -1
+        for (i in start until len) {
+            val c = text[i]
+            if (c < '\u0080') {
+                if (c in 'A'..'Z') return false
+                prevRank = -1
+            } else if (c in '\u0900'..'\u097F') {
+                if (c in '\u0958'..'\u095F') return false
+                if (c == DevanagariScript.LETTER_RRA && i + 1 < len && text[i + 1] == DevanagariScript.VIRAMA) {
+                    return false
+                }
+                val rank = DevanagariUnicodeComposer.devanagariBlockMarkRank(c)
+                if (rank < 0) {
+                    prevRank = -1
+                } else {
+                    if (rank < prevRank) return false
+                    if (rank == 0 && prevRank < 0 && i > 0 &&
+                        DevanagariUnicodeComposer.isComposableNuktaBase(text[i - 1])
+                    ) {
+                        return false
+                    }
+                    prevRank = rank
+                }
+            } else if (c == DevanagariScript.ZWJ || c == DevanagariScript.ZWNJ) {
+                prevRank = -1
+            } else if (c in '\uA8E0'..'\uA8F1') {
+                prevRank = 3
+            } else if (c in '\uA8F2'..'\uA8FF') {
+                prevRank = -1
+            } else {
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun isCleanEdgeChar(c: Char): Boolean =
+        (c > ' ' && c < '\u0080') || (c in '\u0900'..'\u097F')
+
+    /**
      * The case-folded form of a Romanized input, the form personal choices are learned and looked up
      * under: trimmed, and the Latin letters `A` to `Z` in lower case. Only those letters change, so
      * the result does not depend on the device language and other text passes through as it is.
      */
     fun romanInputKey(romanInput: String): String {
-        val trimmed = romanInput.trim()
-        if (trimmed.none { it in 'A'..'Z' }) return trimmed
-        val folded = StringBuilder(trimmed.length)
-        for (c in trimmed) folded.append(if (c in 'A'..'Z') c + ('a' - 'A') else c)
-        return folded.toString()
+        val len = romanInput.length
+        if (len == 0) return romanInput
+        val trimmed = if (isCleanEdgeChar(romanInput[0]) && isCleanEdgeChar(romanInput[len - 1])) {
+            romanInput
+        } else {
+            romanInput.trim()
+        }
+        var hasUpper = false
+        for (i in 0 until trimmed.length) {
+            if (trimmed[i] in 'A'..'Z') {
+                hasUpper = true
+                break
+            }
+        }
+        if (!hasUpper) return trimmed
+        val folded = CharArray(trimmed.length)
+        for (i in 0 until trimmed.length) {
+            val c = trimmed[i]
+            folded[i] = if (c in 'A'..'Z') c + ('a' - 'A') else c
+        }
+        return folded.concatToString()
     }
 
     /**

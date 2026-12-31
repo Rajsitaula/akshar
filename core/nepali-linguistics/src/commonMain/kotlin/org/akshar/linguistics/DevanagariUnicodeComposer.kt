@@ -183,7 +183,7 @@ object DevanagariUnicodeComposer {
         return out.toString()
     }
 
-    private fun devanagariBlockMarkRank(c: Char): Int = when {
+    internal fun devanagariBlockMarkRank(c: Char): Int = when {
         c in '\u0904'..'\u0939' -> -1
         c in '\u093E'..'\u094F' -> 1
         c == NUKTA -> 0
@@ -193,7 +193,7 @@ object DevanagariUnicodeComposer {
         else -> -1
     }
 
-    private fun isComposableNuktaBase(c: Char): Boolean =
+    internal fun isComposableNuktaBase(c: Char): Boolean =
         c == '\u0928' || c == '\u0930' || c == '\u0933'
 
     fun containsDevanagari(text: CharSequence): Boolean {
@@ -207,8 +207,10 @@ object DevanagariUnicodeComposer {
      * Rewrites the alternate eyelash-ra encoding `ऱ्` (RRA + VIRAMA) into the preferred Nepali
      * encoding `र्‍` (RA + VIRAMA + ZWJ). Useful for search and de-duplication.
      */
-    fun toPreferredEyelashRa(text: String): String =
-        text.replace(DevanagariScript.EYELASH_RA_ALTERNATE, DevanagariScript.EYELASH_RA)
+    fun toPreferredEyelashRa(text: String): String {
+        if (text.indexOf(DevanagariScript.LETTER_RRA) < 0) return text
+        return text.replace(DevanagariScript.EYELASH_RA_ALTERNATE, DevanagariScript.EYELASH_RA)
+    }
 
     // ---------------------------------------------------------------------------------------------
 

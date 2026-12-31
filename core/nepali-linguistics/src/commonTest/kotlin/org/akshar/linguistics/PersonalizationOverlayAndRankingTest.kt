@@ -108,6 +108,55 @@ class PersonalizationOverlayAndRankingTest {
         assertEquals(1, eyelashOverlay.snapshot.personalWords.size)
     }
 
+    @Test
+    fun lookupKeyFastPathReturnsSameInstanceAndMatchesSlowPathOnEdgeCases() {
+        val alreadyKeys = listOf(
+            "",
+            "kathmandu",
+            "hello-world",
+            "don't",
+            "नमस्ते",
+            "गर्\u200Dयो",
+            "क्\u200Cष",
+            "\u0929",
+            "\u0931",
+            "\u0931\u093C\u094D",
+            "\u0915\u093C\u093F\u0902",
+        )
+        for (k in alreadyKeys) {
+            val copy = StringBuilder(k).toString()
+            assertSame(copy, PersonalizationNormalizer.lookupKey(copy), "lookupKey same instance for $k")
+            assertSame(copy, PersonalizationNormalizer.normalizeDisplay(copy), "normalizeDisplay same instance for $k")
+        }
+        // Cases that MUST take the slow path and normalize accurately.
+        assertEquals("kathmandu", PersonalizationNormalizer.lookupKey("Kathmandu"))
+        assertEquals("kathmandu", PersonalizationNormalizer.lookupKey("  kathmandu "))
+        assertEquals("kathmandu", PersonalizationNormalizer.lookupKey("\u00A0kathmandu\u00A0"))
+        assertEquals("é", PersonalizationNormalizer.lookupKey("É"))
+        assertEquals("गर्\u200Dयो", PersonalizationNormalizer.lookupKey("गऱ्यो"))
+        assertEquals("गर्\u200Dयो", PersonalizationNormalizer.lookupKey("ग\u0930\u093C\u094Dयो"))
+        assertEquals("गर्\u200Dयो", PersonalizationNormalizer.lookupKey("\u200Dगर्\u200Dयो\u200C"))
+        assertEquals("गर्\u200Dयो", PersonalizationNormalizer.lookupKey("ग\u0931\u0902\u094Dयो").replace("ं", ""))
+        assertEquals("गर्\u200Dयों", PersonalizationNormalizer.lookupKey("ग\u0931\u094Dयो\u0902"))
+
+        // Empty overlay short-circuits cleanly and filled overlay matches bigram/rejection lookups.
+        val empty = UserLexiconOverlay()
+        assertTrue(empty.personalWordsWithPrefix("  \u0958  ").isEmpty())
+        assertTrue(empty.personalWordsWithRomanPrefix("  namaste  ").isEmpty())
+        assertEquals(0, empty.userBigramWeight("मेरो", "नेपाल"))
+        assertEquals(0, empty.rejectionCount("teh", "the"))
+        assertEquals(0.0, empty.romanizedPreferenceBoost("hamro", "हाम्रो"))
+        assertEquals(0.0, empty.wordUsageBoost("नेपाल"))
+
+        val filled = UserLexiconOverlay()
+        filled.recordCommittedBigram("मेरो", "गऱ्यो", isPrivateSession = false)
+        assertTrue(filled.userBigramWeight("मेरो", "गर्\u200Dयो") > 0)
+        assertEquals(0, filled.userBigramWeight("अज्ञात", "गर्\u200Dयो"))
+        filled.recordRejection("  Teh ", "The", isPrivateSession = false)
+        assertEquals(1, filled.rejectionCount("teh", "THE"))
+        assertEquals(0, filled.rejectionCount("other", "the"))
+    }
+
     // ------------------------------------------------------------------ Constraint 2: Null vs empty equivalence
 
     @Test
