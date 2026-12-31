@@ -72,7 +72,8 @@ export interface ContributionStore {
 	findVoteByVoter(contributionId: string, voterFingerprint: string): Promise<ContributionVoteRecord | null>;
 	listVotes(contributionId: string): Promise<ContributionVoteRecord[]>;
 	insertVote(params: InsertVoteParams): Promise<ContributionVoteRecord>;
-	insertReport(params: InsertReportParams): Promise<AbuseReportRecord>;
+	/** Null when this reporter has already reported the entry. */
+	insertReport(params: InsertReportParams): Promise<AbuseReportRecord | null>;
 	listReports(options?: { onlyOpen?: boolean; limit?: number }): Promise<AbuseReportRecord[]>;
 	resolveReportsForContribution(contributionId: string): Promise<void>;
 	insertModerationEvent(params: InsertModerationEventParams): Promise<ModerationEventRecord>;
@@ -277,14 +278,16 @@ class PostgresContributionStore implements ContributionStore {
 		};
 	}
 
-	async insertReport(params: InsertReportParams): Promise<AbuseReportRecord> {
+	async insertReport(params: InsertReportParams): Promise<AbuseReportRecord | null> {
 		const res = await this.pool.query(
 			`INSERT INTO abuse_reports (
 				id, contribution_id, reporter_fingerprint, reason, details
-			) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+			) VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (contribution_id, reporter_fingerprint) DO NOTHING RETURNING *`,
 			[params.id, params.contributionId, params.reporterFingerprint, params.reason, params.details]
 		);
 		const row = res.rows[0];
+		if (!row) return null;
 		return {
 			id: String(row.id),
 			contributionId: String(row.contribution_id),
@@ -752,7 +755,13 @@ export class InMemoryContributionStore implements ContributionStore {
 		return { ...record };
 	}
 
-	async insertReport(params: InsertReportParams): Promise<AbuseReportRecord> {
+	async insertReport(params: InsertReportParams): Promise<AbuseReportRecord | null> {
+		const repeated = this.reports.some(
+			(r) =>
+				r.contributionId === params.contributionId &&
+				r.reporterFingerprint === params.reporterFingerprint
+		);
+		if (repeated) return null;
 		const record: AbuseReportRecord = {
 			...params,
 			resolved: false,

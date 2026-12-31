@@ -63,6 +63,7 @@ Before any submission is persisted in PostgreSQL (`contributions`) or the develo
     - `report` (`.../[id]/report` of either kind): 10 requests / 10 minutes
     - `admin_login` (`POST /api/admin/login`): 8 attempts / 15 minutes
 - **Voter De-Duplication:** Community review votes derive a salted HMAC-SHA256 fingerprint of the client network alone (the IPv4 address or the IPv6 /64, never a header the client controls; never storing raw IP addresses alongside public exports) enforced by a `UNIQUE (contribution_id, voter_fingerprint)` constraint.
+- **Report De-Duplication:** Abuse reports use the same fingerprint, one per entry (unique index from migration `013`; a second one gets `409 already_reported`). Report details pass the PII and spam checks. A `pii` report still takes an entry down at once, by design.
 
 ---
 
@@ -160,7 +161,7 @@ never removes an answer. To stop counting a suspicious round of answers, use `re
 
 ### 6.6 Limits of these protections
 
-Reviewers are told apart by a salted HMAC of IP address and User-Agent. One person with several devices
+Reviewers are told apart by a salted HMAC of their network (IPv4 address or IPv6 /64). One person with several devices
 or networks can cast several answers. The 10-minute signal does not catch a patient vote ring. The
 sign-off requirement is what stops such a ring from removing or demoting a word; it does not stop it
 from confirming a wrong one. Read the history before relying on a decision that matters.
