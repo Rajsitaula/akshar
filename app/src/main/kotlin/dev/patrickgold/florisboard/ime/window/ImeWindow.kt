@@ -79,6 +79,7 @@ import org.florisboard.lib.compose.drawBorder
 import org.florisboard.lib.compose.drawableRes
 import org.florisboard.lib.compose.fold
 import org.florisboard.lib.compose.ifIsInstance
+import org.florisboard.lib.compose.stringRes
 import org.florisboard.lib.snygg.ui.SnyggBox
 import org.florisboard.lib.snygg.ui.SnyggIcon
 import org.florisboard.lib.snygg.ui.SnyggIconButton
@@ -364,6 +365,7 @@ private fun BoxScope.OneHandedPanel(spec: ImeWindowSpec.Fixed) {
                     SnyggIcon(
                         attributes = attributes,
                         imageVector = drawableRes(R.drawable.ic_zoom_out_map),
+                        contentDescription = stringRes(R.string.akshar__a11y__one_handed_exit),
                     )
                 }
                 SnyggIconButton(
@@ -377,11 +379,13 @@ private fun BoxScope.OneHandedPanel(spec: ImeWindowSpec.Fixed) {
                         SnyggIcon(
                             imageVector = drawableRes(R.drawable.ic_chevron_left),
                             attributes = attributes,
+                            contentDescription = stringRes(R.string.akshar__a11y__one_handed_move_left),
                         )
                     } else {
                         SnyggIcon(
                             attributes = attributes,
                             imageVector = drawableRes(R.drawable.ic_chevron_right),
+                            contentDescription = stringRes(R.string.akshar__a11y__one_handed_move_right),
                         )
                     }
                 }
@@ -395,6 +399,7 @@ private fun BoxScope.OneHandedPanel(spec: ImeWindowSpec.Fixed) {
                     SnyggIcon(
                         imageVector = drawableRes(R.drawable.ic_resize),
                         attributes = attributes,
+                        contentDescription = stringRes(R.string.quick_action__resize_mode),
                     )
                 }
             }

@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021-2025 The FlorisBoard Contributors
+ * Modified 2026 by The Akshar Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -265,6 +266,18 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
 
     @Composable
     fun SharedActionsToggle() {
+        val incognitoDisplayMode = prefs.keyboard.incognitoDisplayMode.collectAsState()
+        val isIncognitoMode = activeState.isIncognitoMode
+        val showIncognitoIcon = isIncognitoMode &&
+            incognitoDisplayMode.value == IncognitoDisplayMode.REPLACE_SHARED_ACTIONS_TOGGLE
+        val toggleDescription = stringRes(
+            when {
+                showIncognitoIcon && sharedActionsExpanded -> R.string.akshar__a11y__smartbar_actions_collapse_incognito
+                showIncognitoIcon -> R.string.akshar__a11y__smartbar_actions_expand_incognito
+                sharedActionsExpanded -> R.string.akshar__a11y__smartbar_actions_collapse
+                else -> R.string.akshar__a11y__smartbar_actions_expand
+            }
+        )
         SnyggIconButton(
             elementName = FlorisImeUi.SmartbarSharedActionsToggle.elementName,
             onClick = {
@@ -275,7 +288,13 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
                     prefs.smartbar.sharedActionsExpanded.set(!sharedActionsExpanded)
                 }
             },
-            modifier = Modifier.sizeIn(maxHeight = FlorisImeSizing.smartbarHeight).aspectRatio(1f)
+            modifier = Modifier
+                .sizeIn(maxHeight = FlorisImeSizing.smartbarHeight)
+                .aspectRatio(1f)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = toggleDescription
+                    role = Role.Button
+                },
         ) {
             val transition = updateTransition(sharedActionsExpanded, label = "sharedActionsExpandedToggleBtn")
             val rotation by transition.animateFloat(
@@ -291,9 +310,7 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
             } else {
                 Icons.AutoMirrored.Default.KeyboardArrowRight
             }
-            val incognitoDisplayMode = prefs.keyboard.incognitoDisplayMode.collectAsState()
-            val isIncognitoMode = keyboardManager.activeState.isIncognitoMode
-            val icon = if (isIncognitoMode && incognitoDisplayMode.value == IncognitoDisplayMode.REPLACE_SHARED_ACTIONS_TOGGLE) {
+            val icon = if (showIncognitoIcon) {
                 ImageVector.vectorResource(id = R.drawable.ic_incognito)
             } else {
                 arrowIcon
@@ -301,6 +318,7 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
             SnyggIcon(
                 modifier = Modifier.rotate(if (incognitoDisplayMode.value == IncognitoDisplayMode.DISPLAY_BEHIND_KEYBOARD) rotation else 0f),
                 imageVector = icon,
+                contentDescription = null,
             )
         }
     }
@@ -341,6 +359,13 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
 
     @Composable
     fun ExtendedActionsToggle() {
+        val toggleDescription = stringRes(
+            if (extendedActionsExpanded) {
+                R.string.akshar__a11y__smartbar_extended_collapse
+            } else {
+                R.string.akshar__a11y__smartbar_extended_expand
+            }
+        )
         SnyggIconButton(
             FlorisImeUi.SmartbarExtendedActionsToggle.elementName,
             onClick = {
@@ -351,7 +376,13 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
                     prefs.smartbar.extendedActionsExpanded.set(!extendedActionsExpanded)
                 }
             },
-            modifier = Modifier.sizeIn(maxHeight = FlorisImeSizing.smartbarHeight).aspectRatio(1f)
+            modifier = Modifier
+                .sizeIn(maxHeight = FlorisImeSizing.smartbarHeight)
+                .aspectRatio(1f)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = toggleDescription
+                    role = Role.Button
+                },
         ) {
             val transition = updateTransition(extendedActionsExpanded, label = "smartbarSecondaryRowToggleBtn")
             val alpha by transition.animateFloat(label = "alpha") { if (it) 1f else 0f }
@@ -363,6 +394,7 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
                     .alpha(alpha)
                     .rotate(rotation),
                 imageVector = Icons.Default.UnfoldLess,
+                contentDescription = null,
             )
             // Not expanded icon
             SnyggIcon(
@@ -371,6 +403,7 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
                     .alpha(1f - alpha)
                     .rotate(rotation - 180f),
                 imageVector = Icons.Default.UnfoldMore,
+                contentDescription = null,
             )
         }
     }

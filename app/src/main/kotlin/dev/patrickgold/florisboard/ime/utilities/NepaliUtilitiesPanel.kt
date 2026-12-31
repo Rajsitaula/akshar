@@ -886,7 +886,7 @@ private fun PreetiConverterSection(
             ) {
                 SnyggIcon(
                     imageVector = Icons.Default.ContentCopy,
-                    contentDescription = "Copy converted text",
+                    contentDescription = null,
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 SnyggText(text = "Copy")

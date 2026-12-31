@@ -296,6 +296,20 @@ fun EmojiPaletteView(
                 if (category == EmojiCategory.RECENTLY_USED && !emojiHistoryEnabled) {
                     continue
                 }
+                val categoryLabel = stringRes(
+                    when (category) {
+                        EmojiCategory.RECENTLY_USED -> R.string.akshar__a11y__emoji_category_recently_used
+                        EmojiCategory.SMILEYS_EMOTION -> R.string.emoji__category__smileys_emotion
+                        EmojiCategory.PEOPLE_BODY -> R.string.emoji__category__people_body
+                        EmojiCategory.ANIMALS_NATURE -> R.string.emoji__category__animals_nature
+                        EmojiCategory.FOOD_DRINK -> R.string.emoji__category__food_drink
+                        EmojiCategory.TRAVEL_PLACES -> R.string.emoji__category__travel_places
+                        EmojiCategory.ACTIVITIES -> R.string.emoji__category__activities
+                        EmojiCategory.OBJECTS -> R.string.emoji__category__objects
+                        EmojiCategory.SYMBOLS -> R.string.emoji__category__symbols
+                        EmojiCategory.FLAGS -> R.string.emoji__category__flags
+                    }
+                )
                 Tab(
                     onClick = {
                         inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
@@ -307,6 +321,7 @@ fun EmojiPaletteView(
                         selector = if (activeCategory == category) SnyggSelector.FOCUS else SnyggSelector.NONE,
                         modifier = Modifier.size(ButtonDefaults.IconSize),
                         imageVector = category.icon(),
+                        contentDescription = categoryLabel,
                     ) },
                 )
             }
@@ -753,6 +768,7 @@ internal fun EmojiSearchKeypad(
                     )
                 }
                 if (rowIdx == 2) {
+                    val backspaceDesc = stringRes(R.string.akshar__a11y__backspace)
                     SnyggBox(
                         elementName = FlorisImeUi.Key.elementName,
                         modifier = Modifier
@@ -760,7 +776,7 @@ internal fun EmojiSearchKeypad(
                             .height(32.dp),
                         clickAndSemanticsModifier = Modifier
                             .semantics {
-                                contentDescription = "Backspace"
+                                contentDescription = backspaceDesc
                                 role = Role.Button
                             }
                             .clickable(role = Role.Button) {
