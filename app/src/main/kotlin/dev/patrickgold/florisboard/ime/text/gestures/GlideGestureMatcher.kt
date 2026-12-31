@@ -268,7 +268,7 @@ class GlideGestureMatcher(
     /**
      * Thread-local primitive scratch buffers reused across candidate words and swipes so
      * [match] and [extractKeyPath] allocate no path arrays on the hot path.
-     * Memory cost: ~35 KB per calling thread (primitive arrays only; candidate references are
+     * Memory cost: ~33.5 KB per calling thread (primitive arrays only; candidate references are
      * cleared in `finally` at the end of every [match] call).
      */
     private class MatchScratch {
@@ -285,8 +285,6 @@ class GlideGestureMatcher(
         val wordCum = FloatArray(GlideGesturePath.MAX_SIZE)
         val wordX = FloatArray(SAMPLING_POINTS)
         val wordY = FloatArray(SAMPLING_POINTS)
-        val normWordX = FloatArray(SAMPLING_POINTS)
-        val normWordY = FloatArray(SAMPLING_POINTS)
 
         var smoothX = FloatArray(GlideGesturePath.MAX_SIZE)
         var smoothY = FloatArray(GlideGesturePath.MAX_SIZE)
@@ -333,6 +331,8 @@ class GlideGestureMatcher(
         private const val RDP_EPSILON_FACTOR = 0.42f
         private const val MIN_CORNER_COS = 0.85f
         private const val FLAT_BUCKET_MAX_KEYS = 64
+        private const val EARLY_EXIT_REL_MARGIN = 1.0 + 1e-5
+        private const val EARLY_EXIT_ABS_MARGIN = 1e-4
 
         private val matchScratch: ThreadLocal<MatchScratch> = ThreadLocal.withInitial { MatchScratch() }
     }
@@ -445,11 +445,15 @@ class GlideGestureMatcher(
                 val idealSize = packedSizes ushr 16
                 val loopSize = packedSizes and 0xFFFF
                 idealLens[i] = pathLength(idealX, idealY, idealSize)
-                if (loopSize > 0 && hasConsecutiveDuplicate(w)) {
+                if (loopSize > 0) {
                     if (loopLens == null) {
                         loopLens = FloatArray(n) { -1f }
                     }
-                    loopLens[i] = pathLength(loopX, loopY, loopSize)
+                    loopLens[i] = if (hasConsecutiveDuplicate(w)) {
+                        pathLength(loopX, loopY, loopSize)
+                    } else {
+                        -2f
+                    }
                 }
             }
             @Suppress("UNCHECKED_CAST")
@@ -628,6 +632,7 @@ class GlideGestureMatcher(
         val maxLenDiff = PRUNING_LENGTH_THRESHOLD * keyRadius
         val locSigma = (LOCATION_STD * keyRadius).coerceAtLeast(1.0)
         val extSigma = (EXTREMITY_STD * keyRadius).coerceAtLeast(1.0)
+        val locTotalScale = locSigma * (SAMPLING_POINTS * 2.0)
 
         val candWords = scratch.candWords
         val candScores = scratch.candScores
@@ -640,8 +645,6 @@ class GlideGestureMatcher(
         val wordCum = scratch.wordCum
         val wordX = scratch.wordX
         val wordY = scratch.wordY
-        val normWordX = scratch.normWordX
-        val normWordY = scratch.normWordY
 
         fun insertScored(word: String, logScore: Double) {
             if (!logScore.isFinite()) return
@@ -679,38 +682,180 @@ class GlideGestureMatcher(
             }
         }
 
-        fun evaluatePath(word: String, rawX: FloatArray, rawY: FloatArray, rawSize: Int, logFreq: Double) {
+        fun evaluatePath(
+            word: String,
+            rawX: FloatArray,
+            rawY: FloatArray,
+            rawSize: Int,
+            logFreq: Double,
+            precomputedLogExt: Double,
+            minScoreToBeat: Double,
+        ) {
             if (rawSize == 0) return
-            resampleInto(rawX, rawY, rawSize, wordCum, wordX, wordY, SAMPLING_POINTS)
-            normalizeInto(wordX, wordY, SAMPLING_POINTS, normWordX, normWordY)
-            val shapeDist = calcShapeDistanceRaw(normWordX, normWordY, normUserX, normUserY).toDouble()
-            val locDist = calcLocationDistanceRaw(wordX, wordY, userX, userY).toDouble()
-            if (!shapeDist.isFinite() || !locDist.isFinite()) return
 
-            val startDist = GlideGesturePath.distance(rawX[0], rawY[0], userFirstX, userFirstY).toDouble()
-            val endDist = GlideGesturePath.distance(
-                rawX[rawSize - 1], rawY[rawSize - 1], userLastX, userLastY,
-            ).toDouble()
+            val logExt = if (precomputedLogExt.isFinite()) {
+                precomputedLogExt
+            } else {
+                val startDist = GlideGesturePath.distance(rawX[0], rawY[0], userFirstX, userFirstY).toDouble()
+                val endDist = GlideGesturePath.distance(
+                    rawX[rawSize - 1], rawY[rawSize - 1], userLastX, userLastY,
+                ).toDouble()
+                val startNorm = startDist / extSigma
+                val endNorm = endDist / extSigma
+                -0.5 * startNorm * startNorm - 0.5 * endNorm * endNorm
+            }
+            val baseScore = logExt + logFreq
+            if (!baseScore.isFinite()) return
 
-            val shapeNorm = shapeDist / SHAPE_STD
+            var effectiveCutoff = minScoreToBeat
+            if (candCount == maxSuggestionCount) {
+                val listCutoff = candScores[maxSuggestionCount - 1]
+                if (listCutoff > effectiveCutoff) effectiveCutoff = listCutoff
+            }
+            val hasCutoff = effectiveCutoff > Double.NEGATIVE_INFINITY
+            // Both logShape <= 0 and logLoc <= 0; by IEEE-754 monotonicity, final score <= baseScore.
+            if (hasCutoff && baseScore <= effectiveCutoff) return
+
+            val maxLocTotal = if (hasCutoff) {
+                val locBudget = baseScore - effectiveCutoff
+                ((locTotalScale * sqrt(2.0 * locBudget) * EARLY_EXIT_REL_MARGIN) + EARLY_EXIT_ABS_MARGIN).toFloat()
+            } else {
+                Float.POSITIVE_INFINITY
+            }
+
+            wordCum[0] = 0.0f
+            var totalLength = 0.0f
+            for (i in 1 until rawSize) {
+                val dx = rawX[i - 1] - rawX[i]
+                val dy = rawY[i - 1] - rawY[i]
+                totalLength += sqrt(dx * dx + dy * dy)
+                wordCum[i] = totalLength
+            }
+
+            var maxX = Float.NEGATIVE_INFINITY
+            var maxY = Float.NEGATIVE_INFINITY
+            var minX = Float.POSITIVE_INFINITY
+            var minY = Float.POSITIVE_INFINITY
+            var locTotal = 0.0f
+
+            if (rawSize == 1 || totalLength < 1e-4f) {
+                val x0 = rawX[0]
+                val y0 = rawY[0]
+                minX = x0
+                maxX = x0
+                minY = y0
+                maxY = y0
+                for (k in 0 until SAMPLING_POINTS) {
+                    wordX[k] = x0
+                    wordY[k] = y0
+                    locTotal += abs(x0 - userX[k]) + abs(y0 - userY[k])
+                    if (locTotal > maxLocTotal) return
+                }
+            } else {
+                val step = totalLength / (SAMPLING_POINTS - 1)
+                val lastSegLimit = rawSize - 2
+                var seg = 0
+                var d0 = wordCum[0]
+                var d1 = wordCum[1]
+                var segLen = d1 - d0
+                var sx0 = rawX[0]
+                var sy0 = rawY[0]
+                var sdx = rawX[1] - sx0
+                var sdy = rawY[1] - sy0
+                for (k in 0 until SAMPLING_POINTS) {
+                    val target = if (k == SAMPLING_POINTS - 1) totalLength else step * k
+                    if (seg < lastSegLimit && d1 < target) {
+                        do {
+                            seg++
+                            d1 = wordCum[seg + 1]
+                        } while (seg < lastSegLimit && d1 < target)
+                        d0 = wordCum[seg]
+                        segLen = d1 - d0
+                        sx0 = rawX[seg]
+                        sy0 = rawY[seg]
+                        sdx = rawX[seg + 1] - sx0
+                        sdy = rawY[seg + 1] - sy0
+                    }
+                    val t = if (segLen < 1e-6f) 0.0f else ((target - d0) / segLen).coerceIn(0.0f, 1.0f)
+                    val x = sx0 + sdx * t
+                    val y = sy0 + sdy * t
+                    wordX[k] = x
+                    wordY[k] = y
+                    if (x > maxX) maxX = x
+                    if (x < minX) minX = x
+                    if (y > maxY) maxY = y
+                    if (y < minY) minY = y
+                    locTotal += abs(x - userX[k]) + abs(y - userY[k])
+                    if (locTotal > maxLocTotal) return
+                }
+            }
+
+            val locDist = (locTotal / SAMPLING_POINTS / 2.0f).toDouble()
+            if (!locDist.isFinite()) return
             val locNorm = locDist / locSigma
-            val startNorm = startDist / extSigma
-            val endNorm = endDist / extSigma
-            val logShape = -0.5 * shapeNorm * shapeNorm
             val logLoc = -0.5 * locNorm * locNorm
-            val logExt = -0.5 * startNorm * startNorm - 0.5 * endNorm * endNorm
+            val afterLocScore = (logLoc + logExt) + logFreq
+            if (hasCutoff && afterLocScore <= effectiveCutoff) return
+
+            val width = maxX - minX
+            val height = maxY - minY
+            val longestSide = max(max(width, height), 0.00001f)
+            val centroidX = (width / 2f + minX) / longestSide
+            val centroidY = (height / 2f + minY) / longestSide
+
+            val maxShapeDist = if (hasCutoff) {
+                val shapeBudget = afterLocScore - effectiveCutoff
+                ((SHAPE_STD * sqrt(2.0 * shapeBudget) * EARLY_EXIT_REL_MARGIN) + EARLY_EXIT_ABS_MARGIN).toFloat()
+            } else {
+                Float.POSITIVE_INFINITY
+            }
+
+            var shapeTotal = 0.0f
+            for (i in 0 until SAMPLING_POINTS) {
+                val nx = wordX[i] / longestSide - centroidX
+                val ny = wordY[i] / longestSide - centroidY
+                val dx = nx - normUserX[i]
+                val dy = ny - normUserY[i]
+                shapeTotal += sqrt(dx * dx + dy * dy)
+                if (shapeTotal > maxShapeDist) return
+            }
+
+            val shapeDist = shapeTotal.toDouble()
+            if (!shapeDist.isFinite()) return
+            val shapeNorm = shapeDist / SHAPE_STD
+            val logShape = -0.5 * shapeNorm * shapeNorm
             insertScored(word, logShape + logLoc + logExt + logFreq)
         }
 
-        fun evaluateWord(word: String, wordWeight: Double) {
+        fun evaluateWord(
+            word: String,
+            wordWeight: Double,
+            bucketLogExt: Double,
+            hasNoLoop: Boolean,
+        ) {
+            val freq = max(255.0 * wordWeight, 0.01)
+            val logFreq = FREQ_WEIGHT * ln(freq)
+            val asciiEnds = word.length in 1..GlideGesturePath.MAX_SIZE &&
+                word[0].code < 128 &&
+                word[word.length - 1].code < 128
+            val knownIdealLogExt = if (asciiEnds && bucketLogExt.isFinite()) bucketLogExt else Double.NaN
+            if (hasNoLoop && knownIdealLogExt.isFinite() && candCount == maxSuggestionCount) {
+                val baseScore = knownIdealLogExt + logFreq
+                if (!baseScore.isFinite() || baseScore <= candScores[maxSuggestionCount - 1]) return
+            }
             val packedSizes = fillIdealPaths(word, idealX, idealY, loopX, loopY)
             val idealSize = packedSizes ushr 16
             val loopSize = packedSizes and 0xFFFF
-            val freq = max(255.0 * wordWeight, 0.01)
-            val logFreq = FREQ_WEIGHT * ln(freq)
-            evaluatePath(word, idealX, idealY, idealSize, logFreq)
+            evaluatePath(word, idealX, idealY, idealSize, logFreq, knownIdealLogExt, Double.NEGATIVE_INFINITY)
             if (loopSize > 0) {
-                evaluatePath(word, loopX, loopY, loopSize, logFreq)
+                var existingWordScore = Double.NEGATIVE_INFINITY
+                for (k in 0 until candCount) {
+                    if (candWords[k] == word) {
+                        existingWordScore = candScores[k]
+                        break
+                    }
+                }
+                evaluatePath(word, loopX, loopY, loopSize, logFreq, Double.NaN, existingWordScore)
             }
         }
 
@@ -719,16 +864,26 @@ class GlideGestureMatcher(
             val bWords = bucket.words
             val bLens = bucket.idealLengths
             val bLoopLens = bucket.loopLengths
+            val bStartDist = GlideGesturePath.distance(
+                keyCentersX[skIdx], keyCentersY[skIdx], userFirstX, userFirstY,
+            ).toDouble()
+            val bEndDist = GlideGesturePath.distance(
+                keyCentersX[ekIdx], keyCentersY[ekIdx], userLastX, userLastY,
+            ).toDouble()
+            val bStartNorm = bStartDist / extSigma
+            val bEndNorm = bEndDist / extSigma
+            val bucketLogExt = -0.5 * bStartNorm * bStartNorm - 0.5 * bEndNorm * bEndNorm
             for (i in bWords.indices) {
                 val idealLen = bLens[i]
                 if (abs(userLength - idealLen) < maxLenDiff) {
                     val word = bWords[i]
-                    evaluateWord(word, frequencyProvider(word))
+                    val hasNoLoop = bLoopLens == null || bLoopLens[i] == -1f
+                    evaluateWord(word, frequencyProvider(word), bucketLogExt, hasNoLoop)
                 } else if (bLoopLens != null) {
                     val loopLen = bLoopLens[i]
                     if (loopLen >= 0f && abs(userLength - loopLen) < maxLenDiff) {
                         val word = bWords[i]
-                        evaluateWord(word, frequencyProvider(word))
+                        evaluateWord(word, frequencyProvider(word), bucketLogExt, hasNoLoop = false)
                     }
                 }
             }
@@ -750,7 +905,7 @@ class GlideGestureMatcher(
                     !isInVisitedBuckets(fallback, s0, s1, e0, e1) &&
                     allCodesInKeys(fallback)
                 ) {
-                    evaluateWord(fallback, OOV_FALLBACK_PRIOR)
+                    evaluateWord(fallback, OOV_FALLBACK_PRIOR, Double.NaN, hasNoLoop = false)
                 }
             }
 
@@ -1013,34 +1168,6 @@ class GlideGestureMatcher(
             }
         }
         return bestCode
-    }
-
-    private fun calcLocationDistanceRaw(
-        x1: FloatArray,
-        y1: FloatArray,
-        x2: FloatArray,
-        y2: FloatArray,
-    ): Float {
-        var total = 0.0f
-        for (i in 0 until SAMPLING_POINTS) {
-            total += abs(x1[i] - x2[i]) + abs(y1[i] - y2[i])
-        }
-        return total / SAMPLING_POINTS / 2.0f
-    }
-
-    private fun calcShapeDistanceRaw(
-        x1: FloatArray,
-        y1: FloatArray,
-        x2: FloatArray,
-        y2: FloatArray,
-    ): Float {
-        var total = 0.0f
-        for (i in 0 until SAMPLING_POINTS) {
-            val dx = x1[i] - x2[i]
-            val dy = y1[i] - y2[i]
-            total += sqrt(dx * dx + dy * dy)
-        }
-        return total
     }
 
     private fun hasConsecutiveDuplicate(word: String): Boolean {
