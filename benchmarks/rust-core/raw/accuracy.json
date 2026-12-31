@@ -1,0 +1,119 @@
+{
+  "tracks": {
+    "backspace_retype": {
+      "total": 12,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top5": 1.0,
+      "top1_hits": 12,
+      "top3_hits": 12,
+      "top5_hits": 12
+    },
+    "capitals": {
+      "total": 50,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top5": 1.0,
+      "top1_hits": 50,
+      "top3_hits": 50,
+      "top5_hits": 50
+    },
+    "english_preserve": {
+      "total": 121,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top5": 1.0,
+      "top1_hits": 121,
+      "top3_hits": 121,
+      "top5_hits": 121
+    },
+    "glide": {
+      "total": 49,
+      "top1": 0.9796,
+      "top3": 1.0,
+      "top5": 1.0,
+      "top1_hits": 48,
+      "top3_hits": 49,
+      "top5_hits": 49
+    },
+    "next_word": {
+      "total": 45,
+      "top1": 0.9333,
+      "top3": 0.9778,
+      "top5": 0.9778,
+      "top1_hits": 42,
+      "top3_hits": 44,
+      "top5_hits": 44
+    },
+    "next_word_sentence": {
+      "total": 262,
+      "top1": 0.1336,
+      "top3": 0.229,
+      "top5": 0.2672,
+      "top1_hits": 35,
+      "top3_hits": 60,
+      "top5_hits": 70
+    },
+    "personal_word": {
+      "total": 17,
+      "top1": 0.7059,
+      "top3": 0.8824,
+      "top5": 0.9412,
+      "top1_hits": 12,
+      "top3_hits": 15,
+      "top5_hits": 16
+    },
+    "romanized_sentence_word": {
+      "total": 380,
+      "top1": 0.9658,
+      "top3": 0.9816,
+      "top5": 0.9842,
+      "top1_hits": 367,
+      "top3_hits": 373,
+      "top5_hits": 374
+    },
+    "romanized_word": {
+      "total": 329,
+      "top1": 0.9939,
+      "top3": 0.997,
+      "top5": 1.0,
+      "top1_hits": 327,
+      "top3_hits": 328,
+      "top5_hits": 329
+    },
+    "spelling_typo": {
+      "total": 80,
+      "top1": 0.975,
+      "top3": 0.975,
+      "top5": 0.975,
+      "top1_hits": 78,
+      "top3_hits": 78,
+      "top5_hits": 78
+    },
+    "unicode": {
+      "total": 25,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top5": 1.0,
+      "top1_hits": 25,
+      "top3_hits": 25,
+      "top5_hits": 25
+    }
+  },
+  "false_autocorrection": {
+    "protected_total": 70,
+    "false_corrections": 0,
+    "far": 0.0
+  },
+  "smart_phrase": {
+    "total": 36,
+    "correct": 36,
+    "false_positives": 0,
+    "accuracy": 1.0
+  },
+  "private_isolation": {
+    "total": 4,
+    "leaks": 0,
+    "pass": true
+  }
+}

@@ -1,0 +1,237 @@
+{
+  "schema_version": "akshar-rust-bench-workload-v1",
+  "generator_version": "1.0.0",
+  "seed": 20261231,
+  "disjointness_policy": "warmup.jsonl is built from testvectors/v1 and synthetic non-eval sequences; measured_smoke.jsonl and measured_full.jsonl are built from seed-v1, v2_realworld, and seeded cases; heldout_final.jsonl is built exclusively from v3_heldout and reserved for final reporting.",
+  "sources_and_licences": [
+    {
+      "name": "Akshar Seed Benchmark Dataset (0.1.0-seed)",
+      "path": "benchmarks/datasets/*.jsonl",
+      "license": "CC0-1.0",
+      "usage": "measured_smoke, measured_full (never warmup)"
+    },
+    {
+      "name": "Akshar Expanded Real-World Dataset (0.2.0-expanded)",
+      "path": "benchmarks/datasets/v2_realworld/*.jsonl",
+      "license": "CC0-1.0",
+      "usage": "measured_smoke, measured_full (never warmup)"
+    },
+    {
+      "name": "Akshar Independent Held-Out Dataset (0.3.0-heldout)",
+      "path": "benchmarks/datasets/v3_heldout/*.jsonl",
+      "license": "CC0-1.0",
+      "usage": "heldout_final only (never warmup, smoke, or measured_full)"
+    },
+    {
+      "name": "Akshar Core Golden Test Vectors (v1)",
+      "path": "core/nepali-linguistics/testvectors/v1/*.jsonl",
+      "license": "Apache-2.0",
+      "usage": "warmup only (disjoint from measured and heldout)"
+    },
+    {
+      "name": "Akshar Romanized QWERTY Layout Geometry",
+      "path": "app/src/main/assets/ime/keyboard/org.florisboard.layouts/layouts/characters/nepali_romanized.json",
+      "license": "Apache-2.0",
+      "usage": "key center coordinates for synthetic 2D glide polylines"
+    },
+    {
+      "name": "Akshar Mixed-Case Names List (akshar_names_v1.txt)",
+      "path": "app/src/main/assets/ime/dict/names/akshar_names_v1.txt",
+      "license": "CC0-1.0 AND Apache-2.0",
+      "usage": "mixed-case brand/entity tokens for capitals workload"
+    },
+    {
+      "name": "Akshar Bundled Nepali Lexicon (akshar_ne_v1.tsv)",
+      "path": "app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv",
+      "license": "LGPL-2.1-only AND CC-BY-4.0 AND CC-BY-3.0 AND LicenseRef-CC-BY-2.0-FR AND CC0-1.0 AND Apache-2.0 AND MIT",
+      "usage": "OOV verification for unseen_words and disjoint warmup word sampling"
+    },
+    {
+      "name": "Seeded Synthetic Sequences (generate_workloads.py)",
+      "path": "benchmarks/rust-core/generate_workloads.py",
+      "license": "Apache-2.0",
+      "usage": "capitals, backspace_retype, cursor_in_word, personal_words, glide_path, smart_phrase, unseen_words"
+    }
+  ],
+  "files": {
+    "warmup.jsonl": {
+      "description": "Separate warm-up event stream (disjoint from measured and held-out).",
+      "sha256": "747cd71ba9827e8c6a29b7854a65bd701547f19b1c997b38fac3db5592a1b6fb",
+      "size_bytes": 121219,
+      "total_events": 353,
+      "timed_events": 345,
+      "by_op_class": {
+        "auto_commit": 27,
+        "backspace_retype": 16,
+        "capitals": 41,
+        "cursor_in_word": 1,
+        "devanagari_compose": 24,
+        "devanagari_suggest": 22,
+        "glide_path": 3,
+        "mixed_english": 41,
+        "next_word": 21,
+        "personal_words": 2,
+        "romanized_typing": 138,
+        "smart_phrase": 3,
+        "spelling_faults": 4,
+        "unseen_words": 2
+      },
+      "by_op": {
+        "devanagari_autocorrect": 4,
+        "devanagari_compose": 24,
+        "devanagari_delete": 17,
+        "devanagari_suggest": 23,
+        "english_suggest": 41,
+        "glide_match": 3,
+        "next_word": 21,
+        "overlay_mutate": 1,
+        "romanized_autocommit": 27,
+        "romanized_suggest": 181,
+        "smart_phrase_load": 1,
+        "smart_phrase_match": 2
+      },
+      "eval_tracks": {
+        "next_word_sentence": 19,
+        "romanized_sentence_word": 27
+      }
+    },
+    "measured_smoke.jsonl": {
+      "description": "Compact stratified measured stream for ~1-minute smoke runs.",
+      "sha256": "abf53e428bf37bb0577dffeee9bf473d8aac1e517196ee806e6ff1feba080b6c",
+      "size_bytes": 1143022,
+      "total_events": 1928,
+      "timed_events": 1862,
+      "by_op_class": {
+        "auto_commit": 106,
+        "backspace_retype": 121,
+        "capitals": 128,
+        "cursor_in_word": 22,
+        "devanagari_compose": 99,
+        "devanagari_suggest": 50,
+        "glide_path": 21,
+        "mixed_english": 309,
+        "next_word": 90,
+        "personal_mutate": 23,
+        "personal_words": 31,
+        "romanized_typing": 605,
+        "smart_phrase": 94,
+        "smart_phrase_build": 2,
+        "smart_phrase_search": 8,
+        "spelling_faults": 55,
+        "unseen_words": 98
+      },
+      "by_op": {
+        "devanagari_autocorrect": 54,
+        "devanagari_compose": 99,
+        "devanagari_delete": 24,
+        "devanagari_suggest": 98,
+        "english_suggest": 214,
+        "glide_match": 21,
+        "next_word": 62,
+        "overlay_mutate": 23,
+        "romanized_autocommit": 106,
+        "romanized_suggest": 1053,
+        "smart_phrase_load": 2,
+        "smart_phrase_match": 98,
+        "smart_phrase_search": 8
+      },
+      "eval_tracks": {
+        "backspace_retype": 6,
+        "capitals": 18,
+        "english_preserve": 24,
+        "glide": 21,
+        "next_word": 20,
+        "next_word_sentence": 29,
+        "personal_word": 10,
+        "private_isolation": 3,
+        "romanized_sentence_word": 58,
+        "romanized_word": 55,
+        "smart_phrase": 36,
+        "spelling_protected": 24,
+        "spelling_typo": 24,
+        "unicode": 16
+      }
+    },
+    "measured_full.jsonl": {
+      "description": "Full measured stream across all 14 operation classes.",
+      "sha256": "451eb30c55998a1ea18089dcbd5a38080be9c5a210a6d64830b735283f7210ff",
+      "size_bytes": 3813574,
+      "total_events": 8125,
+      "timed_events": 7879,
+      "by_op_class": {
+        "auto_commit": 643,
+        "backspace_retype": 223,
+        "capitals": 361,
+        "cursor_in_word": 38,
+        "devanagari_compose": 288,
+        "devanagari_suggest": 185,
+        "glide_path": 49,
+        "mixed_english": 1161,
+        "next_word": 392,
+        "personal_mutate": 23,
+        "personal_words": 54,
+        "romanized_typing": 3870,
+        "smart_phrase": 198,
+        "smart_phrase_build": 2,
+        "smart_phrase_search": 16,
+        "spelling_faults": 163,
+        "unseen_words": 213
+      },
+      "by_op": {
+        "devanagari_autocorrect": 163,
+        "devanagari_compose": 288,
+        "devanagari_delete": 30,
+        "devanagari_suggest": 252,
+        "english_suggest": 445,
+        "glide_match": 49,
+        "next_word": 332,
+        "overlay_mutate": 23,
+        "romanized_autocommit": 643,
+        "romanized_suggest": 5434,
+        "smart_phrase_load": 2,
+        "smart_phrase_match": 202,
+        "smart_phrase_search": 16
+      },
+      "eval_tracks": {
+        "backspace_retype": 12,
+        "capitals": 50,
+        "english_preserve": 121,
+        "glide": 49,
+        "next_word": 45,
+        "next_word_sentence": 262,
+        "personal_word": 17,
+        "private_isolation": 4,
+        "romanized_sentence_word": 380,
+        "romanized_word": 329,
+        "smart_phrase": 36,
+        "spelling_protected": 70,
+        "spelling_typo": 80,
+        "unicode": 25
+      }
+    },
+    "heldout_final.jsonl": {
+      "description": "Independent v3_heldout stream reserved strictly for final reporting.",
+      "sha256": "80613c56a8e742a16efb2bc317a08117b37d50bae1181f8f0b02f2069c134c74",
+      "size_bytes": 1711492,
+      "total_events": 3491,
+      "timed_events": 3405,
+      "by_op_class": {
+        "auto_commit": 321,
+        "mixed_english": 420,
+        "next_word": 169,
+        "romanized_typing": 2495
+      },
+      "by_op": {
+        "next_word": 169,
+        "romanized_autocommit": 321,
+        "romanized_suggest": 2915
+      },
+      "eval_tracks": {
+        "english_preserve": 50,
+        "next_word_sentence": 152,
+        "romanized_sentence_word": 204,
+        "romanized_word": 152
+      }
+    }
+  }
+}

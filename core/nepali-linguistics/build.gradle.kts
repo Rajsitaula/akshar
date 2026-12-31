@@ -30,6 +30,16 @@ kotlin {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
+        val mainCompilation = compilations.getByName("main")
+        compilations.create("rustBench") {
+            associateWith(mainCompilation)
+            defaultSourceSet {
+                kotlin.srcDir(rootProject.file("benchmarks/rust-core/jvm-runner/src"))
+                dependencies {
+                    implementation(libs.kotlinx.serialization.json)
+                }
+            }
+        }
     }
 
     // iOS: NepaliLinguisticsKit static framework for every Apple target, bundled into one XCFramework
@@ -98,6 +108,23 @@ tasks.register<JavaExec>("writeGoldenVectors") {
     classpath(jvmTest.output.allOutputs, jvmTest.runtimeDependencyFiles)
     mainClass.set("org.akshar.linguistics.vectors.GoldenVectorsKt")
     workingDir = rootProject.projectDir
+}
+
+tasks.register("prepareRustBench") {
+    group = "verification"
+    description = "Compile benchmarks/rust-core JVM runner outside commonMain and write its classpath"
+    val rustBench = kotlin.jvm().compilations.getByName("rustBench")
+    dependsOn(rustBench.compileTaskProvider)
+    val cpFile = layout.buildDirectory.file("rust-bench/classpath.txt")
+    outputs.file(cpFile)
+    doLast {
+        val cp = (rustBench.output.allOutputs.files + rustBench.runtimeDependencyFiles.files)
+            .joinToString(File.pathSeparator) { it.absolutePath }
+        cpFile.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(cp)
+        }
+    }
 }
 
 if (webTarget) {
