@@ -457,7 +457,12 @@ class HybridTransliterationCoordinator(
         }
 
         val rankedDeva = scoredDeva.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
+            .sortedWith(
+                Comparator { a, b ->
+                    val vCmp = b.value.compareTo(a.value)
+                    if (vCmp != 0) vCmp else a.key.compareTo(b.key)
+                },
+            )
         val devaSlots = if (maxCandidates <= 1) 1 else maxCandidates - 1
         val topDeva = rankedDeva.take(devaSlots)
 

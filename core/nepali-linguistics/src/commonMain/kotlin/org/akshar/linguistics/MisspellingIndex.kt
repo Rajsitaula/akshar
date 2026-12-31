@@ -77,9 +77,12 @@ internal class MisspellingIndex(entries: Iterable<Pair<NepaliCoreLexicon.Entry, 
             for (i in consonants.indices) probe(consonants.removeRange(i, i + 1), ordinal = i)
         }
         val found = best.values.sortedWith(
-            compareBy<Found> { it.distance }
-                .thenByDescending { it.slot.entry.frequency }
-                .thenBy { it.slot.entry.word },
+            Comparator { a, b ->
+                val dCmp = a.distance.compareTo(b.distance)
+                if (dCmp != 0) return@Comparator dCmp
+                val fCmp = b.slot.entry.frequency.compareTo(a.slot.entry.frequency)
+                if (fCmp != 0) fCmp else a.slot.entry.word.compareTo(b.slot.entry.word)
+            },
         )
         return found.take(MAX_MATCHES).mapIndexed { i, it ->
             val rival = found.getOrNull(1)

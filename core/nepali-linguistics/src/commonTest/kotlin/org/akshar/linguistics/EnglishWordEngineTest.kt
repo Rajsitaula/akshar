@@ -156,4 +156,56 @@ class EnglishWordEngineTest {
         // Per-call engine overrides the constructor default.
         assertEquals("weather", RomanizedNepaliTransliterator().transliterate("weather", englishEngine = en).first().text)
     }
+
+    @Test
+    fun singlePassFromTsvMatchesReferenceParseTsvOnEdgeCases() {
+        val cases = listOf(
+            // BOM, CRLF, akshar-dict-v1 linear 255 scaling, column title, duplicates across case & tiers.
+            "\uFEFF# akshar-dict-v1 locale=en-US\r\n" +
+                "word\tfreq\tflags\r\n" +
+                "Apple\t100\t16\r\n" +
+                "Apple\t200\t36\r\n" +
+                "apple\t50\t1\r\n" +
+                "Banana\t128\t0\r\n" +
+                "BANANA\t255\t0\r\n" +
+                "don't\t150\t0\r\n" +
+                "co-op\r\n" +
+                "  zebra  \t10\t0\r\n",
+            // Raw corpus counts > 1000 where a non-Latin row sets rawMax, plus whitespace-separated rows.
+            "नेपाल\t100000\t0\n" +
+                "hello   5000   0\n" +
+                "Hello\t500\t1\n" +
+                "world\n" +
+                "world\t2000\t0\n" +
+                "Zero\t0\t-3\n" +
+                "Neg\t-10\t0\n",
+            // Empty / comment-only falls back to built-in starter.
+            "\uFEFF# comments only\n\n   \n",
+        )
+        val queries = listOf(
+            "apple", "Apple", "banana", "Banana", "don't", "co-op",
+            "zebra", "hello", "Hello", "world", "zero", "Zero", "neg", "Neg", "the",
+        )
+        for (tsv in cases) {
+            val fast = EnglishWordEngine.fromTsv(tsv)
+            val ref = EnglishWordEngine(rows = AksharDictionaryLoader.parseTsv(tsv))
+            assertEquals(ref.usesBuiltInStarter, fast.usesBuiltInStarter)
+            assertEquals(ref.size, fast.size)
+            assertEquals(
+                ref.topWords(100, allowPossiblyOffensive = true),
+                fast.topWords(100, allowPossiblyOffensive = true),
+            )
+            assertEquals(
+                ref.topWords(100, allowPossiblyOffensive = false),
+                fast.topWords(100, allowPossiblyOffensive = false),
+            )
+            for (q in queries) {
+                assertEquals(ref.isKnownEnglishWord(q), fast.isKnownEnglishWord(q), "isKnown($q)")
+                assertEquals(ref.frequencyOf(q), fast.frequencyOf(q), "freq($q)")
+                assertEquals(ref.isPossiblyOffensive(q), fast.isPossiblyOffensive(q), "offensive($q)")
+                assertEquals(ref.wordsWithPrefix(q.take(2), 10, true), fast.wordsWithPrefix(q.take(2), 10, true))
+                assertEquals(ref.suggest(q), fast.suggest(q), "suggest($q)")
+            }
+        }
+    }
 }

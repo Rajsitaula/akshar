@@ -195,10 +195,15 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
                 SortedRomanIndex(emptyArray(), emptyArray())
             } else {
                 val sorted = pairs.sortedWith(
-                    compareBy<Pair<PersonalWord, String>> { it.second }
-                        .thenByDescending { it.first.isExplicit }
-                        .thenByDescending { it.first.frequency }
-                        .thenBy { it.first.word },
+                    Comparator { a, b ->
+                        val kCmp = a.second.compareTo(b.second)
+                        if (kCmp != 0) return@Comparator kCmp
+                        if (a.first.isExplicit != b.first.isExplicit) {
+                            return@Comparator if (a.first.isExplicit) -1 else 1
+                        }
+                        val fCmp = b.first.frequency.compareTo(a.first.frequency)
+                        if (fCmp != 0) fCmp else a.first.word.compareTo(b.first.word)
+                    },
                 )
                 SortedRomanIndex(
                     keys = Array(sorted.size) { sorted[it].second },
@@ -215,6 +220,40 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
                 val grouped = HashMap<String, MutableList<UserBigram>>()
                 for (b in bigrams.values) {
                     grouped.getOrPut(lookupKey(b.previousWord)) { ArrayList() }.add(b)
+                }
+                grouped
+            }
+        }
+
+        /**
+         * Learned user bigrams indexed by `(prevKey -> (nextKey -> UserBigram))`, built lazily per
+         * immutable snapshot so [userBigramWeight] avoids composite key allocations and skips
+         * normalizing `nextWord` whenever `prevKey` has no learned bigrams.
+         */
+        internal val bigramsByPrevAndNext: Map<String, Map<String, UserBigram>> by lazy {
+            if (bigrams.isEmpty()) {
+                emptyMap()
+            } else {
+                val grouped = HashMap<String, HashMap<String, UserBigram>>()
+                for (b in bigrams.values) {
+                    grouped.getOrPut(lookupKey(b.previousWord)) { HashMap() }[lookupKey(b.nextWord)] = b
+                }
+                grouped
+            }
+        }
+
+        /**
+         * Learned rejections indexed by `(rawKey -> (rejectedKey -> Rejection))`, built lazily per
+         * immutable snapshot so [rejectionCount] avoids composite key allocations and skips
+         * normalizing `rejectedText` whenever `rawTyped` has no recorded rejections.
+         */
+        internal val rejectionsByRaw: Map<String, Map<String, Rejection>> by lazy {
+            if (rejections.isEmpty()) {
+                emptyMap()
+            } else {
+                val grouped = HashMap<String, HashMap<String, Rejection>>()
+                for (r in rejections.values) {
+                    grouped.getOrPut(lookupKey(r.rawTyped)) { HashMap() }[lookupKey(r.rejectedText)] = r
                 }
                 grouped
             }
@@ -398,22 +437,34 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
     }
 
     /** Personal words whose lookup key starts with [prefix], most frequent first. */
-    fun personalWordsWithPrefix(prefix: String, localeTag: String? = null, limit: Int = Int.MAX_VALUE): List<PersonalWord> {
-        val key = lookupKey(prefix)
-        if (key.isEmpty() || limit <= 0) return emptyList()
+    fun personalWordsWithPrefix(
+        prefix: String,
+        localeTag: String? = null,
+        limit: Int = Int.MAX_VALUE,
+    ): List<PersonalWord> {
+        if (limit <= 0) return emptyList()
         val s = snapshot
         if (s.words.isEmpty()) return emptyList()
+        val key = lookupKey(prefix)
+        if (key.isEmpty()) return emptyList()
         val keys = s.sortedWordKeys
         val result = ArrayList<PersonalWord>()
         var i = lowerBound(keys, key)
         while (i < keys.size && keys[i].startsWith(key)) {
             val w = s.words.getValue(keys[i])
-            if (!s.blocked.containsKey(keys[i]) && (localeTag == null || w.localeTag == localeTag)) {
+            if ((s.blocked.isEmpty() || !s.blocked.containsKey(keys[i])) &&
+                (localeTag == null || w.localeTag == localeTag)
+            ) {
                 result.add(w)
             }
             i++
         }
-        result.sortWith(compareByDescending<PersonalWord> { it.frequency }.thenBy { it.word })
+        result.sortWith(
+            Comparator { a, b ->
+                val fCmp = b.frequency.compareTo(a.frequency)
+                if (fCmp != 0) fCmp else a.word.compareTo(b.word)
+            },
+        )
         return if (result.size > limit) result.subList(0, limit).toList() else result
     }
 
@@ -424,10 +475,10 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
      */
     fun personalWordsWithRomanPrefix(token: String, limit: Int = Int.MAX_VALUE): List<PersonalWord> {
         if (limit <= 0) return emptyList()
-        val trimmed = token.trim().lowercase()
-        if (trimmed.length < MIN_ROMAN_PREFIX_LENGTH) return emptyList()
         val s = snapshot
         if (s.words.isEmpty()) return emptyList()
+        val trimmed = token.trim().lowercase()
+        if (trimmed.length < MIN_ROMAN_PREFIX_LENGTH) return emptyList()
         val queryKeys = NepaliPhonetics.looseKeys(trimmed)
         if (queryKeys.isEmpty()) return emptyList()
         val index = s.sortedRomanIndex
@@ -451,9 +502,11 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         }
         if (matched.isEmpty()) return emptyList()
         val result = matched.values.sortedWith(
-            compareByDescending<PersonalWord> { it.isExplicit }
-                .thenByDescending { it.frequency }
-                .thenBy { it.word },
+            Comparator { a, b ->
+                if (a.isExplicit != b.isExplicit) return@Comparator if (a.isExplicit) -1 else 1
+                val fCmp = b.frequency.compareTo(a.frequency)
+                if (fCmp != 0) fCmp else a.word.compareTo(b.word)
+            },
         )
         return if (result.size > limit) result.subList(0, limit).toList() else result
     }
@@ -892,9 +945,12 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         return entries
             .filter { it.isActive }
             .sortedWith(
-                compareByDescending<RomanizedPreference> { it.netAccepts }
-                    .thenByDescending { it.lastUsedEpochDay }
-                    .thenBy { it.targetWord },
+                Comparator { a, b ->
+                    val nCmp = b.netAccepts.compareTo(a.netAccepts)
+                    if (nCmp != 0) return@Comparator nCmp
+                    val dCmp = b.lastUsedEpochDay.compareTo(a.lastUsedEpochDay)
+                    if (dCmp != 0) dCmp else a.targetWord.compareTo(b.targetWord)
+                },
             )
     }
 
@@ -908,9 +964,10 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         val s = snapshot
         if (s.romanPreferences.isEmpty()) return 0.0
         val rawKey = lookupKey(romanInput)
-        val candKey = lookupKey(candidate)
-        if (rawKey.isEmpty() || candKey.isEmpty() || s.blocked.containsKey(candKey)) return 0.0
+        if (rawKey.isEmpty()) return 0.0
         val entries = s.romanPreferences[rawKey] ?: return 0.0
+        val candKey = lookupKey(candidate)
+        if (candKey.isEmpty() || (s.blocked.isNotEmpty() && s.blocked.containsKey(candKey))) return 0.0
         val pref = entries.firstOrNull { lookupKey(it.targetWord) == candKey } ?: return 0.0
         val net = pref.netAccepts
         if (net <= 0) return 0.0
@@ -1175,7 +1232,9 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
     fun rejectionCount(rawTyped: String, rejectedText: String): Int {
         val s = snapshot
         if (s.rejections.isEmpty()) return 0
-        return s.rejections[rejectionKey(rawTyped, rejectedText)]?.count ?: 0
+        val rawKey = lookupKey(rawTyped)
+        val byRejected = s.rejectionsByRaw[rawKey] ?: return 0
+        return byRejected[lookupKey(rejectedText)]?.count ?: 0
     }
 
     /** `true` when correcting [rawTyped] into [candidate] was rejected at least [REJECTION_SUPPRESS_THRESHOLD] times. */
@@ -1225,11 +1284,13 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
     fun userBigramWeight(previousWord: String, nextWord: String): Int {
         val s = snapshot
         if (s.bigrams.isEmpty()) return 0
-        val prev = canonical(previousWord)
-        val next = canonical(nextWord)
-        if (prev.isEmpty() || next.isEmpty()) return 0
-        if (s.blocked.containsKey(lookupKey(next))) return 0
-        val entry = s.bigrams[bigramKey(prev, next)] ?: return 0
+        val prevKey = lookupKey(previousWord)
+        if (prevKey.isEmpty()) return 0
+        val byNext = s.bigramsByPrevAndNext[prevKey] ?: return 0
+        val nextKey = lookupKey(nextWord)
+        if (nextKey.isEmpty()) return 0
+        if (s.blocked.isNotEmpty() && s.blocked.containsKey(nextKey)) return 0
+        val entry = byNext[nextKey] ?: return 0
         return countToBigramWeight(entry.count)
     }
 
@@ -1241,10 +1302,19 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         val prevKey = lookupKey(previousWord)
         if (prevKey.isEmpty()) return emptyList()
         val entries = s.bigramsByPrevious[prevKey] ?: return emptyList()
-        return entries
-            .filter { !s.blocked.containsKey(lookupKey(it.nextWord)) }
+        val filtered = if (s.blocked.isEmpty()) {
+            entries
+        } else {
+            entries.filter { !s.blocked.containsKey(lookupKey(it.nextWord)) }
+        }
+        return filtered
             .map { it.nextWord to countToBigramWeight(it.count) }
-            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+            .sortedWith(
+                Comparator { a, b ->
+                    val wCmp = b.second.compareTo(a.second)
+                    if (wCmp != 0) wCmp else a.first.compareTo(b.first)
+                },
+            )
             .take(limit)
     }
 
@@ -1279,8 +1349,8 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         if (s.wordUsages.isEmpty()) return 0.0
         val key = lookupKey(word)
         if (key.isEmpty()) return 0.0
-        if (s.blocked.containsKey(key)) return 0.0
         val usage = s.wordUsages[key] ?: return 0.0
+        if (s.blocked.isNotEmpty() && s.blocked.containsKey(key)) return 0.0
         if (usage.count <= 0) return 0.0
         val freqPart = USAGE_FREQ_WEIGHT * (ln(1.0 + usage.count.toDouble()) / ln(33.0)).coerceIn(0.0, 1.0)
         val age = (s.usageSeq - usage.lastUsedSeq).coerceAtLeast(0L).toDouble()

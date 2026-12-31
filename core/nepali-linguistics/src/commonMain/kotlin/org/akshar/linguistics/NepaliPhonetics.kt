@@ -89,10 +89,9 @@ internal object NepaliPhonetics {
     fun chatXhAsChh(lowerRoman: String): String =
         if ("xh" !in lowerRoman || lowerRoman.startsWith("exh")) lowerRoman else lowerRoman.replace("xh", "chh")
 
-    fun looseKey(latin: String): String = foldLooseKey(latin, LOOSE_RULES_CHAT)
+    fun looseKey(latin: String): String = foldLooseKey(latin, xAsKsh = false)
 
-    internal fun looseKey(latin: String, xAsKsh: Boolean): String =
-        foldLooseKey(latin, if (xAsKsh) LOOSE_RULES_SANSKRIT else LOOSE_RULES_CHAT)
+    internal fun looseKey(latin: String, xAsKsh: Boolean): String = foldLooseKey(latin, xAsKsh)
 
     /**
      * Generates all candidate loose keys for [latin]. When [latin] contains `'x'`, emits both the
@@ -100,33 +99,181 @@ internal object NepaliPhonetics {
      * (`x -> ksh/ks`, e.g. `xetra` -> `क्षेत्र`, `parikxa` -> `परीक्षा`).
      */
     fun looseKeys(latin: String): List<String> {
-        val chat = foldLooseKey(latin, LOOSE_RULES_CHAT)
-        if (!latin.any { it == 'x' || it == 'X' }) {
+        var hasX = false
+        for (i in 0 until latin.length) {
+            val c = latin[i]
+            if (c == 'x' || c == 'X') {
+                hasX = true
+                break
+            }
+        }
+        val chat = foldLooseKey(latin, xAsKsh = false)
+        if (!hasX) {
             return if (chat.isEmpty()) emptyList() else listOf(chat)
         }
-        val sanskrit = foldLooseKey(latin, LOOSE_RULES_SANSKRIT)
+        val sanskrit = foldLooseKey(latin, xAsKsh = true)
         val out = ArrayList<String>(2)
         if (chat.isNotEmpty()) out.add(chat)
         if (sanskrit.isNotEmpty() && sanskrit != chat) out.add(sanskrit)
         return out
     }
 
-    private fun foldLooseKey(latin: String, rules: List<Pair<String, String>>): String {
-        val sb = StringBuilder(latin.length)
-        for (ch in latin) {
-            val c = ch.lowercaseChar()
-            if (c in 'a'..'z') sb.append(c)
+    /**
+     * Single-pass equivalent of the ordered loose-key replacement rules:
+     * `chh->c`, `ch->c`, `ksh->ks`, `x->c|ks`, `sh->s`, `ph->p`, `f->p`, `kh->k`, `gh->g`,
+     * `jh->j`, `th->t`, `dh->d`, `bh->b`, `rh->r`, `w->b`, `v->b`, `q->k`, `z->j`, `jn->gy`,
+     * `ee->i`, `oo->u`, `ou->au`, followed by adjacent deduplication and trailing `'a'` strip.
+     */
+    private fun foldLooseKey(latin: String, xAsKsh: Boolean): String {
+        val len = latin.length
+        if (len == 0) return ""
+        var allLowerAscii = true
+        for (i in 0 until len) {
+            if (latin[i] !in 'a'..'z') {
+                allLowerAscii = false
+                break
+            }
         }
-        var s = sb.toString()
-        for ((from, to) in rules) {
-            if (s.contains(from)) s = s.replace(from, to)
+        val src: CharSequence
+        val n: Int
+        if (allLowerAscii) {
+            src = latin
+            n = len
+        } else {
+            val filtered = CharArray(len)
+            var count = 0
+            for (i in 0 until len) {
+                val ch = latin[i]
+                val c = if (ch in 'A'..'Z') (ch.code + 32).toChar() else ch.lowercaseChar()
+                if (c in 'a'..'z') filtered[count++] = c
+            }
+            if (count == 0) return ""
+            src = CharArraySequence(filtered, count)
+            n = count
         }
-        val out = StringBuilder(s.length)
-        for (c in s) {
-            if (out.isEmpty() || out[out.length - 1] != c) out.append(c)
+
+        val out = CharArray(if (xAsKsh) n * 2 else n)
+        var outLen = 0
+        var i = 0
+        while (i < n) {
+            val c = src[i]
+            val next = if (i + 1 < n) src[i + 1] else '\u0000'
+            val next2 = if (i + 2 < n) src[i + 2] else '\u0000'
+            val next3 = if (i + 3 < n) src[i + 3] else '\u0000'
+            when (c) {
+                'c' -> {
+                    if (outLen == 0 || out[outLen - 1] != 'c') out[outLen++] = 'c'
+                    i += if (next == 'h') {
+                        if (next2 == 'h') {
+                            if (next3 == 'h') 4 else 3
+                        } else {
+                            2
+                        }
+                    } else {
+                        1
+                    }
+                }
+                'k' -> {
+                    if (next == 's' && next2 == 'h') {
+                        if (outLen == 0 || out[outLen - 1] != 'k') out[outLen++] = 'k'
+                        if (outLen == 0 || out[outLen - 1] != 's') out[outLen++] = 's'
+                        i += if (next3 == 'h') 4 else 3
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'k') out[outLen++] = 'k'
+                        i += if (next == 'h') 2 else 1
+                    }
+                }
+                'x' -> {
+                    if (xAsKsh) {
+                        if (outLen == 0 || out[outLen - 1] != 'k') out[outLen++] = 'k'
+                        if (outLen == 0 || out[outLen - 1] != 's') out[outLen++] = 's'
+                        i += if (next == 'h') 2 else 1
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'c') out[outLen++] = 'c'
+                        i++
+                    }
+                }
+                's', 'p', 'g', 't', 'd', 'b', 'r' -> {
+                    if (outLen == 0 || out[outLen - 1] != c) out[outLen++] = c
+                    i += if (next == 'h') 2 else 1
+                }
+                'f' -> {
+                    if (outLen == 0 || out[outLen - 1] != 'p') out[outLen++] = 'p'
+                    i++
+                }
+                'j' -> {
+                    if (next == 'h') {
+                        if (next2 == 'n') {
+                            if (outLen == 0 || out[outLen - 1] != 'g') out[outLen++] = 'g'
+                            if (outLen == 0 || out[outLen - 1] != 'y') out[outLen++] = 'y'
+                            i += 3
+                        } else {
+                            if (outLen == 0 || out[outLen - 1] != 'j') out[outLen++] = 'j'
+                            i += 2
+                        }
+                    } else if (next == 'n') {
+                        if (outLen == 0 || out[outLen - 1] != 'g') out[outLen++] = 'g'
+                        if (outLen == 0 || out[outLen - 1] != 'y') out[outLen++] = 'y'
+                        i += 2
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'j') out[outLen++] = 'j'
+                        i++
+                    }
+                }
+                'z' -> {
+                    if (next == 'n') {
+                        if (outLen == 0 || out[outLen - 1] != 'g') out[outLen++] = 'g'
+                        if (outLen == 0 || out[outLen - 1] != 'y') out[outLen++] = 'y'
+                        i += 2
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'j') out[outLen++] = 'j'
+                        i++
+                    }
+                }
+                'w', 'v' -> {
+                    if (outLen == 0 || out[outLen - 1] != 'b') out[outLen++] = 'b'
+                    i++
+                }
+                'q' -> {
+                    if (outLen == 0 || out[outLen - 1] != 'k') out[outLen++] = 'k'
+                    i++
+                }
+                'e' -> {
+                    if (next == 'e') {
+                        if (outLen == 0 || out[outLen - 1] != 'i') out[outLen++] = 'i'
+                        i += 2
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'e') out[outLen++] = 'e'
+                        i++
+                    }
+                }
+                'o' -> {
+                    if (next == 'o') {
+                        if (outLen == 0 || out[outLen - 1] != 'u') out[outLen++] = 'u'
+                        i += 2
+                    } else if (next == 'u') {
+                        if (outLen == 0 || out[outLen - 1] != 'a') out[outLen++] = 'a'
+                        if (outLen == 0 || out[outLen - 1] != 'u') out[outLen++] = 'u'
+                        i += 2
+                    } else {
+                        if (outLen == 0 || out[outLen - 1] != 'o') out[outLen++] = 'o'
+                        i++
+                    }
+                }
+                else -> {
+                    if (outLen == 0 || out[outLen - 1] != c) out[outLen++] = c
+                    i++
+                }
+            }
         }
-        if (out.length > 1 && out[out.length - 1] == 'a') out.setLength(out.length - 1)
-        return out.toString()
+        if (outLen > 1 && out[outLen - 1] == 'a') outLen--
+        return out.concatToString(0, outLen)
+    }
+
+    private class CharArraySequence(private val chars: CharArray, override val length: Int) : CharSequence {
+        override fun get(index: Int): Char = chars[index]
+        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+            chars.concatToString(startIndex, endIndex)
     }
 
     fun skeleton(looseKey: String): String {
@@ -145,17 +292,35 @@ internal object NepaliPhonetics {
         return 1.0 - levenshtein(a, b).toDouble() / maxLen
     }
 
+    /** Zero-allocation [similarity] reusing caller-provided `IntArray` scratch rows when large enough. */
+    internal fun similarity(a: String, b: String, prevBuf: IntArray, curBuf: IntArray): Double {
+        if (a == b) return 1.0
+        val maxLen = maxOf(a.length, b.length)
+        if (maxLen == 0) return 1.0
+        return 1.0 - levenshtein(a, b, prevBuf, curBuf).toDouble() / maxLen
+    }
+
     /**
      * Collapses pure Devanagari vowel-length markers (`aa`->`a`, `ii`->`i`, `uu`->`u`) in an
      * internal [romanize] string so single-vowel Romanized typing (`pat`, `mar`, `dan`, `nam`)
      * matches words containing `ा`/`ी`/`ू` on equal footing with short-vowel words.
      */
     fun singleVowelRoman(romanized: String): String {
-        val sb = StringBuilder(romanized.length)
-        var i = 0
-        while (i < romanized.length) {
+        val len = romanized.length
+        var hasDouble = false
+        for (i in 0 until len - 1) {
             val c = romanized[i]
-            if (i + 1 < romanized.length && romanized[i + 1] == c && (c == 'a' || c == 'i' || c == 'u')) {
+            if ((c == 'a' || c == 'i' || c == 'u') && romanized[i + 1] == c) {
+                hasDouble = true
+                break
+            }
+        }
+        if (!hasDouble) return romanized
+        val sb = StringBuilder(len)
+        var i = 0
+        while (i < len) {
+            val c = romanized[i]
+            if (i + 1 < len && romanized[i + 1] == c && (c == 'a' || c == 'i' || c == 'u')) {
                 sb.append(c)
                 i += 2
             } else {
@@ -186,9 +351,17 @@ internal object NepaliPhonetics {
         strictAspiration: Boolean = false,
         precomputedQueryNoKsha: String? = null,
         precomputedQueryVBhNoKsha: String? = null,
+        precomputedTargetNoKsha: String? = null,
+        buf0: DoubleArray? = null,
+        buf1: DoubleArray? = null,
+        buf2: DoubleArray? = null,
     ): Double {
         val hasKsha = devanagariWord.contains("\u0915\u094D\u0937")
-        val targetKey = fineKey(romanizedWord, vAsBh = false, xAsKsh = hasKsha)
+        val targetKey = if (!hasKsha && precomputedTargetNoKsha != null) {
+            precomputedTargetNoKsha
+        } else {
+            fineKey(romanizedWord, vAsBh = false, xAsKsh = hasKsha)
+        }
         if (targetKey.isEmpty()) return 0.0
         val queryStandard = if (!hasKsha && precomputedQueryNoKsha != null) {
             precomputedQueryNoKsha
@@ -196,14 +369,15 @@ internal object NepaliPhonetics {
             fineKey(lowerLatin, vAsBh = false, xAsKsh = hasKsha)
         }
         if (queryStandard.isEmpty()) return 0.0
-        var best = fineSimilarity(queryStandard, targetKey, strictAspiration)
+        var best = fineSimilarity(queryStandard, targetKey, strictAspiration, buf0, buf1, buf2)
         if (lowerLatin.any { it == 'v' || it == 'w' } && devanagariWord.contains('\u092D')) {
             val queryVBh = if (!hasKsha && precomputedQueryVBhNoKsha != null) {
                 precomputedQueryVBhNoKsha
             } else {
                 fineKey(lowerLatin, vAsBh = true, xAsKsh = hasKsha)
             }
-            val vBhSim = (fineSimilarity(queryVBh, targetKey, strictAspiration) - 0.03).coerceAtLeast(0.0)
+            val vBhSim = (fineSimilarity(queryVBh, targetKey, strictAspiration, buf0, buf1, buf2) - 0.03)
+                .coerceAtLeast(0.0)
             if (vBhSim > best) best = vBhSim
         }
         return best
@@ -219,9 +393,10 @@ internal object NepaliPhonetics {
         lowerLatin: String,
         romanizedWord: String,
         precomputedQueryNoKsha: String? = null,
+        precomputedTargetNoKsha: String? = null,
     ): Int {
         val q = precomputedQueryNoKsha ?: fineKey(lowerLatin, vAsBh = false, xAsKsh = false)
-        val t = fineKey(romanizedWord, vAsBh = false, xAsKsh = false)
+        val t = precomputedTargetNoKsha ?: fineKey(romanizedWord, vAsBh = false, xAsKsh = false)
         return unrequestedAspirationCountFromKeys(q, t)
     }
 
@@ -289,25 +464,59 @@ internal object NepaliPhonetics {
         if (sb.isEmpty() || sb[sb.length - 1] != v) sb.append(v)
     }
 
-    private fun fineSimilarity(a: String, b: String, strictAspiration: Boolean = false): Double {
+    private fun fineSimilarity(
+        a: String,
+        b: String,
+        strictAspiration: Boolean = false,
+        buf0: DoubleArray? = null,
+        buf1: DoubleArray? = null,
+        buf2: DoubleArray? = null,
+    ): Double {
         if (a == b) return 1.0
         val maxLen = maxOf(a.length, b.length)
         if (maxLen == 0) return 1.0
-        val subFn: (Char, Char) -> Double = if (strictAspiration) ::fineSubCostStrict else ::fineSubCost
-        val insDelFn: (Char, Char?) -> Double = if (strictAspiration) {
-            { c, _ -> fineInsDelCostStrict(c) }
+        val needed = b.length + 1
+        val b0: DoubleArray
+        val b1: DoubleArray
+        val b2: DoubleArray
+        if (buf0 != null && buf1 != null && buf2 != null &&
+            buf0.size >= needed && buf1.size >= needed && buf2.size >= needed
+        ) {
+            b0 = buf0
+            b1 = buf1
+            b2 = buf2
         } else {
-            { c, _ -> fineInsDelCost(c) }
+            b0 = DoubleArray(needed)
+            b1 = DoubleArray(needed)
+            b2 = DoubleArray(needed)
         }
-        val d = WeightedEditDistance.distance(
-            a = a,
-            b = b,
-            maxCost = maxLen.toDouble(),
-            substitution = subFn,
-            insertion = insDelFn,
-            deletion = insDelFn,
-            transposition = 0.85,
-        )
+        val d = if (strictAspiration) {
+            WeightedEditDistance.distance(
+                a = a,
+                b = b,
+                maxCost = maxLen.toDouble(),
+                buf0 = b0,
+                buf1 = b1,
+                buf2 = b2,
+                substitution = { x, y -> fineSubCostStrict(x, y) },
+                insertion = { c, _ -> fineInsDelCostStrict(c) },
+                deletion = { c, _ -> fineInsDelCostStrict(c) },
+                transposition = 0.85,
+            )
+        } else {
+            WeightedEditDistance.distance(
+                a = a,
+                b = b,
+                maxCost = maxLen.toDouble(),
+                buf0 = b0,
+                buf1 = b1,
+                buf2 = b2,
+                substitution = { x, y -> fineSubCost(x, y) },
+                insertion = { c, _ -> fineInsDelCost(c) },
+                deletion = { c, _ -> fineInsDelCost(c) },
+                transposition = 0.85,
+            )
+        }
         if (d == WeightedEditDistance.EXCEEDED) return 0.0
         return (1.0 - d / maxLen).coerceIn(0.0, 1.0)
     }
@@ -354,58 +563,33 @@ internal object NepaliPhonetics {
     fun levenshtein(a: String, b: String): Int {
         if (a.isEmpty()) return b.length
         if (b.isEmpty()) return a.length
-        var prev = IntArray(b.length + 1) { it }
-        var cur = IntArray(b.length + 1)
+        val needed = b.length + 1
+        return levenshtein(a, b, IntArray(needed), IntArray(needed))
+    }
+
+    internal fun levenshtein(a: String, b: String, prevBuf: IntArray, curBuf: IntArray): Int {
+        if (a.isEmpty()) return b.length
+        if (b.isEmpty()) return a.length
+        val m = b.length
+        val needed = m + 1
+        var prev = if (prevBuf.size >= needed) prevBuf else IntArray(needed)
+        var cur = if (curBuf.size >= needed) curBuf else IntArray(needed)
+        for (j in 0..m) prev[j] = j
         for (i in 1..a.length) {
+            val ca = a[i - 1]
             cur[0] = i
-            for (j in 1..b.length) {
-                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-                cur[j] = minOf(minOf(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost)
+            for (j in 1..m) {
+                val cost = if (ca == b[j - 1]) 0 else 1
+                val bestDelIns = if (cur[j - 1] < prev[j]) cur[j - 1] + 1 else prev[j] + 1
+                val sub = prev[j - 1] + cost
+                cur[j] = if (bestDelIns < sub) bestDelIns else sub
             }
             val tmp = prev
             prev = cur
             cur = tmp
         }
-        return prev[b.length]
+        return prev[m]
     }
-
-    /** Shared folding rules after handling `'x'`; longer patterns first. */
-    private val COMMON_LOOSE_RULES: List<Pair<String, String>> = listOf(
-        "sh" to "s",
-        "ph" to "p",
-        "f" to "p",
-        "kh" to "k",
-        "gh" to "g",
-        "jh" to "j",
-        "th" to "t",
-        "dh" to "d",
-        "bh" to "b",
-        "rh" to "r",
-        "w" to "b",
-        "v" to "b",
-        "q" to "k",
-        "z" to "j",
-        "jn" to "gy",
-        "ee" to "i",
-        "oo" to "u",
-        "ou" to "au",
-    )
-
-    /** Ordered folding rules with Nepali chat `x -> chh (c)` mapping. */
-    private val LOOSE_RULES_CHAT: List<Pair<String, String>> = listOf(
-        "chh" to "c",
-        "ch" to "c",
-        "ksh" to "ks",
-        "x" to "c",
-    ) + COMMON_LOOSE_RULES
-
-    /** Ordered folding rules with Sanskrit `x -> ksh (ks)` mapping. */
-    private val LOOSE_RULES_SANSKRIT: List<Pair<String, String>> = listOf(
-        "chh" to "c",
-        "ch" to "c",
-        "ksh" to "ks",
-        "x" to "ks",
-    ) + COMMON_LOOSE_RULES
 
     private fun consonantRoman(c: Char): String = when (c) {
         '\u0915' -> "k"

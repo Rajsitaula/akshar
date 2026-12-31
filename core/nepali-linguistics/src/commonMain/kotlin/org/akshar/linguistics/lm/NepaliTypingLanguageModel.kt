@@ -186,7 +186,12 @@ class NepaliTypingLanguageModel(
         if (state == NO_HISTORY) return
         val cap = config.romanContextCap
         val best = scores.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
+            .sortedWith(
+                Comparator { a, b ->
+                    val vCmp = b.value.compareTo(a.value)
+                    if (vCmp != 0) vCmp else a.key.compareTo(b.key)
+                },
+            )
             .take(config.romanContextCandidates)
             .map { it.key }
         for (word in best) {
