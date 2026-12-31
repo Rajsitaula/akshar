@@ -170,12 +170,12 @@ class SmartPhraseScreenshotTest {
     }
 
     @Composable
-    private fun PhraseList(palette: UtilitiesPalette) {
+    private fun PhraseList(palette: UtilitiesPalette, shown: List<SmartPhrase> = phrases) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            phrases.forEach { phrase ->
+            shown.forEach { phrase ->
                 SmartPhraseRow(phrase = phrase, palette = palette, onInsert = {}, onEdit = {}, onDelete = {})
             }
         }
@@ -213,8 +213,13 @@ class SmartPhraseScreenshotTest {
 
     @Test
     fun captureUndoLight() = capturePanel("smart-phrase-undo-light", isNight = false) {
-        PhraseList(it)
-        SmartPhraseUndoBanner(deletedPhrase = phrases[1], palette = it, onUndo = {}, onDismiss = {})
+        // As in SmartPhrasePanel: the banner floats over the bottom of the list.
+        Box(Modifier.fillMaxSize()) {
+            PhraseList(it, phrases - phrases[1])
+            Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                SmartPhraseUndoBanner(deletedPhrase = phrases[1], palette = it, onUndo = {}, onDismiss = {})
+            }
+        }
     }
 
     @Test
