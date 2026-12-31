@@ -162,6 +162,8 @@ object AksharSwipeTypingPolicy {
         "welcome", "bye", "later", "nepal", "kathmandu", "pokhara", "lalitpur", "bhaktapur",
     )
 
+    private const val CANDRABINDU_STR = "\u0901"
+
     /**
      * Memory bound on the dictionary entries of the Romanized glide vocabulary. It is kept above
      * the number of entries [NepaliCoreLexicon.swipeEntries] selects from the bundled dictionary.
@@ -261,13 +263,30 @@ object AksharSwipeTypingPolicy {
         maxEnglishWords: Int = 4_000,
         overlay: UserLexiconOverlay? = null,
     ): Map<String, Double> {
-        val vocab = LinkedHashMap<String, Double>(32_000)
+        val estCap = ((minOf(lexicon.size, maxLexiconEntries.coerceAtLeast(0)) * 5) / 2 + 4_096)
+            .coerceIn(1_024, 80_000)
+        val vocab = LinkedHashMap<String, Double>(estCap)
 
         fun putIfBetter(rawToken: String, weight: Double) {
-            val token = rawToken.trim().lowercase()
-            if (token.length !in 2..20) return
-            for (i in token.indices) {
-                if (token[i] !in 'a'..'z') return
+            val len = rawToken.length
+            var isCanonical = len in 2..20
+            if (isCanonical) {
+                for (i in 0 until len) {
+                    if (rawToken[i] !in 'a'..'z') {
+                        isCanonical = false
+                        break
+                    }
+                }
+            }
+            val token = if (isCanonical) {
+                rawToken
+            } else {
+                val normalized = rawToken.trim().lowercase()
+                if (normalized.length !in 2..20) return
+                for (i in 0 until normalized.length) {
+                    if (normalized[i] !in 'a'..'z') return
+                }
+                normalized
             }
             val clamped = weight.coerceIn(0.05, 1.0)
             val existing = vocab[token]
@@ -349,8 +368,10 @@ object AksharSwipeTypingPolicy {
         val topEntries = if (limit > 0) lexicon.swipeEntries(limit) else emptyList()
         for (entry in topEntries) {
             if (entry.isPossiblyOffensive) continue
-            val isStarter = entry.word in starterWords
-            val baseWeight = calibrateLexiconWeight(entry.frequency, isStarterCore = isStarter)
+            // Starter entries were already emitted in step 1 with their merged frequency and
+            // higher variant multiplier (0.96 vs 0.95), so re-processing them cannot change vocab.
+            if (entry.word in starterWords) continue
+            val baseWeight = calibrateLexiconWeight(entry.frequency, isStarterCore = false)
             for (alias in entry.aliases) {
                 putIfBetter(alias, baseWeight)
                 val singleAlias = collapseLongVowels(alias)
@@ -358,13 +379,15 @@ object AksharSwipeTypingPolicy {
                     putIfBetter(singleAlias, baseWeight)
                 }
             }
-            val roman = lexicon.romanizationOf(entry.word)
-            if (!roman.isNullOrEmpty()) {
+            // Non-starter entries from swipeEntries are already known binary-lexicon entries;
+            // romanize directly instead of repeating binaryIndex.contains() via romanizationOf().
+            val roman = RomanizedNepaliTransliterator.romanizeDevanagari(entry.word)
+            if (roman.isNotEmpty()) {
                 addInformalRomanVariants(
                     roman = roman,
                     baseWeight = baseWeight * 0.95,
                     devanagariWord = entry.word,
-                    richVariants = isStarter || entry.frequency >= 596,
+                    richVariants = entry.frequency >= 596,
                 )
             }
         }
@@ -1041,8 +1064,8 @@ object AksharSwipeTypingPolicy {
             emitForm(single.replace('w', 'v'), baseWeight * 0.94)
         }
 
-        if (devanagariWord.contains(DevanagariScript.CANDRABINDU)) {
-            val stripped = devanagariWord.replace(DevanagariScript.CANDRABINDU.toString(), "")
+        if (devanagariWord.indexOf(DevanagariScript.CANDRABINDU) >= 0) {
+            val stripped = devanagariWord.replace(CANDRABINDU_STR, "")
             val noNasalRoman = RomanizedNepaliTransliterator.romanizeDevanagari(stripped)
             if (noNasalRoman.isNotEmpty()) {
                 emitForm(collapseLongVowels(noNasalRoman), baseWeight * 0.94)
@@ -1180,11 +1203,24 @@ object AksharSwipeTypingPolicy {
      * people actually swipe (`saajhaa->sajha`, `haamii->hami`, `khetii->kheti`).
      */
     internal fun collapseLongVowels(roman: String): String {
-        val sb = StringBuilder(roman.length)
+        val len = roman.length
+        var firstDup = -1
         var i = 0
-        while (i < roman.length) {
+        while (i + 1 < len) {
             val c = roman[i]
-            if (i + 1 < roman.length && roman[i + 1] == c && (c == 'a' || c == 'i' || c == 'u')) {
+            if (roman[i + 1] == c && (c == 'a' || c == 'i' || c == 'u')) {
+                firstDup = i
+                break
+            }
+            i++
+        }
+        if (firstDup < 0) return roman
+        val sb = StringBuilder(len - 1)
+        sb.append(roman, 0, firstDup)
+        i = firstDup
+        while (i < len) {
+            val c = roman[i]
+            if (i + 1 < len && roman[i + 1] == c && (c == 'a' || c == 'i' || c == 'u')) {
                 sb.append(c)
                 i += 2
             } else {
