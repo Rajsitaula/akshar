@@ -121,32 +121,59 @@ class EnglishWordEngine(
         return i >= 0 && (flagBits[i] and DictionaryRow.FLAG_POSSIBLY_OFFENSIVE) != 0
     }
 
+    private fun isTopWordCandidate(i: Int, allowPossiblyOffensive: Boolean): Boolean {
+        if (!allowPossiblyOffensive && (flagBits[i] and DictionaryRow.FLAG_POSSIBLY_OFFENSIVE) != 0) return false
+        val key = keys[i]
+        if (key.length !in 2..20) return false
+        for (j in 0 until key.length) {
+            if (key[j] !in 'a'..'z') return false
+        }
+        return true
+    }
+
     /**
      * Returns up to [limit] highest-frequency non-offensive lowercase ASCII words (`a..z`, length
      * `2..20`) with normalized weights in `0.05..1.0` for offline English and bilingual swipe typing.
      */
     fun topWords(limit: Int = 20_000, allowPossiblyOffensive: Boolean = false): List<Pair<String, Double>> {
         if (limit <= 0 || keys.isEmpty()) return emptyList()
-        val indices = ArrayList<Int>(minOf(keys.size, limit * 2))
+        val counts = IntArray(1001)
+        var totalValid = 0
         for (i in keys.indices) {
-            if (!allowPossiblyOffensive && (flagBits[i] and DictionaryRow.FLAG_POSSIBLY_OFFENSIVE) != 0) continue
-            val key = keys[i]
-            if (key.length !in 2..20) continue
-            var allAsciiLower = true
-            for (j in key.indices) {
-                if (key[j] !in 'a'..'z') {
-                    allAsciiLower = false
-                    break
-                }
-            }
-            if (!allAsciiLower) continue
-            indices.add(i)
+            if (!isTopWordCandidate(i, allowPossiblyOffensive)) continue
+            counts[freqs[i].coerceIn(1, 1000)]++
+            totalValid++
         }
-        indices.sortWith(compareByDescending<Int> { freqs[it] }.thenBy { keys[it] })
-        val cap = minOf(limit, indices.size)
+        if (totalValid == 0) return emptyList()
+        val cap = minOf(limit, totalValid)
+        var remaining = cap
+        var minFreq = 1000
+        while (minFreq > 1 && remaining > counts[minFreq]) {
+            remaining -= counts[minFreq]
+            minFreq--
+        }
+        val offsets = IntArray(1001)
+        var cursor = 0
+        for (f in 1000 downTo minFreq) {
+            offsets[f] = cursor
+            cursor += if (f > minFreq) counts[f] else remaining
+        }
+        // `keys` is sorted ascending, so scanning `i` ascending preserves lexicographic order for ties.
+        val selected = IntArray(cap)
+        var tiesLeft = remaining
+        for (i in keys.indices) {
+            if (!isTopWordCandidate(i, allowPossiblyOffensive)) continue
+            val f = freqs[i].coerceIn(1, 1000)
+            if (f > minFreq) {
+                selected[offsets[f]++] = i
+            } else if (f == minFreq && tiesLeft > 0) {
+                selected[offsets[f]++] = i
+                tiesLeft--
+            }
+        }
         val out = ArrayList<Pair<String, Double>>(cap)
         for (idx in 0 until cap) {
-            val i = indices[idx]
+            val i = selected[idx]
             val weight = (freqs[i].coerceIn(1, 1000) / 1000.0).coerceIn(0.05, 1.0)
             out.add(keys[i] to weight)
         }
@@ -154,26 +181,41 @@ class EnglishWordEngine(
     }
 
     /** Dictionary words starting with [prefix] (case-insensitive), most frequent first, in display form. */
-    fun wordsWithPrefix(prefix: String, limit: Int = 8, allowPossiblyOffensive: Boolean = false): List<String> =
-        prefixIndices(prefix.trim().lowercase(), limit, allowPossiblyOffensive, null).map { display[it] }
+    fun wordsWithPrefix(prefix: String, limit: Int = 8, allowPossiblyOffensive: Boolean = false): List<String> {
+        val indices = prefixIndices(prefix.trim().lowercase(), limit, allowPossiblyOffensive, null)
+        if (indices.isEmpty()) return emptyList()
+        val out = ArrayList<String>(indices.size)
+        for (idx in indices) out.add(display[idx])
+        return out
+    }
 
-    private fun prefixIndices(lowerPrefix: String, limit: Int, allowOffensive: Boolean, overlay: UserLexiconOverlay?): List<Int> {
-        if (lowerPrefix.isEmpty() || limit <= 0) return emptyList()
+    private fun prefixIndices(
+        lowerPrefix: String,
+        limit: Int,
+        allowOffensive: Boolean,
+        overlay: UserLexiconOverlay?,
+    ): IntArray {
+        if (lowerPrefix.isEmpty() || limit <= 0) return EMPTY_INT_ARRAY
         val from = lowerBound(keys, lowerPrefix)
-        val best = ArrayList<Int>(limit + 1)
+        val best = IntArray(limit)
+        var size = 0
         var i = from
         while (i < keys.size && keys[i].startsWith(lowerPrefix)) {
-            if (allowed(i, allowOffensive, overlay)) {
-                var pos = best.size
-                while (pos > 0 && freqs[best[pos - 1]] < freqs[i]) pos--
-                if (pos < limit) {
-                    best.add(pos, i)
-                    if (best.size > limit) best.removeAt(best.size - 1)
+            val freq = freqs[i]
+            if (size < limit || freq > freqs[best[size - 1]]) {
+                if (allowed(i, allowOffensive, overlay)) {
+                    var pos = if (size < limit) size else limit - 1
+                    while (pos > 0 && freqs[best[pos - 1]] < freq) {
+                        best[pos] = best[pos - 1]
+                        pos--
+                    }
+                    best[pos] = i
+                    if (size < limit) size++
                 }
             }
             i++
         }
-        return best
+        return if (size == limit) best else best.copyOf(size)
     }
 
     private fun allowed(i: Int, allowOffensive: Boolean, overlay: UserLexiconOverlay?): Boolean {
@@ -210,8 +252,12 @@ class EnglishWordEngine(
         val next = m.entries.filter { (w, _) ->
             val i = indexOf(w)
             (i < 0 || allowed(i, allowPossiblyOffensive, activeOverlay)) && activeOverlay?.isBlocked(w) != true
-        }.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenByDescending { frequencyOf(it.key) })
-            .take(maxCandidates)
+        }.sortedWith(
+            Comparator { a, b ->
+                val vCmp = b.value.compareTo(a.value)
+                if (vCmp != 0) vCmp else frequencyOf(b.key).compareTo(frequencyOf(a.key))
+            },
+        ).take(maxCandidates)
         val total = next.sumOf { it.value }.toDouble()
         return next.map { (w, weight) ->
             val i = indexOf(w)
@@ -223,14 +269,25 @@ class EnglishWordEngine(
     internal data class Correction(val index: Int, val cost: Double)
 
     /** Dictionary words within a small weighted edit distance of [lowerToken], cheapest first. */
-    internal fun corrections(lowerToken: String, maxCost: Double, allowOffensive: Boolean, overlay: UserLexiconOverlay?): List<Correction> {
-        val found = HashMap<Int, Double>()
+    internal fun corrections(
+        lowerToken: String,
+        maxCost: Double,
+        allowOffensive: Boolean,
+        overlay: UserLexiconOverlay?,
+    ): List<Correction> {
+        var foundIds = IntArray(16)
+        var foundCount = 0
+        var firstCost = 0.0
+        var found: HashMap<Int, Double>? = null
         val n = lowerToken.length
         var buf0 = DoubleArray(n + 4)
         var buf1 = DoubleArray(n + 4)
         var buf2 = DoubleArray(n + 4)
         fun consider(i: Int) {
-            if (i < 0 || keys[i] == lowerToken || found.containsKey(i)) return
+            if (i < 0 || keys[i] == lowerToken) return
+            for (k in 0 until foundCount) {
+                if (foundIds[k] == i) return
+            }
             if (!allowed(i, allowOffensive, overlay)) return
             val w = keys[i]
             val needed = w.length + 1
@@ -240,7 +297,20 @@ class EnglishWordEngine(
                 buf2 = DoubleArray(needed)
             }
             val d = costWithScratch(lowerToken, w, maxCost, buf0, buf1, buf2)
-            if (d <= maxCost) found[i] = d
+            if (d <= maxCost) {
+                if (foundCount == foundIds.size) foundIds = foundIds.copyOf(foundIds.size * 2)
+                foundIds[foundCount] = i
+                if (foundCount == 0) {
+                    firstCost = d
+                } else {
+                    val map = found ?: HashMap<Int, Double>().also {
+                        it[foundIds[0]] = firstCost
+                        found = it
+                    }
+                    map[i] = d
+                }
+                foundCount++
+            }
         }
         // 1. All single edits (catches first-letter errors cheaply via binary search).
         if (n > 1) {
@@ -310,8 +380,18 @@ class EnglishWordEngine(
                 i++
             }
         }
-        return found.entries.map { Correction(it.key, it.value) }
-            .sortedWith(compareBy<Correction> { it.cost }.thenByDescending { freqs[it.index] })
+        if (foundCount == 0) return emptyList()
+        if (foundCount == 1) return listOf(Correction(foundIds[0], firstCost))
+        val map = found!!
+        val list = ArrayList<Correction>(map.size)
+        for ((idx, cost) in map) list.add(Correction(idx, cost))
+        list.sortWith(
+            Comparator { a, b ->
+                val cCmp = a.cost.compareTo(b.cost)
+                if (cCmp != 0) cCmp else freqs[b.index].compareTo(freqs[a.index])
+            },
+        )
+        return list
     }
 
     /**
@@ -420,8 +500,12 @@ class EnglishWordEngine(
             autoCorrection != null -> 1.0
             else -> 3.0
         }
-        val ranked = scores.entries.sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
-            .map { it.key to it.value }
+        val ranked = scores.entries.sortedWith(
+            Comparator { a, b ->
+                val vCmp = b.value.compareTo(a.value)
+                if (vCmp != 0) vCmp else a.key.compareTo(b.key)
+            },
+        ).map { it.key to it.value }
 
         val ordered = ArrayList<Triple<String, Double, Int>>() // text, score, kind (0 normal, 1 verbatim, 2 auto)
         if (autoCorrection != null) {
@@ -453,6 +537,7 @@ class EnglishWordEngine(
         private const val LEARNED_PERSONAL_BOOST = 0.50
         private const val MAX_USAGE_BOOST = 0.50
         private const val MAX_TOTAL_PERSONAL_BOOST = 1.15
+        private val EMPTY_INT_ARRAY = IntArray(0)
 
         /** `true` for tokens made of Latin letters with optional inner apostrophes/hyphens. */
         fun isWordToken(token: String): Boolean {

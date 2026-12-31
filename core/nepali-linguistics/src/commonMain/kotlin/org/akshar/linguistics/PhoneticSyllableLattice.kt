@@ -56,6 +56,7 @@ internal object PhoneticSyllableLattice {
 
     private val LOG_SCHWA_BETWEEN = ln(0.42)
     private val LOG_FINAL_HALANTA = ln(0.18)
+    private val STATE_SCORE_ORDER = Comparator<State> { a, b -> b.score.compareTo(a.score) }
 
     fun generate(latinWord: String, maxResults: Int = 8, enhancedMode: Boolean = false): List<Generated> {
         val units = tokenize(latinWord.lowercase(), enhancedMode)
@@ -88,8 +89,9 @@ internal object PhoneticSyllableLattice {
                 finals.add(State(state.text + DevanagariScript.VIRAMA, state.score + LOG_FINAL_HALANTA, false, false))
             }
         }
+        finals.sortWith(STATE_SCORE_ORDER)
         val best = LinkedHashMap<String, Double>()
-        for (s in finals.sortedByDescending { it.score }) {
+        for (s in finals) {
             if (s.text.isEmpty()) continue
             val text = DevanagariUnicodeComposer.normalizeDevanagari(s.text)
             if (text !in best) best[text] = s.score
@@ -129,10 +131,11 @@ internal object PhoneticSyllableLattice {
         else -> 0.5
     }
 
-    private fun prune(states: List<State>): List<State> {
+    private fun prune(states: MutableList<State>): List<State> {
+        states.sortWith(STATE_SCORE_ORDER)
         val seen = HashSet<String>()
         val result = ArrayList<State>(BEAM_WIDTH)
-        for (s in states.sortedByDescending { it.score }) {
+        for (s in states) {
             val key = s.text + (if (s.pendingConsonant) "|c" else "|v") + (if (s.skipNext) "|s" else "")
             if (seen.add(key)) {
                 result.add(s)

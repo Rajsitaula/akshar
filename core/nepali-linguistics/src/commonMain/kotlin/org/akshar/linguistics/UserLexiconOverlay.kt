@@ -195,10 +195,15 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
                 SortedRomanIndex(emptyArray(), emptyArray())
             } else {
                 val sorted = pairs.sortedWith(
-                    compareBy<Pair<PersonalWord, String>> { it.second }
-                        .thenByDescending { it.first.isExplicit }
-                        .thenByDescending { it.first.frequency }
-                        .thenBy { it.first.word },
+                    Comparator { a, b ->
+                        val kCmp = a.second.compareTo(b.second)
+                        if (kCmp != 0) return@Comparator kCmp
+                        if (a.first.isExplicit != b.first.isExplicit) {
+                            return@Comparator if (a.first.isExplicit) -1 else 1
+                        }
+                        val fCmp = b.first.frequency.compareTo(a.first.frequency)
+                        if (fCmp != 0) fCmp else a.first.word.compareTo(b.first.word)
+                    },
                 )
                 SortedRomanIndex(
                     keys = Array(sorted.size) { sorted[it].second },
@@ -454,7 +459,12 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
             }
             i++
         }
-        result.sortWith(compareByDescending<PersonalWord> { it.frequency }.thenBy { it.word })
+        result.sortWith(
+            Comparator { a, b ->
+                val fCmp = b.frequency.compareTo(a.frequency)
+                if (fCmp != 0) fCmp else a.word.compareTo(b.word)
+            },
+        )
         return if (result.size > limit) result.subList(0, limit).toList() else result
     }
 
@@ -492,9 +502,11 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         }
         if (matched.isEmpty()) return emptyList()
         val result = matched.values.sortedWith(
-            compareByDescending<PersonalWord> { it.isExplicit }
-                .thenByDescending { it.frequency }
-                .thenBy { it.word },
+            Comparator { a, b ->
+                if (a.isExplicit != b.isExplicit) return@Comparator if (a.isExplicit) -1 else 1
+                val fCmp = b.frequency.compareTo(a.frequency)
+                if (fCmp != 0) fCmp else a.word.compareTo(b.word)
+            },
         )
         return if (result.size > limit) result.subList(0, limit).toList() else result
     }
@@ -933,9 +945,12 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         return entries
             .filter { it.isActive }
             .sortedWith(
-                compareByDescending<RomanizedPreference> { it.netAccepts }
-                    .thenByDescending { it.lastUsedEpochDay }
-                    .thenBy { it.targetWord },
+                Comparator { a, b ->
+                    val nCmp = b.netAccepts.compareTo(a.netAccepts)
+                    if (nCmp != 0) return@Comparator nCmp
+                    val dCmp = b.lastUsedEpochDay.compareTo(a.lastUsedEpochDay)
+                    if (dCmp != 0) dCmp else a.targetWord.compareTo(b.targetWord)
+                },
             )
     }
 
@@ -1294,7 +1309,12 @@ class UserLexiconOverlay(initial: Snapshot = Snapshot.EMPTY) {
         }
         return filtered
             .map { it.nextWord to countToBigramWeight(it.count) }
-            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+            .sortedWith(
+                Comparator { a, b ->
+                    val wCmp = b.second.compareTo(a.second)
+                    if (wCmp != 0) wCmp else a.first.compareTo(b.first)
+                },
+            )
             .take(limit)
     }
 

@@ -362,19 +362,26 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         if (hits.isEmpty()) return emptyList()
 
         val penalizedMargin = lexicon.eligibility.correctionMargin
-        fun score(h: Hit): Double {
+        class ScoredHit(val hit: Hit, val score: Double)
+        val ranked = ArrayList<ScoredHit>(hits.size)
+        for (h in hits.values) {
             var s = -2.0 * h.cost + frequencyNorm(h.freq)
             if (h.personal) s += PERSONAL_BOOST
             if (h.penalized) s -= penalizedMargin
             if (activeOverlay != null) s += activeOverlay.wordUsageBoost(h.word) * USAGE_TIEBREAK_WEIGHT
-            return s
+            ranked.add(ScoredHit(h, s))
         }
-        val ranked = hits.values.sortedWith(
-            compareByDescending<Hit> { it.alias }.thenByDescending { score(it) }.thenBy { it.word },
+        ranked.sortWith(
+            Comparator { a, b ->
+                if (a.hit.alias != b.hit.alias) return@Comparator if (a.hit.alias) -1 else 1
+                val sCmp = b.score.compareTo(a.score)
+                if (sCmp != 0) sCmp else a.hit.word.compareTo(b.hit.word)
+            },
         )
-        val bestScore = score(ranked[0])
-        val secondScore = ranked.getOrNull(1)?.let { score(it) }
-        return ranked.take(maxCandidates).mapIndexed { i, h ->
+        val bestScore = ranked[0].score
+        val secondScore = ranked.getOrNull(1)?.score
+        return ranked.take(maxCandidates).mapIndexed { i, sh ->
+            val h = sh.hit
             if (h.alias) {
                 return@mapIndexed Correction(h.word, h.cost, ALIAS_CONFIDENCE, h.freq, h.personal, isRecorded = true)
             }
@@ -588,8 +595,12 @@ class NepaliAutocorrectEngine(private val lexicon: NepaliCoreLexicon = NepaliCor
         val withheld = autoTarget != null && best != null && !best.isRecorded && languageModel != null &&
             !languageModel.replacementStands(word, autoTarget, previous, prevPrev)
 
-        val ranked = scores.entries.sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
-            .map { it.key to it.value }
+        val ranked = scores.entries.sortedWith(
+            Comparator { a, b ->
+                val vCmp = b.value.compareTo(a.value)
+                if (vCmp != 0) vCmp else a.key.compareTo(b.key)
+            },
+        ).map { it.key to it.value }
         val verbatimScore = if (valid) 5.0 else 2.0
         val ordered = ArrayList<Triple<String, Double, Int>>() // text, score, kind (0 normal, 1 verbatim, 2 auto)
         if (autoTarget != null) {

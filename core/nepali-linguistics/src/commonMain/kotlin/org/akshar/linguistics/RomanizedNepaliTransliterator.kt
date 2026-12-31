@@ -414,17 +414,19 @@ class RomanizedNepaliTransliterator(
         // Architecture A: Nepal Academy orthographic canonicalization (`hdkey` snapping) bounded to
         // the top non-exact candidates so warm latency stays well under the 5 ms budget.
         if (enh.enabled && enh.enableOrthographicSnap && scores.isNotEmpty()) {
-            val topSnapTargets = scores.entries
-                .asSequence()
-                .filter { it.key !in typedExactly }
-                .sortedByDescending { it.value }
-                .take(MAX_ORTHOGRAPHIC_SNAP_CANDIDATES)
-                .map { it.key to it.value }
-                .toList()
-            for ((cand, sc) in topSnapTargets) {
+            val snapPool = ArrayList<Map.Entry<String, Double>>(scores.size)
+            for (entry in scores.entries) {
+                if (entry.key !in typedExactly) snapPool.add(entry)
+            }
+            snapPool.sortWith(Comparator { a, b -> b.value.compareTo(a.value) })
+            val snapCount = minOf(MAX_ORTHOGRAPHIC_SNAP_CANDIDATES, snapPool.size)
+            val snapKeys = Array(snapCount) { snapPool[it].key }
+            val snapScores = DoubleArray(snapCount) { snapPool[it].value }
+            for (idx in 0 until snapCount) {
+                val cand = snapKeys[idx]
                 val canonical = NikitInspiredEnhancements.canonicalizeOrthography(cand, lower, lexicon)
                 if (canonical != cand) {
-                    offer(canonical, sc + 0.12)
+                    offer(canonical, snapScores[idx] + 0.12)
                 }
             }
         }
@@ -603,14 +605,25 @@ class RomanizedNepaliTransliterator(
             lower.length >= UserLexiconOverlay.MIN_ROMAN_PREFIX_LENGTH &&
             activeOverlay.snapshot.words.isNotEmpty()
         ) {
-            val topBeforePrefixes = scores.entries
-                .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
-                .firstOrNull()
+            var topKey: String? = null
+            var topVal = Double.NEGATIVE_INFINITY
+            for ((k, v) in scores) {
+                if (topKey == null) {
+                    topKey = k
+                    topVal = v
+                } else {
+                    val cmp = v.compareTo(topVal)
+                    if (cmp > 0 || (cmp == 0 && k < topKey)) {
+                        topKey = k
+                        topVal = v
+                    }
+                }
+            }
             val protectedAutoCommit: Pair<String, Double>? = if (!englishFirst &&
-                topBeforePrefixes != null &&
-                topBeforePrefixes.key !in noAutoCommit
+                topKey != null &&
+                topKey !in noAutoCommit
             ) {
-                topBeforePrefixes.key to topBeforePrefixes.value
+                topKey to topVal
             } else {
                 null
             }
@@ -651,7 +664,12 @@ class RomanizedNepaliTransliterator(
         }
 
         val ranked = scores.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
+            .sortedWith(
+                Comparator { a, b ->
+                    val vCmp = b.value.compareTo(a.value)
+                    if (vCmp != 0) vCmp else a.key.compareTo(b.key)
+                },
+            )
             .map { it.key to it.value }
         val bodyMax = if (expansion != null) maxCandidates - 1 else maxCandidates
         val devanagariSlots = if (bodyMax == 1) 1 else bodyMax - 1

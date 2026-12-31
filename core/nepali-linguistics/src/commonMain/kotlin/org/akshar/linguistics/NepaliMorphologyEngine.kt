@@ -328,7 +328,12 @@ object NepaliMorphologyEngine {
 
         if (best.isEmpty()) return emptyList()
         return best.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
+            .sortedWith(
+                Comparator { a, b ->
+                    val vCmp = b.value.compareTo(a.value)
+                    if (vCmp != 0) vCmp else a.key.compareTo(b.key)
+                },
+            )
             .take(MAX_DECOMPOSITIONS)
             .map { it.key to it.value }
     }
@@ -471,7 +476,12 @@ object NepaliMorphologyEngine {
 
         if (best.isEmpty()) return emptyList()
         return best.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
+            .sortedWith(
+                Comparator { a, b ->
+                    val vCmp = b.value.compareTo(a.value)
+                    if (vCmp != 0) vCmp else a.key.compareTo(b.key)
+                },
+            )
             .take(MAX_DECOMPOSITIONS)
             .map { it.key to it.value }
     }

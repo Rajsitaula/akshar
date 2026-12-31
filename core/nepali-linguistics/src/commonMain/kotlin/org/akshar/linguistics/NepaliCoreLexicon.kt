@@ -311,7 +311,7 @@ class NepaliCoreLexicon private constructor(
                 keyPairs.add(k to e)
             }
         }
-        keyPairs.sortWith(compareBy { it.first })
+        keyPairs.sortWith(Comparator { a, b -> a.first.compareTo(b.first) })
         return RomanIndex(
             romanization = roman,
             looseKeysByWord = keys,
@@ -488,9 +488,13 @@ class NepaliCoreLexicon private constructor(
         }
         return merged.values
             .sortedWith(
-                compareByDescending<Entry> { use(it) == CandidateUse.NORMAL }
-                    .thenByDescending { it.frequency }
-                    .thenBy { it.word },
+                Comparator { a, b ->
+                    val aNorm = if (use(a) == CandidateUse.NORMAL) 1 else 0
+                    val bNorm = if (use(b) == CandidateUse.NORMAL) 1 else 0
+                    if (aNorm != bNorm) return@Comparator bNorm - aNorm
+                    val freqCmp = b.frequency.compareTo(a.frequency)
+                    if (freqCmp != 0) freqCmp else a.word.compareTo(b.word)
+                },
             )
             .take(limit)
     }
@@ -535,9 +539,13 @@ class NepaliCoreLexicon private constructor(
         }
         return merged.values
             .sortedWith(
-                compareByDescending<Entry> { it.frequency }
-                    .thenByDescending { use(it) == CandidateUse.NORMAL }
-                    .thenBy { it.word },
+                Comparator { a, b ->
+                    val freqCmp = b.frequency.compareTo(a.frequency)
+                    if (freqCmp != 0) return@Comparator freqCmp
+                    val aNorm = if (use(a) == CandidateUse.NORMAL) 1 else 0
+                    val bNorm = if (use(b) == CandidateUse.NORMAL) 1 else 0
+                    if (aNorm != bNorm) bNorm - aNorm else a.word.compareTo(b.word)
+                },
             )
             .take(limit)
     }
@@ -626,7 +634,12 @@ class NepaliCoreLexicon private constructor(
     fun nextWords(previous: String): List<Pair<String, Int>> {
         val m = bigramsByPrevious[previous] ?: return emptyList()
         return m.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenByDescending { frequencyOf(it.key) })
+            .sortedWith(
+                Comparator { a, b ->
+                    val vCmp = b.value.compareTo(a.value)
+                    if (vCmp != 0) vCmp else frequencyOf(b.key).compareTo(frequencyOf(a.key))
+                },
+            )
             .map { it.key to it.value }
     }
 
@@ -638,9 +651,12 @@ class NepaliCoreLexicon private constructor(
         val combined = combinedTrigramWeights(prevPrev, previous) ?: return nextWords(previous)
         return combined.entries
             .sortedWith(
-                compareByDescending<Map.Entry<String, Int>> { it.value }
-                    .thenByDescending { frequencyOf(it.key) }
-                    .thenBy { it.key },
+                Comparator { a, b ->
+                    val vCmp = b.value.compareTo(a.value)
+                    if (vCmp != 0) return@Comparator vCmp
+                    val fCmp = frequencyOf(b.key).compareTo(frequencyOf(a.key))
+                    if (fCmp != 0) fCmp else a.key.compareTo(b.key)
+                },
             )
             .map { it.key to it.value }
     }
@@ -958,9 +974,12 @@ class NepaliCoreLexicon private constructor(
          * ([LexiconEligibilityConfig.rankClass]), then descending weight, then the word.
          */
         internal fun entryOrder(config: LexiconEligibilityConfig): Comparator<Entry> =
-            compareBy<Entry> { config.rankClass(it.flags) }
-                .thenByDescending { it.frequency }
-                .thenBy { it.word }
+            Comparator { a, b ->
+                val rankCmp = config.rankClass(a.flags).compareTo(config.rankClass(b.flags))
+                if (rankCmp != 0) return@Comparator rankCmp
+                val freqCmp = b.frequency.compareTo(a.frequency)
+                if (freqCmp != 0) freqCmp else a.word.compareTo(b.word)
+            }
 
         private fun prepare(
             rawEntries: List<Entry>,
