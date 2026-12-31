@@ -713,6 +713,10 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             key = "smartbar__has_migrated_sticker_order",
             default = false,
         )
+        val hasMigratedSmartPhraseSmartbarOrder = boolean(
+            key = "smartbar__has_migrated_smart_phrase_order",
+            default = false,
+        )
         val flipToggles = boolean(
             key = "smartbar__flip_toggles",
             default = false,
@@ -1004,6 +1008,12 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
                 if (QuickAction.InsertKey(TextKeyData.IME_UI_MODE_STICKERS) !in newArrangement) {
                     newArrangement = newArrangement.copy(
                         dynamicActions = newArrangement.dynamicActions.plus(QuickAction.InsertKey(TextKeyData.IME_UI_MODE_STICKERS))
+                    )
+                }
+                if (QuickAction.InsertKey(TextKeyData.IME_UI_MODE_SMART_PHRASE) !in newArrangement) {
+                    val smartPhraseAction = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_SMART_PHRASE)
+                    newArrangement = newArrangement.copy(
+                        dynamicActions = newArrangement.dynamicActions.plus(smartPhraseAction),
                     )
                 }
                 val json = QuickActionJsonConfig.encodeToString(

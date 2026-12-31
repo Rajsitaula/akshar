@@ -50,15 +50,9 @@ fun QuickActionsOverflowPanel() {
     val actionArrangement by prefs.smartbar.actionArrangement.collectAsState()
     val evaluator by keyboardManager.activeSmartbarEvaluator.collectAsState()
 
-    val dynamicActions = actionArrangement.dynamicActions
-    val dynamicActionsCountToShow = when {
-        dynamicActions.isEmpty() -> 0
-        else -> {
-            (dynamicActions.size - keyboardManager.smartbarVisibleDynamicActionsCount).coerceIn(dynamicActions.indices)
-        }
-    }
-    val visibleActions = remember(actionArrangement, dynamicActionsCountToShow) {
-        actionArrangement.dynamicActions.takeLast(dynamicActionsCountToShow)
+    val visibleCount = keyboardManager.smartbarVisibleDynamicActionsCount
+    val visibleActions = remember(actionArrangement, visibleCount) {
+        overflowDynamicActions(actionArrangement.dynamicActions, visibleCount)
     }
 
     SnyggBox(

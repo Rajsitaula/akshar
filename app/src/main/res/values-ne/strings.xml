@@ -1231,7 +1231,6 @@
     <string name="akshar__selection__a11y_bar">छानिएको पाठका लागि कार्यहरू</string>
     <string name="akshar__selection__sticker">स्टिकर</string>
     <string name="akshar__selection__style">शैली</string>
-    <string name="akshar__selection__translate">अनुवाद</string>
     <string name="akshar__selection__convert">रूपान्तरण</string>
     <string name="akshar__selection__back">छनोट कार्यहरूमा फर्कनुहोस्</string>
     <string name="akshar__selection__dismiss">छनोट कार्यहरू बन्द गर्नुहोस्</string>
@@ -1239,7 +1238,6 @@
     <string name="akshar__selection__replace_a11y">छानिएको पाठलाई {text} ले बदल्नुहोस्</string>
     <string name="akshar__selection__send_sticker_a11y">छानिएको पाठ {style} स्टिकरको रूपमा पठाउनुहोस्</string>
     <string name="akshar__selection__style_unavailable">शैली अङ्ग्रेजी अक्षर र अङ्कमा मात्र लागू हुन्छ</string>
-    <string name="akshar__selection__translate_not_found">यो छनोटको अफलाइन अनुवाद भेटिएन</string>
     <string name="akshar__selection__convert_preeti_to_unicode">Preeti → यूनिकोड</string>
     <string name="akshar__selection__convert_unicode_to_preeti">यूनिकोड → Preeti</string>
     <string name="akshar__selection__selection_changed">छनोट परिवर्तन भयो। पाठ फेरि छान्नुहोस्।</string>
@@ -1483,5 +1481,51 @@
     <string name="akshar__smart_phrase__row_deleted">स्मार्ट वाक्यांश मेटियो</string>
     <string name="akshar__smart_phrase__row_undo">पूर्ववत</string>
     <string name="akshar__smart_phrase__row_undo_failed">स्मार्ट वाक्यांश पुनर्स्थापना गर्न सकिएन</string>
+    <!-- Smart Phrase (Part B) -->
+    <string name="akshar__smart_phrase__title">स्मार्ट वाक्यांश</string>
+    <string name="akshar__smart_phrase__add_title">स्मार्ट वाक्यांश थप्नुहोस्</string>
+    <string name="akshar__smart_phrase__edit_title">स्मार्ट वाक्यांश सम्पादन गर्नुहोस्</string>
+    <string name="akshar__smart_phrase__quick_action_tooltip">स्मार्ट वाक्यांश खोल्नुहोस्</string>
+    <string name="akshar__smart_phrase__smartbar_expand">उपकरणपट्टीका कार्यहरू देखाउनुहोस्</string>
+    <string name="akshar__smart_phrase__smartbar_collapse">उपकरणपट्टीका कार्यहरू लुकाउनुहोस्</string>
+    <string name="akshar__smart_phrase__search">स्मार्ट वाक्यांश खोज्नुहोस्</string>
+    <string name="akshar__smart_phrase__search_placeholder">वाक्यांश वा सर्टकट खोज्नुहोस्</string>
+    <string name="akshar__smart_phrase__search_close">खोज बन्द गर्नुहोस्</string>
+    <string name="akshar__smart_phrase__search_clear">खोज मेटाउनुहोस्</string>
+    <string name="akshar__smart_phrase__search_empty">मिल्ने स्मार्ट वाक्यांश भेटिएन</string>
+    <string name="akshar__smart_phrase__search_backspace">मेटाउनुहोस्</string>
+    <string name="akshar__smart_phrase__search_switch_script">खोज किप्याडको लिपि बदल्नुहोस्</string>
+    <string name="akshar__smart_phrase__empty_title">अहिलेसम्म स्मार्ट वाक्यांश छैन</string>
+    <string name="akshar__smart_phrase__empty_message">बारम्बार टाइप गर्ने वाक्यांश नेपाली वा रोमन सर्टकटसहित सुरक्षित गर्नुहोस्।</string>
+    <string name="akshar__smart_phrase__locked_title">उपकरण लक छ</string>
+    <string name="akshar__smart_phrase__locked_message">स्मार्ट वाक्यांश हेर्न वा थप्न उपकरण अनलक गर्नुहोस्।</string>
+    <string name="akshar__smart_phrase__locked_toast">स्मार्ट वाक्यांश सम्पादन गर्न उपकरण अनलक गर्नुहोस्</string>
+    <string name="akshar__smart_phrase__open_failed">स्मार्ट वाक्यांश सम्पादक खोल्न सकिएन</string>
+    <string name="akshar__smart_phrase__insert_a11y">स्मार्ट वाक्यांश थप्नुहोस्: {phrase}</string>
+    <string name="akshar__smart_phrase__edit_action">स्मार्ट वाक्यांश सम्पादन गर्नुहोस्</string>
+    <string name="akshar__smart_phrase__delete_action">स्मार्ट वाक्यांश हटाउनुहोस्</string>
+    <string name="akshar__smart_phrase__deleted_banner">\"{phrase}\" हटाइयो</string>
+    <string name="akshar__smart_phrase__undo">फर्काउनुहोस्</string>
+    <string name="akshar__smart_phrase__dismiss">बन्द गर्नुहोस्</string>
+    <string name="akshar__smart_phrase__restore_refused_taken">फर्काउन सकिएन: सर्टकट \"{phrase}\" ले पहिले नै प्रयोग गरिसकेको छ</string>
+    <string name="akshar__smart_phrase__restore_refused">स्मार्ट वाक्यांश फर्काउन सकिएन</string>
+    <string name="akshar__smart_phrase__field_phrase_label">वाक्यांश</string>
+    <string name="akshar__smart_phrase__field_phrase_hint">थप्न चाहेको पूरा वाक्यांश लेख्नुहोस्</string>
+    <string name="akshar__smart_phrase__field_nepali_shortcut_label">नेपाली सर्टकट</string>
+    <string name="akshar__smart_phrase__field_nepali_shortcut_hint">जस्तै: मसछ</string>
+    <string name="akshar__smart_phrase__field_roman_shortcut_label">रोमन सर्टकट</string>
+    <string name="akshar__smart_phrase__field_roman_shortcut_hint">जस्तै: ias</string>
+    <string name="akshar__smart_phrase__shortcut_requirement_hint">नेपाली सर्टकट, रोमन सर्टकट, वा दुवै राख्नुहोस्।</string>
+    <string name="akshar__smart_phrase__save">सुरक्षित गर्नुहोस्</string>
+    <string name="akshar__smart_phrase__cancel">रद्द गर्नुहोस्</string>
+    <string name="akshar__smart_phrase__error_empty_text">वाक्यांश लेख्नुहोस्।</string>
+    <string name="akshar__smart_phrase__error_text_too_long">वाक्यांश बढीमा {max} अक्षरको हुन सक्छ।</string>
+    <string name="akshar__smart_phrase__error_no_shortcut">कम्तीमा एउटा नेपाली वा रोमन सर्टकट लेख्नुहोस्।</string>
+    <string name="akshar__smart_phrase__error_shortcut_has_space">सर्टकटमा खाली ठाउँ (स्पेस) राख्न मिल्दैन।</string>
+    <string name="akshar__smart_phrase__error_shortcut_too_long">सर्टकट बढीमा {max} अक्षरको हुन सक्छ।</string>
+    <string name="akshar__smart_phrase__error_shortcut_taken">\"{phrase}\" ले पहिले नै प्रयोग गरिसकेको छ</string>
+    <string name="akshar__smart_phrase__error_too_many">तपाईंले बढीमा {max} स्मार्ट वाक्यांश सुरक्षित गर्न सक्नुहुन्छ।</string>
+    <string name="akshar__smart_phrase__error_not_saved">स्मार्ट वाक्यांश सुरक्षित गर्न सकिएन।</string>
+    <string name="akshar__smart_phrase__error_not_found">यो स्मार्ट वाक्यांश अब उपलब्ध छैन।</string>
 
 </resources>

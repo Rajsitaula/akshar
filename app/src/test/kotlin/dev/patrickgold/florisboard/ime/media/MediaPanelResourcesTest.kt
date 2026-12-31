@@ -59,7 +59,7 @@ class MediaPanelResourcesTest {
         "akshar__selection__a11y_bar",
         "akshar__selection__sticker",
         "akshar__selection__style",
-        "akshar__selection__translate",
+        "akshar__smart_phrase__title",
         "akshar__selection__convert",
         "akshar__selection__back",
         "akshar__selection__dismiss",
@@ -67,7 +67,6 @@ class MediaPanelResourcesTest {
         "akshar__selection__replace_a11y",
         "akshar__selection__send_sticker_a11y",
         "akshar__selection__style_unavailable",
-        "akshar__selection__translate_not_found",
         "akshar__selection__convert_preeti_to_unicode",
         "akshar__selection__convert_unicode_to_preeti",
         "akshar__selection__selection_changed",
@@ -102,6 +101,10 @@ class MediaPanelResourcesTest {
         val ne = parseStringResources(File(appDir, "src/main/res/values-ne/strings.xml"))
         assertFalse("akshar__utilities__tab_stickers" in en, "Unused Utilities Stickers tab string must be removed")
         assertFalse("akshar__utilities__tab_stickers" in ne, "Unused Utilities Stickers tab string must be removed")
+        assertFalse("akshar__selection__translate" in en, "Unused Selection Translate string must be removed")
+        assertFalse("akshar__selection__translate" in ne, "Unused Selection Translate string must be removed")
+        assertFalse("akshar__selection__translate_not_found" in en, "Unused Selection Translate hint must be removed")
+        assertFalse("akshar__selection__translate_not_found" in ne, "Unused Selection Translate hint must be removed")
 
         val utilitiesSource = File(
             appDir,

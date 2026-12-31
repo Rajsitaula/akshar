@@ -24,7 +24,8 @@ enum class ImeUiMode(val value: Int) {
     VOICE(3),
     HANDWRITING(4),
     TEXT_EDITING(5),
-    NEPALI_UTILITIES(6);
+    NEPALI_UTILITIES(6),
+    SMART_PHRASE(7);
 
     companion object {
         fun fromInt(int: Int) = entries.firstOrNull { it.value == int } ?: TEXT

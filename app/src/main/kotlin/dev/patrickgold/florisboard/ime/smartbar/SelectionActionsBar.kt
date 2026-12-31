@@ -28,11 +28,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,13 +61,13 @@ import androidx.compose.ui.unit.sp
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.input.LocalInputFeedbackController
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseEditRequest
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseEditor
 import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
-import dev.patrickgold.florisboard.ime.utilities.AksharTranslationRegistry
 import dev.patrickgold.florisboard.ime.utilities.NepaliStickerPacks
 import dev.patrickgold.florisboard.ime.utilities.NepaliStickerSender
 import dev.patrickgold.florisboard.ime.utilities.NepaliStickerStyle
 import dev.patrickgold.florisboard.ime.utilities.StylishTextStyle
-import dev.patrickgold.florisboard.ime.utilities.TranslationDirection
 import dev.patrickgold.florisboard.ime.utilities.UtilitiesPalette
 import dev.patrickgold.florisboard.ime.utilities.rememberUtilitiesPalette
 import kotlinx.coroutines.Dispatchers
@@ -79,9 +79,10 @@ import org.florisboard.lib.compose.stringRes
 
 /**
  * Sleek contextual Smartbar bar shown while non-empty text is selected in a normal (non-password,
- * non-sensitive, non-Incognito) editor. Offers one-tap Sticker / Style / Translate / Convert
+ * non-sensitive, non-Incognito) editor. Offers one-tap Sticker / Style / Smart Phrase / Convert
  * actions on the selection. Every action is computed 100% offline and off the main thread, and
- * the editor text is only rewritten after an explicit tap on a preview.
+ * the editor text is only rewritten after an explicit tap on a preview (Smart Phrase leaves the
+ * selected text untouched).
  *
  * Eligibility and privacy gating are decided by [SelectionActionsPolicy] before this composable
  * is ever shown; [isPrivacyBlocked] is passed again as a defence-in-depth guard for every action.
@@ -103,7 +104,6 @@ fun SelectionActionsBar(
     var convertDirection by remember(selectedText) {
         mutableStateOf(SelectionTransforms.detectConvertDirection(selectedText))
     }
-    var translateDirection by remember { mutableStateOf(TranslationDirection.AUTO) }
 
     // Collapse back to the action menu whenever the selection changes.
     LaunchedEffect(selectedText) {
@@ -157,7 +157,13 @@ fun SelectionActionsBar(
                             palette = palette,
                             onClick = {
                                 inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
-                                activeAction = action
+                                if (action == SelectionAction.SMART_PHRASE) {
+                                    if (!isPrivacyBlocked) {
+                                        SmartPhraseEditor.open(context, SmartPhraseEditRequest.New(selectedText))
+                                    }
+                                } else {
+                                    activeAction = action
+                                }
                             },
                         )
                     }
@@ -214,51 +220,7 @@ fun SelectionActionsBar(
                     }
                 }
 
-                SelectionAction.TRANSLATE -> {
-                    val directionLabel = when (translateDirection) {
-                        TranslationDirection.AUTO -> stringRes(R.string.akshar__translate__direction_auto)
-                        TranslationDirection.NEPALI_TO_ENGLISH -> stringRes(R.string.akshar__translate__direction_ne_en)
-                        TranslationDirection.ENGLISH_TO_NEPALI -> stringRes(R.string.akshar__translate__direction_en_ne)
-                    }
-                    SelectionChip(
-                        label = directionLabel,
-                        icon = Icons.Default.SwapHoriz,
-                        palette = palette,
-                        onClick = {
-                            inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
-                            translateDirection = SelectionTransforms.nextTranslationDirection(translateDirection)
-                        },
-                    )
-                    val replacement by produceState<String?>(
-                        null,
-                        selectedText,
-                        translateDirection,
-                        isPrivacyBlocked,
-                    ) {
-                        value = null
-                        value = withContext(Dispatchers.Default) {
-                            val result = SelectionTransforms.translate(
-                                engine = AksharTranslationRegistry.defaultEngine,
-                                text = selectedText,
-                                direction = translateDirection,
-                                isSensitiveField = isPrivacyBlocked,
-                                isIncognitoSession = isPrivacyBlocked,
-                            )
-                            SelectionTransforms.translationReplacement(result)
-                        }
-                    }
-                    val translated = replacement
-                    if (translated == null) {
-                        SelectionHint(text = stringRes(R.string.akshar__selection__translate_not_found), palette = palette)
-                    } else {
-                        ReplacementChip(
-                            caption = stringRes(R.string.akshar__selection__tap_to_replace),
-                            value = translated,
-                            palette = palette,
-                            onClick = { replaceSelection(translated) },
-                        )
-                    }
-                }
+                SelectionAction.SMART_PHRASE -> Unit
 
                 SelectionAction.CONVERT -> {
                     val directionLabel = when (convertDirection) {
@@ -313,7 +275,7 @@ private fun selectionActionLabel(action: SelectionAction): String {
     return when (action) {
         SelectionAction.STICKER -> stringRes(R.string.akshar__selection__sticker)
         SelectionAction.STYLE -> stringRes(R.string.akshar__selection__style)
-        SelectionAction.TRANSLATE -> stringRes(R.string.akshar__selection__translate)
+        SelectionAction.SMART_PHRASE -> stringRes(R.string.akshar__smart_phrase__title)
         SelectionAction.CONVERT -> stringRes(R.string.akshar__selection__convert)
     }
 }
@@ -322,7 +284,7 @@ private fun selectionActionIcon(action: SelectionAction): ImageVector {
     return when (action) {
         SelectionAction.STICKER -> Icons.Default.Image
         SelectionAction.STYLE -> Icons.Default.TextFields
-        SelectionAction.TRANSLATE -> Icons.Default.Translate
+        SelectionAction.SMART_PHRASE -> Icons.Default.Bolt
         SelectionAction.CONVERT -> Icons.AutoMirrored.Filled.CompareArrows
     }
 }

@@ -17,14 +17,9 @@
 package dev.patrickgold.florisboard.ime.smartbar
 
 import dev.patrickgold.florisboard.ime.editor.InputAttributes
-import dev.patrickgold.florisboard.ime.utilities.AksharTranslationEngine
 import dev.patrickgold.florisboard.ime.utilities.NepaliStickerPacks
 import dev.patrickgold.florisboard.ime.utilities.StylishTextConverter
 import dev.patrickgold.florisboard.ime.utilities.StylishTextStyle
-import dev.patrickgold.florisboard.ime.utilities.TranslationDirection
-import dev.patrickgold.florisboard.ime.utilities.TranslationMatchType
-import dev.patrickgold.florisboard.ime.utilities.TranslationRequest
-import dev.patrickgold.florisboard.ime.utilities.TranslationResult
 import org.akshar.linguistics.PreetiUnicodeConverter
 
 /**
@@ -33,12 +28,12 @@ import org.akshar.linguistics.PreetiUnicodeConverter
 enum class SelectionAction {
     STICKER,
     STYLE,
-    TRANSLATE,
+    SMART_PHRASE,
     CONVERT;
 
     companion object {
         /** Order in which the action chips appear in the Selection Actions bar. */
-        val ordered: List<SelectionAction> = listOf(STICKER, STYLE, TRANSLATE, CONVERT)
+        val ordered: List<SelectionAction> = listOf(STICKER, STYLE, SMART_PHRASE, CONVERT)
     }
 }
 
@@ -187,50 +182,6 @@ object SelectionTransforms {
     fun styleOptions(text: String): List<Pair<StylishTextStyle, String>> {
         if (text.isEmpty() || !StylishTextConverter.hasTransformableAscii(text)) return emptyList()
         return StylishTextConverter.convertAll(text).filter { (_, converted) -> converted != text }
-    }
-
-    /**
-     * Runs an explicit, offline, privacy-gated translation of [text] through [engine].
-     */
-    fun translate(
-        engine: AksharTranslationEngine,
-        text: String,
-        direction: TranslationDirection,
-        isSensitiveField: Boolean,
-        isIncognitoSession: Boolean,
-    ): TranslationResult {
-        return engine.translateOnDemand(
-            TranslationRequest(
-                text = text,
-                direction = direction,
-                isSensitiveField = isSensitiveField,
-                isIncognitoSession = isIncognitoSession,
-            ),
-        )
-    }
-
-    /** Next direction for the Translate direction chip: Auto -> NE to EN -> EN to NE -> Auto. */
-    fun nextTranslationDirection(current: TranslationDirection): TranslationDirection {
-        return when (current) {
-            TranslationDirection.AUTO -> TranslationDirection.NEPALI_TO_ENGLISH
-            TranslationDirection.NEPALI_TO_ENGLISH -> TranslationDirection.ENGLISH_TO_NEPALI
-            TranslationDirection.ENGLISH_TO_NEPALI -> TranslationDirection.AUTO
-        }
-    }
-
-    /**
-     * Returns the text that may replace the selection for [result], or `null` when the
-     * translation was blocked, not found, blank, or identical to the source.
-     */
-    fun translationReplacement(result: TranslationResult): String? {
-        if (result.matchType == TranslationMatchType.NOT_FOUND ||
-            result.matchType == TranslationMatchType.BLOCKED_PRIVACY
-        ) {
-            return null
-        }
-        val translated = result.translatedText.trim()
-        if (!isMeaningfulReplacement(result.sourceText, translated)) return null
-        return translated
     }
 
     /** `true` when [replacement] is non-blank and actually differs from [original]. */

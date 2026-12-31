@@ -83,7 +83,7 @@ import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.input.LocalInputFeedbackController
 import dev.patrickgold.florisboard.ime.media.emoji.AksharEmojiSearchStore
-import dev.patrickgold.florisboard.ime.media.emoji.EmojiSearchKeypad
+import dev.patrickgold.florisboard.ime.keyboard.InPanelSearchKeypad
 import dev.patrickgold.florisboard.ime.smartbar.SelectionActionsPolicy
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
 import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
@@ -948,5 +948,5 @@ private fun ColumnScope.StudioSearchView(
             }
         }
     }
-    EmojiSearchKeypad(query = query, onQueryChange = onQueryChange)
+    InPanelSearchKeypad(query = query, onQueryChange = onQueryChange)
 }
