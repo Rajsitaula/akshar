@@ -25,6 +25,12 @@
         "modifier": "org.florisboard.layouts:armenian"
       },
       {
+        "id": "burmese",
+        "label": "Burmese (Myanmar)",
+        "authors": [ "Akshar Contributors" ],
+        "direction": "ltr"
+      },
+      {
         "id": "western_armenian",
         "label": "Armenian (Western)",
         "authors": [ "PJTSearch" ],
@@ -703,6 +709,12 @@
         "id": "bengali",
         "label": "Bengali",
         "authors": [ "yashpalgoyal1304" ],
+        "direction": "ltr"
+      },
+      {
+        "id": "burmese",
+        "label": "Burmese (Myanmar)",
+        "authors": [ "Akshar Contributors" ],
         "direction": "ltr"
       },
       {
