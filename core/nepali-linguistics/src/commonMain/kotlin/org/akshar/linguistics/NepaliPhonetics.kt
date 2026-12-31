@@ -292,17 +292,35 @@ internal object NepaliPhonetics {
         return 1.0 - levenshtein(a, b).toDouble() / maxLen
     }
 
+    /** Zero-allocation [similarity] reusing caller-provided `IntArray` scratch rows when large enough. */
+    internal fun similarity(a: String, b: String, prevBuf: IntArray, curBuf: IntArray): Double {
+        if (a == b) return 1.0
+        val maxLen = maxOf(a.length, b.length)
+        if (maxLen == 0) return 1.0
+        return 1.0 - levenshtein(a, b, prevBuf, curBuf).toDouble() / maxLen
+    }
+
     /**
      * Collapses pure Devanagari vowel-length markers (`aa`->`a`, `ii`->`i`, `uu`->`u`) in an
      * internal [romanize] string so single-vowel Romanized typing (`pat`, `mar`, `dan`, `nam`)
      * matches words containing `ा`/`ी`/`ू` on equal footing with short-vowel words.
      */
     fun singleVowelRoman(romanized: String): String {
-        val sb = StringBuilder(romanized.length)
-        var i = 0
-        while (i < romanized.length) {
+        val len = romanized.length
+        var hasDouble = false
+        for (i in 0 until len - 1) {
             val c = romanized[i]
-            if (i + 1 < romanized.length && romanized[i + 1] == c && (c == 'a' || c == 'i' || c == 'u')) {
+            if ((c == 'a' || c == 'i' || c == 'u') && romanized[i + 1] == c) {
+                hasDouble = true
+                break
+            }
+        }
+        if (!hasDouble) return romanized
+        val sb = StringBuilder(len)
+        var i = 0
+        while (i < len) {
+            val c = romanized[i]
+            if (i + 1 < len && romanized[i + 1] == c && (c == 'a' || c == 'i' || c == 'u')) {
                 sb.append(c)
                 i += 2
             } else {
@@ -333,9 +351,17 @@ internal object NepaliPhonetics {
         strictAspiration: Boolean = false,
         precomputedQueryNoKsha: String? = null,
         precomputedQueryVBhNoKsha: String? = null,
+        precomputedTargetNoKsha: String? = null,
+        buf0: DoubleArray? = null,
+        buf1: DoubleArray? = null,
+        buf2: DoubleArray? = null,
     ): Double {
         val hasKsha = devanagariWord.contains("\u0915\u094D\u0937")
-        val targetKey = fineKey(romanizedWord, vAsBh = false, xAsKsh = hasKsha)
+        val targetKey = if (!hasKsha && precomputedTargetNoKsha != null) {
+            precomputedTargetNoKsha
+        } else {
+            fineKey(romanizedWord, vAsBh = false, xAsKsh = hasKsha)
+        }
         if (targetKey.isEmpty()) return 0.0
         val queryStandard = if (!hasKsha && precomputedQueryNoKsha != null) {
             precomputedQueryNoKsha
@@ -343,14 +369,15 @@ internal object NepaliPhonetics {
             fineKey(lowerLatin, vAsBh = false, xAsKsh = hasKsha)
         }
         if (queryStandard.isEmpty()) return 0.0
-        var best = fineSimilarity(queryStandard, targetKey, strictAspiration)
+        var best = fineSimilarity(queryStandard, targetKey, strictAspiration, buf0, buf1, buf2)
         if (lowerLatin.any { it == 'v' || it == 'w' } && devanagariWord.contains('\u092D')) {
             val queryVBh = if (!hasKsha && precomputedQueryVBhNoKsha != null) {
                 precomputedQueryVBhNoKsha
             } else {
                 fineKey(lowerLatin, vAsBh = true, xAsKsh = hasKsha)
             }
-            val vBhSim = (fineSimilarity(queryVBh, targetKey, strictAspiration) - 0.03).coerceAtLeast(0.0)
+            val vBhSim = (fineSimilarity(queryVBh, targetKey, strictAspiration, buf0, buf1, buf2) - 0.03)
+                .coerceAtLeast(0.0)
             if (vBhSim > best) best = vBhSim
         }
         return best
@@ -366,9 +393,10 @@ internal object NepaliPhonetics {
         lowerLatin: String,
         romanizedWord: String,
         precomputedQueryNoKsha: String? = null,
+        precomputedTargetNoKsha: String? = null,
     ): Int {
         val q = precomputedQueryNoKsha ?: fineKey(lowerLatin, vAsBh = false, xAsKsh = false)
-        val t = fineKey(romanizedWord, vAsBh = false, xAsKsh = false)
+        val t = precomputedTargetNoKsha ?: fineKey(romanizedWord, vAsBh = false, xAsKsh = false)
         return unrequestedAspirationCountFromKeys(q, t)
     }
 
@@ -436,25 +464,59 @@ internal object NepaliPhonetics {
         if (sb.isEmpty() || sb[sb.length - 1] != v) sb.append(v)
     }
 
-    private fun fineSimilarity(a: String, b: String, strictAspiration: Boolean = false): Double {
+    private fun fineSimilarity(
+        a: String,
+        b: String,
+        strictAspiration: Boolean = false,
+        buf0: DoubleArray? = null,
+        buf1: DoubleArray? = null,
+        buf2: DoubleArray? = null,
+    ): Double {
         if (a == b) return 1.0
         val maxLen = maxOf(a.length, b.length)
         if (maxLen == 0) return 1.0
-        val subFn: (Char, Char) -> Double = if (strictAspiration) ::fineSubCostStrict else ::fineSubCost
-        val insDelFn: (Char, Char?) -> Double = if (strictAspiration) {
-            { c, _ -> fineInsDelCostStrict(c) }
+        val needed = b.length + 1
+        val b0: DoubleArray
+        val b1: DoubleArray
+        val b2: DoubleArray
+        if (buf0 != null && buf1 != null && buf2 != null &&
+            buf0.size >= needed && buf1.size >= needed && buf2.size >= needed
+        ) {
+            b0 = buf0
+            b1 = buf1
+            b2 = buf2
         } else {
-            { c, _ -> fineInsDelCost(c) }
+            b0 = DoubleArray(needed)
+            b1 = DoubleArray(needed)
+            b2 = DoubleArray(needed)
         }
-        val d = WeightedEditDistance.distance(
-            a = a,
-            b = b,
-            maxCost = maxLen.toDouble(),
-            substitution = subFn,
-            insertion = insDelFn,
-            deletion = insDelFn,
-            transposition = 0.85,
-        )
+        val d = if (strictAspiration) {
+            WeightedEditDistance.distance(
+                a = a,
+                b = b,
+                maxCost = maxLen.toDouble(),
+                buf0 = b0,
+                buf1 = b1,
+                buf2 = b2,
+                substitution = { x, y -> fineSubCostStrict(x, y) },
+                insertion = { c, _ -> fineInsDelCostStrict(c) },
+                deletion = { c, _ -> fineInsDelCostStrict(c) },
+                transposition = 0.85,
+            )
+        } else {
+            WeightedEditDistance.distance(
+                a = a,
+                b = b,
+                maxCost = maxLen.toDouble(),
+                buf0 = b0,
+                buf1 = b1,
+                buf2 = b2,
+                substitution = { x, y -> fineSubCost(x, y) },
+                insertion = { c, _ -> fineInsDelCost(c) },
+                deletion = { c, _ -> fineInsDelCost(c) },
+                transposition = 0.85,
+            )
+        }
         if (d == WeightedEditDistance.EXCEEDED) return 0.0
         return (1.0 - d / maxLen).coerceIn(0.0, 1.0)
     }
@@ -501,19 +563,32 @@ internal object NepaliPhonetics {
     fun levenshtein(a: String, b: String): Int {
         if (a.isEmpty()) return b.length
         if (b.isEmpty()) return a.length
-        var prev = IntArray(b.length + 1) { it }
-        var cur = IntArray(b.length + 1)
+        val needed = b.length + 1
+        return levenshtein(a, b, IntArray(needed), IntArray(needed))
+    }
+
+    internal fun levenshtein(a: String, b: String, prevBuf: IntArray, curBuf: IntArray): Int {
+        if (a.isEmpty()) return b.length
+        if (b.isEmpty()) return a.length
+        val m = b.length
+        val needed = m + 1
+        var prev = if (prevBuf.size >= needed) prevBuf else IntArray(needed)
+        var cur = if (curBuf.size >= needed) curBuf else IntArray(needed)
+        for (j in 0..m) prev[j] = j
         for (i in 1..a.length) {
+            val ca = a[i - 1]
             cur[0] = i
-            for (j in 1..b.length) {
-                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-                cur[j] = minOf(minOf(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost)
+            for (j in 1..m) {
+                val cost = if (ca == b[j - 1]) 0 else 1
+                val bestDelIns = if (cur[j - 1] < prev[j]) cur[j - 1] + 1 else prev[j] + 1
+                val sub = prev[j - 1] + cost
+                cur[j] = if (bestDelIns < sub) bestDelIns else sub
             }
             val tmp = prev
             prev = cur
             cur = tmp
         }
-        return prev[b.length]
+        return prev[m]
     }
 
     private fun consonantRoman(c: Char): String = when (c) {

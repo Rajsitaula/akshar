@@ -83,11 +83,61 @@ class EnglishWordEngine private constructor(
         val names: MixedCaseNames,
     )
 
+    /** Start/end indices in [keys] per first ASCII letter (`'a'..'z'`), bounding binary search and scans. */
+    private val firstLetterBounds: IntArray = buildFirstLetterBounds(keys)
+
     val size: Int get() = keys.size
 
     private fun indexOf(lowerKey: String): Int {
-        val i = lowerBound(keys, lowerKey)
-        return if (i < keys.size && keys[i] == lowerKey) i else -1
+        if (lowerKey.isEmpty()) return -1
+        val b = lowerKey[0].code - 'a'.code
+        if (b !in 0..25) return -1
+        var lo = firstLetterBounds[b]
+        var hi = firstLetterBounds[b + 1] - 1
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            val cmp = keys[mid].compareTo(lowerKey)
+            if (cmp < 0) {
+                lo = mid + 1
+            } else if (cmp > 0) {
+                hi = mid - 1
+            } else {
+                return mid
+            }
+        }
+        return -1
+    }
+
+    private fun indexOfChars(buf: CharArray, len: Int): Int {
+        if (len <= 0) return -1
+        val b = buf[0].code - 'a'.code
+        if (b !in 0..25) return -1
+        var lo = firstLetterBounds[b]
+        var hi = firstLetterBounds[b + 1] - 1
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            val cmp = compareStringToChars(keys[mid], buf, len)
+            if (cmp < 0) {
+                lo = mid + 1
+            } else if (cmp > 0) {
+                hi = mid - 1
+            } else {
+                return mid
+            }
+        }
+        return -1
+    }
+
+    private fun lowerBoundInBucket(lowerKey: String): Int {
+        val b = lowerKey[0].code - 'a'.code
+        if (b !in 0..25) return keys.size
+        var lo = firstLetterBounds[b]
+        var hi = firstLetterBounds[b + 1]
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (keys[mid] < lowerKey) lo = mid + 1 else hi = mid
+        }
+        return lo
     }
 
     /**
@@ -187,11 +237,14 @@ class EnglishWordEngine private constructor(
         overlay: UserLexiconOverlay?,
     ): IntArray {
         if (lowerPrefix.isEmpty() || limit <= 0) return EMPTY_INT_ARRAY
-        val from = lowerBound(keys, lowerPrefix)
+        val b = lowerPrefix[0].code - 'a'.code
+        if (b !in 0..25) return EMPTY_INT_ARRAY
+        val bucketEnd = firstLetterBounds[b + 1]
+        val from = lowerBoundInBucket(lowerPrefix)
         val best = IntArray(limit)
         var size = 0
         var i = from
-        while (i < keys.size && keys[i].startsWith(lowerPrefix)) {
+        while (i < bucketEnd && keys[i].startsWith(lowerPrefix)) {
             val freq = freqs[i]
             if (size < limit || freq > freqs[best[size - 1]]) {
                 if (allowed(i, allowOffensive, overlay)) {
@@ -219,8 +272,12 @@ class EnglishWordEngine private constructor(
      * typing it). Proper nouns are ignored, so `teh` is still corrected despite `Tehran`.
      */
     private fun isProperPrefixOfKnownWord(lowerToken: String, allowOffensive: Boolean, overlay: UserLexiconOverlay?): Boolean {
-        var i = lowerBound(keys, lowerToken)
-        while (i < keys.size && keys[i].startsWith(lowerToken)) {
+        if (lowerToken.isEmpty()) return false
+        val b = lowerToken[0].code - 'a'.code
+        if (b !in 0..25) return false
+        val bucketEnd = firstLetterBounds[b + 1]
+        var i = lowerBoundInBucket(lowerToken)
+        while (i < bucketEnd && keys[i].startsWith(lowerToken)) {
             if (keys[i].length > lowerToken.length && hasLowercaseForm[i] && allowed(i, allowOffensive, overlay)) return true
             i++
         }
@@ -303,13 +360,13 @@ class EnglishWordEngine private constructor(
                 foundCount++
             }
         }
-        // 1. All single edits (catches first-letter errors cheaply via binary search).
+        // 1. All single edits (catches first-letter errors cheaply via zero-alloc CharArray binary search).
         if (n > 1) {
             val delBuf = CharArray(n - 1)
             for (p in 0 until n) {
                 for (k in 0 until p) delBuf[k] = lowerToken[k]
                 for (k in p + 1 until n) delBuf[k - 1] = lowerToken[k]
-                consider(indexOf(delBuf.concatToString()))
+                consider(indexOfChars(delBuf, n - 1))
             }
         }
         val swapBuf = lowerToken.toCharArray()
@@ -319,7 +376,7 @@ class EnglishWordEngine private constructor(
             if (a != b) {
                 swapBuf[p] = b
                 swapBuf[p + 1] = a
-                consider(indexOf(swapBuf.concatToString()))
+                consider(indexOfChars(swapBuf, n))
                 swapBuf[p] = a
                 swapBuf[p + 1] = b
             }
@@ -330,7 +387,7 @@ class EnglishWordEngine private constructor(
             for (k in p until n) insBuf[k + 1] = lowerToken[k]
             for (ch in 'a'..'z') {
                 insBuf[p] = ch
-                consider(indexOf(insBuf.concatToString()))
+                consider(indexOfChars(insBuf, n + 1))
             }
         }
         val subBuf = lowerToken.toCharArray()
@@ -339,7 +396,7 @@ class EnglishWordEngine private constructor(
             for (ch in 'a'..'z') {
                 if (ch != orig) {
                     subBuf[p] = ch
-                    consider(indexOf(subBuf.concatToString()))
+                    consider(indexOfChars(subBuf, n))
                 }
             }
             subBuf[p] = orig
@@ -349,26 +406,24 @@ class EnglishWordEngine private constructor(
         // costs at least MIN_EDIT_COST (0.6) to insert/delete/substitute, so > maxCost / 0.6
         // distinct missing letters can never pass the cost threshold.
         if (n >= 5 && maxCost > 1.0) {
-            val firstChar = lowerToken[0]
-            val first = lowerToken.substring(0, 1)
-            val tokenMask = asciiCharMask(lowerToken)
-            val maxDistinctDiff = (maxCost / MIN_EDIT_COST + 1e-9).toInt()
-            val minLen = n - 2
-            val maxLen = n + 2
-            var i = lowerBound(keys, first)
-            while (i < keys.size) {
-                val w = keys[i]
-                if (w.isEmpty() || w[0] != firstChar) break
-                val len = w.length
-                if (len in minLen..maxLen) {
-                    val m = charMasks[i]
-                    if ((tokenMask and m.inv()).countOneBits() <= maxDistinctDiff &&
-                        (m and tokenMask.inv()).countOneBits() <= maxDistinctDiff
-                    ) {
-                        consider(i)
+            val b = lowerToken[0].code - 'a'.code
+            if (b in 0..25) {
+                val tokenMask = asciiCharMask(lowerToken)
+                val maxDistinctDiff = (maxCost / MIN_EDIT_COST + 1e-9).toInt()
+                val minLen = n - 2
+                val maxLen = n + 2
+                val bucketEnd = firstLetterBounds[b + 1]
+                for (i in firstLetterBounds[b] until bucketEnd) {
+                    val len = keys[i].length
+                    if (len in minLen..maxLen) {
+                        val m = charMasks[i]
+                        if ((tokenMask and m.inv()).countOneBits() <= maxDistinctDiff &&
+                            (m and tokenMask.inv()).countOneBits() <= maxDistinctDiff
+                        ) {
+                            consider(i)
+                        }
                     }
                 }
-                i++
             }
         }
         if (foundCount == 0) return emptyList()
@@ -586,12 +641,36 @@ class EnglishWordEngine private constructor(
             return mask
         }
 
+        private fun buildFirstLetterBounds(keys: Array<String>): IntArray {
+            val bounds = IntArray(27)
+            val n = keys.size
+            var i = 0
+            for (b in 0 until 26) {
+                val ch = ('a'.code + b).toChar()
+                while (i < n && keys[i].isNotEmpty() && keys[i][0] < ch) i++
+                bounds[b] = i
+                while (i < n && keys[i].isNotEmpty() && keys[i][0] == ch) i++
+            }
+            bounds[26] = n
+            return bounds
+        }
+
+        private fun compareStringToChars(s: String, buf: CharArray, len: Int): Int {
+            val sLen = s.length
+            val minLen = if (sLen < len) sLen else len
+            for (i in 0 until minLen) {
+                val diff = s[i].code - buf[i].code
+                if (diff != 0) return diff
+            }
+            return sLen - len
+        }
+
         /** Weighted edit cost between lower-case [typed] and dictionary key [word]. */
         internal fun cost(typed: String, word: String, maxCost: Double): Double = WeightedEditDistance.distance(
             typed, word, maxCost,
             substitution = { x, y -> qwertySubstitutionCost(x, y) },
-            insertion = { c, prev -> if (c == prev) 0.6 else 1.0 },
-            deletion = { c, prev -> if (c == prev) 0.6 else 1.0 },
+            insertion = { c, prev -> if (prev != WeightedEditDistance.NO_PREV_CHAR && c == prev) 0.6 else 1.0 },
+            deletion = { c, prev -> if (prev != WeightedEditDistance.NO_PREV_CHAR && c == prev) 0.6 else 1.0 },
             transposition = 0.5,
         )
 
@@ -605,8 +684,8 @@ class EnglishWordEngine private constructor(
         ): Double = WeightedEditDistance.distance(
             typed, word, maxCost, buf0, buf1, buf2,
             substitution = { x, y -> qwertySubstitutionCost(x, y) },
-            insertion = { c, prev -> if (c == prev) 0.6 else 1.0 },
-            deletion = { c, prev -> if (c == prev) 0.6 else 1.0 },
+            insertion = { c, prev -> if (prev != WeightedEditDistance.NO_PREV_CHAR && c == prev) 0.6 else 1.0 },
+            deletion = { c, prev -> if (prev != WeightedEditDistance.NO_PREV_CHAR && c == prev) 0.6 else 1.0 },
             transposition = 0.5,
         )
 

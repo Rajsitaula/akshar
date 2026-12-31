@@ -458,6 +458,7 @@ class AksharBinaryLexicon private constructor(
             val cap = minOf(limit, wordCount)
             var bestMeta = LongArray(minOf(cap, 64))
             var bestSize = 0
+            var worstPacked = Long.MAX_VALUE
             val blockCount = wordBlockOffsets.size
 
             outer@ for (b in startBlock until blockCount) {
@@ -522,11 +523,12 @@ class AksharBinaryLexicon private constructor(
                         val freq = readUInt16BE(bytes, pos).coerceIn(1, AksharDictionaryLoader.MAX_FREQUENCY)
                         val flags = bytes[pos + 2].toInt() and 0xFF
                         val packed = packRankedMeta(eligibility.rankClass(flags), freq, baseWordId + j)
-                        if (bestSize < cap || packed < bestMeta[cap - 1]) {
+                        if (packed < worstPacked) {
                             if (bestSize == bestMeta.size && bestSize < cap) {
                                 bestMeta = bestMeta.copyOf(minOf(bestMeta.size * 2, cap))
                             }
                             bestSize = insertRankedMeta(bestMeta, bestSize, cap, packed)
+                            if (bestSize == cap) worstPacked = bestMeta[cap - 1]
                         }
                     }
                     pos += 3
@@ -577,6 +579,7 @@ class AksharBinaryLexicon private constructor(
             val cap = minOf(limit, wordCount)
             var bestMeta = LongArray(minOf(cap, 64))
             var bestSize = 0
+            var worstPacked = Long.MAX_VALUE
             val blockCount = sec.blockOffsets.size
 
             outer@ for (b in startBlock until blockCount) {
@@ -660,7 +663,7 @@ class AksharBinaryLexicon private constructor(
                             val freq = packedWord ushr 8
                             val flags = packedWord and 0xFF
                             val ranked = packRankedMeta(eligibility.rankClass(flags), freq, wordId)
-                            if (bestSize >= cap && ranked >= bestMeta[cap - 1]) continue
+                            if (ranked >= worstPacked) continue
                             var duplicate = false
                             for (k in 0 until bestSize) {
                                 if ((bestMeta[k] and 0xFFFFFFFFL).toInt() == wordId) {
@@ -673,6 +676,7 @@ class AksharBinaryLexicon private constructor(
                                     bestMeta = bestMeta.copyOf(minOf(bestMeta.size * 2, cap))
                                 }
                                 bestSize = insertRankedMeta(bestMeta, bestSize, cap, ranked)
+                                if (bestSize == cap) worstPacked = bestMeta[cap - 1]
                             }
                         }
                     }
@@ -936,6 +940,7 @@ class AksharBinaryLexicon private constructor(
                     val cap = minOf(postingCount, limit)
                     var bestMeta = LongArray(minOf(cap, 64))
                     var bestSize = 0
+                    var worstPacked = Long.MAX_VALUE
                     var wordId = 0
                     val metaTable = wordMetaTable
                     for (pIdx in 0 until postingCount) {
@@ -948,11 +953,12 @@ class AksharBinaryLexicon private constructor(
                             val freq = packedWord ushr 8
                             val flags = packedWord and 0xFF
                             val ranked = packRankedMeta(eligibility.rankClass(flags), freq, wordId)
-                            if (bestSize < cap || ranked < bestMeta[cap - 1]) {
+                            if (ranked < worstPacked) {
                                 if (bestSize == bestMeta.size && bestSize < cap) {
                                     bestMeta = bestMeta.copyOf(minOf(bestMeta.size * 2, cap))
                                 }
                                 bestSize = insertRankedMeta(bestMeta, bestSize, cap, ranked)
+                                if (bestSize == cap) worstPacked = bestMeta[cap - 1]
                             }
                         }
                     }
@@ -1792,26 +1798,6 @@ class AksharBinaryLexicon private constructor(
         // -----------------------------------------------------------------------------------------
         // Low-level byte & ranking helpers
 
-        /**
-         * Packs `(rank, freq, wordId)` into a non-negative `Long` whose ascending signed order is
-         * ascending [rank], descending [freq], then ascending [wordId].
-         */
-        private fun packRankedMeta(rank: Int, freq: Int, wordId: Int): Long =
-            ((rank.toLong() and 0x7FFFL) shl 48) or
-                (((0xFFFF - freq).toLong() and 0xFFFFL) shl 32) or
-                (wordId.toLong() and 0xFFFFFFFFL)
-
-        private fun insertRankedMeta(best: LongArray, size: Int, limit: Int, packed: Long): Int {
-            if (size >= limit && packed >= best[limit - 1]) return size
-            var pos = if (size < limit) size else limit - 1
-            while (pos > 0 && packed < best[pos - 1]) {
-                best[pos] = best[pos - 1]
-                pos--
-            }
-            best[pos] = packed
-            return if (size < limit) size + 1 else limit
-        }
-
         private fun unpackMetaFreq(packed: Long): Int = (packed ushr 8).toInt()
 
         private fun unpackMetaFlags(packed: Long): Int = (packed and 0xFFL).toInt()
@@ -1821,43 +1807,6 @@ class AksharBinaryLexicon private constructor(
             var i = 0
             while (i < max && a[i] == b[i]) i++
             return i
-        }
-
-        private fun compareUtf8(
-            a: ByteArray,
-            aOffset: Int,
-            aLen: Int,
-            b: ByteArray,
-            bOffset: Int,
-            bLen: Int,
-        ): Int {
-            val minLen = minOf(aLen, bLen)
-            for (i in 0 until minLen) {
-                val av = a[aOffset + i].toInt() and 0xFF
-                val bv = b[bOffset + i].toInt() and 0xFF
-                if (av != bv) return av - bv
-            }
-            return aLen - bLen
-        }
-
-        private fun readUVarintPacked(buf: ByteArray, offset: Int): Long {
-            var pos = offset
-            var result = 0
-            var shift = 0
-            while (true) {
-                if (pos >= buf.size) {
-                    throw IllegalArgumentException("Truncated AKD1 varint at offset $pos")
-                }
-                val b = buf[pos++].toInt() and 0xFF
-                result = result or ((b and 0x7F) shl shift)
-                if ((b and 0x80) == 0) {
-                    return (pos.toLong() shl 32) or (result.toLong() and 0xFFFFFFFFL)
-                }
-                shift += 7
-                if (shift >= 35) {
-                    throw IllegalArgumentException("AKD1 varint overflow at offset $offset")
-                }
-            }
         }
 
         private fun unpackedValue(packed: Long): Int = (packed and 0xFFFFFFFFL).toInt()
@@ -1959,5 +1908,66 @@ class AksharBinaryLexicon private constructor(
         fun rawArray(): ByteArray = buf
 
         fun toByteArray(): ByteArray = buf.copyOf(size)
+    }
+}
+
+/**
+ * Packs `(rank, freq, wordId)` into a non-negative `Long` whose ascending signed order is
+ * ascending [rank], descending [freq], then ascending [wordId].
+ */
+private fun packRankedMeta(rank: Int, freq: Int, wordId: Int): Long =
+    ((rank.toLong() and 0x7FFFL) shl 48) or
+        (((0xFFFF - freq).toLong() and 0xFFFFL) shl 32) or
+        (wordId.toLong() and 0xFFFFFFFFL)
+
+private fun insertRankedMeta(best: LongArray, size: Int, limit: Int, packed: Long): Int {
+    if (size >= limit && packed >= best[limit - 1]) return size
+    var pos = if (size < limit) size else limit - 1
+    while (pos > 0 && packed < best[pos - 1]) {
+        best[pos] = best[pos - 1]
+        pos--
+    }
+    best[pos] = packed
+    return if (size < limit) size + 1 else limit
+}
+
+private fun compareUtf8(
+    a: ByteArray,
+    aOffset: Int,
+    aLen: Int,
+    b: ByteArray,
+    bOffset: Int,
+    bLen: Int,
+): Int {
+    val minLen = if (aLen < bLen) aLen else bLen
+    for (i in 0 until minLen) {
+        val av = a[aOffset + i].toInt() and 0xFF
+        val bv = b[bOffset + i].toInt() and 0xFF
+        if (av != bv) return av - bv
+    }
+    return aLen - bLen
+}
+
+private fun readUVarintPacked(buf: ByteArray, offset: Int): Long {
+    if (offset < buf.size) {
+        val b0 = buf[offset].toInt()
+        if (b0 >= 0) return ((offset + 1).toLong() shl 32) or b0.toLong()
+    }
+    var pos = offset
+    var result = 0
+    var shift = 0
+    while (true) {
+        if (pos >= buf.size) {
+            throw IllegalArgumentException("Truncated AKD1 varint at offset $pos")
+        }
+        val b = buf[pos++].toInt() and 0xFF
+        result = result or ((b and 0x7F) shl shift)
+        if ((b and 0x80) == 0) {
+            return (pos.toLong() shl 32) or (result.toLong() and 0xFFFFFFFFL)
+        }
+        shift += 7
+        if (shift >= 35) {
+            throw IllegalArgumentException("AKD1 varint overflow at offset $offset")
+        }
     }
 }
