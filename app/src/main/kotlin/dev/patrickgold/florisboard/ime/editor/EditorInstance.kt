@@ -39,6 +39,8 @@ import dev.patrickgold.florisboard.ime.keyboard.KeyboardMode
 import dev.patrickgold.florisboard.ime.nlp.AksharInputPolicy
 import dev.patrickgold.florisboard.ime.nlp.SuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.nepali.RomanizedComposingTracker
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseCommitTarget
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseSuggestions
 import dev.patrickgold.florisboard.ime.text.composing.Appender
 import dev.patrickgold.florisboard.ime.text.composing.Composer
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
@@ -268,6 +270,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(FlorisEditorHost
      * @return True on success or if the selection is already at specified position, false otherwise.
      */
     fun setSelection(start: Int, end: Int): Boolean {
+        nlpManager.dismissSmartPhraseUndo()
         autoSpace.setInactive()
         phantomSpace.setInactive()
         lastCommittedCandidate = null
@@ -490,6 +493,80 @@ class EditorInstance(context: Context) : AbstractEditorInstance(FlorisEditorHost
             )
         } else {
             null
+        }
+        return committed
+    }
+
+    /**
+     * Replaces the typed Smart Phrase shortcut [typed] immediately before the cursor with the
+     * exact saved [text]. Verified against the CURRENT editor state so a stale suggestion row
+     * can never eat unrelated text: returns `false` and changes nothing when it no longer matches.
+     *
+     * Adds no phantom space before or automatic space after, applies no case change, sets no
+     * auto-commit undo chip, resets gesture state, and leaves no composing span on the tail.
+     */
+    fun commitSmartPhrase(typed: String, text: String): Boolean {
+        val content = activeContent
+        val useShadow = isShadowComposingFallbackActive()
+        val target = SmartPhraseSuggestions.resolveCommitTarget(
+            content = content,
+            isRawInputEditor = activeInfo.isRawInputEditor,
+            isShadowFallbackActive = useShadow,
+            shadowToken = romanizedShadowTracker.currentToken,
+            typed = typed,
+            text = text,
+        )
+        return when (target) {
+            SmartPhraseCommitTarget.Rejected -> false
+            is SmartPhraseCommitTarget.ShadowBuffer -> {
+                nlpManager.onTextEdited()
+                autoSpace.setInactive()
+                phantomSpace.setInactive()
+                lastCommittedCandidate = null
+                lastGestureCommit = null
+                val replaced = super.replaceViaShadowBuffer(target.deleteLength, text)
+                if (replaced) {
+                    romanizedShadowTracker.onCandidateCommitted(text, replacedLength = target.deleteLength)
+                    nlpManager.suggest(subtypeManager.activeSubtype, effectiveContentForNlp())
+                }
+                replaced
+            }
+            is SmartPhraseCommitTarget.RichEditor -> {
+                nlpManager.onTextEdited()
+                autoSpace.setInactive()
+                phantomSpace.setInactive()
+                lastCommittedCandidate = null
+                lastGestureCommit = null
+                val replaced = super.replaceTextBeforeCursor(
+                    charsToDelete = target.deleteLength,
+                    replacement = text,
+                    markCommitted = true,
+                )
+                if (replaced) {
+                    nlpManager.clearSuggestions()
+                }
+                replaced
+            }
+        }
+    }
+
+    /**
+     * Inserts a saved Smart Phrase [text] verbatim at the cursor (replacing any active selection),
+     * with no phantom space, no automatic space, no case change, no undo chip, and no composing
+     * span on the inserted text. Used by the Smart Phrase panel on tap.
+     */
+    fun insertSmartPhrase(text: String): Boolean {
+        if (text.isEmpty()) return false
+        nlpManager.onTextEdited()
+        autoSpace.setInactive()
+        phantomSpace.setInactive()
+        lastCommittedCandidate = null
+        lastGestureCommit = null
+        val useShadow = isShadowComposingFallbackActive()
+        val committed = super.commitTextInternal(text, markCommitted = true)
+        if (committed && useShadow) {
+            romanizedShadowTracker.onCandidateCommitted(text, replacedLength = 0)
+            nlpManager.suggest(subtypeManager.activeSubtype, effectiveContentForNlp())
         }
         return committed
     }
@@ -864,6 +941,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(FlorisEditorHost
      * @return True on success, false if an error occurred or the input connection is invalid.
      */
     fun performEnter(): Boolean {
+        nlpManager.dismissSmartPhraseUndo()
         autoSpace.setInactive()
         phantomSpace.setInactive()
         romanizedShadowTracker.onReset()
@@ -885,6 +963,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(FlorisEditorHost
      * without triggering Send.
      */
     fun performShiftEnter(): Boolean {
+        nlpManager.dismissSmartPhraseUndo()
         autoSpace.setInactive()
         phantomSpace.setInactive()
         lastCommittedCandidate = null
@@ -909,6 +988,7 @@ class EditorInstance(context: Context) : AbstractEditorInstance(FlorisEditorHost
      * @return True on success, false if an error occurred or the input connection is invalid.
      */
     fun performEnterAction(action: ImeOptions.Action): Boolean {
+        nlpManager.dismissSmartPhraseUndo()
         autoSpace.setInactive()
         phantomSpace.setInactive()
         romanizedShadowTracker.onReset()

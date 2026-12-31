@@ -283,13 +283,23 @@
     },
     {
       "id": "smartbar_selection_actions",
-      "name": "Smartbar 1-Tap Selection Actions (Sticker, Style, Translate, Convert)",
+      "name": "Smartbar 1-Tap Selection Actions (Sticker, Style, Smart Phrase, Convert)",
       "android_status": "available_alpha",
       "ios_status": "deferred",
       "editions": ["offline", "voice", "full"],
       "offline": true,
       "drift_keywords": ["Selection Actions"],
       "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/smartbar/SelectionActionsBar.kt"
+    },
+    {
+      "id": "smart_phrase",
+      "name": "Smart Phrases (Offline Nepali and Roman Shortcut Expansion & Panel)",
+      "android_status": "available_alpha",
+      "ios_status": "deferred",
+      "editions": ["offline", "voice", "full"],
+      "offline": true,
+      "drift_keywords": ["Smart Phrase", "Smart Phrases"],
+      "evidence": "app/src/main/kotlin/dev/patrickgold/florisboard/ime/smartphrase/SmartPhraseStore.kt"
     },
     {
       "id": "physical_keyboard_nepali_mapping",

@@ -96,6 +96,7 @@ object KeyCode {
     const val IME_UI_MODE_TEXT_EDITING =    -215
     const val IME_UI_MODE_NEPALI_UTILITIES = -216
     const val IME_UI_MODE_STICKERS =        -217
+    const val IME_UI_MODE_SMART_PHRASE =    -218
 
     const val SYSTEM_INPUT_METHOD_PICKER =  -221
     const val SYSTEM_PREV_INPUT_METHOD =    -222

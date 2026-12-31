@@ -130,6 +130,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Smart Phrase Add/Edit Bottom-Sheet Activity -->
+        <activity
+            android:name="dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseEditorActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}.smartphrase"
+            android:theme="@style/SmartPhraseEditorTheme"
+            android:windowSoftInputMode="adjustResize|stateVisible"/>
+
         <!-- Home screen widget: today's Nepali date. Adds no permission; the system
              delivers widget updates and time changes to this non-exported receiver. -->
         <receiver

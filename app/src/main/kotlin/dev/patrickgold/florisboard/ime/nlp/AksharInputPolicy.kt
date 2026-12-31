@@ -38,6 +38,16 @@ object AksharInputPolicy {
 
     private val URL_SCHEMES: Set<String> = setOf("http", "https", "ftp", "mailto", "tel")
 
+    /** Languages with a layout but no word list, whose script the English engine cannot help with. */
+    private val LANGUAGES_WITHOUT_WORDS: Set<String> = setOf("my")
+
+    /**
+     * Returns `false` for a language that Akshar offers as a keyboard only (Burmese), so that English
+     * words are never suggested behind its text and its words are never marked as misspelled.
+     */
+    fun hasWordSuggestions(languageCode: String): Boolean =
+        languageCode.lowercase() !in LANGUAGES_WITHOUT_WORDS
+
     /**
      * Returns `true` when the active input field is any password or PIN field where suggestions,
      * next-word predictions, auto-commit, and learning must be completely suppressed.

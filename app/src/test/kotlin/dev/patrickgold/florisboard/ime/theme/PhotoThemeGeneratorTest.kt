@@ -576,6 +576,7 @@ class PhotoThemeGeneratorTest {
     fun `generated photo stylesheets satisfy Material 3 Expressive addendum and SnyggRule precedence`() {
         assertFalse(KeyCode.ENTER in M3E_FUNCTION_KEY_CODES)
         assertFalse(KeyCode.SPACE in M3E_FUNCTION_KEY_CODES)
+        assertTrue(KeyCode.IME_UI_MODE_SMART_PHRASE in M3E_FUNCTION_KEY_CODES)
         assertEquals(M3E_FUNCTION_KEY_CODES.size, M3E_FUNCTION_KEY_CODES.toSet().size)
 
         val expectedOpaquePanelSurfaceRules = setOf(

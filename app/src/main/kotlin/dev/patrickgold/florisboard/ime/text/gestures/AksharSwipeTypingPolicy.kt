@@ -131,8 +131,8 @@ data class GlideEvaluationTrace(
  *   [RomanizedNepaliTransliterator] with bigram/trigram Nepali context and English code-switching).
  * - Automatically suppresses glide detection and trails on Traditional Bakaman
  *   (`nepali_bakaman`, `nepali_bakaman_preeti`), Nepali Unicode Phonetic
- *   (`nepali_unicode_phonetic`), and Direct Nepali Alphabet (`nepali_alphabet`)
- *   so dense Devanagari tapping never misfires as an accidental swipe.
+ *   (`nepali_unicode_phonetic`), Direct Nepali Alphabet (`nepali_alphabet`) and Burmese
+ *   (`burmese`, no word list) so dense tapping never misfires as an accidental swipe.
  */
 object AksharSwipeTypingPolicy {
     val SUPPRESSED_LAYOUT_IDS: Set<String> = setOf(
@@ -140,6 +140,7 @@ object AksharSwipeTypingPolicy {
         "nepali_bakaman_preeti",
         "nepali_unicode_phonetic",
         "nepali_alphabet",
+        "burmese",
     )
 
     val ROMANIZED_LAYOUT_IDS: Set<String> = setOf(

@@ -17,21 +17,14 @@
 package dev.patrickgold.florisboard.ime.smartbar
 
 import dev.patrickgold.florisboard.ime.editor.InputAttributes
-import dev.patrickgold.florisboard.ime.utilities.AksharTranslationEngine
 import dev.patrickgold.florisboard.ime.utilities.NepaliStickerPacks
 import dev.patrickgold.florisboard.ime.utilities.StylishTextStyle
-import dev.patrickgold.florisboard.ime.utilities.TranslationDirection
-import dev.patrickgold.florisboard.ime.utilities.TranslationMatchType
-import dev.patrickgold.florisboard.ime.utilities.TranslationResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SelectionActionsTest {
-
-    private val engine = AksharTranslationEngine(isOfflineEdition = true)
 
     // ---- Eligibility & privacy gating ----
 
@@ -124,9 +117,14 @@ class SelectionActionsTest {
     }
 
     @Test
-    fun `actions are offered in sticker, style, translate, convert order`() {
+    fun `actions are offered in sticker, style, smart phrase, convert order`() {
         assertEquals(
-            listOf(SelectionAction.STICKER, SelectionAction.STYLE, SelectionAction.TRANSLATE, SelectionAction.CONVERT),
+            listOf(
+                SelectionAction.STICKER,
+                SelectionAction.STYLE,
+                SelectionAction.SMART_PHRASE,
+                SelectionAction.CONVERT,
+            ),
             SelectionAction.ordered,
         )
         assertEquals(SelectionAction.entries.toSet(), SelectionAction.ordered.toSet())
@@ -176,48 +174,6 @@ class SelectionActionsTest {
         assertTrue(mixed.all { (_, converted) -> converted.endsWith(" नेपाल") })
     }
 
-    // ---- Translate ----
-
-    @Test
-    fun `translation offers a replacement for known phrases`() {
-        val toEnglish = SelectionTransforms.translate(engine, "नमस्ते", TranslationDirection.AUTO, false, false)
-        assertEquals("Hello", SelectionTransforms.translationReplacement(toEnglish))
-
-        val toNepali = SelectionTransforms.translate(engine, "Thank you", TranslationDirection.AUTO, false, false)
-        assertEquals("धन्यवाद", SelectionTransforms.translationReplacement(toNepali))
-    }
-
-    @Test
-    fun `translation is blocked for sensitive and incognito contexts`() {
-        val sensitive = SelectionTransforms.translate(engine, "नमस्ते", TranslationDirection.AUTO, true, false)
-        assertEquals(TranslationMatchType.BLOCKED_PRIVACY, sensitive.matchType)
-        assertNull(SelectionTransforms.translationReplacement(sensitive))
-
-        val incognito = SelectionTransforms.translate(engine, "नमस्ते", TranslationDirection.AUTO, false, true)
-        assertEquals(TranslationMatchType.BLOCKED_PRIVACY, incognito.matchType)
-        assertNull(SelectionTransforms.translationReplacement(incognito))
-    }
-
-    @Test
-    fun `not found, blank and identical translations never replace text`() {
-        fun result(source: String, translated: String, type: TranslationMatchType) = TranslationResult(
-            sourceText = source,
-            translatedText = translated,
-            detectedDirection = TranslationDirection.ENGLISH_TO_NEPALI,
-            providerId = "test",
-            providerDisplayName = "Test",
-            isOffline = true,
-            matchType = type,
-        )
-        assertNull(SelectionTransforms.translationReplacement(result("zzz", "zzz", TranslationMatchType.NOT_FOUND)))
-        assertNull(SelectionTransforms.translationReplacement(result("hi", "   ", TranslationMatchType.EXACT_PHRASE)))
-        assertNull(SelectionTransforms.translationReplacement(result("hi", "hi", TranslationMatchType.WORD_BY_WORD)))
-        assertEquals(
-            "नमस्ते",
-            SelectionTransforms.translationReplacement(result("hi", " नमस्ते ", TranslationMatchType.EXACT_PHRASE)),
-        )
-    }
-
     // ---- Sticker & preview helpers ----
 
     @Test
@@ -250,23 +206,5 @@ class SelectionActionsTest {
         assertFalse(SelectionTransforms.isMeaningfulReplacement("a", "a"))
         assertFalse(SelectionTransforms.isMeaningfulReplacement("a", " "))
         assertFalse(SelectionTransforms.isMeaningfulReplacement("a", ""))
-    }
-
-    @Test
-    fun `translate direction chip cycles through all directions`() {
-        var dir = TranslationDirection.AUTO
-        val seen = mutableListOf<TranslationDirection>()
-        repeat(3) {
-            dir = SelectionTransforms.nextTranslationDirection(dir)
-            seen.add(dir)
-        }
-        assertEquals(
-            listOf(
-                TranslationDirection.NEPALI_TO_ENGLISH,
-                TranslationDirection.ENGLISH_TO_NEPALI,
-                TranslationDirection.AUTO,
-            ),
-            seen,
-        )
     }
 }

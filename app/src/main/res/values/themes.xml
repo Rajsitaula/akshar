@@ -43,4 +43,10 @@
         <item name="android:windowIsTranslucent">true</item>
     </style>
 
+    <style name="SmartPhraseEditorTheme" parent="FlorisAppTheme.Transparent">
+        <item name="android:colorPrimary">@color/colorPrimary</item>
+        <item name="android:colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="android:colorAccent">@color/colorAccent</item>
+    </style>
+
 </resources>

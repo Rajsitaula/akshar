@@ -110,18 +110,75 @@ data class QuickActionArrangement(
         )
     }
 
+    /**
+     * Upgrades the alpha.5 / alpha.6 default Smartbar order (`[Patro, Stickers, Text Editing,
+     * Clipboard, Handwriting, ...]`) to the nine-control bar (`[Patro, Stickers, Clipboard,
+     * Smart Phrase, Settings, Text Editing, Handwriting, ...]`, with Options between Stickers and
+     * Clipboard). User-customised bars keep their order with Smart Phrase added directly after
+     * Clipboard.
+     */
+    fun migrateSmartPhraseDefault(): QuickActionArrangement {
+        val patro = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_NEPALI_UTILITIES)
+        val stickers = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_STICKERS)
+        val textEditing = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_TEXT_EDITING)
+        val clipboard = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_CLIPBOARD)
+        val handwriting = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_HANDWRITING)
+        val smartPhrase = QuickAction.InsertKey(TextKeyData.IME_UI_MODE_SMART_PHRASE)
+        val settings = QuickAction.InsertKey(TextKeyData.SETTINGS)
+        val voice = QuickAction.InsertKey(TextKeyData.VOICE_INPUT)
+
+        if (stickyAction == smartPhrase || smartPhrase in hiddenActions) return this
+
+        val withoutSmartPhrase = dynamicActions.filter { it != smartPhrase }
+        val formerPrefix = listOf(patro, stickers, textEditing, clipboard, handwriting)
+        if (stickyAction == voice &&
+            settings in withoutSmartPhrase &&
+            withoutSmartPhrase.take(formerPrefix.size) == formerPrefix
+        ) {
+            val rest = withoutSmartPhrase.drop(formerPrefix.size).filter { it != settings }
+            return copy(
+                dynamicActions = listOf(
+                    patro,
+                    stickers,
+                    clipboard,
+                    smartPhrase,
+                    settings,
+                    textEditing,
+                    handwriting,
+                ) + rest,
+                hiddenActions = hiddenActions.filter { it != smartPhrase },
+            )
+        }
+
+        // Customised bar (or already on the new default): leave an explicitly placed Smart Phrase
+        // alone; otherwise add it directly after Clipboard (or at the end if Clipboard is absent).
+        if (smartPhrase in dynamicActions && dynamicActions.lastOrNull() != smartPhrase) return this
+        val clipboardIndex = withoutSmartPhrase.indexOf(clipboard)
+        val updated = if (clipboardIndex >= 0) {
+            buildList(withoutSmartPhrase.size + 1) {
+                addAll(withoutSmartPhrase.subList(0, clipboardIndex + 1))
+                add(smartPhrase)
+                addAll(withoutSmartPhrase.subList(clipboardIndex + 1, withoutSmartPhrase.size))
+            }
+        } else {
+            withoutSmartPhrase + smartPhrase
+        }
+        return if (updated == dynamicActions) this else copy(dynamicActions = updated)
+    }
+
     companion object {
         val Default = QuickActionArrangement(
             stickyAction = QuickAction.InsertKey(TextKeyData.VOICE_INPUT),
             dynamicActions = listOf(
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_NEPALI_UTILITIES),
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_STICKERS),
-                QuickAction.InsertKey(TextKeyData.IME_UI_MODE_TEXT_EDITING),
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_CLIPBOARD),
+                QuickAction.InsertKey(TextKeyData.IME_UI_MODE_SMART_PHRASE),
+                QuickAction.InsertKey(TextKeyData.SETTINGS),
+                QuickAction.InsertKey(TextKeyData.IME_UI_MODE_TEXT_EDITING),
                 QuickAction.InsertKey(TextKeyData.IME_UI_MODE_HANDWRITING),
                 QuickAction.InsertKey(TextKeyData.UNDO),
                 QuickAction.InsertKey(TextKeyData.REDO),
-                QuickAction.InsertKey(TextKeyData.SETTINGS),
                 QuickAction.InsertKey(TextKeyData.TOGGLE_FLOATING_WINDOW),
                 QuickAction.InsertKey(TextKeyData.TOGGLE_RESIZE_MODE),
                 QuickAction.InsertKey(TextKeyData.TOGGLE_COMPACT_LAYOUT),

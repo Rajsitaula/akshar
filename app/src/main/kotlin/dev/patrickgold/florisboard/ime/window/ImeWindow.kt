@@ -66,6 +66,7 @@ import dev.patrickgold.florisboard.ime.input.LocalInputFeedbackController
 import dev.patrickgold.florisboard.ime.keyboard.ProvideKeyboardRowBaseHeight
 import dev.patrickgold.florisboard.ime.media.MediaInputLayout
 import dev.patrickgold.florisboard.ime.sheet.BottomSheetWindow
+import dev.patrickgold.florisboard.ime.smartphrase.SmartPhrasePanel
 import dev.patrickgold.florisboard.ime.text.TextInputLayout
 import dev.patrickgold.florisboard.ime.text.editing.TextEditingPanel
 import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
@@ -236,6 +237,7 @@ private fun ImeInnerWindow() {
                 ImeUiMode.HANDWRITING -> ProvideActualLayoutDirection { HandwritingInputPanel() }
                 ImeUiMode.TEXT_EDITING -> ProvideActualLayoutDirection { TextEditingPanel() }
                 ImeUiMode.NEPALI_UTILITIES -> ProvideActualLayoutDirection { NepaliUtilitiesPanel() }
+                ImeUiMode.SMART_PHRASE -> ProvideActualLayoutDirection { SmartPhrasePanel() }
             }
             ImeSystemUiFloating()
         }

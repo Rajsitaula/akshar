@@ -53,7 +53,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
@@ -89,7 +88,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -105,6 +103,7 @@ import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.input.LocalInputFeedbackController
 import dev.patrickgold.florisboard.ime.keyboard.FlorisImeSizing
+import dev.patrickgold.florisboard.ime.keyboard.InPanelSearchKeypad
 import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
 import dev.patrickgold.florisboard.ime.theme.FlorisImeUi
 import dev.patrickgold.florisboard.keyboardManager
@@ -506,18 +505,6 @@ private val QuickEmojiSearchTopics = listOf(
     "cake",
 )
 
-private val RomanSearchKeypadRows = listOf(
-    listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
-    listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
-    listOf("z", "x", "c", "v", "b", "n", "m"),
-)
-
-private val DevanagariSearchKeypadRows = listOf(
-    listOf("क", "ख", "ग", "च", "ज", "त", "द", "न", "प", "फ"),
-    listOf("ब", "भ", "म", "य", "र", "ल", "व", "स", "ह", "अ"),
-    listOf("ा", "ि", "ी", "ु", "ू", "े", "ो", "ँ", "्", ":"),
-)
-
 @Composable
 private fun OfflineNepaliEmojiSearchView(
     engine: NepaliEmojiSearchEngine,
@@ -704,105 +691,7 @@ private fun OfflineNepaliEmojiSearchView(
             }
         }
 
-        EmojiSearchKeypad(query = query, onQueryChange = onQueryChange)
-    }
-}
-
-/**
- * The compact keypad of the offline emoji search: Latin letters for Romanized Nepali and English, or
- * Devanagari. A search inside the keyboard cannot be typed with the keyboard itself, so it has its own
- * keys. Emoji Studio uses the same keypad for its two pickers.
- */
-@Composable
-internal fun EmojiSearchKeypad(
-    query: String,
-    onQueryChange: (String) -> Unit,
-) {
-    val inputFeedbackController = LocalInputFeedbackController.current
-    var useDevanagariKeypad by remember { mutableStateOf(false) }
-    val rows = if (useDevanagariKeypad) DevanagariSearchKeypadRows else RomanSearchKeypadRows
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 3.dp, vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        for ((rowIdx, keys) in rows.withIndex()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(32.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (rowIdx == 2) {
-                    SearchKeypadButton(
-                        label = if (useDevanagariKeypad) "ABC" else "नेपाली",
-                        modifier = Modifier.weight(1.6f),
-                        onClick = { useDevanagariKeypad = !useDevanagariKeypad },
-                    )
-                }
-                for (keyLabel in keys) {
-                    SearchKeypadButton(
-                        label = keyLabel,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            inputFeedbackController.keyPress(TextKeyData.UNSPECIFIED)
-                            onQueryChange(query + keyLabel)
-                        },
-                    )
-                }
-                if (rowIdx == 2) {
-                    SnyggBox(
-                        elementName = FlorisImeUi.Key.elementName,
-                        modifier = Modifier
-                            .weight(1.4f)
-                            .height(32.dp),
-                        clickAndSemanticsModifier = Modifier
-                            .semantics {
-                                contentDescription = "Backspace"
-                                role = Role.Button
-                            }
-                            .clickable(role = Role.Button) {
-                                if (query.isNotEmpty()) {
-                                    inputFeedbackController.keyPress(TextKeyData.DELETE)
-                                    onQueryChange(query.dropLast(1))
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        SnyggIcon(
-                            modifier = Modifier.size(16.dp),
-                            imageVector = Icons.AutoMirrored.Outlined.Backspace,
-                            contentDescription = null,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchKeypadButton(
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    SnyggBox(
-        elementName = FlorisImeUi.Key.elementName,
-        modifier = modifier.height(32.dp),
-        clickAndSemanticsModifier = Modifier.clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            color = LocalContentColor.current,
-            fontSize = if (label.length > 2) 10.sp else 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
-        )
+        InPanelSearchKeypad(query = query, onQueryChange = onQueryChange)
     }
 }
 

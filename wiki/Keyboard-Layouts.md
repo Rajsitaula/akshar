@@ -144,7 +144,23 @@ Standard US QWERTY layout configured out-of-the-box alongside Nepali so bilingua
 
 ---
 
-## 6. Nepali Numerals & Symbol Panels
+## 6. Burmese (`🇲🇲` - Myanmar)
+
+A basic keyboard for Nepali speakers who also write Burmese. It is not switched on by default: add **Burmese** in **Settings → Languages & Layouts**. It follows the standard Myanmar Unicode key order (`xkeyboard-config`, `mm`), with `ဟ`, `ရ` and the punctuation `၊` `။` as extra keys.
+
+```text
+Row 1 (11): [ ဆ ] [ တ ] [ န ] [ မ ] [ အ ] [ ပ ] [ က ] [ င ] [ သ ] [ စ ] [ ဟ ]
+Row 2 (11): [ ◌ေ ] [ ◌ျ ] [ ◌ိ ] [ ◌် ] [ ◌ါ ] [ ◌့ ] [ ◌ြ ] [ ◌ု ] [ ◌ူ ] [ ◌း ] [ ရ ]
+Row 3 ( 8): [ ⇧ ] [ ဖ ] [ ထ ] [ ခ ] [ လ ] [ ဘ ] [ ည ] [ ◌ာ ] [ ၊ ] [ ⌫ ]
+```
+
+- Marks are typed after their consonant, in Unicode order. This includes `◌ေ`, although it is drawn in front.
+- Rare letters are on long-press: `ဋ` on `တ`, `ဍ` on `ဒ`, `ဎ` on `ဓ`, `ၒ` on `ဥ`, `ဪ` on `ဩ`, `၏` on `၊`.
+- Typing only: no word suggestions, spell check or swipe typing.
+
+---
+
+## 7. Nepali Numerals & Symbol Panels
 
 All Nepali subtypes include dedicated Devanagari symbols and numpad layouts:
 

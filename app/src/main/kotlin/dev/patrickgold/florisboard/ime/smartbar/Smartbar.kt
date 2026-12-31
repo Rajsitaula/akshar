@@ -24,6 +24,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -32,17 +33,16 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -74,6 +75,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.patrickgold.florisboard.R
@@ -91,6 +93,7 @@ import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickActionButton
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.QuickActionsRow
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.ToggleOverflowPanelAction
 import dev.patrickgold.florisboard.ime.smartbar.quickaction.keyData
+import dev.patrickgold.florisboard.ime.smartbar.quickaction.smartbarOuterSlotWidthDp
 import dev.patrickgold.florisboard.ime.text.key.KeyCode
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
 import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
@@ -109,7 +112,6 @@ import org.florisboard.lib.snygg.SnyggSelector
 import org.florisboard.lib.snygg.ui.SnyggBox
 import org.florisboard.lib.snygg.ui.SnyggColumn
 import org.florisboard.lib.snygg.ui.SnyggIcon
-import org.florisboard.lib.snygg.ui.SnyggIconButton
 import org.florisboard.lib.snygg.ui.SnyggRow
 import org.florisboard.lib.snygg.ui.rememberSnyggThemeQuery
 
@@ -227,7 +229,7 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
     val reducedMotion = rememberReducedMotionEnabled()
     val shouldAnimate = shouldAnimatePref && !reducedMotion
 
-    // Akshar: one-tap contextual Selection Actions (Sticker / Style / Translate / Convert).
+    // Akshar: one-tap contextual Selection Actions (Sticker / Style / Smart Phrase / Convert).
     // Privacy-gated OFF for raw, password/PIN, number/phone/date and Incognito editors.
     // Derive only selection range + text via distinctUntilChanged so ordinary typing without
     // a text selection does not recompose SmartbarMainRow on every keystroke.
@@ -263,45 +265,88 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
     }
     val showSelectionActions = selectionActionsAllowed && dismissedSelectionKey != selectionKey
 
+    val actionArrangement by prefs.smartbar.actionArrangement.collectAsState()
+    val hasDedicatedFlag = shouldShowDedicatedSmartbarLanguageSwitch(actionArrangement.stickyAction, smartbarLayout)
+    val outerSlotCount = when (smartbarLayout) {
+        SmartbarLayout.SUGGESTIONS_ONLY,
+        SmartbarLayout.ACTIONS_ONLY,
+        -> if (hasDedicatedFlag) 1 else 0
+        SmartbarLayout.SUGGESTIONS_ACTIONS_SHARED,
+        SmartbarLayout.SUGGESTIONS_ACTIONS_EXTENDED,
+        -> 2 + if (hasDedicatedFlag) 1 else 0
+    }
+
     @Composable
-    fun SharedActionsToggle() {
-        SnyggIconButton(
-            elementName = FlorisImeUi.SmartbarSharedActionsToggle.elementName,
-            onClick = {
-                if (/* was */ sharedActionsExpanded) {
-                    keyboardManager.activeState.isActionsOverflowVisible = false
-                }
-                scope.launch {
-                    prefs.smartbar.sharedActionsExpanded.set(!sharedActionsExpanded)
-                }
+    fun SharedActionsToggle(slotWidth: Dp) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val toggleA11y = stringRes(
+            if (sharedActionsExpanded) {
+                R.string.akshar__smart_phrase__smartbar_collapse
+            } else {
+                R.string.akshar__smart_phrase__smartbar_expand
             },
-            modifier = Modifier.sizeIn(maxHeight = FlorisImeSizing.smartbarHeight).aspectRatio(1f)
+        )
+        Box(
+            modifier = Modifier
+                .width(slotWidth)
+                .fillMaxHeight()
+                .semantics(mergeDescendants = true) {
+                    contentDescription = toggleA11y
+                    role = Role.Button
+                }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = {
+                        if (/* was */ sharedActionsExpanded) {
+                            keyboardManager.activeState.isActionsOverflowVisible = false
+                        }
+                        scope.launch {
+                            prefs.smartbar.sharedActionsExpanded.set(!sharedActionsExpanded)
+                        }
+                    },
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            val transition = updateTransition(sharedActionsExpanded, label = "sharedActionsExpandedToggleBtn")
-            val rotation by transition.animateFloat(
-                transitionSpec = {
-                    if (shouldAnimate) AnimationTween else NoAnimationTween
-                },
-                label = "rotation",
+            SnyggBox(
+                elementName = FlorisImeUi.SmartbarSharedActionsToggle.elementName,
+                modifier = Modifier.fillMaxSize(),
+                clickAndSemanticsModifier = Modifier.indication(interactionSource, ripple()),
+                contentAlignment = Alignment.Center,
             ) {
-                if (it) 180f else 0f
+                val transition = updateTransition(sharedActionsExpanded, label = "sharedActionsExpandedToggleBtn")
+                val rotation by transition.animateFloat(
+                    transitionSpec = {
+                        if (shouldAnimate) AnimationTween else NoAnimationTween
+                    },
+                    label = "rotation",
+                ) {
+                    if (it) 180f else 0f
+                }
+                val arrowIcon = if (flipToggles) {
+                    Icons.AutoMirrored.Default.KeyboardArrowLeft
+                } else {
+                    Icons.AutoMirrored.Default.KeyboardArrowRight
+                }
+                val incognitoDisplayMode = prefs.keyboard.incognitoDisplayMode.collectAsState()
+                val isIncognitoMode = keyboardManager.activeState.isIncognitoMode
+                val icon = if (isIncognitoMode &&
+                    incognitoDisplayMode.value == IncognitoDisplayMode.REPLACE_SHARED_ACTIONS_TOGGLE
+                ) {
+                    ImageVector.vectorResource(id = R.drawable.ic_incognito)
+                } else {
+                    arrowIcon
+                }
+                val iconRotation = if (incognitoDisplayMode.value == IncognitoDisplayMode.DISPLAY_BEHIND_KEYBOARD) {
+                    rotation
+                } else {
+                    0f
+                }
+                SnyggIcon(
+                    modifier = Modifier.rotate(iconRotation),
+                    imageVector = icon,
+                )
             }
-            val arrowIcon = if (flipToggles) {
-                Icons.AutoMirrored.Default.KeyboardArrowLeft
-            } else {
-                Icons.AutoMirrored.Default.KeyboardArrowRight
-            }
-            val incognitoDisplayMode = prefs.keyboard.incognitoDisplayMode.collectAsState()
-            val isIncognitoMode = keyboardManager.activeState.isIncognitoMode
-            val icon = if (isIncognitoMode && incognitoDisplayMode.value == IncognitoDisplayMode.REPLACE_SHARED_ACTIONS_TOGGLE) {
-                ImageVector.vectorResource(id = R.drawable.ic_incognito)
-            } else {
-                arrowIcon
-            }
-            SnyggIcon(
-                modifier = Modifier.rotate(if (incognitoDisplayMode.value == IncognitoDisplayMode.DISPLAY_BEHIND_KEYBOARD) rotation else 0f),
-                imageVector = icon,
-            )
         }
     }
 
@@ -340,44 +385,68 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
     }
 
     @Composable
-    fun ExtendedActionsToggle() {
-        SnyggIconButton(
-            FlorisImeUi.SmartbarExtendedActionsToggle.elementName,
-            onClick = {
-                if (/* was */ extendedActionsExpanded) {
-                    keyboardManager.activeState.isActionsOverflowVisible = false
-                }
-                scope.launch {
-                    prefs.smartbar.extendedActionsExpanded.set(!extendedActionsExpanded)
-                }
+    fun ExtendedActionsToggle(slotWidth: Dp) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val toggleA11y = stringRes(
+            if (extendedActionsExpanded) {
+                R.string.akshar__smart_phrase__smartbar_collapse
+            } else {
+                R.string.akshar__smart_phrase__smartbar_expand
             },
-            modifier = Modifier.sizeIn(maxHeight = FlorisImeSizing.smartbarHeight).aspectRatio(1f)
+        )
+        Box(
+            modifier = Modifier
+                .width(slotWidth)
+                .fillMaxHeight()
+                .semantics(mergeDescendants = true) {
+                    contentDescription = toggleA11y
+                    role = Role.Button
+                }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = {
+                        if (/* was */ extendedActionsExpanded) {
+                            keyboardManager.activeState.isActionsOverflowVisible = false
+                        }
+                        scope.launch {
+                            prefs.smartbar.extendedActionsExpanded.set(!extendedActionsExpanded)
+                        }
+                    },
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            val transition = updateTransition(extendedActionsExpanded, label = "smartbarSecondaryRowToggleBtn")
-            val alpha by transition.animateFloat(label = "alpha") { if (it) 1f else 0f }
-            val rotation by transition.animateFloat(label = "rotation") { if (it) 180f else 0f }
-            // Expanded icon
-            SnyggIcon(
-                FlorisImeUi.SmartbarExtendedActionsToggle.elementName,
-                modifier = Modifier
-                    .alpha(alpha)
-                    .rotate(rotation),
-                imageVector = Icons.Default.UnfoldLess,
-            )
-            // Not expanded icon
-            SnyggIcon(
-                FlorisImeUi.SmartbarExtendedActionsToggle.elementName,
-                modifier = Modifier
-                    .alpha(1f - alpha)
-                    .rotate(rotation - 180f),
-                imageVector = Icons.Default.UnfoldMore,
-            )
+            SnyggBox(
+                elementName = FlorisImeUi.SmartbarExtendedActionsToggle.elementName,
+                modifier = Modifier.fillMaxSize(),
+                clickAndSemanticsModifier = Modifier.indication(interactionSource, ripple()),
+                contentAlignment = Alignment.Center,
+            ) {
+                val transition = updateTransition(extendedActionsExpanded, label = "smartbarSecondaryRowToggleBtn")
+                val alpha by transition.animateFloat(label = "alpha") { if (it) 1f else 0f }
+                val rotation by transition.animateFloat(label = "rotation") { if (it) 180f else 0f }
+                // Expanded icon
+                SnyggIcon(
+                    FlorisImeUi.SmartbarExtendedActionsToggle.elementName,
+                    modifier = Modifier
+                        .alpha(alpha)
+                        .rotate(rotation),
+                    imageVector = Icons.Default.UnfoldLess,
+                )
+                // Not expanded icon
+                SnyggIcon(
+                    FlorisImeUi.SmartbarExtendedActionsToggle.elementName,
+                    modifier = Modifier
+                        .alpha(1f - alpha)
+                        .rotate(rotation - 180f),
+                    imageVector = Icons.Default.UnfoldMore,
+                )
+            }
         }
     }
 
     @Composable
-    fun StickyAction() {
-        val actionArrangement by prefs.smartbar.actionArrangement.collectAsState()
+    fun StickyAction(slotWidth: Dp) {
         val evaluator by keyboardManager.activeSmartbarEvaluator.collectAsState()
 
         val action = when {
@@ -394,23 +463,24 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
 
         if (action != null) {
             QuickActionButton(
-                modifier = Modifier.padding(horizontal = 2.dp),
+                modifier = Modifier
+                    .width(slotWidth)
+                    .fillMaxHeight(),
                 action = action,
                 evaluator = evaluator,
             )
         } else {
             Spacer(
                 modifier = Modifier
-                    .padding(horizontal = 2.dp)
-                    .aspectRatio(1f),
+                    .width(slotWidth)
+                    .fillMaxHeight(),
             )
         }
     }
 
     @Composable
-    fun SmartbarLanguageSwitchButton(modifier: Modifier = Modifier) {
-        val actionArrangement by prefs.smartbar.actionArrangement.collectAsState()
-        if (!shouldShowDedicatedSmartbarLanguageSwitch(actionArrangement.stickyAction, smartbarLayout)) {
+    fun SmartbarLanguageSwitchButton(slotWidth: Dp, modifier: Modifier = Modifier) {
+        if (!hasDedicatedFlag) {
             return
         }
         val subtypeManager by context.subtypeManager()
@@ -434,10 +504,10 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
             attributes = attributes,
             selector = selector,
             modifier = modifier
-                .padding(start = 2.dp, end = 4.dp)
-                .fillMaxHeight()
-                .widthIn(min = FlorisImeSizing.smartbarHeight),
+                .width(slotWidth)
+                .fillMaxHeight(),
             clickAndSemanticsModifier = Modifier
+                .fillMaxSize()
                 .semantics(mergeDescendants = true) {
                     contentDescription = a11yDescription
                     role = Role.Button
@@ -480,7 +550,7 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                modifier = Modifier.padding(horizontal = 4.dp),
+                modifier = Modifier.padding(horizontal = 1.dp),
                 text = badge,
                 color = LocalContentColor.current,
                 fontSize = badgeFontSizeSp.sp,
@@ -498,76 +568,82 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
         }
     }
 
-    SnyggRow(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(FlorisImeSizing.smartbarHeight),
     ) {
-        if (showSelectionActions) {
-            SelectionActionsBar(
-                selectedText = selectionActionsContext.selectedText,
-                isPrivacyBlocked = !selectionActionsAllowed,
-                onDismiss = { dismissedSelectionKey = selectionKey },
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 2.dp),
-            )
-        } else when (smartbarLayout) {
-            SmartbarLayout.SUGGESTIONS_ONLY -> {
-                Box(
+        val outerSlotWidth = smartbarOuterSlotWidthDp(maxWidth.value, maxHeight.value, outerSlotCount).dp
+
+        SnyggRow(
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            if (showSelectionActions) {
+                SelectionActionsBar(
+                    selectedText = selectionActionsContext.selectedText,
+                    isPrivacyBlocked = !selectionActionsAllowed,
+                    onDismiss = { dismissedSelectionKey = selectionKey },
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
-                ) {
-                    if (shouldShowInlineSuggestionsUi) {
-                        InlineSuggestionsUi(inlineSuggestions)
+                        .padding(horizontal = 2.dp),
+                )
+            } else when (smartbarLayout) {
+                SmartbarLayout.SUGGESTIONS_ONLY -> {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    ) {
+                        if (shouldShowInlineSuggestionsUi) {
+                            InlineSuggestionsUi(inlineSuggestions)
+                        } else {
+                            CandidatesRow()
+                        }
+                    }
+                    SmartbarLanguageSwitchButton(outerSlotWidth)
+                }
+
+                SmartbarLayout.ACTIONS_ONLY -> {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    ) {
+                        if (shouldShowInlineSuggestionsUi) {
+                            InlineSuggestionsUi(inlineSuggestions)
+                        } else {
+                            QuickActionsRow(FlorisImeUi.SmartbarSharedActionsRow.elementName)
+                        }
+                    }
+                    SmartbarLanguageSwitchButton(outerSlotWidth)
+                }
+
+                SmartbarLayout.SUGGESTIONS_ACTIONS_SHARED -> {
+                    if (!flipToggles) {
+                        SharedActionsToggle(outerSlotWidth)
+                        CenterContent()
+                        StickyAction(outerSlotWidth)
+                        SmartbarLanguageSwitchButton(outerSlotWidth)
                     } else {
-                        CandidatesRow()
+                        StickyAction(outerSlotWidth)
+                        SmartbarLanguageSwitchButton(outerSlotWidth)
+                        CenterContent()
+                        SharedActionsToggle(outerSlotWidth)
                     }
                 }
-                SmartbarLanguageSwitchButton()
-            }
 
-            SmartbarLayout.ACTIONS_ONLY -> {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                ) {
-                    if (shouldShowInlineSuggestionsUi) {
-                        InlineSuggestionsUi(inlineSuggestions)
+                SmartbarLayout.SUGGESTIONS_ACTIONS_EXTENDED -> {
+                    if (!flipToggles) {
+                        ExtendedActionsToggle(outerSlotWidth)
+                        CenterContent()
+                        StickyAction(outerSlotWidth)
+                        SmartbarLanguageSwitchButton(outerSlotWidth)
                     } else {
-                        QuickActionsRow(FlorisImeUi.SmartbarSharedActionsRow.elementName)
+                        StickyAction(outerSlotWidth)
+                        SmartbarLanguageSwitchButton(outerSlotWidth)
+                        CenterContent()
+                        ExtendedActionsToggle(outerSlotWidth)
                     }
-                }
-                SmartbarLanguageSwitchButton()
-            }
-
-            SmartbarLayout.SUGGESTIONS_ACTIONS_SHARED -> {
-                if (!flipToggles) {
-                    SharedActionsToggle()
-                    CenterContent()
-                    StickyAction()
-                    SmartbarLanguageSwitchButton()
-                } else {
-                    StickyAction()
-                    SmartbarLanguageSwitchButton()
-                    CenterContent()
-                    SharedActionsToggle()
-                }
-            }
-
-            SmartbarLayout.SUGGESTIONS_ACTIONS_EXTENDED -> {
-                if (!flipToggles) {
-                    ExtendedActionsToggle()
-                    CenterContent()
-                    StickyAction()
-                    SmartbarLanguageSwitchButton()
-                } else {
-                    StickyAction()
-                    SmartbarLanguageSwitchButton()
-                    CenterContent()
-                    ExtendedActionsToggle()
                 }
             }
         }
