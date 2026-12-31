@@ -287,6 +287,16 @@ describe('the choices of the visitor', () => {
 		expect(field.text).toBe('office Kitab ');
 	});
 
+	it('puts a Smart Phrase in place of its shortcut only, and ends the word', async () => {
+		const field = new Field();
+		await field.type('sathi (ias');
+		field.composer.replaceTyped(3, 'Hello there');
+		expect(field.text).toBe(`${nepali('sathi')} (Hello there`);
+		expect(field.composer.roman).toBe('');
+		await field.type(' ');
+		expect(field.text).toBe(`${nepali('sathi')} (Hello there `);
+	});
+
 	it('does not compose Latin text the cursor only passes', async () => {
 		const field = new Field();
 		field.text = 'kitab sathi';
