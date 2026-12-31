@@ -101,8 +101,46 @@ object DevanagariUnicodeComposer {
      * Text without Devanagari is returned unchanged.
      */
     fun normalizeDevanagari(text: String): String {
-        if (!containsDevanagari(text)) return text
+        if (isAlreadyCanonical(text)) return text
+        return normalizeDevanagariSlow(text)
+    }
 
+    /**
+     * Single-pass allocation-free check for whether [normalizeDevanagari] would return [text]
+     * unchanged. Non-Devanagari text and already-canonical Devanagari return `true`.
+     */
+    internal fun isAlreadyCanonical(text: String): Boolean {
+        val len = text.length
+        var prevRank = -1
+        for (i in 0 until len) {
+            val c = text[i]
+            if (c < '\u0900') {
+                prevRank = -1
+                continue
+            }
+            if (c <= '\u097F') {
+                if (c in '\u0958'..'\u095F') return false
+                val rank = devanagariBlockMarkRank(c)
+                if (rank < 0) {
+                    prevRank = -1
+                } else {
+                    if (rank < prevRank) return false
+                    if (rank == 0 && prevRank < 0 && i > 0 && isComposableNuktaBase(text[i - 1])) {
+                        return false
+                    }
+                    prevRank = rank
+                }
+            } else if (c in '\uA8E0'..'\uA8F1') {
+                // Vedic mark in Devanagari Extended (rank 3 >= any valid prevRank 0..3).
+                prevRank = 3
+            } else {
+                prevRank = -1
+            }
+        }
+        return true
+    }
+
+    private fun normalizeDevanagariSlow(text: String): String {
         val decomposed = StringBuilder(text.length + 4)
         for (c in text) {
             val base = nuktaDecomposition(c)
@@ -144,6 +182,19 @@ object DevanagariUnicodeComposer {
         }
         return out.toString()
     }
+
+    private fun devanagariBlockMarkRank(c: Char): Int = when {
+        c in '\u0904'..'\u0939' -> -1
+        c in '\u093E'..'\u094F' -> 1
+        c == NUKTA -> 0
+        c <= '\u0903' -> 2
+        c in '\u0951'..'\u0954' -> 3
+        c in '\u0955'..'\u0957' || c == '\u093A' || c == '\u093B' || c == '\u0962' || c == '\u0963' -> 1
+        else -> -1
+    }
+
+    private fun isComposableNuktaBase(c: Char): Boolean =
+        c == '\u0928' || c == '\u0930' || c == '\u0933'
 
     fun containsDevanagari(text: CharSequence): Boolean {
         for (i in 0 until text.length) {
