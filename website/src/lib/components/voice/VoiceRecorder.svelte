@@ -245,6 +245,7 @@
 		<button
 			bind:this={button}
 			type="button"
+			data-no-haptic
 			class={`btn record ${primary && phase !== 'recorded' ? 'btn-primary' : 'btn-outline'}`}
 			disabled={disabled || phase === 'processing'}
 			onclick={press}
