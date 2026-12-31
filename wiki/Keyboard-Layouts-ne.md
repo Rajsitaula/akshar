@@ -91,4 +91,12 @@
 - **नेपाली अङ्कप्याड (`numeric/nepali.json`):** `१–९, ०` अङ्कहरू (लामो थिचाइमा `1–0`) र `.` मा लामो थिच्दा पूर्णविराम `।`।
 - **नेपाली चिह्नहरू (`symbols/nepali.json`):** पूर्णविराम `।`, दोहोरो दण्ड `॥`, नेपाली रुपैयाँ `रु.` / `₨`, ड्यास (` - `, `–`) र उद्धरण चिह्नहरू।
 
+---
+
+## ६. बर्मेली (`🇲🇲` - म्यानमार)
+
+बर्मेली पनि लेख्ने नेपालीभाषीका लागि सामान्य किबोर्ड। **Settings → Languages & Layouts** मा गएर थप्नुहोस्। यसमा टाइप मात्र गर्न मिल्छ: शब्द सुझाव, हिज्जे जाँच र स्वाइप टाइपिङ छैन।
+
+---
+
 प्राविधिक विनिर्देशन: [`specs/layouts/bakaman_mpp_traditional.json`](https://github.com/Rajsitaula/akshar/blob/main/specs/layouts/bakaman_mpp_traditional.json) र [`docs/NEPALI_LAYOUTS.md`](https://github.com/Rajsitaula/akshar/blob/main/docs/NEPALI_LAYOUTS.md) ।

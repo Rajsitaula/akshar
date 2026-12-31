@@ -1,0 +1,128 @@
+[
+  [
+    { "$": "case_selector",
+      "lower": { "code": 4102, "label": "ဆ" },
+      "upper": { "code": 4104, "label": "ဈ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4112, "label": "တ", "popup": { "main": { "code": 4107, "label": "ဋ" } } },
+      "upper": { "code": 4125, "label": "ဝ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4116, "label": "န" },
+      "upper": { "code": 4131, "label": "ဣ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4121, "label": "မ" },
+      "upper": { "code": 4174, "label": "၎" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4129, "label": "အ" },
+      "upper": { "code": 4132, "label": "ဤ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4117, "label": "ပ" },
+      "upper": { "code": 4172, "label": "၌" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4096, "label": "က" },
+      "upper": { "code": 4133, "label": "ဥ", "popup": { "main": { "code": 4178, "label": "ၒ" } } }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4100, "label": "င" },
+      "upper": { "code": 4173, "label": "၍" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4126, "label": "သ" },
+      "upper": { "code": 4159, "label": "ဿ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4101, "label": "စ" },
+      "upper": { "code": 4111, "label": "ဏ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4127, "label": "ဟ" },
+      "upper": { "code": 4135, "label": "ဧ" }
+    }
+  ],
+  [
+    { "$": "case_selector",
+      "lower": { "code": 4145, "label": "◌ေ" },
+      "upper": { "code": 4119, "label": "ဗ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4155, "label": "◌ျ" },
+      "upper": { "code": 4158, "label": "◌ှ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4141, "label": "◌ိ" },
+      "upper": { "code": 4142, "label": "◌ီ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4154, "label": "◌်" },
+      "upper": { "code": 4153, "label": "◌္" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4139, "label": "◌ါ" },
+      "upper": { "code": 4157, "label": "◌ွ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4151, "label": "◌့" },
+      "upper": { "code": 4150, "label": "◌ံ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4156, "label": "◌ြ" },
+      "upper": { "code": 4146, "label": "◌ဲ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4143, "label": "◌ု" },
+      "upper": { "code": 4114, "label": "ဒ", "popup": { "main": { "code": 4109, "label": "ဍ" } } }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4144, "label": "◌ူ" },
+      "upper": { "code": 4115, "label": "ဓ", "popup": { "main": { "code": 4110, "label": "ဎ" } } }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4152, "label": "◌း" },
+      "upper": { "code": 4098, "label": "ဂ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4123, "label": "ရ" },
+      "upper": { "code": 4137, "label": "ဩ", "popup": { "main": { "code": 4138, "label": "ဪ" } } }
+    }
+  ],
+  [
+    { "$": "case_selector",
+      "lower": { "code": 4118, "label": "ဖ" },
+      "upper": { "code": 4103, "label": "ဇ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4113, "label": "ထ" },
+      "upper": { "code": 4108, "label": "ဌ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4097, "label": "ခ" },
+      "upper": { "code": 4099, "label": "ဃ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4124, "label": "လ" },
+      "upper": { "code": 4128, "label": "ဠ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4120, "label": "ဘ" },
+      "upper": { "code": 4122, "label": "ယ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4106, "label": "ည" },
+      "upper": { "code": 4105, "label": "ဉ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4140, "label": "◌ာ" },
+      "upper": { "code": 4134, "label": "ဦ" }
+    },
+    { "$": "case_selector",
+      "lower": { "code": 4170, "label": "၊", "popup": { "main": { "code": 4175, "label": "၏" } } },
+      "upper": { "code": 4171, "label": "။" }
+    }
+  ]
+]

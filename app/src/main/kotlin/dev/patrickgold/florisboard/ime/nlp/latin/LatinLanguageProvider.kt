@@ -101,6 +101,9 @@ class LatinLanguageProvider(private val context: Context) : SpellingProvider, Su
         isPrivateSession: Boolean,
         canUsePersonalData: Boolean,
     ): SpellingResult {
+        if (!AksharInputPolicy.hasWordSuggestions(subtype.primaryLocale.language)) {
+            return SpellingResult.validWord()
+        }
         AksharLinguisticsStore.ensureLoaded(context)
         val overlay = if (canUsePersonalData) AksharLinguisticsStore.syncedOverlay(subtype.primaryLocale) else null
         val engine = AksharLinguisticsStore.englishEngine
@@ -132,6 +135,9 @@ class LatinLanguageProvider(private val context: Context) : SpellingProvider, Su
         isPrivateSession: Boolean,
         canUsePersonalData: Boolean,
     ): List<SuggestionCandidate> {
+        if (!AksharInputPolicy.hasWordSuggestions(subtype.primaryLocale.language)) {
+            return emptyList()
+        }
         val keyVariation = keyboardManager.activeState.keyVariation
         val inputAttributes = editorInstance.activeInfo.inputAttributes
         val inputVariation = inputAttributes.variation
