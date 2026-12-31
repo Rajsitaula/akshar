@@ -18,7 +18,9 @@
 	import { pickText } from '$lib/i18n';
 	import lexiconFacts from '$lib/lexiconFacts.json';
 	import { usePreferences } from '$lib/preferences.svelte';
+	import { replaceSample } from '$lib/sampleText';
 	import {
+		DEFAULT_ROMANIZED_SAMPLE,
 		WORKSPACE_SAMPLES,
 		applyEngineResult,
 		buildWordReportDraft,
@@ -47,6 +49,10 @@
 	const prefs = usePreferences();
 
 	let ws = $state(createWorkspaceState());
+	/** The example in the editor, until the visitor types their own text. */
+	let untouchedSample = DEFAULT_ROMANIZED_SAMPLE;
+	const isSampleInput = () => untouchedSample !== '' && ws.input === untouchedSample;
+	const isSampleOutput = () => isSampleInput() && ws.manualOutput === null;
 	let outputMode = $state<'tokens' | 'unicode'>('tokens');
 	let engineClient: EngineClient | null = null;
 	let engineInfo = $state<EngineInfo | null>(null);
@@ -287,6 +293,7 @@
 	});
 
 	function handleRomanInput(event: Event) {
+		untouchedSample = '';
 		const target = event.currentTarget as HTMLTextAreaElement;
 		ws = updateRomanizedInput(ws, target.value, {
 			now: Date.now(),
@@ -342,6 +349,7 @@
 		wordPickerOpen = false;
 		outputMode = 'tokens';
 		ws = loadWorkspaceSample(ws, roman);
+		untouchedSample = ws.input;
 		void syncWithEngineWorker(ws.input, ws.overrides);
 	}
 
@@ -958,6 +966,7 @@
 						autocomplete="off"
 						bind:this={romanTextareaEl}
 						value={ws.input}
+						use:replaceSample={isSampleInput}
 						oninput={handleRomanInput}
 						onclick={syncCaretToToken}
 						onkeyup={syncCaretToToken}
@@ -1077,6 +1086,7 @@
 							rows="8"
 							bind:this={unicodeTextareaEl}
 							value={ws.output}
+							use:replaceSample={isSampleOutput}
 							oninput={handleUnicodeInput}
 							placeholder={pickText(
 								prefs.locale,

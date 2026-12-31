@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { usePreferences } from '$lib/preferences.svelte';
+	import { replaceSample } from '$lib/sampleText';
 	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
 	import FlagBadge from './FlagBadge.svelte';
 	import LayoutPickerPopover from './LayoutPickerPopover.svelte';
@@ -37,6 +38,8 @@
 
 	interface Props {
 		value?: string;
+		/** The text `value` starts with when it is only an example: the first edit replaces it. */
+		sampleText?: string;
 		layoutId?: AksharLayoutId;
 		themeOverrideId?: string | null;
 		showComposer?: boolean;
@@ -47,6 +50,7 @@
 
 	let {
 		value = $bindable(''),
+		sampleText = '',
 		layoutId = $bindable<AksharLayoutId>('nepali_romanized'),
 		themeOverrideId = $bindable<string | null>(null),
 		showComposer = true,
@@ -92,6 +96,10 @@
 	let candidates = $state.raw<Candidate[]>([]);
 	let lastAutoCommit = $state.raw<LastCommit | null>(null);
 	let textBeforeNativeEdit = '';
+
+	/** The example in the field, until the visitor edits it. */
+	let untouchedSample = untrack(() => sampleText);
+	const isSample = () => untouchedSample !== '' && value === untouchedSample;
 
 	// Double-tap tracking
 	let lastShiftTapAt = 0;
@@ -262,6 +270,7 @@
 		const res = await bridge.transliterateSentence(sentence);
 		pushUndo();
 		value = res?.output ?? sentence;
+		untouchedSample = value;
 		await syncCaret(value.length);
 		focusComposer();
 	}
@@ -276,6 +285,7 @@
 	}
 
 	function readSelection(): { start: number; end: number } {
+		if (isSample()) return { start: 0, end: value.length };
 		if (textareaEl) {
 			return {
 				start: textareaEl.selectionStart ?? value.length,
@@ -299,6 +309,7 @@
 	 * next step of the same event (a full stop after a word) reads the cursor back from the field.
 	 */
 	function writeText(text: string, caret: number) {
+		untouchedSample = '';
 		value = text;
 		selStart = selEnd = caret;
 		if (textareaEl) {
@@ -731,6 +742,7 @@
 
 	/** Edits the browser makes itself: Delete, Ctrl+Backspace, cut, paste, drop. */
 	function onComposerInput() {
+		untouchedSample = '';
 		if (layoutId === 'nepali_romanized') composer.nativeEdit(textBeforeNativeEdit);
 	}
 
@@ -926,6 +938,7 @@
 					id={composerId}
 					bind:this={textareaEl}
 					bind:value
+					use:replaceSample={isSample}
 					rows={expanded ? 4 : 2}
 					class="composer-input"
 					lang="ne"
