@@ -17,8 +17,10 @@ Report privately through **GitHub Private Vulnerability Reporting (Security Advi
 *(A dedicated PGP-signed security contact address will be published once an official project domain is selected by the project owner.)*
 
 ### Supported Versions
-- `main` (active development across Android, KMP Engine, Corpus, Benchmark, Website/Lab, SDK)
-- Latest tagged pre-releases (`v0.4.0-alpha.1` and newer; see [Releases](Releases))
+- **Website and Language Lab:** the version that is live now, deployed from `main`
+- **Android keyboard:** the newest release of each edition (see [Releases](Releases)) and the newest build on Google Play
+- **Source code:** `main`
+- Older releases get no fixes; please update to the newest version
 
 ### What to Include
 - Affected component (`app/`, `core/nepali-linguistics/`, `website/`, `tools/corpus/`, `tools/dict-pipeline/`, etc.) and commit SHA or tag
