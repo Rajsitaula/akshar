@@ -31,6 +31,7 @@ import dev.patrickgold.florisboard.ime.nlp.nepali.NepaliRomanizedProvider
 import dev.patrickgold.florisboard.ime.text.key.KeyCode
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
 import dev.patrickgold.florisboard.ime.text.keyboard.TextKeyData
+import dev.patrickgold.florisboard.ime.theme.M3E_FUNCTION_KEY_CODES
 import org.akshar.linguistics.EnglishWordEngine
 import org.akshar.linguistics.NepaliCoreLexicon
 import org.akshar.linguistics.RomanizedNepaliTransliterator
@@ -57,6 +58,7 @@ class SmartPhrasePartBTest {
             TextKeyData.IME_UI_MODE_SMART_PHRASE,
             TextKeyData.getCodeInfoAsTextKeyData(KeyCode.IME_UI_MODE_SMART_PHRASE),
         )
+        assertTrue(KeyCode.IME_UI_MODE_SMART_PHRASE in M3E_FUNCTION_KEY_CODES)
 
         val state = KeyboardState.new()
         state.isKanaSmall = true
@@ -364,11 +366,22 @@ class SmartPhrasePartBTest {
     @Test
     fun `manifest declares SmartPhraseEditorActivity as non-exported, excluded from recents, with own affinity`() {
         val appDir = resolveAppDir()
-        val manifest = File(appDir, "src/main/AndroidManifest.xml").readText(Charsets.UTF_8)
-        assertTrue(manifest.contains("dev.patrickgold.florisboard.ime.smartphrase.SmartPhraseEditorActivity"))
-        assertTrue(manifest.contains("android:excludeFromRecents=\"true\""))
-        assertTrue(manifest.contains("android:taskAffinity=\"\${applicationId}.smartphrase\""))
-        assertTrue(manifest.contains("android:theme=\"@style/SmartPhraseEditorTheme\""))
-        assertTrue(manifest.contains("android:windowSoftInputMode=\"adjustResize|stateVisible\""))
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File(appDir, "src/main/AndroidManifest.xml"))
+        val activities = doc.getElementsByTagName("activity")
+        var editorActivity: Element? = null
+        for (i in 0 until activities.length) {
+            val el = activities.item(i) as? Element ?: continue
+            if (el.getAttribute("android:name").endsWith("SmartPhraseEditorActivity")) {
+                editorActivity = el
+                break
+            }
+        }
+        val activity = assertNotNull(editorActivity, "SmartPhraseEditorActivity missing from AndroidManifest.xml")
+        assertEquals("false", activity.getAttribute("android:exported"))
+        assertEquals("true", activity.getAttribute("android:excludeFromRecents"))
+        assertEquals("\${applicationId}.smartphrase", activity.getAttribute("android:taskAffinity"))
+        assertEquals("@style/SmartPhraseEditorTheme", activity.getAttribute("android:theme"))
+        assertEquals("adjustResize|stateVisible", activity.getAttribute("android:windowSoftInputMode"))
     }
 }
