@@ -761,7 +761,7 @@ class EngineSpeedParityTest {
             "# comment only\n\n",
             "\uFEFF# akshar-dict-v1\r\nword\tfreq\tflags\r\nMay\t200\t0\r\nmay\t180\t0\r\nMay\t220\t4\r\n" +
                 "apple\t150\t1\r\nApple\t\t2\r\nनमस्ते\t250\t0\r\nfoo-bar\t100\t0\r\ndon't\t120\t0\r\n",
-            "hello 50000 0\nworld 25000 0\nWorld 30000 1\nminor 5\nminor\nnot_a_word 100\n",
+            "hello ${50_000} 0\nworld ${25_000} 0\nWorld ${30_000} 1\nminor 5\nminor\nnot_a_word 100\n",
             "alpha\t500\t0\nbeta\t300\t1\nALPHA\t700\t2\n",
         )
         for ((idx, tsv) in edgeTsvs.withIndex()) {
