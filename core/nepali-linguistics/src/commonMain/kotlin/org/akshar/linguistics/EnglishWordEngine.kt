@@ -16,6 +16,9 @@
 
 package org.akshar.linguistics
 
+import kotlin.math.ln
+import kotlin.math.roundToInt
+
 /**
  * Pure-Kotlin English word engine for the bilingual (Nepali–English) keyboard: prefix completion,
  * bigram next-word prediction and **conservative** auto-correction.
@@ -36,61 +39,49 @@ package org.akshar.linguistics
  * and clearly better than the runner-up; it is not blocked, not possibly offensive (unless allowed)
  * and the user has not rejected it before.
  */
-class EnglishWordEngine(
-    rows: List<DictionaryRow> = emptyList(),
-    bigrams: List<NepaliCoreLexicon.Bigram> = emptyList(),
+class EnglishWordEngine private constructor(
+    private val keys: Array<String>,
+    private val display: Array<String>,
+    private val freqs: IntArray,
+    private val flagBits: IntArray,
+    private val hasLowercaseForm: BooleanArray,
+    private val charMasks: IntArray,
+    private val bigramsByPrevious: Map<String, Map<String, Int>>,
+    /** `true` when no external Latin rows were supplied and the built-in starter list is in use. */
+    val usesBuiltInStarter: Boolean,
     /** Names with a capital inside, which Romanized typing leaves as typed. */
-    val names: MixedCaseNames = MixedCaseNames.EMPTY,
+    val names: MixedCaseNames,
 ) {
 
-    private val keys: Array<String>
-    private val display: Array<String>
-    private val freqs: IntArray
-    private val flagBits: IntArray
-    private val hasLowercaseForm: BooleanArray
-    private val charMasks: IntArray
-    private val bigramsByPrevious: Map<String, Map<String, Int>>
+    private constructor(b: Built) : this(
+        keys = b.keys,
+        display = b.display,
+        freqs = b.freqs,
+        flagBits = b.flagBits,
+        hasLowercaseForm = b.hasLowercaseForm,
+        charMasks = b.charMasks,
+        bigramsByPrevious = b.bigramsByPrevious,
+        usesBuiltInStarter = b.usesBuiltInStarter,
+        names = b.names,
+    )
 
-    /** `true` when no external Latin rows were supplied and the built-in starter list is in use. */
-    val usesBuiltInStarter: Boolean
+    constructor(
+        rows: List<DictionaryRow> = emptyList(),
+        bigrams: List<NepaliCoreLexicon.Bigram> = emptyList(),
+        names: MixedCaseNames = MixedCaseNames.EMPTY,
+    ) : this(buildFromRows(rows, bigrams, names))
 
-    init {
-        val latin = rows.filter { isWordToken(it.word) }
-        usesBuiltInStarter = latin.isEmpty()
-        val source = if (usesBuiltInStarter) starterRows() else latin
-
-        class Agg(var display: String, var freq: Int, var flags: Int, var lower: Boolean)
-        val agg = HashMap<String, Agg>(source.size * 2)
-        for (r in source) {
-            val key = r.word.lowercase()
-            val isLower = r.word == key
-            val a = agg[key]
-            if (a == null) {
-                agg[key] = Agg(r.word, r.frequency.coerceIn(1, 1000), r.flags, isLower)
-            } else {
-                a.freq = maxOf(a.freq, r.frequency.coerceIn(1, 1000))
-                a.flags = a.flags or r.flags
-                if (isLower && !a.lower) {
-                    a.display = r.word
-                    a.lower = true
-                }
-            }
-        }
-        keys = agg.keys.toTypedArray().also { it.sort() }
-        display = Array(keys.size) { agg.getValue(keys[it]).display }
-        freqs = IntArray(keys.size) { agg.getValue(keys[it]).freq }
-        flagBits = IntArray(keys.size) { agg.getValue(keys[it]).flags }
-        hasLowercaseForm = BooleanArray(keys.size) { agg.getValue(keys[it]).lower }
-        charMasks = IntArray(keys.size) { asciiCharMask(keys[it]) }
-
-        val bg = HashMap<String, MutableMap<String, Int>>()
-        for (b in STARTER_BIGRAMS + bigrams) {
-            val m = bg.getOrPut(b.previous.lowercase()) { LinkedHashMap() }
-            val next = b.next.lowercase()
-            m[next] = maxOf(m[next] ?: 0, b.weight)
-        }
-        bigramsByPrevious = bg
-    }
+    private class Built(
+        val keys: Array<String>,
+        val display: Array<String>,
+        val freqs: IntArray,
+        val flagBits: IntArray,
+        val hasLowercaseForm: BooleanArray,
+        val charMasks: IntArray,
+        val bigramsByPrevious: Map<String, Map<String, Int>>,
+        val usesBuiltInStarter: Boolean,
+        val names: MixedCaseNames,
+    )
 
     val size: Int get() = keys.size
 
@@ -619,13 +610,605 @@ class EnglishWordEngine(
             transposition = 0.5,
         )
 
-        /** Parses an `akshar_en_v1.tsv` file into an engine. */
-        fun fromTsv(content: String, bigramsTsv: String = "", namesText: String = ""): EnglishWordEngine =
-            EnglishWordEngine(
-                rows = AksharDictionaryLoader.parseTsv(content),
-                bigrams = AksharDictionaryLoader.parseBigramsTsv(bigramsTsv),
-                names = if (namesText.isEmpty()) MixedCaseNames.EMPTY else MixedCaseNames.fromText(namesText),
+        /** Linear 1..255 -> 1..1000 scaling table matching [AksharDictionaryLoader.parseTsv]. */
+        private val SCALE_255_TABLE: IntArray = IntArray(256) { f ->
+            if (f <= 0) {
+                1
+            } else {
+                (f.toDouble() * AksharDictionaryLoader.MAX_FREQUENCY / AksharDictionaryLoader.AKSHAR_DICT_V1_SCALE_MAX)
+                    .roundToInt()
+                    .coerceIn(1, AksharDictionaryLoader.MAX_FREQUENCY)
+            }
+        }
+
+        private fun buildFromRows(
+            rows: List<DictionaryRow>,
+            bigrams: List<NepaliCoreLexicon.Bigram>,
+            names: MixedCaseNames,
+        ): Built {
+            val latin = rows.filter { isWordToken(it.word) }
+            val usesStarter = latin.isEmpty()
+            val source = if (usesStarter) starterRows() else latin
+
+            class Agg(var display: String, var freq: Int, var flags: Int, var lower: Boolean)
+            val agg = HashMap<String, Agg>(source.size * 2)
+            for (r in source) {
+                val key = r.word.lowercase()
+                val isLower = r.word == key
+                val a = agg[key]
+                if (a == null) {
+                    agg[key] = Agg(r.word, r.frequency.coerceIn(1, 1000), r.flags, isLower)
+                } else {
+                    a.freq = maxOf(a.freq, r.frequency.coerceIn(1, 1000))
+                    a.flags = a.flags or r.flags
+                    if (isLower && !a.lower) {
+                        a.display = r.word
+                        a.lower = true
+                    }
+                }
+            }
+            val n = agg.size
+            val keys = agg.keys.toTypedArray().also { it.sort() }
+            val display = arrayOfNulls<String>(n)
+            val freqs = IntArray(n)
+            val flagBits = IntArray(n)
+            val hasLowercaseForm = BooleanArray(n)
+            val charMasks = IntArray(n)
+            for (i in 0 until n) {
+                val k = keys[i]
+                val a = agg.getValue(k)
+                display[i] = a.display
+                freqs[i] = a.freq
+                flagBits[i] = a.flags
+                hasLowercaseForm[i] = a.lower
+                charMasks[i] = asciiCharMask(k)
+            }
+            @Suppress("UNCHECKED_CAST")
+            return Built(
+                keys = keys,
+                display = display as Array<String>,
+                freqs = freqs,
+                flagBits = flagBits,
+                hasLowercaseForm = hasLowercaseForm,
+                charMasks = charMasks,
+                bigramsByPrevious = buildBigramsMap(bigrams),
+                usesBuiltInStarter = usesStarter,
+                names = names,
             )
+        }
+
+        /**
+         * Parses an `akshar_en_v1.tsv` file into an engine in a single pass over [content],
+         * matching `EnglishWordEngine(parseTsv(content), parseBigramsTsv(bigramsTsv), ...)` while
+         * avoiding per-line splits, intermediate [DictionaryRow] objects and hash-map churn.
+         */
+        fun fromTsv(content: String, bigramsTsv: String = "", namesText: String = ""): EnglishWordEngine {
+            val names = if (namesText.isEmpty()) MixedCaseNames.EMPTY else MixedCaseNames.fromText(namesText)
+            val bigramsMap = if (bigramsTsv.isEmpty()) {
+                STARTER_BIGRAMS_MAP
+            } else {
+                buildBigramsMap(AksharDictionaryLoader.parseBigramsTsv(bigramsTsv))
+            }
+
+            val len = content.length
+            val initCap = (len / 13 + 64).coerceIn(64, 65_536)
+            var rawKeys = arrayOfNulls<String>(initCap)
+            var rawDisplays = arrayOfNulls<String>(initCap)
+            // Positive = explicit frequency from file; negative = negated default frequency.
+            var rawFreqs = IntArray(initCap)
+            var rawFlags = IntArray(initCap)
+            var rawMasks = IntArray(initCap)
+            val bucketCounts = IntArray(26)
+            var lowerBuf = CharArray(64)
+
+            var count = 0
+            var rawMax = 0
+            var scaleMax = 0
+            var pos = if (len > 0 && content[0] == '\uFEFF') 1 else 0
+            val headerPrefix = AksharDictionaryLoader.AKSHAR_DICT_V1_HEADER
+            val headerPrefixLen = headerPrefix.length
+            val defaultFreq = AksharDictionaryLoader.DEFAULT_FREQUENCY.coerceIn(1, AksharDictionaryLoader.MAX_FREQUENCY)
+
+            while (pos < len) {
+                val lineStart = pos
+                while (pos < len && content[pos] != '\n' && content[pos] != '\r') pos++
+                val lineEnd = pos
+                if (pos < len) {
+                    if (content[pos] == '\r' && pos + 1 < len && content[pos + 1] == '\n') pos += 2 else pos++
+                }
+
+                // Match parseTsv: trimEnd('\r', '\n', ' ', '\t'), then trimStart().
+                var e = lineEnd
+                while (e > lineStart) {
+                    val ch = content[e - 1]
+                    if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n') e-- else break
+                }
+                var s = lineStart
+                while (s < e && content[s].isWhitespace()) s++
+                if (s >= e) continue
+
+                if (content[s] == '#') {
+                    if (scaleMax == 0 && e - s >= headerPrefixLen &&
+                        content.regionMatches(s, headerPrefix, 0, headerPrefixLen)
+                    ) {
+                        scaleMax = AksharDictionaryLoader.AKSHAR_DICT_V1_SCALE_MAX
+                    }
+                    continue
+                }
+
+                // Find tab1 inside [s, e) without allocating substrings or split lists.
+                var tab1 = -1
+                for (i in s until e) {
+                    if (content[i] == '\t') {
+                        tab1 = i
+                        break
+                    }
+                }
+
+                val wStart = s
+                var wEnd: Int
+                val hasCol1: Boolean
+                var c1Start = 0
+                var c1End = 0
+                var c2Start = 0
+                var c2End = 0
+
+                if (tab1 >= 0) {
+                    wEnd = tab1
+                    while (wEnd > wStart && content[wEnd - 1].isWhitespace()) wEnd--
+                    if (wStart >= wEnd) continue
+                    hasCol1 = true
+                    var tab2 = -1
+                    for (i in tab1 + 1 until e) {
+                        if (content[i] == '\t') {
+                            tab2 = i
+                            break
+                        }
+                    }
+                    c1Start = tab1 + 1
+                    c1End = if (tab2 >= 0) tab2 else e
+                    while (c1Start < c1End && content[c1Start].isWhitespace()) c1Start++
+                    while (c1End > c1Start && content[c1End - 1].isWhitespace()) c1End--
+                    if (tab2 >= 0) {
+                        var tab3 = -1
+                        for (i in tab2 + 1 until e) {
+                            if (content[i] == '\t') {
+                                tab3 = i
+                                break
+                            }
+                        }
+                        c2Start = tab2 + 1
+                        c2End = if (tab3 >= 0) tab3 else e
+                        while (c2Start < c2End && content[c2Start].isWhitespace()) c2Start++
+                        while (c2End > c2Start && content[c2End - 1].isWhitespace()) c2End--
+                    }
+                } else {
+                    wEnd = s
+                    while (wEnd < e && !content[wEnd].isWhitespace()) wEnd++
+                    var p = wEnd
+                    while (p < e && content[p].isWhitespace()) p++
+                    if (p < e) {
+                        hasCol1 = true
+                        c1Start = p
+                        while (p < e && !content[p].isWhitespace()) p++
+                        c1End = p
+                        while (p < e && content[p].isWhitespace()) p++
+                        if (p < e) {
+                            c2Start = p
+                            while (p < e && !content[p].isWhitespace()) p++
+                            c2End = p
+                        }
+                    } else {
+                        hasCol1 = false
+                    }
+                }
+
+                if (hasCol1 && isWordColumnTitle(content, wStart, wEnd, c1Start, c1End)) continue
+
+                val fileFreq = if (c1Start < c1End) parseLongClampedOrNull(content, c1Start, c1End) else null
+                if (fileFreq != null && fileFreq > rawMax) rawMax = fileFreq
+
+                // Single scan over [wStart, wEnd): validate isWordToken, detect case, compute mask.
+                val firstCh = content[wStart]
+                val bucket: Int
+                var allLower: Boolean
+                if (firstCh in 'a'..'z') {
+                    bucket = firstCh.code - 'a'.code
+                    allLower = true
+                } else if (firstCh in 'A'..'Z') {
+                    bucket = firstCh.code - 'A'.code
+                    allLower = false
+                } else {
+                    continue
+                }
+                var mask = 1 shl bucket
+                var valid = true
+                for (i in wStart + 1 until wEnd) {
+                    val c = content[i]
+                    when {
+                        c in 'a'..'z' -> mask = mask or (1 shl (c.code - 'a'.code))
+                        c in 'A'..'Z' -> {
+                            allLower = false
+                            mask = mask or (1 shl (c.code - 'A'.code))
+                        }
+                        c == '\'' || c == '-' -> Unit
+                        else -> {
+                            valid = false
+                            break
+                        }
+                    }
+                }
+                if (!valid) continue
+
+                val flags = if (c2Start < c2End) parseNonNegIntOrZero(content, c2Start, c2End) else 0
+                val displayWord = content.substring(wStart, wEnd)
+                val keyWord = if (allLower) {
+                    displayWord
+                } else {
+                    val wLen = wEnd - wStart
+                    if (wLen > lowerBuf.size) lowerBuf = CharArray(wLen)
+                    for (i in 0 until wLen) {
+                        val c = content[wStart + i]
+                        lowerBuf[i] = if (c in 'A'..'Z') (c.code + 32).toChar() else c
+                    }
+                    lowerBuf.concatToString(0, wLen)
+                }
+
+                if (count == rawKeys.size) {
+                    val nextCap = rawKeys.size * 2
+                    rawKeys = rawKeys.copyOf(nextCap)
+                    rawDisplays = rawDisplays.copyOf(nextCap)
+                    rawFreqs = rawFreqs.copyOf(nextCap)
+                    rawFlags = rawFlags.copyOf(nextCap)
+                    rawMasks = rawMasks.copyOf(nextCap)
+                }
+                rawKeys[count] = keyWord
+                rawDisplays[count] = displayWord
+                rawFreqs[count] = fileFreq ?: -defaultFreq
+                rawFlags[count] = flags
+                rawMasks[count] = mask
+                bucketCounts[bucket]++
+                count++
+            }
+
+            if (count == 0) {
+                return EnglishWordEngine(
+                    buildFromRows(
+                        emptyList(),
+                        if (bigramsTsv.isEmpty()) emptyList() else AksharDictionaryLoader.parseBigramsTsv(bigramsTsv),
+                        names,
+                    ),
+                )
+            }
+
+            // Bucket-scatter by first ASCII letter (0..25), preserving original line order per bucket.
+            val bucketStarts = IntArray(26)
+            val bucketCursors = IntArray(26)
+            var offset = 0
+            var maxBucket = 0
+            for (b in 0 until 26) {
+                bucketStarts[b] = offset
+                bucketCursors[b] = offset
+                val sz = bucketCounts[b]
+                if (sz > maxBucket) maxBucket = sz
+                offset += sz
+            }
+            val order = IntArray(count)
+            for (i in 0 until count) {
+                val b = rawKeys[i]!![0].code - 'a'.code
+                order[bucketCursors[b]++] = i
+            }
+
+            // Stable primitive mergesort inside each bucket.
+            val scratch = IntArray(maxBucket)
+            for (b in 0 until 26) {
+                val lo = bucketStarts[b]
+                val hi = bucketCursors[b]
+                if (hi - lo > 1) mergeSortBucket(order, scratch, rawKeys, lo, hi)
+            }
+
+            // Check whether any duplicate lowercase keys exist (akshar_en_v1.tsv has 0).
+            var hasDuplicates = false
+            for (i in 1 until count) {
+                if (rawKeys[order[i]] == rawKeys[order[i - 1]]) {
+                    hasDuplicates = true
+                    break
+                }
+            }
+
+            val logDenom = if (scaleMax == 0 && rawMax > AksharDictionaryLoader.MAX_FREQUENCY) {
+                ln(1.0 + rawMax)
+            } else {
+                0.0
+            }
+
+            if (!hasDuplicates) {
+                val keys = arrayOfNulls<String>(count)
+                val display = arrayOfNulls<String>(count)
+                val freqs = IntArray(count)
+                val flagBits = IntArray(count)
+                val hasLower = BooleanArray(count)
+                val charMasks = IntArray(count)
+                for (i in 0 until count) {
+                    val idx = order[i]
+                    val k = rawKeys[idx]!!
+                    val d = rawDisplays[idx]!!
+                    val rf = rawFreqs[idx]
+                    keys[i] = k
+                    display[i] = d
+                    freqs[i] = scaleParsedFreq(rf, scaleMax, logDenom)
+                    flagBits[i] = rawFlags[idx]
+                    hasLower[i] = (d === k)
+                    charMasks[i] = rawMasks[idx]
+                }
+                @Suppress("UNCHECKED_CAST")
+                return EnglishWordEngine(
+                    keys = keys as Array<String>,
+                    display = display as Array<String>,
+                    freqs = freqs,
+                    flagBits = flagBits,
+                    hasLowercaseForm = hasLower,
+                    charMasks = charMasks,
+                    bigramsByPrevious = bigramsMap,
+                    usesBuiltInStarter = false,
+                    names = names,
+                )
+            }
+
+            // General path with duplicate lowercase keys: preserve exact parseTsv + constructor merge rules.
+            return buildDeduplicatedFromSorted(
+                order = order,
+                count = count,
+                rawKeys = rawKeys,
+                rawDisplays = rawDisplays,
+                rawFreqs = rawFreqs,
+                rawFlags = rawFlags,
+                rawMasks = rawMasks,
+                scaleMax = scaleMax,
+                logDenom = logDenom,
+                bigramsMap = bigramsMap,
+                names = names,
+            )
+        }
+
+        private fun scaleParsedFreq(rawSignedFreq: Int, scaleMax: Int, logDenom: Double): Int {
+            if (rawSignedFreq < 0) return (-rawSignedFreq).coerceIn(1, 1000)
+            if (scaleMax == AksharDictionaryLoader.AKSHAR_DICT_V1_SCALE_MAX) {
+                return if (rawSignedFreq <= 255) {
+                    SCALE_255_TABLE[rawSignedFreq]
+                } else {
+                    1000
+                }
+            }
+            if (scaleMax > 0) {
+                return (rawSignedFreq.toDouble() * AksharDictionaryLoader.MAX_FREQUENCY / scaleMax)
+                    .roundToInt()
+                    .coerceIn(1, 1000)
+            }
+            if (logDenom > 0.0) {
+                return (1.0 + (AksharDictionaryLoader.MAX_FREQUENCY - 1) * ln(1.0 + rawSignedFreq) / logDenom)
+                    .roundToInt()
+                    .coerceIn(1, 1000)
+            }
+            return rawSignedFreq.coerceIn(1, 1000)
+        }
+
+        private fun buildDeduplicatedFromSorted(
+            order: IntArray,
+            count: Int,
+            rawKeys: Array<String?>,
+            rawDisplays: Array<String?>,
+            rawFreqs: IntArray,
+            rawFlags: IntArray,
+            rawMasks: IntArray,
+            scaleMax: Int,
+            logDenom: Double,
+            bigramsMap: Map<String, Map<String, Int>>,
+            names: MixedCaseNames,
+        ): EnglishWordEngine {
+            var uniqueCount = 1
+            for (i in 1 until count) {
+                if (rawKeys[order[i]] != rawKeys[order[i - 1]]) uniqueCount++
+            }
+            val keys = arrayOfNulls<String>(uniqueCount)
+            val display = arrayOfNulls<String>(uniqueCount)
+            val freqs = IntArray(uniqueCount)
+            val flagBits = IntArray(uniqueCount)
+            val hasLower = BooleanArray(uniqueCount)
+            val charMasks = IntArray(uniqueCount)
+
+            // Reusable tiny per-run buffers for exact-case parseTsv merge before case-insensitive merge.
+            var exactWords = arrayOfNulls<String>(4)
+            var exactFreqs = IntArray(4)
+            var exactFlags = IntArray(4)
+            var exactExplicit = BooleanArray(4)
+
+            var outIdx = 0
+            var i = 0
+            while (i < count) {
+                val k = rawKeys[order[i]]!!
+                var j = i + 1
+                while (j < count && rawKeys[order[j]] == k) j++
+                if (j == i + 1) {
+                    val idx = order[i]
+                    val d = rawDisplays[idx]!!
+                    keys[outIdx] = k
+                    display[outIdx] = d
+                    freqs[outIdx] = scaleParsedFreq(rawFreqs[idx], scaleMax, logDenom)
+                    flagBits[outIdx] = rawFlags[idx]
+                    hasLower[outIdx] = (d === k)
+                    charMasks[outIdx] = rawMasks[idx]
+                } else {
+                    // Stage 1: exact-case dedup in original file order (matching AksharDictionaryLoader.parseTsv).
+                    var exactCount = 0
+                    for (p in i until j) {
+                        val idx = order[p]
+                        val w = rawDisplays[idx]!!
+                        val rf = rawFreqs[idx]
+                        val isExp = rf > 0
+                        val f = if (isExp) rf else -rf
+                        val fl = rawFlags[idx]
+                        var found = -1
+                        for (eIdx in 0 until exactCount) {
+                            if (exactWords[eIdx] == w) {
+                                found = eIdx
+                                break
+                            }
+                        }
+                        if (found < 0) {
+                            if (exactCount == exactWords.size) {
+                                val nextCap = exactWords.size * 2
+                                exactWords = exactWords.copyOf(nextCap)
+                                exactFreqs = exactFreqs.copyOf(nextCap)
+                                exactFlags = exactFlags.copyOf(nextCap)
+                                exactExplicit = exactExplicit.copyOf(nextCap)
+                            }
+                            exactWords[exactCount] = w
+                            exactFreqs[exactCount] = f
+                            exactFlags[exactCount] = fl
+                            exactExplicit[exactCount] = isExp
+                            exactCount++
+                        } else {
+                            val oldFl = exactFlags[found]
+                            val extended = (oldFl and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0 ||
+                                (fl and DictionaryRow.FLAG_EXTENDED_VOCABULARY) != 0
+                            if (f > exactFreqs[found]) exactFreqs[found] = f
+                            exactFlags[found] = LexiconTier.mergeFlags(oldFl, fl, extended)
+                            if (isExp) exactExplicit[found] = true
+                        }
+                    }
+
+                    // Stage 2: scale each exact-case row, then merge case-insensitively (matching constructor).
+                    var bestDisplay = ""
+                    var bestFreq = 0
+                    var bestFlags = 0
+                    var bestLower = false
+                    for (eIdx in 0 until exactCount) {
+                        val w = exactWords[eIdx]!!
+                        val signedF = if (exactExplicit[eIdx]) exactFreqs[eIdx] else -exactFreqs[eIdx]
+                        val sf = scaleParsedFreq(signedF, scaleMax, logDenom)
+                        val fl = exactFlags[eIdx]
+                        val isLow = (w == k)
+                        if (eIdx == 0) {
+                            bestDisplay = w
+                            bestFreq = sf
+                            bestFlags = fl
+                            bestLower = isLow
+                        } else {
+                            if (sf > bestFreq) bestFreq = sf
+                            bestFlags = bestFlags or fl
+                            if (isLow && !bestLower) {
+                                bestDisplay = w
+                                bestLower = true
+                            }
+                        }
+                    }
+                    keys[outIdx] = k
+                    display[outIdx] = bestDisplay
+                    freqs[outIdx] = bestFreq
+                    flagBits[outIdx] = bestFlags
+                    hasLower[outIdx] = bestLower
+                    charMasks[outIdx] = rawMasks[order[i]]
+                }
+                outIdx++
+                i = j
+            }
+            @Suppress("UNCHECKED_CAST")
+            return EnglishWordEngine(
+                keys = keys as Array<String>,
+                display = display as Array<String>,
+                freqs = freqs,
+                flagBits = flagBits,
+                hasLowercaseForm = hasLower,
+                charMasks = charMasks,
+                bigramsByPrevious = bigramsMap,
+                usesBuiltInStarter = false,
+                names = names,
+            )
+        }
+
+        private fun mergeSortBucket(
+            order: IntArray,
+            scratch: IntArray,
+            keys: Array<String?>,
+            lo: Int,
+            hi: Int,
+        ) {
+            val size = hi - lo
+            if (size <= 24) {
+                for (i in lo + 1 until hi) {
+                    val cur = order[i]
+                    val curKey = keys[cur]!!
+                    var j = i - 1
+                    while (j >= lo && keys[order[j]]!! > curKey) {
+                        order[j + 1] = order[j]
+                        j--
+                    }
+                    order[j + 1] = cur
+                }
+                return
+            }
+            val mid = (lo + hi) ushr 1
+            mergeSortBucket(order, scratch, keys, lo, mid)
+            mergeSortBucket(order, scratch, keys, mid, hi)
+            if (keys[order[mid - 1]]!! <= keys[order[mid]]!!) return
+            var i = lo
+            var j = mid
+            var k = 0
+            while (i < mid && j < hi) {
+                if (keys[order[i]]!! <= keys[order[j]]!!) {
+                    scratch[k++] = order[i++]
+                } else {
+                    scratch[k++] = order[j++]
+                }
+            }
+            while (i < mid) scratch[k++] = order[i++]
+            scratch.copyInto(order, lo, 0, k)
+        }
+
+        private fun isWordColumnTitle(s: String, wS: Int, wE: Int, c1S: Int, c1E: Int): Boolean {
+            if (wE - wS != 4 || !s.regionMatches(wS, "word", 0, 4, ignoreCase = true)) return false
+            val c1Len = c1E - c1S
+            return (c1Len == 4 && s.regionMatches(c1S, "freq", 0, 4, ignoreCase = true)) ||
+                (c1Len == 5 && s.regionMatches(c1S, "count", 0, 5, ignoreCase = true)) ||
+                (c1Len == 9 && s.regionMatches(c1S, "frequency", 0, 9, ignoreCase = true))
+        }
+
+        private fun parseLongClampedOrNull(s: String, start: Int, end: Int): Int? {
+            val len = end - start
+            if (len <= 0) return null
+            val c0 = s[start]
+            if (len <= 18 && c0 in '0'..'9') {
+                var v = (c0 - '0').toLong()
+                for (i in start + 1 until end) {
+                    val c = s[i]
+                    if (c !in '0'..'9') return null
+                    v = v * 10L + (c - '0')
+                }
+                return when {
+                    v < 1L -> 1
+                    v > Int.MAX_VALUE.toLong() -> Int.MAX_VALUE
+                    else -> v.toInt()
+                }
+            }
+            return s.substring(start, end).toLongOrNull()?.coerceIn(1L, Int.MAX_VALUE.toLong())?.toInt()
+        }
+
+        private fun parseNonNegIntOrZero(s: String, start: Int, end: Int): Int {
+            val len = end - start
+            if (len <= 0) return 0
+            val c0 = s[start]
+            if (len <= 9 && c0 in '0'..'9') {
+                var v = c0 - '0'
+                for (i in start + 1 until end) {
+                    val c = s[i]
+                    if (c !in '0'..'9') return 0
+                    v = v * 10 + (c - '0')
+                }
+                return v
+            }
+            return s.substring(start, end).toIntOrNull()?.coerceAtLeast(0) ?: 0
+        }
 
         private val BUILT_IN: EnglishWordEngine by lazy { EnglishWordEngine() }
 
@@ -645,6 +1228,30 @@ class EnglishWordEngine(
                 val p = it.split(' ')
                 NepaliCoreLexicon.Bigram(p[0], p[1], p.getOrNull(2)?.toIntOrNull() ?: 50)
             }.toList()
+        }
+
+        private val STARTER_BIGRAMS_MAP: Map<String, Map<String, Int>> by lazy {
+            val bg = HashMap<String, MutableMap<String, Int>>()
+            for (b in STARTER_BIGRAMS) {
+                val m = bg.getOrPut(b.previous.lowercase()) { LinkedHashMap() }
+                val next = b.next.lowercase()
+                m[next] = maxOf(m[next] ?: 0, b.weight)
+            }
+            bg
+        }
+
+        private fun buildBigramsMap(extra: List<NepaliCoreLexicon.Bigram>): Map<String, Map<String, Int>> {
+            if (extra.isEmpty()) return STARTER_BIGRAMS_MAP
+            val bg = HashMap<String, MutableMap<String, Int>>(STARTER_BIGRAMS_MAP.size + extra.size)
+            for ((prev, nexts) in STARTER_BIGRAMS_MAP) {
+                bg[prev] = LinkedHashMap(nexts)
+            }
+            for (b in extra) {
+                val m = bg.getOrPut(b.previous.lowercase()) { LinkedHashMap() }
+                val next = b.next.lowercase()
+                m[next] = maxOf(m[next] ?: 0, b.weight)
+            }
+            return bg
         }
     }
 }
