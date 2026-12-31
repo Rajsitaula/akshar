@@ -630,16 +630,32 @@ def validate_wiki(
     # --- Check 9: Version consistency against gradle.properties ---
     gradle_props = parse_properties(repo_root / "gradle.properties")
     expected_version = gradle_props.get("projectVersionName", "")
+    # A build uploaded to Google Play alone moves projectVersionName ahead of the public downloads. The
+    # download pages then stay on projectPublishedVersionName, the last version published on GitHub.
+    published_version = gradle_props.get("projectPublishedVersionName", expected_version)
+    if published_version != expected_version and (
+        repo_root / ".github" / "release-notes" / f"v{expected_version}.md"
+    ).is_file():
+        issues.append(
+            Issue(
+                9,
+                "version-consistency",
+                "gradle.properties",
+                f"Release notes for v{expected_version} exist, so projectPublishedVersionName must be "
+                f"'{expected_version}', not '{published_version}'",
+            )
+        )
     expected_min_sdk = gradle_props.get("projectMinSdk", "")
     if expected_version:
         for fname in ("Home.md", "Installation.md", "Releases.md"):
-            if fname in decoded_texts and expected_version not in decoded_texts[fname]:
+            wanted = published_version if fname == "Releases.md" else expected_version
+            if fname in decoded_texts and wanted not in decoded_texts[fname]:
                 issues.append(
                     Issue(
                         9,
                         "version-consistency",
                         fname,
-                        f"{fname} does not reference current projectVersionName '{expected_version}' from gradle.properties",
+                        f"{fname} does not reference current version '{wanted}' from gradle.properties",
                     )
                 )
     if expected_min_sdk:
@@ -751,7 +767,7 @@ def validate_wiki(
     _run_cross_doc_drift_checks(
         repo_root=repo_root,
         decoded_texts=decoded_texts,
-        expected_version=expected_version,
+        published_version=published_version,
         issues=issues,
     )
 
@@ -771,7 +787,7 @@ def _count_live_kmp_tests(repo_root: Path) -> int | None:
 def _run_cross_doc_drift_checks(
     repo_root: Path,
     decoded_texts: dict[str, str],
-    expected_version: str,
+    published_version: str,
     issues: list[Issue],
 ) -> None:
     # 15a. README.md and ROADMAP.md style, version & Gboard claims
@@ -790,13 +806,13 @@ def _run_cross_doc_drift_checks(
                 )
             )
         if rel_name == "README.md":
-            if expected_version and expected_version not in txt:
+            if published_version and published_version not in txt:
                 issues.append(
                     Issue(
                         15,
                         "cross-doc-drift",
                         rel_name,
-                        f"README.md does not reference current projectVersionName '{expected_version}' from gradle.properties",
+                        f"README.md does not reference the published version '{published_version}' from gradle.properties",
                     )
                 )
             for line in strip_code_for_prose(txt).splitlines():
@@ -900,8 +916,8 @@ def _run_cross_doc_drift_checks(
                         )
 
     # 15d. Website release tag sync against gradle.properties
-    if expected_version:
-        expected_tag = f"v{expected_version}"
+    if published_version:
+        expected_tag = f"v{published_version}"
         releases_ts = repo_root / "website" / "src" / "lib" / "releases.ts"
         if releases_ts.is_file():
             rel_txt = releases_ts.read_text(encoding="utf-8")

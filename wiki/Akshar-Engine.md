@@ -37,7 +37,7 @@ Passing `-Pakshar.kmpOnly=true` to Gradle builds and tests `:core:nepali-linguis
 - **Module:** `:core:nepali-linguistics` ([`core/nepali-linguistics/build.gradle.kts`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/build.gradle.kts))
 - **JVM Target:** `JVM_11`
 - **Apple XCFramework:** `NepaliLinguisticsKit.xcframework` (`isStatic = true`), targets: `iosArm64`, `iosSimulatorArm64`, `iosX64`
-- **Public API Count:** 58 top-level declarations in `org.akshar.linguistics`
+- **Public API Count:** 59 top-level declarations in `org.akshar.linguistics`
 
 | Declaration | Kind | Source File | Summary |
 | :--- | :--- | :--- | :--- |
@@ -86,6 +86,7 @@ Passing `-Pakshar.kmpOnly=true` to Gradle builds and tests `:core:nepali-linguis
 | `NepaliSnippets` | `object` | [`NepaliSnippets.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliSnippets.kt) | Ready-made Nepali text snippets for a snippet/clipboard panel: greetings, honorifics, formal letter-writing and administrative phrases, a... |
 | `NepaliTypingContext` | `object` | [`NepaliTypingContext.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliTypingContext.kt) | The words before the cursor that give a typed word its context. |
 | `NepaliVerbForms` | `object` | [`NepaliVerbForms.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliVerbForms.kt) | Recognises inflected Nepali verb forms written in Devanagari and says whether a form can end a sentence. |
+| `NepaliVoiceContextCorrector` | `object` | [`NepaliVoiceContextCorrector.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliVoiceContextCorrector.kt) | Context-aware second pass that repairs non-words left behind by Nepali speech recognition, using both left and right sentence context fro... |
 | `NepaliWordForms` | `object` | [`NepaliWordForms.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliWordForms.kt) | Answers one question for every consumer that wants to leave correct Nepali alone: is this Devanagari token a word of the lexicon or a reg... |
 | `NepaliWordPredictor` | `class` | [`NepaliWordPredictor.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliWordPredictor.kt) | Conservative Devanagari word completion and next-word prediction for the traditional (Bakaman) layout. |
 | `NeuralPrimaryCoordinator` | `class` | [`NeuralPrimaryTransliterator.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NeuralPrimaryTransliterator.kt) | EXPERIMENTAL, off unless the platform chooses it in place of [HybridTransliterationCoordinator]. |

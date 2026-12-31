@@ -73,7 +73,7 @@ https://play.google.com/store/apps/details?id=org.projectakshar.keyboard *(न�
 ## प्रमाणित रिलिज र सिधा डाउनलोड लिंकहरू
 
 <!-- AKSHAR:GENERATED:START id="installation-releases-ne" -->
-- **न्यूनतम आवश्यकता:** Android 8.0+ (API `26`+), वर्तमान स्रोत संस्करण `0.9.0-alpha.5` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन)।
+- **न्यूनतम आवश्यकता:** Android 8.0+ (API `26`+), वर्तमान स्रोत संस्करण `0.9.0-alpha.6` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन)।
 - **आधिकारिक रिलिज पृष्ठ:** [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) (रिलिज नोट्स: [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md))।
 
 | ट्याग | च्यानल | रिलिज नोट्स |

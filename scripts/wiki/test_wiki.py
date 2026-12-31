@@ -607,6 +607,19 @@ class TestValidateWiki(unittest.TestCase):
         c9 = [e for e in report["errors"] if e["check_id"] == 9 and e["file"] == "Installation.md"]
         self.assertEqual(len(c9), 2)
 
+    def test_published_version_may_only_trail_an_unreleased_version(self) -> None:
+        props = generate.parse_properties(REPO_ROOT / "gradle.properties")
+        with mock.patch.object(validate, "parse_properties", return_value={**props, "projectPublishedVersionName": "0.0.1"}):
+            errors = self._run_validate()["errors"]
+        # README and website must offer the published version, whatever version the source has.
+        self.assertTrue(any(e["file"] == "README.md" and "0.0.1" in e["message"] for e in errors))
+        self.assertTrue(any(e["file"] == "website/src/lib/releases.ts" for e in errors))
+        # Release notes exist for this version, so it cannot be left behind as unpublished.
+        released = {**props, "projectVersionName": "0.9.0-alpha.5", "projectPublishedVersionName": "0.9.0-alpha.4"}
+        with mock.patch.object(validate, "parse_properties", return_value=released):
+            errors = self._run_validate()["errors"]
+        self.assertTrue(any(e["check_id"] == 9 and e["file"] == "gradle.properties" for e in errors))
+
     def test_catches_bilingual_hygiene_violations(self) -> None:
         p = self.gen_wiki / "FAQ-ne.md"
         p.write_text("# प्रश्नहरू\nयो नेपाली पृष्ठ हो।\n", encoding="utf-8")

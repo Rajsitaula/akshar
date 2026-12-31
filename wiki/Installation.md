@@ -67,7 +67,7 @@ Akshar builds three Android flavors from the same open-source codebase ([ADR-000
 ## Verified Releases & Direct Downloads
 
 <!-- AKSHAR:GENERATED:START id="installation-releases" -->
-- **Minimum Android Version:** Android 8.0+ (`minSdk` `26`) · Current repository version: `0.9.0-alpha.5` *(Early Alpha - not yet production-ready)*.
+- **Minimum Android Version:** Android 8.0+ (`minSdk` `26`) · Current repository version: `0.9.0-alpha.6` *(Early Alpha - not yet production-ready)*.
 - **Official Releases Page:** [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) · Release workflow: [`.github/workflows/release.yml`](https://github.com/Rajsitaula/akshar/blob/main/.github/workflows/release.yml).
 
 | Tag | Channel | Release Notes (Repository) | Releases Index |
