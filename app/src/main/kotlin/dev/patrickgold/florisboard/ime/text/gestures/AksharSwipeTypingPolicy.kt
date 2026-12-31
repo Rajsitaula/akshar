@@ -688,12 +688,128 @@ object AksharSwipeTypingPolicy {
             val isVerbatim: Boolean,
         )
 
+        class CandidateLexiconInfo(
+            val isPersonal: Boolean,
+            val isListed: Boolean,
+            val isForm: Boolean,
+            val weight: Int,
+            val glideUse: CandidateUse?,
+        )
+
+        // Precompute context bonuses once per swipe so bigram/trigram lookups are never repeated
+        // across the 8-9 hypotheses and maxContextBonus is tight for hypothesis pruning.
+        val prevForCtx = previousNepaliWord?.takeIf { it.isNotBlank() }
+        val prevPrevForCtx = if (prevForCtx != null) {
+            previousPreviousNepaliWord?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+        var maxContextBonus = if (prevForCtx != null && evalList.size == 1) 0.14 else 0.0
+        var contextBonuses: HashMap<String, Double>? = null
+        if (prevForCtx != null && evalList.size > 1) {
+            val ctxFollowers = lexicon.nextWordsForContext(prevPrevForCtx, prevForCtx)
+            if (ctxFollowers.isNotEmpty()) {
+                val bonuses = HashMap<String, Double>(ctxFollowers.size * 2)
+                for (i in ctxFollowers.indices) {
+                    val word = ctxFollowers[i].first
+                    val bg = lexicon.bigramWeight(prevForCtx, word)
+                    val tg = if (prevPrevForCtx != null) {
+                        lexicon.trigramWeight(prevPrevForCtx, prevForCtx, word)
+                    } else {
+                        0
+                    }
+                    val bonus = ((bg + tg * 1.5) / 1000.0).coerceIn(0.0, 0.14)
+                    if (bonus > 0.0) {
+                        bonuses[word] = bonus
+                        if (bonus > maxContextBonus) maxContextBonus = bonus
+                    }
+                }
+                if (bonuses.isNotEmpty()) {
+                    contextBonuses = bonuses
+                }
+            }
+        }
+
+        // Per-swipe cache of morphology recognition and personal-word membership shared across
+        // exactPenalizedReading and all 8-9 hypotheses of this swipe (never retained past return).
+        val hasPersonalWords = overlay?.hasPersonalWords == true
+        val candInfoCache = HashMap<String, CandidateLexiconInfo>(32)
+        fun infoFor(word: String): CandidateLexiconInfo {
+            candInfoCache[word]?.let { return it }
+            val isPersonal = hasPersonalWords && overlay.isPersonalWord(word)
+            val known = NepaliMorphology.recognise(word, lexicon, overlay)
+            val glideUse = known.eligibility(LexiconFeature.GLIDE_TYPING, allowOffensive = true)?.use
+            val info = CandidateLexiconInfo(
+                isPersonal = isPersonal,
+                isListed = known.isListed,
+                isForm = known.isForm,
+                weight = known.weight,
+                glideUse = glideUse,
+            )
+            candInfoCache[word] = info
+            return info
+        }
+
         val bestByText = LinkedHashMap<String, ScoredCandidate>()
         var primaryVerbatim: ResolvedGlideCandidate? = null
         var preservePrimaryEnglishAtTop = false
         val consistentMaxPerHyp = maxCandidates.coerceAtLeast(6)
 
+        val maxAttestationBonus = if (hasPersonalWords) 0.25 else 0.23
+        val maxBonus = maxAttestationBonus + maxContextBonus
+        var slotsNeeded = maxCandidates
+        val topScoresBuf = if (evalList.size > 1) DoubleArray(maxCandidates) else null
+        var threshold = Double.NEGATIVE_INFINITY
+        var thresholdDirty = true
+
         for ((hypIndex, hyp) in evalList.withIndex()) {
+            if (hypIndex == 1) {
+                val verbatimText = primaryVerbatim?.text ?: primaryRaw
+                val verbatimAlwaysAppended = maxCandidates >= 2 &&
+                    isPlainAsciiLetters(verbatimText) &&
+                    verbatimText !in bestByText &&
+                    lexicon.entry(verbatimText) == null &&
+                    (overlay == null || overlay.snapshot.isEmpty || (
+                        (!hasPersonalWords || !overlay.isPersonalWord(verbatimText)) &&
+                        overlay.snapshot.shortcutList.none { it.expansion == verbatimText } &&
+                        overlay.snapshot.romanPreferenceList.none { !it.isVerbatim && it.targetWord == verbatimText }
+                    ))
+                slotsNeeded = if (verbatimAlwaysAppended) maxCandidates - 1 else maxCandidates
+            }
+            if (hypIndex >= 1 && bestByText.size >= slotsNeeded) {
+                if (thresholdDirty) {
+                    threshold = kthLargestFusedScore(bestByText.values, slotsNeeded, topScoresBuf!!) {
+                        it.fusedScore
+                    }
+                    thresholdDirty = false
+                }
+                // For hypIndex >= 1, every non-verbatim candidate satisfies
+                // fused <= hyp.geometricScore + maxAttestationBonus + contextBonus(word).
+                // Strict `<` with margin guarantees no new or updated entry can reach or tie
+                // the slotsNeeded-th score, regardless of LinkedHashMap insertion order.
+                if (hyp.geometricScore + maxBonus + 1e-12 < threshold) {
+                    continue
+                }
+                if (contextBonuses != null &&
+                    hyp.geometricScore + maxAttestationBonus + 1e-12 < threshold
+                ) {
+                    var canReachViaContext = false
+                    for ((ctxWord, ctxBonus) in contextBonuses) {
+                        val wordCeiling = hyp.geometricScore + maxAttestationBonus + ctxBonus + 1e-12
+                        if (wordCeiling >= threshold) {
+                            val cur = bestByText[ctxWord]
+                            if (cur == null || wordCeiling > cur.fusedScore) {
+                                canReachViaContext = true
+                                break
+                            }
+                        }
+                    }
+                    if (!canReachViaContext) {
+                        continue
+                    }
+                }
+            }
+
             val transliterated = transliterator.transliterate(
                 romanizedWord = hyp.word,
                 previousNepaliWord = previousNepaliWord,
@@ -718,10 +834,22 @@ object AksharSwipeTypingPolicy {
                 ?.confidence
                 ?.coerceAtLeast(1e-6) ?: 1.0
 
+            val hypLower = hyp.word.lowercase()
+            val directAliases = RomanizedNepaliTransliterator.directAliasCandidates(hypLower)
+
             // The reading of this token that only a penalized entry spells, if there is one.
-            val exactReading = exactPenalizedReading(hyp.word, transliterated, lexicon, overlay)
+            val exactReading = exactPenalizedReadingCached(
+                key = hypLower,
+                directAliases = directAliases,
+                candidates = transliterated,
+                lexicon = lexicon,
+                isPersonalFn = { infoFor(it).isPersonal },
+                isListedFn = { infoFor(it).isListed },
+                glideUseFn = { infoFor(it).glideUse },
+            )
 
             var devaRank = 0
+            val primaryGeoTiebreak = if (hypIndex == 0) 0.03 else 0.0
             for (cand in transliterated) {
                 val conf = cand.confidence.coerceIn(0.05, 1.0)
                 if (cand.isVerbatim) {
@@ -749,6 +877,7 @@ object AksharSwipeTypingPolicy {
                                 isAutoCommit = false,
                                 isVerbatim = true,
                             )
+                            thresholdDirty = true
                         }
                     }
                     continue
@@ -764,42 +893,40 @@ object AksharSwipeTypingPolicy {
                 val rankInHyp = if (isExactReading) 0 else devaRank++ + (if (exactReading != null) 1 else 0)
                 val relConf = if (isExactReading) 1.0 else (conf / topDevaConf).coerceIn(0.05, 1.0)
                 val rankDecay = 1.0 - (rankInHyp * 0.10).coerceAtMost(0.35)
-                // The one answer every feature gets: a stored word or a regular form of a stored root,
-                // and what glide typing may do with it.
-                val known = NepaliMorphology.recognise(cand.text, lexicon, overlay)
-                val glideUse = known.eligibility(LexiconFeature.GLIDE_TYPING, allowOffensive = true)?.use
-                val directAliases = RomanizedNepaliTransliterator.directAliasCandidates(hyp.word.lowercase())
+                val baseGeom = hyp.geometricScore * (0.72 + 0.28 * relConf) * rankDecay
+                val existing = bestByText[cand.text]
+                if (existing != null && baseGeom + maxBonus + primaryGeoTiebreak + 1e-12 <= existing.fusedScore) {
+                    continue
+                }
+
+                val info = infoFor(cand.text)
                 val isDirectAlias = directAliases != null && cand.text in directAliases
-                val isPersonal = overlay?.isPersonalWord(cand.text) == true
                 val attestationBonus = when {
-                    isPersonal -> 0.25
+                    info.isPersonal -> 0.25
                     isDirectAlias -> 0.23
-                    known.isListed && (glideUse == CandidateUse.NORMAL || isExactReading) -> {
-                        val freqExcess = (known.weight.coerceIn(1, 1000) - 500).coerceAtLeast(0) / 500.0
+                    info.isListed && (info.glideUse == CandidateUse.NORMAL || isExactReading) -> {
+                        val freqExcess = (info.weight.coerceIn(1, 1000) - 500).coerceAtLeast(0) / 500.0
                         0.18 + 0.05 * freqExcess
                     }
-                    known.isForm && glideUse == CandidateUse.NORMAL -> 0.17
-                    glideUse == CandidateUse.PENALIZED -> 0.08
+                    info.isForm && info.glideUse == CandidateUse.NORMAL -> 0.17
+                    info.glideUse == CandidateUse.PENALIZED -> 0.08
                     else -> 0.0
                 }
-                val contextBonus = if (!previousNepaliWord.isNullOrBlank()) {
-                    val bg = lexicon.bigramWeight(previousNepaliWord, cand.text)
-                    val tg = if (!previousPreviousNepaliWord.isNullOrBlank()) {
-                        lexicon.trigramWeight(previousPreviousNepaliWord, previousNepaliWord, cand.text)
-                    } else {
-                        0
+                val contextBonus = when {
+                    contextBonuses != null -> contextBonuses[cand.text] ?: 0.0
+                    prevForCtx != null && evalList.size == 1 -> {
+                        val bg = lexicon.bigramWeight(prevForCtx, cand.text)
+                        val tg = if (prevPrevForCtx != null) {
+                            lexicon.trigramWeight(prevPrevForCtx, prevForCtx, cand.text)
+                        } else {
+                            0
+                        }
+                        ((bg + tg * 1.5) / 1000.0).coerceIn(0.0, 0.14)
                     }
-                    ((bg + tg * 1.5) / 1000.0).coerceIn(0.0, 0.14)
-                } else {
-                    0.0
+                    else -> 0.0
                 }
-                val primaryGeoTiebreak = if (hypIndex == 0) 0.03 else 0.0
-                val fused = (hyp.geometricScore * (0.72 + 0.28 * relConf) * rankDecay) +
-                    attestationBonus +
-                    contextBonus +
-                    primaryGeoTiebreak
+                val fused = baseGeom + attestationBonus + contextBonus + primaryGeoTiebreak
 
-                val existing = bestByText[cand.text]
                 if (existing == null || fused > existing.fusedScore) {
                     bestByText[cand.text] = ScoredCandidate(
                         text = cand.text,
@@ -809,6 +936,7 @@ object AksharSwipeTypingPolicy {
                         isAutoCommit = cand.isAutoCommit,
                         isVerbatim = false,
                     )
+                    thresholdDirty = true
                 }
             }
         }
@@ -943,49 +1071,90 @@ object AksharSwipeTypingPolicy {
         return out
     }
 
+    private fun isPlainAsciiLetters(text: String): Boolean {
+        if (text.isEmpty()) return false
+        for (i in 0 until text.length) {
+            val c = text[i]
+            if (c !in 'a'..'z' && c !in 'A'..'Z') return false
+        }
+        return true
+    }
+
+    private inline fun <T> kthLargestFusedScore(
+        values: Collection<T>,
+        k: Int,
+        topBuf: DoubleArray,
+        scoreOf: (T) -> Double,
+    ): Double {
+        for (i in 0 until k) topBuf[i] = Double.NEGATIVE_INFINITY
+        var count = 0
+        for (item in values) {
+            val s = scoreOf(item)
+            if (count < k || s > topBuf[k - 1]) {
+                var pos = if (count < k) count else k - 1
+                while (pos > 0 && topBuf[pos - 1] < s) {
+                    topBuf[pos] = topBuf[pos - 1]
+                    pos--
+                }
+                topBuf[pos] = s
+                if (count < k) count++
+            }
+        }
+        return topBuf[k - 1]
+    }
+
+    private fun matchesSwipeSpelling(
+        devanagariWord: String,
+        richVariants: Boolean,
+        targetKey: String,
+    ): Boolean {
+        if (targetKey.length !in 2..20) return false
+        for (i in 0 until targetKey.length) {
+            if (targetKey[i] !in 'a'..'z') return false
+        }
+        val roman = RomanizedNepaliTransliterator.romanizeDevanagari(devanagariWord)
+        if (roman.isEmpty()) return false
+        var matched = false
+        forEachSwipeSpelling(roman, 1.0, devanagariWord, richVariants) { form, _ ->
+            if (!matched) {
+                if (form == targetKey || form.trim().lowercase() == targetKey) {
+                    matched = true
+                }
+            }
+        }
+        return matched
+    }
+
     /**
-     * The reading of a swiped [token] that only a penalized dictionary entry spells, or `null`.
-     *
-     * A penalized entry (rare, regional, bound marker) ranks below an ordinary candidate of
-     * similar fit. That is right when an ordinary word spells the same token. It is not right when
-     * the token is in the vocabulary only because of the penalized entry: then the path the user
-     * drew is that word's spelling, and every ordinary candidate the transliterator lists beside
-     * it is a neighbour that would have been swiped along a different path (`jhol` ends on `l`,
-     * `jhola` goes on to `a`). In that case the penalized entry is the exact reading of the path.
-     *
-     * Nothing is returned when any ordinary source could have put the token in the vocabulary:
-     * a personal word, a curated alias, or an ordinary candidate that spells the token (informal
-     * spellings included) or lists it as an alias.
+     * The reading of a swiped [key] that only a penalized dictionary entry spells, or `null`.
+     * Uses the caller's per-swipe recognition cache to avoid repeated morphology and personal-word
+     * lookups across hypotheses.
      */
-    private fun exactPenalizedReading(
-        token: String,
+    private inline fun exactPenalizedReadingCached(
+        key: String,
+        directAliases: List<String>?,
         candidates: List<TransliterationCandidate>,
         lexicon: NepaliCoreLexicon,
-        overlay: UserLexiconOverlay?,
+        isPersonalFn: (String) -> Boolean,
+        isListedFn: (String) -> Boolean,
+        glideUseFn: (String) -> CandidateUse?,
     ): String? {
-        val key = token.lowercase()
-        fun glideUse(word: String): Pair<Boolean, CandidateUse?> {
-            val known = NepaliMorphology.recognise(word, lexicon, overlay)
-            return known.isListed to known.eligibility(LexiconFeature.GLIDE_TYPING, allowOffensive = true)?.use
-        }
         var exact: String? = null
         for (cand in candidates) {
-            if (cand.isVerbatim || overlay?.isPersonalWord(cand.text) == true) continue
-            val (listed, use) = glideUse(cand.text)
-            if (!listed || use != CandidateUse.PENALIZED) continue
-            if (key in swipeSpellings(cand.text, lexicon, richVariants = false)) {
+            if (cand.isVerbatim || isPersonalFn(cand.text)) continue
+            if (!isListedFn(cand.text) || glideUseFn(cand.text) != CandidateUse.PENALIZED) continue
+            if (matchesSwipeSpelling(cand.text, richVariants = false, targetKey = key)) {
                 exact = cand.text
                 break
             }
         }
         if (exact == null) return null
-        val directAliases = RomanizedNepaliTransliterator.directAliasCandidates(key)
         for (cand in candidates) {
             if (cand.isVerbatim || cand.text == exact) continue
-            if (overlay?.isPersonalWord(cand.text) == true) return null
+            if (isPersonalFn(cand.text)) return null
             if (directAliases != null && cand.text in directAliases) return null
-            if (glideUse(cand.text).second != CandidateUse.NORMAL) continue
-            if (key in swipeSpellings(cand.text, lexicon, richVariants = true)) return null
+            if (glideUseFn(cand.text) != CandidateUse.NORMAL) continue
+            if (matchesSwipeSpelling(cand.text, richVariants = true, targetKey = key)) return null
             val aliases = lexicon.entry(cand.text)?.aliases ?: continue
             if (aliases.any { it.equals(key, ignoreCase = true) || collapseLongVowels(it.lowercase()) == key }) {
                 return null
