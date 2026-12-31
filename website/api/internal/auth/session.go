@@ -92,13 +92,10 @@ func MAC(secret []byte, purpose, value string) []byte {
 	return h.Sum(nil)
 }
 
-// Fingerprint identifies an anonymous contributor without storing an address.
+// Fingerprint identifies an anonymous contributor without storing an address. Only the network
+// counts: anything the client sends itself, such as the User-Agent, could be changed to act again.
 func Fingerprint(secret []byte, r *http.Request) string {
-	agent := r.UserAgent()
-	if len(agent) > 120 {
-		agent = agent[:120]
-	}
-	return hex.EncodeToString(MAC(secret, "anon", httpx.ClientIP(r)+"|"+agent))[:32]
+	return hex.EncodeToString(MAC(secret, "anon", httpx.ClientNetwork(r)))[:32]
 }
 
 // Sessions creates, reads and revokes server-side sessions.
