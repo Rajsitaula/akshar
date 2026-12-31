@@ -9,7 +9,17 @@ All notable changes to **Akshar (अक्षर)** are tracked canonically in [
 <!-- AKSHAR:GENERATED:START id="changelog-recent" -->
 ### [Unreleased]
 
-See [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md) for complete details.
+- **Bundled offline in every edition**: a 2.5 MB Nepali word language model (94,301 words; OpenSLR 54 transcripts, Nepali Wikipedia and Wikibooks; CC BY-SA 4.0, kept as a separately licensed pack in `ime/lm/ne_NP/open-sa/`). Voice typing and typing share it. No download and no new permission.
+- **Voice typing**: word error rate 32.67 % before, 30.71 % after (FLEURS dev, 305 clips; 95 wrong words became right, 47 right words became wrong). Next-word suggestions are right more often (first place 1.40 % to 8.00 % on running text); Romanized typing is unchanged on the test sets. Measured on a Raspberry Pi 5 with a desktop JVM, not on a phone.
+- **Privacy check of the file**: no digits, addresses, e-mails or phone numbers, no word sequence seen fewer than three times, and no text of a single document can be rebuilt from it.
+- Today's date is offered for every spelling the keyboard reads as `आज`, `मिति` or `गते` (`aaj`, `aj`, `aajaa`, `mitee`), not only for a fixed list.
+- A Roman spelling with a consonant missing or wrong leads to the common word (`namte` gives `नमस्ते`, `dhanbad` offers `धन्यवाद`). A guess comes first only with strong evidence; otherwise it is offered behind the word as typed, so names and rare words stay as they are.
+- `xh` is read as `छ` in chat spelling (`hunxha`, `xha`).
+- Polite requests of any known verb (`khanus` gives `खानुस्`, `nakhanus` gives `नखानुस्`).
+- After `हामी` the verb takes its first-person ending (`hami janchhau` gives `हामी जान्छौँ`).
+- **Language Lab votes and reports**: one visitor could vote on the same entry again by changing the browser's User-Agent header, and so confirm an entry alone. The voter is now identified by the network address only (IPv4 address, or IPv6 /64), and the rate limits use the same rule.
+- **Voice typing in private sessions (Full edition)**: while incognito is on, or in a field that asks keyboards not to learn, a speech service that may send audio off the phone no longer starts, even when it was allowed earlier. On-device recognition is unchanged.
+- *…and 10 additional entries in [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md).*
 
 ### [0.9.0-alpha.5] - 2026-12-30
 

@@ -1,0 +1,8 @@
+[Alpha] v0.9.0-alpha.6
+- All themes redesigned: 14 day and night pairs that follow light and dark mode
+- Make a theme from your own photo; it stays on your phone
+- Better next-word suggestions
+- Voice typing chooses and repairs words from the sentence, offline
+- Roman typing forgives missing letters: namte gives नमस्ते
+- Today's date also for aaj and mitee
+- Not yet tested on a physical phone by the project

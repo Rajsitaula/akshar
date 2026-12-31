@@ -19,8 +19,8 @@
 ## Public SDK API Surface
 
 <!-- AKSHAR:GENERATED:START id="sdk-apis" -->
-- **Current SDK Version:** `0.9.0-alpha.5` (pre-`1.0` alpha - see [`sdk/API_STABILITY.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/API_STABILITY.md))
-- **Package:** `org.akshar.linguistics.*` (58 public declarations)
+- **Current SDK Version:** `0.9.0-alpha.6` (pre-`1.0` alpha - see [`sdk/API_STABILITY.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/API_STABILITY.md))
+- **Package:** `org.akshar.linguistics.*` (59 public declarations)
 - **Artifacts:** Gradle module `:core:nepali-linguistics` (`JVM_11`) & Apple `NepaliLinguisticsKit.xcframework` (`iosArm64`, `iosSimulatorArm64`, `iosX64`)
 - **SDK Documentation:** [`sdk/README.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/README.md) · [`sdk/API_STABILITY.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/API_STABILITY.md) · [`sdk/LICENSING.md`](https://github.com/Rajsitaula/akshar/blob/main/sdk/LICENSING.md)
 
@@ -71,6 +71,7 @@
 | `NepaliSnippets` | `object` | [`NepaliSnippets.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliSnippets.kt) |
 | `NepaliTypingContext` | `object` | [`NepaliTypingContext.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliTypingContext.kt) |
 | `NepaliVerbForms` | `object` | [`NepaliVerbForms.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliVerbForms.kt) |
+| `NepaliVoiceContextCorrector` | `object` | [`NepaliVoiceContextCorrector.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliVoiceContextCorrector.kt) |
 | `NepaliWordForms` | `object` | [`NepaliWordForms.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliWordForms.kt) |
 | `NepaliWordPredictor` | `class` | [`NepaliWordPredictor.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NepaliWordPredictor.kt) |
 | `NeuralPrimaryCoordinator` | `class` | [`NeuralPrimaryTransliterator.kt`](https://github.com/Rajsitaula/akshar/blob/main/core/nepali-linguistics/src/commonMain/kotlin/org/akshar/linguistics/NeuralPrimaryTransliterator.kt) |

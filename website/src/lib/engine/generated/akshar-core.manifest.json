@@ -1,8 +1,8 @@
 {
 	"schemaVersion": 1,
 	"generator": "scripts/web/build-core-js.sh",
-	"engineVersion": "0.9.0-alpha.5+core.309d1d0a",
-	"sourceCommit": "750b02c80783771f107f33f4c9babdf4d6ce5d3b",
+	"engineVersion": "0.9.0-alpha.6+core.309d1d0a",
+	"sourceCommit": "48cccfa6b23c9b82e17712115412ea8ec66931df",
 	"sourceTreeDirty": false,
 	"commonMainSha256": "309d1d0ae4a912c836be9df30bade80dd0b7cfb4605099b38d259aadf830652d",
 	"jsMainSha256": "d116bdd56f7955eb76f35747a7cbdbc731ce784047e56941d2182a2c1483c531",
@@ -10,7 +10,7 @@
 	"esbuildVersion": "0.25.12",
 	"modules": {
 		"akshar-core.mjs": {
-			"sha256": "87195f806d3db49c2645df6623366fa132810fb53a1cb7eb2fee3c91590caf0d",
+			"sha256": "de5f0ee5e816678ec15b409f28e52e409b2de7e7713c75a52efda7029321b6b6",
 			"bytes": 465599
 		},
 		"akshar-core.d.ts": {
