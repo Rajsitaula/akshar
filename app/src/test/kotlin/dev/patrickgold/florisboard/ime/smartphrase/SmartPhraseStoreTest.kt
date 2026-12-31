@@ -31,6 +31,8 @@ class SmartPhraseStoreTest {
 
     private val sick = "मलाई आज सञ्चो छैन ।"
 
+    private fun newStore() = SmartPhraseStore(dir).apply { runBlocking { load() } }
+
     private fun SmartPhraseStore.addNow(text: String, nepali: String = "", roman: String = "") =
         runBlocking { add(SmartPhraseDraft(text, nepali, roman)) }
 
@@ -43,7 +45,7 @@ class SmartPhraseStoreTest {
 
     @Test
     fun `both shortcuts offer the phrase and the Roman one ignores case`() {
-        val store = SmartPhraseStore(dir)
+        val store = newStore()
         saved(store.addNow(sick, "मसछ", "ias"))
         for (typed in listOf("मसछ", "ias", "IAS", "Ias")) {
             val match = assertNotNull(store.match("हजुर $typed", composing = typed), typed)
@@ -54,7 +56,7 @@ class SmartPhraseStoreTest {
 
     @Test
     fun `only a whole shortcut before the cursor matches`() {
-        val store = SmartPhraseStore(dir)
+        val store = newStore()
         saved(store.addNow(sick, "मसछ", "ias"))
         assertNull(store.match("ia", composing = "ia"))
         assertNull(store.match("bias", composing = "bias"))
@@ -69,7 +71,7 @@ class SmartPhraseStoreTest {
 
     @Test
     fun `a bracket before the shortcut stays and a shortcut may hold signs`() {
-        val store = SmartPhraseStore(dir)
+        val store = newStore()
         saved(store.addNow(sick, roman = "ias"))
         saved(store.addNow("Kathmandu", roman = "/home"))
         assertEquals("ias", store.match("(ias", composing = "ias")?.typed)
@@ -78,7 +80,7 @@ class SmartPhraseStoreTest {
 
     @Test
     fun `equal looking shortcuts are one shortcut`() {
-        val store = SmartPhraseStore(dir)
+        val store = newStore()
         saved(store.addNow("a", nepali = "\u0958ख")) // precomposed qa
         assertNotNull(store.match("\u0915\u093Cख", composing = "\u0915\u093Cख"))
         assertNotNull(store.match("\u0915\u093C\u200Dख"))
@@ -87,14 +89,14 @@ class SmartPhraseStoreTest {
     @Test
     fun `text is kept exactly`() {
         val text = "  Line one\n\nदोस्रो लाइन । 🙏🏽\tend \n"
-        saved(SmartPhraseStore(dir).addNow(text, roman = "x"))
-        val again = SmartPhraseStore(dir).apply { runBlocking { load() } }
+        saved(newStore().addNow(text, roman = "x"))
+        val again = newStore()
         assertEquals(text, again.match("x")?.phrase?.text)
     }
 
     @Test
     fun `a taken shortcut is refused and nothing changes`() {
-        val store = SmartPhraseStore(dir)
+        val store = newStore()
         val first = saved(store.addNow("one", "क", "abc"))
         val error = assertIs<SmartPhraseError.ShortcutTaken>(refused(store.addNow("two", roman = "ABC")))
         assertEquals(SmartPhraseField.ROMAN_SHORTCUT, error.field)
@@ -110,7 +112,7 @@ class SmartPhraseStoreTest {
 
     @Test
     fun `incomplete drafts are refused`() {
-        val store = SmartPhraseStore(dir)
+        val store = newStore()
         assertEquals(SmartPhraseError.EmptyText, refused(store.addNow(" \n", roman = "a")))
         assertEquals(SmartPhraseError.NoShortcut, refused(store.addNow("text", " ", "\u200D")))
         assertIs<SmartPhraseError.ShortcutHasSpace>(refused(store.addNow("text", roman = "a b")))
@@ -122,18 +124,18 @@ class SmartPhraseStoreTest {
 
     @Test
     fun `editing frees the old shortcut at once and survives a restart`() {
-        val store = SmartPhraseStore(dir)
+        val store = newStore()
         val phrase = saved(store.addNow("old", roman = "aa"))
         saved(runBlocking { store.update(phrase.id, SmartPhraseDraft("new", romanShortcut = "bb")) })
         assertNull(store.match("aa"))
         assertEquals("new", store.match("bb")?.phrase?.text)
-        val again = SmartPhraseStore(dir).apply { runBlocking { load() } }
+        val again = newStore()
         assertEquals(store.index.value.phrases, again.index.value.phrases)
     }
 
     @Test
     fun `a deleted phrase is gone at once and undo puts it back in its place`() {
-        val store = SmartPhraseStore(dir)
+        val store = newStore()
         val phrases = listOf("a", "b", "c").map { saved(store.addNow(it, roman = it)) }.reversed()
         assertEquals(phrases[1], runBlocking { store.delete(phrases[1].id) })
         assertNull(store.match("b"))
@@ -150,15 +152,24 @@ class SmartPhraseStoreTest {
     @Test
     fun `a damaged file is set aside, not overwritten`() {
         File(dir, SmartPhraseStore.FILE_NAME).writeText("{ not json")
-        val store = SmartPhraseStore(dir)
+        val store = newStore()
         saved(store.addNow("a", roman = "a"))
         val kept = dir.listFiles().orEmpty().single { ".damaged-" in it.name }
         assertEquals("{ not json", kept.readText())
     }
 
     @Test
+    fun `before the first load a change is refused and the saved phrases stay`() {
+        val phrase = saved(newStore().addNow("a", roman = "a"))
+        val locked = SmartPhraseStore(dir)
+        assertEquals(SmartPhraseError.NotSaved, refused(locked.addNow("b", roman = "b")))
+        runBlocking { locked.load() }
+        assertEquals(listOf(phrase), locked.index.value.phrases)
+    }
+
+    @Test
     fun `search finds text and shortcuts, shortcuts first`() {
-        val store = SmartPhraseStore(dir)
+        val store = newStore()
         val home = saved(store.addNow("My address: Kathmandu", roman = "home"))
         val note = saved(store.addNow("I am at HOME", roman = "zz"))
         assertEquals(listOf(home, note), store.index.value.search("home"))

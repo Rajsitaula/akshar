@@ -52,14 +52,24 @@ class SmartPhraseStore(
 
     private val file = File(directory, FILE_NAME)
     private val mutex = Mutex()
+    private var isLoadAllowed = false
     private var isLoaded = false
     private var nextId = 1L
 
     private val _index = MutableStateFlow(SmartPhraseIndex.Empty)
     val index: StateFlow<SmartPhraseIndex> = _index.asStateFlow()
 
-    /** Reads the file once. Later calls do nothing. */
-    suspend fun load() = locked { }
+    /**
+     * Reads the file once; later calls do nothing. Call it only when the user has unlocked the device:
+     * before that the file looks missing. Until then every change is refused, so that an empty list
+     * never replaces the saved one.
+     */
+    suspend fun load() = withContext(ioDispatcher) {
+        mutex.withLock {
+            isLoadAllowed = true
+            if (!isLoaded) read()
+        }
+    }
 
     /** Adds [draft], or refuses it and changes nothing. */
     suspend fun add(draft: SmartPhraseDraft): SmartPhraseResult = locked { save(draft, id = null) }
@@ -122,7 +132,7 @@ class SmartPhraseStore(
 
     private suspend fun <T> locked(block: () -> T): T = withContext(ioDispatcher) {
         mutex.withLock {
-            if (!isLoaded) read()
+            if (isLoadAllowed && !isLoaded) read()
             block()
         }
     }
