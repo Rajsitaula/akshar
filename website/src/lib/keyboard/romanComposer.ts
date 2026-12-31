@@ -184,6 +184,16 @@ export class RomanComposer {
 		if (this.roman) this.finish(candidate.text, addSpace ? ' ' : '');
 	}
 
+	/** Writes `text` in place of the `length` characters before the cursor, and ends the word there. */
+	replaceTyped(length: number, text: string): void {
+		const { start } = this.host.read();
+		this.lastCommit = null;
+		this.unfinished.delete(this.roman);
+		this.host.snapshot();
+		this.replace(start - length, start, text);
+		this.stop();
+	}
+
 	/** Puts the typed letters back in place of what Space or a pick wrote. */
 	undoLast(): void {
 		const last = this.lastCommit;

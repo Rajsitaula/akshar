@@ -147,6 +147,14 @@
 				)}
 			</li>
 			<li>
+				<strong>{pickText(prefs.locale, 'Smart Phrases:', 'स्मार्ट वाक्यांश:')}</strong>
+				{pickText(
+					prefs.locale,
+					' Phrases you save on the web keyboard stay in this browser and are never sent to our servers. Delete them with X in the Smart Phrase panel, or by clearing this site’s browser data. Do not save private phrases on a shared computer.',
+					' वेब किबोर्डमा सुरक्षित गरेका वाक्यांश यही ब्राउजरमा मात्र रहन्छन् र हाम्रो सर्भरमा कहिल्यै पठाइँदैनन्। स्मार्ट वाक्यांश प्यानलको X थिचेर वा यस साइटको ब्राउजर डेटा मेटाएर हटाउन सकिन्छ। साझा कम्प्युटरमा निजी वाक्यांश नराख्नुहोस्।'
+				)}
+			</li>
+			<li>
 				<strong>{pickText(prefs.locale, 'Functional cookies only:', 'कार्यात्मक कुकी मात्र:')}</strong>
 				{pickText(
 					prefs.locale,

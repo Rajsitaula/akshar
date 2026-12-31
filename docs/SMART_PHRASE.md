@@ -16,6 +16,10 @@ Smart Phrase lets you save any frequently used text with a Nepali shortcut, a Ro
 - **Add / edit form:** Opens in a small translucent bottom sheet (`SmartPhraseEditorActivity`, not exported, excluded from recents, own task affinity) so you can type with the keyboard as in any app. All editor fields set `IME_FLAG_NO_PERSONALIZED_LEARNING`, and the Roman shortcut field stays literal Latin on every layout without transliterating on Save, Enter, or focus change.
 - **Selection toolbar:** Selecting text offers `Sticker | Style | ⚡ Smart Phrase | Convert`. Tapping **Smart Phrase** opens the form pre-filled with the exact selected text without modifying the editor. Offline translation remains in the Nepali Utilities panel.
 
+## On the Website
+
+The web keyboard has the same `⚡` button, panel and suggestions with the same shortcut rules. Its phrases are separate from the app's: they are kept in the browser's local storage and are never sent to a server. There is no selection toolbar; a new phrase can take over the selected or typed text instead.
+
 ## Privacy and Storage
 
 - **Offline in all editions:** Available in Strict Offline, Offline Complete, and Full editions with zero new permissions and zero network calls.

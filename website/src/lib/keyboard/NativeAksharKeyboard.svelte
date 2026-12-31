@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
 	import { replaceSample } from '$lib/sampleText';
 	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
@@ -8,6 +9,7 @@
 	import MediaStickersPanel from './MediaStickersPanel.svelte';
 	import PatroToolsPanel from './PatroToolsPanel.svelte';
 	import QuickActionsPanel from './QuickActionsPanel.svelte';
+	import SmartPhrasePanel from './SmartPhrasePanel.svelte';
 	import TextEditPanel from './TextEditPanel.svelte';
 	import ThemesPanel from './ThemesPanel.svelte';
 	import {
@@ -21,6 +23,7 @@
 		type Candidate
 	} from './engineBridge';
 	import { RomanComposer, type LastCommit } from './romanComposer';
+	import { STORAGE_KEY, SmartPhraseStore, matchPhrase, type SmartPhrase } from './smartPhrase';
 	import {
 		buildKeyboardRows,
 		buildThemeCssStyle,
@@ -61,7 +64,7 @@
 
 	const prefs = usePreferences();
 
-	type ActivePanel = 'none' | 'patro' | 'media' | 'text_edit' | 'themes' | 'more' | 'voice';
+	type ActivePanel = 'none' | 'patro' | 'media' | 'text_edit' | 'themes' | 'more' | 'phrases' | 'voice';
 
 	// Keyboard state
 	let viewMode = $state<KeyboardViewMode>('characters');
@@ -125,6 +128,16 @@
 	let flagHoldTimer: ReturnType<typeof setTimeout> | null = null;
 	let flagHoldTriggered = false;
 
+	// Smart Phrases, kept in this browser only
+	const phraseStore = new SmartPhraseStore(() => localStorage);
+	let phrases = $state.raw<readonly SmartPhrase[]>([]);
+	let phraseToEdit = $state.raw<SmartPhrase | null>(null);
+	let phraseMenuId = $state<number | null>(null);
+	/** A phrase deleted from the suggestion row, and the text at that time: Undo goes with the next edit. */
+	let deletedPhrase = $state.raw<{ phrase: SmartPhrase; value: string } | null>(null);
+	let phraseHoldTimer: ReturnType<typeof setTimeout> | null = null;
+	let phraseHeld = false;
+
 	// Engine bridge (Web Worker for Romanized Nepali; zero network calls while typing!)
 	const bridge = new KeyboardEngineBridge();
 	let engineStage = $state<'idle' | 'builtin' | 'loading_full' | 'full'>('idle');
@@ -184,6 +197,19 @@
 	}
 
 	onMount(() => {
+		const loadPhrases = () => {
+			phraseStore.load();
+			phrases = phraseStore.phrases;
+		};
+		const onStorage = (e: StorageEvent) => {
+			if (e.key === STORAGE_KEY || e.key === null) loadPhrases();
+		};
+		loadPhrases();
+		window.addEventListener('storage', onStorage);
+		return () => window.removeEventListener('storage', onStorage);
+	});
+
+	onMount(() => {
 		if (typeof window !== 'undefined') {
 			const mq = window.matchMedia('(pointer: coarse)');
 			isTouchViewport = mq.matches;
@@ -201,6 +227,7 @@
 	});
 
 	function clearTimers() {
+		clearPhraseHold();
 		if (longPressTimer) {
 			clearTimeout(longPressTimer);
 			longPressTimer = null;
@@ -226,10 +253,16 @@
 		})
 	);
 
+	const phraseMatch = $derived(
+		selStart === selEnd ? matchPhrase(phrases, value.slice(0, selStart), value.slice(selEnd)) : null
+	);
+	const canUndoPhraseDelete = $derived(deletedPhrase !== null && deletedPhrase.value === value);
+
 	const showCandidateBar = $derived(
 		!showActionsWhileComposing &&
-			layoutId === 'nepali_romanized' &&
-			(composingRoman.length > 0 || lastAutoCommit !== null)
+			(phraseMatch !== null ||
+				canUndoPhraseDelete ||
+				(layoutId === 'nepali_romanized' && (composingRoman.length > 0 || lastAutoCommit !== null)))
 	);
 
 	// -------------------------------------------------------------------------
@@ -255,6 +288,66 @@
 		activePanel = 'none';
 		layoutPickerOpen = false;
 		handleInsertText(text);
+	}
+
+	// -------------------------------------------------------------------------
+	// Smart Phrases
+	// -------------------------------------------------------------------------
+	const t = (en: string, ne: string) => pickText(prefs.locale, en, ne);
+
+	/** Puts the phrase in place of its shortcut. Only a tap does this, never Space or Enter. */
+	function expandPhrase() {
+		const { start, end } = readSelection();
+		const match = start === end ? matchPhrase(phrases, value.slice(0, start), value.slice(end)) : null;
+		if (!match) return;
+		prevWasAutoFullStop = false;
+		composer.replaceTyped(match.typed.length, match.phrase.text);
+		focusComposer();
+	}
+
+	function openPhrases(edit: SmartPhrase | null = null) {
+		phraseMenuId = null;
+		phraseToEdit = edit;
+		openPanel('phrases');
+	}
+
+	function removePhrase(id: number): SmartPhrase | null {
+		const phrase = phraseStore.delete(id);
+		phrases = phraseStore.phrases;
+		return phrase;
+	}
+
+	function restorePhrase(phrase: SmartPhrase) {
+		const result = phraseStore.restore(phrase);
+		phrases = phraseStore.phrases;
+		return result;
+	}
+
+	function clearPhraseHold() {
+		if (phraseHoldTimer) clearTimeout(phraseHoldTimer);
+		phraseHoldTimer = null;
+	}
+
+	function onPhrasePointerDown(e: PointerEvent, id: number) {
+		e.preventDefault();
+		phraseHeld = false;
+		clearPhraseHold();
+		phraseHoldTimer = setTimeout(() => {
+			phraseHeld = true;
+			phraseMenuId = id;
+		}, 350);
+	}
+
+	/** The selected text, or all of it, to save as a phrase. The example text does not count. */
+	function textForPhrase(): string {
+		if (isSample()) return '';
+		const { start, end } = readSelection();
+		return end > start ? value.slice(start, end) : value;
+	}
+
+	async function toNepali(roman: string): Promise<string> {
+		await ensureEngineWarm();
+		return (await bridge.transliterateSentence(roman).catch(() => null))?.output ?? '';
 	}
 
 	export function focusComposer() {
@@ -342,6 +435,7 @@
 	}
 
 	function handleDirectCharacter(output: string, code?: number) {
+		showActionsWhileComposing = false;
 		composer.forgetLastCommit();
 		const { start, end } = readSelection();
 		pushUndo();
@@ -743,6 +837,11 @@
 	/** Edits the browser makes itself: Delete, Ctrl+Backspace, cut, paste, drop. */
 	function onComposerInput() {
 		untouchedSample = '';
+		showActionsWhileComposing = false;
+		if (textareaEl) {
+			selStart = textareaEl.selectionStart;
+			selEnd = textareaEl.selectionEnd;
+		}
 		if (layoutId === 'nepali_romanized') composer.nativeEdit(textBeforeNativeEdit);
 	}
 
@@ -1031,6 +1130,27 @@
 					onClose={() => (activePanel = 'none')}
 				/>
 			</div>
+		{:else if activePanel === 'phrases'}
+			<div class="panel-stage">
+				<SmartPhrasePanel
+					{phrases}
+					editing={phraseToEdit}
+					composerText={textForPhrase()}
+					{toNepali}
+					onInsert={(phrase) => insertText(phrase.text)}
+					onSave={(draft, id) => {
+						const result = phraseStore.save(draft, id);
+						phrases = phraseStore.phrases;
+						return result;
+					}}
+					onDelete={removePhrase}
+					onRestore={restorePhrase}
+					onClose={() => {
+						activePanel = 'none';
+						focusComposer();
+					}}
+				/>
+			</div>
 		{:else if activePanel === 'voice'}
 			<div class="panel-stage voice-stage">
 				<div class="voice-topbar">
@@ -1083,7 +1203,7 @@
 					onclick={() => {
 						if (showCandidateBar) {
 							showActionsWhileComposing = true;
-						} else if (composingRoman.length > 0 && showActionsWhileComposing) {
+						} else if ((composingRoman.length > 0 || phraseMatch) && showActionsWhileComposing) {
 							showActionsWhileComposing = false;
 						} else {
 							actionsCollapsed = !actionsCollapsed;
@@ -1102,46 +1222,117 @@
 				{#if showCandidateBar}
 					<!-- Romanized Nepali Candidate Strip -->
 					<div class="candidates-strip" role="listbox" aria-label="Nepali word suggestions">
-						{#if lastAutoCommit && !composingRoman}
+						{#if phraseMatch && phraseMenuId === phraseMatch.phrase.id}
+							{@const phrase = phraseMatch.phrase}
 							<button
 								type="button"
-								class="cand-chip undo-chip"
+								class="cand-chip"
 								onpointerdown={keepFocus}
-								onclick={() => composer.undoLast()}
+								onclick={() => openPhrases(phrase)}
+								aria-label={t('Edit Smart Phrase', 'स्मार्ट वाक्यांश सम्पादन')}
 							>
-								↩ "{lastAutoCommit.original}"
+								{t('Edit', 'सम्पादन')}
+							</button>
+							<button
+								type="button"
+								class="cand-chip"
+								onpointerdown={keepFocus}
+								onclick={() => {
+									phraseMenuId = null;
+									const gone = removePhrase(phrase.id);
+									deletedPhrase = gone && { phrase: gone, value };
+								}}
+								aria-label={t('Delete Smart Phrase', 'स्मार्ट वाक्यांश मेटाउनुहोस्')}
+							>
+								{t('Delete', 'मेटाउनुहोस्')}
+							</button>
+							<button
+								type="button"
+								class="cand-chip"
+								onpointerdown={keepFocus}
+								onclick={() => (phraseMenuId = null)}
+							>
+								{t('Close', 'बन्द गर्नुहोस्')}
 							</button>
 						{:else}
-							{#each candidates as cand, idx (`${cand.text}-${idx}`)}
-								{#if idx > 0}
-									<span class="cand-sep" aria-hidden="true"></span>
-								{/if}
+							{#if phraseMatch}
+								{@const phrase = phraseMatch.phrase}
 								<button
 									type="button"
 									role="option"
-									aria-selected={cand.isAutoCommit}
-									class="cand-chip"
-									class:auto-commit={cand.isAutoCommit}
-									onpointerdown={keepFocus}
-									onclick={() => composer.pick(cand)}
+									aria-selected="false"
+									class="cand-chip phrase-chip"
+									aria-label={t(`Smart Phrase: ${phrase.text}`, `स्मार्ट वाक्यांश: ${phrase.text}`)}
+									onpointerdown={(e) => onPhrasePointerDown(e, phrase.id)}
+									onpointerup={clearPhraseHold}
+									onpointerleave={clearPhraseHold}
+									onpointercancel={clearPhraseHold}
+									oncontextmenu={(e) => {
+										e.preventDefault();
+										clearPhraseHold();
+										phraseMenuId = phrase.id;
+									}}
+									onclick={() => {
+										if (!phraseHeld) expandPhrase();
+										phraseHeld = false;
+									}}
 								>
-									<span class="cand-main" lang={cand.isVerbatim ? 'en' : 'ne'}>
-										{cand.isVerbatim ? `“${cand.text}”` : cand.text}
-									</span>
-									{#if cand.isAutoCommit && !cand.isVerbatim}
-										<span class="cand-sub">{composingRoman}</span>
-									{/if}
+									<span class="cand-main">⚡ {phrase.text.trim()}</span>
 								</button>
-							{/each}
-							{#if candidates.length === 0 && composingRoman}
+							{:else if canUndoPhraseDelete}
 								<button
 									type="button"
-									class="cand-chip auto-commit"
+									class="cand-chip undo-chip"
 									onpointerdown={keepFocus}
-									onclick={() => composer.commit(false, ' ')}
+									onclick={() => {
+										if (deletedPhrase) restorePhrase(deletedPhrase.phrase);
+										deletedPhrase = null;
+									}}
 								>
-									<span class="cand-main">{composingRoman}</span>
+									↩ {t('Undo delete', 'मेटाएको फर्काउनुहोस्')}
 								</button>
+							{/if}
+							{#if lastAutoCommit && !composingRoman}
+								<button
+									type="button"
+									class="cand-chip undo-chip"
+									onpointerdown={keepFocus}
+									onclick={() => composer.undoLast()}
+								>
+									↩ "{lastAutoCommit.original}"
+								</button>
+							{:else}
+								{#each candidates as cand, idx (`${cand.text}-${idx}`)}
+									{#if idx > 0}
+										<span class="cand-sep" aria-hidden="true"></span>
+									{/if}
+									<button
+										type="button"
+										role="option"
+										aria-selected={cand.isAutoCommit}
+										class="cand-chip"
+										class:auto-commit={cand.isAutoCommit}
+										onpointerdown={keepFocus}
+										onclick={() => composer.pick(cand)}
+									>
+										<span class="cand-main" lang={cand.isVerbatim ? 'en' : 'ne'}>
+											{cand.isVerbatim ? `“${cand.text}”` : cand.text}
+										</span>
+										{#if cand.isAutoCommit && !cand.isVerbatim}
+											<span class="cand-sub">{composingRoman}</span>
+										{/if}
+									</button>
+								{/each}
+								{#if candidates.length === 0 && composingRoman}
+									<button
+										type="button"
+										class="cand-chip auto-commit"
+										onpointerdown={keepFocus}
+										onclick={() => composer.commit(false, ' ')}
+									>
+										<span class="cand-main">{composingRoman}</span>
+									</button>
+								{/if}
 							{/if}
 						{/if}
 					</div>
@@ -1224,7 +1415,21 @@
 							</svg>
 						</button>
 
-						<!-- 5. More (...) Quick Actions -->
+						<!-- 5. Smart Phrase -->
+						<button
+							type="button"
+							class="smart-action-btn"
+							title={t('Smart Phrase', 'स्मार्ट वाक्यांश')}
+							aria-label={t('Open Smart Phrases', 'स्मार्ट वाक्यांश खोल्नुहोस्')}
+							onpointerdown={keepFocus}
+							onclick={() => openPhrases()}
+						>
+							<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+								<path d="M13 3 5.5 13.5H11L10 21l8-11h-5.6L13 3z" />
+							</svg>
+						</button>
+
+						<!-- 6. More (...) Quick Actions -->
 						<button
 							type="button"
 							class="smart-action-btn"
@@ -1243,7 +1448,7 @@
 							</svg>
 						</button>
 
-						<!-- 6. Microphone (Honest Shrota Voice info) -->
+						<!-- 7. Microphone (Honest Shrota Voice info) -->
 						<button
 							type="button"
 							class="smart-action-btn"
@@ -1262,7 +1467,7 @@
 					<div class="smartbar-spacer"></div>
 				{/if}
 
-				<!-- 7. FAR-RIGHT FLAG BUTTON (Tap = cycle layout, Long-press / Right-click / Caret = picker) -->
+				<!-- 8. FAR-RIGHT FLAG BUTTON (Tap = cycle layout, Long-press / Right-click / Caret = picker) -->
 				<div class="flag-group">
 					<button
 						type="button"
@@ -1770,6 +1975,8 @@
 	.smart-action-btn {
 		width: 42px;
 		height: 38px;
+		/* Without its own padding, seven of them shrink to fit a 320 px screen. */
+		padding: 0;
 		border-radius: 10px;
 		border: 0;
 		background: transparent;
@@ -1872,6 +2079,22 @@
 	.cand-chip.auto-commit:active {
 		background: var(--kb-primary);
 		color: var(--kb-on-primary);
+	}
+
+	.cand-chip.phrase-chip {
+		max-width: 260px;
+		background: var(--kb-surface-solid);
+		color: var(--kb-on-surface);
+		touch-action: manipulation;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+
+	.phrase-chip .cand-main {
+		max-width: 232px;
+		/* Room for the signs above and below Devanagari letters. */
+		line-height: 1.7;
 	}
 
 	.cand-chip.undo-chip {
