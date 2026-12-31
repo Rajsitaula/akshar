@@ -63,19 +63,19 @@ func (h *Handlers) who(r *http.Request, rule httpx.Rule, anonRule *httpx.Rule, t
 	if p := auth.From(r); p != nil && p.Status == "active" {
 		return caller{userID: &p.UserID, key: "u:" + p.UserID, rateKey: p.UserID}, h.Limiter.Allow(rule, p.UserID)
 	}
-	ip := httpx.ClientIP(r)
+	ip, network := httpx.ClientIP(r), httpx.ClientNetwork(r)
 	applied := rule
 	if anonRule != nil {
 		applied = *anonRule
 	}
-	if err := h.Limiter.Allow(applied, ip); err != nil {
+	if err := h.Limiter.Allow(applied, network); err != nil {
 		return caller{}, err
 	}
 	if err := h.Turnstile.Verify(r.Context(), token, ip); err != nil {
 		return caller{}, err
 	}
 	fp := auth.Fingerprint(h.Cfg.AuthSecret, r)
-	return caller{fingerprint: &fp, key: "a:" + fp, rateKey: ip}, nil
+	return caller{fingerprint: &fp, key: "a:" + fp, rateKey: network}, nil
 }
 
 // reader identifies the caller of a read, without any verification.

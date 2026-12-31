@@ -338,6 +338,23 @@ export class ContributionService {
 				errors: ['Report details must be 400 characters or fewer.']
 			};
 		}
+		if (details) {
+			const pii = detectPii(details);
+			if (pii.hasPii) {
+				return {
+					ok: false,
+					status: 422,
+					code: 'pii_detected',
+					errors: [
+						`Report text blocked for privacy protection (${pii.reasons.join(', ')}). Say what is wrong without repeating the personal data.`
+					]
+				};
+			}
+			const spam = detectSpam(details);
+			if (spam) {
+				return { ok: false, status: 400, code: 'spam_detected', errors: [spam] };
+			}
+		}
 
 		const report = await this.store.insertReport({
 			id: generateRecordId('rpt'),
@@ -346,6 +363,14 @@ export class ContributionService {
 			reason: params.reason,
 			details
 		});
+		if (!report) {
+			return {
+				ok: false,
+				status: 409,
+				code: 'already_reported',
+				errors: ['You have already reported this entry.']
+			};
+		}
 
 		const nextReportCount = contribution.reportCount + 1;
 		let nextStatus: ContributionStatus = contribution.status;

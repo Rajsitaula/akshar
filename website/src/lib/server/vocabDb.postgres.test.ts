@@ -10,6 +10,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -53,6 +54,43 @@ describe.skipIf(!url)('PostgreSQL', () => {
 
 	const vote = (id: string, voter: string, choice: 'right' | 'dont_know') =>
 		service.vote(id, { voterFingerprint: voter, choice, cc0Consent: true });
+
+	it('keeps one abuse report per reporter, also when they arrive together', async () => {
+		const contributions = new ContributionService(getStore());
+		const made = await contributions.submitContribution({
+			kind: 'transliteration',
+			romanizedInput: `${run}report`,
+			devanagariText: 'प्रतिवेदन',
+			cc0Consent: true
+		});
+		if (!made.ok) throw new Error(made.errors.join(' '));
+		const id = made.data.id;
+		const report = (reporterFingerprint: string) =>
+			contributions.reportContribution(id, { reporterFingerprint, reason: 'spam' });
+		const results = await Promise.all([report('one'), report('one'), report('one')]);
+		expect(results.filter((r) => r.ok)).toHaveLength(1);
+		expect((await contributions.getContribution(id))?.reportCount).toBe(1);
+
+		// Reports from before the rule: migration 013 keeps the first and corrects the counter.
+		const file = path.resolve('db/migrations/013_abuse_report_identity.sql');
+		await sql.query('DROP INDEX idx_abuse_reports_one_per_reporter');
+		await sql.query(
+			`INSERT INTO abuse_reports (id, contribution_id, reporter_fingerprint, reason)
+			 VALUES ($1 || 'x', $1, 'one', 'other'), ($1 || 'y', $1, 'two', 'other')`,
+			[id]
+		);
+		await sql.query('UPDATE contributions SET report_count = 3 WHERE id = $1', [id]);
+		await sql.query(readFileSync(file, 'utf8'));
+		const kept = await sql.query(
+			'SELECT reporter_fingerprint AS who, reason FROM abuse_reports WHERE contribution_id = $1 ORDER BY 1',
+			[id]
+		);
+		expect(kept.rows).toEqual([
+			{ who: 'one', reason: 'spam' },
+			{ who: 'two', reason: 'other' }
+		]);
+		expect((await contributions.getContribution(id))?.reportCount).toBe(2);
+	});
 
 	it('stores a suggestion, its answers, its history and the validated export', async () => {
 		const input = { task: 'romanization' as const, roman: run, word: 'किताब', cc0Consent: true };

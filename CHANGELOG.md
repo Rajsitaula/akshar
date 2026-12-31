@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - After `हामी` the verb takes its first-person ending (`hami janchhau` gives `हामी जान्छौँ`).
 
 ### Security
+- **Language Lab abuse reports**: one network can report an entry only once, so it can no longer send the two reports that hide a verified entry. Personal data and spam in the report text are refused, and answers no longer contain the internal visitor fingerprint. Anonymous visitors of the newer Lab service are also told apart by network only, not by browser name.
 - **Language Lab votes and reports**: one visitor could vote on the same entry again by changing the browser's User-Agent header, and so confirm an entry alone. The voter is now identified by the network address only (IPv4 address, or IPv6 /64), and the rate limits use the same rule.
 - **Voice typing in private sessions (Full edition)**: while incognito is on, or in a field that asks keyboards not to learn, a speech service that may send audio off the phone no longer starts, even when it was allowed earlier. On-device recognition is unchanged.
 

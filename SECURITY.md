@@ -6,10 +6,16 @@
 
 ## Supported Versions
 
-| Component / Branch | Supported |
-| :--- | :--- |
-| `main` (active development across Android, KMP Engine, Corpus, Benchmark, Website/Lab, SDK) | Yes |
-| Latest tagged pre-release / release (`v0.1.0-alpha.1` and newer) | Yes |
+| Component | Supported version | Security fixes |
+| :--- | :--- | :--- |
+| Website and Language Lab ([projectakshar.org](https://projectakshar.org)), including its API | The version that is live now | Yes, deployed from `main` |
+| Android keyboard: Strict Offline, Offline Complete and Full editions | The newest [release](https://github.com/Rajsitaula/akshar/releases) of each edition, and the newest build on Google Play | Yes, in the next release |
+| Source code: engine, SDK, corpus, benchmark and tools | `main` | Yes |
+| Older Android releases and older commits | None | No, please update to the newest version |
+
+Akshar is in its alpha stage. Fixes are not carried back to older releases. A self-hosted copy of the website is supported when it runs the current `main`, including its database migrations.
+
+Published advisories: [github.com/Rajsitaula/akshar/security/advisories](https://github.com/Rajsitaula/akshar/security/advisories?state=published)
 
 ---
 
@@ -48,7 +54,7 @@ We actively audit and welcome responsible reports covering:
    - Exposed Android activities, deep links (`ui://akshar/`), or debug tools (`Devtools` routes, `export-debug-log` deep link, and overlays are gated behind `BuildConfig.DEBUG`)
 2. **Akshar Lab & Website (`website/`):**
    - Authentication or session-handling bypasses on `/admin` and `/api/admin/*` (constant-time token verification + signed HttpOnly `SameSite=Strict` cookies)
-   - Cloudflare Turnstile bypasses, rate-limit evasion, SQL injection, XSS, CSRF, or PII leakage in community contributions
+   - Cloudflare Turnstile bypasses, rate-limit evasion, one visitor counting as several voters or reporters, SQL injection, XSS, CSRF, or PII leakage in community contributions
 3. **Akshar Corpus & Dictionary Pipelines (`corpus/`, `tools/`):**
    - SHA-256 integrity bypasses, untrusted data-tier elevation (e.g. unverified/generated entries entering `human-verified`), or malicious input handling
 4. **Upstream FlorisBoard Vulnerabilities:**
