@@ -343,6 +343,15 @@
       }
     },
     {
+      "languageTag": "my-MM",
+      "composer": "org.florisboard.composers:appender",
+      "currencySet": "org.florisboard.currencysets:myanmar_kyat",
+      "preferred": {
+        "characters": "org.florisboard.layouts:burmese",
+        "numericRow": "org.florisboard.layouts:burmese"
+      }
+    },
+    {
       "languageTag": "nb-NO",
       "composer": "org.florisboard.composers:appender",
       "currencySet": "org.florisboard.currencysets:dollar",

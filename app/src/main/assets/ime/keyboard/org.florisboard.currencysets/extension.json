@@ -166,6 +166,18 @@
       ]
     },
     {
+      "id": "myanmar_kyat",
+      "label": "Myanmar kyat (K)",
+      "slots": [
+        { "code":   75, "label": "K" },
+        { "code":   36, "label": "$" },
+        { "code": 3647, "label": "฿" },
+        { "code": 8364, "label": "€" },
+        { "code":  163, "label": "£" },
+        { "code":  165, "label": "¥" }
+      ]
+    },
+    {
       "id": "nepalese_rupee",
       "label": "Nepalese rupee (₨)",
       "slots": [
