@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.florisboard.lib.kotlin.collectIn
 import org.florisboard.lib.kotlin.collectLatestIn
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -152,7 +153,7 @@ class NlpManager(context: Context) {
             clearSuggestions()
             preload(subtype)
         }
-        smartPhraseStore.index.drop(1).collectLatestIn(scope) {
+        smartPhraseStore.index.drop(1).collectIn(scope) {
             refreshSmartPhraseInRow()
         }
     }
