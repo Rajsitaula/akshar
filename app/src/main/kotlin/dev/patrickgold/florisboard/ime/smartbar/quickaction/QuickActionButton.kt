@@ -27,6 +27,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
@@ -118,13 +119,17 @@ fun QuickActionButton(
     }
 
     PlainTooltip(tooltipText, enabled = type == QuickActionBarType.INTERACTIVE_BUTTON && !isLanguageSwitch) {
+        val sizeModifier = if (type == QuickActionBarType.INTERACTIVE_BUTTON) {
+            Modifier.fillMaxSize()
+        } else {
+            Modifier.aspectRatio(1f)
+        }
         SnyggBox(
             elementName = elementName,
             attributes = attributes,
             selector = selector,
             modifier = modifier,
-            clickAndSemanticsModifier = Modifier
-                .aspectRatio(1f)
+            clickAndSemanticsModifier = sizeModifier
                 .semantics(mergeDescendants = true) {
                     contentDescription = a11yDescription
                     role = Role.Button

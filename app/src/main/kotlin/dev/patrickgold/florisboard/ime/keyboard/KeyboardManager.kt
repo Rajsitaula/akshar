@@ -857,6 +857,7 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
             KeyCode.IME_UI_MODE_HANDWRITING -> activeState.imeUiMode = ImeUiMode.HANDWRITING
             KeyCode.IME_UI_MODE_TEXT_EDITING -> activeState.imeUiMode = ImeUiMode.TEXT_EDITING
             KeyCode.IME_UI_MODE_NEPALI_UTILITIES -> activeState.imeUiMode = ImeUiMode.NEPALI_UTILITIES
+            KeyCode.IME_UI_MODE_SMART_PHRASE -> activeState.imeUiMode = ImeUiMode.SMART_PHRASE
             KeyCode.VOICE_INPUT -> activeState.imeUiMode = ImeUiMode.VOICE
             KeyCode.KANA_SWITCHER -> handleKanaSwitch()
             KeyCode.KANA_HIRA -> handleKanaHira()

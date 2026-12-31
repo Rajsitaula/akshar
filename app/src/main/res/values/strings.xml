@@ -1250,7 +1250,6 @@
     <string name="akshar__selection__a11y_bar">Actions for selected text</string>
     <string name="akshar__selection__sticker">Sticker</string>
     <string name="akshar__selection__style">Style</string>
-    <string name="akshar__selection__translate">Translate</string>
     <string name="akshar__selection__convert">Convert</string>
     <string name="akshar__selection__back">Back to selection actions</string>
     <string name="akshar__selection__dismiss">Close selection actions</string>
@@ -1258,7 +1257,6 @@
     <string name="akshar__selection__replace_a11y">Replace selected text with {text}</string>
     <string name="akshar__selection__send_sticker_a11y">Send selected text as a {style} sticker</string>
     <string name="akshar__selection__style_unavailable">Styles apply to English letters and digits only</string>
-    <string name="akshar__selection__translate_not_found">No offline translation found for this selection</string>
     <string name="akshar__selection__convert_preeti_to_unicode">Preeti → यूनिकोड</string>
     <string name="akshar__selection__convert_unicode_to_preeti">यूनिकोड → Preeti</string>
     <string name="akshar__selection__selection_changed">Selection changed. Select the text again.</string>
@@ -1490,5 +1488,52 @@
     <string name="akshar__theme__options_cd">Options for {name}</string>
     <string name="akshar__theme__rename_failed">Could not rename theme.</string>
     <string name="akshar__theme__delete_failed">Could not delete theme.</string>
+
+    <!-- Smart Phrase (Part B) -->
+    <string name="akshar__smart_phrase__title">Smart Phrase</string>
+    <string name="akshar__smart_phrase__add_title">Add Smart Phrase</string>
+    <string name="akshar__smart_phrase__edit_title">Edit Smart Phrase</string>
+    <string name="akshar__smart_phrase__quick_action_tooltip">Open Smart Phrases</string>
+    <string name="akshar__smart_phrase__smartbar_expand">Show toolbar actions</string>
+    <string name="akshar__smart_phrase__smartbar_collapse">Hide toolbar actions</string>
+    <string name="akshar__smart_phrase__search">Search Smart Phrases</string>
+    <string name="akshar__smart_phrase__search_placeholder">Search phrases or shortcuts</string>
+    <string name="akshar__smart_phrase__search_close">Close search</string>
+    <string name="akshar__smart_phrase__search_clear">Clear search</string>
+    <string name="akshar__smart_phrase__search_empty">No matching Smart Phrases</string>
+    <string name="akshar__smart_phrase__search_backspace">Backspace</string>
+    <string name="akshar__smart_phrase__search_switch_script">Switch search keypad script</string>
+    <string name="akshar__smart_phrase__empty_title">No Smart Phrases yet</string>
+    <string name="akshar__smart_phrase__empty_message">Save phrases you type often with a Nepali or Roman shortcut.</string>
+    <string name="akshar__smart_phrase__locked_title">Device locked</string>
+    <string name="akshar__smart_phrase__locked_message">Unlock your device to view or add Smart Phrases.</string>
+    <string name="akshar__smart_phrase__locked_toast">Unlock your device to edit Smart Phrases</string>
+    <string name="akshar__smart_phrase__open_failed">Could not open the Smart Phrase editor</string>
+    <string name="akshar__smart_phrase__insert_a11y">Insert Smart Phrase: {phrase}</string>
+    <string name="akshar__smart_phrase__edit_action">Edit Smart Phrase</string>
+    <string name="akshar__smart_phrase__delete_action">Delete Smart Phrase</string>
+    <string name="akshar__smart_phrase__deleted_banner">Deleted \"{phrase}\"</string>
+    <string name="akshar__smart_phrase__undo">Undo</string>
+    <string name="akshar__smart_phrase__dismiss">Dismiss</string>
+    <string name="akshar__smart_phrase__restore_refused_taken">Could not restore: shortcut already used by \"{phrase}\"</string>
+    <string name="akshar__smart_phrase__restore_refused">Could not restore Smart Phrase</string>
+    <string name="akshar__smart_phrase__field_phrase_label">Phrase</string>
+    <string name="akshar__smart_phrase__field_phrase_hint">Type the full phrase to insert</string>
+    <string name="akshar__smart_phrase__field_nepali_shortcut_label">Nepali shortcut</string>
+    <string name="akshar__smart_phrase__field_nepali_shortcut_hint">e.g. मसछ</string>
+    <string name="akshar__smart_phrase__field_roman_shortcut_label">Roman shortcut</string>
+    <string name="akshar__smart_phrase__field_roman_shortcut_hint">e.g. ias</string>
+    <string name="akshar__smart_phrase__shortcut_requirement_hint">Add a Nepali shortcut, a Roman shortcut, or both.</string>
+    <string name="akshar__smart_phrase__save">Save</string>
+    <string name="akshar__smart_phrase__cancel">Cancel</string>
+    <string name="akshar__smart_phrase__error_empty_text">Enter the phrase text.</string>
+    <string name="akshar__smart_phrase__error_text_too_long">Phrase can be at most {max} characters.</string>
+    <string name="akshar__smart_phrase__error_no_shortcut">Enter a Nepali shortcut, a Roman shortcut, or both.</string>
+    <string name="akshar__smart_phrase__error_shortcut_has_space">Shortcuts cannot contain spaces.</string>
+    <string name="akshar__smart_phrase__error_shortcut_too_long">Shortcut can be at most {max} characters.</string>
+    <string name="akshar__smart_phrase__error_shortcut_taken">Already used by \"{phrase}\"</string>
+    <string name="akshar__smart_phrase__error_too_many">You can save up to {max} Smart Phrases.</string>
+    <string name="akshar__smart_phrase__error_not_saved">Could not save Smart Phrase.</string>
+    <string name="akshar__smart_phrase__error_not_found">This Smart Phrase no longer exists.</string>
 
 </resources>

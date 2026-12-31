@@ -159,6 +159,14 @@ class FlorisApplication : Application() {
                 }
                 prefs.smartbar.hasMigratedStickerSmartbarOrder.set(true)
             }
+            if (!prefs.smartbar.hasMigratedSmartPhraseSmartbarOrder.get()) {
+                val existingArrangement = prefs.smartbar.actionArrangement.get()
+                val upgradedArrangement = existingArrangement.migrateSmartPhraseDefault()
+                if (upgradedArrangement != existingArrangement) {
+                    prefs.smartbar.actionArrangement.set(upgradedArrangement)
+                }
+                prefs.smartbar.hasMigratedSmartPhraseSmartbarOrder.set(true)
+            }
             if (!prefs.glide.hasMigratedEnabledDefault.get()) {
                 if (!prefs.glide.enabled.get()) {
                     prefs.glide.enabled.set(true)

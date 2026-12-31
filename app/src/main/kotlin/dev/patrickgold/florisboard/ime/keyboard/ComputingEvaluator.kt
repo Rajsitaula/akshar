@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.Backspace
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -296,6 +297,9 @@ fun ComputingEvaluator.computeImageVector(data: KeyData): ImageVector? {
         }
         KeyCode.IME_UI_MODE_NEPALI_UTILITIES -> {
             Icons.Default.CalendarMonth
+        }
+        KeyCode.IME_UI_MODE_SMART_PHRASE -> {
+            Icons.Default.Bolt
         }
         KeyCode.LANGUAGE_SWITCH -> {
             // Rendered via flag/mode badge label (🇳🇵 / 🇺🇸→🇳🇵 / 🇳🇵अ / 🇺🇸) instead of monochrome globe icon
