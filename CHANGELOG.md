@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Burmese (Myanmar) keyboard** for Nepali speakers who also write Burmese: add it under **Settings > Languages & Layouts**. Standard Unicode key order, Burmese digits and punctuation. Typing only: no word suggestions, spell check or swipe typing.
 
 ### Website
+- **Shared links show what they open**: the home page, web keyboard, Roman to Nepali, playground, Voice Lab, Language Lab, download and the other parts each have their own picture, title and text in chats and on social networks. Before, every link showed the same collage.
 - **Smart Phrases (⚡) on the web keyboard**: save a text with a Nepali or Roman shortcut, type the shortcut and tap the suggestion, as in the app. Phrases stay in the visitor's browser and are never sent to a server.
 - Sample text in the text boxes goes away with the first letter, paste or key, so visitors no longer delete it first.
 - Buttons shrink and sink slightly while pressed and spring back on release. A completed tap gives a light vibration on phones whose browser allows it (not Safari on iPhone). The voice recording button never vibrates, and people who ask for less motion see no movement.
