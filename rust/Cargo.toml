@@ -7,6 +7,7 @@ members = [
     "akshar-core",
     "akshar-session",
     "akshar-desktop",
+    "akshar-ibus",
     "akshar-jni",
     "akshar-bench",
 ]
