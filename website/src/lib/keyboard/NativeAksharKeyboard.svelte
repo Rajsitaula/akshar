@@ -1688,7 +1688,8 @@
 	}
 
 	@media (max-width: 640px) {
-		.akshar-keyboard-shell {
+		.akshar-keyboard-shell,
+		.akshar-keyboard-shell.expanded {
 			--kb-body-h: clamp(252px, 37svh, 340px);
 		}
 	}
@@ -2108,6 +2109,9 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		max-width: 155px;
+		/* The signs above and below Devanagari letters reach outside the line: do not cut them off. */
+		padding-block: 0.35em;
+		margin-block: -0.35em;
 	}
 
 	.cand-sub {
