@@ -23,11 +23,12 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use akshar_core::error::CoreResult;
 use akshar_core::traits::{
-    EnglishLexiconStore, LanguageModelStore, MorphologyAnalyzer, NepaliLexiconStore, OverlayView,
-    TranslitContext, TransliteratorEngine, UnicodeProcessor,
+    CuratedStemsFn, EnglishLexiconStore, LanguageModelStore, MorphologyAnalyzer,
+    NepaliLexiconStore, OverlayView, TranslitContext, TransliteratorEngine, UnicodeProcessor,
 };
 use akshar_core::translit::composer::preeti_type_sequence;
 use akshar_core::translit::input_guard::previous_two_words;
@@ -422,19 +423,7 @@ struct ReplayFixture {
 impl ReplayFixture {
     fn load(path: &Path) -> Self {
         let mut fix = Self {
-            eligibility: EligibilityConfig {
-                tiers_enabled: true,
-                transliteration_margin: 0.75,
-                transliteration_lattice_margin: 0.45,
-                transliteration_completion_margin: 0.40,
-                transliteration_short_form_margin: 1.0,
-                completion_margin: 0.55,
-                correction_margin: 0.35,
-                voice_penalized_bonus: 0.5,
-                weak_typed_word_max_frequency: 50,
-                weak_form_max_weight: 0,
-                recognition_tail_roots: false,
-            },
+            eligibility: EligibilityConfig::default(),
             starter_entries: Vec::new(),
             starter_by_word: HashMap::new(),
             entries: HashMap::new(),
@@ -594,18 +583,11 @@ impl ReplayFixture {
                     let query = unesc(p[4]);
                     let root_str = unesc(p[12]);
                     let sp: i32 = p[13].parse().unwrap();
-                    let spelling = match sp {
-                        0 => Some(SpellingLevel::Standard),
-                        1 => Some(SpellingLevel::Variant),
-                        2 => Some(SpellingLevel::Alternative),
-                        3 => Some(SpellingLevel::Joined),
-                        4 => Some(SpellingLevel::Misspelt),
-                        _ => None,
-                    };
+                    let spelling = u8::try_from(sp).ok().and_then(SpellingLevel::from_ordinal);
                     fix.morph_rec.insert(
                         (ov_id, weak, al, query),
                         WordRecognition {
-                            word: unesc(p[5]),
+                            word: Arc::from(unesc(p[5])),
                             is_listed: p[6] == "1",
                             is_personal: p[7] == "1",
                             is_form: p[8] == "1",
@@ -615,9 +597,11 @@ impl ReplayFixture {
                             root: if root_str.is_empty() {
                                 None
                             } else {
-                                Some(root_str)
+                                Some(Arc::from(root_str))
                             },
                             spelling,
+                            analysis_spelling: spelling,
+                            weak_spelling: None,
                         },
                     );
                 }
@@ -892,6 +876,9 @@ impl NepaliLexiconStore for ScopedLexicon<'_> {
     fn entry(&self, word: &str) -> Option<LexiconEntry> {
         self.fix.entries.get(word).cloned()
     }
+    fn is_in_core(&self, word: &str) -> bool {
+        self.fix.starter_by_word.contains_key(word)
+    }
     fn flags_of(&self, word: &str) -> Option<u8> {
         self.fix.flags.get(word).copied()
     }
@@ -1117,7 +1104,7 @@ impl MorphologyAnalyzer for ScopedMorphology<'_> {
             return rec.clone();
         }
         WordRecognition {
-            word: word.to_owned(),
+            word: Arc::from(word),
             is_listed: false,
             is_personal: false,
             is_form: false,
@@ -1126,6 +1113,8 @@ impl MorphologyAnalyzer for ScopedMorphology<'_> {
             weight: 0,
             root: None,
             spelling: None,
+            analysis_spelling: None,
+            weak_spelling: None,
         }
     }
     fn decompose_romanized_inflection(
@@ -1134,6 +1123,7 @@ impl MorphologyAnalyzer for ScopedMorphology<'_> {
         enhanced: bool,
         _lexicon: &dyn NepaliLexiconStore,
         _overlay: Option<&dyn OverlayView>,
+        _curated_stems: Option<CuratedStemsFn<'_>>,
     ) -> Vec<(String, f64)> {
         self.fix
             .morph_dec
@@ -1184,6 +1174,9 @@ impl LanguageModelStore for ReplayLm<'_> {
     }
     fn log_prob(&self, state: u64, word_id: u32) -> f32 {
         self.0.lm_lps.get(&(state, word_id)).copied().unwrap_or(0.0)
+    }
+    fn log_prob_end(&self, state: u64) -> f32 {
+        self.log_prob(state, 2)
     }
     fn unknown_word_log_prob(&self, _state: u64, _word: &str) -> f32 {
         0.0
@@ -1830,15 +1823,9 @@ fn verify_dir(dir: &Path, label: &str) {
                     } else {
                         Some(&fix.overlays[ov_id])
                     };
-                    let got_byp = tr.is_bypassed_token_with_morph(
-                        &tok,
-                        &lex,
-                        Some(&english),
-                        Some(&morph),
-                        ov_ref,
-                    );
-                    let got_learn =
-                        tr.learning_input_of_with_morph(&tok, &lex, Some(&morph), ov_ref);
+                    let got_byp =
+                        tr.is_bypassed_token(&tok, &lex, Some(&english), Some(&morph), ov_ref);
+                    let got_learn = tr.learning_input_of(&tok, &lex, Some(&morph), ov_ref);
                     st_guard.record_eq(got_byp == exp_byp && got_learn == exp_learn, 0, || {
                         format!(
                             "GUARD cfg={cfg_id} ov={ov_id} tok={tok:?} exp=({exp_byp},{exp_learn:?}) got=({got_byp},{got_learn:?})"

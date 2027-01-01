@@ -24,11 +24,11 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 
-use crate::dictionary::text::{
+use crate::error::{CoreError, CoreResult};
+use crate::text::{
     contains_devanagari, crc32, is_consonant, is_independent_vowel, is_joiner, normalize_deva_word,
     normalize_devanagari, utf16_cmp, DANDA, DOUBLE_DANDA, OM, ZWJ, ZWNJ,
 };
-use crate::error::{CoreError, CoreResult};
 use crate::traits::{LanguageModelStore, MorphologyAnalyzer, NepaliLexiconStore, OverlayView};
 use crate::types::{Bytes, Candidate, CandidateKind, CandidateUse, LexiconFeature, LmPrediction};
 
@@ -1399,6 +1399,10 @@ impl LanguageModelStore for AklmModel {
         self.table.log_prob(self.data.as_slice(), state, id)
     }
 
+    fn log_prob_end(&self, state: u64) -> f32 {
+        AklmModel::log_prob_end(self, state)
+    }
+
     fn unknown_word_log_prob(&self, state: u64, word: &str) -> f32 {
         self.table.log_prob(self.data.as_slice(), state, UNKNOWN_ID) + self.spelling_log_prob(word)
     }
@@ -1786,6 +1790,10 @@ impl LanguageModelStore for MixtureLanguageModel {
             total = log_add(total, self.log_weights[m] + score);
         }
         total
+    }
+
+    fn log_prob_end(&self, state: u64) -> f32 {
+        MixtureLanguageModel::log_prob_end(self, state)
     }
 
     fn unknown_word_log_prob(&self, state: u64, word: &str) -> f32 {

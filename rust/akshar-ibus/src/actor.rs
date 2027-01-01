@@ -194,7 +194,7 @@ impl EngineHub {
                     // or cancel requests from another input context.
                     let mut core_req = job.request;
                     core_req.generation = 0;
-                    let result = worker_engine.suggest(&core_req);
+                    let result = worker_engine.suggest(&core_req, None);
                     let _ = job.reply_tx.send(EngineAnswer {
                         generation: job.session_generation,
                         result,

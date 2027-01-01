@@ -17,6 +17,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use akshar_core::dictionary::{
     load_english_lexicon, load_language_model, load_nepali_lexicon, with_tier, AklmModel,
@@ -584,6 +585,9 @@ fn typing_language_model_fill_next_words_and_evidence_rules() {
             let prev = self.vocab[state as usize];
             self.pairs.get(&(prev, w)).copied().unwrap_or(alone - 1.0)
         }
+        fn log_prob_end(&self, state: u64) -> f32 {
+            self.log_prob(state, 0)
+        }
         fn unknown_word_log_prob(&self, state: u64, _word: &str) -> f32 {
             self.log_prob(state, 0)
         }
@@ -613,7 +617,7 @@ fn typing_language_model_fill_next_words_and_evidence_rules() {
         ) -> WordRecognition {
             match lexicon.entry(word) {
                 Some(e) => WordRecognition {
-                    word: word.to_owned(),
+                    word: Arc::from(word),
                     is_listed: true,
                     is_form: false,
                     is_personal: false,
@@ -622,9 +626,11 @@ fn typing_language_model_fill_next_words_and_evidence_rules() {
                     weight: e.frequency,
                     root: None,
                     spelling: None,
+                    analysis_spelling: None,
+                    weak_spelling: None,
                 },
                 None => WordRecognition {
-                    word: word.to_owned(),
+                    word: Arc::from(word),
                     is_listed: false,
                     is_form: false,
                     is_personal: false,
@@ -633,6 +639,8 @@ fn typing_language_model_fill_next_words_and_evidence_rules() {
                     weight: 0,
                     root: None,
                     spelling: None,
+                    analysis_spelling: None,
+                    weak_spelling: None,
                 },
             }
         }
@@ -642,6 +650,7 @@ fn typing_language_model_fill_next_words_and_evidence_rules() {
             _enhanced: bool,
             _lexicon: &dyn NepaliLexiconStore,
             _overlay: Option<&dyn OverlayView>,
+            _curated_stems: Option<akshar_core::traits::CuratedStemsFn<'_>>,
         ) -> Vec<(String, f64)> {
             Vec::new()
         }

@@ -26,9 +26,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
+pub use crate::text::devanagari_skeleton;
+use crate::text::frequency_norm;
 use crate::traits::{MorphologyAnalyzer, NepaliLexiconStore};
 use crate::translit::phonetics::{phonetic_fidelity, PhoneticScratch};
-use crate::translit::transliterator::{entry_order, frequency_norm, lookup_romanized};
+use crate::translit::transliterator::entry_order;
 use crate::translit::unicode::{normalize_devanagari, EYELASH_RA, LETTER_RA, VIRAMA, ZWJ};
 use crate::types::{LexiconEntry, SpellingLevel, TransliterationMode};
 
@@ -228,64 +230,6 @@ pub fn orthographic_key_normalized(nfc: &str) -> String {
     out
 }
 
-/// Computes the canonical Devanagari phonetic skeleton of `word` (matching
-/// `AksharBinaryLexicon.devanagariSkeleton` bit-for-bit).
-pub fn devanagari_skeleton(word: &str) -> String {
-    if word.is_empty() {
-        return String::new();
-    }
-    let normalized = normalize_devanagari(word);
-    let mut out = String::with_capacity(normalized.len());
-    let mut last_pushed: Option<char> = None;
-    for c in normalized.chars() {
-        let code = c as u32;
-        if code == 0x093C
-            || code == 0x094D
-            || (0x0900..=0x0903).contains(&code)
-            || (0x093E..=0x094C).contains(&code)
-            || code == 0x094E
-            || code == 0x094F
-            || (0x0955..=0x0957).contains(&code)
-            || code == 0x0962
-            || code == 0x0963
-            || code == 0x200C
-            || code == 0x200D
-            || c == '-'
-        {
-            continue;
-        }
-        let folded = match c {
-            '\u{0936}' | '\u{0937}' => '\u{0938}',
-            '\u{0935}' => '\u{092C}',
-            '\u{0923}' | '\u{091E}' | '\u{0919}' | '\u{0929}' => '\u{0928}',
-            '\u{091F}' => '\u{0924}',
-            '\u{0920}' => '\u{0925}',
-            '\u{0921}' => '\u{0926}',
-            '\u{0922}' => '\u{0927}',
-            '\u{0908}' => '\u{0907}',
-            '\u{090A}' => '\u{0909}',
-            '\u{0910}' => '\u{090F}',
-            '\u{0914}' => '\u{0913}',
-            '\u{0906}' => '\u{0905}',
-            '\u{0933}' | '\u{0934}' => '\u{0932}',
-            '\u{0931}' => '\u{0930}',
-            other => other,
-        };
-        let fcode = folded as u32;
-        let keep = (0x0904..=0x0939).contains(&fcode)
-            || fcode == 0x0950
-            || (0x0958..=0x0961).contains(&fcode);
-        if !keep {
-            continue;
-        }
-        if last_pushed != Some(folded) {
-            out.push(folded);
-            last_pushed = Some(folded);
-        }
-    }
-    out
-}
-
 /// Returns `true` when `word` has a `र्` + `य` cluster written without the eyelash joiner
 /// (mirroring `NepaliOrthography.hasPlainRaYa`).
 pub fn has_plain_ra_ya(word: &str) -> bool {
@@ -373,7 +317,7 @@ fn prefers_eyelash(
 ) -> bool {
     if Y_PAST_TAILS.contains(&tail) {
         let rec = morphology.recognise(candidate, lexicon, None, false, true);
-        if rec.spelling != Some(SpellingLevel::Joined) {
+        if rec.analysis_spelling != Some(SpellingLevel::Joined) {
             if let Some(ref root) = rec.root {
                 if root.ends_with("नु") && (rec.is_form || rec.is_listed) {
                     return true;
@@ -626,7 +570,7 @@ fn top_exact_lexicon_halves(
     max_count: usize,
     scratch: &mut PhoneticScratch,
 ) -> Vec<(String, u16, f64)> {
-    let matches = lookup_romanized(part, lexicon, scratch);
+    let matches = lexicon.lookup_romanized(part);
     if matches.is_empty() {
         return Vec::new();
     }

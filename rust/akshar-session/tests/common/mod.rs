@@ -489,7 +489,7 @@ impl FakeEngine {
         match self.mode {
             FakeEngineMode::StubUnsupported => EngineAnswer {
                 generation: req.generation,
-                result: self.stub.suggest(&req.request),
+                result: self.stub.suggest(&req.request, None),
             },
             FakeEngineMode::AlwaysError => EngineAnswer {
                 generation: req.generation,

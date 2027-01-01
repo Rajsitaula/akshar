@@ -95,7 +95,7 @@ fn discovers_and_mmaps_real_shipped_assets_readonly() {
         generation: 0,
     };
     assert!(matches!(
-        engine.suggest(&req),
+        engine.suggest(&req, None),
         Err(CoreError::Unsupported { .. })
     ));
 }
@@ -381,20 +381,23 @@ mod dev_engine_and_learning_tests {
         );
 
         let resp = engine2
-            .suggest(&SuggestionRequest {
-                mode: InputMode::RomanizedNepali,
-                composing: String::from("pani"),
-                text_before_cursor: String::from("pani"),
-                text_after_cursor: String::new(),
-                previous_word: None,
-                previous_previous_word: None,
-                max_candidates: 5,
-                privacy: PrivacyMode::Normal,
-                can_use_personal_data: true,
-                field: FieldPolicy::default(),
-                epoch_day: 20_818,
-                generation: 0,
-            })
+            .suggest(
+                &SuggestionRequest {
+                    mode: InputMode::RomanizedNepali,
+                    composing: String::from("pani"),
+                    text_before_cursor: String::from("pani"),
+                    text_after_cursor: String::new(),
+                    previous_word: None,
+                    previous_previous_word: None,
+                    max_candidates: 5,
+                    privacy: PrivacyMode::Normal,
+                    can_use_personal_data: true,
+                    field: FieldPolicy::default(),
+                    epoch_day: 20_818,
+                    generation: 0,
+                },
+                None,
+            )
             .unwrap();
         assert_eq!(resp.candidates[0].text, "पनि");
 

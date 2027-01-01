@@ -29,17 +29,18 @@ pub mod english;
 pub mod misspelling;
 pub mod names;
 pub mod starter_data;
-pub(crate) mod text;
 
-pub use akd::{devanagari_skeleton, encode_akd, with_recognition_tail, AkdLexicon, DictionaryRow};
+pub use crate::text::devanagari_skeleton;
+pub use crate::types::RomanMatch;
+pub use akd::{encode_akd, with_recognition_tail, AkdLexicon, DictionaryRow};
 pub use aklm::{
     AklmModel, LmText, MixtureLanguageModel, ModelNextWordRule, TypingLanguageModel,
     TypingLanguageModelConfig,
 };
 pub use aliases::{alias_kind_of_label, LexiconAliasTable, SortedLines};
 pub use core_lexicon::{
-    parse_bigrams_tsv, parse_dictionary_tsv, Bigram, CoreLexicon, RomanMatch, Trigram,
-    SWIPE_MIN_FREQUENCY,
+    lookup_romanized_via_store, parse_bigrams_tsv, parse_dictionary_tsv, Bigram, CoreLexicon,
+    Trigram, SWIPE_MIN_FREQUENCY,
 };
 pub use eligibility::{
     eligibility_of, eligibility_of_personal, eligibility_of_tier, eligibility_without_tiers,
@@ -255,6 +256,10 @@ impl NepaliLexiconStore for StubNepaliLexicon {
         None
     }
 
+    fn lookup_romanized(&self, _input: &str) -> Vec<RomanMatch> {
+        Vec::new()
+    }
+
     fn misspelled_words(&self, _lower: &str) -> Vec<MisspellingMatch> {
         Vec::new()
     }
@@ -351,6 +356,10 @@ impl LanguageModelStore for StubLanguageModel {
     }
 
     fn log_prob(&self, _state: u64, _word_id: u32) -> f32 {
+        0.0
+    }
+
+    fn log_prob_end(&self, _state: u64) -> f32 {
         0.0
     }
 

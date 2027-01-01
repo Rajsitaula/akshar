@@ -22,13 +22,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock, RwLock};
 
 use crate::error::CoreResult;
-use crate::intelligence::helpers::{
+use crate::text::{
     cmp_utf16, contains_devanagari, devanagari_block_mark_rank, is_already_canonical,
     is_combining_mark, is_composable_nukta_base, is_consonant, is_independent_vowel, is_joiner,
     is_kotlin_whitespace, kotlin_is_blank, kotlin_lowercase, kotlin_trim, kotlin_trim_start,
-    loose_key, loose_keys, lower_bound_utf16, normalize_devanagari, romanize_devanagari,
-    similarity, to_preferred_eyelash_ra, utf16_len, KotlinLines, OrderedMap, ANUSVARA, AVAGRAHA,
-    CANDRABINDU, LETTER_RRA, VIRAMA, ZWJ, ZWNJ,
+    loose_key, loose_keys, lower_bound_utf16, normalize_devanagari, romanize, similarity,
+    to_preferred_eyelash_ra, utf16_len, KotlinLines, OrderedMap, ANUSVARA, AVAGRAHA, CANDRABINDU,
+    LETTER_RRA, VIRAMA, ZWJ, ZWNJ,
 };
 use crate::traits::{OverlayStore, OverlayView};
 use crate::types::{
@@ -327,7 +327,7 @@ fn is_already_non_ascii_lookup_key(text: &str, start_byte: usize, first: char, l
     if first == ZWJ || first == ZWNJ || last == ZWJ || last == ZWNJ {
         return false;
     }
-    let mut prev_rank: i32 = -1;
+    let mut prev_rank: i8 = -1;
     let mut prev_char: Option<char> = text[..start_byte].chars().next_back();
     let mut iter = text[start_byte..].chars().peekable();
     while let Some(c) = iter.next() {
@@ -771,7 +771,7 @@ impl OverlaySnapshot {
                 if self.blocked.contains_key(&wk) {
                     continue;
                 }
-                let rk = loose_key(&romanize_devanagari(&w.word));
+                let rk = loose_key(&romanize(&w.word));
                 if !rk.is_empty() {
                     out.push((w.clone(), rk));
                 }
@@ -1311,6 +1311,10 @@ impl OverlayView for OverlaySnapshot {
             || !self.roman_preferences.is_empty()
     }
 
+    fn has_personal_words(&self) -> bool {
+        !self.words.is_empty()
+    }
+
     fn version(&self) -> u64 {
         self.version
     }
@@ -1336,6 +1340,10 @@ impl OverlayView for OverlaySnapshot {
     }
 
     fn personal_word(&self, word: &str) -> Option<PersonalWord> {
+        self.personal_word_ref(word).map(Cow::into_owned)
+    }
+
+    fn personal_word_ref(&self, word: &str) -> Option<Cow<'_, PersonalWord>> {
         if self.words.is_empty() {
             return None;
         }
@@ -1343,10 +1351,14 @@ impl OverlayView for OverlaySnapshot {
         if key.is_empty() {
             return None;
         }
-        self.words.get(&key).cloned()
+        self.words.get(&key).map(Cow::Borrowed)
     }
 
     fn expansion_for(&self, token: &str) -> Option<String> {
+        self.expansion_for_ref(token).map(Cow::into_owned)
+    }
+
+    fn expansion_for_ref(&self, token: &str) -> Option<Cow<'_, str>> {
         if self.shortcuts.is_empty() {
             return None;
         }
@@ -1354,11 +1366,22 @@ impl OverlayView for OverlaySnapshot {
         if key.is_empty() {
             return None;
         }
-        self.shortcuts.get(&key).map(|s| s.expansion.clone())
+        self.shortcuts
+            .get(&key)
+            .map(|s| Cow::Borrowed(s.expansion.as_str()))
     }
 
     fn personal_words_with_prefix(&self, prefix: &str, limit: usize) -> Vec<PersonalWord> {
-        self.personal_words_with_prefix_locale(prefix, None, limit)
+        OverlaySnapshot::personal_words_with_prefix_locale(self, prefix, None, limit)
+    }
+
+    fn personal_words_with_prefix_locale(
+        &self,
+        prefix: &str,
+        locale_tag: Option<&str>,
+        limit: usize,
+    ) -> Vec<PersonalWord> {
+        OverlaySnapshot::personal_words_with_prefix_locale(self, prefix, locale_tag, limit)
     }
 
     fn personal_words_matching_roman(&self, lower_roman: &str) -> Vec<(PersonalWord, f64)> {
@@ -1642,7 +1665,16 @@ impl OverlayView for OverlaySnapshot {
     }
 
     fn apply_romanized_choice(&self, lower_roman: &str, scores: &mut [(String, f64)]) {
-        self.apply_romanized_choice_scaled(lower_roman, scores, 1.0);
+        OverlaySnapshot::apply_romanized_choice_scaled(self, lower_roman, scores, 1.0);
+    }
+
+    fn apply_romanized_choice_scaled(
+        &self,
+        lower_roman: &str,
+        scores: &mut [(String, f64)],
+        boost_scale: f64,
+    ) {
+        OverlaySnapshot::apply_romanized_choice_scaled(self, lower_roman, scores, boost_scale);
     }
 
     fn rejection_count(&self, raw_typed: &str, target: &str) -> u32 {
@@ -1663,6 +1695,12 @@ impl OverlayView for OverlaySnapshot {
 
     fn all_personal_words(&self) -> Vec<PersonalWord> {
         self.words.values().cloned().collect()
+    }
+
+    fn visit_personal_words(&self, visit: &mut dyn FnMut(&PersonalWord)) {
+        for word in self.words.values() {
+            visit(word);
+        }
     }
 
     fn all_shortcuts(&self) -> Vec<(String, String)> {
@@ -3748,6 +3786,17 @@ impl OverlayStore for UserLexiconOverlay {
     fn apply_mutation(&self, mutation: OverlayMutation) -> CoreResult<bool> {
         match mutation {
             OverlayMutation::SyncManualEntries(entries) => Ok(self.sync_manual_entries(&entries)),
+            OverlayMutation::AddWord {
+                word,
+                frequency,
+                locale_tag,
+            } => Ok(self.add_word(&word, frequency, locale_tag.as_deref())),
+            OverlayMutation::RemoveWord { word } => Ok(self.remove_word(&word)),
+            OverlayMutation::AddShortcut {
+                shortcut,
+                expansion,
+            } => Ok(self.add_shortcut(&shortcut, &expansion)),
+            OverlayMutation::RemoveShortcut { shortcut } => Ok(self.remove_shortcut(&shortcut)),
             OverlayMutation::RecordCommit {
                 word,
                 previous_word,
@@ -3761,6 +3810,36 @@ impl OverlayStore for UserLexiconOverlay {
                     changed |= self.record_committed_bigram(prev, &word, false);
                 }
                 Ok(changed)
+            }
+            OverlayMutation::RecordConfirmedWord {
+                word,
+                is_explicit_tap,
+                known_in_static_lexicon,
+                epoch_day,
+                locale_tag,
+                privacy,
+            } => {
+                if privacy != PrivacyMode::Normal {
+                    return Ok(false);
+                }
+                Ok(self.record_confirmed_word(
+                    &word,
+                    is_explicit_tap,
+                    known_in_static_lexicon,
+                    epoch_day,
+                    false,
+                    locale_tag.as_deref(),
+                ))
+            }
+            OverlayMutation::RollbackWordConfirmation {
+                word,
+                was_explicit_tap,
+                privacy,
+            } => {
+                if privacy != PrivacyMode::Normal {
+                    return Ok(false);
+                }
+                Ok(self.rollback_word_confirmation(&word, was_explicit_tap, false))
             }
             OverlayMutation::RecordRomanizedPreference {
                 roman_input,
@@ -3814,6 +3893,12 @@ impl OverlayStore for UserLexiconOverlay {
                 }
                 Ok(self.block_word(&word))
             }
+            OverlayMutation::UnblockWord { word, privacy } => {
+                if privacy != PrivacyMode::Normal {
+                    return Ok(false);
+                }
+                Ok(self.unblock_word(&word))
+            }
             OverlayMutation::ClearLearnedHistory => Ok(self.clear_learned_history()),
             OverlayMutation::ApplyDailyMaintenance { epoch_day } => {
                 let d = self.apply_decay(epoch_day);
@@ -3826,11 +3911,18 @@ impl OverlayStore for UserLexiconOverlay {
                 Ok(d || e)
             }
             OverlayMutation::ImportLearnedTsv(tsv) => Ok(self.import_learned_state_tsv(&tsv) > 0),
+            OverlayMutation::ImportFullTsv { tsv, replace } => {
+                Ok(self.import_from_tsv(&tsv, replace) > 0)
+            }
         }
     }
 
     fn export_learned_tsv(&self, include_usage_history: bool) -> CoreResult<String> {
         Ok(self.export_learned_state_tsv(include_usage_history))
+    }
+
+    fn export_full_tsv(&self) -> CoreResult<String> {
+        Ok(self.export_to_tsv())
     }
 }
 

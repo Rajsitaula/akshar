@@ -22,13 +22,13 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use crate::error::CoreResult;
+use crate::error::{CoreError, CoreResult};
 use crate::types::{
     CancelCheck, Candidate, CandidateUse, ComposeAction, DeletionPlan, EligibilityConfig,
     GlideMode, GlideRequest, GlideResult, KeyGeometry, LexiconAlias, LexiconEligibility,
     LexiconEntry, LexiconFeature, LmPrediction, MisspellingMatch, OverlayMutation, PersonalWord,
-    RomanizedPreference, SmartPhrase, SmartPhraseMatch, SpellingCorrection, TransliterationMode,
-    VoiceSegmentResult, WordRecognition,
+    RomanMatch, RomanizedPreference, SmartPhrase, SmartPhraseMatch, SpellingCorrection,
+    TransliterationMode, VoiceSegmentResult, WordRecognition, FLAG_EXTENDED_VOCABULARY,
 };
 
 // -----------------------------------------------------------------------------
@@ -43,6 +43,19 @@ pub trait NepaliLexiconStore: Send + Sync {
     fn contains(&self, word: &str) -> bool;
     fn has_record(&self, word: &str) -> bool;
     fn in_recognition_tail(&self, word: &str) -> bool;
+    fn is_in_core(&self, word: &str) -> bool {
+        self.starter_entries().iter().any(|e| e.word == word)
+    }
+    fn is_recognition_only(&self, word: &str) -> bool {
+        !self.has_record(word) && self.in_recognition_tail(word)
+    }
+    fn may_be_root(&self, word: &str, flags: u8) -> bool {
+        const RECOGNITION_TAIL_FLAGS: u8 = (7 << 4) | FLAG_EXTENDED_VOCABULARY;
+        flags != RECOGNITION_TAIL_FLAGS
+            || self.eligibility_config().recognition_tail_roots
+            || self.recognition_tail_count() == 0
+            || !self.is_recognition_only(word)
+    }
     fn entry(&self, word: &str) -> Option<LexiconEntry>;
     fn flags_of(&self, word: &str) -> Option<u8>;
     fn frequency_of(&self, word: &str) -> u16;
@@ -62,6 +75,9 @@ pub trait NepaliLexiconStore: Send + Sync {
     fn listed_roman_spellings(&self, lower: &str) -> Vec<String>;
 
     fn words_with_prefix(&self, prefix: &str, limit: usize) -> Vec<LexiconEntry>;
+    fn lookup_romanized(&self, input: &str) -> Vec<RomanMatch> {
+        crate::dictionary::core_lexicon::lookup_romanized_via_store(self, input)
+    }
     fn lookup_roman_loose(&self, loose_key: &str, limit: usize) -> Vec<LexiconEntry>;
     fn lookup_roman_skeleton(&self, skeleton: &str, limit: usize) -> Vec<LexiconEntry>;
     fn roman_prefix_entries(
@@ -128,6 +144,7 @@ pub trait LanguageModelStore: Send + Sync {
     fn word_of(&self, id: u32) -> Option<String>;
     fn next_state(&self, state: u64, word_id: u32) -> u64;
     fn log_prob(&self, state: u64, word_id: u32) -> f32;
+    fn log_prob_end(&self, state: u64) -> f32;
     fn unknown_word_log_prob(&self, state: u64, word: &str) -> f32;
     fn predict(&self, state: u64, limit: usize) -> Vec<LmPrediction>;
 }
@@ -182,6 +199,7 @@ pub trait TransliteratorEngine: Send + Sync {
         token: &str,
         lexicon: &dyn NepaliLexiconStore,
         english: Option<&dyn EnglishLexiconStore>,
+        morphology: Option<&dyn MorphologyAnalyzer>,
         overlay: Option<&dyn OverlayView>,
     ) -> bool;
 
@@ -189,6 +207,7 @@ pub trait TransliteratorEngine: Send + Sync {
         &self,
         token: &str,
         lexicon: &dyn NepaliLexiconStore,
+        morphology: Option<&dyn MorphologyAnalyzer>,
         overlay: Option<&dyn OverlayView>,
     ) -> String;
 
@@ -220,15 +239,36 @@ pub trait TransliteratorEngine: Send + Sync {
 /// Immutable read-only snapshot view of [`OverlayStore`] safe for lock-free concurrent reads.
 pub trait OverlayView: Send + Sync {
     fn has_active_data(&self) -> bool;
+    fn has_personal_words(&self) -> bool {
+        self.has_active_data()
+    }
     fn version(&self) -> u64;
     fn vocabulary_version(&self) -> u64;
 
     fn is_blocked(&self, word: &str) -> bool;
     fn is_personal_word(&self, word: &str) -> bool;
-    fn personal_word(&self, word: &str) -> Option<PersonalWord>;
-    fn expansion_for(&self, token: &str) -> Option<String>;
+    fn personal_word_ref(&self, word: &str) -> Option<Cow<'_, PersonalWord>> {
+        self.personal_word(word).map(Cow::Owned)
+    }
+    fn personal_word(&self, word: &str) -> Option<PersonalWord> {
+        self.personal_word_ref(word).map(Cow::into_owned)
+    }
+    fn expansion_for_ref(&self, token: &str) -> Option<Cow<'_, str>> {
+        self.expansion_for(token).map(Cow::Owned)
+    }
+    fn expansion_for(&self, token: &str) -> Option<String> {
+        self.expansion_for_ref(token).map(Cow::into_owned)
+    }
 
     fn personal_words_with_prefix(&self, prefix: &str, limit: usize) -> Vec<PersonalWord>;
+    fn personal_words_with_prefix_locale(
+        &self,
+        prefix: &str,
+        _locale_filter: Option<&str>,
+        limit: usize,
+    ) -> Vec<PersonalWord> {
+        self.personal_words_with_prefix(prefix, limit)
+    }
     fn personal_words_matching_roman(&self, lower_roman: &str) -> Vec<(PersonalWord, f64)>;
     fn personal_words_with_roman_prefix(
         &self,
@@ -244,11 +284,24 @@ pub trait OverlayView: Send + Sync {
     fn active_romanized_preferences(&self, lower_roman: &str) -> Vec<RomanizedPreference>;
     fn prefers_verbatim_roman(&self, lower_roman: &str) -> bool;
     fn prefers_nepali_roman(&self, lower_roman: &str) -> bool;
+    fn apply_romanized_choice_scaled(
+        &self,
+        lower_roman: &str,
+        scores: &mut [(String, f64)],
+        _boost_scale: f64,
+    ) {
+        self.apply_romanized_choice(lower_roman, scores);
+    }
     fn apply_romanized_choice(&self, lower_roman: &str, scores: &mut [(String, f64)]);
 
     fn rejection_count(&self, raw_typed: &str, target: &str) -> u32;
     fn is_correction_suppressed(&self, raw_typed: &str, target: &str) -> bool;
 
+    fn visit_personal_words(&self, f: &mut dyn FnMut(&PersonalWord)) {
+        for p in self.all_personal_words() {
+            f(&p);
+        }
+    }
     fn all_personal_words(&self) -> Vec<PersonalWord>;
     fn all_shortcuts(&self) -> Vec<(String, String)>;
 }
@@ -259,7 +312,13 @@ pub trait OverlayStore: Send + Sync {
     fn snapshot_view(&self) -> Arc<dyn OverlayView>;
     fn apply_mutation(&self, mutation: OverlayMutation) -> CoreResult<bool>;
     fn export_learned_tsv(&self, include_usage_history: bool) -> CoreResult<String>;
+    fn export_full_tsv(&self) -> CoreResult<String> {
+        Err(CoreError::unsupported("intelligence", "export_full_tsv"))
+    }
 }
+
+/// Optional callback returning curated Romanized stem aliases for enhanced morphology.
+pub type CuratedStemsFn<'a> = &'a dyn Fn(&str) -> Option<Vec<String>>;
 
 /// Nepali morphological recognition and session-scoped cache (`NepaliMorphology.kt`).
 pub trait MorphologyAnalyzer: Send + Sync {
@@ -305,6 +364,7 @@ pub trait MorphologyAnalyzer: Send + Sync {
         enhanced: bool,
         lexicon: &dyn NepaliLexiconStore,
         overlay: Option<&dyn OverlayView>,
+        curated_stems: Option<CuratedStemsFn<'_>>,
     ) -> Vec<(String, f64)>;
 
     fn decompose_devanagari(
@@ -334,6 +394,24 @@ pub struct AutocorrectRequest<'a> {
     pub previous_previous_word: Option<&'a str>,
     pub max_candidates: usize,
     pub opt_in_autocorrect: bool,
+    pub auto_commit_threshold: f64,
+    pub is_likely_proper_noun: bool,
+}
+
+impl<'a> AutocorrectRequest<'a> {
+    pub const DEFAULT_AUTO_COMMIT_THRESHOLD: f64 = 0.85;
+
+    pub const fn new(typed: &'a str, max_candidates: usize) -> Self {
+        Self {
+            typed,
+            previous_word: None,
+            previous_previous_word: None,
+            max_candidates,
+            opt_in_autocorrect: false,
+            auto_commit_threshold: Self::DEFAULT_AUTO_COMMIT_THRESHOLD,
+            is_likely_proper_noun: false,
+        }
+    }
 }
 
 /// Conservative Devanagari spelling correction (`NepaliAutocorrectEngine.kt`).

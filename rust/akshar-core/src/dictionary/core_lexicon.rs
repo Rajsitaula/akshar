@@ -21,19 +21,18 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-use crate::dictionary::akd::{
-    devanagari_skeleton, AkdLexicon, DictionaryRow, MAX_FREQUENCY, RECOGNITION_TAIL_FLAGS,
-};
+use crate::dictionary::akd::{AkdLexicon, DictionaryRow, MAX_FREQUENCY, RECOGNITION_TAIL_FLAGS};
 use crate::dictionary::aliases::LexiconAliasTable;
 use crate::dictionary::eligibility::{merge_flags, EligibilityTable};
 use crate::dictionary::misspelling::MisspellingIndex;
 use crate::dictionary::starter_data::{NEPALI_BIGRAMS, NEPALI_ENTRY_CHUNKS, NEPALI_TRIGRAMS};
-use crate::dictionary::text::{
-    canonical_word, contains_devanagari, kotlin_lines, loose_key, loose_key_opts, loose_keys,
-    romanize, similarity_with_scratch, single_vowel_roman, skeleton, utf16_cmp, ANUSVARA,
-    CANDRABINDU,
+use crate::text::{
+    canonical_word, contains_devanagari, devanagari_skeleton, kotlin_lines, loose_key,
+    loose_key_with_mode, loose_keys, romanize, similarity_with_bufs, single_vowel_roman, skeleton,
+    utf16_cmp, ANUSVARA, CANDRABINDU,
 };
 use crate::traits::{NepaliLexiconStore, OverlayView};
+pub use crate::types::RomanMatch;
 use crate::types::{
     CandidateUse, EligibilityConfig, LexiconAlias, LexiconEligibility, LexiconEntry,
     LexiconFeature, MisspellingMatch, FLAG_EXTENDED_VOCABULARY,
@@ -79,24 +78,6 @@ pub struct Trigram {
     pub previous: String,
     pub next: String,
     pub weight: u16,
-}
-
-/// Phonetic Romanized lookup result (`NepaliCoreLexicon.RomanMatch`).
-#[derive(Debug, Clone, PartialEq)]
-pub struct RomanMatch {
-    pub entry: LexiconEntry,
-    pub quality: f64,
-    pub explicit_alias: bool,
-    pub auto_exact: bool,
-    pub romanization: String,
-    pub in_core_lexicon: bool,
-    pub listed_spelling: bool,
-}
-
-impl RomanMatch {
-    pub const fn is_exact(&self) -> bool {
-        self.explicit_alias || self.auto_exact || self.listed_spelling
-    }
 }
 
 #[derive(Debug)]
@@ -783,7 +764,7 @@ impl CoreLexicon {
 
             let mut score_key = |k: &str| {
                 for (q_idx, qk) in query_keys.iter().enumerate() {
-                    let q = similarity_with_scratch(qk, k, &mut lev_prev, &mut lev_cur);
+                    let q = similarity_with_bufs(qk, k, &mut lev_prev, &mut lev_cur);
                     if q > quality {
                         quality = q;
                     }
@@ -881,7 +862,7 @@ impl CoreLexicon {
                 entry_keys.push(k0);
             }
             for alias in &e.aliases {
-                let ka = loose_key_opts(alias, has_ksha);
+                let ka = loose_key_with_mode(alias, has_ksha);
                 if !ka.is_empty() && !entry_keys.contains(&ka) {
                     entry_keys.push(ka);
                 }
@@ -979,6 +960,18 @@ impl NepaliLexiconStore for CoreLexicon {
         self.binary
             .as_ref()
             .is_some_and(|b| b.in_recognition_tail(word))
+    }
+
+    fn is_in_core(&self, word: &str) -> bool {
+        self.by_word.contains_key(word)
+    }
+
+    fn is_recognition_only(&self, word: &str) -> bool {
+        CoreLexicon::is_recognition_only(self, word)
+    }
+
+    fn may_be_root(&self, word: &str, flags: u8) -> bool {
+        CoreLexicon::may_be_root(self, word, flags)
     }
 
     fn entry(&self, word: &str) -> Option<LexiconEntry> {
@@ -1397,6 +1390,10 @@ impl NepaliLexiconStore for CoreLexicon {
         }
     }
 
+    fn lookup_romanized(&self, input: &str) -> Vec<RomanMatch> {
+        CoreLexicon::lookup_romanized(self, input)
+    }
+
     fn misspelled_words(&self, lower: &str) -> Vec<MisspellingMatch> {
         let idx = self.roman_index();
         let mut out = Vec::new();
@@ -1762,4 +1759,224 @@ fn prefer_listed(listed: &[String], matches: &mut [RomanMatch]) {
     }
     matches[at].quality = 1.0;
     matches[at].listed_spelling = true;
+}
+
+/// Generic phonetic Romanized lookup over any [`NepaliLexiconStore`] implementation.
+///
+/// Used as the default body of [`NepaliLexiconStore::lookup_romanized`] for custom or mock
+/// stores; [`CoreLexicon`] overrides the method with its faster native index.
+pub fn lookup_romanized_via_store<L: NepaliLexiconStore + ?Sized>(
+    lexicon: &L,
+    input: &str,
+) -> Vec<RomanMatch> {
+    let lower = input.to_lowercase();
+    let query_keys = loose_keys(&lower);
+    if query_keys.is_empty() {
+        return Vec::new();
+    }
+
+    let listed = lexicon.listed_roman_spellings(&lower);
+    let mut cand_order: Vec<String> = Vec::new();
+    let mut cand_map: HashMap<String, LexiconEntry> = HashMap::new();
+    let mut insert_cand = |e: LexiconEntry| {
+        if !cand_map.contains_key(&e.word) {
+            cand_order.push(e.word.clone());
+            cand_map.insert(e.word.clone(), e);
+        }
+    };
+
+    for word in &listed {
+        if let Some(e) = lexicon.entry(word) {
+            insert_cand(e);
+        }
+    }
+
+    let mut has_exact_loose_hit = false;
+    let q_count = query_keys.len();
+    let mut query_with_nasal: Vec<Option<String>> = vec![None; q_count];
+    let mut query_elided: Vec<Option<String>> = vec![None; q_count];
+
+    for q_idx in 0..q_count {
+        let qk = &query_keys[q_idx];
+        let loose_hits = lexicon.lookup_roman_loose(qk, BINARY_ROMAN_LIMIT);
+        if !loose_hits.is_empty() {
+            has_exact_loose_hit = true;
+            for e in loose_hits {
+                insert_cand(e);
+            }
+        }
+        if qk.len() >= 3 && !qk.ends_with('n') {
+            let mut with_nasal = String::with_capacity(qk.len() + 1);
+            with_nasal.push_str(qk);
+            with_nasal.push('n');
+            for e in lexicon.lookup_roman_loose(&with_nasal, BINARY_TYPO_LIMIT) {
+                insert_cand(e);
+            }
+            query_with_nasal[q_idx] = Some(with_nasal);
+        }
+        if let Some(elided) = elide_intervocalic_y(qk) {
+            for e in lexicon.lookup_roman_loose(&elided, BINARY_TYPO_LIMIT) {
+                insert_cand(e);
+            }
+            query_elided[q_idx] = Some(elided);
+        }
+        let sk = skeleton(qk);
+        for e in lexicon.lookup_roman_skeleton(&sk, BINARY_ROMAN_LIMIT) {
+            insert_cand(e);
+        }
+    }
+
+    let typo_quality: Option<HashMap<String, f64>> =
+        if !has_exact_loose_hit && lower.encode_utf16().count() >= 4 {
+            let mut map: HashMap<String, f64> = HashMap::new();
+            let mut seen_variants: HashSet<String> = HashSet::new();
+            let mut probe_typo = |variant_key: &str, typo_q: f64| {
+                for e in lexicon.lookup_roman_loose(variant_key, BINARY_TYPO_LIMIT) {
+                    let word = e.word.clone();
+                    insert_cand(e);
+                    let slot = map.entry(word).or_insert(f64::NEG_INFINITY);
+                    if typo_q > *slot {
+                        *slot = typo_q;
+                    }
+                }
+            };
+            for qk in &query_keys {
+                let bytes = qk.as_bytes();
+                if bytes.len() >= 4 {
+                    let trans_q = if bytes.len() >= 5 {
+                        TYPO_TRANSPOSITION_LONG_QUALITY
+                    } else {
+                        TYPO_TRANSPOSITION_SHORT_QUALITY
+                    };
+                    let mut chars = bytes.to_vec();
+                    for i in 0..chars.len() - 1 {
+                        if chars[i] == chars[i + 1] {
+                            continue;
+                        }
+                        chars.swap(i, i + 1);
+                        if let Ok(swapped) = std::str::from_utf8(&chars) {
+                            if seen_variants.insert(swapped.to_owned()) {
+                                probe_typo(swapped, trans_q);
+                            }
+                        }
+                        chars.swap(i, i + 1);
+                    }
+                }
+                if bytes.len() >= 6 {
+                    for i in 0..bytes.len() {
+                        let mut deleted = Vec::with_capacity(bytes.len() - 1);
+                        deleted.extend_from_slice(&bytes[..i]);
+                        deleted.extend_from_slice(&bytes[i + 1..]);
+                        if deleted.len() >= 5 {
+                            if let Ok(del_str) = std::str::from_utf8(&deleted) {
+                                if seen_variants.insert(del_str.to_owned()) {
+                                    probe_typo(del_str, TYPO_DELETION_QUALITY);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Some(map)
+        } else {
+            None
+        };
+
+    let mut result = Vec::with_capacity(cand_order.len());
+    let mut lev_prev = vec![0usize; 32];
+    let mut lev_cur = vec![0usize; 32];
+
+    for word in cand_order {
+        let Some(e) = cand_map.remove(&word) else {
+            continue;
+        };
+        let r = lexicon
+            .romanization_of(&e.word)
+            .unwrap_or_else(|| romanize(&e.word));
+
+        let mut word_keys: Vec<String> = Vec::with_capacity(1 + e.aliases.len());
+        let rk = loose_key(&r);
+        if !rk.is_empty() {
+            word_keys.push(rk);
+        }
+        if !e.aliases.is_empty() {
+            let has_ksha = e.word.contains("\u{0915}\u{094D}\u{0937}");
+            for alias in &e.aliases {
+                let ak = loose_key_with_mode(alias, has_ksha);
+                if !ak.is_empty() && !word_keys.iter().any(|existing| existing == &ak) {
+                    word_keys.push(ak);
+                }
+            }
+        }
+
+        let mut quality = 0.0f64;
+        let mut nasal_checked = false;
+        let mut has_nasal_mark = false;
+        for k in &word_keys {
+            for (q_idx, qk) in query_keys.iter().enumerate() {
+                let q = similarity_with_bufs(qk, k, &mut lev_prev, &mut lev_cur);
+                if q > quality {
+                    quality = q;
+                }
+                if let Some(ref with_nasal) = query_with_nasal[q_idx] {
+                    if k == with_nasal {
+                        if !nasal_checked {
+                            has_nasal_mark =
+                                e.word.contains(CANDRABINDU) || e.word.contains(ANUSVARA);
+                            nasal_checked = true;
+                        }
+                        if has_nasal_mark && OMITTED_NASAL_QUALITY > quality {
+                            quality = OMITTED_NASAL_QUALITY;
+                        }
+                    }
+                }
+                if let Some(ref elided) = query_elided[q_idx] {
+                    if k == elided && GLIDE_ELIDED_QUALITY > quality {
+                        quality = GLIDE_ELIDED_QUALITY;
+                    }
+                }
+            }
+        }
+
+        if let Some(tq) = typo_quality.as_ref().and_then(|m| m.get(&e.word)) {
+            if *tq > quality {
+                quality = *tq;
+            }
+        }
+        if !listed.is_empty() && listed.iter().any(|w| w == &e.word) {
+            quality = quality.max(LISTED_SPELLING_QUALITY);
+        }
+        if quality < MIN_MATCH_QUALITY {
+            continue;
+        }
+        let has_trailing_schwa = r.ends_with('a') && !r.ends_with("aa");
+        let auto_exact = if lower == r {
+            true
+        } else {
+            let r_no_schwa = if has_trailing_schwa {
+                &r[..r.len() - 1]
+            } else {
+                r.as_str()
+            };
+            lower == r_no_schwa
+                || lower == single_vowel_roman(&r).as_ref()
+                || (has_trailing_schwa && lower == single_vowel_roman(r_no_schwa).as_ref())
+        };
+        let explicit_alias = e.aliases.iter().any(|a| a == &lower);
+        let in_core_lexicon = lexicon.is_in_core(&e.word);
+        result.push(RomanMatch {
+            entry: e,
+            quality,
+            explicit_alias,
+            auto_exact,
+            romanization: r,
+            in_core_lexicon,
+            listed_spelling: false,
+        });
+    }
+
+    if !listed.is_empty() {
+        prefer_listed(&listed, &mut result);
+    }
+    result
 }

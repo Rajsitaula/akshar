@@ -25,11 +25,11 @@ use crate::dictionary::core_lexicon::{
 use crate::dictionary::eligibility::merge_flags;
 use crate::dictionary::names::MixedCaseNames;
 use crate::dictionary::starter_data::{ENGLISH_STARTER_BIGRAMS, ENGLISH_STARTER_TIERS};
-use crate::dictionary::text::{
+use crate::error::CoreResult;
+use crate::text::{
     contains_devanagari, frequency_norm, kotlin_lines, softmax, utf16_cmp,
     weighted_edit_distance_bytes, weighted_edit_distance_slices,
 };
-use crate::error::CoreResult;
 use crate::traits::{EnglishLexiconStore, OverlayView};
 use crate::types::{Candidate, CandidateKind, FLAG_EXTENDED_VOCABULARY, FLAG_POSSIBLY_OFFENSIVE};
 
@@ -1238,7 +1238,7 @@ impl EnglishLexiconStore for EnglishLexicon {
         }
 
         let mut head: Vec<Candidate> = Vec::with_capacity(max_candidates.min(16));
-        if let Some(expansion) = active_overlay.and_then(|o| o.expansion_for(token)) {
+        if let Some(expansion) = active_overlay.and_then(|o| o.expansion_for_ref(token)) {
             let raw_typed =
                 if !composing.trim().is_empty() && !expansion.eq_ignore_ascii_case(composing) {
                     Some(composing.to_owned())
@@ -1246,7 +1246,7 @@ impl EnglishLexiconStore for EnglishLexicon {
                     None
                 };
             head.push(Candidate {
-                text: expansion,
+                text: expansion.into_owned(),
                 secondary_text: None,
                 raw_typed_text: raw_typed,
                 confidence: 1.0,

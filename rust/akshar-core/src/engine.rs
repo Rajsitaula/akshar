@@ -32,7 +32,7 @@ use crate::traits::{
 };
 use crate::translit::{StubTransliterator, StubUnicodeProcessor};
 use crate::types::{
-    CancelToken, Candidate, CandidateKind, ComposeAction, DeletionPlan, EngineAssets, GlideMode,
+    CancelCheck, Candidate, CandidateKind, ComposeAction, DeletionPlan, EngineAssets, GlideMode,
     GlideRequest, GlideResult, InputMode, KeyGeometry, OverlayMutation, PrivacyMode, SmartPhrase,
     SmartPhraseMatch, SuggestionRequest, SuggestionResponse, VoiceSegmentResult,
 };
@@ -75,19 +75,18 @@ impl EngineSubsystems {
 }
 
 /// Thread-safe, zero-global-state linguistic engine facade owned by JNI, iOS C-FFI, WASM,
-/// or `akshar-bench`.
+/// desktop hosts, or `akshar-bench`.
+///
+/// Cancellation is per-call via [`CancelCheck`]; the engine holds no shared cancellation token,
+/// so concurrent contexts sharing one `Arc<AksharEngine>` never cancel each other.
 pub struct AksharEngine {
     sub: EngineSubsystems,
-    cancel: CancelToken,
 }
 
 impl AksharEngine {
     /// Builds an engine from concrete subsystem implementations.
     pub fn with_subsystems(sub: EngineSubsystems) -> Self {
-        Self {
-            sub,
-            cancel: CancelToken::new(),
-        }
+        Self { sub }
     }
 
     /// Builds an engine backed by skeleton stubs (for architecture/wiring tests).
@@ -100,16 +99,6 @@ impl AksharEngine {
         Err(CoreError::unsupported("engine", "from_assets"))
     }
 
-    /// Cooperative cancellation token shared by callers issuing requests to this engine.
-    pub fn cancel_token(&self) -> &CancelToken {
-        &self.cancel
-    }
-
-    /// Bumps the cancellation generation so superseded in-flight calls abort cleanly.
-    pub fn cancel_all(&self) -> u64 {
-        self.cancel.cancel_and_bump()
-    }
-
     /// Clears all session-scoped caches (`RecognitionCache`) when leaving an input field.
     pub fn end_input_session(&self) {
         self.sub.morphology.clear_session_cache();
@@ -117,7 +106,15 @@ impl AksharEngine {
 
     /// Coarse per-keystroke suggestion entrypoint mirroring `NlpManager.suggest` and the
     /// three language providers, including Smart Phrase matching and privacy enforcement.
-    pub fn suggest(&self, req: &SuggestionRequest) -> CoreResult<SuggestionResponse> {
+    ///
+    /// `req.generation` is an opaque caller request id echoed unchanged in
+    /// [`SuggestionResponse::generation`]; cooperative cancellation is controlled solely by
+    /// `cancel`.
+    pub fn suggest(
+        &self,
+        req: &SuggestionRequest,
+        cancel: Option<CancelCheck<'_>>,
+    ) -> CoreResult<SuggestionResponse> {
         if req.privacy == PrivacyMode::SensitiveField || !req.field.allow_suggestions {
             return Ok(SuggestionResponse {
                 candidates: Vec::new(),
@@ -127,13 +124,9 @@ impl AksharEngine {
             });
         }
 
-        let cancel = if req.generation > 0 {
-            let check = self.cancel.check_for(req.generation);
+        if let Some(check) = cancel {
             check.check()?;
-            Some(check)
-        } else {
-            None
-        };
+        }
 
         let limit = usize::from(req.max_candidates.clamp(1, 16));
         let overlay_arc: Option<Arc<dyn OverlayView>> =
@@ -344,8 +337,13 @@ impl AksharEngine {
     }
 
     /// Packed binary wire entrypoint for [`Self::suggest`].
-    pub fn handle_wire_suggest(&self, request_bytes: &[u8]) -> Vec<u8> {
-        let result = wire::decode_suggestion_request(request_bytes).and_then(|r| self.suggest(&r));
+    pub fn handle_wire_suggest(
+        &self,
+        request_bytes: &[u8],
+        cancel: Option<CancelCheck<'_>>,
+    ) -> Vec<u8> {
+        let result =
+            wire::decode_suggestion_request(request_bytes).and_then(|r| self.suggest(&r, cancel));
         wire::encode_suggestion_response(&result)
     }
 
@@ -372,9 +370,12 @@ impl AksharEngine {
         let blocked_by_privacy = matches!(
             &mutation,
             OverlayMutation::RecordCommit { privacy, .. }
+                | OverlayMutation::RecordConfirmedWord { privacy, .. }
+                | OverlayMutation::RollbackWordConfirmation { privacy, .. }
                 | OverlayMutation::RecordRomanizedPreference { privacy, .. }
                 | OverlayMutation::RecordRejection { privacy, .. }
                 | OverlayMutation::BlockWord { privacy, .. }
+                | OverlayMutation::UnblockWord { privacy, .. }
                 if *privacy != PrivacyMode::Normal
         );
         if blocked_by_privacy {
@@ -386,6 +387,11 @@ impl AksharEngine {
     /// Exports learned overlay state as UTF-8 TSV for `PersonalizationStore` atomic persistence.
     pub fn export_learned_tsv(&self, include_usage_history: bool) -> CoreResult<String> {
         self.sub.overlay.export_learned_tsv(include_usage_history)
+    }
+
+    /// Exports the full overlay state (manual + learned) as UTF-8 TSV.
+    pub fn export_full_tsv(&self) -> CoreResult<String> {
+        self.sub.overlay.export_full_tsv()
     }
 
     /// Updates glide key geometry and rebuilds the matcher vocabulary.
@@ -411,7 +417,11 @@ impl AksharEngine {
     }
 
     /// Evaluates one glide gesture end-to-end (geometry matching + Romanized multi-hyp fusion).
-    pub fn evaluate_glide(&self, req: &GlideRequest) -> CoreResult<GlideResult> {
+    pub fn evaluate_glide(
+        &self,
+        req: &GlideRequest,
+        cancel: Option<CancelCheck<'_>>,
+    ) -> CoreResult<GlideResult> {
         if req.mode == GlideMode::Disabled || req.privacy == PrivacyMode::SensitiveField {
             return Ok(GlideResult {
                 primary_commit_text: None,
@@ -420,13 +430,9 @@ impl AksharEngine {
                 candidates: Vec::new(),
             });
         }
-        let cancel = if req.generation > 0 {
-            let check = self.cancel.check_for(req.generation);
+        if let Some(check) = cancel {
             check.check()?;
-            Some(check)
-        } else {
-            None
-        };
+        }
         let overlay_arc = if req.privacy == PrivacyMode::Normal && req.can_use_personal_data {
             Some(self.sub.overlay.snapshot_view())
         } else {
@@ -443,9 +449,13 @@ impl AksharEngine {
     }
 
     /// Packed binary wire entrypoint for [`Self::evaluate_glide`].
-    pub fn handle_wire_glide(&self, request_bytes: &[u8]) -> Vec<u8> {
+    pub fn handle_wire_glide(
+        &self,
+        request_bytes: &[u8],
+        cancel: Option<CancelCheck<'_>>,
+    ) -> Vec<u8> {
         let result =
-            wire::decode_glide_request(request_bytes).and_then(|r| self.evaluate_glide(&r));
+            wire::decode_glide_request(request_bytes).and_then(|r| self.evaluate_glide(&r, cancel));
         wire::encode_glide_response(&result)
     }
 
@@ -520,7 +530,9 @@ mod tests {
             epoch_day: 20_818,
             generation: 0,
         };
-        let resp = engine.suggest(&req).expect("sensitive field returns empty");
+        let resp = engine
+            .suggest(&req, None)
+            .expect("sensitive field returns empty");
         assert!(resp.candidates.is_empty());
         assert_eq!(resp.auto_commit_index, None);
     }
@@ -555,15 +567,20 @@ mod tests {
             epoch_day: 20_818,
             generation: 0,
         };
-        let err = engine.suggest(&req).expect_err("stub returns Unsupported");
+        let err = engine
+            .suggest(&req, None)
+            .expect_err("stub returns Unsupported");
         assert!(matches!(err, CoreError::Unsupported { .. }));
     }
 
     #[test]
-    fn stale_generation_returns_cancelled_before_subsystem_call() {
+    fn stale_cancel_check_returns_cancelled_before_subsystem_call() {
+        use crate::types::CancelToken;
+
         let engine = AksharEngine::stub();
-        let gen1 = engine.cancel_all();
-        let _gen2 = engine.cancel_all();
+        let token = CancelToken::new();
+        let gen1 = token.cancel_and_bump();
+        let _gen2 = token.cancel_and_bump();
         let req = SuggestionRequest {
             mode: InputMode::RomanizedNepali,
             composing: String::from("namaste"),
@@ -578,6 +595,9 @@ mod tests {
             epoch_day: 20_818,
             generation: gen1,
         };
-        assert_eq!(engine.suggest(&req), Err(CoreError::Cancelled));
+        assert_eq!(
+            engine.suggest(&req, Some(token.check_for(gen1))),
+            Err(CoreError::Cancelled)
+        );
     }
 }

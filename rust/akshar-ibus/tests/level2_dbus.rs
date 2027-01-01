@@ -735,6 +735,7 @@ impl TransliteratorEngine for BijectiveTagTransliterator {
         _token: &str,
         _lexicon: &dyn NepaliLexiconStore,
         _english: Option<&dyn EnglishLexiconStore>,
+        _morphology: Option<&dyn akshar_core::traits::MorphologyAnalyzer>,
         _overlay: Option<&dyn OverlayView>,
     ) -> bool {
         false
@@ -744,6 +745,7 @@ impl TransliteratorEngine for BijectiveTagTransliterator {
         &self,
         token: &str,
         _lexicon: &dyn NepaliLexiconStore,
+        _morphology: Option<&dyn akshar_core::traits::MorphologyAnalyzer>,
         _overlay: Option<&dyn OverlayView>,
     ) -> String {
         token.to_owned()

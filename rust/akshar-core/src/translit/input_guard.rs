@@ -22,7 +22,6 @@ use std::sync::OnceLock;
 use crate::traits::{EnglishLexiconStore, MorphologyAnalyzer, NepaliLexiconStore, OverlayView};
 use crate::translit::nikit::direct_candidates;
 use crate::translit::phonetics::PhoneticScratch;
-use crate::translit::transliterator::lookup_romanized;
 
 /// What the capitals of a typed Roman word say about it (`RomanCaseReading`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -150,7 +149,7 @@ pub fn nepali_evidence(
     morphology: Option<&dyn MorphologyAnalyzer>,
     overlay: Option<&dyn OverlayView>,
     curated_aliases: bool,
-    scratch: &mut PhoneticScratch,
+    _scratch: &mut PhoneticScratch,
 ) -> NepaliEvidence {
     if curated_aliases && direct_candidates(query).is_some() {
         return NepaliEvidence::Exact;
@@ -167,7 +166,7 @@ pub fn nepali_evidence(
             return NepaliEvidence::Exact;
         }
     }
-    let matches = lookup_romanized(query, lexicon, scratch);
+    let matches = lexicon.lookup_romanized(query);
     if matches.iter().any(|m| m.is_exact()) {
         return NepaliEvidence::Exact;
     }
@@ -175,7 +174,7 @@ pub fn nepali_evidence(
         return NepaliEvidence::Loose;
     }
     if let Some(morph) = morphology {
-        let forms = morph.decompose_romanized_inflection(query, false, lexicon, overlay);
+        let forms = morph.decompose_romanized_inflection(query, false, lexicon, overlay, None);
         if !forms.is_empty() {
             return NepaliEvidence::Loose;
         }

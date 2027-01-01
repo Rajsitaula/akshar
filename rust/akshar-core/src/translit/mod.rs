@@ -38,8 +38,8 @@ use std::borrow::Cow;
 
 use crate::error::{CoreError, CoreResult};
 use crate::traits::{
-    EnglishLexiconStore, NepaliLexiconStore, OverlayView, TranslitContext, TransliteratorEngine,
-    UnicodeProcessor,
+    EnglishLexiconStore, MorphologyAnalyzer, NepaliLexiconStore, OverlayView, TranslitContext,
+    TransliteratorEngine, UnicodeProcessor,
 };
 use crate::types::{CancelCheck, Candidate, ComposeAction, DeletionPlan};
 
@@ -137,6 +137,7 @@ impl TransliteratorEngine for StubTransliterator {
         _token: &str,
         _lexicon: &dyn NepaliLexiconStore,
         _english: Option<&dyn EnglishLexiconStore>,
+        _morphology: Option<&dyn MorphologyAnalyzer>,
         _overlay: Option<&dyn OverlayView>,
     ) -> bool {
         false
@@ -146,6 +147,7 @@ impl TransliteratorEngine for StubTransliterator {
         &self,
         token: &str,
         _lexicon: &dyn NepaliLexiconStore,
+        _morphology: Option<&dyn MorphologyAnalyzer>,
         _overlay: Option<&dyn OverlayView>,
     ) -> String {
         token.trim().to_owned()

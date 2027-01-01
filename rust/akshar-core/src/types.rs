@@ -212,37 +212,67 @@ pub struct LexiconEligibility {
     pub correctable: bool,
 }
 
-/// Tunable eligibility margins mirroring `LexiconEligibilityConfig`.
+/// Tunable eligibility margins mirroring `LexiconEligibilityConfig.DEFAULT`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EligibilityConfig {
     pub tiers_enabled: bool,
+    pub correction_margin: f64,
+    pub completion_margin: f64,
     pub transliteration_margin: f64,
     pub transliteration_lattice_margin: f64,
     pub transliteration_completion_margin: f64,
     pub transliteration_short_form_margin: f64,
-    pub completion_margin: f64,
-    pub correction_margin: f64,
+    pub neural_fusion_margin: f64,
     pub voice_penalized_bonus: f64,
     pub weak_typed_word_max_frequency: u16,
+    pub weak_typed_word_min_neighbour_frequency: u16,
+    pub weak_typed_word_max_edit_cost: f64,
     pub weak_form_max_weight: u16,
     pub recognition_tail_roots: bool,
+    pub recognition_only_neighbour_max_edit_cost: f64,
+    pub recognition_only_missing_conjunct_member: bool,
 }
 
 impl Default for EligibilityConfig {
     fn default() -> Self {
         Self {
             tiers_enabled: true,
-            transliteration_margin: 0.70,
+            correction_margin: 0.35,
+            completion_margin: 0.55,
+            transliteration_margin: 0.75,
             transliteration_lattice_margin: 0.45,
-            transliteration_completion_margin: 0.50,
-            transliteration_short_form_margin: 0.85,
-            completion_margin: 0.50,
-            correction_margin: 0.65,
-            voice_penalized_bonus: 0.35,
-            weak_typed_word_max_frequency: 120,
-            weak_form_max_weight: 100,
+            transliteration_completion_margin: 0.40,
+            transliteration_short_form_margin: 1.0,
+            neural_fusion_margin: 1.0,
+            voice_penalized_bonus: 0.5,
+            weak_typed_word_max_frequency: 50,
+            weak_typed_word_min_neighbour_frequency: 350,
+            weak_typed_word_max_edit_cost: 0.60,
+            weak_form_max_weight: 0,
             recognition_tail_roots: false,
+            recognition_only_neighbour_max_edit_cost: 0.0,
+            recognition_only_missing_conjunct_member: false,
         }
+    }
+}
+
+/// One phonetic Romanized match returned by [`crate::traits::NepaliLexiconStore::lookup_romanized`],
+/// mirroring `NepaliCoreLexicon.RomanMatch`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RomanMatch {
+    pub entry: LexiconEntry,
+    pub quality: f64,
+    pub explicit_alias: bool,
+    pub auto_exact: bool,
+    pub romanization: String,
+    pub in_core_lexicon: bool,
+    pub listed_spelling: bool,
+}
+
+impl RomanMatch {
+    #[inline]
+    pub const fn is_exact(&self) -> bool {
+        self.explicit_alias || self.auto_exact || self.listed_spelling
     }
 }
 
@@ -447,28 +477,90 @@ pub struct DeletionPlan {
 // -----------------------------------------------------------------------------
 
 /// Spelling quality classification of a morphological analysis (`morph.Spelling`).
+///
+/// Exact Kotlin `morph.Spelling` order:
+/// `Standard (0) < Variant (1) < Joined (2) < Alternative (3) < Misspelt (4)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum SpellingLevel {
     Standard = 0,
     Variant = 1,
-    Alternative = 2,
-    Joined = 3,
+    Joined = 2,
+    Alternative = 3,
     Misspelt = 4,
 }
 
-/// Word recognition snapshot shared across features (`WordRecognition`).
+impl SpellingLevel {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Standard => "STANDARD",
+            Self::Variant => "VARIANT",
+            Self::Joined => "JOINED",
+            Self::Alternative => "ALTERNATIVE",
+            Self::Misspelt => "MISSPELT",
+        }
+    }
+
+    pub const fn from_ordinal(ord: u8) -> Option<Self> {
+        match ord {
+            0 => Some(Self::Standard),
+            1 => Some(Self::Variant),
+            2 => Some(Self::Joined),
+            3 => Some(Self::Alternative),
+            4 => Some(Self::Misspelt),
+            _ => None,
+        }
+    }
+}
+
+/// Word recognition snapshot shared across features (`morph.WordRecognition`).
+///
+/// Uses `Arc<str>` for `word` and `root` to avoid cloning strings on hot cache-hit paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WordRecognition {
-    pub word: String,
+    pub word: Arc<str>,
     pub is_listed: bool,
     pub is_personal: bool,
     pub is_form: bool,
     pub is_weak_form: bool,
     pub flags: u8,
     pub weight: u16,
-    pub root: Option<String>,
+    pub root: Option<Arc<str>>,
+    /// Best spelling level (`analysis_spelling`, or `weak_spelling` when `analysis_spelling` is `None`).
     pub spelling: Option<SpellingLevel>,
+    /// Spelling level of the strong (non-weak-root) morphological analysis, if present.
+    pub analysis_spelling: Option<SpellingLevel>,
+    /// Spelling level of the weak-root morphological analysis, if present.
+    pub weak_spelling: Option<SpellingLevel>,
+}
+
+impl WordRecognition {
+    /// Exact Kotlin `WordRecognition.isKnown(upTo, weakRoots)`.
+    pub fn is_known(
+        &self,
+        up_to: SpellingLevel,
+        weak_roots: bool,
+        config: &EligibilityConfig,
+    ) -> bool {
+        if self.is_personal {
+            return true;
+        }
+        if self.is_listed {
+            let tier = if config.tiers_enabled {
+                LexiconTier::of_flags(self.flags)
+            } else {
+                LexiconTier::of_flags(self.flags & 0x0F)
+            };
+            return !config.tiers_enabled
+                || !matches!(tier, LexiconTier::Fragment | LexiconTier::Misspelling);
+        }
+        if let Some(sp) = self.analysis_spelling {
+            if sp <= up_to {
+                return weak_roots || self.weight > config.weak_form_max_weight;
+            }
+        }
+        weak_roots && self.weak_spelling.is_some_and(|sp| sp <= up_to)
+    }
 }
 
 /// One Devanagari spelling correction (`NepaliAutocorrectEngine.Correction`).
@@ -513,13 +605,41 @@ pub struct RomanizedPreference {
     pub last_used_epoch_day: i64,
 }
 
-/// Personalization state mutation sent from Kotlin to Rust (`OverlayStore::apply_mutation`).
+/// Personalization state mutation sent from Kotlin/desktop hosts to `akshar-core`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OverlayMutation {
     SyncManualEntries(Vec<ManualDictionaryEntry>),
+    AddWord {
+        word: String,
+        frequency: u16,
+        locale_tag: Option<String>,
+    },
+    RemoveWord {
+        word: String,
+    },
+    AddShortcut {
+        shortcut: String,
+        expansion: String,
+    },
+    RemoveShortcut {
+        shortcut: String,
+    },
     RecordCommit {
         word: String,
         previous_word: Option<String>,
+        privacy: PrivacyMode,
+    },
+    RecordConfirmedWord {
+        word: String,
+        is_explicit_tap: bool,
+        known_in_static_lexicon: bool,
+        epoch_day: i64,
+        locale_tag: Option<String>,
+        privacy: PrivacyMode,
+    },
+    RollbackWordConfirmation {
+        word: String,
+        was_explicit_tap: bool,
         privacy: PrivacyMode,
     },
     RecordRomanizedPreference {
@@ -540,11 +660,19 @@ pub enum OverlayMutation {
         word: String,
         privacy: PrivacyMode,
     },
+    UnblockWord {
+        word: String,
+        privacy: PrivacyMode,
+    },
     ClearLearnedHistory,
     ApplyDailyMaintenance {
         epoch_day: i64,
     },
     ImportLearnedTsv(String),
+    ImportFullTsv {
+        tsv: String,
+        replace: bool,
+    },
 }
 
 /// Glide routing mode (`GlideRoutingMode`).

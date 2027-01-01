@@ -21,14 +21,16 @@ use std::collections::{HashMap, HashSet};
 use crate::error::CoreResult;
 use crate::intelligence::autocorrect::{TypingLanguageModel, TypingLanguageModelConfig};
 use crate::intelligence::context::{PreviousWordKinds, RomanContextConfig};
-use crate::intelligence::helpers::{
+use crate::intelligence::morphology::NepaliMorphologyEngine;
+use crate::text::{
     cmp_utf16, contains_devanagari, frequency_norm, kotlin_trim, normalize_devanagari, softmax,
     OrderedMap,
 };
-use crate::intelligence::morphology::{is_word_flags, NepaliMorphologyEngine, Spelling};
-use crate::intelligence::number_helpers::{is_number_follower, number_followers};
 use crate::traits::{IntelligenceContext, WordPredictorTrait};
-use crate::types::{CancelCheck, Candidate, CandidateKind, CandidateUse, LexiconFeature};
+use crate::translit::numbers::{followers as number_followers, is_follower as is_number_follower};
+use crate::types::{
+    CancelCheck, Candidate, CandidateKind, CandidateUse, LexiconFeature, SpellingLevel,
+};
 
 const POOL_MARGIN: usize = 32;
 pub const NUMBER_FOLLOWER_WEIGHT: u32 = 12;
@@ -111,16 +113,11 @@ impl NepaliWordPredictor {
                 let rec = ctx
                     .morphology
                     .recognise(aux, ctx.lexicon, None, false, false);
-                let is_rec = if rec.is_personal {
-                    true
-                } else if rec.is_listed {
-                    is_word_flags(rec.flags, ctx.lexicon)
-                } else {
-                    rec.spelling
-                        .is_some_and(|s| Spelling::from_wire_level(s) <= Spelling::Variant)
-                        && rec.weight > ctx.lexicon.eligibility_config().weak_form_max_weight
-                };
-                if is_rec {
+                if rec.is_known(
+                    SpellingLevel::Variant,
+                    false,
+                    ctx.lexicon.eligibility_config(),
+                ) {
                     combined.insert(aux.to_owned(), weight);
                 }
             }

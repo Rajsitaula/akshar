@@ -20,15 +20,13 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::error::{CoreError, CoreResult};
-use crate::intelligence::helpers::{
-    cmp_utf16, contains_devanagari, crc32, kotlin_trim, normalize_devanagari,
-};
 use crate::intelligence::morphology::{MorphTag, NepaliMorphology, NominalMorphology, RootClass};
-use crate::intelligence::number_helpers::{
-    is_any_digit, is_number_follower, value_of_number_token,
-};
 use crate::intelligence::verb_forms::NepaliWordForms;
+use crate::text::{cmp_utf16, contains_devanagari, crc32, kotlin_trim, normalize_devanagari};
 use crate::traits::NepaliLexiconStore;
+use crate::translit::numbers::{
+    is_digit as is_any_digit, is_follower as is_number_follower, value_of as value_of_number_token,
+};
 
 // -----------------------------------------------------------------------------
 // PreviousWordKind & PreviousWordKinds (mirrors context/PreviousWordKind.kt)
@@ -156,7 +154,7 @@ impl PreviousWordKinds {
             return PreviousWordKind::Number;
         }
         let rec = morphology.recognise_rich(&word, lexicon, None, false, true);
-        let Some(analysis) = rec.analysis else {
+        let Some(ref analysis) = rec.analysis else {
             return PreviousWordKind::Other;
         };
         if analysis.root_class == RootClass::Marker {

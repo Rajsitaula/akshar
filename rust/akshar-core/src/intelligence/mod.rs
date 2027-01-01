@@ -22,17 +22,15 @@
 pub mod autocorrect;
 pub mod context;
 pub mod edit_distance;
-pub(crate) mod helpers;
 pub(crate) mod morph_tables;
 pub mod morphology;
-pub(crate) mod number_helpers;
 pub mod overlay;
 pub mod predictor;
 pub mod verb_forms;
 
 pub use autocorrect::{
     BakamanKeyMapper, BakamanVariant, ModelNextWordRule, NepaliAutocorrectEngine,
-    SpellingConfidence, TypingLanguageModel, TypingLanguageModelConfig, WeakWordPolicyExtras,
+    SpellingConfidence, TypingLanguageModel, TypingLanguageModelConfig,
 };
 pub use context::{
     ContextTableRows, PreviousWordKind, PreviousWordKinds, RomanContextClassTable,
@@ -58,8 +56,9 @@ use std::sync::Arc;
 
 use crate::error::{CoreError, CoreResult};
 use crate::traits::{
-    AutocorrectEngineTrait, AutocorrectRequest, IntelligenceContext, MorphologyAnalyzer,
-    NepaliLexiconStore, OverlayStore, OverlayView, VoicePostProcessor, WordPredictorTrait,
+    AutocorrectEngineTrait, AutocorrectRequest, CuratedStemsFn, IntelligenceContext,
+    MorphologyAnalyzer, NepaliLexiconStore, OverlayStore, OverlayView, VoicePostProcessor,
+    WordPredictorTrait,
 };
 use crate::types::{
     CancelCheck, Candidate, OverlayMutation, PersonalWord, RomanizedPreference, SpellingCorrection,
@@ -72,6 +71,10 @@ pub struct EmptyOverlayView;
 
 impl OverlayView for EmptyOverlayView {
     fn has_active_data(&self) -> bool {
+        false
+    }
+
+    fn has_personal_words(&self) -> bool {
         false
     }
 
@@ -157,6 +160,8 @@ impl OverlayView for EmptyOverlayView {
         Vec::new()
     }
 
+    fn visit_personal_words(&self, _visit: &mut dyn FnMut(&PersonalWord)) {}
+
     fn all_shortcuts(&self) -> Vec<(String, String)> {
         Vec::new()
     }
@@ -194,7 +199,7 @@ impl MorphologyAnalyzer for StubMorphologyAnalyzer {
         _analyse_listed: bool,
     ) -> WordRecognition {
         WordRecognition {
-            word: word.to_owned(),
+            word: Arc::from(word),
             is_listed: false,
             is_personal: false,
             is_form: false,
@@ -203,6 +208,8 @@ impl MorphologyAnalyzer for StubMorphologyAnalyzer {
             weight: 0,
             root: None,
             spelling: None,
+            analysis_spelling: None,
+            weak_spelling: None,
         }
     }
 
@@ -212,6 +219,7 @@ impl MorphologyAnalyzer for StubMorphologyAnalyzer {
         _enhanced: bool,
         _lexicon: &dyn NepaliLexiconStore,
         _overlay: Option<&dyn OverlayView>,
+        _curated_stems: Option<CuratedStemsFn<'_>>,
     ) -> Vec<(String, f64)> {
         Vec::new()
     }

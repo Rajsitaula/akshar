@@ -32,22 +32,6 @@ use akshar_core::traits::{
 };
 use akshar_core::types::{Bytes, EligibilityConfig};
 
-fn kotlin_default_eligibility() -> EligibilityConfig {
-    EligibilityConfig {
-        tiers_enabled: true,
-        transliteration_margin: 0.75,
-        transliteration_lattice_margin: 0.45,
-        transliteration_completion_margin: 0.40,
-        transliteration_short_form_margin: 1.0,
-        completion_margin: 0.55,
-        correction_margin: 0.35,
-        voice_penalized_bonus: 0.5,
-        weak_typed_word_max_frequency: 50,
-        weak_form_max_weight: 0,
-        recognition_tail_roots: false,
-    }
-}
-
 fn build_shared_overlay() -> UserLexiconOverlay {
     let ov = UserLexiconOverlay::new();
     ov.add_word("अक्षरकीबोर्ड", 600, Some("ne-NP"));
@@ -110,7 +94,7 @@ fn benchmark_intelligence_hot_paths() {
         Some(Bytes::from_vec(akd)),
         Some(&aliases),
         Some(&roman),
-        kotlin_default_eligibility(),
+        EligibilityConfig::default(),
     )
     .expect("load lexicon");
     let lm_bytes = std::fs::read(

@@ -28,6 +28,7 @@ pub mod engine;
 pub mod error;
 pub mod input;
 pub mod intelligence;
+pub mod text;
 pub mod traits;
 pub mod translit;
 pub mod types;
