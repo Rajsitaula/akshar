@@ -10,6 +10,7 @@ members = [
     "akshar-ibus",
     "akshar-jni",
     "akshar-bench",
+    "akshar-win-proto",
 ]
 
 [workspace.package]

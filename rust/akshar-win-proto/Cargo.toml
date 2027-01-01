@@ -1,0 +1,16 @@
+# Copyright (C) 2026 The Akshar Contributors
+# Licensed under the Apache License, Version 2.0
+
+[package]
+name = "akshar-win-proto"
+description = "Versioned, length-bounded binary IPC protocol between Akshar Windows TSF DLL and user host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# Zero external dependencies by design so akshar-tsf.dll stays small and audit-clean.
+
+[lints]
+workspace = true
