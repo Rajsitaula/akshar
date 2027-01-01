@@ -443,8 +443,14 @@ pub fn canonicalize_orthography(
         w = normalize_eyelash_ra(&w, lexicon, morphology);
     }
 
-    if let Some(stem) = w.strip_suffix("उन्छु") {
-        w = format!("{stem}उँछु");
+    // Mirror Kotlin `NikitInspiredEnhancements.canonicalizeOrthography`:
+    // `if (w.endsWith("उन्छु")) w = w.dropLast(4) + "उँछु"`.
+    // Note: "उन्छु" has 5 UTF-16 code units (उ न ् छ ु), so Kotlin's `dropLast(4)` leaves the
+    // leading `उ` and produces `उउँछु`. Preserved for exact parity.
+    if w.ends_with("उन्छु") {
+        if let Some(stem) = w.strip_suffix("न्छु") {
+            w = format!("{stem}उँछु");
+        }
     }
     if let Some(rest) = w.strip_prefix("तपाईँ") {
         return format!("तपाईं{rest}");

@@ -1738,7 +1738,10 @@ fn build_tables() -> NumberTables {
 
 #[inline]
 fn cardinal_str(value: usize) -> &'static str {
-    CARDINALS[value].split('|').next().unwrap_or("")
+    CARDINALS
+        .get(value)
+        .and_then(|s| s.split('|').next())
+        .unwrap_or("")
 }
 
 fn ordinal_of(cardinal: &str) -> String {

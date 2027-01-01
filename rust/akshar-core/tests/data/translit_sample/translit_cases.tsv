@@ -1,0 +1,42 @@
+TRANSLIT	0	0	0	0	0	5	namaste	NONE	NONE	नमस्ते;3fef90c05180450d;1;0|नमस्टे;3f71fc9dc10ff0fe;0;0|नामसित;3f7176a63c03d5e9;0;0|नमास्ते;3f7076ad9c013f11;0;0|namaste;3f4daf2d36439fb2;0;1
+TRANSLIT	0	0	0	0	0	5	kathmandu	NONE	NONE	काठमाडौं;3fd9bb09725c7fd1;1;0|kathmandu;3fcf367acbf390f0;0;1|काठमाडौँ;3fd4d47de6ef06d4;0;0|काठमाण्डू;3f95df082ff0ec8a;0;0|कथ्मन्दु;3f7dd2af6ee8866e;0;0
+TRANSLIT	0	0	0	0	0	5	garxa	NONE	NONE	गर्छ;3feae6fecaed4671;1;0|गर्चा;3fb7f41521466a66;0;0|गर्छु;3fa49704be9f17cc;0;0|गरेछ;3f984ba4108a499b;0;0|garxa;3f5d6248f750f0e2;0;1
+TRANSLIT	0	0	0	0	0	5	testo	NONE	NONE	त्यस्तो;3fece9f34c9d31b5;1;0|टेस्ट;3fadfa3b1171ed4b;0;0|तेस्तो;3f94b2cb846b5316;0;0|टेस्तो;3f8e039869b64b25;0;0|testo;3f68c444817baf3b;0;1
+TRANSLIT	0	0	0	0	0	5	pachas	NONE	NONE	पचास;3feec0c94144b890;1;0|पच्चीस;3f8e9177bce7bc09;0;0|पचाओस्;3f8adde33097fec3;0;0|५०;3f41397fc313e8e4;0;0|pachas;3f51397fc313e8e4;0;1
+TRANSLIT	0	0	0	0	0	5	garyo	NONE	NONE	गर्‍यो;3fe7d99fc8da9387;1;0|गर्यो;3fcb5489279fd905;0;0|गरायो;3f956e9da8c0fa4a;0;0|गरियो;3f93fdd7f94def0c;0;0|garyo;3f476900b3fbb34e;0;1
+TRANSLIT	0	0	0	0	0	5	office	NONE	NONE	office;3fe721f23690defd;0;1|अफिस;3fd1051fddb9dc8b;0;0|ओफ्फिसे;3f71bb0f3fa948f2;0;0|ओफ्फिचे;3f703f9852137a2d;0;0|ओफ्फीसे;3f67888b6eb937fd;0;0
+TRANSLIT	1	0	0	0	0	5	office	NONE	NONE	अफिस;3feea3817c55f368;1;0|ओफ्फिसे;3f8feb047637d57e;0;0|ओफ्फिचे;3f8d3febfddbe5eb;0;0|ओफ्फीसे;3f852e8fbf4bd4d2;0;0|office;3f631882dc8e5722;0;1
+TRANSLIT	2	0	0	0	0	5	namaste	NONE	NONE	नमस्ते;3fef90c05180450d;1;0|नमस्टे;3f71fc9dc10ff0fe;0;0|नामसित;3f7176a63c03d5e9;0;0|नमास्ते;3f7076ad9c013f11;0;0|namaste;3f4daf2d36439fb2;0;1
+TRANSLIT	0	0	0	0	0	5	eSewa	NONE	NONE	eSewa;3fe15bc0308561f9;0;1|सेवा;3fc98b0ee354b0e2;0;0|एसेव;3fb7b91396220de8;0;0|एसेवा;3fb5975cc2b46e2f;0;0|सेभ;3fb4bb705c55125d;0;0
+TRANSLIT	0	0	0	0	0	5	getText	NONE	NONE	getText;3ff0000000000000;0;1
+TRANSLIT	0	0	0	0	0	5	https://akshar.org	NONE	NONE	https://akshar.org;3ff0000000000000;0;1
+TRANSLIT	0	0	0	0	0	5	ma	घर	NONE	मा;3fe8966bf7916683;1;0|म;3fcd9f5fa38ccb02;0;0|ma;3f2bc1f8b66bd610;0;1
+TRANSLIT	0	0	0	0	0	5	janchhau	हामी	NONE	जान्छौँ;3fdf2510db1c8ad6;1;0|जान्छौ;3fdda036ff57677e;0;0|जान्छौं;3fa023864f626a31;0;0|जँचाउन;3f92dfb6c0062c8f;0;0|janchhau;3f4097df3ebb340a;0;1
+TRANSLIT	0	0	0	0	0	5	jana	५	NONE	जना;3fd65df503df3394;1;0|jana;3fcb21efe35bd3b1;0;1|जान;3fd4a32d7965aa8f;0;0|जन;3fb51ad6ce1135cd;0;0|जान्न;3fa1397eec47549a;0;0
+TRANSLIT	0	0	1	3fd6666666666666	0	5	naam	मेरो	NONE	नाम;3fefdc625e034e07;1;0|नामा;3f66764aac4aa297;0;0|उनमा;3f4a43839303ba5d;0;0|इनाम;3f4848e138cfe61c;0;0|naam;3f1087c3ae4dca84;0;1
+TRANSLIT	0	2	0	0	0	5	नम	NONE	NONE	नमस्ते, आरामै हुनुहुन्छ?;3ff0000000000000;0;0|नम;3ff0000000000000;0;1
+TRANSLIT	0	2	0	0	0	5	messi	NONE	NONE	मेसी;3fe15078089eb553;1;0|मेस्सी;3fd500db46d801f8;0;0|मेसिन;3fb7818d8e579453;0;0|मिसी;3fa13a6c81f247f9;0;0|messi;3f75a0ed059953e2;0;1
+TRANSLIT	0	2	0	0	0	5	ghar	NONE	NONE	ghar;3fe64313a0c08bc3;0;1|घर;3fd0612572c1dca3;0;0|घार;3f99952d9602e9f4;0;0|गर;3f8ac17707ffda93;0;0|घारा;3f852a97439bcc21;0;0
+TRANSLIT	0	2	0	0	0	5	ramro	NONE	NONE	राम्रो;3fee9989af35138f;1;0|राम्रा;3f9286100931c846;0;0|राम्री;3f92491fd30174d5;0;0|राम्रै;3f7c5b342418743a;0;0|ramro;3f4d19a68486813d;0;1
+TRANSLIT	0	0	0	0	0	5		NONE	NONE	
+TRANSLIT	0	0	0	0	0	5	नमस्ते	NONE	NONE	नमस्ते;3ff0000000000000;0;1
+GUARD	2	0		1	
+GUARD	0	1	namaste	0	namaste
+GUARD	0	2	Namaste	0	namaste
+GUARD	2	0	NAMASTE	0	namaste
+GUARD	0	1	haMro	0	hamro
+GUARD	0	2	eSewa	0	eSewa
+GUARD	2	0	getText	1	getText
+GUARD	0	1	kW	0	kW
+GUARD	0	2	xH	0	chh
+GUARD	2	0	hunxha	0	hunchha
+GUARD	0	1	foo_bar	1	foo_bar
+GUARD	0	2	https://akshar.org	1	https://akshar.org
+GUARD	2	0	a@b.com	1	a@b.com
+GUARD	0	1	@user	1	@user
+GUARD	0	2	#tag	1	#tag
+GUARD	2	0	नेपाल	1	नेपाल
+SENT	namaste nepal	नमस्ते नेपाल	namaste;1;नमस्ते| ;0; |nepal;1;नेपाल
+SENT	mero naam ram ho.	मेरो नाम राम हो.	mero;1;मेरो| ;0; |naam;1;नाम| ;0; |ram;1;राम| ;0; |ho;1;हो|.;0;.
+SENT	hami ghar janchhau।	हामी घर जान्छौ।	hami;1;हामी| ;0; |ghar;1;घर| ;0; |janchhau;1;जान्छौ|।;0;।
+SENT	check https://akshar.org/docs, eSewa 500!	check https://akshar.org/docs, eSewa 500!	check;1;check| ;0; |https://akshar.org/docs;1;https://akshar.org/docs|,;0;,| ;0; |eSewa;1;eSewa| ;0; |500;1;500|!;0;!

@@ -33,10 +33,43 @@ struct Opt {
     weight: f64,
 }
 
+/// Exact precomputed `ln(w)` matching OpenJDK / FDLIBM `Math.log` for all fixed lattice weights,
+/// avoiding runtime `libm` calls and platform-dependent 1-ULP tie-break differences.
+#[inline]
+fn ln_weight(w: f64) -> f64 {
+    match w.to_bits() {
+        0x3fc3333333333333 => f64::from_bits(0xbffe5a9a7c3ac418), // 0.15
+        0x3fc70a3d70a3d70a => f64::from_bits(0xbffb6fd079fe314a), // 0.18
+        0x3fc999999999999a => f64::from_bits(0xbff9c041f7ed8d33), // 0.20
+        0x3fd0000000000000 => f64::from_bits(0xbff62e42fefa39ef), // 0.25
+        0x3fd3333333333333 => f64::from_bits(0xbff34378fcbda721), // 0.30
+        0x3fd6666666666666 => f64::from_bits(0xbff0cc1248b56ccc), // 0.35
+        0x3fd999999999999a => f64::from_bits(0xbfed5240f0e0e077), // 0.40
+        0x3fdae147ae147ae1 => f64::from_bits(0xbfebc2908cf1b3fa), // 0.42
+        0x3fdccccccccccccd => f64::from_bits(0xbfe98d60031b821b), // 0.45
+        0x3fe0000000000000 => f64::from_bits(0xbfe62e42fefa39ef), // 0.50
+        0x3fe199999999999a => f64::from_bits(0xbfe3217b0fd2b116), // 0.55
+        0x3fe3333333333333 => f64::from_bits(0xbfe058aefa811452), // 0.60
+        0x3fe4cccccccccccd => f64::from_bits(0xbfdb91f28212ba02), // 0.65
+        0x3fe5c28f5c28f5c3 => f64::from_bits(0xbfd8aeb1af986dcb), // 0.68
+        0x3fe6666666666666 => f64::from_bits(0xbfd6d3c324e13f50), // 0.70
+        0x3fe70a3d70a3d70a => f64::from_bits(0xbfd50635ec0fdd69), // 0.72
+        0x3fe8000000000000 => f64::from_bits(0xbfd269621134db92), // 0.75
+        0x3fe999999999999a => f64::from_bits(0xbfcc8ff7c79a9a20), // 0.80
+        0x3fea3d70a3d70a3d => f64::from_bits(0xbfc966d721d6f61b), // 0.82
+        0x3feb333333333333 => f64::from_bits(0xbfc4cd6b97964179), // 0.85
+        0x3fec28f5c28f5c29 => f64::from_bits(0xbfc05cd80afc76be), // 0.88
+        0x3feccccccccccccd => f64::from_bits(0xbfbaf8e8210a415c), // 0.90
+        0x3fee666666666666 => f64::from_bits(0xbfaa431d5bcc193e), // 0.95
+        0x3ff0000000000000 => 0.0,                                // 1.00
+        _ => w.ln(),
+    }
+}
+
 impl Opt {
     #[inline]
     fn log_weight(self) -> f64 {
-        self.weight.ln()
+        ln_weight(self.weight)
     }
 }
 
@@ -1059,8 +1092,8 @@ pub fn generate(
         return Vec::new();
     }
 
-    let log_schwa_between = 0.42_f64.ln();
-    let log_final_halanta = 0.18_f64.ln();
+    let log_schwa_between = ln_weight(0.42);
+    let log_final_halanta = ln_weight(0.18);
 
     let mut beam = vec![State {
         text: String::new(),
@@ -1218,7 +1251,7 @@ fn expand_consonant(
         t.push(VOWEL_SIGN_VOCALIC_R);
         out.push(State {
             text: t,
-            score: state.score + weight.ln(),
+            score: state.score + ln_weight(weight),
             pending_consonant: false,
             skip_next: true,
         });
