@@ -23,6 +23,8 @@
 		disabled?: boolean;
 		/** Number of lines. More than one gives a larger box for a sentence. */
 		rows?: number;
+		/** Off for a second box right under one that already shows the hint. */
+		hint?: boolean;
 		oninput?: () => void;
 		/** Enter in a one-line box, when no English letters are waiting to be converted. */
 		onenter?: () => void;
@@ -37,6 +39,7 @@
 		required = false,
 		disabled = false,
 		rows = 1,
+		hint = true,
 		oninput,
 		onenter
 	}: Props = $props();
@@ -66,9 +69,9 @@
 			bridge = new KeyboardEngineBridge();
 			bridge.scheduleFullDictionary();
 		}
-		const found = await bridge.transliterateWord(word, { maxCandidates: 5 }).catch(() => []);
+		const found = await bridge.transliterateWord(word, { maxCandidates: 5 }).catch(() => null);
 		if (turn !== request) return;
-		choices = [...new Set(found.map((c) => c.text.normalize('NFC')))].filter((text) => /[\u0900-\u097F]/.test(text));
+		choices = [...new Set((found ?? []).map((c) => c.text.normalize('NFC')))].filter((text) => /[\u0900-\u097F]/.test(text));
 	}
 
 	function changed() {
@@ -146,7 +149,7 @@
 				onclick={() => void choose(choice)}>{choice}</button
 			>
 		{:else}
-			<span id={`${id}-hint`} class="form-hint">
+			<span id={`${id}-hint`} class="form-hint" hidden={!hint}>
 				{t('You can type in English letters too: ghar → घर', 'अङ्ग्रेजी अक्षरमा पनि लेख्न मिल्छ: ghar → घर')}
 			</span>
 		{/each}

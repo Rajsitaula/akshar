@@ -69,7 +69,8 @@ Before any submission is persisted in PostgreSQL (`contributions`) or the develo
 
 ## 4. Reviewer Permissions & Consensus Rules
 
-### Community Reviewers (Public `/lab/verify`)
+### Community Reviewers (Public `/lab/words`)
+- Entries are answered one at a time at `/lab/words`. `/lab/verify` is the searchable list of all entries.
 - Can cast one vote per contribution: `verify`, `reject`, `correction` (with a required suggested correction), or `unsure` ("I do not know"). An `unsure` answer is stored and changes no state.
 - Can file abuse reports (`spam`, `pii`, `abusive`, `wrong_language`, `copyright`, `other`).
 - Consensus transitions:

@@ -67,12 +67,12 @@ const spec = (
 	value: ChoiceValueKind = 'none'
 ): ChoiceSpec => ({ choice, value, needsSignoff, labelEn, labelNe });
 
-const DONT_KNOW = spec('dont_know', 'I do not know', 'मलाई थाहा छैन');
+const DONT_KNOW = spec('dont_know', 'I don\'t know', 'थाहा छैन');
 
 const VALIDITY_CHOICES: ChoiceSpec[] = [
-	spec('valid', 'It is a valid word as written', 'लेखिएकै रूपमा सही शब्द हो'),
-	spec('misspelling', 'It is a misspelling of…', 'यो गलत हिज्जे हो, सही रूप…', true, 'word'),
-	spec('not_a_word', 'It is not a word', 'यो शब्द होइन', true),
+	spec('valid', 'Yes, it is right', 'हो, ठीक छ'),
+	spec('misspelling', 'The spelling is wrong', 'हिज्जे गलत छ', true, 'word'),
+	spec('not_a_word', 'Not a Nepali word', 'नेपाली शब्द होइन', true),
 	DONT_KNOW
 ];
 
@@ -90,27 +90,27 @@ export const VOCAB_TASKS: TaskSpec[] = [
 		task: 'validity',
 		labelEn: 'Is it a word?',
 		labelNe: 'शब्द हो कि होइन?',
-		questionEn: 'Is this a valid Nepali word as written?',
-		questionNe: 'के यो लेखिएकै रूपमा सही नेपाली शब्द हो?',
+		questionEn: 'Is this Nepali word right?',
+		questionNe: 'यो नेपाली शब्द ठीक छ?',
 		choices: VALIDITY_CHOICES
 	},
 	{
 		task: 'spelling_report',
 		labelEn: 'Spelling report',
 		labelNe: 'हिज्जे रिपोर्ट',
-		questionEn: 'Someone says this spelling is wrong. What do you think?',
-		questionNe: 'कसैले यो हिज्जे गलत भन्नुभएको छ। तपाईंलाई के लाग्छ?',
+		questionEn: 'Is this spelling right?',
+		questionNe: 'यो हिज्जे ठीक छ?',
 		choices: VALIDITY_CHOICES
 	},
 	{
 		task: 'regional',
 		labelEn: 'Regional word',
 		labelNe: 'क्षेत्रीय शब्द',
-		questionEn: 'Is this word used mainly in a particular region or variety?',
-		questionNe: 'के यो शब्द कुनै खास क्षेत्र वा भाषिकामा मात्र बढी प्रयोग हुन्छ?',
+		questionEn: 'Is this word used only in some places?',
+		questionNe: 'यो शब्द केही ठाउँमा मात्र बोलिन्छ?',
 		choices: [
-			spec('regional', 'Yes, mainly in…', 'हो, मुख्यतः यहाँ…', true, 'region'),
-			spec('not_regional', 'No, it is general Nepali', 'होइन, सामान्य नेपाली शब्द हो'),
+			spec('regional', 'Yes, only in some', 'हो, केही ठाउँमा', true, 'region'),
+			spec('not_regional', 'No, everywhere', 'होइन, सबैतिर'),
 			DONT_KNOW
 		]
 	},
@@ -118,12 +118,12 @@ export const VOCAB_TASKS: TaskSpec[] = [
 		task: 'preferred_spelling',
 		labelEn: 'Preferred spelling',
 		labelNe: 'रुचाइएको हिज्जे',
-		questionEn: 'These spellings are in use. Which one should be suggested first?',
-		questionNe: 'यी हिज्जेहरू प्रचलनमा छन्। पहिले कुन सुझाउनुपर्छ?',
+		questionEn: 'Which spelling is best?',
+		questionNe: 'कुन हिज्जे सबैभन्दा राम्रो?',
 		choices: [
 			spec('prefer', 'This one first', 'यसलाई पहिले', true, 'variant'),
-			spec('no_preference', 'Both are equally good', 'सबै उत्तिकै राम्रा छन्'),
-			spec('not_all_valid', 'At least one of them is wrong', 'कम्तीमा एउटा गलत छ', true),
+			spec('no_preference', 'All are fine', 'सबै ठीक छन्'),
+			spec('not_all_valid', 'One of them is wrong', 'कुनै एउटा गलत छ', true),
 			DONT_KNOW
 		]
 	},
@@ -131,11 +131,11 @@ export const VOCAB_TASKS: TaskSpec[] = [
 		task: 'example_sentence',
 		labelEn: 'Example sentence',
 		labelNe: 'उदाहरण वाक्य',
-		questionEn: 'Is this a natural Nepali sentence that uses the word correctly?',
-		questionNe: 'के यो शब्द ठीकसँग प्रयोग भएको स्वाभाविक नेपाली वाक्य हो?',
+		questionEn: 'Does this sentence sound right?',
+		questionNe: 'यो वाक्य सुन्दा ठीक लाग्छ?',
 		choices: [
-			spec('natural', 'Yes, it sounds natural', 'हो, स्वाभाविक लाग्छ'),
-			spec('unnatural', 'No, it does not', 'होइन'),
+			spec('natural', 'Yes, it sounds right', 'हो, ठीक लाग्छ'),
+			spec('unnatural', 'No', 'लाग्दैन'),
 			DONT_KNOW
 		]
 	},
@@ -143,11 +143,11 @@ export const VOCAB_TASKS: TaskSpec[] = [
 		task: 'romanization',
 		labelEn: 'Romanized mapping',
 		labelNe: 'रोमनाइज्ड जोडी',
-		questionEn: 'Would someone typing this in Latin letters mean this Nepali word?',
-		questionNe: 'अङ्ग्रेजी अक्षरमा यो टाइप गर्ने व्यक्तिले यही नेपाली शब्द खोजेको हो?',
+		questionEn: 'Do these two match?',
+		questionNe: 'यी दुई मिल्छन्?',
 		choices: [
-			spec('right', 'Yes, that is right', 'हो, ठीक छ'),
-			spec('wrong', 'No, it should be…', 'होइन, यस्तो हुनुपर्छ…', true, 'word'),
+			spec('right', 'Yes, they match', 'हो, मिल्छन्'),
+			spec('wrong', 'No, it is wrong', 'मिल्दैनन्', true, 'word'),
 			DONT_KNOW
 		]
 	},
@@ -155,11 +155,11 @@ export const VOCAB_TASKS: TaskSpec[] = [
 		task: 'morph_form',
 		labelEn: 'Word form',
 		labelNe: 'शब्द रूप',
-		questionEn: 'Is this a real form of the given stem?',
-		questionNe: 'के यो दिइएको मूल शब्दको साँच्चै प्रयोग हुने रूप हो?',
+		questionEn: 'Do people really say this?',
+		questionNe: 'मान्छेले साँच्चै यसो भन्छन्?',
 		choices: [
-			spec('real_form', 'Yes, it is a real form', 'हो, प्रयोग हुने रूप हो'),
-			spec('not_real_form', 'No, it is not', 'होइन', true, 'optional_word'),
+			spec('real_form', 'Yes, they do', 'हो, भन्छन्'),
+			spec('not_real_form', 'No, they don\'t', 'भन्दैनन्', true, 'optional_word'),
 			DONT_KNOW
 		]
 	}

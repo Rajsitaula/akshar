@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Burmese (Myanmar) keyboard** for Nepali speakers who also write Burmese: add it under **Settings > Languages & Layouts**. Standard Unicode key order, Burmese digits and punctuation. Typing only: no word suggestions, spell check or swipe typing.
 
 ### Website
+- **Much simpler word pages**: Check, Fix and Add, one thing on each screen, in plain words. Checking shows one word and a few large buttons. Every Nepali box also takes English letters and offers the Nepali words to tap. Extra questions are under "More".
+- **224 new sentences in the Voice Lab** (Mozilla Common Voice, CC0), so volunteers no longer all read the same few. The prompts in English and in English letters are retired; recordings already made stay as they are.
 - **Shared links show what they open**: the home page, web keyboard, Roman to Nepali, playground, Voice Lab, Language Lab, download and the other parts each have their own picture, title and text in chats and on social networks. Before, every link showed the same collage.
 - **Donations**: the Support page, the footer and the README link to BuyMeMomo. Giving is optional and nothing in Akshar depends on it.
 - **Smart Phrases (⚡) on the web keyboard**: save a text with a Nepali or Roman shortcut, type the shortcut and tap the suggestion, as in the app. Phrases stay in the visitor's browser and are never sent to a server.

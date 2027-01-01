@@ -36,20 +36,11 @@ func TestSnapshotCarriesEveryModeAndTheVoiceManifest(t *testing.T) {
 	}
 
 	// A Romanized voice prompt: the Nepali reference is what is spoken.
-	var taskID, shown, reference string
-	for _, p := range author.want(author.get("/api/v1/voice/prompts?limit=50"), 200).list("prompts") {
-		prompt := p.(map[string]any)
-		data := prompt["payload"].(map[string]any)
-		if data["kind"] == "romanized" {
-			taskID = prompt["id"].(string)
-			shown, _ = data["text"].(string)
-			reference, _ = data["reference"].(string)
-			break
-		}
-	}
-	if taskID == "" || reference == "" {
-		t.Fatal("no Romanized voice prompt with a reference was offered")
-	}
+	const shown, reference = "timro ghar kata ho", "तिम्रो घर कता हो?"
+	taskID := admin.want(admin.post("/api/v1/admin/tasks", map[string]any{
+		"taskKey": "test-romanized", "mode": "voice_prompt", "sourceId": "akshar-starter",
+		"payload": map[string]any{"kind": "romanized", "text": shown, "reference": reference, "minSeconds": 1, "maxSeconds": 15},
+	}), 201).str("task", "id")
 	consent := author.want(author.get("/api/v1/voice/consent"), 200)
 	made := author.want(author.post("/api/v1/voice/recordings", map[string]any{
 		"taskId": taskID,

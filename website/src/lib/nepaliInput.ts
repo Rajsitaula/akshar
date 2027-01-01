@@ -25,3 +25,7 @@ export function trailingLatinWord(text: string): string {
 export function replaceLatinWord(text: string, word: string): string {
 	return text.slice(0, text.length - trailingLatinWord(text).length) + word;
 }
+
+export function hasLatin(text: string): boolean {
+	return /[A-Za-z]/.test(text);
+}

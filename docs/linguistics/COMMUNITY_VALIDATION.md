@@ -30,12 +30,12 @@ makes no network call, and nothing typed on it reaches the Lab.
 | Need | Where | Task id |
 | --- | --- | --- |
 | Is a word valid: valid, misspelling of, not a word, do not know | `/lab/words` | `validity` |
-| Suggest a missing word | `/lab/dictionary`, then `/lab/verify` (existing) | dictionary contribution |
+| Suggest a missing word | `/lab/dictionary`, then checked at `/lab/words` | dictionary contribution |
 | Report a wrong spelling with the correct one | `/lab/words/suggest` | `spelling_report` |
 | Say which region or variety uses a word | `/lab/words/suggest` | `regional` |
 | Choose between accepted spellings | `/lab/words/suggest` | `preferred_spelling` |
 | Give a natural example sentence for a word | `/lab/words/suggest` | `example_sentence` |
-| Check a Romanized mapping | `/lab/words/suggest`; `/lab/verify` for Lab pairs | `romanization` |
+| Check a Romanized mapping | `/lab/words/suggest`; `/lab/words` for Lab pairs | `romanization` |
 | Check an uncertain word form | `/lab/words/suggest` | `morph_form` |
 
 Imported queue items are asked as `validity` questions. For a two-word item the same answers are worded
