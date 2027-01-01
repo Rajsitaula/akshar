@@ -175,9 +175,6 @@ pub fn load_assets(paths: &AssetPaths) -> DesktopResult<EngineAssets> {
 }
 
 /// Single construction point for building a real [`AksharEngine`] from loaded assets.
-///
-/// Until `akshar-core`'s subsystems are merged and wired into `AksharEngine::from_assets`,
-/// this returns `Err(CoreError::Unsupported { .. })`.
 pub fn build_engine(assets: &EngineAssets) -> CoreResult<AksharEngine> {
     AksharEngine::from_assets(assets)
 }

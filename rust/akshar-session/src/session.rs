@@ -1789,8 +1789,9 @@ impl Session {
 
     /// Default candidate index for implicit commits (Space / Enter / Tab / digit / punctuation).
     ///
-    /// Never selects a `SmartPhrase`, `Date`, or `DevanagariDigit` automatically:
-    /// those are offered in the list and require explicit user selection.
+    /// Respects the engine's `auto_commit_index` (so rejected words, shortcuts, and
+    /// exact-typed offensive words with `auto_commit_index == None` stay verbatim on Space)
+    /// and never selects a `SmartPhrase`, `Date`, or `DevanagariDigit` automatically.
     fn default_commit_index(&self) -> Option<usize> {
         if let Some(idx) = self.auto_commit_index {
             if self
@@ -1802,8 +1803,9 @@ impl Session {
             }
         }
         self.candidates
-            .iter()
-            .position(|c| c.kind == CandidateKind::Word)
+            .first()
+            .filter(|c| c.kind == CandidateKind::Word && c.is_verbatim)
+            .map(|_| 0)
     }
 
     fn apply_engine_response(&mut self, resp: SuggestionResponse) {

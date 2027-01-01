@@ -648,7 +648,7 @@ pub fn build_date_suggestion_row(
             confidence: 0.0,
             kind: CandidateKind::Word,
             is_auto_commit: false,
-            is_verbatim: false,
+            is_verbatim: true,
             is_eligible_for_user_removal: false,
         },
     };

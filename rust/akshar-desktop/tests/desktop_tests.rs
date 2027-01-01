@@ -17,13 +17,19 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use akshar_core::{AksharEngine, FieldPolicy, InputMode, PrivacyMode, SuggestionRequest};
+use akshar_core::{
+    AksharEngine, FieldPolicy, InputMode, OverlayMutation, PrivacyMode, SuggestionRequest,
+};
 use akshar_desktop::{
     build_engine, build_engine_or_stub, discover_assets, format_shortcut, load_assets,
     parse_shortcut, AksharPaths, DesktopError, DesktopMode, DesktopSettings, EngineKind,
     FlushOutcome, LearningStore, ListTheme, LoadOutcome, SettingsLoadStatus, SettingsStore,
 };
-use akshar_session::{DirectLayout, InlineDisplay, PhysicalKey, Shortcut, TypingMode};
+use akshar_session::{
+    Action, DirectLayout, EngineAnswer, FieldKind, FocusContext, HostCapabilities, InlineDisplay,
+    KeyEvent, Modifiers, PhysicalKey, Session, SessionClock, SessionEvent, SessionSettings,
+    Shortcut, TypingMode,
+};
 
 static DIR_COUNTER: AtomicU64 = AtomicU64::new(1);
 
@@ -298,6 +304,535 @@ fn damaged_learning_file_reports_error_without_crashing() {
         store.load_if_enabled(&engine),
         Err(DesktopError::DamagedLearningFile { .. })
     ));
+}
+
+#[test]
+fn real_engine_session_learning_lifecycle_and_privacy_gates() {
+    let repo_ime_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../app/src/main/assets/ime")
+        .canonicalize()
+        .expect("repo shipped assets dir exists");
+    let asset_paths = discover_assets(&[repo_ime_dir]);
+    let loaded_assets = load_assets(&asset_paths).expect("load shipped assets");
+
+    let dir = DirGuard(temp_test_dir("real-session-learning"));
+    let pers_dir = dir.0.join("personalization");
+
+    let engine = build_engine(&loaded_assets).expect("real core engine builds");
+    let mut learning = LearningStore::new(&pers_dir, true, false);
+
+    let key_char = |c: char| {
+        let physical = match c.to_ascii_lowercase() {
+            'a' => PhysicalKey::KeyA,
+            'b' => PhysicalKey::KeyB,
+            'c' => PhysicalKey::KeyC,
+            'd' => PhysicalKey::KeyD,
+            'e' => PhysicalKey::KeyE,
+            'f' => PhysicalKey::KeyF,
+            'g' => PhysicalKey::KeyG,
+            'h' => PhysicalKey::KeyH,
+            'i' => PhysicalKey::KeyI,
+            'j' => PhysicalKey::KeyJ,
+            'k' => PhysicalKey::KeyK,
+            'l' => PhysicalKey::KeyL,
+            'm' => PhysicalKey::KeyM,
+            'n' => PhysicalKey::KeyN,
+            'o' => PhysicalKey::KeyO,
+            'p' => PhysicalKey::KeyP,
+            'q' => PhysicalKey::KeyQ,
+            'r' => PhysicalKey::KeyR,
+            's' => PhysicalKey::KeyS,
+            't' => PhysicalKey::KeyT,
+            'u' => PhysicalKey::KeyU,
+            'v' => PhysicalKey::KeyV,
+            'w' => PhysicalKey::KeyW,
+            'x' => PhysicalKey::KeyX,
+            'y' => PhysicalKey::KeyY,
+            'z' => PhysicalKey::KeyZ,
+            _ => PhysicalKey::Space,
+        };
+        let s = c.to_string();
+        KeyEvent::press(physical, Some(&s), Modifiers::NONE)
+    };
+    let key_special = |k: PhysicalKey| {
+        let text = if k == PhysicalKey::Space {
+            Some(" ")
+        } else {
+            None
+        };
+        KeyEvent::press(k, text, Modifiers::NONE)
+    };
+
+    let drive = |session: &mut Session,
+                 eng: &AksharEngine,
+                 store: &mut LearningStore,
+                 event: SessionEvent,
+                 committed: &mut String,
+                 last_list: &mut Vec<String>,
+                 learn_count: &mut usize| {
+        let mut queue = session.handle(event);
+        let mut idx = 0;
+        while idx < queue.len() {
+            let act = queue[idx].clone();
+            idx += 1;
+            match act {
+                Action::CommitText(s) => committed.push_str(&s),
+                Action::ShowCandidates(list) | Action::UpdateCandidates(list) => {
+                    *last_list = list.rows.into_iter().map(|r| r.text).collect();
+                }
+                Action::HideCandidates => last_list.clear(),
+                Action::RequestEngine(req) => {
+                    let ans = eng.suggest(&req.request, None);
+                    let more = session.handle(SessionEvent::EngineAnswer(EngineAnswer {
+                        generation: req.generation,
+                        result: ans,
+                    }));
+                    queue.extend(more);
+                }
+                Action::WaitForEngine { generation, .. } => {
+                    let more = session.handle(SessionEvent::EngineWaitTimedOut { generation });
+                    queue.extend(more);
+                }
+                Action::Learn(learn_action) => {
+                    *learn_count += 1;
+                    let mut mutated = false;
+                    for m in learn_action.into_overlay_mutations() {
+                        if eng.mutate_overlay(m).unwrap_or(false) {
+                            mutated = true;
+                        }
+                    }
+                    if mutated {
+                        store.mark_dirty(Instant::now());
+                    }
+                }
+                _ => {}
+            }
+        }
+    };
+
+    let mut settings = SessionSettings {
+        mode: TypingMode::RomanizedMixed,
+        learning_enabled: true,
+        use_personal_data: true,
+        max_candidates: 5,
+        ..SessionSettings::default()
+    };
+    let mut session = Session::new(settings.clone());
+    let normal_ctx = FocusContext::of(FieldKind::Text).with_capabilities(HostCapabilities {
+        can_delete_before_caret: true,
+        tracks_caret_moves: true,
+    });
+    let mut committed = String::new();
+    let mut last_list = Vec::new();
+    let mut learn_count = 0usize;
+
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::SetClock(SessionClock {
+            epoch_day: 20_587,
+            now_ms: 1_000,
+        }),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::FocusIn(normal_ctx),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+
+    // 1. Type "ram": default top candidate is "राम", verbatim "ram" is also offered.
+    for c in "ram".chars() {
+        drive(
+            &mut session,
+            &engine,
+            &mut learning,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    assert_eq!(last_list.first().map(String::as_str), Some("राम"));
+    let verbatim_idx = last_list
+        .iter()
+        .position(|w| w == "ram")
+        .expect("verbatim 'ram' offered");
+
+    // Pick verbatim "ram" explicitly twice so the preference promotes "ram" to top rank.
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::CandidateClicked {
+            index: verbatim_idx,
+        },
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    assert!(committed.ends_with("ram"));
+    assert!(learn_count >= 1);
+
+    for c in "ram".chars() {
+        drive(
+            &mut session,
+            &engine,
+            &mut learning,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    let verbatim_idx2 = last_list
+        .iter()
+        .position(|w| w == "ram")
+        .expect("verbatim 'ram' offered on 2nd pass");
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::CandidateClicked {
+            index: verbatim_idx2,
+        },
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+
+    // Verify 3rd typing of "ram" now ranks "ram" first!
+    for c in "ram".chars() {
+        drive(
+            &mut session,
+            &engine,
+            &mut learning,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    assert_eq!(
+        last_list.first().map(String::as_str),
+        Some("ram"),
+        "confirmed verbatim preference must promote 'ram' to #1, got {last_list:?}"
+    );
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::Key(key_special(PhysicalKey::Escape)),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+
+    // 2. Backspace restore + rejection after auto-commit of "namaste" suppresses future auto-commit.
+    for c in "namaste".chars() {
+        drive(
+            &mut session,
+            &engine,
+            &mut learning,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    assert_eq!(last_list.first().map(String::as_str), Some("नमस्ते"));
+    committed.clear();
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::Key(key_special(PhysicalKey::Space)),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    assert_eq!(committed, "नमस्ते ");
+    let prev_learn = learn_count;
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::Key(key_special(PhysicalKey::Backspace)),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    assert!(
+        learn_count > prev_learn,
+        "Backspace restore must emit rejection learning action"
+    );
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::Key(key_special(PhysicalKey::Escape)),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    for c in "namaste".chars() {
+        drive(
+            &mut session,
+            &engine,
+            &mut learning,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    committed.clear();
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::Key(key_special(PhysicalKey::Space)),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    assert_eq!(
+        committed, "namaste ",
+        "rejected auto-commit must stay verbatim on Space"
+    );
+
+    // 3. Blocking a candidate via CandidateRemoved removes it from future suggestions.
+    for c in "ghar".chars() {
+        drive(
+            &mut session,
+            &engine,
+            &mut learning,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    let blocked_word = last_list[0].clone();
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::CandidateRemoved { index: 0 },
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::Key(key_special(PhysicalKey::Escape)),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    for c in "ghar".chars() {
+        drive(
+            &mut session,
+            &engine,
+            &mut learning,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    assert!(
+        !last_list.contains(&blocked_word),
+        "blocked word {blocked_word:?} must not reappear in {last_list:?}"
+    );
+    drive(
+        &mut session,
+        &engine,
+        &mut learning,
+        SessionEvent::Key(key_special(PhysicalKey::Escape)),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+
+    // 4. Flush to disk and reload into a brand-new real engine + session: persistence survives!
+    assert_eq!(learning.flush_now(&engine).unwrap(), FlushOutcome::Written);
+    let engine2 = build_engine(&loaded_assets).expect("second real core engine");
+    let mut learning2 = LearningStore::new(&pers_dir, true, false);
+    assert_eq!(
+        learning2.load_if_enabled(&engine2).unwrap(),
+        LoadOutcome::Loaded
+    );
+    let mut session2 = Session::new(settings.clone());
+    drive(
+        &mut session2,
+        &engine2,
+        &mut learning2,
+        SessionEvent::SetClock(SessionClock {
+            epoch_day: 20_587,
+            now_ms: 2_000,
+        }),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    drive(
+        &mut session2,
+        &engine2,
+        &mut learning2,
+        SessionEvent::FocusIn(normal_ctx),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    for c in "ram".chars() {
+        drive(
+            &mut session2,
+            &engine2,
+            &mut learning2,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    assert_eq!(
+        last_list.first().map(String::as_str),
+        Some("ram"),
+        "persisted preference must survive engine reload"
+    );
+
+    // 5. Privacy gate: private session hides personal preference and emits zero learning actions.
+    let private_ctx = FocusContext::of(FieldKind::Text)
+        .with_private_session(true)
+        .with_capabilities(normal_ctx.capabilities);
+    drive(
+        &mut session2,
+        &engine2,
+        &mut learning2,
+        SessionEvent::FocusIn(private_ctx),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    let before_priv_learn = learn_count;
+    for c in "ram".chars() {
+        drive(
+            &mut session2,
+            &engine2,
+            &mut learning2,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    assert_eq!(
+        last_list.first().map(String::as_str),
+        Some("राम"),
+        "private session must ignore personal preference"
+    );
+    drive(
+        &mut session2,
+        &engine2,
+        &mut learning2,
+        SessionEvent::Key(key_special(PhysicalKey::Space)),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    assert_eq!(
+        learn_count, before_priv_learn,
+        "private session must emit zero learning actions"
+    );
+
+    // 6. Privacy gate: learning_enabled = false emits zero learning actions.
+    settings.learning_enabled = false;
+    drive(
+        &mut session2,
+        &engine2,
+        &mut learning2,
+        SessionEvent::FocusIn(normal_ctx),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    drive(
+        &mut session2,
+        &engine2,
+        &mut learning2,
+        SessionEvent::UpdateSettings(settings),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    let before_off_learn = learn_count;
+    for c in "nepal".chars() {
+        drive(
+            &mut session2,
+            &engine2,
+            &mut learning2,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    drive(
+        &mut session2,
+        &engine2,
+        &mut learning2,
+        SessionEvent::Key(key_special(PhysicalKey::Space)),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    assert_eq!(
+        learn_count, before_off_learn,
+        "learning_enabled = false must emit zero learning actions"
+    );
+
+    // 7. Privacy gate: password field never composes or learns, and engine refuses sensitive writes.
+    drive(
+        &mut session2,
+        &engine2,
+        &mut learning2,
+        SessionEvent::FocusIn(
+            FocusContext::of(FieldKind::Password).with_capabilities(normal_ctx.capabilities),
+        ),
+        &mut committed,
+        &mut last_list,
+        &mut learn_count,
+    );
+    for c in "secret".chars() {
+        drive(
+            &mut session2,
+            &engine2,
+            &mut learning2,
+            SessionEvent::Key(key_char(c)),
+            &mut committed,
+            &mut last_list,
+            &mut learn_count,
+        );
+    }
+    assert!(last_list.is_empty());
+    assert_eq!(learn_count, before_off_learn);
+    assert!(!engine2
+        .mutate_overlay(OverlayMutation::RecordCommit {
+            word: String::from("secret"),
+            previous_word: None,
+            privacy: PrivacyMode::SensitiveField,
+        })
+        .unwrap());
 }
 
 #[cfg(feature = "dev-word-table-engine")]
