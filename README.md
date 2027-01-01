@@ -25,7 +25,8 @@
   <a href="https://projectakshar.org"><strong>Try It In Your Browser</strong></a> &middot;
   <a href="https://github.com/Rajsitaula/akshar/wiki"><strong>Wiki (EN / नेपाली)</strong></a> &middot;
   <a href="https://github.com/Rajsitaula/akshar/discussions"><strong>Discussions</strong></a> &middot;
-  <a href="https://github.com/Rajsitaula/akshar/issues/new/choose"><strong>Report a Bug</strong></a>
+  <a href="https://github.com/Rajsitaula/akshar/issues/new/choose"><strong>Report a Bug</strong></a> &middot;
+  <a href="https://buymemomo.com/rajsitaula"><strong>Donate</strong></a>
 </p>
 
 ---
@@ -186,6 +187,12 @@ cd akshar
 # Run shared KMP linguistic tests & Android unit tests
 ./gradlew :core:nepali-linguistics:jvmTest :app:testOfflineDebugUnitTest :app:testVoiceDebugUnitTest :app:testFullDebugUnitTest
 ```
+
+---
+
+## Support Akshar
+
+Akshar is free and has no ads. If it helps you, you can **[buy the maintainer a momo](https://buymemomo.com/rajsitaula)**. Donations are optional and never change what Akshar accepts, reviews or ships.
 
 ---
 

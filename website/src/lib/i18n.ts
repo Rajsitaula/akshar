@@ -209,6 +209,7 @@ export interface SiteCopy {
 		legal: string;
 		support: string;
 		supportBody: string;
+		donate: string;
 		releases: string;
 		release: string;
 		lab: string;
@@ -290,7 +291,8 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
 			project: 'Project',
 			legal: 'Trust and legal',
 			support: 'Support Akshar',
-			supportBody: 'Help, setup guides and ways to keep Akshar free.',
+			supportBody: 'Donate, or help in other ways to keep Akshar free.',
+			donate: 'Donate',
 			releases: 'Changelog',
 			release: `Current release ${CURRENT_RELEASE_TAG}`,
 			lab: 'Akshar Lab',
@@ -372,7 +374,8 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
 			project: 'परियोजना',
 			legal: 'विश्वास र कानुनी',
 			support: 'अक्षरलाई सहयोग',
-			supportBody: 'सहायता, सेटअप निर्देशन र अक्षरलाई निःशुल्क राख्ने उपाय।',
+			supportBody: 'आर्थिक वा अन्य सहयोग गरेर अक्षरलाई निःशुल्क राख्न मद्दत गर्नुहोस्।',
+			donate: 'आर्थिक सहयोग',
 			releases: 'परिवर्तन सूची',
 			release: `हालको संस्करण ${CURRENT_RELEASE_TAG}`,
 			lab: 'अक्षर ल्याब',
