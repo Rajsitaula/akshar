@@ -18,6 +18,22 @@
 //! `lattice.rs`, `input_guard.rs`, `nikit.rs`, `transliterator.rs`, and `numbers.rs`
 //! implementing [`UnicodeProcessor`] and [`TransliteratorEngine`].
 
+pub mod composer;
+pub mod deletion;
+pub mod input_guard;
+pub mod lattice;
+pub mod nikit;
+pub mod numbers;
+pub mod phonetics;
+pub mod transliterator;
+pub mod unicode;
+
+pub use nikit::TransliterationEnhancementConfig;
+pub use transliterator::{
+    RomanContextConfig, RomanizedTransliterator, SentenceResult, SentenceToken,
+    TypingLanguageModelConfig,
+};
+
 use std::borrow::Cow;
 
 use crate::error::{CoreError, CoreResult};
@@ -26,6 +42,48 @@ use crate::traits::{
     UnicodeProcessor,
 };
 use crate::types::{CancelCheck, Candidate, ComposeAction, DeletionPlan};
+
+/// Production [`UnicodeProcessor`] mirroring `DevanagariScript`, `DevanagariUnicodeComposer`,
+/// `DevanagariTextNormalizer`, and `DevanagariDeletionEngine`.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct DevanagariUnicodeProcessor;
+
+impl UnicodeProcessor for DevanagariUnicodeProcessor {
+    fn normalize_devanagari<'a>(&self, text: &'a str) -> Cow<'a, str> {
+        unicode::normalize_devanagari(text)
+    }
+
+    fn to_preferred_eyelash_ra<'a>(&self, text: &'a str) -> Cow<'a, str> {
+        unicode::to_preferred_eyelash_ra(text)
+    }
+
+    fn compose(
+        &self,
+        preceding: &str,
+        to_insert: &str,
+        preeti_ikar_reorder: bool,
+        preeti_full_mode: bool,
+    ) -> CoreResult<ComposeAction> {
+        Ok(composer::compose(
+            preceding,
+            to_insert,
+            preeti_ikar_reorder,
+            preeti_full_mode,
+        ))
+    }
+
+    fn chars_to_delete_before_cursor(&self, text_before: &str) -> CoreResult<DeletionPlan> {
+        Ok(deletion::chars_to_delete_before_cursor(text_before))
+    }
+
+    fn previous_akshara_boundary(&self, text: &str, cursor_utf16: u32) -> CoreResult<u32> {
+        Ok(deletion::previous_akshara_boundary(text, cursor_utf16))
+    }
+
+    fn next_akshara_boundary(&self, text: &str, cursor_utf16: u32) -> CoreResult<u32> {
+        Ok(deletion::next_akshara_boundary(text, cursor_utf16))
+    }
+}
 
 /// Skeleton stub implementing [`UnicodeProcessor`].
 #[derive(Debug, Default)]

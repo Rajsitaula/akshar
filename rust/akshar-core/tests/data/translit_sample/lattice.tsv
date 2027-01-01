@@ -1,0 +1,25 @@
+LATTICE		0	4	
+LATTICE	a	1	8	अ:bfcc8ff7c79a9a20|आ:bfe62e42fefa39ef
+LATTICE	k	0	8	क:0|क्:bffb6fd079fe314a
+LATTICE	x	1	8	छ:bfaa431d5bcc193e|क्ष:bff0cc1248b56ccc|छ्:bffc41e964dc9214|क्स:bffe5a9a7c3ac418|क्ष्:c0061df16159cf0b|क्स्:c00ce5357b1c7ab1
+LATTICE	xh	0	8	छ्ह:bfaa431d5bcc193e|छह:bfed66c262ae758e|क्ष्ह:bff0cc1248b56ccc|छ्ह्:bffc41e964dc9214|क्स्ह:bffe5a9a7c3ac418|क्षह:bffead5a8f2e46c9|छह्:c0051198d5aab608|क्सह:c0061df16159cf0a
+LATTICE	exh	1	8	एछ्ह:bfaa431d5bcc193e|एछह:bfed66c262ae758e|एक्ष्ह:bff0cc1248b56ccc|एछ्ह्:bffc41e964dc9214|एक्स्ह:bffe5a9a7c3ac418|एक्षह:bffead5a8f2e46c9|एछह्:c0051198d5aab608|एक्सह:c0061df16159cf0a
+LATTICE	exhibition	0	8	एछ्हिबितिओन:bff0c9a350bc51f0|एछ्हिबिटिओन:bff563fbd50988d5|एछ्हिबितीओन:bff6c861dfb25737|एछ्हिबीतिओन:bff6c861dfb25737|एछ्हीबितिओन:bff6c861dfb25737|एछ्हिबिटीओन:bffb62ba63ff8e1c|एछ्हिबीटिओन:bffb62ba63ff8e1c|एछ्हीबिटिओन:bffb62ba63ff8e1c
+LATTICE	chh	1	4	छ:0|छ्:bffb6fd079fe314a
+LATTICE	chhh	0	8	छ्ह:0|छह:bfebc2908cf1b3fa|छ्ह्:bffb6fd079fe314a|छह्:c004a88c603b85a4
+LATTICE	chhhh	1	8	छ्ह्ह:0|छ्हह:bfebc2908cf1b3fa|छह्ह:bfebc2908cf1b3fa|छ्ह्ह्:bffb6fd079fe314a|छहह:bffbc2908cf1b3fa|छ्हह्:c004a88c603b85a4|छह्ह्:c004a88c603b85a4|छहह्:c00b99308377f2a2
+LATTICE	ksh	0	8	क्ष:0|क्ष्:bffb6fd079fe314a
+LATTICE	kshh	1	8	क्ष्ह:0|क्षह:bfebc2908cf1b3fa|क्ष्ह्:bffb6fd079fe314a|क्षह्:c004a88c603b85a4
+LATTICE	jh	0	8	झ:0|झ्:bffb6fd079fe314a
+LATTICE	jhn	1	8	झ्न:0|झन:bfebc2908cf1b3fa|झ्न्:bffb6fd079fe314a|झन्:c004a88c603b85a4
+LATTICE	jn	0	4	ज्न:0|जन:bfebc2908cf1b3fa|ज्न्:bffb6fd079fe314a|जन्:c004a88c603b85a4
+LATTICE	zn	1	8	ज्न:0|जन:bfebc2908cf1b3fa|ज्न्:bffb6fd079fe314a|जन्:c004a88c603b85a4
+LATTICE	gy	0	8	ग्य:0|गय:bfebc2908cf1b3fa|ग्य्:bffb6fd079fe314a|गय्:c004a88c603b85a4
+LATTICE	gyan	1	8	ज्ञन:bfd8aeb1af986dcc|ज्ञान:bfe854d5f5b84174|ग्यन:bff058aefa811452|ग्यान:bff6576d89771998|ज्ञं:bff96f2568a3c294|ज्ञां:bfff6de3f799c7db|ज्ञँ:bfffebee63d3a8a6|ज्ञन्:c000cdbe72f2265e
+LATTICE	rajniti	0	8	रज्ञिती:bff1ea02e219f8e0|रज्ञिति:bff3049b270511cf|रज्ञिटी:bff6845b66672fc4|रज्ञिटि:bff79ef3ab5248b4|रज्ञीती:bff7e8c1710ffe26|राज्ञिती:bff7e8c1710ffe26|रज्ञीति:bff90359b5fb1716|राज्ञिति:bff90359b5fb1716
+LATTICE	xetra	1	8	क्षेत्र:bfe6912908acc51d|क्षेत्रा:bfe920dec2247c6e|क्षेट्र:bfefc5da114732e7|क्षेट्रा:bff12ac7e55f751c|क्षेतर:bff929dccacf3c8c|क्षेतरा:bffa71b7a78b1834|छेत्र:bffb428de22d6e90|छेत्रा:bffc8a68bee94a39
+LATTICE	parikxa	0	8	परिक्ष:bfedb526fa936ba5|परिक्षा:bff0226e5a05917b|परीक्ष:bff4d9520c3fbb1a|पारिक्ष:bff4d9520c3fbb1a|परीक्षा:bff6212ce8fb96c2|पारिक्षा:bff6212ce8fb96c2|पारीक्ष:bffad8109b35c060|पारीक्षा:bffc1feb77f19c09
+LATTICE	hunxa	1	4	हुन्छ:bfe6912908acc51d|हुन्छा:bfe920dec2247c6e|हून्छ:bff2cdb70ae02c42|हून्छा:bff41591e79c07ea
+LATTICE	hunxha	0	8	हुन्छ्ह:bfe6912908acc51d|हुन्छ्हा:bfe920dec2247c6e|हून्छ्ह:bff2cdb70ae02c42|हून्छ्हा:bff41591e79c07ea|हुंछ्ह:bff65fb603d37f86|हुंछ्हा:bff7a790e08f5b2e|हुन्छह:bff929dccacf3c8c|हुनछ्ह:bff929dccacf3c8c
+LATTICE	krishi	1	8	कृशी:bfe1fce0d03dd5e5|कृशि:bfe432115a1407c4|क्रिशी:bfe77cacec67bad9|क्रिशि:bfe9b1dd763decb8|कृषी:bfeb3191d8d843af|कृषि:bfed66c262ae758e|क्रिषी:bff058aefa811452|क्रिषि:bff173473f6c2d41
+LATTICE	drishti	0	8	दृश्ती:bff0ffe3f137d4c6|दृश्ति:bff21a7c3622edb6|द्रिश्ती:bff2e254681a83f4|द्रिश्ति:bff3fcecad059ce4|दृश्टी:bff59a3c75850bac|दृष्ती:bff59a3c75850bac|दृश्टि:bff6b4d4ba70249b|दृष्ति:bff6b4d4ba70249b
