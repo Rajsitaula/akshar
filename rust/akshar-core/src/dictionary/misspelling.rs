@@ -16,7 +16,9 @@
 
 use std::collections::HashMap;
 
-use crate::dictionary::text::{skeleton, utf16_cmp, weighted_edit_distance_bytes};
+use crate::dictionary::text::{
+    skeleton, utf16_cmp, weighted_edit_distance_bytes, weighted_edit_distance_slices,
+};
 use crate::types::{LexiconEntry, MisspellingMatch};
 
 pub const MIN_FREQUENCY: u16 = 200;
@@ -93,9 +95,12 @@ impl MisspellingIndex {
         // Preserve insertion order for stability when building best per word.
         let mut best_map: HashMap<usize, (usize, &Slot, f64)> = HashMap::new();
         let mut best_order: Vec<usize> = Vec::new();
-        let mut buf0 = Vec::with_capacity(32);
-        let mut buf1 = Vec::with_capacity(32);
-        let mut buf2 = Vec::with_capacity(32);
+        let mut stack0 = [0.0f64; 64];
+        let mut stack1 = [0.0f64; 64];
+        let mut stack2 = [0.0f64; 64];
+        let mut buf0 = Vec::new();
+        let mut buf1 = Vec::new();
+        let mut buf2 = Vec::new();
 
         let mut probe = |skel: &str, ordinal: Option<usize>| {
             let Some(slot_list) = self.slots.get(skel) else {
@@ -110,7 +115,16 @@ impl MisspellingIndex {
                 if slot.key_skeleton == consonants {
                     continue;
                 }
-                let d = edit_distance(typed, &slot.key, &mut buf0, &mut buf1, &mut buf2);
+                let d = edit_distance(
+                    typed,
+                    &slot.key,
+                    &mut stack0,
+                    &mut stack1,
+                    &mut stack2,
+                    &mut buf0,
+                    &mut buf1,
+                    &mut buf2,
+                );
                 if d > MAX_DISTANCE {
                     continue;
                 }
@@ -221,33 +235,55 @@ fn are_confused(a: u8, b: u8) -> bool {
         .any(|&[x, y]| (a == x && b == y) || (a == y && b == x))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn edit_distance(
     typed: &str,
     key: &str,
+    stack0: &mut [f64; 64],
+    stack1: &mut [f64; 64],
+    stack2: &mut [f64; 64],
     buf0: &mut Vec<f64>,
     buf1: &mut Vec<f64>,
     buf2: &mut Vec<f64>,
 ) -> f64 {
-    weighted_edit_distance_bytes(
-        typed.as_bytes(),
-        key.as_bytes(),
-        MAX_DISTANCE,
-        buf0,
-        buf1,
-        buf2,
-        |x, y| {
-            if is_vowel(x) && is_vowel(y) {
-                VOWEL_COST
-            } else if is_vowel(x) || is_vowel(y) {
-                UNLIKE_COST
-            } else if are_confused(x, y) {
-                CONFUSED_COST
-            } else {
-                1.0
-            }
-        },
-        |c, _| vowel_cost_or(c),
-        |c, _| vowel_cost_or(c),
-        1.0,
-    )
+    let sub = |x, y| {
+        if is_vowel(x) && is_vowel(y) {
+            VOWEL_COST
+        } else if is_vowel(x) || is_vowel(y) {
+            UNLIKE_COST
+        } else if are_confused(x, y) {
+            CONFUSED_COST
+        } else {
+            1.0
+        }
+    };
+    let ins = |c, _| vowel_cost_or(c);
+    let del = |c, _| vowel_cost_or(c);
+    if key.len() < stack0.len() {
+        weighted_edit_distance_slices(
+            typed.as_bytes(),
+            key.as_bytes(),
+            MAX_DISTANCE,
+            stack0,
+            stack1,
+            stack2,
+            sub,
+            ins,
+            del,
+            1.0,
+        )
+    } else {
+        weighted_edit_distance_bytes(
+            typed.as_bytes(),
+            key.as_bytes(),
+            MAX_DISTANCE,
+            buf0,
+            buf1,
+            buf2,
+            sub,
+            ins,
+            del,
+            1.0,
+        )
+    }
 }

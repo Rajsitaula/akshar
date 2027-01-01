@@ -27,7 +27,7 @@ use crate::dictionary::names::MixedCaseNames;
 use crate::dictionary::starter_data::{ENGLISH_STARTER_BIGRAMS, ENGLISH_STARTER_TIERS};
 use crate::dictionary::text::{
     contains_devanagari, frequency_norm, kotlin_lines, softmax, utf16_cmp,
-    weighted_edit_distance_bytes,
+    weighted_edit_distance_bytes, weighted_edit_distance_slices,
 };
 use crate::error::CoreResult;
 use crate::traits::{EnglishLexiconStore, OverlayView};
@@ -45,6 +45,7 @@ const LEARNED_PERSONAL_BOOST: f64 = 0.50;
 const MAX_USAGE_BOOST: f64 = 0.50;
 const MAX_TOTAL_PERSONAL_BOOST: f64 = 1.15;
 const MIN_EDIT_COST: f64 = 0.6;
+const SAME_AS_KEY: u32 = u32::MAX;
 
 const QWERTY_ROWS: [&[u8]; 3] = [b"qwertyuiop", b"asdfghjkl", b"zxcvbnm"];
 
@@ -125,14 +126,24 @@ pub struct EnglishCorrection {
 }
 
 /// Read-only English word engine (`EnglishWordEngine.kt`).
+///
+/// Keys and capitalized display forms are stored in flat contiguous ASCII byte arenas
+/// (`key_arena`, `display_arena`) instead of 116k individual heap `String` allocations.
 #[derive(Debug, Clone)]
 pub struct EnglishLexicon {
-    keys: Vec<String>,
-    display: Vec<String>,
-    freqs: Vec<u16>,
-    flag_bits: Vec<u32>,
-    has_lowercase_form: Vec<bool>,
-    char_masks: Vec<u32>,
+    word_count: usize,
+    /// Flat contiguous ASCII lowercase keys, indexed by `key_offsets[i]..key_offsets[i + 1]`.
+    key_arena: Box<[u8]>,
+    key_offsets: Box<[u32]>,
+    /// Flat contiguous display strings for capitalized-only entries (`display_idx[i] != SAME_AS_KEY`).
+    display_arena: Box<[u8]>,
+    display_offsets: Box<[u32]>,
+    /// `SAME_AS_KEY` when `display(i) == key(i)`, else index into `display_offsets`.
+    display_idx: Box<[u32]>,
+    freqs: Box<[u16]>,
+    flag_bits: Box<[u32]>,
+    has_lowercase_form: Box<[bool]>,
+    char_masks: Box<[u32]>,
     first_letter_bounds: [usize; 27],
     bigrams_by_previous: HashMap<String, Vec<(String, u16)>>,
     uses_built_in_starter: bool,
@@ -201,30 +212,48 @@ impl EnglishLexicon {
         sorted.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
 
         let n = sorted.len();
-        let mut keys = Vec::with_capacity(n);
-        let mut display = Vec::with_capacity(n);
+        let total_key_bytes: usize = sorted.iter().map(|(k, _)| k.len()).sum();
+        let mut key_arena = Vec::with_capacity(total_key_bytes);
+        let mut key_offsets = Vec::with_capacity(n + 1);
+        key_offsets.push(0u32);
+        let mut display_arena = Vec::new();
+        let mut display_offsets = Vec::new();
+        display_offsets.push(0u32);
+        let mut display_idx = Vec::with_capacity(n);
         let mut freqs = Vec::with_capacity(n);
         let mut flag_bits = Vec::with_capacity(n);
         let mut has_lowercase_form = Vec::with_capacity(n);
         let mut char_masks = Vec::with_capacity(n);
 
         for (k, a) in sorted {
-            char_masks.push(ascii_char_mask(&k));
-            keys.push(k);
-            display.push(a.display);
+            char_masks.push(ascii_char_mask_bytes(k.as_bytes()));
+            key_arena.extend_from_slice(k.as_bytes());
+            key_offsets.push(key_arena.len() as u32);
+            if a.display.as_bytes() == k.as_bytes() {
+                display_idx.push(SAME_AS_KEY);
+            } else {
+                let d_id = (display_offsets.len() - 1) as u32;
+                display_arena.extend_from_slice(a.display.as_bytes());
+                display_offsets.push(display_arena.len() as u32);
+                display_idx.push(d_id);
+            }
             freqs.push(a.freq);
             flag_bits.push(a.flags);
             has_lowercase_form.push(a.lower);
         }
 
-        let first_letter_bounds = build_first_letter_bounds(&keys);
+        let first_letter_bounds = build_first_letter_bounds(&key_arena, &key_offsets, n);
         Self {
-            keys,
-            display,
-            freqs,
-            flag_bits,
-            has_lowercase_form,
-            char_masks,
+            word_count: n,
+            key_arena: key_arena.into_boxed_slice(),
+            key_offsets: key_offsets.into_boxed_slice(),
+            display_arena: display_arena.into_boxed_slice(),
+            display_offsets: display_offsets.into_boxed_slice(),
+            display_idx: display_idx.into_boxed_slice(),
+            freqs: freqs.into_boxed_slice(),
+            flag_bits: flag_bits.into_boxed_slice(),
+            has_lowercase_form: has_lowercase_form.into_boxed_slice(),
+            char_masks: char_masks.into_boxed_slice(),
             first_letter_bounds,
             bigrams_by_previous: build_bigrams_map(bigrams),
             uses_built_in_starter: uses_starter,
@@ -232,7 +261,7 @@ impl EnglishLexicon {
         }
     }
 
-    /// Single-pass parser matching `EnglishWordEngine.fromTsv`.
+    /// Single-pass zero-String-per-row parser matching `EnglishWordEngine.fromTsv`.
     pub fn from_tsv(content: &str, bigrams_tsv: &str, names_text: &str) -> Self {
         let names = if names_text.is_empty() {
             MixedCaseNames::empty()
@@ -250,8 +279,15 @@ impl EnglishLexicon {
         let len = bytes.len();
         let init_cap = (len / 13 + 64).clamp(64, 65_536);
 
-        let mut raw_keys: Vec<String> = Vec::with_capacity(init_cap);
-        let mut raw_displays: Vec<String> = Vec::with_capacity(init_cap);
+        // Flat arenas avoid 116k individual heap String allocations while parsing.
+        let mut raw_key_arena: Vec<u8> = Vec::with_capacity(init_cap * 8);
+        let mut raw_key_offs: Vec<u32> = Vec::with_capacity(init_cap + 1);
+        raw_key_offs.push(0);
+        let mut raw_disp_arena: Vec<u8> = Vec::with_capacity(init_cap);
+        let mut raw_disp_offs: Vec<u32> = Vec::with_capacity(init_cap / 8 + 16);
+        raw_disp_offs.push(0);
+        let mut raw_disp_idx: Vec<u32> = Vec::with_capacity(init_cap);
+
         // Positive = explicit frequency from file; negative = negated default frequency.
         let mut raw_freqs: Vec<i32> = Vec::with_capacity(init_cap);
         let mut raw_flags: Vec<u32> = Vec::with_capacity(init_cap);
@@ -323,7 +359,6 @@ impl EnglishLexicon {
                 }
             }
 
-            // Single scan over w_str: validate is_word_token, detect case, compute mask.
             let wb = w_str.as_bytes();
             let Some(&first_b) = wb.first() else {
                 continue;
@@ -359,15 +394,19 @@ impl EnglishLexicon {
                 .and_then(|s| s.parse::<i32>().ok())
                 .map_or(0u32, |v| v.max(0) as u32);
 
-            let display_word = w_str.to_owned();
-            let key_word = if all_lower {
-                display_word.clone()
+            if all_lower {
+                raw_key_arena.extend_from_slice(wb);
+                raw_disp_idx.push(SAME_AS_KEY);
             } else {
-                w_str.to_ascii_lowercase()
-            };
-
-            raw_keys.push(key_word);
-            raw_displays.push(display_word);
+                for &b in wb {
+                    raw_key_arena.push(b.to_ascii_lowercase());
+                }
+                let d_id = (raw_disp_offs.len() - 1) as u32;
+                raw_disp_arena.extend_from_slice(wb);
+                raw_disp_offs.push(raw_disp_arena.len() as u32);
+                raw_disp_idx.push(d_id);
+            }
+            raw_key_offs.push(raw_key_arena.len() as u32);
             raw_freqs.push(match file_freq {
                 Some(ff) => ff as i32,
                 None => -default_freq,
@@ -377,10 +416,26 @@ impl EnglishLexicon {
             bucket_counts[bucket] += 1;
         }
 
-        let count = raw_keys.len();
+        let count = raw_freqs.len();
         if count == 0 {
             return Self::from_rows(&[], &extra_bigrams, names);
         }
+
+        let raw_key_of = |idx: usize| -> &[u8] {
+            let s = raw_key_offs[idx] as usize;
+            let e = raw_key_offs[idx + 1] as usize;
+            &raw_key_arena[s..e]
+        };
+        let raw_disp_of = |idx: usize| -> &[u8] {
+            let d = raw_disp_idx[idx];
+            if d == SAME_AS_KEY {
+                raw_key_of(idx)
+            } else {
+                let s = raw_disp_offs[d as usize] as usize;
+                let e = raw_disp_offs[d as usize + 1] as usize;
+                &raw_disp_arena[s..e]
+            }
+        };
 
         // Bucket-scatter by first ASCII letter, preserving file order within each bucket.
         let mut bucket_starts = [0usize; 26];
@@ -392,8 +447,8 @@ impl EnglishLexicon {
             offset += bucket_counts[b];
         }
         let mut order = vec![0usize; count];
-        for (i, k) in raw_keys.iter().enumerate() {
-            let b = (k.as_bytes()[0] - b'a') as usize;
+        for i in 0..count {
+            let b = (raw_key_arena[raw_key_offs[i] as usize] - b'a') as usize;
             order[bucket_cursors[b]] = i;
             bucket_cursors[b] += 1;
         }
@@ -403,43 +458,61 @@ impl EnglishLexicon {
             let lo = bucket_starts[b];
             let hi = bucket_cursors[b];
             if hi - lo > 1 {
-                order[lo..hi].sort_by(|&a, &b| raw_keys[a].as_bytes().cmp(raw_keys[b].as_bytes()));
+                order[lo..hi].sort_by(|&a, &b| raw_key_of(a).cmp(raw_key_of(b)));
             }
         }
 
-        let has_duplicates = (1..count).any(|i| raw_keys[order[i]] == raw_keys[order[i - 1]]);
+        let has_duplicates = (1..count).any(|i| raw_key_of(order[i]) == raw_key_of(order[i - 1]));
         let log_denom = if scale_max == 0 && raw_max > u32::from(MAX_FREQUENCY) {
             (1.0 + f64::from(raw_max)).ln()
         } else {
             0.0
         };
 
+        let mut key_arena = Vec::with_capacity(raw_key_arena.len());
+        let mut key_offsets = Vec::with_capacity(count + 1);
+        key_offsets.push(0u32);
+        let mut display_arena = Vec::with_capacity(raw_disp_arena.len());
+        let mut display_offsets = Vec::with_capacity(raw_disp_offs.len());
+        display_offsets.push(0u32);
+        let mut display_idx = Vec::with_capacity(count);
+        let mut freqs = Vec::with_capacity(count);
+        let mut flag_bits = Vec::with_capacity(count);
+        let mut has_lower = Vec::with_capacity(count);
+        let mut char_masks = Vec::with_capacity(count);
+
         if !has_duplicates {
-            let mut keys = Vec::with_capacity(count);
-            let mut display = Vec::with_capacity(count);
-            let mut freqs = Vec::with_capacity(count);
-            let mut flag_bits = Vec::with_capacity(count);
-            let mut has_lower = Vec::with_capacity(count);
-            let mut char_masks = Vec::with_capacity(count);
             for &idx in &order {
-                let k = std::mem::take(&mut raw_keys[idx]);
-                let d = std::mem::take(&mut raw_displays[idx]);
-                let is_low = d == k;
-                keys.push(k);
-                display.push(d);
+                let kb = raw_key_of(idx);
+                let db = raw_disp_of(idx);
+                let is_low = raw_disp_idx[idx] == SAME_AS_KEY;
+                key_arena.extend_from_slice(kb);
+                key_offsets.push(key_arena.len() as u32);
+                if is_low {
+                    display_idx.push(SAME_AS_KEY);
+                } else {
+                    let d_id = (display_offsets.len() - 1) as u32;
+                    display_arena.extend_from_slice(db);
+                    display_offsets.push(display_arena.len() as u32);
+                    display_idx.push(d_id);
+                }
                 freqs.push(scale_parsed_freq(raw_freqs[idx], scale_max, log_denom));
                 flag_bits.push(raw_flags[idx]);
                 has_lower.push(is_low);
                 char_masks.push(raw_masks[idx]);
             }
-            let first_letter_bounds = build_first_letter_bounds(&keys);
+            let first_letter_bounds = build_first_letter_bounds(&key_arena, &key_offsets, count);
             return Self {
-                keys,
-                display,
-                freqs,
-                flag_bits,
-                has_lowercase_form: has_lower,
-                char_masks,
+                word_count: count,
+                key_arena: key_arena.into_boxed_slice(),
+                key_offsets: key_offsets.into_boxed_slice(),
+                display_arena: display_arena.into_boxed_slice(),
+                display_offsets: display_offsets.into_boxed_slice(),
+                display_idx: display_idx.into_boxed_slice(),
+                freqs: freqs.into_boxed_slice(),
+                flag_bits: flag_bits.into_boxed_slice(),
+                has_lowercase_form: has_lower.into_boxed_slice(),
+                char_masks: char_masks.into_boxed_slice(),
                 first_letter_bounds,
                 bigrams_by_previous: bigrams_map,
                 uses_built_in_starter: false,
@@ -448,41 +521,41 @@ impl EnglishLexicon {
         }
 
         // General path with duplicate lowercase keys: exact two-stage merge matching Kotlin.
-        let mut keys = Vec::with_capacity(count);
-        let mut display = Vec::with_capacity(count);
-        let mut freqs = Vec::with_capacity(count);
-        let mut flag_bits = Vec::with_capacity(count);
-        let mut has_lower = Vec::with_capacity(count);
-        let mut char_masks = Vec::with_capacity(count);
-
         let mut i = 0usize;
         while i < count {
-            let k = raw_keys[order[i]].clone();
+            let kb = raw_key_of(order[i]);
             let mut j = i + 1;
-            while j < count && raw_keys[order[j]] == k {
+            while j < count && raw_key_of(order[j]) == kb {
                 j += 1;
             }
             if j == i + 1 {
                 let idx = order[i];
-                let d = raw_displays[idx].clone();
-                let is_low = d == k;
-                keys.push(k);
-                display.push(d);
+                let is_low = raw_disp_idx[idx] == SAME_AS_KEY;
+                key_arena.extend_from_slice(kb);
+                key_offsets.push(key_arena.len() as u32);
+                if is_low {
+                    display_idx.push(SAME_AS_KEY);
+                } else {
+                    let db = raw_disp_of(idx);
+                    let d_id = (display_offsets.len() - 1) as u32;
+                    display_arena.extend_from_slice(db);
+                    display_offsets.push(display_arena.len() as u32);
+                    display_idx.push(d_id);
+                }
                 freqs.push(scale_parsed_freq(raw_freqs[idx], scale_max, log_denom));
                 flag_bits.push(raw_flags[idx]);
                 has_lower.push(is_low);
                 char_masks.push(raw_masks[idx]);
             } else {
-                // Stage 1: exact-case dedup in original file order (matching parseTsv).
                 struct ExactRow<'a> {
-                    word: &'a str,
+                    word: &'a [u8],
                     freq: i32,
                     flags: u32,
                     explicit: bool,
                 }
                 let mut exact: Vec<ExactRow<'_>> = Vec::with_capacity(4);
                 for &idx in &order[i..j] {
-                    let w = raw_displays[idx].as_str();
+                    let w = raw_disp_of(idx);
                     let rf = raw_freqs[idx];
                     let is_exp = rf > 0;
                     let f = if is_exp { rf } else { -rf };
@@ -510,15 +583,14 @@ impl EnglishLexicon {
                     }
                 }
 
-                // Stage 2: scale each exact-case row, then merge case-insensitively.
-                let mut best_display = "";
+                let mut best_display: &[u8] = b"";
                 let mut best_freq = 0u16;
                 let mut best_flags = 0u32;
                 let mut best_lower = false;
                 for (e_idx, ex) in exact.iter().enumerate() {
                     let signed_f = if ex.explicit { ex.freq } else { -ex.freq };
                     let sf = scale_parsed_freq(signed_f, scale_max, log_denom);
-                    let is_low = ex.word == k;
+                    let is_low = ex.word == kb;
                     if e_idx == 0 {
                         best_display = ex.word;
                         best_freq = sf;
@@ -535,8 +607,16 @@ impl EnglishLexicon {
                         }
                     }
                 }
-                keys.push(k);
-                display.push(best_display.to_owned());
+                key_arena.extend_from_slice(kb);
+                key_offsets.push(key_arena.len() as u32);
+                if best_display == kb {
+                    display_idx.push(SAME_AS_KEY);
+                } else {
+                    let d_id = (display_offsets.len() - 1) as u32;
+                    display_arena.extend_from_slice(best_display);
+                    display_offsets.push(display_arena.len() as u32);
+                    display_idx.push(d_id);
+                }
                 freqs.push(best_freq);
                 flag_bits.push(best_flags);
                 has_lower.push(best_lower);
@@ -545,14 +625,19 @@ impl EnglishLexicon {
             i = j;
         }
 
-        let first_letter_bounds = build_first_letter_bounds(&keys);
+        let n = freqs.len();
+        let first_letter_bounds = build_first_letter_bounds(&key_arena, &key_offsets, n);
         Self {
-            keys,
-            display,
-            freqs,
-            flag_bits,
-            has_lowercase_form: has_lower,
-            char_masks,
+            word_count: n,
+            key_arena: key_arena.into_boxed_slice(),
+            key_offsets: key_offsets.into_boxed_slice(),
+            display_arena: display_arena.into_boxed_slice(),
+            display_offsets: display_offsets.into_boxed_slice(),
+            display_idx: display_idx.into_boxed_slice(),
+            freqs: freqs.into_boxed_slice(),
+            flag_bits: flag_bits.into_boxed_slice(),
+            has_lowercase_form: has_lower.into_boxed_slice(),
+            char_masks: char_masks.into_boxed_slice(),
             first_letter_bounds,
             bigrams_by_previous: bigrams_map,
             uses_built_in_starter: false,
@@ -568,6 +653,31 @@ impl EnglishLexicon {
         &self.names
     }
 
+    #[inline]
+    fn key_bytes(&self, i: usize) -> &[u8] {
+        let s = self.key_offsets[i] as usize;
+        let e = self.key_offsets[i + 1] as usize;
+        &self.key_arena[s..e]
+    }
+
+    #[inline]
+    fn key_str(&self, i: usize) -> &str {
+        // Every key is validated ASCII lowercase.
+        std::str::from_utf8(self.key_bytes(i)).unwrap_or("")
+    }
+
+    #[inline]
+    fn display_str(&self, i: usize) -> &str {
+        let d = self.display_idx[i];
+        if d == SAME_AS_KEY {
+            self.key_str(i)
+        } else {
+            let s = self.display_offsets[d as usize] as usize;
+            let e = self.display_offsets[d as usize + 1] as usize;
+            std::str::from_utf8(&self.display_arena[s..e]).unwrap_or("")
+        }
+    }
+
     /// Dictionary words starting with `prefix`, most frequent first, in display form.
     pub fn words_with_prefix(
         &self,
@@ -579,7 +689,7 @@ impl EnglishLexicon {
         let indices = self.prefix_indices(&lower, limit, allow_offensive, None);
         indices
             .into_iter()
-            .map(|idx| self.display[idx].clone())
+            .map(|idx| self.display_str(idx).to_owned())
             .collect()
     }
 
@@ -621,7 +731,7 @@ impl EnglishLexicon {
         next.into_iter()
             .map(|(w, wt)| {
                 let text = match self.index_of(w) {
-                    Some(i) => self.display[i].clone(),
+                    Some(i) => self.display_str(i).to_owned(),
                     None => w.to_owned(),
                 };
                 let conf = if total > 0.0 {
@@ -643,40 +753,78 @@ impl EnglishLexicon {
             .collect()
     }
 
+    #[inline]
     fn index_of(&self, lower_key: &str) -> Option<usize> {
         self.index_of_bytes(lower_key.as_bytes())
     }
 
+    /// Zero-allocation case-insensitive lookup for trimmed ASCII inputs.
+    #[inline]
+    fn index_of_trimmed_ci(&self, trimmed: &str) -> Option<usize> {
+        let bytes = trimmed.as_bytes();
+        let n = bytes.len();
+        if n == 0 {
+            return None;
+        }
+        if trimmed.is_ascii() {
+            if n <= 64 {
+                let mut stack = [0u8; 64];
+                for i in 0..n {
+                    stack[i] = bytes[i].to_ascii_lowercase();
+                }
+                return self.index_of_bytes(&stack[..n]);
+            }
+            let lower = trimmed.to_ascii_lowercase();
+            return self.index_of_bytes(lower.as_bytes());
+        }
+        // Dictionary keys are purely ASCII, so any non-ASCII trimmed word is absent.
+        None
+    }
+
+    #[inline]
     fn index_of_bytes(&self, key: &[u8]) -> Option<usize> {
         let &first = key.first()?;
         if !first.is_ascii_lowercase() {
             return None;
         }
         let b = (first - b'a') as usize;
-        let lo = self.first_letter_bounds[b];
-        let hi = self.first_letter_bounds[b + 1];
+        let mut lo = self.first_letter_bounds[b];
+        let mut hi = self.first_letter_bounds[b + 1];
         if lo >= hi {
             return None;
         }
-        self.keys[lo..hi]
-            .binary_search_by(|probe| probe.as_bytes().cmp(key))
-            .ok()
-            .map(|rel| lo + rel)
+        let arena = &self.key_arena;
+        let offs = &self.key_offsets;
+        while lo < hi {
+            let mid = lo + ((hi - lo) >> 1);
+            let s = offs[mid] as usize;
+            let e = offs[mid + 1] as usize;
+            match arena[s..e].cmp(key) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => return Some(mid),
+            }
+        }
+        None
     }
 
-    fn lower_bound_in_bucket(&self, lower_key: &str) -> usize {
-        let Some(&first) = lower_key.as_bytes().first() else {
-            return self.keys.len();
+    fn lower_bound_in_bucket(&self, lower_key: &[u8]) -> usize {
+        let Some(&first) = lower_key.first() else {
+            return self.word_count;
         };
         if !first.is_ascii_lowercase() {
-            return self.keys.len();
+            return self.word_count;
         }
         let b = (first - b'a') as usize;
         let mut lo = self.first_letter_bounds[b];
         let mut hi = self.first_letter_bounds[b + 1];
+        let arena = &self.key_arena;
+        let offs = &self.key_offsets;
         while lo < hi {
             let mid = lo + ((hi - lo) >> 1);
-            if self.keys[mid].as_bytes() < lower_key.as_bytes() {
+            let s = offs[mid] as usize;
+            let e = offs[mid + 1] as usize;
+            if &arena[s..e] < lower_key {
                 lo = mid + 1;
             } else {
                 hi = mid;
@@ -685,18 +833,20 @@ impl EnglishLexicon {
         lo
     }
 
+    #[inline]
     fn allowed(&self, i: usize, allow_offensive: bool, overlay: Option<&dyn OverlayView>) -> bool {
         if !allow_offensive && (self.flag_bits[i] & u32::from(FLAG_POSSIBLY_OFFENSIVE)) != 0 {
             return false;
         }
-        overlay.is_none_or(|o| !o.is_blocked(&self.keys[i]))
+        overlay.is_none_or(|o| !o.is_blocked(self.key_str(i)))
     }
 
+    #[inline]
     fn is_top_word_candidate(&self, i: usize, allow_offensive: bool) -> bool {
         if !allow_offensive && (self.flag_bits[i] & u32::from(FLAG_POSSIBLY_OFFENSIVE)) != 0 {
             return false;
         }
-        let kb = self.keys[i].as_bytes();
+        let kb = self.key_bytes(i);
         (2..=20).contains(&kb.len()) && kb.iter().all(|b| b.is_ascii_lowercase())
     }
 
@@ -710,7 +860,8 @@ impl EnglishLexicon {
         if lower_prefix.is_empty() || limit == 0 {
             return Vec::new();
         }
-        let Some(&first) = lower_prefix.as_bytes().first() else {
+        let pb = lower_prefix.as_bytes();
+        let Some(&first) = pb.first() else {
             return Vec::new();
         };
         if !first.is_ascii_lowercase() {
@@ -719,8 +870,8 @@ impl EnglishLexicon {
         let b = (first - b'a') as usize;
         let bucket_end = self.first_letter_bounds[b + 1];
         let mut best: Vec<usize> = Vec::with_capacity(limit);
-        let mut i = self.lower_bound_in_bucket(lower_prefix);
-        while i < bucket_end && self.keys[i].starts_with(lower_prefix) {
+        let mut i = self.lower_bound_in_bucket(pb);
+        while i < bucket_end && self.key_bytes(i).starts_with(pb) {
             let freq = self.freqs[i];
             if (best.len() < limit || freq > self.freqs[best[best.len() - 1]])
                 && self.allowed(i, allow_offensive, overlay)
@@ -748,7 +899,8 @@ impl EnglishLexicon {
         allow_offensive: bool,
         overlay: Option<&dyn OverlayView>,
     ) -> bool {
-        let Some(&first) = lower_token.as_bytes().first() else {
+        let tb = lower_token.as_bytes();
+        let Some(&first) = tb.first() else {
             return false;
         };
         if !first.is_ascii_lowercase() {
@@ -756,9 +908,9 @@ impl EnglishLexicon {
         }
         let b = (first - b'a') as usize;
         let bucket_end = self.first_letter_bounds[b + 1];
-        let mut i = self.lower_bound_in_bucket(lower_token);
-        while i < bucket_end && self.keys[i].starts_with(lower_token) {
-            if self.keys[i].len() > lower_token.len()
+        let mut i = self.lower_bound_in_bucket(tb);
+        while i < bucket_end && self.key_bytes(i).starts_with(tb) {
+            if self.key_bytes(i).len() > tb.len()
                 && self.has_lowercase_form[i]
                 && self.allowed(i, allow_offensive, overlay)
             {
@@ -779,15 +931,19 @@ impl EnglishLexicon {
         let tb = lower_token.as_bytes();
         let n = tb.len();
         let mut found: Vec<EnglishCorrection> = Vec::with_capacity(16);
-        let mut buf0 = Vec::with_capacity(n + 4);
-        let mut buf1 = Vec::with_capacity(n + 4);
-        let mut buf2 = Vec::with_capacity(n + 4);
+        let mut stack0 = [0.0f64; 64];
+        let mut stack1 = [0.0f64; 64];
+        let mut stack2 = [0.0f64; 64];
+        let mut buf0 = Vec::new();
+        let mut buf1 = Vec::new();
+        let mut buf2 = Vec::new();
 
         let mut consider = |idx: Option<usize>| {
             let Some(i) = idx else {
                 return;
             };
-            if self.keys[i].as_bytes() == tb {
+            let kb = self.key_bytes(i);
+            if kb == tb {
                 return;
             }
             if found.iter().any(|c| c.index == i) {
@@ -796,55 +952,88 @@ impl EnglishLexicon {
             if !self.allowed(i, allow_offensive, overlay) {
                 return;
             }
-            let d = cost_with_scratch(
-                tb,
-                self.keys[i].as_bytes(),
-                max_cost,
-                &mut buf0,
-                &mut buf1,
-                &mut buf2,
-            );
+            let d = if kb.len() < stack0.len() {
+                cost_with_slices(tb, kb, max_cost, &mut stack0, &mut stack1, &mut stack2)
+            } else {
+                cost_with_scratch(tb, kb, max_cost, &mut buf0, &mut buf1, &mut buf2)
+            };
             if d <= max_cost {
                 found.push(EnglishCorrection { index: i, cost: d });
             }
         };
 
-        // 1. Single edits via zero-alloc byte buffers.
-        if n > 1 {
+        // 1. Single edits via stack-allocated byte buffers (zero heap allocation for len < 64).
+        if n < 64 {
+            let mut work = [0u8; 64];
+            if n > 1 {
+                for p in 0..n {
+                    work[..p].copy_from_slice(&tb[..p]);
+                    work[p..n - 1].copy_from_slice(&tb[p + 1..]);
+                    consider(self.index_of_bytes(&work[..n - 1]));
+                }
+            }
+            work[..n].copy_from_slice(tb);
+            for p in 0..n.saturating_sub(1) {
+                if work[p] != work[p + 1] {
+                    work.swap(p, p + 1);
+                    consider(self.index_of_bytes(&work[..n]));
+                    work.swap(p, p + 1);
+                }
+            }
+            for p in 0..=n {
+                work[..p].copy_from_slice(&tb[..p]);
+                work[p + 1..=n].copy_from_slice(&tb[p..]);
+                for ch in b'a'..=b'z' {
+                    work[p] = ch;
+                    consider(self.index_of_bytes(&work[..=n]));
+                }
+            }
+            work[..n].copy_from_slice(tb);
+            for p in 0..n {
+                let orig = work[p];
+                for ch in b'a'..=b'z' {
+                    if ch != orig {
+                        work[p] = ch;
+                        consider(self.index_of_bytes(&work[..n]));
+                    }
+                }
+                work[p] = orig;
+            }
+        } else {
             let mut del_buf = vec![0u8; n - 1];
             for p in 0..n {
                 del_buf[..p].copy_from_slice(&tb[..p]);
                 del_buf[p..].copy_from_slice(&tb[p + 1..]);
                 consider(self.index_of_bytes(&del_buf));
             }
-        }
-        let mut swap_buf = tb.to_vec();
-        for p in 0..n.saturating_sub(1) {
-            if swap_buf[p] != swap_buf[p + 1] {
-                swap_buf.swap(p, p + 1);
-                consider(self.index_of_bytes(&swap_buf));
-                swap_buf.swap(p, p + 1);
-            }
-        }
-        let mut ins_buf = vec![0u8; n + 1];
-        for p in 0..=n {
-            ins_buf[..p].copy_from_slice(&tb[..p]);
-            ins_buf[p + 1..].copy_from_slice(&tb[p..]);
-            for ch in b'a'..=b'z' {
-                ins_buf[p] = ch;
-                consider(self.index_of_bytes(&ins_buf));
-            }
-        }
-        let mut sub_buf = tb.to_vec();
-        for p in 0..n {
-            let orig = sub_buf[p];
-            for ch in b'a'..=b'z' {
-                if ch != orig {
-                    sub_buf[p] = ch;
-                    consider(self.index_of_bytes(&sub_buf));
+            let mut swap_buf = tb.to_vec();
+            for p in 0..n - 1 {
+                if swap_buf[p] != swap_buf[p + 1] {
+                    swap_buf.swap(p, p + 1);
+                    consider(self.index_of_bytes(&swap_buf));
+                    swap_buf.swap(p, p + 1);
                 }
             }
-            sub_buf[p] = orig;
+            let mut ins_buf = vec![0u8; n + 1];
+            for p in 0..=n {
+                ins_buf[..p].copy_from_slice(&tb[..p]);
+                ins_buf[p + 1..].copy_from_slice(&tb[p..]);
+                for ch in b'a'..=b'z' {
+                    ins_buf[p] = ch;
+                    consider(self.index_of_bytes(&ins_buf));
+                }
+            }
+            let mut sub_buf = tb.to_vec();
+            for p in 0..n {
+                let orig = sub_buf[p];
+                for ch in b'a'..=b'z' {
+                    if ch != orig {
+                        sub_buf[p] = ch;
+                        consider(self.index_of_bytes(&sub_buf));
+                    }
+                }
+                sub_buf[p] = orig;
+            }
         }
 
         // 2. Longer tokens: bounded scan of same first-letter bucket with bitmask prefilter.
@@ -852,15 +1041,17 @@ impl EnglishLexicon {
             if let Some(&first) = tb.first() {
                 if first.is_ascii_lowercase() {
                     let b = (first - b'a') as usize;
-                    let token_mask = ascii_char_mask(lower_token);
+                    let token_mask = ascii_char_mask_bytes(tb);
                     let max_distinct_diff = (max_cost / MIN_EDIT_COST + 1e-9) as u32;
                     let min_len = n - 2;
                     let max_len = n + 2;
                     let bucket_end = self.first_letter_bounds[b + 1];
+                    let offs = &self.key_offsets;
+                    let masks = &self.char_masks;
                     for i in self.first_letter_bounds[b]..bucket_end {
-                        let len = self.keys[i].len();
+                        let len = (offs[i + 1] - offs[i]) as usize;
                         if (min_len..=max_len).contains(&len) {
-                            let m = self.char_masks[i];
+                            let m = masks[i];
                             if (token_mask & !m).count_ones() <= max_distinct_diff
                                 && (m & !token_mask).count_ones() <= max_distinct_diff
                             {
@@ -897,29 +1088,27 @@ impl EnglishLexicon {
 
 impl EnglishLexiconStore for EnglishLexicon {
     fn size(&self) -> usize {
-        self.keys.len()
+        self.word_count
     }
 
     fn is_known_word(&self, word: &str) -> bool {
         let w = word.trim();
-        let Some(first) = w.chars().next() else {
+        let Some(&first_b) = w.as_bytes().first() else {
             return false;
         };
-        let lower = w.to_lowercase();
-        let Some(i) = self.index_of(&lower) else {
+        let Some(i) = self.index_of_trimmed_ci(w) else {
             return false;
         };
-        self.has_lowercase_form[i] || first.is_uppercase()
+        self.has_lowercase_form[i] || first_b.is_ascii_uppercase()
     }
 
     fn frequency_of(&self, word: &str) -> u16 {
-        let lower = word.trim().to_lowercase();
-        self.index_of(&lower).map_or(0, |i| self.freqs[i])
+        self.index_of_trimmed_ci(word.trim())
+            .map_or(0, |i| self.freqs[i])
     }
 
     fn is_possibly_offensive(&self, word: &str) -> bool {
-        let lower = word.trim().to_lowercase();
-        self.index_of(&lower)
+        self.index_of_trimmed_ci(word.trim())
             .is_some_and(|i| (self.flag_bits[i] & u32::from(FLAG_POSSIBLY_OFFENSIVE)) != 0)
     }
 
@@ -928,8 +1117,32 @@ impl EnglishLexiconStore for EnglishLexicon {
     }
 
     fn bigram_weight(&self, previous: &str, next: &str) -> u16 {
-        let prev = previous.trim().to_lowercase();
-        let nxt = next.trim().to_lowercase();
+        let prev_t = previous.trim();
+        let next_t = next.trim();
+        if prev_t.is_empty() || next_t.is_empty() {
+            return 0;
+        }
+        if prev_t.is_ascii() && prev_t.len() <= 64 && next_t.is_ascii() && next_t.len() <= 64 {
+            let mut pbuf = [0u8; 64];
+            for (dst, &src) in pbuf.iter_mut().zip(prev_t.as_bytes()) {
+                *dst = src.to_ascii_lowercase();
+            }
+            let prev_s = std::str::from_utf8(&pbuf[..prev_t.len()]).unwrap_or("");
+            let Some(list) = self.bigrams_by_previous.get(prev_s) else {
+                return 0;
+            };
+            let mut nbuf = [0u8; 64];
+            for (dst, &src) in nbuf.iter_mut().zip(next_t.as_bytes()) {
+                *dst = src.to_ascii_lowercase();
+            }
+            let next_s = std::str::from_utf8(&nbuf[..next_t.len()]).unwrap_or("");
+            return list
+                .iter()
+                .find(|(w, _)| w == next_s)
+                .map_or(0, |(_, wt)| *wt);
+        }
+        let prev = prev_t.to_lowercase();
+        let nxt = next_t.to_lowercase();
         self.bigrams_by_previous
             .get(&prev)
             .and_then(|list| list.iter().find(|(w, _)| *w == nxt).map(|(_, wt)| *wt))
@@ -937,12 +1150,12 @@ impl EnglishLexiconStore for EnglishLexicon {
     }
 
     fn top_words(&self, limit: usize, allow_offensive: bool) -> Vec<(String, f64)> {
-        if limit == 0 || self.keys.is_empty() {
+        if limit == 0 || self.word_count == 0 {
             return Vec::new();
         }
         let mut counts = [0usize; 1001];
         let mut total_valid = 0usize;
-        for i in 0..self.keys.len() {
+        for i in 0..self.word_count {
             if !self.is_top_word_candidate(i, allow_offensive) {
                 continue;
             }
@@ -968,7 +1181,7 @@ impl EnglishLexiconStore for EnglishLexicon {
         }
         let mut selected = vec![0usize; cap];
         let mut ties_left = remaining;
-        for i in 0..self.keys.len() {
+        for i in 0..self.word_count {
             if !self.is_top_word_candidate(i, allow_offensive) {
                 continue;
             }
@@ -986,7 +1199,7 @@ impl EnglishLexiconStore for EnglishLexicon {
             .into_iter()
             .map(|i| {
                 let weight = (f64::from(self.freqs[i].clamp(1, 1000)) / 1000.0).clamp(0.05, 1.0);
-                (self.keys[i].clone(), weight)
+                (self.key_str(i).to_owned(), weight)
             })
             .collect()
     }
@@ -1015,7 +1228,7 @@ impl EnglishLexiconStore for EnglishLexicon {
             });
         }
 
-        let mut head: Vec<Candidate> = Vec::new();
+        let mut head: Vec<Candidate> = Vec::with_capacity(max_candidates.min(16));
         if let Some(expansion) = active_overlay.and_then(|o| o.expansion_for(token)) {
             let raw_typed =
                 if !composing.trim().is_empty() && !expansion.eq_ignore_ascii_case(composing) {
@@ -1052,13 +1265,20 @@ impl EnglishLexiconStore for EnglishLexicon {
         let lower = token.to_ascii_lowercase();
         let is_personal = active_overlay.is_some_and(|o| o.is_personal_word(token));
         let known = self.is_known_word(token) || is_personal;
-        let mut scores: HashMap<String, f64> = HashMap::new();
+        let mut scores: HashMap<String, f64> = HashMap::with_capacity(24);
 
-        let bigram_boost = |word: &str| -> f64 {
-            let Some(p) = prev else {
+        let prev_bigrams: Option<&Vec<(String, u16)>> = prev.and_then(|p| {
+            let p_low = p.to_ascii_lowercase();
+            self.bigrams_by_previous.get(&p_low)
+        });
+        let bigram_boost = |word_lower: &str| -> f64 {
+            let Some(list) = prev_bigrams else {
                 return 0.0;
             };
-            let w = self.bigram_weight(p, word);
+            let w = list
+                .iter()
+                .find(|(n, _)| n == word_lower)
+                .map_or(0, |(_, wt)| *wt);
             if w > 0 {
                 1.0 + f64::from(w) / 100.0
             } else {
@@ -1067,7 +1287,10 @@ impl EnglishLexiconStore for EnglishLexicon {
         };
 
         let mut offer = |word: String, score: f64| {
-            if word.to_lowercase() == lower {
+            if word.eq_ignore_ascii_case(&lower) && word.is_ascii() {
+                return;
+            }
+            if !word.is_ascii() && word.to_lowercase() == lower {
                 return;
             }
             if active_overlay.is_some_and(|o| o.is_blocked(&word)) {
@@ -1086,15 +1309,13 @@ impl EnglishLexiconStore for EnglishLexicon {
         };
 
         for i in self.prefix_indices(&lower, PREFIX_POOL, allow_offensive, active_overlay) {
-            let w = apply_case(token, &self.display[i]);
-            let usage_boost = active_overlay.map_or(0.0, |o| {
-                o.word_usage_boost(&self.keys[i]).min(MAX_USAGE_BOOST)
-            });
+            let key_s = self.key_str(i);
+            let w = apply_case(token, self.display_str(i));
+            let usage_boost =
+                active_overlay.map_or(0.0, |o| o.word_usage_boost(key_s).min(MAX_USAGE_BOOST));
             offer(
                 w,
-                1.0 + 1.5 * frequency_norm(self.freqs[i])
-                    + bigram_boost(&self.keys[i])
-                    + usage_boost,
+                1.0 + 1.5 * frequency_norm(self.freqs[i]) + bigram_boost(key_s) + usage_boost,
             );
         }
 
@@ -1109,11 +1330,12 @@ impl EnglishLexiconStore for EnglishLexicon {
                     let usage_boost = ov.word_usage_boost(&p.word).min(MAX_USAGE_BOOST);
                     let total_personal_boost =
                         (personal_boost + usage_boost).min(MAX_TOTAL_PERSONAL_BOOST);
+                    let p_low = p.word.to_ascii_lowercase();
                     let w = apply_case(token, &p.word);
                     offer(
                         w,
                         1.0 + 1.5 * frequency_norm(p.frequency)
-                            + bigram_boost(&p.word)
+                            + bigram_boost(&p_low)
                             + total_personal_boost,
                     );
                 }
@@ -1129,13 +1351,13 @@ impl EnglishLexiconStore for EnglishLexicon {
             let mut best: Option<EnglishCorrection> = None;
 
             for c in corr.into_iter().take(CORRECTION_POOL) {
-                let w = apply_case(token, &self.display[c.index]);
-                let usage_boost = active_overlay.map_or(0.0, |o| {
-                    o.word_usage_boost(&self.keys[c.index]).min(MAX_USAGE_BOOST)
-                });
+                let key_s = self.key_str(c.index);
+                let w = apply_case(token, self.display_str(c.index));
+                let usage_boost =
+                    active_overlay.map_or(0.0, |o| o.word_usage_boost(key_s).min(MAX_USAGE_BOOST));
                 let mut s = 2.6 - 1.6 * c.cost
                     + 1.2 * frequency_norm(self.freqs[c.index])
-                    + bigram_boost(&self.keys[c.index])
+                    + bigram_boost(key_s)
                     + usage_boost;
                 if active_overlay.is_some_and(|o| o.is_correction_suppressed(token, &w)) {
                     s -= 0.8;
@@ -1151,7 +1373,7 @@ impl EnglishLexiconStore for EnglishLexicon {
             }
 
             if let (Some(b), true) = (best, autocorrect_enabled) {
-                let target = apply_case(token, &self.display[b.index]);
+                let target = apply_case(token, self.display_str(b.index));
                 let cost_ok = b.cost <= CHEAP_EDIT_COST || (lower.len() >= 5 && b.cost <= 1.0);
                 let eligible = lower.len() >= MIN_AUTOCORRECT_LENGTH
                     && token == lower
@@ -1276,6 +1498,24 @@ pub fn is_word_token(token: &str) -> bool {
 
 /// Applies the capitalization pattern of `typed` to `word` (`EnglishWordEngine.applyCase`).
 pub(crate) fn apply_case(typed: &str, word: &str) -> String {
+    if typed.is_ascii() && word.is_ascii() {
+        let tb = typed.as_bytes();
+        if tb.len() > 1
+            && tb
+                .iter()
+                .all(|&b| !b.is_ascii_alphabetic() || b.is_ascii_uppercase())
+        {
+            return word.to_ascii_uppercase();
+        }
+        if tb.first().is_some_and(u8::is_ascii_uppercase) {
+            let mut out = word.as_bytes().to_vec();
+            if let Some(first) = out.first_mut() {
+                *first = first.to_ascii_uppercase();
+            }
+            return String::from_utf8(out).unwrap_or_else(|_| word.to_owned());
+        }
+        return word.to_owned();
+    }
     let typed_chars: Vec<char> = typed.chars().collect();
     if typed_chars.len() > 1
         && typed_chars
@@ -1307,6 +1547,28 @@ fn qwerty_substitution_cost(a: u8, b: u8) -> f64 {
     }
 }
 
+fn cost_with_slices(
+    typed: &[u8],
+    word: &[u8],
+    max_cost: f64,
+    buf0: &mut [f64],
+    buf1: &mut [f64],
+    buf2: &mut [f64],
+) -> f64 {
+    weighted_edit_distance_slices(
+        typed,
+        word,
+        max_cost,
+        buf0,
+        buf1,
+        buf2,
+        qwerty_substitution_cost,
+        |c, prev| if prev != 0 && c == prev { 0.6 } else { 1.0 },
+        |c, prev| if prev != 0 && c == prev { 0.6 } else { 1.0 },
+        0.5,
+    )
+}
+
 fn cost_with_scratch(
     typed: &[u8],
     word: &[u8],
@@ -1330,9 +1592,9 @@ fn cost_with_scratch(
 }
 
 #[inline]
-fn ascii_char_mask(word: &str) -> u32 {
+fn ascii_char_mask_bytes(word: &[u8]) -> u32 {
     let mut mask = 0u32;
-    for &b in word.as_bytes() {
+    for &b in word {
         if b.is_ascii_lowercase() {
             mask |= 1u32 << (b - b'a');
         }
@@ -1340,17 +1602,16 @@ fn ascii_char_mask(word: &str) -> u32 {
     mask
 }
 
-fn build_first_letter_bounds(keys: &[String]) -> [usize; 27] {
+fn build_first_letter_bounds(arena: &[u8], offsets: &[u32], n: usize) -> [usize; 27] {
     let mut bounds = [0usize; 27];
-    let n = keys.len();
     let mut i = 0usize;
     for (b, bound) in bounds.iter_mut().enumerate().take(26) {
         let ch = b'a' + b as u8;
-        while i < n && !keys[i].is_empty() && keys[i].as_bytes()[0] < ch {
+        while i < n && offsets[i] < offsets[i + 1] && arena[offsets[i] as usize] < ch {
             i += 1;
         }
         *bound = i;
-        while i < n && !keys[i].is_empty() && keys[i].as_bytes()[0] == ch {
+        while i < n && offsets[i] < offsets[i + 1] && arena[offsets[i] as usize] == ch {
             i += 1;
         }
     }

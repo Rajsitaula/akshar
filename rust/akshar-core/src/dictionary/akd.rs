@@ -387,44 +387,69 @@ impl AkdLexicon {
         self.find_word_id_utf8(canonical.as_bytes())
     }
 
+    /// Returns `(flags, is_record)` in one lookup (`true` = word table, `false` = recognition tail).
+    pub(crate) fn flags_with_record_flag(&self, word: &str) -> Option<(u8, bool)> {
+        if word.is_empty() {
+            return None;
+        }
+        let canonical = normalize_devanagari(word);
+        if self.word_count > 0 {
+            if let Some(id) = self.find_word_id_utf8(canonical.as_bytes()) {
+                return Some(((self.word_meta_table[id as usize] & 0xFF) as u8, true));
+            }
+        }
+        if let Some(tail) = &self.recognition_tail {
+            if self.tail_contains(tail, canonical.as_ref()) {
+                return Some((RECOGNITION_TAIL_FLAGS, false));
+            }
+        }
+        None
+    }
+
     /// Returns the flags byte of `word` (including recognition tail), or `None` when absent.
     pub fn flags_of(&self, word: &str) -> Option<u8> {
-        if let Some(id) = self.word_id(word) {
-            return Some((self.word_meta_table[id as usize] & 0xFF) as u8);
+        self.flags_with_record_flag(word).map(|(f, _)| f)
+    }
+
+    /// Returns `(entry, is_record)` in one lookup (`true` = word table, `false` = recognition tail).
+    pub(crate) fn entry_with_record_flag(&self, word: &str) -> Option<(LexiconEntry, bool)> {
+        if word.is_empty() || (self.word_count == 0 && self.recognition_tail.is_none()) {
+            return None;
         }
-        if self.in_recognition_tail(word) {
-            Some(RECOGNITION_TAIL_FLAGS)
-        } else {
-            None
+        let canonical = normalize_devanagari(word);
+        if self.word_count > 0 {
+            if let Some(id) = self.find_word_id_utf8(canonical.as_bytes()) {
+                let meta = self.word_meta_table[id as usize];
+                return Some((
+                    LexiconEntry {
+                        word: canonical.into_owned(),
+                        frequency: (meta >> 8) as u16,
+                        aliases: Vec::new(),
+                        flags: (meta & 0xFF) as u8,
+                    },
+                    true,
+                ));
+            }
         }
+        if let Some(tail) = &self.recognition_tail {
+            if self.tail_contains(tail, canonical.as_ref()) {
+                return Some((
+                    LexiconEntry {
+                        word: canonical.into_owned(),
+                        frequency: RECOGNITION_TAIL_WEIGHT,
+                        aliases: Vec::new(),
+                        flags: RECOGNITION_TAIL_FLAGS,
+                    },
+                    false,
+                ));
+            }
+        }
+        None
     }
 
     /// Returns the decoded [`LexiconEntry`] for `word`, or `None` if absent.
     pub fn entry(&self, word: &str) -> Option<LexiconEntry> {
-        if word.is_empty() || self.word_count == 0 {
-            return None;
-        }
-        let canonical = normalize_devanagari(word);
-        if let Some(id) = self.find_word_id_utf8(canonical.as_bytes()) {
-            let meta = self.word_meta_table[id as usize];
-            return Some(LexiconEntry {
-                word: canonical.into_owned(),
-                frequency: (meta >> 8) as u16,
-                aliases: Vec::new(),
-                flags: (meta & 0xFF) as u8,
-            });
-        }
-        if let Some(tail) = &self.recognition_tail {
-            if self.tail_contains(tail, canonical.as_ref()) {
-                return Some(LexiconEntry {
-                    word: canonical.into_owned(),
-                    frequency: RECOGNITION_TAIL_WEIGHT,
-                    aliases: Vec::new(),
-                    flags: RECOGNITION_TAIL_FLAGS,
-                });
-            }
-        }
-        None
+        self.entry_with_record_flag(word).map(|(e, _)| e)
     }
 
     /// Decodes and returns the [`LexiconEntry`] at `word_id`, or `None` if out of bounds or corrupt.
@@ -433,8 +458,9 @@ impl AkdLexicon {
         if idx >= self.word_count {
             return None;
         }
-        let mut scratch = Vec::new();
-        self.decode_entry_with_scratch(idx, &mut scratch)
+        let mut stack = [0u8; 256];
+        let mut heap = Vec::new();
+        self.decode_entry_fast(idx, &mut stack, &mut heap)
     }
 
     /// Up to `limit` entries that `GlideTyping` may produce, ordinary first by weight, then penalized.
@@ -500,7 +526,20 @@ impl AkdLexicon {
         }
         let meta = &*self.word_meta_table;
         let cap = limit.min(self.word_count);
-        let mut counts = vec![0usize; max_score + 1];
+        let mut stack_counts = [0usize; 2002];
+        let mut stack_offsets = [0usize; 2002];
+        let mut heap_counts = Vec::new();
+        let mut heap_offsets = Vec::new();
+        let (counts, offsets): (&mut [usize], &mut [usize]) = if max_score < stack_counts.len() {
+            (
+                &mut stack_counts[..=max_score],
+                &mut stack_offsets[..=max_score],
+            )
+        } else {
+            heap_counts.resize(max_score + 1, 0);
+            heap_offsets.resize(max_score + 1, 0);
+            (heap_counts.as_mut_slice(), heap_offsets.as_mut_slice())
+        };
         let mut total_matching = 0usize;
         for &packed in meta {
             let freq = ((packed >> 8) as u16).clamp(1, MAX_FREQUENCY);
@@ -520,7 +559,6 @@ impl AkdLexicon {
             remaining -= counts[min_score];
             min_score -= 1;
         }
-        let mut offsets = vec![0usize; max_score + 1];
         let mut cursor = 0usize;
         for s in (min_score..=max_score).rev() {
             offsets[s] = cursor;
@@ -544,9 +582,10 @@ impl AkdLexicon {
             }
         }
         let mut out = Vec::with_capacity(take);
-        let mut scratch = Vec::with_capacity(128);
+        let mut stack = [0u8; 256];
+        let mut heap = Vec::new();
         for id in selected_ids {
-            if let Some(entry) = self.decode_entry_with_scratch(id, &mut scratch) {
+            if let Some(entry) = self.decode_entry_fast(id, &mut stack, &mut heap) {
                 out.push(entry);
             }
         }
@@ -565,7 +604,7 @@ impl AkdLexicon {
         let start_block =
             self.find_first_prefix_block(self.word_data_start, &self.word_block_offsets, p_bytes);
         let cap = limit.min(self.word_count);
-        let mut best_meta: Vec<u64> = Vec::with_capacity(cap.min(64));
+        let mut best_meta = RankedTopK::new(cap);
         let mut worst_packed = u64::MAX;
         let block_count = self.word_block_offsets.len();
 
@@ -652,17 +691,15 @@ impl AkdLexicon {
                         (base_word_id + j) as u32,
                     );
                     if packed < worst_packed {
-                        insert_ranked_meta(&mut best_meta, cap, packed);
-                        if best_meta.len() == cap {
-                            worst_packed = best_meta[cap - 1];
-                        }
+                        best_meta.insert(packed);
+                        worst_packed = best_meta.worst();
                     }
                 }
                 pos += 3;
             }
         }
 
-        self.decode_ranked_list(&best_meta)
+        self.decode_ranked_list(best_meta.as_slice())
     }
 
     /// Exact lookup in the Romanized loose-key posting index.
@@ -699,7 +736,7 @@ impl AkdLexicon {
         let slice = self.bytes.as_slice();
         let start_block = self.find_first_prefix_block(sec.data_start, &sec.block_offsets, p_bytes);
         let cap = limit.min(self.word_count);
-        let mut best_meta: Vec<u64> = Vec::with_capacity(cap.min(64));
+        let mut best_meta = RankedTopK::new(cap);
         let mut worst_packed = u64::MAX;
         let block_count = sec.block_offsets.len();
 
@@ -809,21 +846,16 @@ impl AkdLexicon {
                         if ranked >= worst_packed {
                             continue;
                         }
-                        if !best_meta
-                            .iter()
-                            .any(|&m| (m & 0xFFFF_FFFF) as usize == word_id)
-                        {
-                            insert_ranked_meta(&mut best_meta, cap, ranked);
-                            if best_meta.len() == cap {
-                                worst_packed = best_meta[cap - 1];
-                            }
+                        if !best_meta.contains_word_id(word_id) {
+                            best_meta.insert(ranked);
+                            worst_packed = best_meta.worst();
                         }
                     }
                 }
             }
         }
 
-        self.decode_ranked_list(&best_meta)
+        self.decode_ranked_list(best_meta.as_slice())
     }
 
     /// Exact lookup in the Devanagari phonetic-skeleton posting index.
@@ -1134,15 +1166,16 @@ impl AkdLexicon {
                         return Vec::new();
                     };
                     if word_id < self.word_count {
-                        let mut scratch = Vec::new();
-                        if let Some(e) = self.decode_entry_with_scratch(word_id, &mut scratch) {
+                        let mut stack = [0u8; 256];
+                        let mut heap = Vec::new();
+                        if let Some(e) = self.decode_entry_fast(word_id, &mut stack, &mut heap) {
                             return vec![e];
                         }
                     }
                     return Vec::new();
                 }
                 let cap = posting_count.min(limit);
-                let mut best_meta: Vec<u64> = Vec::with_capacity(cap.min(64));
+                let mut best_meta = RankedTopK::new(cap);
                 let mut worst_packed = u64::MAX;
                 let mut word_id = 0usize;
                 for p_idx in 0..posting_count {
@@ -1165,14 +1198,12 @@ impl AkdLexicon {
                             word_id as u32,
                         );
                         if ranked < worst_packed {
-                            insert_ranked_meta(&mut best_meta, cap, ranked);
-                            if best_meta.len() == cap {
-                                worst_packed = best_meta[cap - 1];
-                            }
+                            best_meta.insert(ranked);
+                            worst_packed = best_meta.worst();
                         }
                     }
                 }
-                return self.decode_ranked_list(&best_meta);
+                return self.decode_ranked_list(best_meta.as_slice());
             }
             if cmp > 0 {
                 return Vec::new();
@@ -1190,20 +1221,22 @@ impl AkdLexicon {
             return Vec::new();
         }
         let mut out = Vec::with_capacity(best_meta.len());
-        let mut scratch = Vec::with_capacity(128);
+        let mut stack = [0u8; 256];
+        let mut heap = Vec::new();
         for &packed in best_meta {
             let word_id = (packed & 0xFFFF_FFFF) as usize;
-            if let Some(entry) = self.decode_entry_with_scratch(word_id, &mut scratch) {
+            if let Some(entry) = self.decode_entry_fast(word_id, &mut stack, &mut heap) {
                 out.push(entry);
             }
         }
         out
     }
 
-    fn decode_entry_with_scratch(
+    fn decode_entry_fast(
         &self,
         word_id: usize,
-        scratch: &mut Vec<u8>,
+        stack: &mut [u8; 256],
+        heap: &mut Vec<u8>,
     ) -> Option<LexiconEntry> {
         let slice = self.bytes.as_slice();
         let block_idx = word_id / self.block_size;
@@ -1227,23 +1260,50 @@ impl AkdLexicon {
             });
         }
 
-        scratch.clear();
+        let mut len_cur = 0usize;
+        let mut use_heap = false;
         for j in 0..=target_j {
             if j == 0 {
                 let (len, p1) = read_uvarint(slice, pos)?;
                 if len > slice.len().saturating_sub(p1) {
                     return None;
                 }
-                scratch.extend_from_slice(&slice[p1..p1 + len]);
+                if len <= stack.len() {
+                    stack[..len].copy_from_slice(&slice[p1..p1 + len]);
+                    len_cur = len;
+                } else {
+                    heap.clear();
+                    heap.extend_from_slice(&slice[p1..p1 + len]);
+                    use_heap = true;
+                }
                 pos = p1 + len;
             } else {
                 let (shared, p1) = read_uvarint(slice, pos)?;
                 let (suf_len, p2) = read_uvarint(slice, p1)?;
-                if shared > scratch.len() || suf_len > slice.len().saturating_sub(p2) {
+                if suf_len > slice.len().saturating_sub(p2) {
                     return None;
                 }
-                scratch.truncate(shared);
-                scratch.extend_from_slice(&slice[p2..p2 + suf_len]);
+                if !use_heap {
+                    if shared > len_cur {
+                        return None;
+                    }
+                    let new_len = shared.checked_add(suf_len)?;
+                    if new_len <= stack.len() {
+                        stack[shared..new_len].copy_from_slice(&slice[p2..p2 + suf_len]);
+                        len_cur = new_len;
+                    } else {
+                        heap.clear();
+                        heap.extend_from_slice(&stack[..shared]);
+                        heap.extend_from_slice(&slice[p2..p2 + suf_len]);
+                        use_heap = true;
+                    }
+                } else {
+                    if shared > heap.len() {
+                        return None;
+                    }
+                    heap.truncate(shared);
+                    heap.extend_from_slice(&slice[p2..p2 + suf_len]);
+                }
                 pos = p2 + suf_len;
             }
             if slice.len().saturating_sub(pos) < 3 {
@@ -1252,7 +1312,12 @@ impl AkdLexicon {
             if j == target_j {
                 let freq = read_u16_be(slice, pos).clamp(1, MAX_FREQUENCY);
                 let flags = slice[pos + 2];
-                let word = String::from_utf8_lossy(scratch).into_owned();
+                let raw = if use_heap {
+                    heap.as_slice()
+                } else {
+                    &stack[..len_cur]
+                };
+                let word = String::from_utf8_lossy(raw).into_owned();
                 return Some(LexiconEntry {
                     word,
                     frequency: freq,
@@ -1923,23 +1988,94 @@ const fn pack_ranked_meta(rank: u8, freq: u16, word_id: u32) -> u64 {
         | (word_id as u64)
 }
 
-#[inline]
-fn insert_ranked_meta(best: &mut Vec<u64>, limit: usize, packed: u64) {
-    if best.len() >= limit && packed >= best[limit - 1] {
-        return;
+struct RankedTopK {
+    inline: [u64; 64],
+    len: usize,
+    heap: Vec<u64>,
+    cap: usize,
+}
+
+impl RankedTopK {
+    #[inline]
+    fn new(cap: usize) -> Self {
+        Self {
+            inline: [0u64; 64],
+            len: 0,
+            heap: if cap > 64 {
+                Vec::with_capacity(cap.min(256))
+            } else {
+                Vec::new()
+            },
+            cap,
+        }
     }
-    let mut pos = best.len();
-    if pos < limit {
-        best.push(packed);
-    } else {
-        pos = limit - 1;
-        best[pos] = packed;
+
+    #[inline]
+    fn as_slice(&self) -> &[u64] {
+        if self.cap <= 64 {
+            &self.inline[..self.len]
+        } else {
+            self.heap.as_slice()
+        }
     }
-    while pos > 0 && packed < best[pos - 1] {
-        best[pos] = best[pos - 1];
-        pos -= 1;
+
+    #[inline]
+    fn worst(&self) -> u64 {
+        let s = self.as_slice();
+        if s.len() == self.cap && self.cap > 0 {
+            s[self.cap - 1]
+        } else {
+            u64::MAX
+        }
     }
-    best[pos] = packed;
+
+    #[inline]
+    fn contains_word_id(&self, word_id: usize) -> bool {
+        self.as_slice()
+            .iter()
+            .any(|&m| (m & 0xFFFF_FFFF) as usize == word_id)
+    }
+
+    #[inline]
+    fn insert(&mut self, packed: u64) {
+        let limit = self.cap;
+        if limit == 0 {
+            return;
+        }
+        if limit <= 64 {
+            if self.len >= limit && packed >= self.inline[limit - 1] {
+                return;
+            }
+            let mut pos = if self.len < limit {
+                let p = self.len;
+                self.len += 1;
+                p
+            } else {
+                limit - 1
+            };
+            while pos > 0 && packed < self.inline[pos - 1] {
+                self.inline[pos] = self.inline[pos - 1];
+                pos -= 1;
+            }
+            self.inline[pos] = packed;
+        } else {
+            if self.heap.len() >= limit && packed >= self.heap[limit - 1] {
+                return;
+            }
+            let mut pos = self.heap.len();
+            if pos < limit {
+                self.heap.push(packed);
+            } else {
+                pos = limit - 1;
+                self.heap[pos] = packed;
+            }
+            while pos > 0 && packed < self.heap[pos - 1] {
+                self.heap[pos] = self.heap[pos - 1];
+                pos -= 1;
+            }
+            self.heap[pos] = packed;
+        }
+    }
 }
 
 fn write_uvarint(out: &mut Vec<u8>, mut x: usize) {

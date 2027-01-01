@@ -981,18 +981,36 @@ impl NepaliLexiconStore for CoreLexicon {
 
     fn entry(&self, word: &str) -> Option<LexiconEntry> {
         let core = self.by_word.get(word).map(|&idx| &self.entries[idx]);
-        let bin = self.binary.as_ref().and_then(|b| b.entry(word));
-        self.merge_with_bin(core, bin)
+        let bin = self
+            .binary
+            .as_ref()
+            .and_then(|b| b.entry_with_record_flag(word));
+        match (core, bin) {
+            (None, None) => None,
+            (None, Some((b, _))) => Some(b),
+            (Some(c), None) => Some(c.clone()),
+            (Some(c), Some((b, is_record))) => {
+                if !is_record {
+                    Some(c.clone())
+                } else {
+                    merge_entry(Some(c), Some(b))
+                }
+            }
+        }
     }
 
     fn flags_of(&self, word: &str) -> Option<u8> {
         let core = self.by_word.get(word).map(|&idx| &self.entries[idx]);
-        let bin_flags = self.binary.as_ref().and_then(|b| b.flags_of(word));
-        match (core, bin_flags) {
-            (None, bf) => bf,
+        let bin = self
+            .binary
+            .as_ref()
+            .and_then(|b| b.flags_with_record_flag(word));
+        match (core, bin) {
+            (None, None) => None,
+            (None, Some((bf, _))) => Some(bf),
             (Some(c), None) => Some(c.flags),
-            (Some(c), Some(bf)) => {
-                if !self.binary.as_ref().is_some_and(|b| b.has_record(word)) {
+            (Some(c), Some((bf, is_record))) => {
+                if !is_record {
                     Some(c.flags)
                 } else {
                     Some(merge_flags(bf, c.flags, c.is_extended_vocabulary()))

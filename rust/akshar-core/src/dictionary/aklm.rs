@@ -299,8 +299,8 @@ struct NgramTable {
     off_bows: [usize; MAX_ORDER + 1],
     off_begins: [usize; MAX_ORDER + 1],
     row_bits: [usize; MAX_ORDER + 1],
-    prob_book: [Option<Vec<f32>>; MAX_ORDER + 1],
-    bow_book: [Option<Vec<f32>>; MAX_ORDER + 1],
+    prob_book: [Option<Box<[f32; 256]>>; MAX_ORDER + 1],
+    bow_book: [Option<Box<[f32; 256]>>; MAX_ORDER + 1],
     prob_min: [f32; MAX_ORDER + 1],
     prob_step: [f32; MAX_ORDER + 1],
     bow_min: [f32; MAX_ORDER + 1],
@@ -433,9 +433,9 @@ impl NgramTable {
             return Err(aklm_err("decode table out of range"));
         }
         if bits == 8 {
-            let mut book = Vec::with_capacity(256);
-            for i in 0..256 {
-                book.push(f32::from_bits(read_u32_le(data, offset + 4 * i)));
+            let mut book = Box::new([0.0f32; 256]);
+            for (i, slot) in book.iter_mut().enumerate() {
+                *slot = f32::from_bits(read_u32_le(data, offset + 4 * i));
             }
             if prob {
                 self.prob_book[k] = Some(book);
@@ -527,11 +527,17 @@ impl NgramTable {
         }
         let start = self.off_words[k] + (bit >> 3) as usize;
         let shift = (bit & 7) as usize;
-        let num_bytes = (shift + width + 7) >> 3;
-        let mut value = 0u64;
-        for i in 0..num_bytes {
-            value |= u64::from(data[start + i]) << (8 * i);
-        }
+        // `check_extent` guarantees 8 readable padding bytes past the end of the bit-packed table.
+        let value = u64::from_le_bytes([
+            data[start],
+            data[start + 1],
+            data[start + 2],
+            data[start + 3],
+            data[start + 4],
+            data[start + 5],
+            data[start + 6],
+            data[start + 7],
+        ]);
         ((value >> shift) & ((1u64 << width) - 1)) as u32
     }
 
@@ -1037,78 +1043,7 @@ impl AklmModel {
         (head_len as i32) - (key.len() as i32)
     }
 
-    fn is_seen_in_ranges(
-        &self,
-        word: u32,
-        seen: usize,
-        orders: &[usize; MAX_ORDER],
-        lows: &[usize; MAX_ORDER],
-        highs: &[usize; MAX_ORDER],
-    ) -> bool {
-        let slice = self.data.as_slice();
-        for s in 0..seen {
-            let k = orders[s];
-            let mut low = lows[s];
-            let high_excl = highs[s];
-            if low >= high_excl {
-                continue;
-            }
-            let mut high = high_excl - 1;
-            while low <= high {
-                let mid = low + ((high - low) >> 1);
-                let value = self.table.word(slice, k, mid);
-                if value < word {
-                    low = mid + 1;
-                } else if value > word {
-                    if mid == 0 {
-                        break;
-                    }
-                    high = mid - 1;
-                } else {
-                    return true;
-                }
-            }
-        }
-        false
-    }
-}
-
-impl LanguageModelStore for AklmModel {
-    fn order(&self) -> u8 {
-        self.table.order as u8
-    }
-
-    fn vocabulary_size(&self) -> usize {
-        self.table.symbols as usize
-    }
-
-    fn start_state(&self) -> u64 {
-        self.start_state
-    }
-
-    fn size_bytes(&self) -> usize {
-        self.data.len()
-    }
-
-    fn word_id(&self, word: &str) -> u32 {
-        let Some(first) = word.chars().next() else {
-            return UNKNOWN_ID;
-        };
-        if !is_lm_word_letter(first) && first != ZWJ && first != ZWNJ {
-            return class_id(word);
-        }
-        let mut key_codes: Vec<i32> = Vec::with_capacity(word.len() / 3 + 1);
-        let mut saw_joiner = false;
-        for c in word.chars() {
-            if c == ZWJ || c == ZWNJ {
-                saw_joiner = true;
-                continue;
-            }
-            if !saw_joiner && !matches!(c, '\u{0900}'..='\u{097F}') {
-                return UNKNOWN_ID;
-            }
-            key_codes.push((c as i32) - 0x0900);
-        }
+    fn word_id_codes(&self, key_codes: &[i32]) -> u32 {
         let size = key_codes.len();
         if size == 0 || self.block_count == 0 {
             return UNKNOWN_ID;
@@ -1118,7 +1053,7 @@ impl LanguageModelStore for AklmModel {
         let mut high = self.block_count - 1;
         while low < high {
             let mid = (low + high + 1) >> 1;
-            if self.compare_head(mid, &key_codes) <= 0 {
+            if self.compare_head(mid, key_codes) <= 0 {
                 low = mid;
             } else {
                 high = mid - 1;
@@ -1187,6 +1122,181 @@ impl LanguageModelStore for AklmModel {
             matched = q;
         }
         UNKNOWN_ID
+    }
+
+    fn predict_into(&self, state: u64, ids: &mut [u32], scores: &mut [f32]) -> Vec<LmPrediction> {
+        let limit = ids.len();
+        let slice = self.data.as_slice();
+        let mut found = 0usize;
+
+        let mut seen_order = [0usize; MAX_ORDER];
+        let mut seen_low = [0usize; MAX_ORDER];
+        let mut seen_high = [0usize; MAX_ORDER];
+        let mut seen = 0usize;
+
+        let mut backoff = 0.0f32;
+        let mut size = history_size(state).min(self.table.order.saturating_sub(1));
+        while size > 0 {
+            if let Some(node) = self.table.find_node(slice, state, size) {
+                let k = size + 1;
+                let low = self.table.begin(slice, size, node);
+                let high = self.table.begin(slice, size, node + 1);
+                for entry in low..high {
+                    let score = backoff + self.table.log_prob_at(slice, k, entry);
+                    if found == limit && score < scores[limit - 1] {
+                        continue;
+                    }
+                    let word = self.table.word(slice, k, entry);
+                    if word < SPECIAL_COUNT
+                        || self.is_seen_in_ranges(word, seen, &seen_order, &seen_low, &seen_high)
+                    {
+                        continue;
+                    }
+                    found = insert_prediction(ids, scores, found, limit, word, score);
+                }
+                if high > low {
+                    seen_order[seen] = k;
+                    seen_low[seen] = low;
+                    seen_high[seen] = high;
+                    seen += 1;
+                }
+                backoff += self.table.log_bow_at(slice, size, node);
+            }
+            size -= 1;
+        }
+
+        // Unigrams from sorted TOPU list.
+        let mut exhausted = true;
+        for i in 0..self.top_count {
+            let word = read_u24_le(slice, self.top_base + 4 + 3 * i);
+            let score = backoff + self.table.log_prob_at(slice, 1, word as usize);
+            if found == limit && score < scores[limit - 1] {
+                exhausted = false;
+                break;
+            }
+            if self.is_seen_in_ranges(word, seen, &seen_order, &seen_low, &seen_high) {
+                continue;
+            }
+            found = insert_prediction(ids, scores, found, limit, word, score);
+        }
+
+        if exhausted && self.top_count < self.word_count {
+            for word in SPECIAL_COUNT..self.table.symbols {
+                let score = backoff + self.table.log_prob_at(slice, 1, word as usize);
+                if found == limit && score < scores[limit - 1] {
+                    continue;
+                }
+                if self.is_seen_in_ranges(word, seen, &seen_order, &seen_low, &seen_high)
+                    || ids[..found].contains(&word)
+                {
+                    continue;
+                }
+                found = insert_prediction(ids, scores, found, limit, word, score);
+            }
+        }
+
+        let mut out = Vec::with_capacity(found);
+        for i in 0..found {
+            if let Some(word) = self.word_of(ids[i]) {
+                out.push(LmPrediction {
+                    word_id: ids[i],
+                    word,
+                    log_prob: scores[i],
+                });
+            }
+        }
+        out
+    }
+
+    fn is_seen_in_ranges(
+        &self,
+        word: u32,
+        seen: usize,
+        orders: &[usize; MAX_ORDER],
+        lows: &[usize; MAX_ORDER],
+        highs: &[usize; MAX_ORDER],
+    ) -> bool {
+        let slice = self.data.as_slice();
+        for s in 0..seen {
+            let k = orders[s];
+            let mut low = lows[s];
+            let high_excl = highs[s];
+            if low >= high_excl {
+                continue;
+            }
+            let mut high = high_excl - 1;
+            while low <= high {
+                let mid = low + ((high - low) >> 1);
+                let value = self.table.word(slice, k, mid);
+                if value < word {
+                    low = mid + 1;
+                } else if value > word {
+                    if mid == 0 {
+                        break;
+                    }
+                    high = mid - 1;
+                } else {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+impl LanguageModelStore for AklmModel {
+    fn order(&self) -> u8 {
+        self.table.order as u8
+    }
+
+    fn vocabulary_size(&self) -> usize {
+        self.table.symbols as usize
+    }
+
+    fn start_state(&self) -> u64 {
+        self.start_state
+    }
+
+    fn size_bytes(&self) -> usize {
+        self.data.len()
+    }
+
+    fn word_id(&self, word: &str) -> u32 {
+        let Some(first) = word.chars().next() else {
+            return UNKNOWN_ID;
+        };
+        if !is_lm_word_letter(first) && first != ZWJ && first != ZWNJ {
+            return class_id(word);
+        }
+        let mut stack_codes = [0i32; 64];
+        let mut len = 0usize;
+        let mut heap_codes: Option<Vec<i32>> = None;
+        let mut saw_joiner = false;
+        for c in word.chars() {
+            if c == ZWJ || c == ZWNJ {
+                saw_joiner = true;
+                continue;
+            }
+            if !saw_joiner && !matches!(c, '\u{0900}'..='\u{097F}') {
+                return UNKNOWN_ID;
+            }
+            let code = (c as i32) - 0x0900;
+            if let Some(vec) = &mut heap_codes {
+                vec.push(code);
+            } else if len < stack_codes.len() {
+                stack_codes[len] = code;
+                len += 1;
+            } else {
+                let mut vec = Vec::with_capacity(len + 16);
+                vec.extend_from_slice(&stack_codes);
+                vec.push(code);
+                heap_codes = Some(vec);
+            }
+        }
+        match &heap_codes {
+            Some(vec) => self.word_id_codes(vec),
+            None => self.word_id_codes(&stack_codes[..len]),
+        }
     }
 
     fn word_of(&self, id: u32) -> Option<String> {
@@ -1297,88 +1407,14 @@ impl LanguageModelStore for AklmModel {
         if limit == 0 {
             return Vec::new();
         }
-        let slice = self.data.as_slice();
+        if limit <= 64 {
+            let mut ids = [0u32; 64];
+            let mut scores = [0.0f32; 64];
+            return self.predict_into(state, &mut ids[..limit], &mut scores[..limit]);
+        }
         let mut ids = vec![0u32; limit];
         let mut scores = vec![0.0f32; limit];
-        let mut found = 0usize;
-
-        let mut seen_order = [0usize; MAX_ORDER];
-        let mut seen_low = [0usize; MAX_ORDER];
-        let mut seen_high = [0usize; MAX_ORDER];
-        let mut seen = 0usize;
-
-        let mut backoff = 0.0f32;
-        let mut size = history_size(state).min(self.table.order.saturating_sub(1));
-        while size > 0 {
-            if let Some(node) = self.table.find_node(slice, state, size) {
-                let k = size + 1;
-                let low = self.table.begin(slice, size, node);
-                let high = self.table.begin(slice, size, node + 1);
-                for entry in low..high {
-                    let score = backoff + self.table.log_prob_at(slice, k, entry);
-                    if found == limit && score < scores[limit - 1] {
-                        continue;
-                    }
-                    let word = self.table.word(slice, k, entry);
-                    if word < SPECIAL_COUNT
-                        || self.is_seen_in_ranges(word, seen, &seen_order, &seen_low, &seen_high)
-                    {
-                        continue;
-                    }
-                    found = insert_prediction(&mut ids, &mut scores, found, limit, word, score);
-                }
-                if high > low {
-                    seen_order[seen] = k;
-                    seen_low[seen] = low;
-                    seen_high[seen] = high;
-                    seen += 1;
-                }
-                backoff += self.table.log_bow_at(slice, size, node);
-            }
-            size -= 1;
-        }
-
-        // Unigrams from sorted TOPU list.
-        let mut exhausted = true;
-        for i in 0..self.top_count {
-            let word = read_u24_le(slice, self.top_base + 4 + 3 * i);
-            let score = backoff + self.table.log_prob_at(slice, 1, word as usize);
-            if found == limit && score < scores[limit - 1] {
-                exhausted = false;
-                break;
-            }
-            if self.is_seen_in_ranges(word, seen, &seen_order, &seen_low, &seen_high) {
-                continue;
-            }
-            found = insert_prediction(&mut ids, &mut scores, found, limit, word, score);
-        }
-
-        if exhausted && self.top_count < self.word_count {
-            for word in SPECIAL_COUNT..self.table.symbols {
-                let score = backoff + self.table.log_prob_at(slice, 1, word as usize);
-                if found == limit && score < scores[limit - 1] {
-                    continue;
-                }
-                if self.is_seen_in_ranges(word, seen, &seen_order, &seen_low, &seen_high)
-                    || ids[..found].contains(&word)
-                {
-                    continue;
-                }
-                found = insert_prediction(&mut ids, &mut scores, found, limit, word, score);
-            }
-        }
-
-        let mut out = Vec::with_capacity(found);
-        for i in 0..found {
-            if let Some(word) = self.word_of(ids[i]) {
-                out.push(LmPrediction {
-                    word_id: ids[i],
-                    word,
-                    log_prob: scores[i],
-                });
-            }
-        }
-        out
+        self.predict_into(state, &mut ids, &mut scores)
     }
 }
 

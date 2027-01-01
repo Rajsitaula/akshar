@@ -20,11 +20,11 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 
 // -----------------------------------------------------------------------------
-// IEEE 802.3 CRC-32 (shared by AKD1 and AKLM)
+// IEEE 802.3 CRC-32 (slicing-by-8, shared by AKD1 and AKLM)
 // -----------------------------------------------------------------------------
 
-const CRC32_TABLE: [u32; 256] = {
-    let mut table = [0u32; 256];
+const CRC32_TABLES: [[u32; 256]; 8] = {
+    let mut tables = [[0u32; 256]; 8];
     let mut i = 0usize;
     while i < 256 {
         let mut c = i as u32;
@@ -37,17 +37,40 @@ const CRC32_TABLE: [u32; 256] = {
             }
             k += 1;
         }
-        table[i] = c;
+        tables[0][i] = c;
         i += 1;
     }
-    table
+    let mut t = 1usize;
+    while t < 8 {
+        let mut j = 0usize;
+        while j < 256 {
+            let prev = tables[t - 1][j];
+            tables[t][j] = (prev >> 8) ^ tables[0][(prev & 0xFF) as usize];
+            j += 1;
+        }
+        t += 1;
+    }
+    tables
 };
 
 /// Computes IEEE 802.3 CRC-32 over `data`, matching `AksharBinaryLexicon.crc32` and `lm.Crc32`.
 pub(crate) fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
-    for &b in data {
-        crc = (crc >> 8) ^ CRC32_TABLE[((crc ^ u32::from(b)) & 0xFF) as usize];
+    let (chunks, remainder) = data.as_chunks::<8>();
+    for chunk in chunks {
+        let lo = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) ^ crc;
+        let hi = u32::from_le_bytes([chunk[4], chunk[5], chunk[6], chunk[7]]);
+        crc = CRC32_TABLES[7][(lo & 0xFF) as usize]
+            ^ CRC32_TABLES[6][((lo >> 8) & 0xFF) as usize]
+            ^ CRC32_TABLES[5][((lo >> 16) & 0xFF) as usize]
+            ^ CRC32_TABLES[4][(lo >> 24) as usize]
+            ^ CRC32_TABLES[3][(hi & 0xFF) as usize]
+            ^ CRC32_TABLES[2][((hi >> 8) & 0xFF) as usize]
+            ^ CRC32_TABLES[1][((hi >> 16) & 0xFF) as usize]
+            ^ CRC32_TABLES[0][(hi >> 24) as usize];
+    }
+    for &b in remainder {
+        crc = (crc >> 8) ^ CRC32_TABLES[0][((crc ^ u32::from(b)) & 0xFF) as usize];
     }
     !crc
 }
@@ -1004,16 +1027,16 @@ fn levenshtein_slice<T: PartialEq>(
 
 pub(crate) const EDIT_EXCEEDED: f64 = f64::MAX;
 
-/// Weighted Damerau-Levenshtein (optimal string alignment) over byte slices (ASCII fast path),
-/// reusing caller-provided scratch rows (`WeightedEditDistance.distance`).
+/// Weighted Damerau-Levenshtein over byte slices using caller-provided slice rows
+/// (allows stack-allocated `[f64; 64]` scratch with zero heap allocation).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn weighted_edit_distance_bytes<Sub, Ins, Del>(
+pub(crate) fn weighted_edit_distance_slices<'a, Sub, Ins, Del>(
     a: &[u8],
     b: &[u8],
     max_cost: f64,
-    buf0: &mut Vec<f64>,
-    buf1: &mut Vec<f64>,
-    buf2: &mut Vec<f64>,
+    mut prev_prev: &'a mut [f64],
+    mut prev: &'a mut [f64],
+    mut cur: &'a mut [f64],
     mut substitution: Sub,
     mut insertion: Ins,
     mut deletion: Del,
@@ -1026,19 +1049,6 @@ where
 {
     let n = a.len();
     let m = b.len();
-    let needed = m + 1;
-    if buf0.len() < needed {
-        buf0.resize(needed, 0.0);
-    }
-    if buf1.len() < needed {
-        buf1.resize(needed, 0.0);
-    }
-    if buf2.len() < needed {
-        buf2.resize(needed, 0.0);
-    }
-    let mut prev_prev = buf0;
-    let mut prev = buf1;
-    let mut cur = buf2;
 
     prev[0] = 0.0;
     for j in 1..=m {
@@ -1086,6 +1096,50 @@ where
     } else {
         d
     }
+}
+
+/// Weighted Damerau-Levenshtein (optimal string alignment) over byte slices (ASCII fast path),
+/// reusing caller-provided scratch rows (`WeightedEditDistance.distance`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn weighted_edit_distance_bytes<Sub, Ins, Del>(
+    a: &[u8],
+    b: &[u8],
+    max_cost: f64,
+    buf0: &mut Vec<f64>,
+    buf1: &mut Vec<f64>,
+    buf2: &mut Vec<f64>,
+    substitution: Sub,
+    insertion: Ins,
+    deletion: Del,
+    transposition: f64,
+) -> f64
+where
+    Sub: FnMut(u8, u8) -> f64,
+    Ins: FnMut(u8, u8) -> f64,
+    Del: FnMut(u8, u8) -> f64,
+{
+    let needed = b.len() + 1;
+    if buf0.len() < needed {
+        buf0.resize(needed, 0.0);
+    }
+    if buf1.len() < needed {
+        buf1.resize(needed, 0.0);
+    }
+    if buf2.len() < needed {
+        buf2.resize(needed, 0.0);
+    }
+    weighted_edit_distance_slices(
+        a,
+        b,
+        max_cost,
+        buf0.as_mut_slice(),
+        buf1.as_mut_slice(),
+        buf2.as_mut_slice(),
+        substitution,
+        insertion,
+        deletion,
+        transposition,
+    )
 }
 
 // -----------------------------------------------------------------------------

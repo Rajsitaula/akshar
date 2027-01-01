@@ -66,9 +66,12 @@ fn run_dictionary_benchmarks_if_enabled() {
         std::fs::read_to_string(dict_dir.join("names/akshar_names_v1.txt")).expect("names");
     let lm_raw = std::fs::read(&lm_path).expect("lm");
 
-    // Cold load timings (5 repeats).
+    let akd_bytes = Bytes::from_vec(akd_raw);
+    let lm_bytes = Bytes::from_vec(lm_raw);
+
+    // Cold load timings (5 repeats, zero-copy Arc<Bytes> matching Kotlin ByteArray ref).
     let akd_load_ms = measure_us(1, 5, || {
-        let a = AkdLexicon::from_bytes(Bytes::from_vec(akd_raw.clone()), true).unwrap();
+        let a = AkdLexicon::from_bytes(akd_bytes.clone(), true).unwrap();
         black_box(a.word_count());
     }) / 1000.0;
     let en_load_ms = measure_us(1, 5, || {
@@ -76,18 +79,18 @@ fn run_dictionary_benchmarks_if_enabled() {
         black_box(e.size());
     }) / 1000.0;
     let lm_load_ms = measure_us(1, 5, || {
-        let m = AklmModel::load(Bytes::from_vec(lm_raw.clone()), true).unwrap();
+        let m = AklmModel::load(lm_bytes.clone(), true).unwrap();
         black_box(m.vocabulary_size());
     }) / 1000.0;
 
-    let akd = AkdLexicon::from_bytes(Bytes::from_vec(akd_raw), true).unwrap();
+    let akd = AkdLexicon::from_bytes(akd_bytes, true).unwrap();
     let alias_table = LexiconAliasTable::parse(&aliases_tsv).with_roman_spellings(&roman_tsv);
     let lexicon = CoreLexicon::starter()
         .with_binary_index(akd.clone())
         .with_aliases(alias_table);
     lexicon.warm_up_indexes();
     let english = EnglishLexicon::from_tsv(&en_tsv, "", &names_txt);
-    let lm = AklmModel::load(Bytes::from_vec(lm_raw), true).unwrap();
+    let lm = AklmModel::load(lm_bytes, true).unwrap();
 
     // Deterministic hot-path probe sets (shared with Kotlin timing runner).
     let deva_words = [
