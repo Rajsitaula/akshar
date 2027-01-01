@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021-2025 The FlorisBoard Contributors
+ * Modified 2026 by The Akshar Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -279,11 +280,15 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
     @Composable
     fun SharedActionsToggle(slotWidth: Dp) {
         val interactionSource = remember { MutableInteractionSource() }
+        val incognitoDisplayMode = prefs.keyboard.incognitoDisplayMode.collectAsState()
+        val showIncognitoIcon = activeState.isIncognitoMode &&
+            incognitoDisplayMode.value == IncognitoDisplayMode.REPLACE_SHARED_ACTIONS_TOGGLE
         val toggleA11y = stringRes(
-            if (sharedActionsExpanded) {
-                R.string.akshar__smart_phrase__smartbar_collapse
-            } else {
-                R.string.akshar__smart_phrase__smartbar_expand
+            when {
+                showIncognitoIcon && sharedActionsExpanded -> R.string.akshar__a11y__smartbar_actions_collapse_incognito
+                showIncognitoIcon -> R.string.akshar__a11y__smartbar_actions_expand_incognito
+                sharedActionsExpanded -> R.string.akshar__a11y__smartbar_actions_collapse
+                else -> R.string.akshar__a11y__smartbar_actions_expand
             },
         )
         Box(
@@ -328,11 +333,7 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
                 } else {
                     Icons.AutoMirrored.Default.KeyboardArrowRight
                 }
-                val incognitoDisplayMode = prefs.keyboard.incognitoDisplayMode.collectAsState()
-                val isIncognitoMode = keyboardManager.activeState.isIncognitoMode
-                val icon = if (isIncognitoMode &&
-                    incognitoDisplayMode.value == IncognitoDisplayMode.REPLACE_SHARED_ACTIONS_TOGGLE
-                ) {
+                val icon = if (showIncognitoIcon) {
                     ImageVector.vectorResource(id = R.drawable.ic_incognito)
                 } else {
                     arrowIcon
@@ -389,9 +390,9 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
         val interactionSource = remember { MutableInteractionSource() }
         val toggleA11y = stringRes(
             if (extendedActionsExpanded) {
-                R.string.akshar__smart_phrase__smartbar_collapse
+                R.string.akshar__a11y__smartbar_extended_collapse
             } else {
-                R.string.akshar__smart_phrase__smartbar_expand
+                R.string.akshar__a11y__smartbar_extended_expand
             },
         )
         Box(

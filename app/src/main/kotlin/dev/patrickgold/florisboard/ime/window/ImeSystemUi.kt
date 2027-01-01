@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021-2026 The FlorisBoard Contributors
+ * Modified 2026 by The Akshar Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -172,7 +173,10 @@ fun ImeSystemUiFloating() {
                             FlorisImeService.hideUi()
                         }
                     ) {
-                        Icon(imageVector = Icons.Default.KeyboardArrowDown, null)
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = stringRes(R.string.quick_action__ime_hide_ui),
+                        )
                     }
                 }
             } else {
@@ -199,7 +203,10 @@ fun ImeSystemUiFloating() {
                             FlorisImeService.showImePicker()
                         }
                     ) {
-                        Icon(imageVector = Icons.Default.Language, null)
+                        Icon(
+                            imageVector = Icons.Default.Language,
+                            contentDescription = stringRes(R.string.akshar__a11y__switch_input_method),
+                        )
                     }
                 }
             } else {
