@@ -544,6 +544,7 @@ pub async fn serve_ibus_engine(
     tokio::select! {
         _ = shutdown_rx.changed() => {}
         _ = internal_shutdown_rx.changed() => {}
+        _ = conn.closed() => {}
     }
 
     hub.flush_learning_now();

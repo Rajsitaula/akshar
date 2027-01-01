@@ -293,8 +293,10 @@ impl InputContextMeta {
         let mut ctx = FocusContext::of(class.field_kind)
             .with_private_session(class.private_session)
             .with_capabilities(caps);
-        if let Some(ov) = self.mode_override {
-            ctx = ctx.with_mode_override(ov);
+        if class.field_kind.defaults_to_english() {
+            if let Some(ov) = self.mode_override {
+                ctx = ctx.with_mode_override(ov);
+            }
         }
         ctx
     }
@@ -705,14 +707,26 @@ impl EngineActor {
                 s.apply_typing_mode(new_mode);
                 s.to_session_settings()
             };
+            let prev_active = self.session.active_mode();
+            // Session::update_settings only switches active_mode when new_settings.mode differs
+            // from self.settings.mode; if the user previously toggled to English via shortcut,
+            // align through prev_active first so selecting new_mode from the menu always applies.
+            if prev_active != new_mode && self.session.settings().mode == new_mode {
+                let mut interim = new_session_settings.clone();
+                interim.mode = prev_active;
+                let _ = self.session.handle(SessionEvent::UpdateSettings(interim));
+            }
             let actions = self
                 .session
                 .handle(SessionEvent::UpdateSettings(new_session_settings));
+            let emitted_mode_change = actions.iter().any(|a| matches!(a, Action::ModeChanged(_)));
             let _ = self.apply_actions(actions, answer_rx).await;
-            self.emit(OutboundSignal::UpdateProperty(build_mode_menu_property(
-                self.session.active_mode(),
-            )))
-            .await;
+            if !emitted_mode_change {
+                self.emit(OutboundSignal::UpdateProperty(build_mode_menu_property(
+                    self.session.active_mode(),
+                )))
+                .await;
+            }
         }
     }
 
@@ -853,7 +867,8 @@ impl EngineActor {
                                     .field_kind
                                     .defaults_to_english()
                                 {
-                                    meta.mode_override = Some(mode);
+                                    meta.mode_override =
+                                        if mode.is_english() { None } else { Some(mode) };
                                 }
                             }
                         }

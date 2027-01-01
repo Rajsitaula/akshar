@@ -30,6 +30,7 @@ dependencies = [
  "akshar-core",
  "akshar-desktop",
  "akshar-session",
+ "futures-lite",
  "tokio",
  "zbus",
 ]
