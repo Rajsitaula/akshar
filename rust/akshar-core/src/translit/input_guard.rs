@@ -16,9 +16,7 @@
 //!
 //! Mirrors `RomanWordCase.kt`, `EnglishCodeSwitchWords.kt`, and `NepaliTypingContext.kt`.
 
-use std::collections::HashSet;
-use std::sync::OnceLock;
-
+use crate::dictionary::ENGLISH_CODE_SWITCH_WORDS;
 use crate::traits::{EnglishLexiconStore, MorphologyAnalyzer, NepaliLexiconStore, OverlayView};
 use crate::translit::nikit::direct_candidates;
 use crate::translit::phonetics::PhoneticScratch;
@@ -209,38 +207,10 @@ fn is_joined_english(token: &str, english: Option<&dyn EnglishLexiconStore>) -> 
 }
 
 /// Returns `true` when `lower` is in Akshar's curated English code-switch word list.
+#[inline]
 pub fn is_code_switch_word(lower: &str) -> bool {
-    code_switch_set().contains(lower)
+    ENGLISH_CODE_SWITCH_WORDS.binary_search(&lower).is_ok()
 }
-
-fn code_switch_set() -> &'static HashSet<&'static str> {
-    static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
-    SET.get_or_init(|| ENGLISH_CODE_SWITCH_RAW.split_ascii_whitespace().collect())
-}
-
-const ENGLISH_CODE_SWITCH_RAW: &str = "\
-office meeting email mail gmail document documents website web update updates upgrade install
-phone mobile message messages sms school college university campus computer laptop internet wifi
-app apps link video videos photo photos file files number ok okay thanks thank thankyou sorry
-please hello hi hey bye goodbye yes no good nice bro sir madam check send call time date project
-code bug test server online offline facebook google youtube instagram tiktok twitter whatsapp
-viber messenger zoom password login logout account username profile settings setting download
-upload share post comment like likes group chat status story reel busy free cool super great
-awesome best happy sad ready done wait late fast slow news model version admin user support
-review task deadline budget invoice payment bill rent salary client order delivery market shop
-price offer sale ticket class exam result report team boss manager job work company party
-birthday weekend plan idea problem system data software hardware network database backup screen
-keyboard mouse printer charger charge battery camera selfie hotel restaurant menu coffee juice
-cake pizza burger doctor hospital bus taxi tv radio movie music song bank atm card cash dear friend
-friends welcome morning night congratulations congrats anyway actually basically seriously really
-maybe sure fine ai ui id mb gb km pm am
-reschedule schedule screenshot location submit push pull commit branch merge reset low high down
-drive folder cloud browser attachment forwarded cancelled confirmed pending approved feedback
-agenda calendar spreadsheet presentation signal adapter bluetooth hotspot router verify otp pin
-transfer wallet booking flight airport boarding luggage passport visa receipt discount refund
-warranty service shift leave holiday internship assignment syllabus lecture semester tuition
-scholarship hostel canteen pharmacy clinic ambulance prescription appointment emergency traffic
-parking petrol diesel helmet license pdf github android";
 
 // -----------------------------------------------------------------------------
 // NepaliTypingContext (mirrors NepaliTypingContext.kt)

@@ -17,9 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use akshar_core::{
-    AksharEngine, CoreError, FieldPolicy, InputMode, PrivacyMode, SuggestionRequest,
-};
+use akshar_core::{AksharEngine, FieldPolicy, InputMode, PrivacyMode, SuggestionRequest};
 use akshar_desktop::{
     build_engine, build_engine_or_stub, discover_assets, format_shortcut, load_assets,
     parse_shortcut, AksharPaths, DesktopError, DesktopMode, DesktopSettings, EngineKind,
@@ -72,14 +70,9 @@ fn discovers_and_mmaps_real_shipped_assets_readonly() {
     assert!(akd.len() > 1024);
     assert_eq!(&akd[..4], b"AKD1", "AKD1 magic header intact");
 
-    // Until akshar-core merges its real builders, build_engine returns Unsupported cleanly.
-    let err = build_engine(&assets)
-        .err()
-        .expect("stub core returns Unsupported");
-    assert!(matches!(err, CoreError::Unsupported { .. }));
-
-    let (engine, kind) = build_engine_or_stub(&assets).expect("fallback to stub");
-    assert_eq!(kind, EngineKind::StubUnsupported);
+    let direct_engine = build_engine(&assets).expect("real core engine builds from shipped assets");
+    let (engine, kind) = build_engine_or_stub(&assets).expect("real engine returned");
+    assert_eq!(kind, EngineKind::RealCore);
     let req = SuggestionRequest {
         mode: InputMode::RomanizedNepali,
         composing: String::from("namaste"),
@@ -94,10 +87,12 @@ fn discovers_and_mmaps_real_shipped_assets_readonly() {
         epoch_day: 20_818,
         generation: 0,
     };
-    assert!(matches!(
-        engine.suggest(&req, None),
-        Err(CoreError::Unsupported { .. })
-    ));
+    let resp = engine.suggest(&req, None).expect("real engine suggests");
+    assert_eq!(resp.candidates[0].text, "नमस्ते");
+    let resp2 = direct_engine
+        .suggest(&req, None)
+        .expect("direct real engine suggests");
+    assert_eq!(resp2.candidates[0].text, "नमस्ते");
 }
 
 #[test]

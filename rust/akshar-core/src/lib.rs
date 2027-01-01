@@ -23,6 +23,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod date;
 pub mod dictionary;
 pub mod engine;
 pub mod error;

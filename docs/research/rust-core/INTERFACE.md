@@ -1,8 +1,8 @@
 # Akshar Rust Linguistic Core: Workspace Layout and Public Interface
 
-- **Status**: Fixed contract for parallel implementation (Parts 2, 3, 4, 5, 6, 7)
+- **Status**: Joined desktop + core contract (updated for desktop engine wiring and repaired subsystem interfaces)
 - **Rust edition**: 2021, minimum supported Rust version **1.93.0** (`rust-version = "1.93.0"`, matching CI)
-- **Safety policy**: `#![forbid(unsafe_code)]` in `akshar-core`; `unsafe` permitted only in `akshar-jni` (JNI boundary and `mmap` wrapper) and `akshar-bench` (`mmap` wrapper), each block documented with its safety invariant. No Rust panic may ever cross JNI.
+- **Safety policy**: `#![forbid(unsafe_code)]` in `akshar-core` and `akshar-session`; `unsafe` permitted only in `akshar-jni` (JNI boundary and `mmap` wrapper), `akshar-bench` (`mmap` wrapper), and `akshar-desktop` (audited `mmap` wrapper and OS file locking), each block documented with its safety invariant. No Rust panic may ever cross JNI.
 
 ---
 
@@ -17,10 +17,12 @@ rust/
 │   └── src/
 │       ├── lib.rs                     # Crate root, version constants, re-exports (Arch)
 │       ├── error.rs                   # CoreError & CoreResult (Arch)
+│       ├── text.rs                    # Unified text/Unicode/phonetics/CRC-32/math helpers
+│       ├── date.rs                    # Bikram Sambat calendar, DateSuggestions, DateSuggestionRow
 │       ├── types.rs                   # Shared immutable value types & Bytes backing (Arch)
 │       ├── traits.rs                  # Public subsystem traits (Arch)
 │       ├── wire.rs                    # Packed binary wire codec for coarse FFI calls (Arch)
-│       ├── engine.rs                  # AksharEngine top-level coordinator & privacy gate (Arch)
+│       ├── engine.rs                  # AksharEngine::from_assets, provider parity, privacy gate
 │       ├── dictionary/                # OWNED BY PART 2 (dictionary)
 │       │   └── mod.rs                 # AkdLexicon, CoreLexicon, AklmModel, EnglishLexicon, Aliases, Names, Eligibility
 │       ├── translit/                  # OWNED BY PART 3 (translit)
@@ -29,6 +31,9 @@ rust/
 │       │   └── mod.rs                 # Morphology, VerbForms, Autocorrect, Predictor, Context, Overlay, Voice
 │       └── input/                     # OWNED BY PART 5 (input)
 │           └── mod.rs                 # GlideMatcher, GlidePolicy, SmartPhraseMatcher, Snippets
+├── akshar-session/                    # Pure safe desktop IME state machine (#![forbid(unsafe_code)], zero deps)
+├── akshar-desktop/                    # Desktop asset discovery, mmap loader, settings, atomic learned TSV
+├── akshar-ibus/                       # Linux IBus D-Bus engine daemon (`ibus-engine-akshar`)
 ├── akshar-jni/                        # OWNED BY PART 6 (integration) - cdylib + rlib
 │   ├── Cargo.toml                     # Deps: akshar-core, jni = "0.21.1", memmap2 = "0.9"
 │   └── src/
@@ -70,7 +75,7 @@ pub struct Bytes(Arc<dyn AsRef<[u8]> + Send + Sync>);
 
 - `ENGINE_ABI_VERSION: u32 = 1`: checked at JNI initialization; mismatch disables the Rust engine and falls back to Kotlin.
 - `WIRE_PROTOCOL_VERSION: u16 = 1`: checked in the 4-byte header of every packed wire message (`[0x41, 0x57, ver_lo, ver_hi]` = `"AW"` + LE u16).
-- `CancelToken`: wraps `Arc<AtomicU64>` (monotonic generation). Every hot-path method accepts `cancel: Option<CancelCheck<'_>>` (`token: &CancelToken, expected_gen: u64`). Subsystems call `cancel.check()?` between coarse stages (lexicon lookup, morphology, lattice expansion, autocorrect scan, per glide hypothesis) and return `Err(CoreError::Cancelled)` immediately if a newer keystroke bumped the generation.
+- `CancelToken`: wraps `Arc<AtomicU64>` (monotonic generation). Every hot-path method on `AksharEngine` and subsystems accepts a per-call `cancel: Option<CancelCheck<'_>>` (`token: &CancelToken, expected_gen: u64`). `AksharEngine` itself holds no shared `CancelToken`; each host or input context owns its own token (`akshar-jni` per handle, `akshar-ibus` per input-context actor) so concurrent contexts never cancel each other. `SuggestionRequest.generation` is echoed verbatim in `SuggestionResponse.generation` as a caller request id. Subsystems call `cancel.check()?` between coarse stages (lexicon lookup, morphology, lattice expansion, autocorrect scan, per glide hypothesis) and return `Err(CoreError::Cancelled)` immediately if a newer keystroke bumped the caller's token.
 
 ### 2.3 Error Model (`error.rs`)
 
@@ -128,7 +133,11 @@ Stubs in the skeleton return `Err(CoreError::Unsupported { component, operation 
   - `generation: u64`
 - **`ComposeAction`**: `delete_utf16_before_cursor: u32`, `insert_text: String`.
 - **`DeletionPlan`**: `delete_utf16_before_cursor: Option<u32>` (`None` delegates to platform ICU grapheme cluster delete for emoji/flags/Latin).
-- **`OverlayMutation`**: enum of `SyncManualEntries(Vec<ManualDictionaryEntry>)`, `RecordCommit { word, previous_word, privacy }`, `RecordRomanizedPreference { roman_input, target_word, is_verbatim, is_auto_committed, epoch_day, privacy }`, `RecordRejection { raw_typed, rejected_text, epoch_day, privacy }`, `BlockWord { word, privacy }`, `ClearLearnedHistory`, `ApplyDailyMaintenance { epoch_day }`, `ImportLearnedTsv(String)`.
+- **`OverlayMutation`**: enum of `SyncManualEntries(Vec<ManualDictionaryEntry>)`, `AddWord { word, frequency, locale, is_learned, privacy }`, `RemoveWord { word }`, `AddShortcut { shortcut, expansion }`, `RemoveShortcut { shortcut }`, `RecordCommit { word, previous_word, privacy }`, `RecordConfirmedWord { word, previous_word, epoch_day, privacy }`, `RollbackWordConfirmation { word, previous_word }`, `RecordRomanizedPreference { roman_input, target_word, is_verbatim, is_auto_committed, epoch_day, privacy }`, `RecordRejection { raw_typed, rejected_text, epoch_day, privacy }`, `BlockWord { word, privacy }`, `UnblockWord { word, privacy }`, `ClearLearnedHistory`, `ApplyDailyMaintenance { epoch_day }`, `ImportLearnedTsv(String)`, `ImportFullTsv(String)`.
+- **`EligibilityConfig`** (`types.rs`): matches all 16 Kotlin `LexiconEligibility.Config` defaults (tier policy, weak-word promotion/floor/recognition-tail rules, extended-vocabulary gates).
+- **`SpellingLevel`** (`types.rs`): ordered identically to Kotlin `WordSpelling` (`Standard = 0`, `Variant = 1`, `Joined = 2`, `Alternative = 3`, `Misspelt = 4`).
+- **`WordRecognition`** (`types.rs`): uses `Arc<str>` for `word` and `root` (zero-clone cache hits) and carries `analysis_spelling`, `weak_spelling`, and `is_known` alongside `is_listed`, `is_form`, `is_personal`, `is_blocked`, `flags`, and `frequency`.
+- **`AutocorrectRequest`** (`traits.rs`): includes `auto_commit_threshold` (default `0.85`) and `is_likely_proper_noun`.
 
 ### 2.5 Exact Subsystem Traits (`traits.rs`)
 
@@ -136,11 +145,11 @@ Each of the four parallel implementers owns one module and implements its exact 
 
 1. **Part 2 (`dictionary`)**:
    - `NepaliLexiconStore: Send + Sync`:
-     - `word_count`, `recognition_tail_count`, `contains`, `has_record`, `in_recognition_tail`, `entry`, `flags_of`, `frequency_of`, `eligibility_config`, `eligibility_of_flags`, `is_recognized`, `alias_of`, `preferred_form_of`, `listed_roman_spellings`, `words_with_prefix`, `lookup_roman_loose`, `lookup_roman_skeleton`, `roman_prefix_entries`, `lookup_deva_skeleton`, `mwe_next_words`, `bigram_weight`, `trigram_weight`, `next_word_weights`, `starter_entries`, `swipe_entries`, `romanization_of`, `misspelled_words`.
+     - `word_count`, `recognition_tail_count`, `contains`, `has_record`, `in_recognition_tail`, `is_in_core`, `is_recognition_only`, `may_be_root`, `entry`, `flags_of`, `frequency_of`, `eligibility_config`, `eligibility_of_flags`, `is_recognized`, `alias_of`, `preferred_form_of`, `listed_roman_spellings`, `words_with_prefix`, `lookup_romanized`, `lookup_roman_loose`, `lookup_roman_skeleton`, `roman_prefix_entries`, `lookup_deva_skeleton`, `mwe_next_words`, `bigram_weight`, `trigram_weight`, `next_word_weights`, `starter_entries`, `swipe_entries`, `romanization_of`, `misspelled_words`.
    - `EnglishLexiconStore: Send + Sync`:
      - `size`, `is_known_word`, `frequency_of`, `is_possibly_offensive`, `is_mixed_case_name`, `bigram_weight`, `top_words`, `suggest`, `spell_check`.
    - `LanguageModelStore: Send + Sync`:
-     - `order`, `vocabulary_size`, `start_state`, `size_bytes`, `word_id`, `word_of`, `next_state`, `log_prob`, `unknown_word_log_prob`, `predict`.
+     - `order`, `vocabulary_size`, `start_state`, `size_bytes`, `word_id`, `word_of`, `next_state`, `log_prob`, `log_prob_end`, `unknown_word_log_prob`, `predict`.
 
 2. **Part 3 (`translit`)**:
    - `UnicodeProcessor: Send + Sync`:
@@ -151,19 +160,24 @@ Each of the four parallel implementers owns one module and implements its exact 
      - `previous_akshara_boundary(&self, text: &str, cursor_utf16: u32) -> CoreResult<u32>`
      - `next_akshara_boundary(&self, text: &str, cursor_utf16: u32) -> CoreResult<u32>`
    - `TransliteratorEngine: Send + Sync`:
-     - `is_bypassed_token`, `learning_input_of`, `romanize_devanagari`, `curated_romanized_aliases`, `direct_alias_candidates`, `transliterate`, `devanagari_digits`, `number_digit_form`, `is_number_follower`, `number_followers`, `is_protected_number`.
+     - `is_bypassed_token` (with `morphology: Option<&dyn MorphologyAnalyzer>`), `learning_input_of` (with `morphology: Option<&dyn MorphologyAnalyzer>`), `romanize_devanagari`, `curated_romanized_aliases`, `direct_alias_candidates`, `transliterate`, `devanagari_digits`, `number_digit_form`, `is_number_follower`, `number_followers`, `is_protected_number`.
 
 3. **Part 4 (`intelligence`)**:
    - `OverlayView: Send + Sync` (read-only snapshot view) and `OverlayStore: Send + Sync` (copy-on-write `Arc<OverlaySnapshot>`):
-     - `has_active_data`, `version`, `vocabulary_version`, `is_blocked`, `is_personal_word`, `personal_word`, `expansion_for`, `personal_words_with_prefix`, `personal_words_matching_roman`, `personal_words_with_roman_prefix`, `word_usage_boost`, `user_bigram_weight`, `user_next_words`, `romanized_preference_boost`, `active_romanized_preferences`, `prefers_verbatim_roman`, `prefers_nepali_roman`, `apply_romanized_choice`, `rejection_count`, `is_correction_suppressed`, `all_personal_words`, `all_shortcuts`, plus `snapshot_view`, `apply_mutation`, `export_learned_tsv`.
+     - `has_active_data`, `has_personal_words`, `version`, `vocabulary_version`, `is_blocked`, `is_personal_word`, `personal_word_ref` (`Cow`), `personal_word`, `expansion_for_ref` (`Cow`), `expansion_for`, `personal_words_with_prefix`, `personal_words_with_prefix_locale`, `personal_words_matching_roman`, `personal_words_with_roman_prefix`, `word_usage_boost`, `user_bigram_weight`, `user_next_words`, `romanized_preference_boost`, `active_romanized_preferences`, `prefers_verbatim_roman`, `prefers_nepali_roman`, `apply_romanized_choice_scaled`, `apply_romanized_choice`, `rejection_count`, `is_correction_suppressed`, `visit_personal_words`, `all_personal_words`, `all_shortcuts`, plus `snapshot_view`, `apply_mutation`, `export_learned_tsv`, `export_full_tsv`.
    - `MorphologyAnalyzer: Send + Sync`:
-     - `recognise`, `decompose_romanized_inflection`, `decompose_devanagari`, `clear_session_cache`, `session_cache_len`.
+     - `recognise`, `eligibility_of_recognition`, `candidate_use_of`, `decompose_romanized_inflection` (with `curated_stems: Option<CuratedStemsFn<'_>>`), `decompose_devanagari`, `clear_session_cache`, `session_cache_len`.
    - `AutocorrectEngineTrait: Send + Sync`:
-     - `is_valid_word`, `corrections`, `suggest`.
+     - `is_valid_word`, `corrections`, `suggest` (taking `AutocorrectRequest`).
    - `WordPredictorTrait: Send + Sync`:
      - `predict_completions`, `predict_next_words`.
    - `VoicePostProcessor: Send + Sync`:
      - `process_segment`.
+
+4. **Shared utilities (`text.rs`, `date.rs`) and `AksharEngine::from_assets` (`engine.rs`)**:
+   - `text.rs`: single shared implementation of Devanagari normalization, eyelash-ra rewrite, phonetic `romanize` / `loose_key` / `consonant_skeleton`, `devanagari_skeleton`, UTF-16 comparison, slicing-by-8 CRC-32, Kotlin-compatible line/trim/lowercase rules, weighted edit distance, `frequency_norm`, and `softmax`.
+   - `date.rs`: `BikramSambatCalendar`, `DateSuggestions`, and `DateSuggestionRow` mirroring `BikramSambatCalendar.kt`, `DateSuggestions.kt`, and `DateSuggestionRow.kt`.
+   - `AksharEngine::from_assets(&EngineAssets)`: builds the real `CoreLexicon`, `EnglishLexicon`, optional `AklmModel` / `MixtureLanguageModel`, `DevanagariUnicodeProcessor`, `RomanizedTransliterator`, `NepaliMorphology`, `NepaliAutocorrectEngine`, `NepaliWordPredictor`, and `UserLexiconOverlay`. `suggest` runs provider-parity logic for `RomanizedNepali`, `DevanagariDirect`, and `EnglishLatin` without touching any unimplemented stub (`StubGlideEngine` remains unused on desktop typing; `StubSmartPhraseMatcher::match_before_cursor` returns `None`).
 
 4. **Part 5 (`input`)**:
    - `GlideEngine: Send + Sync`:
@@ -251,7 +265,7 @@ Implementation order: **Part 2 (dictionary)**, **Part 3 (translit)**, **Part 4 (
 - All Compose UI, themes, Smartbar rendering, settings, `FlorisImeService`, `AbstractEditorInstance` Android `InputConnection` batching.
 - `PersonalizationStore` disk I/O and Room `DictionaryManager` SQLite storage.
 - `NeuralTransliterationController` / ONNX Runtime seq2seq stage-2 (stays behind `NlpManager` stage-2 debounce; `akshar-core` provides stage-1 rule row).
-- Low-frequency utilities (`BikramSambatCalendar`, `DateSuggestions`, `PreetiUnicodeConverter`, `NepaliHardwareKeyMapper`, `NepaliFullStopRules`) unless later iOS/WASM unification requires them.
+- Low-frequency utilities (`PreetiUnicodeConverter`, `NepaliHardwareKeyMapper`, `NepaliFullStopRules`) unless later iOS/WASM unification requires them. (`BikramSambatCalendar`, `DateSuggestions`, and `DateSuggestionRow` are now implemented in `akshar-core/src/date.rs` for desktop parity.)
 
 ---
 

@@ -688,7 +688,7 @@ async fn level2_spawned_default_binary_works_cleanly_over_private_dbus() {
     client.enable().await;
     client.focus_in_id("/ic/1", "test-app").await;
 
-    // Even with stub akshar-core returning Unsupported, typing falls back to Roman cleanly.
+    // Default binary now runs the real AksharEngine and types real Nepali.
     for ch in "nepal".chars() {
         assert!(client.tap_key(u32::from(ch), evdev_for_ascii(ch), 0).await);
     }
@@ -699,7 +699,7 @@ async fn level2_spawned_default_binary_works_cleanly_over_private_dbus() {
             _ => None,
         })
         .await;
-    assert_eq!(committed, "nepal ");
+    assert_eq!(committed, "नेपाल ");
 
     // Password field passes every key through untouched.
     client
