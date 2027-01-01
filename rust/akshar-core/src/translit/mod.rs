@@ -20,10 +20,19 @@
 
 pub mod composer;
 pub mod deletion;
+pub mod input_guard;
 pub mod lattice;
+pub mod nikit;
 pub mod numbers;
 pub mod phonetics;
+pub mod transliterator;
 pub mod unicode;
+
+pub use nikit::TransliterationEnhancementConfig;
+pub use transliterator::{
+    RomanContextConfig, RomanizedTransliterator, SentenceResult, SentenceToken,
+    TypingLanguageModelConfig,
+};
 
 use std::borrow::Cow;
 
