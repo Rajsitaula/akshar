@@ -22,7 +22,7 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-use crate::intelligence::edit_distance::{distance_with_scratch, EditDistanceScratch, EXCEEDED};
+use crate::intelligence::edit_distance::{distance, EXCEEDED};
 
 // -----------------------------------------------------------------------------
 // Devanagari script constants & classifiers (mirrors DevanagariScript.kt)
@@ -1047,6 +1047,43 @@ pub fn levenshtein_utf16(a: &str, b: &str) -> usize {
     if b.is_empty() {
         return utf16_len(a);
     }
+    const STACK_CAP: usize = 64;
+    if a.is_ascii() && b.is_ascii() {
+        let ab = a.as_bytes();
+        let bb = b.as_bytes();
+        let m = bb.len();
+        if m < STACK_CAP {
+            let mut prev = [0usize; STACK_CAP];
+            let mut cur = [0usize; STACK_CAP];
+            for (j, slot) in prev.iter_mut().enumerate().take(m + 1) {
+                *slot = j;
+            }
+            for (i, &ca) in ab.iter().enumerate() {
+                cur[0] = i + 1;
+                for j in 1..=m {
+                    let cost = usize::from(ca != bb[j - 1]);
+                    let best_del_ins = cur[j - 1].min(prev[j]) + 1;
+                    let sub = prev[j - 1] + cost;
+                    cur[j] = best_del_ins.min(sub);
+                }
+                prev[..=m].copy_from_slice(&cur[..=m]);
+            }
+            return prev[m];
+        }
+        let mut prev: Vec<usize> = (0..=m).collect();
+        let mut cur = vec![0usize; m + 1];
+        for (i, &ca) in ab.iter().enumerate() {
+            cur[0] = i + 1;
+            for j in 1..=m {
+                let cost = usize::from(ca != bb[j - 1]);
+                let best_del_ins = cur[j - 1].min(prev[j]) + 1;
+                let sub = prev[j - 1] + cost;
+                cur[j] = best_del_ins.min(sub);
+            }
+            std::mem::swap(&mut prev, &mut cur);
+        }
+        return prev[m];
+    }
     let a_u16: Vec<u16> = a.encode_utf16().collect();
     let b_u16: Vec<u16> = b.encode_utf16().collect();
     let m = b_u16.len();
@@ -1069,7 +1106,11 @@ pub fn similarity(a: &str, b: &str) -> f64 {
     if a == b {
         return 1.0;
     }
-    let max_len = utf16_len(a).max(utf16_len(b));
+    let max_len = if a.is_ascii() && b.is_ascii() {
+        a.len().max(b.len())
+    } else {
+        utf16_len(a).max(utf16_len(b))
+    };
     if max_len == 0 {
         return 1.0;
     }
@@ -1099,19 +1140,11 @@ pub fn phonetic_fidelity(
     if query_standard.is_empty() {
         return 0.0;
     }
-    let mut scratch =
-        EditDistanceScratch::with_capacity(target_key.len().max(query_standard.len()));
-    let mut best = fine_similarity(
-        &query_standard,
-        &target_key,
-        strict_aspiration,
-        &mut scratch,
-    );
+    let mut best = fine_similarity(&query_standard, &target_key, strict_aspiration);
     if lower_latin.chars().any(|c| c == 'v' || c == 'w') && devanagari_word.contains('\u{092D}') {
         let query_v_bh = fine_key(lower_latin, true, has_ksha);
-        let v_bh_sim = (fine_similarity(&query_v_bh, &target_key, strict_aspiration, &mut scratch)
-            - 0.03)
-            .max(0.0);
+        let v_bh_sim =
+            (fine_similarity(&query_v_bh, &target_key, strict_aspiration) - 0.03).max(0.0);
         if v_bh_sim > best {
             best = v_bh_sim;
         }
@@ -1248,12 +1281,7 @@ fn append_vowel(sb: &mut String, v: char) {
     }
 }
 
-fn fine_similarity(
-    a: &str,
-    b: &str,
-    strict_aspiration: bool,
-    scratch: &mut EditDistanceScratch,
-) -> f64 {
+fn fine_similarity(a: &str, b: &str, strict_aspiration: bool) -> f64 {
     if a == b {
         return 1.0;
     }
@@ -1262,22 +1290,20 @@ fn fine_similarity(
         return 1.0;
     }
     let d = if strict_aspiration {
-        distance_with_scratch(
+        distance(
             a,
             b,
             max_len as f64,
-            scratch,
             fine_sub_cost_strict,
             |c, _| fine_ins_del_cost_strict(c),
             |c, _| fine_ins_del_cost_strict(c),
             0.85,
         )
     } else {
-        distance_with_scratch(
+        distance(
             a,
             b,
             max_len as f64,
-            scratch,
             fine_sub_cost,
             |c, _| fine_ins_del_cost(c),
             |c, _| fine_ins_del_cost(c),

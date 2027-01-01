@@ -22,7 +22,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{OnceLock, RwLock};
 
 use crate::error::CoreResult;
-use crate::intelligence::edit_distance::{distance_with_scratch, EditDistanceScratch, EXCEEDED};
+use crate::intelligence::edit_distance::{
+    distance, distance_utf16_with_bufs, distance_with_scratch, EditDistanceScratch, EXCEEDED,
+};
 use crate::intelligence::helpers::{
     char_len, cmp_utf16, contains_devanagari, devanagari_skeleton, frequency_norm, is_consonant,
     is_independent_vowel, is_joiner, kotlin_trim, normalize_devanagari, softmax, utf16_len,
@@ -724,8 +726,7 @@ impl NepaliAutocorrectEngine {
     pub fn edit_cost(&self, typed: &str, candidate: &str, max_cost: f64) -> f64 {
         let a = normalize_devanagari(kotlin_trim(typed));
         let b = normalize_devanagari(kotlin_trim(candidate));
-        let mut scratch = EditDistanceScratch::with_capacity(utf16_len(&a).max(utf16_len(&b)) + 4);
-        let mut best = Self::raw_cost(&a, &b, max_cost, &mut scratch);
+        let mut best = Self::raw_cost_stack(&a, &b, max_cost);
         if best > CONJUNCT_CONFUSION_COST && CONJUNCT_CONFUSION_COST <= max_cost {
             for variant in Self::conjunct_variants(&a) {
                 if variant == b.as_ref() {
@@ -738,7 +739,7 @@ impl NepaliAutocorrectEngine {
                 if budget <= 0.0 {
                     continue;
                 }
-                let d = Self::raw_cost(&variant, &b, budget, &mut scratch);
+                let d = Self::raw_cost_stack(&variant, &b, budget);
                 if d != EXCEEDED {
                     let total = CONJUNCT_CONFUSION_COST + d;
                     if total < best {
@@ -750,12 +751,48 @@ impl NepaliAutocorrectEngine {
         best
     }
 
+    fn raw_cost_stack(a: &str, b: &str, max_cost: f64) -> f64 {
+        distance(
+            a,
+            b,
+            max_cost,
+            Self::substitution_cost,
+            |c, _| Self::insert_delete_cost(c),
+            |c, _| Self::insert_delete_cost(c),
+            GENERAL_EDIT_COST,
+        )
+    }
+
     fn raw_cost(a: &str, b: &str, max_cost: f64, scratch: &mut EditDistanceScratch) -> f64 {
         distance_with_scratch(
             a,
             b,
             max_cost,
             scratch,
+            Self::substitution_cost,
+            |c, _| Self::insert_delete_cost(c),
+            |c, _| Self::insert_delete_cost(c),
+            GENERAL_EDIT_COST,
+        )
+    }
+
+    fn raw_cost_preencoded_a(
+        a_u16: &[u16],
+        b: &str,
+        max_cost: f64,
+        scratch: &mut EditDistanceScratch,
+    ) -> f64 {
+        scratch.b_utf16.clear();
+        scratch.b_utf16.extend(b.encode_utf16());
+        let needed = scratch.b_utf16.len() + 1;
+        scratch.ensure_row_len(needed);
+        distance_utf16_with_bufs(
+            a_u16,
+            &scratch.b_utf16,
+            max_cost,
+            &mut scratch.buf0,
+            &mut scratch.buf1,
+            &mut scratch.buf2,
             Self::substitution_cost,
             |c, _| Self::insert_delete_cost(c),
             |c, _| Self::insert_delete_cost(c),
@@ -1507,6 +1544,7 @@ impl AutocorrectEngineTrait for NepaliAutocorrectEngine {
         let max_len_delta = ((max_cost / VIRAMA_EDIT_COST) as usize).min(2);
         let min_len = word_len.saturating_sub(max_len_delta);
         let max_len = word_len + max_len_delta;
+        let word_u16: Vec<u16> = word.encode_utf16().collect();
         self.with_starter_buckets(ctx.lexicon, |buckets| {
             for len in min_len..=max_len {
                 let Some(list) = buckets.get(&len) else {
@@ -1529,7 +1567,7 @@ impl AutocorrectEngineTrait for NepaliAutocorrectEngine {
                     if active_overlay.is_some_and(|ov| ov.is_blocked(&e.word)) {
                         continue;
                     }
-                    let d = Self::raw_cost(&word, &e.word, max_cost, &mut scratch);
+                    let d = Self::raw_cost_preencoded_a(&word_u16, &e.word, max_cost, &mut scratch);
                     if d == EXCEEDED {
                         continue;
                     }

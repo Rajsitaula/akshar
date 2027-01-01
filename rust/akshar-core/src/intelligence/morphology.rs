@@ -5212,22 +5212,10 @@ fn lookup_romanized(lexicon: &dyn NepaliLexiconStore, input: &str) -> Vec<RomanM
         let r = lexicon
             .romanization_of(&e.word)
             .unwrap_or_else(|| romanize_devanagari(&e.word));
-        let has_ksha = e.word.contains("\u{0915}\u{094D}\u{0937}");
-        let mut word_keys: Vec<String> = Vec::with_capacity(1 + e.aliases.len());
-        let rk = loose_key(&r);
-        if !rk.is_empty() {
-            word_keys.push(rk);
-        }
-        for alias in &e.aliases {
-            let ak = loose_key_mode(alias, has_ksha);
-            if !ak.is_empty() && !word_keys.contains(&ak) {
-                word_keys.push(ak);
-            }
-        }
         let mut quality = 0.0f64;
         let mut nasal_checked = false;
         let mut has_nasal_mark = false;
-        for k in &word_keys {
+        let mut score_key = |k: &str| {
             for (q_idx, qk) in query_keys.iter().enumerate() {
                 let q = similarity(qk, k);
                 if q > quality {
@@ -5249,6 +5237,22 @@ fn lookup_romanized(lexicon: &dyn NepaliLexiconStore, input: &str) -> Vec<RomanM
                     if k == elided && GLIDE_ELIDED_QUALITY > quality {
                         quality = GLIDE_ELIDED_QUALITY;
                     }
+                }
+            }
+        };
+
+        let rk = loose_key(&r);
+        if !rk.is_empty() {
+            score_key(&rk);
+        }
+        if !e.aliases.is_empty() {
+            let has_ksha = e.word.contains("\u{0915}\u{094D}\u{0937}");
+            let mut seen_aliases: Vec<String> = Vec::with_capacity(e.aliases.len());
+            for alias in &e.aliases {
+                let ak = loose_key_mode(alias, has_ksha);
+                if !ak.is_empty() && ak != rk && !seen_aliases.contains(&ak) {
+                    score_key(&ak);
+                    seen_aliases.push(ak);
                 }
             }
         }
@@ -5410,6 +5414,7 @@ impl NepaliMorphologyEngine {
         }
         let tables = engine_tables();
         let mut best: OrderedMap<f64> = OrderedMap::new();
+        let mut rom_cache: HashMap<String, Vec<RomanMatch>> = HashMap::new();
         let mut offer = |word: String, score: f64| {
             let normalized = normalize_devanagari(&word).into_owned();
             if best.get(&normalized).is_none_or(|&old| score > old) {
@@ -5440,7 +5445,10 @@ impl NepaliMorphologyEngine {
                     );
                 }
             }
-            for m in lookup_romanized(lexicon, stem_latin) {
+            let matches = rom_cache
+                .entry(stem_latin.to_owned())
+                .or_insert_with(|| lookup_romanized(lexicon, stem_latin));
+            for m in matches.iter() {
                 if m.quality < MIN_STEM_QUALITY {
                     continue;
                 }
@@ -5476,7 +5484,10 @@ impl NepaliMorphologyEngine {
                 continue;
             }
             for probe in Self::verb_infinitive_probes(stem_latin, suf) {
-                for m in lookup_romanized(lexicon, &probe) {
+                let matches = rom_cache
+                    .entry(probe.clone())
+                    .or_insert_with(|| lookup_romanized(lexicon, &probe));
+                for m in matches.iter() {
                     let min_q = if suf.require_exact_stem {
                         1.0
                     } else {
@@ -5485,10 +5496,10 @@ impl NepaliMorphologyEngine {
                     if m.quality < min_q || !Self::is_verb_infinitive(&m.entry.word) {
                         continue;
                     }
-                    let fidelity = Self::stem_phonetic_fidelity(&probe, &m);
+                    let fidelity = Self::stem_phonetic_fidelity(&probe, m);
                     if utf16_len(&probe) >= 4
                         && fidelity < MIN_STEM_FIDELITY
-                        && !Self::drops_only_aspiration(&probe, &m)
+                        && !Self::drops_only_aspiration(&probe, m)
                     {
                         continue;
                     }
@@ -5576,14 +5587,14 @@ impl NepaliMorphologyEngine {
                 continue;
             }
             for probe in Self::verb_infinitive_probes(stem_latin, suf) {
-                for m in lookup_romanized(lexicon, &probe) {
+                for m in &lookup_romanized(lexicon, &probe) {
                     if m.quality < MIN_STEM_QUALITY || !Self::is_verb_infinitive(&m.entry.word) {
                         continue;
                     }
-                    let fidelity = Self::stem_phonetic_fidelity(&probe, &m);
+                    let fidelity = Self::stem_phonetic_fidelity(&probe, m);
                     if utf16_len(&probe) >= 4
                         && fidelity < MIN_STEM_FIDELITY
-                        && !Self::drops_only_aspiration(&probe, &m)
+                        && !Self::drops_only_aspiration(&probe, m)
                     {
                         continue;
                     }

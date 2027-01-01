@@ -175,7 +175,9 @@ where
     )
 }
 
-/// Convenience allocating variant of [`distance_with_scratch`].
+/// Zero-allocation stack-buffered variant of [`distance`] for typical short words (< 64 UTF-16
+/// code units), falling back to heap allocation for longer inputs.
+#[allow(clippy::too_many_arguments)]
 pub fn distance<FS, FI, FD>(
     a: &str,
     b: &str,
@@ -190,6 +192,49 @@ where
     FI: FnMut(u16, u16) -> f64,
     FD: FnMut(u16, u16) -> f64,
 {
+    const STACK_CAP: usize = 64;
+    let mut a_stack = [0u16; STACK_CAP];
+    let mut b_stack = [0u16; STACK_CAP];
+    let mut a_len = 0usize;
+    let mut b_len = 0usize;
+    let mut fits = true;
+    for u in a.encode_utf16() {
+        if a_len < STACK_CAP {
+            a_stack[a_len] = u;
+            a_len += 1;
+        } else {
+            fits = false;
+            break;
+        }
+    }
+    if fits {
+        for u in b.encode_utf16() {
+            if b_len < STACK_CAP - 1 {
+                b_stack[b_len] = u;
+                b_len += 1;
+            } else {
+                fits = false;
+                break;
+            }
+        }
+    }
+    if fits {
+        let mut b0 = [0.0f64; STACK_CAP];
+        let mut b1 = [0.0f64; STACK_CAP];
+        let mut b2 = [0.0f64; STACK_CAP];
+        return distance_utf16_with_bufs(
+            &a_stack[..a_len],
+            &b_stack[..b_len],
+            max_cost,
+            &mut b0[..=b_len],
+            &mut b1[..=b_len],
+            &mut b2[..=b_len],
+            substitution,
+            insertion,
+            deletion,
+            transposition,
+        );
+    }
     let a_u16: Vec<u16> = a.encode_utf16().collect();
     let b_u16: Vec<u16> = b.encode_utf16().collect();
     let needed = b_u16.len() + 1;

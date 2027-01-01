@@ -57,13 +57,22 @@ impl SensitiveTokenFilter {
     /// Returns `true` if `token` is safe to consider as a learnable single-word vocabulary item.
     pub fn is_learnable(token: &str) -> bool {
         let trimmed = kotlin_trim(token);
-        let len_u16 = utf16_len(trimmed);
-        if len_u16 == 0 || len_u16 > MAX_TOKEN_LENGTH {
+        if trimmed.is_empty() {
             return false;
         }
-
-        let chars: Vec<char> = trimmed.chars().collect();
-        let last_index = chars.len() - 1;
+        let mut chars = ['\0'; MAX_TOKEN_LENGTH];
+        let mut char_count = 0usize;
+        let mut len_u16 = 0usize;
+        for c in trimmed.chars() {
+            len_u16 += c.len_utf16();
+            if len_u16 > MAX_TOKEN_LENGTH {
+                return false;
+            }
+            chars[char_count] = c;
+            char_count += 1;
+        }
+        let chars = &chars[..char_count];
+        let last_index = char_count - 1;
 
         let mut has_latin = false;
         let mut has_devanagari = false;
