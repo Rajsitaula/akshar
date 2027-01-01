@@ -28,6 +28,9 @@
 	import { CC0_CONSENT_KEY, readSessionConsent } from '$lib/client/sessionConsent';
 	import engineManifest from '$lib/engine/generated/akshar-core.manifest.json';
 	import { pickText } from '$lib/i18n';
+	import KeyBuddy, { type BuddyMood } from '$lib/components/play/KeyBuddy.svelte';
+	import { letterRound } from '$lib/components/play/letters';
+	import LetterTrail from '$lib/components/play/LetterTrail.svelte';
 	import PreetiTool from '$lib/playground/PreetiTool.svelte';
 	import {
 		buildLegacySubmission,
@@ -53,7 +56,6 @@
 		parseTaskPayload,
 		resolvePlaygroundSelectionFromUrl,
 		SENTENCE_ISSUE_CATEGORIES,
-		SESSION_GOAL_DEFAULT,
 		TEXT_GAME_MODES,
 		VOCAB_VERDICT_OPTIONS,
 		type AnswerDraft,
@@ -67,6 +69,21 @@
 	import { REGION_OPTIONS } from '$lib/vocabTaxonomy';
 
 	const MIXED_FETCH_LIMIT = 24;
+
+	/** One small sign per game in the chooser. */
+	const GAME_SIGNS: Record<PlaygroundSelection, string> = {
+		mixed: 'अ+',
+		transliteration: 'a→अ',
+		reverse_transliteration: 'अ→a',
+		translation: 'A⇄अ',
+		word_correction: 'हि→ही',
+		best_suggestion: 'क ख',
+		sentence_improvement: 'अ…।',
+		vocabulary_verify: 'अ?',
+		voice_prompt: 'अ))',
+		voice_verify: '((अ',
+		roman_nepali_verify: 'a=अ'
+	};
 
 	const prefs = usePreferences();
 	const isNe = $derived(prefs.locale === 'ne');
@@ -104,9 +121,7 @@
 	let apiStatus = $state<'loading' | 'live' | 'practice'>('loading');
 
 	// Round progress state
-	let sessionGoal = $state(SESSION_GOAL_DEFAULT);
 	let sessionCompleted = $state(0);
-	let sessionMilestoneReached = $state(false);
 	let promptEpoch = $state(0);
 
 	// Mixed queue and per-mode queues
@@ -283,7 +298,19 @@
 		return false;
 	});
 
-	const progressRatio = $derived(Math.min(1, sessionCompleted / Math.max(1, sessionGoal)));
+	const roundComplete = $derived(letterRound(sessionCompleted).complete);
+	const nothingLeft = $derived(!loadingTasks && !ownMode && (queueExhausted || !activeTask));
+	const buddyMood = $derived<BuddyMood>(
+		loadingTasks || submitting
+			? 'think'
+			: formError
+				? 'think'
+				: feedback?.tone === 'success'
+					? 'happy'
+					: nothingLeft
+						? 'rest'
+						: 'idle'
+	);
 	const varietyRegions = REGION_OPTIONS.filter((r) => r.group === 'variety');
 	const provinceRegions = REGION_OPTIONS.filter((r) => r.group === 'province');
 
@@ -615,9 +642,6 @@
 
 	function recordSessionCompletion() {
 		sessionCompleted += 1;
-		if (sessionCompleted === sessionGoal) {
-			sessionMilestoneReached = true;
-		}
 	}
 
 	async function refreshPoints() {
@@ -627,11 +651,6 @@
 		} catch {
 			// Keep existing points snapshot if refresh fails.
 		}
-	}
-
-	function startAnotherRound() {
-		sessionGoal += SESSION_GOAL_DEFAULT;
-		sessionMilestoneReached = false;
 	}
 
 	function resetTurnstile() {
@@ -978,38 +997,36 @@
 			<NepaliUnicodePhoneticPreview />
 		</section>
 	{:else}
+		<LetterTrail locale={prefs.locale} count={sessionCompleted} />
+
 		<header class="play-head">
-			<h1>{t('Nepali practice', 'नेपाली अभ्यास')}</h1>
-			<p class="lead-line">
-				{t('One quick question at a time.', 'एक पटकमा एउटा सजिलो प्रश्न।')}
-			</p>
+			<div class="play-title">
+				<h1>{t('Nepali practice', 'नेपाली अभ्यास')}</h1>
+				{#if feedback}
+					{#key feedback.key}
+						<p class={`feedback-line ${feedback.tone}`} role="status" aria-live="polite">
+							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+								{#if feedback.tone === 'success'}
+									<path d="m5 13 4 4L19 7" />
+								{:else}
+									<path d="M5 12h14M13 6l6 6-6 6" />
+								{/if}
+							</svg>
+							<span>
+								{roundComplete && feedback.tone === 'success'
+									? t('All 8 letters! New ones come next.', '८ वटै अक्षर जम्मा भए! अब नयाँ अक्षर आउँछन्।')
+									: feedback.text}
+							</span>
+						</p>
+					{/key}
+				{:else}
+					<p class="lead-line">
+						{t('Answer and collect letters.', 'उत्तर दिनुहोस्, अक्षर जम्मा गर्नुहोस्।')}
+					</p>
+				{/if}
+			</div>
+			<div class="play-buddy"><KeyBuddy mood={buddyMood} hop={sessionCompleted} /></div>
 		</header>
-
-		<div
-			class="progress-track"
-			role="progressbar"
-			aria-label={t('Progress', 'प्रगति')}
-			aria-valuemin={0}
-			aria-valuemax={sessionGoal}
-			aria-valuenow={Math.min(sessionCompleted, sessionGoal)}
-		>
-			<div class="progress-fill" style:transform={`scaleX(${progressRatio})`}></div>
-		</div>
-
-		{#if feedback}
-			{#key feedback.key}
-				<p class={`feedback-line ${feedback.tone}`} role="status" aria-live="polite">
-					<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-						{#if feedback.tone === 'success'}
-							<path d="m5 13 4 4L19 7" />
-						{:else}
-							<path d="M5 12h14M13 6l6 6-6 6" />
-						{/if}
-					</svg>
-					<span>{feedback.text}</span>
-				</p>
-			{/key}
-		{/if}
 
 		{#if isEmbeddedPanel}
 			<div class="embedded-nav">
@@ -1631,30 +1648,9 @@
 			</section>
 		{/if}
 
-		{#if sessionMilestoneReached}
-			<p class="milestone-line" role="status" aria-live="polite">
-				<span>
-					{t(
-						`${formatNumber(sessionCompleted)} done! Keep going?`,
-						`${formatNumber(sessionCompleted)} वटा सकियो! अझै खेल्नुहुन्छ?`
-					)}
-				</span>
-				<button type="button" class="inline-link-btn" onclick={startAnotherRound}>
-					{t('8 more', 'अर्को ८')}
-				</button>
-			</p>
-		{/if}
-
-		{#if sessionCompleted > 0}
+		{#if sessionCompleted > 0 && (sessionUser || features?.accounts)}
 			<p class="quiet-status" aria-live="polite">
-				<span>
-					{t(
-						`${formatNumber(sessionCompleted)} of ${formatNumber(sessionGoal)} done`,
-						`${formatNumber(sessionGoal)} मध्ये ${formatNumber(sessionCompleted)} सकियो`
-					)}
-				</span>
 				{#if sessionUser}
-					<span aria-hidden="true">·</span>
 					<span>
 						{t(
 							`${formatNumber(points?.balances.verified ?? 0)} points`,
@@ -1669,8 +1665,7 @@
 					</span>
 					<span aria-hidden="true">·</span>
 					<a href="/profile">{t('Profile', 'प्रोफाइल')}</a>
-				{:else if features?.accounts}
-					<span aria-hidden="true">·</span>
+				{:else}
 					<a href="/signin?returnTo=%2Fplayground">
 						{t('Sign in to save points', 'अङ्क जोड्न साइन इन गर्नुहोस्')}
 					</a>
@@ -1722,7 +1717,8 @@
 						aria-pressed={selection === 'mixed'}
 						onclick={() => void selectGame('mixed')}
 					>
-						{t('Mixed games (all text)', 'मिश्रित खेल (सबै लेखाइ)')}
+						<span class="game-sign" lang="ne" aria-hidden="true">{GAME_SIGNS.mixed}</span>
+						<span>{t('A bit of everything', 'सबै मिसाएर')}</span>
 					</button>
 					{#each GAME_MODES as mode (mode.id)}
 						<button
@@ -1731,7 +1727,8 @@
 							aria-pressed={selection === mode.id}
 							onclick={() => void selectGame(mode.id)}
 						>
-							{pickText(prefs.locale, mode.shortEn, mode.shortNe)}
+							<span class="game-sign" lang="ne" aria-hidden="true">{GAME_SIGNS[mode.id]}</span>
+							<span>{pickText(prefs.locale, mode.shortEn, mode.shortNe)}</span>
 						</button>
 					{/each}
 				</div>
@@ -1832,6 +1829,24 @@
 		max-width: var(--container-max);
 	}
 
+	/* The buddy sits on the top edge of the question card. */
+	.play-head {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.play-title {
+		min-height: 4.2rem;
+	}
+
+	.play-buddy {
+		flex: none;
+		width: clamp(4.75rem, 20vw, 6rem);
+		margin: 0 1rem -0.95rem 0;
+	}
+
 	.play-head h1 {
 		font-size: clamp(1.45rem, 4.5vw, 1.9rem);
 		margin: 0 0 0.18rem;
@@ -1841,24 +1856,6 @@
 		margin: 0;
 		font-size: 0.95rem;
 		color: var(--ink-secondary);
-	}
-
-	/* Thin progress bar without a box */
-	.progress-track {
-		width: 100%;
-		height: 6px;
-		border-radius: var(--radius-pill);
-		background: var(--surface-container-highest);
-		overflow: hidden;
-	}
-
-	.progress-fill {
-		width: 100%;
-		height: 100%;
-		border-radius: var(--radius-pill);
-		background: var(--accent-primary);
-		transform-origin: left center;
-		transition: transform var(--motion-spatial-default);
 	}
 
 	.feedback-line {
@@ -1982,6 +1979,27 @@
 		line-height: 1.55;
 	}
 
+	/* Answers and Send are keys: a visible edge that goes down when pressed. */
+	.choice-btn,
+	.main-btn {
+		--edge: var(--surface-container-highest);
+		box-shadow: 0 4px 0 var(--edge);
+	}
+
+	.main-btn {
+		--edge: var(--accent-primary-hover);
+	}
+
+	.choice-btn.selected {
+		--edge: var(--accent-primary);
+	}
+
+	.choice-btn:active,
+	.main-btn:active:not(:disabled) {
+		transform: translateY(3px);
+		box-shadow: 0 1px 0 var(--edge);
+	}
+
 	/* Choice buttons for Pick the best word & Is it a word */
 	.choice-grid {
 		display: grid;
@@ -2012,7 +2030,8 @@
 			background-color var(--motion-effects-fast),
 			border-color var(--motion-effects-fast),
 			color var(--motion-effects-fast),
-			border-radius var(--motion-spatial-fast);
+			transform var(--motion-effects-fast),
+			box-shadow var(--motion-effects-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
@@ -2022,7 +2041,6 @@
 	}
 
 	.choice-btn.selected {
-		border-radius: var(--radius-pill);
 		border-color: var(--accent-primary);
 		background: var(--primary-container);
 		color: var(--on-primary-container);
@@ -2121,8 +2139,7 @@
 		color: var(--ink-muted);
 	}
 
-	/* Quiet milestone & post-first-answer status line */
-	.milestone-line,
+	/* Quiet points line after the first answer */
 	.quiet-status {
 		margin: 0;
 		display: flex;
@@ -2131,11 +2148,6 @@
 		gap: 0.45rem;
 		font-size: 0.88rem;
 		color: var(--ink-muted);
-	}
-
-	.milestone-line {
-		color: var(--status-success);
-		font-weight: 600;
 	}
 
 	.quiet-status a,
@@ -2205,13 +2217,16 @@
 
 	.game-list {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(11.5rem, 100%), 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 0.45rem;
 	}
 
 	.game-item {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
 		min-height: 44px;
-		padding: 0.5rem 0.9rem;
+		padding: 0.7rem 0.9rem;
 		border: 1px solid transparent;
 		border-radius: var(--radius-md);
 		background: var(--surface-container-lowest);
@@ -2229,8 +2244,15 @@
 		}
 	}
 
+	.game-sign {
+		color: var(--accent-primary-text);
+		font-family: var(--font-display);
+		font-size: 1.3rem;
+		font-weight: 700;
+		line-height: 1.5;
+	}
+
 	.game-item.active {
-		border-radius: var(--radius-pill);
 		background: var(--secondary-container);
 		color: var(--on-secondary-container);
 	}

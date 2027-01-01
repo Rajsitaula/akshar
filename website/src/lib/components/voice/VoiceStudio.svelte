@@ -54,6 +54,8 @@
 		onSignedOut?: () => void;
 		onCollectionClosed?: () => void;
 		onSwitchToVerify?: () => void;
+		/** Passed on from the recorder: microphone on, and its loudness from 0 to 1. */
+		onActivity?: (recording: boolean, level: number) => void;
 	}
 
 	let {
@@ -64,7 +66,8 @@
 		onSubmitted,
 		onSignedOut,
 		onCollectionClosed,
-		onSwitchToVerify
+		onSwitchToVerify,
+		onActivity
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -610,7 +613,8 @@
 		{/if}
 
 		{#if lastSent}
-			<p class="sent-line" role="status">
+			<!-- On screen the buddy and the letters say it. -->
+			<p class="sr-only" role="status">
 				{t(
 					`Sent (${formatNumber(lastSent.count, locale)})`,
 					`पठाइयो (${formatNumber(lastSent.count, locale)})`
@@ -690,6 +694,7 @@
 						disabled={submitting || consentState === 'failed'}
 						beforeStart={ensureReadyToRecord}
 						onTake={handleTake}
+						{onActivity}
 					/>
 				{/key}
 
@@ -985,15 +990,6 @@
 
 	.text-action:hover {
 		text-decoration: underline;
-	}
-
-	.sent-line {
-		margin: 0;
-		text-align: center;
-		font-size: var(--type-meta);
-		font-weight: 600;
-		color: var(--status-success);
-		font-variant-numeric: tabular-nums;
 	}
 
 	.loading-row {

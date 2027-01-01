@@ -549,13 +549,13 @@
 		}
 	}
 
-	@media (max-width: 63.99rem) {
+	@media (max-width: 71.99rem) {
 		.hide-md {
 			display: none;
 		}
 	}
 
-	@media (min-width: 64rem) {
+	@media (min-width: 72rem) {
 		.desktop-nav {
 			display: flex;
 		}

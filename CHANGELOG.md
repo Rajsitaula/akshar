@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Burmese (Myanmar) keyboard** for Nepali speakers who also write Burmese: add it under **Settings > Languages & Layouts**. Standard Unicode key order, Burmese digits and punctuation. Typing only: no word suggestions, spell check or swipe typing.
 
 ### Website
+- **Playful Playground and Voice Lab**: a small Akshar key with a face reacts to what you do, and its mouth follows your voice while you record. Each answer or recording earns the next letter of the Nepali alphabet, eight to a row. Answers and the Send button press down like keys, and every game has its own sign. Nothing moves for people who ask their device for less motion.
+- **Top menu** no longer cuts off "Get Akshar" on medium-wide screens.
 - **Much simpler word pages**: Check, Fix and Add, one thing on each screen, in plain words. Checking shows one word and a few large buttons. Every Nepali box also takes English letters and offers the Nepali words to tap. Extra questions are under "More".
 - **224 new sentences in the Voice Lab** (Mozilla Common Voice, CC0), so volunteers no longer all read the same few. The prompts in English and in English letters are retired; recordings already made stay as they are.
 - **One consent box on every page**: a single tick with its points in one sentence, never ticked in advance, and the full wording one tap away. The separate boxes for publishing a recording and showing a name are gone, so new recordings are never published and carry no name.

@@ -32,7 +32,6 @@ export type VocabVerdict = 'valid' | 'regional' | 'misspelling' | 'not_a_word';
 
 export const CONSENT_TEXT_VERSION = 'cc0-1.0-v1';
 export const CLIENT_BUILD = 'web-playground-v1';
-export const SESSION_GOAL_DEFAULT = 8;
 
 export interface GameModeSpec {
 	id: GameModeId;
