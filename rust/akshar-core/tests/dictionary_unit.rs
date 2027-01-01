@@ -291,3 +291,136 @@ fn shipped_assets_load_and_answer_core_queries() {
     assert!(scores[&preds[0].word] >= 1.0);
     let _ = typing.replacement_stands("नमस्ते", "नेपाल", Some("मेरो"), None);
 }
+
+#[test]
+fn english_from_tsv_matches_from_rows_on_edge_cases() {
+    use akshar_core::dictionary::{parse_dictionary_tsv, EnglishLexicon, MixedCaseNames};
+    use akshar_core::traits::EnglishLexiconStore;
+
+    let cases = [
+        "\u{FEFF}# akshar-dict-v1 locale=en-US\r\n\
+         word\tfreq\tflags\r\n\
+         Apple\t100\t16\r\n\
+         Apple\t200\t36\r\n\
+         apple\t50\t1\r\n\
+         Banana\t128\t0\r\n\
+         BANANA\t255\t0\r\n\
+         don't\t150\t0\r\n\
+         co-op\r\n\
+           zebra  \t10\t0\r\n",
+        "नेपाल\t100000\t0\n\
+         hello   5000   0\n\
+         Hello\t500\t1\n\
+         world\n\
+         world\t2000\t0\n\
+         Zero\t0\t-3\n\
+         Neg\t-10\t0\n",
+        "\u{FEFF}# comments only\n\n   \n",
+    ];
+    let queries = [
+        "apple", "Apple", "banana", "Banana", "don't", "co-op", "zebra", "hello", "Hello", "world",
+        "zero", "Zero", "neg", "Neg", "the",
+    ];
+    for tsv in cases {
+        let fast = EnglishLexicon::from_tsv(tsv, "", "");
+        let rows = parse_dictionary_tsv(tsv, 100, None);
+        let reference = EnglishLexicon::from_rows(&rows, &[], MixedCaseNames::empty());
+        assert_eq!(
+            fast.uses_built_in_starter(),
+            reference.uses_built_in_starter()
+        );
+        assert_eq!(fast.size(), reference.size());
+        assert_eq!(fast.top_words(100, true), reference.top_words(100, true));
+        assert_eq!(fast.top_words(100, false), reference.top_words(100, false));
+        for q in queries {
+            assert_eq!(
+                fast.is_known_word(q),
+                reference.is_known_word(q),
+                "known({q})"
+            );
+            assert_eq!(fast.frequency_of(q), reference.frequency_of(q), "freq({q})");
+            assert_eq!(
+                fast.is_possibly_offensive(q),
+                reference.is_possibly_offensive(q),
+                "off({q})"
+            );
+            let pfx: String = q.chars().take(2).collect();
+            assert_eq!(
+                fast.words_with_prefix(&pfx, 10, true),
+                reference.words_with_prefix(&pfx, 10, true),
+                "prefix({pfx})"
+            );
+            assert_eq!(
+                fast.suggest(q, None, 5, false, true, None).unwrap(),
+                reference.suggest(q, None, 5, false, true, None).unwrap(),
+                "suggest({q})"
+            );
+        }
+    }
+}
+
+#[test]
+fn sorted_lines_mixed_case_names_and_misspelling_edge_cases() {
+    use akshar_core::dictionary::{parse_dictionary_tsv, CoreLexicon, MixedCaseNames, SortedLines};
+    use akshar_core::traits::NepaliLexiconStore;
+
+    // SortedLinesTest
+    let lines = SortedLines::from_text("# header\nab\tx\nabc\ty z\nb\nbcd\tw");
+    for key in ["ab", "abc", "b", "bcd"] {
+        assert!(lines.contains(key), "{key}");
+    }
+    for key in ["", "a", "abcd", "bc", "c", "# header", "header", "x"] {
+        assert!(!lines.contains(key), "{key}");
+    }
+    assert_eq!(lines.value_of("ab"), Some("x"));
+    assert_eq!(lines.value_of("abc"), Some("y z"));
+    assert_eq!(lines.value_of("bcd"), Some("w"));
+    assert_eq!(lines.value_of("a"), None);
+    for empty in ["", "# header", "# header\n"] {
+        let sl = SortedLines::from_text(empty);
+        assert!(sl.is_empty());
+        assert!(!sl.contains("a"));
+    }
+
+    // MixedCaseNamesTest
+    let list = [
+        "DishHome",
+        "McDonald",
+        "WorldLink",
+        "YouTube",
+        "connectIPS",
+        "eSewa",
+        "iPhone",
+    ];
+    let names = MixedCaseNames::from_text(&format!("# header\n# second\n{}\n", list.join("\n")));
+    for name in list {
+        assert!(names.contains(name), "{name}");
+    }
+    for other in [
+        "", "e", "esewa", "ESEWA", "eSewaa", "eSew", "YouTub", "Youtube", "zZz", "aAa", "header",
+        "e-Sewa",
+    ] {
+        assert!(!names.contains(other), "{other}");
+    }
+    assert!(names.contains("ESewa"));
+    assert!(names.contains("IPhone"));
+    assert!(!names.contains("WORLDLink"));
+    assert!(MixedCaseNames::from_text("eSewa").contains("eSewa"));
+
+    // MisspelledWordTest
+    let lex = CoreLexicon::starter();
+    assert!(lex.misspelled_words("namte")[0].is_confident);
+    assert!(!lex.misspelled_words("maste").iter().any(|m| m.is_confident));
+    assert!(lex.misspelled_words("ma").is_empty());
+    assert!(lex.misspelled_words("").is_empty());
+    assert!(!lex
+        .misspelled_words("xetri")
+        .iter()
+        .any(|m| m.entry.word == "क्षेत्र"));
+
+    // AksharDictionaryLoader scaling test
+    let tsv = "# akshar-dict-v1 locale=ne-NP\nको\t255\t0\nतपाई\t172\t2\nदुर्लभ\t108\t0\n";
+    let rows = parse_dictionary_tsv(tsv, 100, None);
+    let freqs: Vec<u16> = rows.iter().map(|r| r.frequency).collect();
+    assert_eq!(freqs, vec![1000, 675, 424]);
+}
