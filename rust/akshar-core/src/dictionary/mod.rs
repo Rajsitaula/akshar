@@ -14,9 +14,41 @@
 
 //! Dictionary subsystem (owned by Part 2: `dictionary`).
 //!
-//! Implementers add `akd.rs`, `aklm.rs`, `aliases.rs`, `core_lexicon.rs`,
-//! `eligibility.rs`, `english.rs`, `names.rs`, and `starter_data.rs` in this folder
-//! implementing [`NepaliLexiconStore`], [`EnglishLexiconStore`], and [`LanguageModelStore`].
+//! Implements [`NepaliLexiconStore`], [`EnglishLexiconStore`], and [`LanguageModelStore`]
+//! mirroring Kotlin's `AksharBinaryLexicon`, `NepaliCoreLexicon`, `LexiconEligibility`,
+//! `LexiconAliases`, `MixedCaseNames`, `SortedLines`, `MisspellingIndex`, `EnglishWordEngine`,
+//! `AksharNgramLanguageModel`, `AksharMixtureLanguageModel`, `NepaliLmText`, and
+//! `NepaliTypingLanguageModel`.
+
+pub mod akd;
+pub mod aklm;
+pub mod aliases;
+pub mod core_lexicon;
+pub mod eligibility;
+pub mod english;
+pub mod misspelling;
+pub mod names;
+pub mod starter_data;
+pub(crate) mod text;
+
+pub use akd::{devanagari_skeleton, encode_akd, with_recognition_tail, AkdLexicon, DictionaryRow};
+pub use aklm::{
+    AklmModel, LmText, MixtureLanguageModel, ModelNextWordRule, TypingLanguageModel,
+    TypingLanguageModelConfig,
+};
+pub use aliases::{alias_kind_of_label, LexiconAliasTable, SortedLines};
+pub use core_lexicon::{
+    parse_bigrams_tsv, parse_dictionary_tsv, Bigram, CoreLexicon, RomanMatch, Trigram,
+    SWIPE_MIN_FREQUENCY,
+};
+pub use eligibility::{
+    eligibility_of, eligibility_of_personal, eligibility_of_tier, eligibility_without_tiers,
+    merge_flags, merged_tier_bits, policy_rank_class, with_tier, without_tier_code,
+    EligibilityTable,
+};
+pub use english::{is_word_token, EnglishCorrection, EnglishLexicon};
+pub use names::MixedCaseNames;
+pub use starter_data::ENGLISH_CODE_SWITCH_WORDS;
 
 use crate::error::{CoreError, CoreResult};
 use crate::traits::{EnglishLexiconStore, LanguageModelStore, NepaliLexiconStore, OverlayView};
@@ -25,30 +57,74 @@ use crate::types::{
     LexiconEntry, LexiconFeature, LmPrediction, MisspellingMatch,
 };
 
-/// Loader entrypoint stub for `AKD1` v1 + starter + alias/roman tables (Part 2 replaces body).
+/// Loads the Nepali lexicon combining starter entries, optional `AKD1` binary lexicon,
+/// optional correction aliases (`akshar_ne_aliases_v1.tsv`), optional Roman spellings
+/// (`akshar_ne_roman_v1.tsv`), and eligibility configuration.
 pub fn load_nepali_lexicon(
-    _akd: Option<Bytes>,
-    _aliases_tsv: Option<&str>,
-    _roman_tsv: Option<&str>,
-    _eligibility: EligibilityConfig,
+    akd: Option<Bytes>,
+    aliases_tsv: Option<&str>,
+    roman_tsv: Option<&str>,
+    eligibility: EligibilityConfig,
 ) -> CoreResult<Box<dyn NepaliLexiconStore>> {
-    Err(CoreError::unsupported("dictionary", "load_nepali_lexicon"))
+    let mut lexicon = CoreLexicon::starter();
+    if let Some(bytes) = akd {
+        let binary = AkdLexicon::from_bytes(bytes, true)?;
+        lexicon = lexicon.with_binary_index(binary);
+    }
+    let mut table = match aliases_tsv {
+        Some(text) if !text.is_empty() => LexiconAliasTable::parse(text),
+        _ => LexiconAliasTable::empty(),
+    };
+    if let Some(roman) = roman_tsv {
+        if !roman.is_empty() {
+            table = table.with_roman_spellings(roman);
+        }
+    }
+    if !table.is_empty() {
+        lexicon = lexicon.with_aliases(table);
+    }
+    lexicon = lexicon.with_eligibility(eligibility);
+    Ok(Box::new(lexicon))
 }
 
-/// Loader entrypoint stub for `akshar_en_v1.tsv` + `akshar_names_v1.txt` (Part 2 replaces body).
+/// Loads the English word engine from optional `akshar_en_v1.tsv` and optional `akshar_names_v1.txt`.
 pub fn load_english_lexicon(
-    _tsv: Option<&str>,
-    _names_txt: Option<&str>,
+    tsv: Option<&str>,
+    names_txt: Option<&str>,
 ) -> CoreResult<Box<dyn EnglishLexiconStore>> {
-    Err(CoreError::unsupported("dictionary", "load_english_lexicon"))
+    let names_str = names_txt.unwrap_or("");
+    let engine = match tsv {
+        Some(content) => EnglishLexicon::from_tsv(content, "", names_str),
+        None => {
+            let names = if names_str.is_empty() {
+                MixedCaseNames::empty()
+            } else {
+                MixedCaseNames::from_text(names_str)
+            };
+            EnglishLexicon::built_in(names)
+        }
+    };
+    Ok(Box::new(engine))
 }
 
-/// Loader entrypoint stub for one or more `AKLM` v1 files (Part 2 replaces body).
-pub fn load_language_model(_aklm_files: &[Bytes]) -> CoreResult<Box<dyn LanguageModelStore>> {
-    Err(CoreError::unsupported("dictionary", "load_language_model"))
+/// Loads one `AKLM` v1 model or a probability mixture of multiple `AKLM` v1 models.
+pub fn load_language_model(aklm_files: &[Bytes]) -> CoreResult<Box<dyn LanguageModelStore>> {
+    match aklm_files {
+        [] => Err(CoreError::InvalidArgument(
+            "at least one AKLM file is required",
+        )),
+        [single] => Ok(Box::new(AklmModel::load(single.clone(), true)?)),
+        many => {
+            let mut models = Vec::with_capacity(many.len());
+            for bytes in many {
+                models.push(AklmModel::load(bytes.clone(), true)?);
+            }
+            Ok(Box::new(MixtureLanguageModel::of(models, None)?))
+        }
+    }
 }
 
-/// Skeleton stub implementing [`NepaliLexiconStore`].
+/// Skeleton stub implementing [`NepaliLexiconStore`] (retained for [`crate::EngineSubsystems::stub`]).
 #[derive(Debug, Default)]
 pub struct StubNepaliLexicon {
     eligibility: EligibilityConfig,
@@ -184,7 +260,7 @@ impl NepaliLexiconStore for StubNepaliLexicon {
     }
 }
 
-/// Skeleton stub implementing [`EnglishLexiconStore`].
+/// Skeleton stub implementing [`EnglishLexiconStore`] (retained for [`crate::EngineSubsystems::stub`]).
 #[derive(Debug, Default)]
 pub struct StubEnglishLexicon;
 
@@ -292,27 +368,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn loaders_return_unsupported_without_panicking() {
-        assert!(matches!(
-            load_nepali_lexicon(None, None, None, EligibilityConfig::default()),
-            Err(CoreError::Unsupported {
-                component: "dictionary",
-                operation: "load_nepali_lexicon"
-            })
-        ));
-        assert!(matches!(
-            load_english_lexicon(None, None),
-            Err(CoreError::Unsupported {
-                component: "dictionary",
-                operation: "load_english_lexicon"
-            })
-        ));
+    fn loaders_work_on_starter_data_and_reject_empty_lm() {
+        let ne = load_nepali_lexicon(None, None, None, EligibilityConfig::default())
+            .expect("starter nepali lexicon loads");
+        assert!(ne.word_count() > 1_000);
+        assert!(ne.contains("नमस्ते"));
+        assert!(ne.bigram_weight("मेरो", "नाम") > 0);
+
+        let en = load_english_lexicon(None, None).expect("starter english lexicon loads");
+        assert!(en.size() > 400);
+        assert!(en.is_known_word("hello"));
+
         assert!(matches!(
             load_language_model(&[]),
-            Err(CoreError::Unsupported {
-                component: "dictionary",
-                operation: "load_language_model"
-            })
+            Err(CoreError::InvalidArgument(_))
         ));
     }
 
