@@ -19,6 +19,15 @@
 //! [`OverlayStore`], [`MorphologyAnalyzer`], [`AutocorrectEngineTrait`],
 //! [`WordPredictorTrait`], and [`VoicePostProcessor`].
 
+pub mod edit_distance;
+pub(crate) mod helpers;
+pub mod overlay;
+
+pub use overlay::{
+    OverlaySnapshot, PersonalizationNormalizer, Rejection, RomanizedChoice, SensitiveTokenFilter,
+    Shortcut, StagedWord, UserBigram, UserLexiconOverlay, UserWordUsage,
+};
+
 use std::sync::Arc;
 
 use crate::error::{CoreError, CoreResult};
