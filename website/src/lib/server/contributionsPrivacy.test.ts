@@ -6,7 +6,7 @@ import { GET, POST } from '../../routes/api/contributions/+server';
 import { POST as VOTE } from '../../routes/api/contributions/[id]/vote/+server';
 import { POST as REPORT } from '../../routes/api/contributions/[id]/report/+server';
 import { load as verifyLoad } from '../../routes/lab/verify/+page.server';
-import { load as labLoad } from '../../routes/lab/+page.server';
+import { load as wordsLoad } from '../../routes/lab/words/+page.server';
 
 /** Regression tests for finding F1: unauthenticated reads of quarantined and moderator-only data. */
 
@@ -152,18 +152,24 @@ describe('F1: GET /api/contributions without administrator authentication', () =
 	});
 
 	it('applies the same rule to the server-rendered Lab pages', async () => {
+		const visitor = {
+			request: new Request('http://localhost/lab/words'),
+			getClientAddress: () => '203.0.113.7'
+		};
 		const verify = (await verifyLoad({
+			...visitor,
 			url: new URL('http://localhost/lab/verify?status=disputed'),
 			locals: locals()
 		} as unknown as Parameters<typeof verifyLoad>[0])) as { items: Item[] };
 		expect(verify.items).toEqual([]);
 
 		const all = await verifyLoad({
+			...visitor,
 			url: new URL('http://localhost/lab/verify?status=all'),
 			locals: locals()
 		} as unknown as Parameters<typeof verifyLoad>[0]);
-		const home = await labLoad({} as unknown as Parameters<typeof labLoad>[0]);
-		for (const data of [all, home]) {
+		const words = await wordsLoad(visitor as unknown as Parameters<typeof wordsLoad>[0]);
+		for (const data of [all, words]) {
 			const text = JSON.stringify(data);
 			expect(text).not.toContain(NOTE);
 			expect(text).not.toContain('contentHash');

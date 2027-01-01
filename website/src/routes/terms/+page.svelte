@@ -72,8 +72,8 @@
 		<p>
 			{pickText(
 				prefs.locale,
-				'Voice Lab participation is strictly optional and restricted to adults aged 18 or older. Speech recordings are governed by a separate, itemized consent form covering storage, evaluation/training, public dataset release, and attribution choices. Voice recordings are never bundled silently with CC0 text submissions.',
-				'स्वर प्रयोगशालामा सहभागिता पूर्णतः ऐच्छिक हो र १८ वर्ष वा सोभन्दा माथिका वयस्कका लागि मात्र खुला छ। आवाज रेकर्डिङका लागि भण्डारण, मूल्याङ्कन/प्रशिक्षण, सार्वजनिक प्रकाशन र श्रेयसम्बन्धी अलग स्पष्ट सहमति फाराम लागू हुन्छ। आवाज रेकर्डिङहरू CC0 पाठ योगदानमा कहिल्यै गोप्य रूपमा मिसाइँदैनन्।'
+				'Voice Lab participation is strictly optional and restricted to adults aged 18 or older. Speech recordings are governed by their own consent, given with one tick that covers age, checking by people and software, storage and training. It does not cover publishing a recording or showing a name. Voice recordings are never bundled silently with CC0 text submissions.',
+				'स्वर प्रयोगशालामा सहभागिता पूर्णतः ऐच्छिक हो र १८ वर्ष वा सोभन्दा माथिका वयस्कका लागि मात्र खुला छ। आवाज रेकर्डिङका लागि छुट्टै सहमति लिइन्छ: एउटै चिह्नले उमेर, मानिस र सफ्टवेयरबाट जाँच, भण्डारण र प्रशिक्षण समेट्छ। रेकर्डिङ सार्वजनिक गर्ने वा नाम देखाउने कुरा यसमा पर्दैन। आवाज रेकर्डिङहरू CC0 पाठ योगदानमा कहिल्यै गोप्य रूपमा मिसाइँदैनन्।'
 			)}
 		</p>
 	</section>

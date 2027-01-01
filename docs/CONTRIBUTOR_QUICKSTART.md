@@ -32,8 +32,8 @@ Akshar welcomes contributions from developers, QA testers, typists, linguists, t
 - Report issues using the **[Bug Report Template](https://github.com/Rajsitaula/akshar/issues/new?template=bug_report.yml)** or **[Crash Report Template](https://github.com/Rajsitaula/akshar/issues/new?template=crash_report.yml)**.
 
 #### Track C: Typists, Linguists & Akshar Lab Reviewers (No Coding Required)
-- **Akshar Lab (`/lab`)**: Review and verify Romanized→Nepali transliteration pairs, dictionary entries, and natural Nepali sentences on the [Akshar Website](https://projectakshar.org/lab).
-- **Check Words (`/lab/words`)**: Say whether a word is valid, choose between spellings, tag regional words, and check sentences, Romanized mappings and word forms. "I do not know" is always an answer. Report a spelling or suggest something at `/lab/words/suggest`; add a missing word at `/lab/dictionary`. Answers are CC0-1.0 and are reviewed before anyone considers them for the dictionary.
+- **Akshar Lab (`/lab`)**: Three choices, no account needed: check words, fix a word, or add a word on the [Akshar Website](https://projectakshar.org/lab).
+- **Check Words (`/lab/words`)**: One word at a time, both from the word queue and from visitors. Say whether a word is valid, choose between spellings, tag regional words, and check sentences, Romanized mappings and word forms. "I do not know" is always an answer. Report a spelling or suggest something at `/lab/words/suggest`; add a missing word at `/lab/dictionary`. Answers are CC0-1.0 and are reviewed before anyone considers them for the dictionary.
 - **Bakaman Ergonomics**: Test traditional Bakaman (बकमान) layouts and report muscle-memory gaps via the **[Bakaman Layout Issue Template](https://github.com/Rajsitaula/akshar/issues/new?template=bakaman_layout.yml)**.
 - **Transliteration & Vocabulary**: Suggest missing words or corrections via **[Transliteration Template](https://github.com/Rajsitaula/akshar/issues/new?template=transliteration.yml)** or **[Nepali Suggestion Template](https://github.com/Rajsitaula/akshar/issues/new?template=nepali_suggestion.yml)**.
 

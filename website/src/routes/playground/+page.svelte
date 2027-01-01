@@ -5,15 +5,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
-	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
+	import NepaliInput from '$lib/components/NepaliInput.svelte';
 	import NepaliUnicodePhoneticPreview from '$lib/components/NepaliUnicodePhoneticPreview.svelte';
+	import SimpleConsent from '$lib/components/SimpleConsent.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
-	import {
-		ConnectedButtonGroup,
-		ExpressiveLoadingIndicator,
-		ExpressiveToggle,
-		type ConnectedButtonItem
-	} from '$lib/components/m3e';
+	import { ExpressiveLoadingIndicator, ExpressiveToggle } from '$lib/components/m3e';
 	import RomanNepaliVerifyPanel from '$lib/components/translit/RomanNepaliVerifyPanel.svelte';
 	import VoiceStudio from '$lib/components/voice/VoiceStudio.svelte';
 	import VoiceVerifyPanel from '$lib/components/voice/VoiceVerifyPanel.svelte';
@@ -29,14 +25,22 @@
 		type SessionUser,
 		type TextMode
 	} from '$lib/client/api';
-	import {
-		CC0_CONSENT_KEY,
-		readSessionConsent,
-		writeSessionConsent
-	} from '$lib/client/sessionConsent';
+	import { CC0_CONSENT_KEY, readSessionConsent } from '$lib/client/sessionConsent';
 	import engineManifest from '$lib/engine/generated/akshar-core.manifest.json';
-	import { insertTextAtCursor } from '$lib/formHelpers';
 	import { pickText } from '$lib/i18n';
+	import PreetiTool from '$lib/playground/PreetiTool.svelte';
+	import {
+		buildLegacySubmission,
+		LEGACY_MODES,
+		LEGACY_SENTENCE_TAGS,
+		needsRomanizedForm
+	} from '$lib/playground/legacy';
+	import {
+		buildMixedStarterTasks,
+		hasDraftAnswer,
+		interleaveTasksByMode,
+		missingTextModesForMix
+	} from '$lib/playground/mixed';
 	import {
 		buildSubmissionInput,
 		buildSubmissionPayload,
@@ -47,49 +51,50 @@
 		isPhoneticQueryParam,
 		isTextGameMode,
 		parseTaskPayload,
-		resolveInitialModeFromUrl,
+		resolvePlaygroundSelectionFromUrl,
 		SENTENCE_ISSUE_CATEGORIES,
 		SESSION_GOAL_DEFAULT,
+		TEXT_GAME_MODES,
 		VOCAB_VERDICT_OPTIONS,
 		type AnswerDraft,
-		type GameModeId,
 		type GameTask,
+		type PlaygroundSelection,
 		type SentenceIssueCategory,
 		type VocabVerdict
 	} from '$lib/playground/modes';
-	import {
-		buildLegacySubmission,
-		LEGACY_MODES,
-		LEGACY_SENTENCE_TAGS,
-		needsRomanizedForm
-	} from '$lib/playground/legacy';
 	import { getStarterTasksForMode } from '$lib/playground/starterTasks';
 	import { usePreferences } from '$lib/preferences.svelte';
 	import { REGION_OPTIONS } from '$lib/vocabTaxonomy';
 
+	const MIXED_FETCH_LIMIT = 24;
+
 	const prefs = usePreferences();
 	const isNe = $derived(prefs.locale === 'ne');
+	const t = (en: string, ne: string) => pickText(prefs.locale, en, ne);
 
 	// Legacy `?tab=phonetic` / `?mode=phonetic` URL compatibility
 	let showPhoneticPreview = $state<boolean>(
 		untrack(() => isPhoneticQueryParam(page.url.searchParams))
 	);
 
-	// Active Language Lab game mode (A-H)
-	let activeMode = $state<GameModeId>(
-		untrack(() => resolveInitialModeFromUrl(page.url.searchParams))
+	// Default to a mixed round across text kinds; explicit `?mode=...` opens that kind.
+	let selection = $state<PlaygroundSelection>(
+		untrack(() => resolvePlaygroundSelectionFromUrl(page.url.searchParams))
 	);
 
+	let lastHandledSearch = untrack(() => page.url.search);
 	$effect(() => {
+		const search = page.url.search;
+		if (search === lastHandledSearch) return;
+		lastHandledSearch = search;
 		const params = page.url.searchParams;
 		if (isPhoneticQueryParam(params)) {
 			showPhoneticPreview = true;
 			return;
 		}
-		const requestedMode = params.get('mode');
-		if (requestedMode) {
-			activeMode = resolveInitialModeFromUrl(params);
-		}
+		showPhoneticPreview = false;
+		const next = resolvePlaygroundSelectionFromUrl(params);
+		void selectGame(next);
 	});
 
 	// Account, feature flags & points state
@@ -98,33 +103,44 @@
 	let points = $state<Points | null>(null);
 	let apiStatus = $state<'loading' | 'live' | 'practice'>('loading');
 
-	// Session game state
+	// Round progress state
 	let sessionGoal = $state(SESSION_GOAL_DEFAULT);
 	let sessionCompleted = $state(0);
 	let sessionMilestoneReached = $state(false);
 	let promptEpoch = $state(0);
 
-	// Task queues per text mode
+	// Mixed queue and per-mode queues
+	let mixedQueue = $state<GameTask[]>([]);
+	let mixedIndex = $state(0);
 	let taskQueues = $state<Partial<Record<TextMode, GameTask[]>>>({});
 	let taskIndices = $state<Partial<Record<TextMode, number>>>({});
-	let loadingMode = $state(false);
+	let answeredTaskIds = $state<Set<string>>(new Set());
+	// Until the first questions are here the page says so; "All done" would greet every new visitor.
+	let loadingTasks = $state(true);
 	let queueExhausted = $state(false);
 
-	// Current answer & submission UI state
+	// Current answer, consent & submission UI state
 	let draft = $state<AnswerDraft>(createEmptyDraft());
 	let cc0Consent = $state(false);
+	let consentPromptedForTask = $state(false);
 	let turnstileToken = $state('');
 	let turnstileResetKey = $state(0);
 	let submitting = $state(false);
 	let formError = $state('');
 	let feedback = $state<{ tone: 'success' | 'info'; text: string; key: number } | null>(null);
 
+	// Disclosures below the task card
+	let chooserOpen = $state(false);
+	let moreOpen = $state(false);
+	let chooserTriggerEl = $state<HTMLButtonElement | null>(null);
+	let moreTriggerEl = $state<HTMLButtonElement | null>(null);
+
 	// Without the Language Lab API: whether the website's own database can still take answers.
 	let legacyStorage = $state(false);
 	let romanizedForm = $state('');
 	let sentenceTag = $state<string>('everyday');
 
-	// "Contribute your own": the person writes both the prompt and the answer.
+	// "Add your own" under More
 	const emptyOwnPrompt = () => ({
 		roman: '',
 		devanagari: '',
@@ -137,27 +153,73 @@
 		word: ''
 	});
 	let ownMode = $state(false);
+	let ownTextMode = $state<TextMode>('transliteration');
 	let ownPrompt = $state(emptyOwnPrompt());
 
-	// Input element references for DevanagariHelperStrip insertion
-	let primaryInputEl = $state<HTMLInputElement | HTMLTextAreaElement | null>(null);
-	let correctionInputEl = $state<HTMLInputElement | null>(null);
-	let ownDevaInputEl = $state<HTMLInputElement | HTMLTextAreaElement | null>(null);
-	let showTypingHelper = $state(true);
+	// Element references for focus management
+	let nepaliInputRef = $state<{ focus: () => void } | null>(null);
+	let plainInputRef = $state<HTMLInputElement | HTMLTextAreaElement | null>(null);
+	let consentGateEl = $state<HTMLDivElement | null>(null);
 
-	const modeGroupItems = $derived<ConnectedButtonItem[]>(
-		GAME_MODES.map((m) => ({
-			id: m.id,
-			label: pickText(prefs.locale, m.shortEn, m.shortNe),
-			badge: m.code,
-			lang: isNe ? 'ne' : 'en'
-		}))
+	const isEmbeddedPanel = $derived(
+		selection === 'voice_prompt' ||
+			selection === 'voice_verify' ||
+			selection === 'roman_nepali_verify'
 	);
+
+	const activeQueue = $derived<GameTask[]>(
+		selection === 'mixed'
+			? mixedQueue
+			: isTextGameMode(selection)
+				? (taskQueues[selection] ?? [])
+				: []
+	);
+
+	const activeIndex = $derived<number>(
+		selection === 'mixed'
+			? mixedIndex
+			: isTextGameMode(selection)
+				? (taskIndices[selection] ?? 0)
+				: 0
+	);
+
+	const currentQueueTask = $derived<GameTask | null>(
+		activeQueue.length > 0 && activeIndex < activeQueue.length ? activeQueue[activeIndex] : null
+	);
+
+	const effectiveTextMode = $derived<TextMode | null>(
+		isEmbeddedPanel
+			? null
+			: ownMode
+				? ownTextMode
+				: selection === 'mixed'
+					? (currentQueueTask?.mode ?? null)
+					: isTextGameMode(selection)
+						? selection
+						: null
+	);
+
+	const ownTask = $derived.by<GameTask | null>(() => {
+		if (!ownMode) return null;
+		const offered = [...new Set(ownPrompt.offered.split(/[,\n]+/).map((o) => o.trim()))];
+		return {
+			id: '',
+			mode: ownTextMode,
+			payload: { ...ownPrompt, offered: offered.filter(Boolean).slice(0, 10) },
+			variety: null,
+			engineVersion: null,
+			datasetVersion: null,
+			isStarter: false
+		};
+	});
+
+	const activeTask = $derived<GameTask | null>(ownMode ? ownTask : currentQueueTask);
+	const parsedPrompt = $derived(activeTask ? parseTaskPayload(activeTask) : null);
 
 	type OwnDevaField = 'devanagari' | 'observed' | 'offered' | 'word' | 'sourceText' | 'original';
 	const activeOwnDevaField = $derived.by<OwnDevaField | null>(() => {
 		if (!ownMode) return null;
-		switch (activeMode) {
+		switch (ownTextMode) {
 			case 'reverse_transliteration':
 				return 'devanagari';
 			case 'word_correction':
@@ -175,48 +237,53 @@
 		}
 	});
 
-	const activeSpec = $derived(getModeSpec(activeMode));
-	const currentTextMode = $derived<TextMode | null>(isTextGameMode(activeMode) ? activeMode : null);
-	const currentQueue = $derived<GameTask[]>(
-		currentTextMode ? (taskQueues[currentTextMode] ?? []) : []
-	);
-	const currentIndex = $derived<number>(currentTextMode ? (taskIndices[currentTextMode] ?? 0) : 0);
-	const currentTask = $derived<GameTask | null>(
-		currentQueue.length > 0 && currentIndex < currentQueue.length
-			? currentQueue[currentIndex]
-			: null
-	);
-	const ownTask = $derived.by<GameTask | null>(() => {
-		if (!currentTextMode) return null;
-		const offered = [...new Set(ownPrompt.offered.split(/[,\n]+/).map((o) => o.trim()))];
-		return {
-			id: '',
-			mode: currentTextMode,
-			payload: { ...ownPrompt, offered: offered.filter(Boolean).slice(0, 10) },
-			variety: null,
-			engineVersion: null,
-			datasetVersion: null,
-			isStarter: false
-		};
-	});
-	/** What is being answered: the queued prompt, or the person's own. */
-	const activeTask = $derived<GameTask | null>(ownMode ? ownTask : currentTask);
-	const parsedPrompt = $derived(activeTask ? parseTaskPayload(activeTask) : null);
-
 	const legacyActive = $derived(
 		apiStatus === 'practice' &&
 			legacyStorage &&
-			currentTextMode !== null &&
-			LEGACY_MODES.has(currentTextMode)
+			effectiveTextMode !== null &&
+			LEGACY_MODES.has(effectiveTextMode)
 	);
-	/** Submit stores the answer somewhere, instead of being practice only. */
+
+	/** True when sending actually stores the answer (live API or legacy database). */
 	const storesAnswer = $derived(
 		legacyActive || (apiStatus === 'live' && activeTask !== null && !activeTask.isStarter)
 	);
-	const canContribute = $derived(legacyActive || apiStatus === 'live');
+
+	const canContribute = $derived(
+		apiStatus === 'live' ||
+			(apiStatus === 'practice' &&
+				legacyStorage &&
+				(selection === 'mixed' || (isTextGameMode(selection) && LEGACY_MODES.has(selection))))
+	);
+
+	const availableOwnModes = $derived(
+		apiStatus === 'live'
+			? TEXT_GAME_MODES
+			: TEXT_GAME_MODES.filter((m) => isTextGameMode(m.id) && LEGACY_MODES.has(m.id))
+	);
+
+	const showInlineConsent = $derived(storesAnswer && consentPromptedForTask);
+
+	const canInsertPreeti = $derived.by(() => {
+		if (!effectiveTextMode) return false;
+		if (ownMode) return activeOwnDevaField !== null;
+		if (
+			effectiveTextMode === 'transliteration' ||
+			effectiveTextMode === 'word_correction' ||
+			effectiveTextMode === 'sentence_improvement'
+		) {
+			return true;
+		}
+		if (effectiveTextMode === 'translation' && parsedPrompt?.sourceLang === 'en') {
+			return true;
+		}
+		if (effectiveTextMode === 'vocabulary_verify' && draft.verdict === 'misspelling') {
+			return true;
+		}
+		return false;
+	});
 
 	const progressRatio = $derived(Math.min(1, sessionCompleted / Math.max(1, sessionGoal)));
-
 	const varietyRegions = REGION_OPTIONS.filter((r) => r.group === 'variety');
 	const provinceRegions = REGION_OPTIONS.filter((r) => r.group === 'province');
 
@@ -227,6 +294,16 @@
 	);
 	const needsTurnstile = $derived(
 		(legacyActive || (apiStatus === 'live' && !sessionUser)) && Boolean(turnstileSiteKey)
+	);
+	const showTurnstile = $derived(needsTurnstile && (cc0Consent || consentPromptedForTask));
+
+	const selectedGameLabel = $derived(
+		selection === 'mixed'
+			? t('Mixed games', 'मिश्रित खेल')
+			: (() => {
+					const spec = getModeSpec(selection);
+					return pickText(prefs.locale, spec.shortEn, spec.shortNe);
+				})()
 	);
 
 	function isApiUnavailableError(error: unknown): boolean {
@@ -242,7 +319,6 @@
 		return true;
 	}
 
-	/** Sends nothing: it only asks whether the older endpoints have a database behind them. */
 	async function probeLegacyStorage() {
 		try {
 			const response = await fetch('/api/health');
@@ -252,10 +328,83 @@
 		}
 	}
 
+	function seedMixedStarter() {
+		mixedQueue = buildMixedStarterTasks();
+		mixedIndex = 0;
+		queueExhausted = false;
+	}
+
 	function seedStarterQueue(mode: TextMode) {
 		taskQueues = { ...taskQueues, [mode]: getStarterTasksForMode(mode) };
 		taskIndices = { ...taskIndices, [mode]: 0 };
 		queueExhausted = false;
+	}
+
+	function filterUnanswered(tasks: GameTask[]): GameTask[] {
+		return tasks.filter((item) => item.isStarter || !item.id || !answeredTaskIds.has(item.id));
+	}
+
+	async function loadMixedTasks(forceReload = false) {
+		if (!forceReload && mixedQueue.length > 0) {
+			queueExhausted = mixedIndex >= mixedQueue.length;
+			return;
+		}
+		loadingTasks = true;
+		queueExhausted = false;
+		formError = '';
+
+		if (apiStatus === 'practice') {
+			seedMixedStarter();
+			loadingTasks = false;
+			return;
+		}
+
+		try {
+			const response = await listTasks(undefined, undefined, MIXED_FETCH_LIMIT);
+			apiStatus = 'live';
+			let liveTasks: GameTask[] = response.tasks
+				.filter((item) => isTextGameMode(item.mode))
+				.map((item) => ({ ...item, isStarter: false }));
+
+			// If one kind filled the whole page, top up the remaining kinds so the round stays mixed.
+			const missing = missingTextModesForMix(liveTasks, MIXED_FETCH_LIMIT);
+			if (missing.length > 0) {
+				const extra = await Promise.allSettled(
+					missing.map((mode) => listTasks(mode, undefined, 3))
+				);
+				for (const res of extra) {
+					if (res.status === 'fulfilled') {
+						for (const item of res.value.tasks) {
+							if (isTextGameMode(item.mode)) {
+								liveTasks.push({ ...item, isStarter: false });
+							}
+						}
+					}
+				}
+			}
+
+			liveTasks = interleaveTasksByMode(filterUnanswered(liveTasks));
+			mixedQueue = liveTasks;
+			mixedIndex = 0;
+			queueExhausted = liveTasks.length === 0;
+		} catch (error) {
+			if (isApiUnavailableError(error)) {
+				await probeLegacyStorage();
+				apiStatus = 'practice';
+				seedMixedStarter();
+			} else {
+				seedMixedStarter();
+				formError =
+					error instanceof ApiError
+						? error.message
+						: t(
+								'Could not load questions right now. Showing practice questions instead.',
+								'अहिले प्रश्न लोड हुन सकेन। अभ्यास प्रश्न देखाइएको छ।'
+							);
+			}
+		} finally {
+			loadingTasks = false;
+		}
 	}
 
 	async function loadTasksForMode(mode: TextMode, forceReload = false) {
@@ -263,29 +412,25 @@
 			queueExhausted = (taskIndices[mode] ?? 0) >= (taskQueues[mode]?.length ?? 0);
 			return;
 		}
-		loadingMode = true;
+		loadingTasks = true;
 		queueExhausted = false;
 		formError = '';
 
 		if (apiStatus === 'practice') {
 			seedStarterQueue(mode);
-			loadingMode = false;
+			loadingTasks = false;
 			return;
 		}
 
 		try {
 			const response = await listTasks(mode, undefined, 12);
 			apiStatus = 'live';
-			if (response.tasks.length > 0) {
-				const liveTasks: GameTask[] = response.tasks.map((t) => ({ ...t, isStarter: false }));
-				taskQueues = { ...taskQueues, [mode]: liveTasks };
-				taskIndices = { ...taskIndices, [mode]: 0 };
-				queueExhausted = false;
-			} else {
-				taskQueues = { ...taskQueues, [mode]: [] };
-				taskIndices = { ...taskIndices, [mode]: 0 };
-				queueExhausted = true;
-			}
+			const liveTasks = filterUnanswered(
+				response.tasks.map((item) => ({ ...item, isStarter: false }))
+			);
+			taskQueues = { ...taskQueues, [mode]: liveTasks };
+			taskIndices = { ...taskIndices, [mode]: 0 };
+			queueExhausted = liveTasks.length === 0;
 		} catch (error) {
 			if (isApiUnavailableError(error)) {
 				await probeLegacyStorage();
@@ -296,14 +441,13 @@
 				formError =
 					error instanceof ApiError
 						? error.message
-						: pickText(
-								prefs.locale,
-								'Could not load tasks right now. Switched to local practice prompts.',
-								'अहिले कार्य लोड हुन सकेन। स्थानीय अभ्यास प्रश्नहरू देखाइएको छ।'
+						: t(
+								'Could not load questions right now. Showing practice questions instead.',
+								'अहिले प्रश्न लोड हुन सकेन। अभ्यास प्रश्न देखाइएको छ।'
 							);
 			}
 		} finally {
-			loadingMode = false;
+			loadingTasks = false;
 		}
 	}
 
@@ -324,13 +468,15 @@
 				try {
 					points = await getMyPoints();
 				} catch {
-					// Keep session active even if points ledger fails to load.
+					// Keep signed-in state even if points fail to load.
 				}
 			}
 		}
 
-		if (currentTextMode) {
-			await loadTasksForMode(currentTextMode);
+		if (selection === 'mixed') {
+			await loadMixedTasks();
+		} else if (isTextGameMode(selection)) {
+			await loadTasksForMode(selection);
 		}
 	}
 
@@ -339,69 +485,132 @@
 		void bootstrap();
 	});
 
-	async function selectMode(next: GameModeId) {
-		if (activeMode === next) return;
-		activeMode = next;
+	async function selectGame(next: PlaygroundSelection) {
+		chooserOpen = false;
+		moreOpen = false;
+		if (selection === next && !ownMode) return;
+		selection = next;
 		draft = createEmptyDraft();
 		formError = '';
 		queueExhausted = false;
 		ownMode = false;
 		ownPrompt = emptyOwnPrompt();
 		romanizedForm = '';
+		consentPromptedForTask = false;
 		promptEpoch += 1;
-		if (isTextGameMode(next)) {
+		if (next === 'mixed') {
+			await loadMixedTasks();
+		} else if (isTextGameMode(next)) {
 			await loadTasksForMode(next);
 		}
 	}
 
 	function toggleOwnMode(on: boolean) {
 		ownMode = on;
+		moreOpen = false;
+		chooserOpen = false;
+		if (on) {
+			const fallbackMode = availableOwnModes[0]?.id;
+			const preferred =
+				selection !== 'mixed' && isTextGameMode(selection)
+					? selection
+					: (currentQueueTask?.mode ?? 'transliteration');
+			ownTextMode =
+				availableOwnModes.some((m) => m.id === preferred)
+					? preferred
+					: isTextGameMode(fallbackMode ?? 'transliteration')
+						? (fallbackMode as TextMode)
+						: 'transliteration';
+		}
 		ownPrompt = emptyOwnPrompt();
 		draft = createEmptyDraft();
 		romanizedForm = '';
 		formError = '';
+		consentPromptedForTask = false;
 		promptEpoch += 1;
 	}
 
-	function advanceTask(mode: TextMode) {
-		const queue = taskQueues[mode] ?? [];
-		const nextIdx = (taskIndices[mode] ?? 0) + 1;
+	function onAnswerEdited() {
+		formError = '';
+		if (storesAnswer && !cc0Consent && effectiveTextMode && hasDraftAnswer(effectiveTextMode, draft)) {
+			consentPromptedForTask = true;
+		}
+	}
+
+	function advanceTask(markAnswered = false) {
+		if (markAnswered && activeTask && !activeTask.isStarter && activeTask.id) {
+			const nextSet = new Set(answeredTaskIds);
+			nextSet.add(activeTask.id);
+			answeredTaskIds = nextSet;
+		}
+
 		draft = createEmptyDraft();
 		romanizedForm = '';
 		formError = '';
+		consentPromptedForTask = false;
 		promptEpoch += 1;
 
-		// Writing one's own stays open for the next entry; the queue keeps its place.
 		if (ownMode) {
 			ownPrompt = emptyOwnPrompt();
 			return;
 		}
 
+		if (selection === 'mixed') {
+			let nextIdx = mixedIndex + 1;
+			while (
+				nextIdx < mixedQueue.length &&
+				!mixedQueue[nextIdx].isStarter &&
+				answeredTaskIds.has(mixedQueue[nextIdx].id)
+			) {
+				nextIdx += 1;
+			}
+			if (nextIdx < mixedQueue.length) {
+				mixedIndex = nextIdx;
+				queueExhausted = false;
+				return;
+			}
+			if (mixedQueue[0]?.isStarter) {
+				mixedIndex = 0;
+				queueExhausted = false;
+				return;
+			}
+			mixedIndex = nextIdx;
+			queueExhausted = true;
+			return;
+		}
+
+		if (!isTextGameMode(selection)) return;
+		const queue = taskQueues[selection] ?? [];
+		let nextIdx = (taskIndices[selection] ?? 0) + 1;
+		while (
+			nextIdx < queue.length &&
+			!queue[nextIdx].isStarter &&
+			answeredTaskIds.has(queue[nextIdx].id)
+		) {
+			nextIdx += 1;
+		}
 		if (nextIdx < queue.length) {
-			taskIndices = { ...taskIndices, [mode]: nextIdx };
+			taskIndices = { ...taskIndices, [selection]: nextIdx };
 			queueExhausted = false;
 			return;
 		}
-
 		if (queue[0]?.isStarter) {
-			// Cycle practice prompts smoothly so practice never stalls.
-			taskIndices = { ...taskIndices, [mode]: 0 };
+			taskIndices = { ...taskIndices, [selection]: 0 };
 			queueExhausted = false;
 			return;
 		}
-
-		taskIndices = { ...taskIndices, [mode]: nextIdx };
+		taskIndices = { ...taskIndices, [selection]: nextIdx };
 		queueExhausted = true;
 	}
 
 	function handleSkip() {
-		if (!currentTextMode || submitting) return;
+		if (!effectiveTextMode || submitting) return;
 		feedback = {
 			tone: 'info',
-			text: pickText(prefs.locale, 'Skipped to the next prompt.', 'अर्को प्रश्नमा सारियो।'),
+			text: t('Skipped.', 'अर्को प्रश्न।'),
 			key: Date.now()
 		};
-		advanceTask(currentTextMode);
+		advanceTask(false);
 	}
 
 	function recordSessionCompletion() {
@@ -431,7 +640,6 @@
 		turnstileResetKey += 1;
 	}
 
-	/** The older endpoints, for a deployment without the Language Lab API. */
 	async function submitLegacy(mode: TextMode, payload: Record<string, unknown>) {
 		const request = buildLegacySubmission({
 			mode,
@@ -457,25 +665,20 @@
 			if (!response.ok || !result.ok) {
 				formError =
 					result.errors?.[0] ??
-					pickText(prefs.locale, 'The answer could not be saved.', 'उत्तर सुरक्षित गर्न सकिएन।');
+					t('Could not save your answer.', 'उत्तर सुरक्षित गर्न सकिएन।');
 				return;
 			}
 			recordSessionCompletion();
 			feedback = {
 				tone: 'success',
-				text: pickText(
-					prefs.locale,
-					'Saved to the community review queue.',
-					'सामुदायिक समीक्षा लाममा सुरक्षित भयो।'
-				),
+				text: t('Thanks! Your answer was saved.', 'धन्यवाद! तपाईंको उत्तर सुरक्षित भयो।'),
 				key: Date.now()
 			};
-			advanceTask(mode);
+			advanceTask(true);
 		} catch {
-			formError = pickText(
-				prefs.locale,
+			formError = t(
 				'You appear to be offline. Your answer is still here.',
-				'तपाईं अफलाइन हुनुहुन्छ जस्तो छ। तपाईंको उत्तर यहीँ सुरक्षित छ।'
+				'इन्टरनेट छैन जस्तो छ। तपाईंको उत्तर यहीँ छ।'
 			);
 		} finally {
 			resetTurnstile();
@@ -484,16 +687,15 @@
 	}
 
 	async function handleSubmit() {
-		if (!currentTextMode || !activeTask || submitting) return;
+		if (!effectiveTextMode || !activeTask || submitting) return;
 		formError = '';
 
-		const built = buildSubmissionPayload(currentTextMode, activeTask, draft);
+		const built = buildSubmissionPayload(effectiveTextMode, activeTask, draft);
 		if (!built.ok) {
 			formError = pickText(prefs.locale, built.errorEn, built.errorNe);
 			return;
 		}
 
-		// Practice: nothing would store this answer.
 		if (!storesAnswer) {
 			recordSessionCompletion();
 			feedback = {
@@ -505,38 +707,38 @@
 				}),
 				key: Date.now()
 			};
-			advanceTask(currentTextMode);
+			advanceTask(false);
 			return;
 		}
 
-		// Anything that is stored needs explicit CC0-1.0 consent
 		if (!cc0Consent) {
-			formError = pickText(
-				prefs.locale,
-				'Please confirm the CC0-1.0 public domain dedication checkbox before submitting.',
-				'पठाउनुअघि कृपया CC0-1.0 सार्वजनिक समर्पण सहमति बक्समा चिह्न लगाउनुहोस्।'
+			consentPromptedForTask = true;
+			formError = t(
+				'Tick the box above before sending.',
+				'पठाउनुअघि माथिको बक्समा चिह्न लगाउनुहोस्।'
 			);
+			await tick();
+			consentGateEl?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
 			return;
 		}
 
 		if (needsTurnstile && !turnstileToken) {
-			formError = pickText(
-				prefs.locale,
-				'Please complete the anti-spam verification before submitting.',
-				'पठाउनुअघि कृपया स्पाम-रोकथाम प्रमाणीकरण पूरा गर्नुहोस्।'
+			formError = t(
+				'Complete the check above before sending.',
+				'पठाउनुअघि माथिको जाँच पूरा गर्नुहोस्।'
 			);
 			return;
 		}
 
 		if (legacyActive) {
-			await submitLegacy(currentTextMode, built.payload);
+			await submitLegacy(effectiveTextMode, built.payload);
 			return;
 		}
 
 		submitting = true;
 		try {
 			const input = buildSubmissionInput({
-				mode: currentTextMode,
+				mode: effectiveTextMode,
 				task: activeTask,
 				payload: built.payload,
 				cc0Consent: true,
@@ -565,40 +767,35 @@
 				}),
 				key: Date.now()
 			};
-			advanceTask(currentTextMode);
+			advanceTask(true);
 		} catch (error) {
 			if (error instanceof ApiError) {
 				if (isApiUnavailableError(error)) {
-					// The prompt and the answer stay as they are, so nothing written is lost.
 					if (error.status !== 0) await probeLegacyStorage();
-					if (error.status !== 0 && legacyStorage && LEGACY_MODES.has(currentTextMode)) {
+					if (error.status !== 0 && legacyStorage && LEGACY_MODES.has(effectiveTextMode)) {
 						apiStatus = 'practice';
-						formError = pickText(
-							prefs.locale,
-							'The Language Lab API is unreachable. Press Submit again to send this to the website database.',
-							'भाषा ल्याब API सम्पर्कमा छैन। वेबसाइटको डाटाबेसमा पठाउन फेरि पठाउनुहोस् थिच्नुहोस्।'
+						formError = t(
+							'Could not reach the main server. Tap Send again to save it here.',
+							'मुख्य सर्भर भेटिएन। यहीँ सुरक्षित गर्न फेरि पठाउनुहोस् थिच्नुहोस्।'
 						);
 					} else {
-						formError = pickText(
-							prefs.locale,
-							'The Language Lab API is unreachable. Your answer is still here; try again shortly.',
-							'भाषा ल्याब API सम्पर्कमा छैन। तपाईंको उत्तर यहीँ छ; केही बेरमा फेरि प्रयास गर्नुहोस्।'
+						formError = t(
+							'Could not reach the server. Your answer is still here; try again soon.',
+							'सर्भर भेटिएन। तपाईंको उत्तर यहीँ छ; केही बेरमा फेरि प्रयास गर्नुहोस्।'
 						);
 					}
 				} else if (error.status === 429 && error.retryAfter) {
-					formError = pickText(
-						prefs.locale,
-						`Too many requests. Please wait ${error.retryAfter} seconds and try again.`,
-						`धेरै अनुरोध भयो। कृपया ${error.retryAfter} सेकेन्ड पर्खेर फेरि प्रयास गर्नुहोस्।`
+					formError = t(
+						`Too fast. Wait ${error.retryAfter} seconds and try again.`,
+						`अलि छिटो भयो। ${formatNumber(error.retryAfter)} सेकेन्ड पर्खेर फेरि प्रयास गर्नुहोस्।`
 					);
 				} else {
 					formError = error.errors[0] ?? error.message;
 				}
 			} else {
-				formError = pickText(
-					prefs.locale,
-					'Submission could not be completed. Please try again.',
-					'योगदान पठाउन सकिएन। कृपया फेरि प्रयास गर्नुहोस्।'
+				formError = t(
+					'Could not send right now. Please try again.',
+					'अहिले पठाउन सकिएन। कृपया फेरि प्रयास गर्नुहोस्।'
 				);
 			}
 			resetTurnstile();
@@ -607,7 +804,6 @@
 		}
 	}
 
-	// IME-safe Enter handling for single-line inputs (preventDefault before composition guard).
 	function handleSingleLineKeydown(event: KeyboardEvent) {
 		if (event.key !== 'Enter') return;
 		if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -616,7 +812,6 @@
 		void handleSubmit();
 	}
 
-	// IME-safe Ctrl/Cmd+Enter for multi-line textareas (plain Enter keeps natural newlines).
 	function handleTextareaKeydown(event: KeyboardEvent) {
 		if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey)) return;
 		event.preventDefault();
@@ -624,71 +819,22 @@
 		void handleSubmit();
 	}
 
-	async function insertIntoPrimary(char: string) {
-		const res = insertTextAtCursor(primaryInputEl, draft.text, char);
-		draft = { ...draft, text: res.value };
-		formError = '';
-		await tick();
-		if (primaryInputEl) {
-			primaryInputEl.focus();
-			primaryInputEl.setSelectionRange(res.nextCaret, res.nextCaret);
+	async function applyPreetiText(text: string, replace: boolean) {
+		if (ownMode && activeOwnDevaField) {
+			const prev = ownPrompt[activeOwnDevaField];
+			const next = replace ? text : prev ? `${prev} ${text}` : text;
+			ownPrompt = { ...ownPrompt, [activeOwnDevaField]: next };
+		} else if (effectiveTextMode === 'vocabulary_verify' && draft.verdict === 'misspelling') {
+			const next = replace ? text : draft.correction ? `${draft.correction} ${text}` : text;
+			draft = { ...draft, correction: next };
+		} else {
+			const next = replace ? text : draft.text ? `${draft.text} ${text}` : text;
+			draft = { ...draft, text: next };
 		}
-	}
-
-	async function replacePrimary(text: string) {
-		draft = { ...draft, text };
-		formError = '';
+		onAnswerEdited();
+		moreOpen = false;
 		await tick();
-		if (primaryInputEl) {
-			primaryInputEl.focus();
-			primaryInputEl.setSelectionRange(text.length, text.length);
-		}
-	}
-
-	async function insertIntoCorrection(char: string) {
-		const res = insertTextAtCursor(correctionInputEl, draft.correction, char);
-		draft = { ...draft, correction: res.value };
-		formError = '';
-		await tick();
-		if (correctionInputEl) {
-			correctionInputEl.focus();
-			correctionInputEl.setSelectionRange(res.nextCaret, res.nextCaret);
-		}
-	}
-
-	async function replaceCorrection(text: string) {
-		draft = { ...draft, correction: text };
-		formError = '';
-		await tick();
-		if (correctionInputEl) {
-			correctionInputEl.focus();
-			correctionInputEl.setSelectionRange(text.length, text.length);
-		}
-	}
-
-	async function insertIntoOwnDeva(text: string) {
-		const field = activeOwnDevaField;
-		if (!field) return;
-		const res = insertTextAtCursor(ownDevaInputEl, ownPrompt[field], text);
-		ownPrompt = { ...ownPrompt, [field]: res.value };
-		formError = '';
-		await tick();
-		if (ownDevaInputEl) {
-			ownDevaInputEl.focus();
-			ownDevaInputEl.setSelectionRange(res.nextCaret, res.nextCaret);
-		}
-	}
-
-	async function replaceOwnDeva(text: string) {
-		const field = activeOwnDevaField;
-		if (!field) return;
-		ownPrompt = { ...ownPrompt, [field]: text };
-		formError = '';
-		await tick();
-		if (ownDevaInputEl) {
-			ownDevaInputEl.focus();
-			ownDevaInputEl.setSelectionRange(text.length, text.length);
-		}
+		nepaliInputRef?.focus();
 	}
 
 	function toggleSentenceCategory(category: SentenceIssueCategory) {
@@ -707,11 +853,11 @@
 			selectedSuggestion: isNone ? null : value,
 			noneFit: isNone
 		};
-		formError = '';
+		onAnswerEdited();
 	}
 
 	function handleSuggestionKeydown(event: KeyboardEvent, index: number, offered: string[]) {
-		const total = offered.length + 1; // +1 for "None of these"
+		const total = offered.length + 1;
 		let next: number | null = null;
 		if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % total;
 		else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp')
@@ -738,7 +884,7 @@
 			correction: verdict === 'misspelling' ? draft.correction : '',
 			region: verdict === 'regional' ? draft.region : ''
 		};
-		formError = '';
+		onAnswerEdited();
 	}
 
 	function handleVerdictKeydown(event: KeyboardEvent, index: number) {
@@ -761,8 +907,31 @@
 	function copyOriginalSentence() {
 		if (!parsedPrompt?.original) return;
 		draft = { ...draft, text: parsedPrompt.original };
-		formError = '';
-		primaryInputEl?.focus();
+		onAnswerEdited();
+		nepaliInputRef?.focus();
+	}
+
+	function toggleChooser() {
+		chooserOpen = !chooserOpen;
+		if (chooserOpen) moreOpen = false;
+	}
+
+	function toggleMore() {
+		moreOpen = !moreOpen;
+		if (moreOpen) chooserOpen = false;
+	}
+
+	function handleWindowKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		if (chooserOpen) {
+			event.preventDefault();
+			chooserOpen = false;
+			chooserTriggerEl?.focus();
+		} else if (moreOpen) {
+			event.preventDefault();
+			moreOpen = false;
+			moreTriggerEl?.focus();
+		}
 	}
 
 	function formatNumber(n: number): string {
@@ -774,1133 +943,910 @@
 	}
 </script>
 
+<svelte:window onkeydown={handleWindowKeydown} />
+
 <svelte:head>
-	<title>
-		{pickText(
-			prefs.locale,
-			'Language Lab Playground | Akshar (अक्षर)',
-			'भाषा अभ्यास प्रयोगशाला | अक्षर (Akshar)'
-		)}
-	</title>
+	<title>{t('Nepali Practice | Akshar (अक्षर)', 'नेपाली अभ्यास | अक्षर (Akshar)')}</title>
 	<meta
 		name="description"
-		content={pickText(
-			prefs.locale,
-			'Play eight focused Nepali language challenges: transliteration, reverse spelling, translation, word correction, suggestion ranking, sentence polish, vocabulary verification, and Voice Lab.',
-			'आठवटा लक्षित नेपाली भाषा अभ्यास खेल्नुहोस्: रोमनाइज्ड रूपान्तरण, उल्टो रूपान्तरण, अनुवाद, शब्द सुधार, उत्कृष्ट सुझाव, वाक्य सुधार, शब्द जाँच र स्वर प्रयोगशाला।'
+		content={t(
+			'Short Nepali word and sentence games. Answer one quick question at a time to help phones learn Nepali.',
+			'नेपाली शब्द र वाक्यका छोटा खेलहरू। एक पटकमा एउटा सजिलो प्रश्नको उत्तर दिएर फोनलाई नेपाली सिकाउनुहोस्।'
 		)}
 	/>
 </svelte:head>
 
-<div class="lab-shell">
+<div class={['play-shell', (isEmbeddedPanel || showPhoneticPreview) && 'wide']}>
 	{#if showPhoneticPreview}
-		<section class="container phonetic-compat stack-md">
-			<div class="compat-bar">
-				<div class="compat-copy">
-					<h1>
-						{pickText(
-							prefs.locale,
-							'Direct Nepali Unicode Phonetic Preview',
-							'प्रत्यक्ष नेपाली युनिकोड ध्वन्यात्मक परीक्षण'
-						)}
-					</h1>
-					<p>
-						{pickText(
-							prefs.locale,
-							'Try the 60-key Direct Unicode Phonetic layout here, switch to the Language Lab game, or open the full six-layout Akshar keyboard.',
-							'यहाँ ६०-कुञ्जी प्रत्यक्ष युनिकोड ध्वन्यात्मक लेआउट चलाउनुहोस्, भाषा अभ्यास खेलमा जानुहोस्, वा पूर्ण ६-लेआउट अक्षर किबोर्ड खोल्नुहोस्।'
-						)}
+		<section class="phonetic-view">
+			<div class="phonetic-top">
+				<div>
+					<h1>{t('Direct Nepali layout', 'प्रत्यक्ष नेपाली लेआउट')}</h1>
+					<p class="lead-line">
+						{t('Type Nepali letters directly on your keyboard.', 'आफ्नो किबोर्डबाट सिधै नेपाली अक्षर लेख्नुहोस्।')}
 					</p>
 				</div>
-				<div class="compat-actions">
-					<button
-						type="button"
-						class="btn btn-primary btn-sm"
-						onclick={() => (showPhoneticPreview = false)}
-					>
-						{pickText(prefs.locale, 'Open Language Lab Game', 'भाषा अभ्यास खेल खोल्नुहोस्')}
+				<div class="phonetic-actions">
+					<button type="button" class="btn btn-primary" onclick={() => (showPhoneticPreview = false)}>
+						{t('Back to Nepali practice', 'नेपाली अभ्यासमा फर्कनुहोस्')}
 					</button>
-					<a href="/keyboard" class="btn btn-outline btn-sm">
-						{pickText(prefs.locale, 'All 6 Keyboard Layouts', 'सबै ६ किबोर्ड लेआउट')}
+					<a href="/keyboard" class="btn btn-outline">
+						{t('All keyboard layouts', 'सबै किबोर्ड लेआउट')}
 					</a>
 				</div>
 			</div>
-
 			<NepaliUnicodePhoneticPreview />
 		</section>
 	{:else}
-		<section class="workspace-top">
-			<div class="container top-grid">
-				<div class="title-block">
-					<h1>{pickText(prefs.locale, 'Nepali Language Lab', 'नेपाली भाषा अभ्यास')}</h1>
-					<p class="subtitle">
-						{pickText(
-							prefs.locale,
-							'Short, focused Nepali language rounds. Every verified answer strengthens open Nepali datasets.',
-							'छोटा र लक्षित नेपाली भाषा अभ्यासहरू। हरेक प्रमाणित उत्तरले खुला नेपाली भाषा तथ्याङ्क बलियो बनाउँछ।'
-						)}
-					</p>
-				</div>
+		<header class="play-head">
+			<h1>{t('Nepali practice', 'नेपाली अभ्यास')}</h1>
+			<p class="lead-line">
+				{t('One quick question at a time.', 'एक पटकमा एउटा सजिलो प्रश्न।')}
+			</p>
+		</header>
 
-				<div class="hud-strip" aria-label={pickText(prefs.locale, 'Session progress and points', 'सत्र प्रगति र अङ्क')}>
-					<div class="hud-progress">
-						<div class="hud-row">
-							<span class="hud-label">
-								{pickText(prefs.locale, 'Session goal', 'सत्र लक्ष्य')}
-							</span>
-							<strong class="hud-metric tabular">
-								{formatNumber(sessionCompleted)} / {formatNumber(sessionGoal)}
-							</strong>
-						</div>
-						<div
-							class="progress-track"
-							role="progressbar"
-							aria-label={pickText(prefs.locale, 'Session progress', 'सत्र प्रगति')}
-							aria-valuemin={0}
-							aria-valuemax={sessionGoal}
-							aria-valuenow={Math.min(sessionCompleted, sessionGoal)}
-						>
-							<div
-								class="progress-fill"
-								style:transform={`scaleX(${progressRatio})`}
-							></div>
-						</div>
-					</div>
+		<div
+			class="progress-track"
+			role="progressbar"
+			aria-label={t('Progress', 'प्रगति')}
+			aria-valuemin={0}
+			aria-valuemax={sessionGoal}
+			aria-valuenow={Math.min(sessionCompleted, sessionGoal)}
+		>
+			<div class="progress-fill" style:transform={`scaleX(${progressRatio})`}></div>
+		</div>
 
-					<div class="hud-divider" aria-hidden="true"></div>
-
-					{#if sessionUser}
-						<div class="hud-scores">
-							<div class="score-cell">
-								<span class="hud-label">{pickText(prefs.locale, 'Pending', 'प्रतीक्षारत')}</span>
-								<strong class="hud-metric tabular">
-									{formatNumber(points?.balances.pending ?? 0)}
-								</strong>
-							</div>
-							<div class="score-cell">
-								<span class="hud-label">{pickText(prefs.locale, 'Verified', 'प्रमाणित')}</span>
-								<strong class="hud-metric verified tabular">
-									{formatNumber(points?.balances.verified ?? 0)}
-								</strong>
-							</div>
-							<div class="score-cell">
-								<span class="hud-label">{pickText(prefs.locale, 'Streak', 'निरन्तरता')}</span>
-								<strong class="hud-metric tabular">
-									{formatNumber(points?.streak.current ?? 0)}{pickText(prefs.locale, 'd', ' दि')}
-								</strong>
-							</div>
-							<a href="/profile" class="hud-link">
-								{pickText(prefs.locale, 'Profile', 'प्रोफाइल')}
-							</a>
-						</div>
-					{:else}
-						<div class="hud-guest">
-							<span class="hud-guest-text">
-								{pickText(
-									prefs.locale,
-									'Playing as guest. Contributions stay open without an account.',
-									'अतिथिका रूपमा अभ्यास गर्दै। खाता बिना पनि योगदान खुला छ।'
-								)}
-							</span>
-							{#if features?.accounts}
-								<a href="/signin" class="hud-link">
-									{pickText(
-										prefs.locale,
-										'Sign in for points and badges',
-										'अङ्क र ब्याजका लागि साइन इन'
-									)}
-								</a>
-							{/if}
-						</div>
-					{/if}
-				</div>
-			</div>
-		</section>
-
-		<section class="container mode-nav-section">
-			<div class="mode-bar-header">
-				<div class="mode-connected-wrap">
-					<ConnectedButtonGroup
-						items={modeGroupItems}
-						value={activeMode}
-						onchange={(next) => void selectMode(next as GameModeId)}
-						ariaLabel={pickText(prefs.locale, 'Language Lab game modes', 'भाषा अभ्यासका प्रकारहरू')}
-						size="sm"
-						variant="primary"
-						wrap={true}
-					/>
-				</div>
-
-				<a href="/keyboard" class="btn btn-tonal btn-sm keyboard-link">
-					{pickText(prefs.locale, 'Free typing keyboard', 'स्वतन्त्र टाइपिङ किबोर्ड')}
-				</a>
-			</div>
-		</section>
-
-		<section class="container stage-section">
-			{#if activeMode !== 'voice_prompt' && activeMode !== 'voice_verify' && activeMode !== 'roman_nepali_verify' && (apiStatus === 'practice' || (activeTask?.isStarter && apiStatus === 'live'))}
-				<div class="practice-banner" role="status">
-					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-						<circle cx="12" cy="12" r="9" />
-						<path d="M12 8v5M12 16.5h.01" />
-					</svg>
-					<span>
-						{#if legacyActive}
-							{pickText(
-								prefs.locale,
-								'The Language Lab API is not running here. What you submit in this mode is saved to the website database under CC0-1.0 and reviewed before use.',
-								'यहाँ भाषा ल्याब API चलिरहेको छैन। यस विधामा तपाईंले पठाएको कुरा CC0-1.0 अन्तर्गत वेबसाइटको डाटाबेसमा सुरक्षित हुन्छ र प्रयोगअघि समीक्षा गरिन्छ।'
-							)}
-						{:else if apiStatus === 'live'}
-							{pickText(
-								prefs.locale,
-								'Local practice prompts: answers to these are not sent.',
-								'स्थानीय अभ्यास प्रश्न: यिनका उत्तर पठाइँदैनन्।'
-							)}
-						{:else if legacyStorage}
-							{pickText(
-								prefs.locale,
-								'This mode needs the Language Lab API, which is not running here. Answers are practice only and are not sent.',
-								'यस विधालाई भाषा ल्याब API चाहिन्छ, जुन यहाँ चलिरहेको छैन। उत्तर अभ्यासका लागि मात्र हुन् र पठाइँदैनन्।'
-							)}
+		{#if feedback}
+			{#key feedback.key}
+				<p class={`feedback-line ${feedback.tone}`} role="status" aria-live="polite">
+					<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+						{#if feedback.tone === 'success'}
+							<path d="m5 13 4 4L19 7" />
 						{:else}
-							{pickText(
-								prefs.locale,
-								'Practice mode: the submission service is unavailable, so answers are not sent.',
-								'अभ्यास मोड: योगदान सेवा उपलब्ध छैन, त्यसैले उत्तर पठाइँदैनन्।'
-							)}
+							<path d="M5 12h14M13 6l6 6-6 6" />
 						{/if}
-					</span>
-				</div>
-			{/if}
+					</svg>
+					<span>{feedback.text}</span>
+				</p>
+			{/key}
+		{/if}
 
-			{#if sessionMilestoneReached}
-				<div class="milestone-banner" role="status" aria-live="polite">
-					<div class="milestone-copy">
-						<strong>
-							{pickText(
-								prefs.locale,
-								`Session goal reached: ${formatNumber(sessionCompleted)} rounds completed.`,
-								`सत्र लक्ष्य पूरा भयो: ${formatNumber(sessionCompleted)} अभ्यास सम्पन्न।`
-							)}
-						</strong>
-						<span>
-							{pickText(
-								prefs.locale,
-								'Great focus. Keep going with another round whenever you are ready.',
-								'उत्कृष्ट प्रयास। तयार हुँदा अर्को चरण जारी राख्न सक्नुहुन्छ।'
-							)}
-						</span>
-					</div>
-					<button type="button" class="btn btn-outline btn-sm" onclick={startAnotherRound}>
-						{pickText(prefs.locale, 'Continue next 8 rounds', 'अर्को ८ अभ्यास जारी राख्नुहोस्')}
-					</button>
-				</div>
-			{/if}
+		{#if isEmbeddedPanel}
+			<div class="embedded-nav">
+				<button type="button" class="quiet-trigger" onclick={() => void selectGame('mixed')}>
+					<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+						<path d="m15 18-6-6 6-6" />
+					</svg>
+					<span>{t('Back to mixed games', 'मिश्रित खेलमा फर्कनुहोस्')}</span>
+				</button>
+			</div>
 
-			<div
-				id="lab-game-stage"
-				class="game-stage"
-				role="region"
-				aria-label={pickText(prefs.locale, activeSpec.titleEn, activeSpec.titleNe)}
-			>
-				<div class="stage-head">
-					<div class="stage-title-group">
-						<h2>{pickText(prefs.locale, activeSpec.titleEn, activeSpec.titleNe)}</h2>
-						<p class="stage-instruction">
-							{pickText(prefs.locale, activeSpec.instructionEn, activeSpec.instructionNe)}
-						</p>
-					</div>
-					<div class="stage-meta">
-						{#if currentTask && !ownMode && activeMode !== 'voice_prompt' && activeMode !== 'voice_verify' && activeMode !== 'roman_nepali_verify'}
-							<span class="meta-pill tabular">
-								{pickText(
-									prefs.locale,
-									`Prompt ${formatNumber(currentIndex + 1)} of ${formatNumber(currentQueue.length)}`,
-									`प्रश्न ${formatNumber(currentIndex + 1)} / ${formatNumber(currentQueue.length)}`
-								)}
-							</span>
-						{/if}
-						<span class="meta-pill meta-pill-tonal tabular">
-							{pickText(
-								prefs.locale,
-								`+${activeSpec.basePoints} pts when accepted`,
-								`स्वीकृत हुँदा +${formatNumber(activeSpec.basePoints)} अङ्क`
-							)}
-						</span>
-					</div>
-				</div>
-
-				{#if currentTextMode !== null}
-					<div class="stage-prefs-bar" role="group" aria-label={pickText(prefs.locale, 'Session typing helpers', 'टाइपिङ सहयोग विकल्प')}>
-						<ExpressiveToggle
-							variant="chip"
-							checked={showTypingHelper}
-							onchange={(next) => (showTypingHelper = next)}
-							label={pickText(prefs.locale, 'Preeti & Nepali typing helper', 'प्रीति र नेपाली टाइपिङ सहयोगी')}
-							lang={prefs.locale}
-						/>
-						{#if canContribute}
-							<ExpressiveToggle
-								variant="chip"
-								checked={ownMode}
-								onchange={(next) => toggleOwnMode(next)}
-								label={pickText(prefs.locale, 'Contribute your own prompt', 'आफ्नै प्रश्न थप्नुहोस्')}
-								disabled={submitting}
-								lang={prefs.locale}
-							/>
-						{/if}
-					</div>
-				{/if}
-
-				<div class="feedback-slot" aria-live="polite" aria-atomic="true">
-					{#if feedback}
-						{#key feedback.key}
-							<div class={`feedback-toast ${feedback.tone}`}>
-								<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-									{#if feedback.tone === 'success'}
-										<path d="m5 13 4 4L19 7" />
-									{:else}
-										<path d="M5 12h14M13 6l6 6-6 6" />
-									{/if}
-								</svg>
-								<span>{feedback.text}</span>
-							</div>
-						{/key}
-					{/if}
-				</div>
-
-				{#if activeMode === 'voice_prompt'}
-					<VoiceStudio
-						locale={prefs.locale}
-						{features}
-						user={sessionUser}
-						returnTo="/playground?mode=voice_prompt"
-						onSubmitted={(ev) => {
+			{#if selection === 'voice_prompt'}
+				<VoiceStudio
+					locale={prefs.locale}
+					{features}
+					user={sessionUser}
+					returnTo="/playground?mode=voice_prompt"
+					onSubmitted={(ev) => {
+						recordSessionCompletion();
+						feedback = {
+							tone: 'success',
+							text:
+								ev.pointsPending > 0
+									? t(
+											`Sent! +${ev.pointsPending} points waiting.`,
+											`पठाइयो! +${formatNumber(ev.pointsPending)} अङ्क प्रतीक्षामा।`
+										)
+									: t('Thanks! Your voice recording was sent.', 'धन्यवाद! तपाईंको आवाज पठाइयो।'),
+							key: Date.now()
+						};
+						void refreshPoints();
+					}}
+					onSignedOut={() => {
+						sessionUser = null;
+						points = null;
+					}}
+					onCollectionClosed={() => {
+						if (features) features = { ...features, voice: { collection: false } };
+					}}
+					onSwitchToVerify={() => void selectGame('voice_verify')}
+				/>
+			{:else if selection === 'voice_verify'}
+				<VoiceVerifyPanel
+					locale={prefs.locale}
+					{features}
+					user={sessionUser}
+					onVerified={(ev) => {
+						if (ev.verdict !== 'skip') {
 							recordSessionCompletion();
-							feedback = {
-								tone: 'success',
-								text:
-									ev.pointsPending > 0
-										? pickText(
-												prefs.locale,
-												`Voice recording submitted (+${ev.pointsPending} pending points).`,
-												`आवाज रेकर्डिङ पठाइयो (+${formatNumber(ev.pointsPending)} प्रतीक्षारत अङ्क)।`
-											)
-										: pickText(
-												prefs.locale,
-												'Voice recording submitted for community verification.',
-												'आवाज रेकर्डिङ सामुदायिक प्रमाणीकरणका लागि पठाइयो।'
-											),
-								key: Date.now()
-							};
 							void refreshPoints();
-						}}
-						onSignedOut={() => {
-							sessionUser = null;
-							points = null;
-						}}
-						onCollectionClosed={() => {
-							if (features) features = { ...features, voice: { collection: false } };
-						}}
-						onSwitchToVerify={() => void selectMode('voice_verify')}
-					/>
-				{:else if activeMode === 'voice_verify'}
-					<VoiceVerifyPanel
-						locale={prefs.locale}
-						{features}
-						user={sessionUser}
-						onVerified={(ev) => {
-							if (ev.verdict !== 'skip') {
-								recordSessionCompletion();
-								void refreshPoints();
-							}
-						}}
-						onSignedOut={() => {
-							sessionUser = null;
-							points = null;
-						}}
-						onSwitchToRecord={() => void selectMode('voice_prompt')}
-					/>
-				{:else if activeMode === 'roman_nepali_verify'}
-					<RomanNepaliVerifyPanel
-						locale={prefs.locale}
-						{features}
-						user={sessionUser}
-						onSubmitted={(ev) => {
-							if (ev.verdict !== 'skip') {
-								recordSessionCompletion();
-								void refreshPoints();
-							}
-						}}
-						onSignedOut={() => {
-							sessionUser = null;
-							points = null;
-						}}
-					/>
-				{:else if loadingMode}
-					<div class="stage-empty stage-loading" role="status" aria-live="polite">
+						}
+					}}
+					onSignedOut={() => {
+						sessionUser = null;
+						points = null;
+					}}
+					onSwitchToRecord={() => void selectGame('voice_prompt')}
+				/>
+			{:else if selection === 'roman_nepali_verify'}
+				<RomanNepaliVerifyPanel
+					locale={prefs.locale}
+					{features}
+					user={sessionUser}
+					onSubmitted={(ev) => {
+						if (ev.verdict !== 'skip') {
+							recordSessionCompletion();
+							void refreshPoints();
+						}
+					}}
+					onSignedOut={() => {
+						sessionUser = null;
+						points = null;
+					}}
+				/>
+			{/if}
+		{:else}
+			<section class="task-card" aria-label={selectedGameLabel}>
+				{#if loadingTasks}
+					<div class="stage-state" role="status" aria-live="polite">
 						<ExpressiveLoadingIndicator
 							size="md"
 							contained={true}
-							label={pickText(prefs.locale, 'Loading next prompt', 'अर्को प्रश्न लोड हुँदैछ')}
+							label={t('Loading question', 'प्रश्न लोड हुँदैछ')}
 						/>
-						<span>{pickText(prefs.locale, 'Loading next prompt…', 'अर्को प्रश्न लोड हुँदैछ…')}</span>
+						<span>{t('Loading…', 'लोड हुँदैछ…')}</span>
 					</div>
-				{:else if !activeTask || !parsedPrompt || (!ownMode && queueExhausted)}
+				{:else if !activeTask || !parsedPrompt || !effectiveTextMode || (!ownMode && queueExhausted)}
 					<div class="stage-empty">
-						<h3>
-							{pickText(
-								prefs.locale,
-								'You have finished all open prompts in this mode.',
-								'यस विधाका सबै खुला प्रश्नहरू पूरा गर्नुभयो।'
-							)}
-						</h3>
-						<p>
-							{pickText(
-								prefs.locale,
-								'Try another mode above, check for fresh prompts, or run local practice prompts.',
-								'माथिबाट अर्को विधा छान्नुहोस्, नयाँ प्रश्न जाँच गर्नुहोस् वा स्थानीय अभ्यास सुरु गर्नुहोस्।'
-							)}
-						</p>
+						<h2>{t('All done for now', 'अहिलेलाई सबै सकियो')}</h2>
+						<p>{t('You answered every open question here.', 'तपाईंले यहाँका सबै प्रश्नको उत्तर दिनुभयो।')}</p>
 						<div class="empty-actions">
+							<button
+								type="button"
+								class="btn btn-primary"
+								onclick={() => {
+									if (selection === 'mixed') void loadMixedTasks(true);
+									else if (isTextGameMode(selection)) void loadTasksForMode(selection, true);
+								}}
+							>
+								{t('Check for more', 'थप प्रश्न हेर्नुहोस्')}
+							</button>
+							<button
+								type="button"
+								class="btn btn-ghost"
+								onclick={() => {
+									if (selection === 'mixed') seedMixedStarter();
+									else if (isTextGameMode(selection)) seedStarterQueue(selection);
+								}}
+							>
+								{t('Practice again', 'फेरि अभ्यास गर्नुहोस्')}
+							</button>
 							{#if canContribute}
-								<button type="button" class="btn btn-primary" onclick={() => toggleOwnMode(true)}>
-									{pickText(prefs.locale, 'Contribute your own', 'आफ्नै योगदान लेख्नुहोस्')}
+								<button type="button" class="btn btn-ghost" onclick={() => toggleOwnMode(true)}>
+									{t('Add your own', 'आफ्नै थप्नुहोस्')}
 								</button>
 							{/if}
-							<button
-								type="button"
-								class="btn btn-outline"
-								onclick={() => currentTextMode && void loadTasksForMode(currentTextMode, true)}
-							>
-								{pickText(prefs.locale, 'Check for more prompts', 'थप प्रश्न खोज्नुहोस्')}
-							</button>
-							<button
-								type="button"
-								class="btn btn-outline"
-								onclick={() => currentTextMode && seedStarterQueue(currentTextMode)}
-							>
-								{pickText(prefs.locale, 'Play local practice set', 'स्थानीय अभ्यास खेल्नुहोस्')}
-							</button>
 						</div>
 					</div>
 				{:else}
-					{#key `${activeMode}-${ownMode ? 'own' : activeTask.id}-${promptEpoch}`}
-						<div class="prompt-flow">
-							<!-- Prompt Display Well -->
-							<div class="prompt-well">
-								{#if ownMode}
-									<div class="stack-sm own-prompt">
-										{#if activeMode === 'transliteration'}
-											<div class="form-field">
-												<label for="own-roman">{pickText(prefs.locale, 'Your Romanized text', 'तपाईंको रोमनाइज्ड पाठ')}</label>
-												<input id="own-roman" type="text" lang="en" class="answer-input" maxlength="400" autocomplete="off" spellcheck="false" bind:value={ownPrompt.roman} oninput={() => (formError = '')} />
-											</div>
-										{:else if activeMode === 'reverse_transliteration'}
-											<div class="form-field">
-												<label for="own-devanagari">{pickText(prefs.locale, 'Your Nepali text', 'तपाईंको नेपाली पाठ')}</label>
-												<input id="own-devanagari" type="text" lang="ne" class="answer-input deva-input" maxlength="500" autocomplete="off" spellcheck="false" bind:this={ownDevaInputEl} bind:value={ownPrompt.devanagari} oninput={() => (formError = '')} />
-											</div>
-										{:else if activeMode === 'word_correction'}
-											<div class="form-field">
-												<label for="own-observed">{pickText(prefs.locale, 'Wrong Nepali spelling', 'गलत नेपाली हिज्जे')}</label>
-												<input id="own-observed" type="text" lang="ne" class="answer-input deva-input" maxlength="120" autocomplete="off" spellcheck="false" bind:this={ownDevaInputEl} bind:value={ownPrompt.observed} oninput={() => (formError = '')} />
-											</div>
-											<div class="form-field">
-												<label for="own-observed-roman">{pickText(prefs.locale, 'What you typed (Romanized, optional)', 'तपाईंले टाइप गरेको (रोमन, ऐच्छिक)')}</label>
-												<input id="own-observed-roman" type="text" lang="en" class="answer-input" maxlength="80" autocomplete="off" spellcheck="false" bind:value={ownPrompt.roman} oninput={() => (formError = '')} />
-											</div>
-										{:else if activeMode === 'best_suggestion'}
-											<div class="form-field">
-												<label for="own-input">{pickText(prefs.locale, 'What you typed', 'तपाईंले टाइप गरेको')}</label>
-												<input id="own-input" type="text" lang="en" class="answer-input" maxlength="120" autocomplete="off" spellcheck="false" bind:value={ownPrompt.input} oninput={() => (formError = '')} />
-											</div>
-											<div class="form-field">
-												<label for="own-offered">{pickText(prefs.locale, 'Suggestions the keyboard showed, separated by commas', 'किबोर्डले देखाएका सुझाव, अल्पविरामले छुट्याएर')}</label>
-												<input id="own-offered" type="text" lang="ne" class="answer-input deva-input" maxlength="600" autocomplete="off" spellcheck="false" bind:this={ownDevaInputEl} bind:value={ownPrompt.offered} oninput={() => (formError = '')} />
-											</div>
-										{:else if activeMode === 'vocabulary_verify'}
-											<div class="form-field">
-												<label for="own-word">{pickText(prefs.locale, 'Nepali word', 'नेपाली शब्द')}</label>
-												<input id="own-word" type="text" lang="ne" class="answer-input deva-input" maxlength="80" autocomplete="off" spellcheck="false" bind:this={ownDevaInputEl} bind:value={ownPrompt.word} oninput={() => (formError = '')} />
-											</div>
-										{:else if activeMode === 'translation'}
-											<div class="form-field">
-												<label for="own-source-lang">{pickText(prefs.locale, 'Direction', 'दिशा')}</label>
-												<select id="own-source-lang" bind:value={ownPrompt.sourceLang}>
-													<option value="en">{pickText(prefs.locale, 'English to Nepali', 'अङ्ग्रेजीबाट नेपाली')}</option>
-													<option value="ne">{pickText(prefs.locale, 'Nepali to English', 'नेपालीबाट अङ्ग्रेजी')}</option>
-												</select>
-											</div>
-											<div class="form-field">
-												<label for="own-source">{pickText(prefs.locale, 'Sentence to translate', 'अनुवाद गर्ने वाक्य')}</label>
-												<textarea id="own-source" rows="2" lang={ownPrompt.sourceLang} class={`answer-input ${ownPrompt.sourceLang === 'ne' ? 'deva-input' : ''}`} maxlength="500" bind:this={ownDevaInputEl} bind:value={ownPrompt.sourceText} oninput={() => (formError = '')}></textarea>
-											</div>
-										{:else if activeMode === 'sentence_improvement'}
-											<div class="form-field">
-												<label for="own-original">{pickText(prefs.locale, 'Sentence that needs work', 'सुधार चाहिने वाक्य')}</label>
-												<textarea id="own-original" rows="2" lang="ne" class="answer-input deva-input" maxlength="500" bind:this={ownDevaInputEl} bind:value={ownPrompt.original} oninput={() => (formError = '')}></textarea>
-											</div>
-										{/if}
-										{#if activeOwnDevaField && showTypingHelper}
-											<DevanagariHelperStrip
-												defaultOpen={true}
-												onInsert={insertIntoOwnDeva}
-												onReplace={replaceOwnDeva}
-												targetLabel={pickText(prefs.locale, 'Inserts into your Nepali prompt', 'तपाईंको नेपाली प्रश्नमा थपिन्छ')}
-											/>
-										{/if}
-										<p class="form-hint">
-											{pickText(
-												prefs.locale,
-												'Write your own entry. Leave out names, numbers and anything private.',
-												'आफ्नै प्रविष्टि लेख्नुहोस्। नाम, नम्बर र निजी कुरा नलेख्नुहोस्।'
-											)}
-										</p>
-									</div>
-								{:else if activeMode === 'transliteration'}
-									<div class="prompt-caption">
-										{pickText(prefs.locale, 'Romanized phrase', 'रोमनाइज्ड वाक्यांश')}
-										{#if parsedPrompt.hintEn || parsedPrompt.hintNe}
-											<span class="caption-hint">
-												({pickText(prefs.locale, parsedPrompt.hintEn, parsedPrompt.hintNe)})
-											</span>
-										{/if}
-									</div>
-									<p class="prompt-text latin-prompt" lang="en">{parsedPrompt.roman}</p>
-								{:else if activeMode === 'reverse_transliteration'}
-									<div class="prompt-caption">
-										{pickText(prefs.locale, 'Nepali Unicode text', 'नेपाली युनिकोड पाठ')}
-										{#if parsedPrompt.hintEn || parsedPrompt.hintNe}
-											<span class="caption-hint">
-												({pickText(prefs.locale, parsedPrompt.hintEn, parsedPrompt.hintNe)})
-											</span>
-										{/if}
-									</div>
-									<p class="prompt-text deva-prompt" lang="ne">{parsedPrompt.devanagari}</p>
-								{:else if activeMode === 'translation'}
-									<div class="prompt-caption">
-										<span class="direction-chip">
-											{#if parsedPrompt.sourceLang === 'ne'}
-												{pickText(prefs.locale, 'Nepali to English', 'नेपालीबाट अङ्ग्रेजी')}
-											{:else}
-												{pickText(prefs.locale, 'English to Nepali', 'अङ्ग्रेजीबाट नेपाली')}
-											{/if}
-										</span>
-									</div>
-									<p
-										class={`prompt-text ${parsedPrompt.sourceLang === 'ne' ? 'deva-prompt' : 'latin-prompt'}`}
-										lang={parsedPrompt.sourceLang}
-									>
-										{parsedPrompt.sourceText}
-									</p>
-								{:else if activeMode === 'word_correction'}
-									<div class="correction-prompt-grid">
-										<div>
-											<div class="prompt-caption">
-												{pickText(prefs.locale, 'Observed spelling to fix', 'सच्याउनुपर्ने देखिएको हिज्जे')}
-											</div>
-											<p class="prompt-text deva-prompt observed-word" lang="ne">
-												{parsedPrompt.observed}
-											</p>
-										</div>
-										{#if parsedPrompt.roman}
-											<div class="roman-clue">
-												<div class="prompt-caption">
-													{pickText(prefs.locale, 'Romanized input', 'रोमनाइज्ड इनपुट')}
-												</div>
-												<p class="clue-value" lang="en">{parsedPrompt.roman}</p>
-											</div>
-										{/if}
-									</div>
-									{#if parsedPrompt.context}
-										<p class="context-line" lang="ne">
-											<span class="context-label">
-												{pickText(prefs.locale, 'Context:', 'सन्दर्भ:')}
-											</span>
-											{parsedPrompt.context}
-										</p>
-									{/if}
-								{:else if activeMode === 'best_suggestion'}
-									<div class="prompt-caption">
-										{pickText(prefs.locale, 'Typed input', 'टाइप गरिएको इनपुट')}
-									</div>
-									<p class="prompt-text latin-prompt" lang="en">{parsedPrompt.input}</p>
-								{:else if activeMode === 'sentence_improvement'}
-									<div class="prompt-head-split">
-										<div class="prompt-caption">
-											{pickText(prefs.locale, 'Original sentence', 'मूल वाक्य')}
-											{#if parsedPrompt.hintEn || parsedPrompt.hintNe}
-												<span class="caption-hint">
-													({pickText(prefs.locale, parsedPrompt.hintEn, parsedPrompt.hintNe)})
-												</span>
-											{/if}
-										</div>
-										<button
-											type="button"
-											class="inline-action-btn"
-											onclick={copyOriginalSentence}
-										>
-											{pickText(prefs.locale, 'Copy into editor', 'सम्पादकमा सार्नुहोस्')}
-										</button>
-									</div>
-									<p class="prompt-text deva-prompt" lang="ne">{parsedPrompt.original}</p>
-								{:else if activeMode === 'vocabulary_verify'}
-									<div class="prompt-caption">
-										{pickText(prefs.locale, 'Candidate Nepali word', 'जाँच गर्ने नेपाली शब्द')}
-										{#if parsedPrompt.hintEn || parsedPrompt.hintNe}
-											<span class="caption-hint">
-												({pickText(prefs.locale, parsedPrompt.hintEn, parsedPrompt.hintNe)})
-											</span>
-										{/if}
-									</div>
-									<p class="prompt-text deva-prompt word-prompt" lang="ne">{parsedPrompt.word}</p>
-								{/if}
-
-								{#if activeTask.engineVersion || activeTask.datasetVersion}
-									<div class="version-line">
-										{#if activeTask.datasetVersion}
-											<span>
-												{pickText(prefs.locale, 'Dataset:', 'तथ्याङ्क:')}
-												<code>{activeTask.datasetVersion}</code>
-											</span>
-										{/if}
-										{#if activeTask.engineVersion}
-											<span>
-												{pickText(prefs.locale, 'Engine:', 'इन्जिन:')}
-												<code>{activeTask.engineVersion}</code>
-											</span>
-										{/if}
-									</div>
-								{/if}
-							</div>
-
-							<!-- Mode-Specific Answer Input Area -->
-							<div class="answer-area">
-								{#if activeMode === 'transliteration'}
-									<div class="form-field">
-										<label for="answer-transliteration">
-											{pickText(prefs.locale, 'Your Nepali Unicode answer', 'तपाईंको नेपाली युनिकोड उत्तर')}
-										</label>
-										<input
-											id="answer-transliteration"
-											type="text"
-											lang="ne"
-											class="answer-input deva-input"
-											bind:this={primaryInputEl}
-											bind:value={draft.text}
-											oninput={() => (formError = '')}
-											onkeydown={handleSingleLineKeydown}
-											placeholder={pickText(prefs.locale, 'Example: म घर जान्छु', 'उदाहरण: म घर जान्छु')}
-											autocomplete="off"
-											spellcheck="false"
-										/>
-									</div>
-									{#if showTypingHelper}
-										<DevanagariHelperStrip
-											defaultOpen={true}
-											onInsert={insertIntoPrimary}
-											onReplace={replacePrimary}
-											targetLabel={pickText(prefs.locale, 'Inserts into your Nepali answer', 'तपाईंको नेपाली उत्तरमा थपिन्छ')}
-										/>
-									{/if}
-								{:else if activeMode === 'reverse_transliteration'}
-									<div class="form-field">
-										<label for="answer-reverse">
-											{pickText(prefs.locale, 'Your Romanized Nepali answer', 'तपाईंको रोमनाइज्ड नेपाली उत्तर')}
-										</label>
-										<input
-											id="answer-reverse"
-											type="text"
-											lang="en"
-											class="answer-input"
-											bind:this={primaryInputEl}
-											bind:value={draft.text}
-											oninput={() => (formError = '')}
-											onkeydown={handleSingleLineKeydown}
-											placeholder="Example: ma ghar janchhu"
-											autocomplete="off"
-											spellcheck="false"
-										/>
-									</div>
-								{:else if activeMode === 'translation'}
-									<div class="form-field">
-										<label for="answer-translation">
-											{#if parsedPrompt.sourceLang === 'ne'}
-												{pickText(prefs.locale, 'Your English translation', 'तपाईंको अङ्ग्रेजी अनुवाद')}
-											{:else}
-												{pickText(prefs.locale, 'Your Nepali translation', 'तपाईंको नेपाली अनुवाद')}
-											{/if}
-										</label>
-										<textarea
-											id="answer-translation"
-											rows="3"
-											lang={parsedPrompt.sourceLang === 'ne' ? 'en' : 'ne'}
-											class={`answer-input ${parsedPrompt.sourceLang === 'en' ? 'deva-input' : ''}`}
-											bind:this={primaryInputEl}
-											bind:value={draft.text}
-											oninput={() => (formError = '')}
-											onkeydown={handleTextareaKeydown}
-											placeholder={parsedPrompt.sourceLang === 'ne'
-												? pickText(prefs.locale, 'Write a natural English translation...', 'स्वाभाविक अङ्ग्रेजी अनुवाद लेख्नुहोस्...')
-												: pickText(prefs.locale, 'स्वाभाविक नेपाली अनुवाद लेख्नुहोस्...', 'स्वाभाविक नेपाली अनुवाद लेख्नुहोस्...')}
-										></textarea>
-									</div>
-									{#if parsedPrompt.sourceLang === 'en' && showTypingHelper}
-										<DevanagariHelperStrip
-											defaultOpen={true}
-											onInsert={insertIntoPrimary}
-											onReplace={replacePrimary}
-											targetLabel={pickText(prefs.locale, 'Inserts into your Nepali translation', 'तपाईंको नेपाली अनुवादमा थपिन्छ')}
-										/>
-									{/if}
-								{:else if activeMode === 'word_correction'}
-									<div class="form-field">
-										<label for="answer-correction">
-											{pickText(prefs.locale, 'Corrected Nepali spelling', 'सुधारिएको नेपाली हिज्जे')}
-										</label>
-										<input
-											id="answer-correction"
-											type="text"
-											lang="ne"
-											class="answer-input deva-input"
-											bind:this={primaryInputEl}
-											bind:value={draft.text}
-											oninput={() => (formError = '')}
-											onkeydown={handleSingleLineKeydown}
-											placeholder={pickText(prefs.locale, 'Example: परीक्षा', 'उदाहरण: परीक्षा')}
-											autocomplete="off"
-											spellcheck="false"
-										/>
-									</div>
-									{#if showTypingHelper}
-										<DevanagariHelperStrip
-											defaultOpen={true}
-											onInsert={insertIntoPrimary}
-											onReplace={replacePrimary}
-											targetLabel={pickText(prefs.locale, 'Inserts into corrected spelling', 'सुधारिएको हिज्जेमा थपिन्छ')}
-										/>
-									{/if}
-								{:else if activeMode === 'best_suggestion'}
-									<div
-										class="choice-grid"
-										role="radiogroup"
-										aria-label={pickText(prefs.locale, 'Candidate suggestions', 'उपलब्ध सुझावहरू')}
-									>
-										{#each parsedPrompt.offered as option, idx (option)}
-											{@const isSelected = !draft.noneFit && draft.selectedSuggestion === option}
-											<button
-												type="button"
-												role="radio"
-												aria-checked={isSelected}
-												tabindex={isSelected || (!draft.selectedSuggestion && !draft.noneFit && idx === 0)
-													? 0
-													: -1}
-												class="choice-card"
-												class:selected={isSelected}
-												onclick={() => selectSuggestionOption(option, false)}
-												onkeydown={(e) => handleSuggestionKeydown(e, idx, parsedPrompt.offered)}
-											>
-												<span class="choice-radio" aria-hidden="true"></span>
-												<span class="choice-deva" lang="ne">{option}</span>
-											</button>
-										{/each}
-
-										<button
-											type="button"
-											role="radio"
-											aria-checked={draft.noneFit}
-											tabindex={draft.noneFit ? 0 : -1}
-											class="choice-card none-card"
-											class:selected={draft.noneFit}
-											onclick={() => selectSuggestionOption(null, true)}
-											onkeydown={(e) =>
-												handleSuggestionKeydown(e, parsedPrompt.offered.length, parsedPrompt.offered)}
-										>
-											<span class="choice-radio" aria-hidden="true"></span>
-											<span class="choice-label">
-												{pickText(prefs.locale, 'None of these', 'यीमध्ये कुनै होइन')}
-											</span>
-										</button>
-									</div>
-								{:else if activeMode === 'sentence_improvement'}
-									<div class="form-field">
-										<label for="answer-sentence">
-											{pickText(prefs.locale, 'Improved Nepali sentence', 'सुधारिएको नेपाली वाक्य')}
-										</label>
-										<textarea
-											id="answer-sentence"
-											rows="3"
-											lang="ne"
-											class="answer-input deva-input"
-											bind:this={primaryInputEl}
-											bind:value={draft.text}
-											oninput={() => (formError = '')}
-											onkeydown={handleTextareaKeydown}
-											placeholder={pickText(prefs.locale, 'Write the improved Nepali sentence...', 'सुधारिएको नेपाली वाक्य लेख्नुहोस्...')}
-										></textarea>
-									</div>
-
-									{#if showTypingHelper}
-										<DevanagariHelperStrip
-											defaultOpen={true}
-											onInsert={insertIntoPrimary}
-											onReplace={replacePrimary}
-											targetLabel={pickText(prefs.locale, 'Inserts into improved sentence', 'सुधारिएको वाक्यमा थपिन्छ')}
-										/>
-									{/if}
-
-									<fieldset class="category-fieldset">
-										<legend>
-											{pickText(prefs.locale, 'What did you improve? (optional)', 'के सुधार्नुभयो? (ऐच्छिक)')}
-										</legend>
-										<div class="category-pills">
-											{#each SENTENCE_ISSUE_CATEGORIES as cat (cat.id)}
-												<ExpressiveToggle
-													variant="chip"
-													checked={draft.categories.includes(cat.id)}
-													onchange={() => toggleSentenceCategory(cat.id)}
-													label={pickText(prefs.locale, cat.labelEn, cat.labelNe)}
-													lang={prefs.locale}
-												/>
-											{/each}
-										</div>
-									</fieldset>
-								{:else if activeMode === 'vocabulary_verify'}
-									<div
-										class="verdict-grid"
-										role="radiogroup"
-										aria-label={pickText(prefs.locale, 'Vocabulary verification verdict', 'शब्द वर्गीकरण')}
-									>
-										{#each VOCAB_VERDICT_OPTIONS as option, idx (option.id)}
-											{@const isSelected = draft.verdict === option.id}
-											<button
-												type="button"
-												role="radio"
-												aria-checked={isSelected}
-												tabindex={isSelected || (!draft.verdict && idx === 0) ? 0 : -1}
-												class="verdict-card"
-												class:selected={isSelected}
-												onclick={() => selectVocabVerdict(option.id)}
-												onkeydown={(e) => handleVerdictKeydown(e, idx)}
-											>
-												<div class="verdict-head">
-													<span class="choice-radio" aria-hidden="true"></span>
-													<strong>{pickText(prefs.locale, option.labelEn, option.labelNe)}</strong>
-												</div>
-												<span class="verdict-hint">
-													{pickText(prefs.locale, option.hintEn, option.hintNe)}
-												</span>
-											</button>
-										{/each}
-									</div>
-
-									{#if draft.verdict === 'regional'}
-										<div class="form-field conditional-field">
-											<label for="vocab-region">
-												{pickText(prefs.locale, 'Select region or dialect', 'क्षेत्र वा भाषिका छान्नुहोस्')}
-											</label>
+					{#key `${effectiveTextMode}-${ownMode ? 'own' : activeTask.id}-${promptEpoch}`}
+						<div class="task-body">
+							{#if ownMode}
+								<div class="own-section">
+									{#if selection === 'mixed' && availableOwnModes.length > 1}
+										<div class="form-field">
+											<label for="own-kind">{t('Kind of question', 'प्रश्नको प्रकार')}</label>
 											<select
-												id="vocab-region"
-												bind:value={draft.region}
-												onchange={() => (formError = '')}
+												id="own-kind"
+												bind:value={ownTextMode}
+												onchange={() => {
+													ownPrompt = emptyOwnPrompt();
+													draft = createEmptyDraft();
+													formError = '';
+												}}
 											>
-												<option value="">
-													{pickText(prefs.locale, 'Choose a region or variety...', 'क्षेत्र वा भाषिका छान्नुहोस्...')}
-												</option>
-												<optgroup label={pickText(prefs.locale, 'Nepali varieties and dialects', 'नेपाली भाषिकाहरू')}>
-													{#each varietyRegions as region (region.id)}
-														<option value={region.id}>
-															{pickText(prefs.locale, region.labelEn, region.labelNe)}
-														</option>
-													{/each}
-												</optgroup>
-												<optgroup label={pickText(prefs.locale, 'Provinces of Nepal', 'नेपालका प्रदेशहरू')}>
-													{#each provinceRegions as region (region.id)}
-														<option value={region.id}>
-															{pickText(prefs.locale, region.labelEn, region.labelNe)}
-														</option>
-													{/each}
-												</optgroup>
-											</select>
-										</div>
-									{:else if draft.verdict === 'misspelling'}
-										<div class="conditional-field stack-sm">
-											<div class="form-field">
-												<label for="vocab-correction">
-													{pickText(prefs.locale, 'Correct Nepali spelling', 'शुद्ध नेपाली हिज्जे')}
-												</label>
-												<input
-													id="vocab-correction"
-													type="text"
-													lang="ne"
-													class="answer-input deva-input"
-													bind:this={correctionInputEl}
-													bind:value={draft.correction}
-													oninput={() => (formError = '')}
-													onkeydown={handleSingleLineKeydown}
-													placeholder={pickText(prefs.locale, 'Enter the correct spelling', 'शुद्ध हिज्जे लेख्नुहोस्')}
-													autocomplete="off"
-													spellcheck="false"
-												/>
-											</div>
-											{#if showTypingHelper}
-												<DevanagariHelperStrip
-													defaultOpen={true}
-													onInsert={insertIntoCorrection}
-													onReplace={replaceCorrection}
-													targetLabel={pickText(prefs.locale, 'Inserts into correction', 'शुद्ध हिज्जेमा थपिन्छ')}
-												/>
-											{/if}
-										</div>
-									{/if}
-								{/if}
-
-								{#if activeSpec.noteEn || activeSpec.noteNe}
-									<p class="mode-note">
-										{pickText(prefs.locale, activeSpec.noteEn ?? '', activeSpec.noteNe ?? '')}
-									</p>
-								{/if}
-							</div>
-
-							<!-- Consent & Anti-spam, only when the answer will be stored -->
-							{#if storesAnswer}
-								<div class="submission-gates">
-									{#if legacyActive && currentTextMode && needsRomanizedForm(currentTextMode, activeTask.payload)}
-										<div class="form-field">
-											<label for="legacy-roman">
-												{pickText(prefs.locale, 'Your answer in Romanized letters', 'तपाईंको उत्तर रोमन अक्षरमा')}
-											</label>
-											<input id="legacy-roman" type="text" lang="en" class="answer-input" maxlength="400" autocomplete="off" spellcheck="false" bind:value={romanizedForm} oninput={() => (formError = '')} />
-										</div>
-									{/if}
-									{#if legacyActive && activeMode === 'sentence_improvement'}
-										<div class="form-field">
-											<label for="legacy-tag">{pickText(prefs.locale, 'Kind of sentence', 'वाक्यको प्रकार')}</label>
-											<select id="legacy-tag" bind:value={sentenceTag}>
-												{#each LEGACY_SENTENCE_TAGS as tag (tag.id)}
-													<option value={tag.id}>{pickText(prefs.locale, tag.labelEn, tag.labelNe)}</option>
+												{#each availableOwnModes as m (m.id)}
+													<option value={m.id}>{pickText(prefs.locale, m.shortEn, m.shortNe)}</option>
 												{/each}
 											</select>
 										</div>
 									{/if}
-									<label class="checkbox-row consent-box">
-										<input
-											type="checkbox"
-											bind:checked={cc0Consent}
-											onchange={() => {
-												writeSessionConsent(CC0_CONSENT_KEY, cc0Consent);
-												formError = '';
-											}}
-										/>
-										<span>
-											{pickText(
-												prefs.locale,
-												'I dedicate my language submissions in this session to the public domain under CC0-1.0 so they can improve open Nepali software and datasets. (Remembered for this session — uncheck anytime.)',
-												'खुला नेपाली सफ्टवेयर र भाषा तथ्याङ्क सुधार गर्न म यस सत्रका मेरा योगदानहरू CC0-1.0 सार्वजनिक समर्पणअन्तर्गत प्रदान गर्दछु। (यो सत्रका लागि याद राखिन्छ — जुनसुकै बेला हटाउन सकिन्छ।)'
-											)}
-										</span>
-									</label>
 
-									{#if needsTurnstile}
-										<TurnstileWidget
-											siteKey={turnstileSiteKey}
-											onToken={(token) => (turnstileToken = token)}
-											resetKey={turnstileResetKey}
+									{#if effectiveTextMode === 'transliteration'}
+										<div class="form-field">
+											<label for="own-roman">{t('Text in English letters', 'अङ्ग्रेजी अक्षरको पाठ')}</label>
+											<input
+												id="own-roman"
+												type="text"
+												lang="en"
+												class="plain-input"
+												maxlength="400"
+												autocomplete="off"
+												spellcheck="false"
+												bind:value={ownPrompt.roman}
+												oninput={onAnswerEdited}
+											/>
+										</div>
+									{:else if effectiveTextMode === 'reverse_transliteration'}
+										<NepaliInput
+											id="own-devanagari"
+											label={t('Nepali text', 'नेपाली पाठ')}
+											bind:value={ownPrompt.devanagari}
+											maxlength={500}
+											disabled={submitting}
+											oninput={onAnswerEdited}
+										/>
+									{:else if effectiveTextMode === 'word_correction'}
+										<NepaliInput
+											id="own-observed"
+											label={t('Wrong Nepali spelling', 'गलत नेपाली हिज्जे')}
+											bind:value={ownPrompt.observed}
+											maxlength={120}
+											disabled={submitting}
+											oninput={onAnswerEdited}
+										/>
+										<div class="form-field">
+											<label for="own-observed-roman">
+												{t('What you typed (optional)', 'तपाईंले टाइप गरेको (ऐच्छिक)')}
+											</label>
+											<input
+												id="own-observed-roman"
+												type="text"
+												lang="en"
+												class="plain-input"
+												maxlength="80"
+												autocomplete="off"
+												spellcheck="false"
+												bind:value={ownPrompt.roman}
+												oninput={onAnswerEdited}
+											/>
+										</div>
+									{:else if effectiveTextMode === 'best_suggestion'}
+										<div class="form-field">
+											<label for="own-input">{t('What you typed', 'तपाईंले टाइप गरेको')}</label>
+											<input
+												id="own-input"
+												type="text"
+												lang="en"
+												class="plain-input"
+												maxlength="120"
+												autocomplete="off"
+												spellcheck="false"
+												bind:value={ownPrompt.input}
+												oninput={onAnswerEdited}
+											/>
+										</div>
+										<NepaliInput
+											id="own-offered"
+											label={t('Word choices, separated by commas', 'शब्द विकल्पहरू, अल्पविरामले छुट्याएर')}
+											bind:value={ownPrompt.offered}
+											maxlength={600}
+											disabled={submitting}
+											oninput={onAnswerEdited}
+										/>
+									{:else if effectiveTextMode === 'vocabulary_verify'}
+										<NepaliInput
+											id="own-word"
+											label={t('Nepali word', 'नेपाली शब्द')}
+											bind:value={ownPrompt.word}
+											maxlength={80}
+											disabled={submitting}
+											oninput={onAnswerEdited}
+										/>
+									{:else if effectiveTextMode === 'translation'}
+										<div class="form-field">
+											<label for="own-source-lang">{t('Direction', 'दिशा')}</label>
+											<select id="own-source-lang" bind:value={ownPrompt.sourceLang}>
+												<option value="en">{t('English to Nepali', 'अङ्ग्रेजीबाट नेपाली')}</option>
+												<option value="ne">{t('Nepali to English', 'नेपालीबाट अङ्ग्रेजी')}</option>
+											</select>
+										</div>
+										{#if ownPrompt.sourceLang === 'ne'}
+											<NepaliInput
+												id="own-source"
+												label={t('Sentence to translate', 'अनुवाद गर्ने वाक्य')}
+												bind:value={ownPrompt.sourceText}
+												rows={2}
+												maxlength={500}
+												disabled={submitting}
+												oninput={onAnswerEdited}
+											/>
+										{:else}
+											<div class="form-field">
+												<label for="own-source">{t('Sentence to translate', 'अनुवाद गर्ने वाक्य')}</label>
+												<textarea
+													id="own-source"
+													rows="2"
+													lang="en"
+													class="plain-input"
+													maxlength="500"
+													bind:value={ownPrompt.sourceText}
+													oninput={onAnswerEdited}
+												></textarea>
+											</div>
+										{/if}
+									{:else if effectiveTextMode === 'sentence_improvement'}
+										<NepaliInput
+											id="own-original"
+											label={t('Sentence to fix', 'मिलाउनुपर्ने वाक्य')}
+											bind:value={ownPrompt.original}
+											rows={2}
+											maxlength={500}
+											disabled={submitting}
+											oninput={onAnswerEdited}
 										/>
 									{/if}
+									<p class="form-hint">
+										{t(
+											'Leave out names, phone numbers and private details.',
+											'नाम, फोन नम्बर र निजी विवरण नलेख्नुहोस्।'
+										)}
+									</p>
+								</div>
+							{:else if effectiveTextMode === 'transliteration'}
+								<p class="stimulus latin-stimulus" lang="en">{parsedPrompt.roman}</p>
+							{:else if effectiveTextMode === 'reverse_transliteration'}
+								<p class="stimulus deva-stimulus" lang="ne">{parsedPrompt.devanagari}</p>
+							{:else if effectiveTextMode === 'translation'}
+								<p
+									class={`stimulus ${parsedPrompt.sourceLang === 'ne' ? 'deva-stimulus' : 'latin-stimulus'}`}
+									lang={parsedPrompt.sourceLang}
+								>
+									{parsedPrompt.sourceText}
+								</p>
+							{:else if effectiveTextMode === 'word_correction'}
+								<div class="stimulus-group">
+									<div class="word-line">
+										<p class="stimulus deva-stimulus wrong-word" lang="ne">{parsedPrompt.observed}</p>
+										{#if parsedPrompt.roman}
+											<span class="roman-clue" lang="en">({parsedPrompt.roman})</span>
+										{/if}
+									</div>
+									{#if parsedPrompt.context}
+										<p class="context-line deva" lang="ne">{parsedPrompt.context}</p>
+									{/if}
+								</div>
+							{:else if effectiveTextMode === 'best_suggestion'}
+								<div class="stimulus-group">
+									<p id="best-choice-label" class="task-question">
+										{t('Pick the best Nepali word', 'सही नेपाली शब्द छान्नुहोस्')}
+									</p>
+									<p class="stimulus latin-stimulus" lang="en">{parsedPrompt.input}</p>
+								</div>
+							{:else if effectiveTextMode === 'sentence_improvement'}
+								<div class="stimulus-group">
+									<p class="stimulus deva-stimulus" lang="ne">{parsedPrompt.original}</p>
+									<button type="button" class="copy-sentence-btn" onclick={copyOriginalSentence}>
+										{t('Copy to edit', 'सच्याउन सार्नुहोस्')}
+									</button>
+								</div>
+							{:else if effectiveTextMode === 'vocabulary_verify'}
+								<div class="stimulus-group">
+									<p id="word-verdict-label" class="task-question">
+										{t('Is this a real Nepali word?', 'के यो साँच्चिकै नेपाली शब्द हो?')}
+									</p>
+									<p class="stimulus deva-stimulus word-stimulus" lang="ne">{parsedPrompt.word}</p>
 								</div>
 							{/if}
 
-							<!-- Reserved error slot (prevents layout shift) -->
-							<div class="error-slot" aria-live="assertive">
-								{#if formError}
-									<p class="error-text" role="alert">{formError}</p>
+							<!-- Answer input -->
+							{#if effectiveTextMode === 'transliteration'}
+								<NepaliInput
+									bind:this={nepaliInputRef}
+									id="answer-transliteration"
+									label={t('Write this in Nepali', 'यसलाई नेपालीमा लेख्नुहोस्')}
+									bind:value={draft.text}
+									placeholder={t('e.g. नमस्ते', 'जस्तै: नमस्ते')}
+									maxlength={400}
+									disabled={submitting}
+									oninput={onAnswerEdited}
+									onenter={() => void handleSubmit()}
+								/>
+							{:else if effectiveTextMode === 'reverse_transliteration'}
+								<div class="form-field">
+									<label for="answer-reverse">
+										{t('Write this in English letters', 'यसलाई अङ्ग्रेजी अक्षरमा लेख्नुहोस्')}
+									</label>
+									<input
+										id="answer-reverse"
+										type="text"
+										lang="en"
+										class="plain-input"
+										bind:this={plainInputRef}
+										bind:value={draft.text}
+										oninput={onAnswerEdited}
+										onkeydown={handleSingleLineKeydown}
+										placeholder="e.g. namaste"
+										maxlength="400"
+										autocomplete="off"
+										autocapitalize="off"
+										spellcheck="false"
+										disabled={submitting}
+									/>
+								</div>
+							{:else if effectiveTextMode === 'translation'}
+								{#if parsedPrompt.sourceLang === 'en'}
+									<NepaliInput
+										bind:this={nepaliInputRef}
+										id="answer-translation"
+										label={t('Write this in Nepali', 'यसलाई नेपालीमा लेख्नुहोस्')}
+										bind:value={draft.text}
+										rows={2}
+										maxlength={500}
+										disabled={submitting}
+										oninput={onAnswerEdited}
+									/>
+								{:else}
+									<div class="form-field">
+										<label for="answer-translation">
+											{t('Write this in English', 'यसलाई अङ्ग्रेजीमा लेख्नुहोस्')}
+										</label>
+										<textarea
+											id="answer-translation"
+											rows="2"
+											lang="en"
+											class="plain-input"
+											bind:this={plainInputRef}
+											bind:value={draft.text}
+											oninput={onAnswerEdited}
+											onkeydown={handleTextareaKeydown}
+											maxlength="500"
+											disabled={submitting}
+										></textarea>
+									</div>
 								{/if}
-							</div>
+							{:else if effectiveTextMode === 'word_correction'}
+								<NepaliInput
+									bind:this={nepaliInputRef}
+									id="answer-correction"
+									label={t('Write the right spelling', 'सही हिज्जे लेख्नुहोस्')}
+									bind:value={draft.text}
+									placeholder={t('e.g. परीक्षा', 'जस्तै: परीक्षा')}
+									maxlength={120}
+									disabled={submitting}
+									oninput={onAnswerEdited}
+									onenter={() => void handleSubmit()}
+								/>
+							{:else if effectiveTextMode === 'best_suggestion'}
+								<div
+									class="choice-grid"
+									role="radiogroup"
+									aria-labelledby={ownMode ? undefined : 'best-choice-label'}
+									aria-label={ownMode ? t('Pick the best Nepali word', 'सही नेपाली शब्द छान्नुहोस्') : undefined}
+								>
+									{#each parsedPrompt.offered as option, idx (option)}
+										<button
+											type="button"
+											role="radio"
+											aria-checked={!draft.noneFit && draft.selectedSuggestion === option}
+											tabindex={(!draft.noneFit && draft.selectedSuggestion === option) ||
+											(!draft.selectedSuggestion && !draft.noneFit && idx === 0)
+												? 0
+												: -1}
+											class={[
+												'choice-btn',
+												!draft.noneFit && draft.selectedSuggestion === option && 'selected'
+											]}
+											onclick={() => selectSuggestionOption(option, false)}
+											onkeydown={(e) => handleSuggestionKeydown(e, idx, parsedPrompt.offered)}
+										>
+											<span class="choice-dot" aria-hidden="true"></span>
+											<span class="choice-deva deva" lang="ne">{option}</span>
+										</button>
+									{/each}
 
-							<!-- Action Footer -->
-							<div class="action-bar">
+									<button
+										type="button"
+										role="radio"
+										aria-checked={draft.noneFit}
+										tabindex={draft.noneFit ? 0 : -1}
+										class={['choice-btn none-btn', draft.noneFit && 'selected']}
+										onclick={() => selectSuggestionOption(null, true)}
+										onkeydown={(e) =>
+											handleSuggestionKeydown(e, parsedPrompt.offered.length, parsedPrompt.offered)}
+									>
+										<span class="choice-dot" aria-hidden="true"></span>
+										<span class="choice-text">{t('None of these', 'यीमध्ये कुनै होइन')}</span>
+									</button>
+								</div>
+							{:else if effectiveTextMode === 'sentence_improvement'}
+								<NepaliInput
+									bind:this={nepaliInputRef}
+									id="answer-sentence"
+									label={t('Write a better sentence', 'वाक्य मिलाएर लेख्नुहोस्')}
+									bind:value={draft.text}
+									rows={2}
+									maxlength={500}
+									disabled={submitting}
+									oninput={onAnswerEdited}
+								/>
+
+								<details class="quiet-details">
+									<summary>{t('What did you fix? (optional)', 'के मिलाउनुभयो? (ऐच्छिक)')}</summary>
+									<div class="category-pills">
+										{#each SENTENCE_ISSUE_CATEGORIES as cat (cat.id)}
+											<ExpressiveToggle
+												variant="chip"
+												checked={draft.categories.includes(cat.id)}
+												onchange={() => toggleSentenceCategory(cat.id)}
+												label={pickText(prefs.locale, cat.labelEn, cat.labelNe)}
+												lang={prefs.locale}
+											/>
+										{/each}
+									</div>
+								</details>
+							{:else if effectiveTextMode === 'vocabulary_verify'}
+								<div
+									class="choice-grid"
+									role="radiogroup"
+									aria-labelledby={ownMode ? undefined : 'word-verdict-label'}
+									aria-label={ownMode ? t('Is this a real Nepali word?', 'के यो साँच्चिकै नेपाली शब्द हो?') : undefined}
+								>
+									{#each VOCAB_VERDICT_OPTIONS as option, idx (option.id)}
+										<button
+											type="button"
+											role="radio"
+											aria-checked={draft.verdict === option.id}
+											tabindex={draft.verdict === option.id || (!draft.verdict && idx === 0) ? 0 : -1}
+											class={['choice-btn', draft.verdict === option.id && 'selected']}
+											onclick={() => selectVocabVerdict(option.id)}
+											onkeydown={(e) => handleVerdictKeydown(e, idx)}
+										>
+											<span class="choice-dot" aria-hidden="true"></span>
+											<span class="choice-text">
+												{pickText(prefs.locale, option.labelEn, option.labelNe)}
+											</span>
+										</button>
+									{/each}
+								</div>
+
+								{#if draft.verdict === 'regional'}
+									<div class="form-field">
+										<label for="vocab-region">
+											{t('Where is this word used?', 'यो शब्द कहाँ बोलिन्छ?')}
+										</label>
+										<select id="vocab-region" bind:value={draft.region} onchange={onAnswerEdited}>
+											<option value="">{t('Pick a place…', 'ठाउँ छान्नुहोस्…')}</option>
+											<optgroup label={t('Nepali dialects', 'नेपाली भाषिकाहरू')}>
+												{#each varietyRegions as region (region.id)}
+													<option value={region.id}>
+														{pickText(prefs.locale, region.labelEn, region.labelNe)}
+													</option>
+												{/each}
+											</optgroup>
+											<optgroup label={t('Provinces of Nepal', 'नेपालका प्रदेशहरू')}>
+												{#each provinceRegions as region (region.id)}
+													<option value={region.id}>
+														{pickText(prefs.locale, region.labelEn, region.labelNe)}
+													</option>
+												{/each}
+											</optgroup>
+										</select>
+									</div>
+								{:else if draft.verdict === 'misspelling'}
+									<NepaliInput
+										bind:this={nepaliInputRef}
+										id="vocab-correction"
+										label={t('Write the right spelling', 'सही हिज्जे लेख्नुहोस्')}
+										bind:value={draft.correction}
+										maxlength={120}
+										disabled={submitting}
+										oninput={onAnswerEdited}
+										onenter={() => void handleSubmit()}
+									/>
+								{/if}
+							{/if}
+
+							{#if storesAnswer && legacyActive && needsRomanizedForm(effectiveTextMode, activeTask.payload)}
+								<div class="form-field">
+									<label for="legacy-roman">
+										{t('Your answer in English letters', 'तपाईंको उत्तर अङ्ग्रेजी अक्षरमा')}
+									</label>
+									<input
+										id="legacy-roman"
+										type="text"
+										lang="en"
+										class="plain-input"
+										maxlength="400"
+										autocomplete="off"
+										spellcheck="false"
+										bind:value={romanizedForm}
+										oninput={onAnswerEdited}
+									/>
+								</div>
+							{/if}
+
+							{#if storesAnswer && legacyActive && effectiveTextMode === 'sentence_improvement'}
+								<div class="form-field">
+									<label for="legacy-tag">{t('Kind of sentence', 'वाक्यको प्रकार')}</label>
+									<select id="legacy-tag" bind:value={sentenceTag}>
+										{#each LEGACY_SENTENCE_TAGS as tag (tag.id)}
+											<option value={tag.id}>{pickText(prefs.locale, tag.labelEn, tag.labelNe)}</option>
+										{/each}
+									</select>
+								</div>
+							{/if}
+
+							{#if showInlineConsent}
+								<div class="consent-gate" bind:this={consentGateEl}>
+									<SimpleConsent bind:accepted={cc0Consent} onchange={() => (formError = '')} />
+								</div>
+							{/if}
+
+							{#if showTurnstile}
+								<TurnstileWidget
+									siteKey={turnstileSiteKey}
+									onToken={(token) => (turnstileToken = token)}
+									resetKey={turnstileResetKey}
+								/>
+							{/if}
+
+							{#if formError}
+								<p class="error-text" role="alert" aria-live="assertive">{formError}</p>
+							{/if}
+
+							<div class="action-row">
 								<button
 									type="button"
-									class="btn btn-primary submit-btn"
+									class="btn btn-primary main-btn"
 									disabled={submitting}
 									onclick={() => void handleSubmit()}
 								>
 									{#if submitting}
 										<ExpressiveLoadingIndicator
 											size="sm"
-											label={pickText(prefs.locale, 'Submitting answer', 'उत्तर पठाउँदैछ')}
+											label={t('Sending', 'पठाउँदै')}
 										/>
-										<span>{pickText(prefs.locale, 'Submitting…', 'पठाउँदै…')}</span>
+										<span>{t('Sending…', 'पठाउँदै…')}</span>
 									{:else if storesAnswer}
-										{pickText(prefs.locale, 'Submit answer', 'उत्तर पठाउनुहोस्')}
+										{t('Send', 'पठाउनुहोस्')}
 									{:else}
-										{pickText(prefs.locale, 'Submit practice answer', 'अभ्यास उत्तर पठाउनुहोस्')}
+										{t('Next', 'अर्को')}
 									{/if}
 								</button>
 
 								{#if ownMode}
 									<button
 										type="button"
-										class="btn btn-outline"
+										class="btn btn-ghost skip-btn"
 										disabled={submitting}
 										onclick={() => toggleOwnMode(false)}
 									>
-										{pickText(prefs.locale, 'Back to prompts', 'प्रश्नहरूमा फर्कनुहोस्')}
+										{t('Back to questions', 'प्रश्नहरूमा फर्कनुहोस्')}
 									</button>
 								{:else}
-									<button type="button" class="btn btn-outline" disabled={submitting} onclick={handleSkip}>
-										{pickText(prefs.locale, 'Skip', 'छोड्नुहोस्')}
+									<button
+										type="button"
+										class="btn btn-ghost skip-btn"
+										disabled={submitting}
+										onclick={handleSkip}
+									>
+										{t('Skip', 'छोड्नुहोस्')}
 									</button>
-									{#if canContribute}
-										<button
-											type="button"
-											class="btn btn-outline"
-											disabled={submitting}
-											onclick={() => toggleOwnMode(true)}
-										>
-											{pickText(prefs.locale, 'Contribute your own', 'आफ्नै योगदान लेख्नुहोस्')}
-										</button>
-									{/if}
-								{/if}
-
-								{#if !sessionUser && apiStatus === 'live' && features?.accounts}
-									<a href="/signin" class="signin-nudge">
-										{pickText(
-											prefs.locale,
-											'Sign in to track pending and verified points',
-											'प्रतीक्षारत र प्रमाणित अङ्क जोड्न साइन इन गर्नुहोस्'
-										)}
-									</a>
 								{/if}
 							</div>
 						</div>
 					{/key}
 				{/if}
+			</section>
+		{/if}
+
+		{#if sessionMilestoneReached}
+			<p class="milestone-line" role="status" aria-live="polite">
+				<span>
+					{t(
+						`${formatNumber(sessionCompleted)} done! Keep going?`,
+						`${formatNumber(sessionCompleted)} वटा सकियो! अझै खेल्नुहुन्छ?`
+					)}
+				</span>
+				<button type="button" class="inline-link-btn" onclick={startAnotherRound}>
+					{t('8 more', 'अर्को ८')}
+				</button>
+			</p>
+		{/if}
+
+		{#if sessionCompleted > 0}
+			<p class="quiet-status" aria-live="polite">
+				<span>
+					{t(
+						`${formatNumber(sessionCompleted)} of ${formatNumber(sessionGoal)} done`,
+						`${formatNumber(sessionGoal)} मध्ये ${formatNumber(sessionCompleted)} सकियो`
+					)}
+				</span>
+				{#if sessionUser}
+					<span aria-hidden="true">·</span>
+					<span>
+						{t(
+							`${formatNumber(points?.balances.verified ?? 0)} points`,
+							`${formatNumber(points?.balances.verified ?? 0)} अङ्क`
+						)}
+						{#if (points?.balances.pending ?? 0) > 0}
+							{t(
+								` (${formatNumber(points?.balances.pending ?? 0)} waiting)`,
+								` (${formatNumber(points?.balances.pending ?? 0)} प्रतीक्षामा)`
+							)}
+						{/if}
+					</span>
+					<span aria-hidden="true">·</span>
+					<a href="/profile">{t('Profile', 'प्रोफाइल')}</a>
+				{:else if features?.accounts}
+					<span aria-hidden="true">·</span>
+					<a href="/signin?returnTo=%2Fplayground">
+						{t('Sign in to save points', 'अङ्क जोड्न साइन इन गर्नुहोस्')}
+					</a>
+				{/if}
+			</p>
+		{/if}
+
+		<div class="controls-bar">
+			<button
+				type="button"
+				class={['quiet-trigger', chooserOpen && 'open']}
+				aria-expanded={chooserOpen}
+				aria-controls="game-chooser-panel"
+				bind:this={chooserTriggerEl}
+				onclick={toggleChooser}
+			>
+				<span>{t('Choose a game', 'खेल छान्नुहोस्')}</span>
+				<svg viewBox="0 0 24 24" width="16" height="16" class="chevron" aria-hidden="true">
+					<path d="m6 9 6 6 6-6" />
+				</svg>
+			</button>
+
+			<button
+				type="button"
+				class={['quiet-trigger', moreOpen && 'open']}
+				aria-expanded={moreOpen}
+				aria-controls="playground-more-panel"
+				bind:this={moreTriggerEl}
+				onclick={toggleMore}
+			>
+				<span>{t('More', 'थप')}</span>
+				<svg viewBox="0 0 24 24" width="16" height="16" class="chevron" aria-hidden="true">
+					<path d="m6 9 6 6 6-6" />
+				</svg>
+			</button>
+		</div>
+
+		{#if chooserOpen}
+			<div
+				id="game-chooser-panel"
+				class="quiet-panel"
+				role="region"
+				aria-label={t('Choose a game', 'खेल छान्नुहोस्')}
+			>
+				<div class="game-list">
+					<button
+						type="button"
+						class={['game-item', selection === 'mixed' && 'active']}
+						aria-pressed={selection === 'mixed'}
+						onclick={() => void selectGame('mixed')}
+					>
+						{t('Mixed games (all text)', 'मिश्रित खेल (सबै लेखाइ)')}
+					</button>
+					{#each GAME_MODES as mode (mode.id)}
+						<button
+							type="button"
+							class={['game-item', selection === mode.id && 'active']}
+							aria-pressed={selection === mode.id}
+							onclick={() => void selectGame(mode.id)}
+						>
+							{pickText(prefs.locale, mode.shortEn, mode.shortNe)}
+						</button>
+					{/each}
+				</div>
 			</div>
-		</section>
+		{/if}
+
+		{#if moreOpen}
+			<div
+				id="playground-more-panel"
+				class="quiet-panel more-panel"
+				role="region"
+				aria-label={t('More', 'थप')}
+			>
+				{#if !isEmbeddedPanel}
+					<details class="more-sub">
+						<summary>{t('Preeti converter', 'प्रीतिबाट नेपाली')}</summary>
+						<div class="more-sub-body">
+							<PreetiTool
+								canInsert={canInsertPreeti}
+								onInsert={(text) => void applyPreetiText(text, false)}
+								onReplace={(text) => void applyPreetiText(text, true)}
+							/>
+						</div>
+					</details>
+				{/if}
+
+				{#if !isEmbeddedPanel && canContribute}
+					<div class="more-row">
+						<button
+							type="button"
+							class="btn btn-outline more-action-btn"
+							disabled={submitting}
+							onclick={() => toggleOwnMode(!ownMode)}
+						>
+							{ownMode
+								? t('Back to questions', 'प्रश्नहरूमा फर्कनुहोस्')
+								: t('Add your own question', 'आफ्नै प्रश्न थप्नुहोस्')}
+						</button>
+					</div>
+				{/if}
+
+				<div class="more-links">
+					<a href="/keyboard">{t('Free keyboard', 'स्वतन्त्र किबोर्ड')}</a>
+					<button
+						type="button"
+						class="inline-link-btn"
+						onclick={() => {
+							moreOpen = false;
+							showPhoneticPreview = true;
+						}}
+					>
+						{t('Direct Nepali layout', 'प्रत्यक्ष नेपाली लेआउट')}
+					</button>
+					{#if sessionUser}
+						<a href="/profile">{t('Profile', 'प्रोफाइल')}</a>
+					{:else if features?.accounts}
+						<a href="/signin?returnTo=%2Fplayground">{t('Sign in', 'साइन इन')}</a>
+					{/if}
+				</div>
+
+				{#if !isEmbeddedPanel && (legacyActive || apiStatus === 'practice' || activeTask?.isStarter || (currentQueueTask && !ownMode))}
+					<p class="more-note">
+						{#if legacyActive}
+							{t(
+								'Answers in this kind are saved to the website review queue under CC0-1.0.',
+								'यस खेलका उत्तरहरू CC0-1.0 अन्तर्गत वेबसाइटको समीक्षा लाममा सुरक्षित हुन्छन्।'
+							)}
+						{:else if apiStatus === 'practice' || activeTask?.isStarter}
+							{t(
+								'Practice mode: answers stay on your device and are not sent.',
+								'अभ्यास मोड: उत्तर तपाईंको फोनमै रहन्छ, कतै पठाइँदैन।'
+							)}
+						{:else if currentQueueTask && !ownMode}
+							{t(
+								`Question ${formatNumber(activeIndex + 1)} of ${formatNumber(activeQueue.length)} in this round.`,
+								`यो चरणमा प्रश्न ${formatNumber(activeIndex + 1)} / ${formatNumber(activeQueue.length)}।`
+							)}
+						{/if}
+					</p>
+				{/if}
+			</div>
+		{/if}
 	{/if}
 </div>
 
 <style>
-	.lab-shell {
-		padding-bottom: 3.75rem;
-	}
-
-	/* Legacy ?tab=phonetic compatibility view */
-	.phonetic-compat {
-		padding-top: 1.75rem;
-	}
-
-	.compat-bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		justify-content: space-between;
-		gap: 1rem;
-		padding-bottom: 1.25rem;
-		border-bottom: 1px solid var(--outline-hairline);
-	}
-
-	.compat-copy h1 {
-		margin-bottom: 0.35rem;
-	}
-
-	.compat-copy p {
-		margin: 0;
-		max-width: var(--prose-max);
-	}
-
-	.compat-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.55rem;
-	}
-
-	/* Focused Game Workspace Header & HUD */
-	.workspace-top {
-		padding: clamp(1.4rem, 3vw, 2rem) 0 1.15rem;
-	}
-
-	.top-grid {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 1rem;
-		align-items: center;
-	}
-
-	@media (min-width: 60rem) {
-		.top-grid {
-			grid-template-columns: minmax(0, 1fr) auto;
-			gap: 1.5rem;
-		}
-	}
-
-	.title-block h1 {
-		font-size: var(--type-headline-emphasized);
-		margin-bottom: 0.25rem;
-	}
-
-	.subtitle {
-		margin: 0;
-		font-size: 0.96rem;
-		color: var(--ink-secondary);
-		max-width: 56ch;
-	}
-
-	.hud-strip {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.9rem 1.2rem;
-		padding: 0.85rem 1.15rem;
-		border-radius: var(--radius-2xl);
-		background: var(--surface-container-low);
-		border: 1px solid var(--outline-hairline);
-	}
-
-	.hud-progress {
+	.play-shell {
+		width: 100%;
+		max-width: 38rem;
+		margin: 0 auto;
+		padding: clamp(0.85rem, 2.5vw, 1.5rem) var(--gutter) 3rem;
 		display: flex;
 		flex-direction: column;
-		gap: 0.4rem;
-		min-width: 155px;
-		flex: 1 1 155px;
+		gap: 0.85rem;
 	}
 
-	.hud-row {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 0.75rem;
+	.play-shell.wide {
+		max-width: var(--container-max);
 	}
 
-	.hud-label {
-		font-size: 0.78rem;
-		font-weight: 600;
-		color: var(--ink-muted);
+	.play-head h1 {
+		font-size: clamp(1.45rem, 4.5vw, 1.9rem);
+		margin: 0 0 0.18rem;
 	}
 
-	.hud-metric {
-		font-family: var(--font-display);
-		font-size: 1.08rem;
-		font-weight: 700;
-		color: var(--ink-primary);
-		line-height: 1.15;
+	.lead-line {
+		margin: 0;
+		font-size: 0.95rem;
+		color: var(--ink-secondary);
 	}
 
-	.hud-metric.verified {
-		color: var(--status-success);
-	}
-
-	.tabular {
-		font-variant-numeric: tabular-nums;
-	}
-
+	/* Thin progress bar without a box */
 	.progress-track {
 		width: 100%;
-		height: 8px;
+		height: 6px;
 		border-radius: var(--radius-pill);
 		background: var(--surface-container-highest);
 		overflow: hidden;
@@ -1915,418 +1861,149 @@
 		transition: transform var(--motion-spatial-default);
 	}
 
-	.hud-divider {
-		width: 1px;
-		align-self: stretch;
-		background: var(--outline-hairline);
-		display: none;
-	}
-
-	@media (min-width: 40rem) {
-		.hud-divider {
-			display: block;
-		}
-	}
-
-	.hud-scores {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.9rem 1.2rem;
-	}
-
-	.score-cell {
-		display: flex;
-		flex-direction: column;
-		gap: 0.08rem;
-	}
-
-	.hud-guest {
-		display: flex;
-		flex-direction: column;
-		gap: 0.22rem;
-		max-width: 30ch;
-	}
-
-	.hud-guest-text {
-		font-size: 0.84rem;
-		color: var(--ink-secondary);
-		line-height: 1.42;
-	}
-
-	.hud-link {
-		font-size: 0.85rem;
-		font-weight: 600;
-		color: var(--accent-primary-text);
-		text-decoration: underline;
-		text-underline-offset: 0.18em;
-		white-space: nowrap;
-	}
-
-	/* M3E Connected Mode Switcher */
-	.mode-nav-section {
-		margin-bottom: 1.15rem;
-	}
-
-	.mode-bar-header {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 0.75rem 1rem;
-	}
-
-	.mode-connected-wrap {
-		flex: 1 1 20rem;
-		min-width: 0;
-	}
-
-	.keyboard-link {
-		flex-shrink: 0;
-	}
-
-	/* Banners above stage */
-	.stage-section {
-		display: flex;
-		flex-direction: column;
-		gap: 0.95rem;
-	}
-
-	.practice-banner {
+	.feedback-line {
+		margin: 0;
 		display: flex;
 		align-items: center;
-		gap: 0.65rem;
-		padding: 0.78rem 1.05rem;
-		border-radius: var(--radius-xl);
-		background: var(--tertiary-container);
-		color: var(--on-tertiary-container);
+		gap: 0.45rem;
 		font-size: 0.9rem;
-		font-weight: 500;
+		font-weight: 600;
 	}
 
-	.practice-banner svg {
+	.feedback-line.success {
+		color: var(--status-success);
+	}
+
+	.feedback-line.info {
+		color: var(--ink-muted);
+	}
+
+	.feedback-line svg {
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.85;
+		stroke-width: 2.2;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
 
-	.milestone-banner {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.85rem;
-		padding: 0.95rem 1.2rem;
-		border-radius: var(--radius-xl);
-		background: var(--status-success-bg);
-		color: var(--status-success);
-		animation: stage-enter var(--motion-effects-default);
-	}
-
-	.milestone-copy {
-		display: flex;
-		flex-direction: column;
-		gap: 0.15rem;
-		font-size: 0.92rem;
-	}
-
-	/* Single Containment Tonal Game Stage */
-	.game-stage {
-		background: var(--surface-container-low);
+	/* One single box around the task; no card in a card */
+	.task-card {
+		background: var(--surface-container-lowest);
 		border: 1px solid var(--outline-hairline);
 		border-radius: var(--radius-2xl);
-		padding: clamp(1.2rem, 2.8vw, 2rem);
+		box-shadow: var(--shadow-tonal);
+		padding: clamp(1.1rem, 3.5vw, 1.65rem);
+	}
+
+	.task-body {
 		display: flex;
 		flex-direction: column;
-		gap: 1.15rem;
+		gap: 1rem;
 	}
 
-	.stage-head {
+	.stimulus-group {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 0.75rem 1.25rem;
-		padding-bottom: 0.95rem;
-		border-bottom: 1px solid var(--outline-hairline);
+		flex-direction: column;
+		gap: 0.4rem;
 	}
 
-	.stage-title-group h2 {
-		font-size: clamp(1.25rem, 1.8vw, 1.55rem);
-		margin-bottom: 0.22rem;
-	}
-
-	.stage-instruction {
+	.task-question {
 		margin: 0;
 		font-size: 0.95rem;
+		font-weight: 600;
 		color: var(--ink-secondary);
 	}
 
-	.stage-meta {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.45rem;
-		align-items: center;
-	}
-
-	.meta-pill {
-		font-size: 0.82rem;
-		font-weight: 600;
-		padding: 0.28rem 0.72rem;
-		border-radius: var(--radius-pill);
-		background: var(--surface-container-high);
-		color: var(--ink-secondary);
-		white-space: nowrap;
-	}
-
-	.meta-pill-tonal {
-		background: var(--secondary-container);
-		color: var(--on-secondary-container);
-	}
-
-	.stage-prefs-bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	/* Live Feedback Area */
-	.feedback-slot {
-		min-height: 0;
-	}
-
-	.feedback-toast {
-		display: flex;
-		align-items: center;
-		gap: 0.55rem;
-		padding: 0.72rem 1rem;
-		border-radius: var(--radius-lg);
-		font-size: 0.92rem;
-		font-weight: 600;
-		animation: stage-enter var(--motion-effects-default);
-	}
-
-	.feedback-toast.success {
-		background: var(--status-success-bg);
-		color: var(--status-success);
-	}
-
-	.feedback-toast.info {
-		background: var(--surface-container-high);
-		color: var(--ink-secondary);
-	}
-
-	.feedback-toast svg {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-
-	/* Prompt Display Well (Crisp lowest tonal elevation inside low stage) */
-	.prompt-flow {
-		display: flex;
-		flex-direction: column;
-		gap: 1.15rem;
-		animation: stage-enter var(--motion-effects-default);
-	}
-
-	@keyframes stage-enter {
-		from {
-			opacity: 0;
-			transform: translateY(6px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-
-	.prompt-well {
-		background: var(--surface-container-lowest);
-		border-radius: var(--radius-xl);
-		box-shadow: var(--shadow-tonal);
-		padding: clamp(1.15rem, 2.5vw, 1.75rem);
-		display: flex;
-		flex-direction: column;
-		gap: 0.65rem;
-	}
-
-	.prompt-caption {
-		font-size: 0.86rem;
-		font-weight: 600;
-		color: var(--ink-muted);
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.45rem;
-	}
-
-	.caption-hint {
-		font-weight: 400;
-		color: var(--ink-muted);
-	}
-
-	.direction-chip {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.22rem 0.7rem;
-		border-radius: var(--radius-pill);
-		background: var(--secondary-container);
-		color: var(--on-secondary-container);
-		font-size: 0.82rem;
-		font-weight: 600;
-	}
-
-	.prompt-text {
+	.stimulus {
 		margin: 0;
 		color: var(--ink-primary);
 		word-break: break-word;
 	}
 
-	.deva-prompt {
+	.latin-stimulus {
 		font-family: var(--font-display);
-		font-size: clamp(1.55rem, 3vw, 2.3rem);
+		font-size: clamp(1.35rem, 4.5vw, 1.85rem);
+		font-weight: 700;
+		line-height: 1.35;
+	}
+
+	.deva-stimulus {
+		font-family: var(--font-display);
+		font-size: clamp(1.45rem, 5vw, 2rem);
 		font-weight: 700;
 		line-height: 1.48;
 		letter-spacing: 0;
 	}
 
-	.word-prompt {
-		font-size: clamp(2rem, 4vw, 2.85rem);
+	.word-stimulus {
+		font-size: clamp(1.8rem, 6vw, 2.4rem);
 		line-height: 1.38;
 	}
 
-	.latin-prompt {
-		font-family: var(--font-display);
-		font-size: clamp(1.4rem, 2.6vw, 2rem);
-		font-weight: 600;
-		line-height: 1.4;
-	}
-
-	.observed-word {
-		color: var(--accent-primary-text);
-	}
-
-	.correction-prompt-grid {
+	.word-line {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		justify-content: space-between;
-		gap: 1rem 2rem;
+		gap: 0.35rem 0.65rem;
+	}
+
+	.wrong-word {
+		color: var(--accent-primary-text);
 	}
 
 	.roman-clue {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-
-	.clue-value {
-		margin: 0;
-		font-family: var(--font-mono);
-		font-size: 1.15rem;
-		font-weight: 600;
-		color: var(--ink-primary);
+		font-size: 0.95rem;
+		color: var(--ink-muted);
 	}
 
 	.context-line {
-		margin: 0.15rem 0 0;
-		padding-top: 0.65rem;
-		border-top: 1px solid var(--outline-hairline);
-		font-size: 1.05rem;
-		line-height: 1.65;
+		margin: 0;
+		font-size: 1rem;
+		line-height: 1.6;
 		color: var(--ink-secondary);
 	}
 
-	.context-label {
-		font-weight: 600;
-		color: var(--ink-muted);
-		margin-right: 0.35rem;
-	}
-
-	.prompt-head-split {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.65rem;
-	}
-
-	.inline-action-btn {
-		min-height: 36px;
-		padding: 0.34rem 0.85rem;
+	.copy-sentence-btn {
+		align-self: flex-start;
+		min-height: 44px;
+		padding: 0.35rem 0.95rem;
 		border-radius: var(--radius-pill);
-		border: 1px solid transparent;
+		border: 0;
 		background: var(--secondary-container);
 		color: var(--on-secondary-container);
-		font-size: 0.84rem;
+		font-size: 0.88rem;
 		font-weight: 600;
 		cursor: pointer;
-		white-space: nowrap;
-		transition:
-			background-color var(--motion-effects-fast),
-			transform var(--motion-effects-fast);
 	}
 
-	@media (hover: hover) and (pointer: fine) {
-		.inline-action-btn:hover {
-			background: var(--surface-container-highest);
+	.plain-input {
+		min-height: 48px;
+		font-size: 1.08rem;
+		line-height: 1.55;
+	}
+
+	/* Choice buttons for Pick the best word & Is it a word */
+	.choice-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.6rem;
+	}
+
+	@media (max-width: 21rem) {
+		.choice-grid {
+			grid-template-columns: 1fr;
 		}
 	}
 
-	.inline-action-btn:active {
-		transform: scale(0.97);
-	}
-
-	.version-line {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.85rem;
-		margin-top: 0.25rem;
-		font-size: 0.78rem;
-		color: var(--ink-muted);
-	}
-
-	/* Answer Inputs & Interactive Controls */
-	.answer-area {
-		display: flex;
-		flex-direction: column;
-		gap: 0.95rem;
-	}
-
-	.answer-input {
-		min-height: 48px;
-		font-size: 1.12rem;
-		line-height: 1.6;
-	}
-
-	.deva-input {
-		font-size: clamp(1.15rem, 1.8vw, 1.35rem);
-		line-height: 1.72;
-		letter-spacing: 0;
-	}
-
-	/* Expressive Shape-Morphing Best Suggestion Cards */
-	.choice-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
-		gap: 0.75rem;
-	}
-
-	.choice-card {
+	.choice-btn {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
-		min-height: 60px;
-		padding: 0.9rem 1.1rem;
-		border-radius: var(--radius-md);
+		gap: 0.6rem;
+		min-height: 52px;
+		padding: 0.65rem 0.9rem;
+		border-radius: var(--radius-lg);
 		border: 1px solid var(--outline-hairline);
-		background: var(--surface-container-lowest);
+		background: var(--surface-container-low);
 		color: var(--ink-primary);
 		text-align: left;
 		cursor: pointer;
@@ -2335,179 +2012,85 @@
 			background-color var(--motion-effects-fast),
 			border-color var(--motion-effects-fast),
 			color var(--motion-effects-fast),
-			border-radius var(--motion-spatial-fast),
-			transform var(--motion-effects-fast);
-	}
-
-	.choice-card:active {
-		transform: scale(0.98);
+			border-radius var(--motion-spatial-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
-		.choice-card:hover:not(.selected) {
+		.choice-btn:hover:not(.selected) {
 			background: var(--surface-container-high);
 		}
 	}
 
-	.choice-card.selected {
-		border-radius: var(--radius-2xl);
+	.choice-btn.selected {
+		border-radius: var(--radius-pill);
 		border-color: var(--accent-primary);
 		background: var(--primary-container);
 		color: var(--on-primary-container);
 	}
 
-	.choice-radio {
-		width: 18px;
-		height: 18px;
-		border-radius: var(--radius-pill);
-		border: 2px solid var(--border-control);
-		flex-shrink: 0;
-		position: relative;
-		transition:
-			border-color var(--motion-effects-fast),
-			background-color var(--motion-effects-fast);
+	.none-btn {
+		grid-column: 1 / -1;
+		border-style: dashed;
+		border-color: var(--border-control);
 	}
 
-	.choice-card.selected .choice-radio,
-	.verdict-card.selected .choice-radio {
+	.choice-dot {
+		width: 18px;
+		height: 18px;
+		border-radius: 50%;
+		border: 2px solid var(--border-control);
+		flex-shrink: 0;
+	}
+
+	.choice-btn.selected .choice-dot {
 		border-color: var(--accent-primary);
 		background: var(--accent-primary);
 		box-shadow: inset 0 0 0 3px var(--surface-container-lowest);
 	}
 
 	.choice-deva {
-		font-family: var(--font-display);
-		font-size: 1.4rem;
+		font-size: 1.3rem;
 		font-weight: 600;
-		line-height: 1.45;
-		letter-spacing: 0;
+		line-height: 1.4;
 	}
 
-	.choice-label {
-		font-size: 0.98rem;
+	.choice-text {
+		font-size: 0.95rem;
 		font-weight: 600;
+		line-height: 1.35;
 	}
 
-	.none-card {
-		border-style: dashed;
-		border-color: var(--border-control);
+	/* Optional sentence-fix tags */
+	.quiet-details {
+		font-size: 0.9rem;
+		color: var(--ink-muted);
 	}
 
-	/* Sentence Improvement Category Fieldset */
-	.category-fieldset {
-		border: 0;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-	}
-
-	.category-fieldset legend {
-		font-size: 0.88rem;
+	.quiet-details summary {
+		padding: 0.62rem 0;
+		min-height: 44px;
+		cursor: pointer;
 		font-weight: 600;
-		color: var(--ink-primary);
-		margin-bottom: 0.25rem;
 	}
 
 	.category-pills {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.5rem;
+		gap: 0.45rem;
+		padding-top: 0.45rem;
 	}
 
-	/* Expressive Shape-Morphing Vocabulary Verification Cards */
-	.verdict-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+	/* Add-your-own section */
+	.own-section {
+		display: flex;
+		flex-direction: column;
 		gap: 0.75rem;
+		padding-bottom: 0.75rem;
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
-	.verdict-card {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.35rem;
-		min-height: 78px;
-		padding: 0.95rem 1.05rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--outline-hairline);
-		background: var(--surface-container-lowest);
-		color: var(--ink-primary);
-		text-align: left;
-		cursor: pointer;
-		touch-action: manipulation;
-		transition:
-			background-color var(--motion-effects-fast),
-			border-color var(--motion-effects-fast),
-			color var(--motion-effects-fast),
-			border-radius var(--motion-spatial-fast),
-			transform var(--motion-effects-fast);
-	}
-
-	.verdict-card:active {
-		transform: scale(0.98);
-	}
-
-	@media (hover: hover) and (pointer: fine) {
-		.verdict-card:hover:not(.selected) {
-			background: var(--surface-container-high);
-		}
-	}
-
-	.verdict-card.selected {
-		border-radius: var(--radius-2xl);
-		border-color: var(--accent-primary);
-		background: var(--primary-container);
-		color: var(--on-primary-container);
-	}
-
-	.verdict-head {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		font-size: 0.98rem;
-	}
-
-	.verdict-hint {
-		font-size: 0.84rem;
-		color: var(--ink-secondary);
-		line-height: 1.45;
-		padding-left: 1.7rem;
-	}
-
-	.verdict-card.selected .verdict-hint {
-		color: var(--on-primary-container);
-		opacity: 0.88;
-	}
-
-	.conditional-field {
-		padding-top: 0.35rem;
-	}
-
-	.mode-note {
-		margin: 0;
-		font-size: 0.88rem;
-		color: var(--ink-muted);
-		max-width: var(--prose-max);
-	}
-
-	/* Consent, Error Slot & Action Footer */
-	.submission-gates {
-		display: flex;
-		flex-direction: column;
-		gap: 0.85rem;
-	}
-
-	.consent-box {
-		cursor: pointer;
-		background: var(--surface-container);
-		border-color: var(--outline-hairline);
-		border-radius: var(--radius-lg);
-	}
-
-	.error-slot {
-		min-height: 1.5lh;
+	.consent-gate {
+		padding-top: 0.15rem;
 	}
 
 	.error-text {
@@ -2517,68 +2100,270 @@
 		color: var(--status-danger);
 	}
 
-	.action-bar {
+	/* One main button + quiet Skip */
+	.action-row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.75rem;
-		padding-top: 0.65rem;
-		border-top: 1px solid var(--outline-hairline);
+		gap: 0.65rem;
+		padding-top: 0.25rem;
 	}
 
-	.submit-btn {
-		min-width: 175px;
+	.main-btn {
+		min-height: 48px;
+		min-width: 8.5rem;
+		padding: 0.65rem 1.6rem;
+		font-size: 1rem;
 	}
 
-	.signin-nudge {
-		margin-left: auto;
+	.skip-btn {
+		min-height: 48px;
+		color: var(--ink-muted);
+	}
+
+	/* Quiet milestone & post-first-answer status line */
+	.milestone-line,
+	.quiet-status {
+		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem;
 		font-size: 0.88rem;
-		font-weight: 500;
-		color: var(--ink-secondary);
+		color: var(--ink-muted);
+	}
+
+	.milestone-line {
+		color: var(--status-success);
+		font-weight: 600;
+	}
+
+	.quiet-status a,
+	.more-links a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		font-weight: 600;
 		text-decoration: underline;
 		text-underline-offset: 0.18em;
 	}
 
-	/* Loading & Empty States */
-	.stage-empty {
-		padding: 2rem 1rem;
+	/* Bottom Choose a game & More controls */
+	.controls-bar {
 		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.65rem;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem 0.9rem;
 	}
 
-	.stage-loading {
-		flex-direction: row;
+	.quiet-trigger {
+		display: inline-flex;
 		align-items: center;
-		gap: 0.9rem;
+		gap: 0.35rem;
+		min-height: 44px;
+		padding: 0.4rem 0.75rem;
+		border: 0;
+		border-radius: var(--radius-pill);
+		background: transparent;
+		color: var(--ink-secondary);
+		font-size: 0.92rem;
+		font-weight: 600;
+		cursor: pointer;
+		touch-action: manipulation;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.quiet-trigger:hover {
+			background: var(--state-hover);
+			color: var(--ink-primary);
+		}
+	}
+
+	.quiet-trigger.open {
+		background: var(--surface-container);
+		color: var(--ink-primary);
+	}
+
+	.quiet-trigger svg {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.quiet-trigger.open .chevron {
+		transform: rotate(180deg);
+	}
+
+	.quiet-panel {
+		padding: 0.9rem 1rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
+		border: 1px solid var(--outline-hairline);
+	}
+
+	.game-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(11.5rem, 100%), 1fr));
+		gap: 0.45rem;
+	}
+
+	.game-item {
+		min-height: 44px;
+		padding: 0.5rem 0.9rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius-md);
+		background: var(--surface-container-lowest);
+		color: var(--ink-primary);
+		font-size: 0.9rem;
+		font-weight: 600;
+		text-align: left;
+		cursor: pointer;
+		touch-action: manipulation;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.game-item:hover:not(.active) {
+			background: var(--surface-container-high);
+		}
+	}
+
+	.game-item.active {
+		border-radius: var(--radius-pill);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
+	}
+
+	.more-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+
+	.more-sub summary {
+		padding: 0.62rem 0;
+		min-height: 44px;
+		font-size: 0.94rem;
+		font-weight: 600;
+		color: var(--ink-primary);
+		cursor: pointer;
+	}
+
+	.more-sub-body {
+		padding-top: 0.55rem;
+	}
+
+	.more-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.more-action-btn {
+		min-height: 44px;
+		font-size: 0.9rem;
+	}
+
+
+	.more-links {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem 1.1rem;
+		font-size: 0.9rem;
+	}
+
+	.inline-link-btn {
+		min-height: 44px;
+		padding: 0.25rem 0;
+		border: 0;
+		background: transparent;
+		color: var(--accent-primary-text);
+		font-size: inherit;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 0.18em;
+		cursor: pointer;
+	}
+
+	.more-note {
+		margin: 0;
+		font-size: 0.84rem;
+		color: var(--ink-muted);
+	}
+
+	/* Loading & Empty */
+	.stage-state {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		padding: 1.25rem 0;
 		color: var(--ink-secondary);
 		font-weight: 500;
 	}
 
-	.stage-empty h3 {
+	.stage-empty {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+	}
+
+	.stage-empty h2 {
+		font-size: 1.25rem;
 		margin: 0;
-		font-weight: 700;
 	}
 
 	.stage-empty p {
 		margin: 0;
-		max-width: var(--prose-max);
 	}
 
 	.empty-actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.65rem;
-		margin-top: 0.4rem;
+		gap: 0.55rem;
+		padding-top: 0.25rem;
+	}
+
+	/* Embedded voice/verify return bar */
+	.embedded-nav {
+		display: flex;
+		align-items: center;
+	}
+
+	/* Legacy ?tab=phonetic compatibility view */
+	.phonetic-view {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
+
+	.phonetic-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-bottom: 1rem;
+		border-bottom: 1px solid var(--outline-hairline);
+	}
+
+	.phonetic-top h1 {
+		font-size: clamp(1.45rem, 4vw, 1.9rem);
+		margin: 0 0 0.2rem;
+	}
+
+	.phonetic-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.55rem;
 	}
 
 	@media (prefers-contrast: more) {
-		.hud-strip,
-		.game-stage,
-		.prompt-well,
-		.choice-card,
-		.verdict-card {
+		.task-card,
+		.choice-btn,
+		.quiet-panel,
+		.game-item {
 			border-color: var(--border-control);
 		}
 	}

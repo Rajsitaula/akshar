@@ -5,14 +5,14 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
+	import SimpleConsent from '$lib/components/SimpleConsent.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
 	import { ExpressiveLoadingIndicator, ExpressiveToggle } from '$lib/components/m3e';
 	// Used only for this form: the account check when it opens, and the report the person sends.
 	import { ApiError, getSession, submit, type SubmissionInput } from '$lib/client/api';
 	import {
 		CC0_CONSENT_KEY,
-		readSessionConsent,
-		writeSessionConsent
+		readSessionConsent
 	} from '$lib/client/sessionConsent';
 	import { insertTextAtCursor } from '$lib/formHelpers';
 	import { pickText } from '$lib/i18n';
@@ -887,36 +887,14 @@
 					</div>
 
 					<div class="consent-block">
-						<label class="checkbox-row">
-							<input
-								type="checkbox"
-								bind:checked={cc0Consent}
-								aria-invalid={consentError ? 'true' : undefined}
-								aria-describedby="wr-consent-error"
-								onchange={() => {
-									writeSessionConsent(CC0_CONSENT_KEY, cc0Consent);
-									touched.consent = true;
-									validateConsentField();
-								}}
-							/>
-							<span>
-								<strong>
-									{pickText(
-										prefs.locale,
-										'CC0-1.0 open dataset dedication:',
-										'CC0-1.0 खुला डाटासेट समर्पण:'
-									)}
-								</strong>
-								{pickText(
-									prefs.locale,
-									' I confirm this submission contains no personal data and I dedicate it to the public domain under CC0-1.0 for open redistribution in Akshar datasets and offline dictionaries. (Remembered for this session — uncheck anytime.)',
-									' यस विवरणमा कुनै व्यक्तिगत जानकारी छैन भनी म पुष्टि गर्दछु र अक्षरको खुला डाटासेट तथा अफलाइन शब्दकोशका लागि यसलाई CC0-1.0 सार्वजनिक डोमेनमा समर्पण गर्दछु। (यो सत्रका लागि याद राखिन्छ — जुनसुकै बेला हटाउन सकिन्छ।)'
-								)}
-							</span>
-						</label>
-						<span id="wr-consent-error" class="form-hint" class:field-error={Boolean(consentError)}>
-							{consentError}
-						</span>
+						<SimpleConsent
+							bind:accepted={cc0Consent}
+							error={consentError}
+							onchange={() => {
+								touched.consent = true;
+								validateConsentField();
+							}}
+						/>
 					</div>
 
 					{#if signedIn}
