@@ -873,10 +873,22 @@ impl EnglishLexicon {
         }
 
         if found.len() > 1 {
+            // Mirror OpenJDK 17 HashMap<Int, Double> bucket iteration order before stable TimSort
+            // in EnglishWordEngine.corrections() (Kotlin does not tie-break equal (cost, freq)).
+            let mut cap = 16usize;
+            while found.len() > (cap * 3) / 4 {
+                cap <<= 1;
+            }
+            let mask = cap - 1;
             found.sort_by(|a, b| {
                 a.cost
                     .total_cmp(&b.cost)
                     .then_with(|| self.freqs[b.index].cmp(&self.freqs[a.index]))
+                    .then_with(|| {
+                        let ha = (a.index ^ (a.index >> 16)) & mask;
+                        let hb = (b.index ^ (b.index >> 16)) & mask;
+                        ha.cmp(&hb)
+                    })
             });
         }
         found
