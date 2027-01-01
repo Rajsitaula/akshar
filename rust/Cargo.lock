@@ -15,6 +15,15 @@ name = "akshar-core"
 version = "0.1.0"
 
 [[package]]
+name = "akshar-desktop"
+version = "0.1.0"
+dependencies = [
+ "akshar-core",
+ "akshar-session",
+ "memmap2",
+]
+
+[[package]]
 name = "akshar-jni"
 version = "0.1.0"
 dependencies = [
