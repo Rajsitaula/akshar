@@ -71,8 +71,8 @@ export function buildLegacySubmission(input: {
 	const roman = text(payload.roman) || cleanText(input.romanizedForm ?? '');
 	if ((mode === 'word_correction' || mode === 'sentence_improvement') && !hasLatin(roman)) {
 		return refuse(
-			'Also write it in Romanized letters: the current server files it by that.',
-			'रोमन अक्षरमा पनि लेख्नुहोस्: हालको सर्भरले त्यसैका आधारमा दर्ता गर्छ।'
+			'Also write it in English letters.',
+			'अङ्ग्रेजी अक्षरमा पनि लेख्नुहोस्।'
 		);
 	}
 	if (mode === 'word_correction') {
