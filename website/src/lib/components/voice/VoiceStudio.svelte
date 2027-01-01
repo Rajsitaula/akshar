@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
+	import SimpleConsent from '$lib/components/SimpleConsent.svelte';
 	import NepaliInput from '$lib/components/NepaliInput.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
 	import {
@@ -97,8 +98,6 @@
 	let consentAccepted = $state(false);
 	let consentMissing = $state(false);
 	// Strictly unchecked by default: separate explicit opt-in for future public sharing.
-	let allowPublicDataset = $state(false);
-	let allowAttribution = $state(false);
 
 	let prompts = $state<VoicePromptItem[]>([]);
 	let promptState = $state<'loading' | 'ready' | 'failed'>('loading');
@@ -490,8 +489,9 @@
 					asrAnalysis: true,
 					humanReview: true,
 					trainingEval: true,
-					publicDataset: allowPublicDataset,
-					attribution: user ? allowAttribution : false,
+					// Not part of the one consent, so never given here.
+					publicDataset: false,
+					attribution: false,
 					adultConfirmed: true
 				}
 			});
@@ -785,7 +785,7 @@
 				</div>
 			</div>
 
-			<!-- Consent: one required line + optional ticks and full server wording under Read more -->
+			<!-- One consent box; the full server wording opens under it. -->
 			<div class="consent-area">
 				{#if consentState === 'failed'}
 					<div class="callout callout-amber stack-sm" role="alert">
@@ -804,85 +804,34 @@
 						</button>
 					</div>
 				{:else}
-					<label class="consent-line">
-						<input
-							id="{uid}-consent"
-							type="checkbox"
-							bind:checked={consentAccepted}
-							disabled={submitting || !consent}
-							aria-invalid={consentMissing && !consentAccepted}
-							aria-describedby="{uid}-consent-err"
-							onchange={() => {
-								if (consent) writeSessionConsent(voiceConsentKey(consent.versionId), consentAccepted);
-								if (consentAccepted) consentMissing = false;
-							}}
-						/>
-						<span>
-							{t(
-								'I am 18 or older. People and software may check my recording, keep it, and use it to train phones in Nepali. I can delete it any time.',
-								'म १८ वर्ष वा माथिको छु। मेरो आवाज सुरक्षित राख्न, मानिस र सफ्टवेयरले जाँच्न र फोनलाई नेपाली सिकाउन तालिममा प्रयोग गर्न दिन्छु। म यो जुनसुकै बेला मेटाउन सक्छु।'
-							)}
-						</span>
-					</label>
-
-					{#if consentMissing && !consentAccepted}
-						<p id="{uid}-consent-err" class="field-error" role="alert">
-							{t(
-								'Tick the box above before recording.',
-								'रेकर्ड गर्नुअघि माथिको बाकसमा चिह्न लगाउनुहोस्।'
-							)}
-						</p>
-					{:else}
-						<span id="{uid}-consent-err" class="sr-only"></span>
-					{/if}
-
-					<details class="read-more">
-						<summary>
-							<span>{t('Read more', 'थप पढ्नुहोस्')}</span>
-							<svg class="mini-chevron" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-								<path d="M6.5 9.5 12 15l5.5-5.5" />
-							</svg>
-						</summary>
-						<div class="read-more-body stack-sm">
-							<label class="optional-tick">
-								<input type="checkbox" bind:checked={allowPublicDataset} disabled={submitting} />
-								<span>
-									{t(
-										'Optional: allow my accepted recordings in an open public Nepali voice collection.',
-										'ऐच्छिक: मेरा स्वीकृत रेकर्डिङ भविष्यको खुला सार्वजनिक नेपाली आवाज सङ्ग्रहमा पनि राख्न दिन्छु।'
-									)}
-								</span>
-							</label>
-
-							{#if user}
-								<label class="optional-tick">
-									<input type="checkbox" bind:checked={allowAttribution} disabled={submitting} />
-									<span>
-										{t(
-											'Optional: show my display name in the thank-you list.',
-											'ऐच्छिक: आभार सूचीमा मेरो नाम देखाउनुहोस्।'
-										)}
-									</span>
-								</label>
-							{/if}
-
-							{#if consent}
-								<div class="legal-text stack-sm">
-									{#if consent.body.intro}<p>{consent.body.intro}</p>{/if}
-									<ul>
-										{#if consent.body.adultConfirmed}<li>{consent.body.adultConfirmed}</li>{/if}
-										{#if consent.body.store}<li>{consent.body.store}</li>{/if}
-										{#if consent.body.asrAnalysis}<li>{consent.body.asrAnalysis}</li>{/if}
-										{#if consent.body.humanReview}<li>{consent.body.humanReview}</li>{/if}
-										{#if consent.body.trainingEval}<li>{consent.body.trainingEval}</li>{/if}
-										{#if consent.body.publicDataset}<li>{consent.body.publicDataset}</li>{/if}
-										{#if consent.body.attribution}<li>{consent.body.attribution}</li>{/if}
-									</ul>
-									{#if consent.body.deletion}<p>{consent.body.deletion}</p>{/if}
-								</div>
-							{/if}
-						</div>
-					</details>
+					<SimpleConsent
+						id={`${uid}-consent`}
+						bind:accepted={consentAccepted}
+						storageKey={consent ? voiceConsentKey(consent.versionId) : null}
+						disabled={submitting || !consent}
+						error={consentMissing && !consentAccepted
+							? t('Tick the box before recording.', 'रेकर्ड गर्नुअघि बाकसमा चिह्न लगाउनुहोस्।')
+							: ''}
+						label={t(
+							'I am 18 or older, people and software may check my recording, Akshar may keep it and teach phones Nepali with it, and I can delete it any time.',
+							'म १८ वर्ष वा माथिको छु, मानिस र सफ्टवेयरले मेरो आवाज जाँच्न सक्छन्, अक्षरले यो राख्न र फोनलाई नेपाली सिकाउन प्रयोग गर्न सक्छ, र म यो जुनसुकै बेला मेटाउन सक्छु।'
+						)}
+						onchange={() => {
+							if (consentAccepted) consentMissing = false;
+						}}
+					>
+						{#if consent}
+							<div class="legal-text stack-sm">
+								{#if consent.body.intro}<p>{consent.body.intro}</p>{/if}
+								<ul>
+									{#each ['adultConfirmed', 'store', 'asrAnalysis', 'humanReview', 'trainingEval'] as point (point)}
+										{#if consent.body[point]}<li>{consent.body[point]}</li>{/if}
+									{/each}
+								</ul>
+								{#if consent.body.deletion}<p>{consent.body.deletion}</p>{/if}
+							</div>
+						{/if}
+					</SimpleConsent>
 				{/if}
 			</div>
 		{/if}
@@ -1133,82 +1082,15 @@
 		gap: 0.15rem;
 	}
 
-	.consent-line {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.7rem;
-		min-height: 44px;
-		font-size: 0.9rem;
-		line-height: 1.5;
-		color: var(--ink-primary);
-		cursor: pointer;
-	}
 
-	.consent-line input[type='checkbox'],
-	.optional-tick input[type='checkbox'] {
-		flex-shrink: 0;
-		width: 1.25rem;
-		height: 1.25rem;
-		margin-top: 0.12rem;
-		accent-color: var(--accent-primary);
-	}
 
-	.field-error {
-		margin: 0;
-		padding-left: 1.95rem;
-		font-size: var(--type-ui);
-		font-weight: 600;
-		color: var(--status-danger);
-	}
 
-	.read-more {
-		padding-left: 1.95rem;
-		font-size: var(--type-meta);
-		color: var(--ink-muted);
-	}
 
-	.read-more summary {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		min-height: 44px;
-		font-weight: 600;
-		color: var(--ink-secondary);
-		cursor: pointer;
-		list-style: none;
-	}
 
-	.read-more summary::-webkit-details-marker {
-		display: none;
-	}
 
-	.mini-chevron {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2.2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-		transition: transform var(--motion-spatial-fast);
-	}
 
-	.read-more[open] > summary .mini-chevron {
-		transform: rotate(180deg);
-	}
 
-	.read-more-body {
-		padding: 0.45rem 0 0.25rem;
-	}
 
-	.optional-tick {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.6rem;
-		min-height: 44px;
-		color: var(--ink-primary);
-		font-size: var(--type-meta);
-		line-height: 1.48;
-		cursor: pointer;
-	}
 
 	.legal-text {
 		padding-top: 0.4rem;

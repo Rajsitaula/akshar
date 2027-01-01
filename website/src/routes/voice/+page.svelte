@@ -171,8 +171,8 @@
 				</p>
 				<p>
 					{t(
-						'Recordings are encrypted and stay private unless you separately tick the optional public sharing box under Read more. You can remove consent or delete recordings any time from My recordings or your',
-						'रेकर्डिङ सुरक्षित रूपमा एन्क्रिप्ट हुन्छन् र तपाईंले थप पढ्नुहोस् भित्रको ऐच्छिक सार्वजनिक बाकसमा चिह्न नलगाएसम्म निजी रहन्छन्। मेरा रेकर्डिङ वा प्रोफाइलबाट जुनसुकै बेला सहमति हटाउन वा रेकर्डिङ मेटाउन सक्नुहुन्छ:'
+						'New recordings are encrypted and are not published. You can remove consent or delete recordings any time from My recordings or your',
+						'नयाँ रेकर्डिङ एन्क्रिप्ट हुन्छन् र सार्वजनिक गरिँदैनन्। मेरा रेकर्डिङ वा प्रोफाइलबाट जुनसुकै बेला सहमति हटाउन वा रेकर्डिङ मेटाउन सक्नुहुन्छ:'
 					)}
 					<a href="/profile">{t('Profile', 'प्रोफाइल')}</a>.
 				</p>

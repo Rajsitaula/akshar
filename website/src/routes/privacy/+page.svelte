@@ -200,8 +200,8 @@
 		<p class="card-copy">
 			{pickText(
 				prefs.locale,
-				'Voice Lab participation is optional, restricted to adults aged 18+, and governed by a separate itemized consent form covering storage, training/evaluation, public dataset release, and attribution. Recordings are kept strictly separate from CC0 text datasets.',
-				'स्वर प्रयोगशाला सहभागिता पूर्णतः ऐच्छिक र १८ वर्षमाथिका वयस्कका लागि मात्र खुला छ। भण्डारण, प्रशिक्षण/मूल्याङ्कन, सार्वजनिक प्रकाशन र श्रेयसम्बन्धी अलग सहमति फाराम लागू हुन्छ र रेकर्डिङहरू CC0 पाठबाट अलग राखिन्छन्।'
+				'Voice Lab participation is optional, restricted to adults aged 18+, and governed by its own consent, given with one tick that covers age, checking by people and software, storage and training. It does not cover publishing a recording or showing a name. Recordings are kept strictly separate from CC0 text datasets.',
+				'स्वर प्रयोगशाला सहभागिता पूर्णतः ऐच्छिक र १८ वर्षमाथिका वयस्कका लागि मात्र खुला छ। यसका लागि छुट्टै सहमति लिइन्छ: एउटै चिह्नले उमेर, मानिस र सफ्टवेयरबाट जाँच, भण्डारण र प्रशिक्षण समेट्छ। रेकर्डिङ सार्वजनिक गर्ने वा नाम देखाउने कुरा यसमा पर्दैन। रेकर्डिङहरू CC0 पाठबाट अलग राखिन्छन्।'
 			)}
 		</p>
 		<p class="card-copy">

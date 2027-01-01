@@ -1773,12 +1773,6 @@
 					</div>
 				{/if}
 
-				{#if storesAnswer && !showInlineConsent && !isEmbeddedPanel}
-					<div class="more-consent">
-						<SimpleConsent bind:accepted={cc0Consent} onchange={() => (formError = '')} />
-					</div>
-				{/if}
-
 				<div class="more-links">
 					<a href="/keyboard">{t('Free keyboard', 'स्वतन्त्र किबोर्ड')}</a>
 					<button
@@ -2271,9 +2265,6 @@
 		font-size: 0.9rem;
 	}
 
-	.more-consent {
-		padding-top: 0.15rem;
-	}
 
 	.more-links {
 		display: flex;
