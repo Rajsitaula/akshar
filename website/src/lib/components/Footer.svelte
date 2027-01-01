@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { SITE_COPY } from '$lib/i18n';
+	import { DONATE_URL } from '$lib/donate';
 	import { usePreferences } from '$lib/preferences.svelte';
 
 	interface Props {
@@ -93,6 +94,7 @@
 			<span>{s.footer.copyright}</span>
 			<span>{s.footer.release}</span>
 			<a href={githubRepoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+			<a href={DONATE_URL} target="_blank" rel="noopener noreferrer">{s.footer.donate}</a>
 			<a href="https://github.com/florisboard/florisboard" target="_blank" rel="noopener noreferrer"
 				>FlorisBoard (Apache-2.0)</a
 			>

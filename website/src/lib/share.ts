@@ -55,7 +55,7 @@ const ROUTES: Record<string, Entry> = {
 	'/features': ['features', 'Akshar Features', 'Nepali calendar, stickers, emoji, themes and every common Nepali layout in one keyboard.'],
 	'/community': ['community', 'Akshar Community', 'Join the people building better Nepali typing together.'],
 	'/contributors': ['community', 'Akshar Contributors', 'The people and projects behind Akshar.'],
-	'/support': ['community', 'Support Akshar', 'How you can help Akshar: test, contribute, or spread the word.'],
+	'/support': ['community', 'Support Akshar', 'How you can help Akshar: donate, test, contribute, or spread the word.'],
 	'/docs': ['docs', 'Akshar Docs', 'How Akshar works: the engine, the data, privacy and security.'],
 	'/developers': ['docs', 'Akshar for Developers', 'Build Akshar, read the source and use its Nepali typing engine.'],
 	'/datasets': ['data', 'Open Nepali Datasets: Akshar', 'Nepali word data, with its sources, that anyone can check.'],
