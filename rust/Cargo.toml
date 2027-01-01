@@ -5,6 +5,7 @@
 resolver = "2"
 members = [
     "akshar-core",
+    "akshar-session",
     "akshar-jni",
     "akshar-bench",
 ]

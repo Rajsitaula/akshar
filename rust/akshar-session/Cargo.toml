@@ -1,0 +1,16 @@
+# Copyright (C) 2026 The Akshar Contributors
+# Licensed under the Apache License, Version 2.0
+
+[package]
+name = "akshar-session"
+description = "Platform-independent desktop typing state machine shared by Windows, macOS, and Linux Akshar hosts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+akshar-core = { path = "../akshar-core" }
+
+[lints]
+workspace = true
