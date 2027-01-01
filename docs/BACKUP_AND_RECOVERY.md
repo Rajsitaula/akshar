@@ -90,6 +90,8 @@ apksigner verify --verbose --print-certs <akshar-release.apk>
 
 ### 2.2 Non-Destructive Backup Inspection and Throwaway Restore Test
 
+The backup folder is readable by root only, and `<` and `>` are opened by your own shell, not by `sudo`. Run the commands of sections 2.2 and 2.3 in a root shell (`sudo -i`).
+
 Run on the production host (to list and inspect) and on a disposable test host or isolated container (to test restore):
 
 ```bash

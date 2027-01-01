@@ -94,12 +94,8 @@ jobs:
         run: npm audit --audit-level=high
 
   govulncheck:
-    name: Go API govulncheck (advisory until Go 1.22 toolchain upgrade)
+    name: Go API govulncheck
     runs-on: ubuntu-latest
-    # Advisory only while website/api/go.mod and website/Dockerfile remain on Go 1.22
-    # (see docs/website-redesign/07-production-rollout-and-rollback-plan.md).
-    # Remove continue-on-error once the Go toolchain and pgx/go-jose/x/text modules are upgraded.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -110,11 +106,11 @@ jobs:
           go-version-file: website/api/go.mod
           cache-dependency-path: website/api/go.sum
 
-      - name: Install pinned govulncheck v1.1.4 and scan website/api
+      - name: Install pinned govulncheck v1.11.0 and scan website/api
         working-directory: website/api
         run: |
           set -euo pipefail
           # Go verifies module checksums against sum.golang.org when installing a pinned version.
-          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           "$(go env GOPATH)/bin/govulncheck" -version
           "$(go env GOPATH)/bin/govulncheck" ./...
