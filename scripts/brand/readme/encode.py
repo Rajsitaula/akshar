@@ -39,5 +39,13 @@ for name in ("hero", "themes", "calendar", "stickers", "emoji"):
     if source.exists():
         Image.open(source).save(out / f"{name}.webp", quality=90, method=6)
 
+# Cards of shared links. JPEG in the size the networks ask for: some of them do not read WebP, and WhatsApp skips large files.
+share = pathlib.Path(__file__).resolve().parents[3] / "website/static/share"
+for source in sorted(work.glob("share-*.png")):
+    share.mkdir(exist_ok=True)
+    target = share / f"{source.stem.removeprefix('share-')}.jpg"
+    Image.open(source).convert("RGB").resize((1200, 630), Image.LANCZOS).save(target, quality=88, optimize=True, progressive=True)
+    print(f"{target.name:22} {target.stat().st_size // 1024:5} KB")
+
 for file in sorted(out.iterdir()):
     print(f"{file.name:16} {file.stat().st_size // 1024:5} KB")
