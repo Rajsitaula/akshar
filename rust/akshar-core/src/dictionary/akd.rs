@@ -581,7 +581,7 @@ impl AkdLexicon {
                         break 'outer;
                     };
                     pos = next_pos;
-                    if pos + len > slice.len() {
+                    if len > slice.len().saturating_sub(pos) {
                         break 'outer;
                     }
                     let mut m = 0usize;
@@ -607,7 +607,7 @@ impl AkdLexicon {
                         break 'outer;
                     };
                     pos = p2;
-                    if pos + suf_len > slice.len() {
+                    if suf_len > slice.len().saturating_sub(pos) {
                         break 'outer;
                     }
                     let is_match = if match_len == p_len {
@@ -640,7 +640,7 @@ impl AkdLexicon {
                     is_match
                 };
 
-                if pos + 3 > slice.len() {
+                if slice.len().saturating_sub(pos) < 3 {
                     break 'outer;
                 }
                 if matched {
@@ -714,7 +714,7 @@ impl AkdLexicon {
                         break 'outer;
                     };
                     pos = next_pos;
-                    if pos + len > slice.len() {
+                    if len > slice.len().saturating_sub(pos) {
                         break 'outer;
                     }
                     let mut m = 0usize;
@@ -740,7 +740,7 @@ impl AkdLexicon {
                         break 'outer;
                     };
                     pos = p2;
-                    if pos + suf_len > slice.len() {
+                    if suf_len > slice.len().saturating_sub(pos) {
                         break 'outer;
                     }
                     let is_match = if match_len == p_len {
@@ -863,7 +863,7 @@ impl AkdLexicon {
                     return Vec::new();
                 };
                 pos = next_pos;
-                if pos + len > slice.len() {
+                if len > slice.len().saturating_sub(pos) {
                     return Vec::new();
                 }
                 let mut m = 0usize;
@@ -889,7 +889,7 @@ impl AkdLexicon {
                     return Vec::new();
                 };
                 pos = p2;
-                if pos + suf_len > slice.len() {
+                if suf_len > slice.len().saturating_sub(pos) {
                     return Vec::new();
                 }
                 let c = if shared > match_len {
@@ -927,7 +927,7 @@ impl AkdLexicon {
                     let Some((t_len, p1)) = read_uvarint(slice, pos) else {
                         return Vec::new();
                     };
-                    if p1 + t_len + 1 > slice.len() {
+                    if t_len >= slice.len().saturating_sub(p1) {
                         return Vec::new();
                     }
                     let target_word = String::from_utf8_lossy(&slice[p1..p1 + t_len]).into_owned();
@@ -1000,7 +1000,7 @@ impl AkdLexicon {
         for j in 0..entries_in_block {
             if j == 0 {
                 let (len, p1) = read_uvarint(slice, pos)?;
-                if p1 + len + 3 > slice.len() {
+                if len > slice.len().saturating_sub(p1).saturating_sub(3) {
                     return None;
                 }
                 let mut m = 0usize;
@@ -1013,7 +1013,7 @@ impl AkdLexicon {
             } else {
                 let (shared, p1) = read_uvarint(slice, pos)?;
                 let (suf_len, p2) = read_uvarint(slice, p1)?;
-                if p2 + suf_len + 3 > slice.len() {
+                if suf_len > slice.len().saturating_sub(p2).saturating_sub(3) {
                     return None;
                 }
                 if shared < match_len {
@@ -1068,7 +1068,7 @@ impl AkdLexicon {
                 let Some((len, p1)) = read_uvarint(slice, pos) else {
                     return Vec::new();
                 };
-                if p1 + len > slice.len() {
+                if len > slice.len().saturating_sub(p1) {
                     return Vec::new();
                 }
                 let mut m = 0usize;
@@ -1093,7 +1093,7 @@ impl AkdLexicon {
                 let Some((suf_len, p2)) = read_uvarint(slice, p1) else {
                     return Vec::new();
                 };
-                if p2 + suf_len > slice.len() {
+                if suf_len > slice.len().saturating_sub(p2) {
                     return Vec::new();
                 }
                 let c = if shared > match_len {
@@ -1213,7 +1213,7 @@ impl AkdLexicon {
         if target_j == 0 {
             let (len, p1) = read_uvarint(slice, pos)?;
             let meta_pos = p1.checked_add(len)?;
-            if meta_pos + 3 > slice.len() {
+            if slice.len().saturating_sub(meta_pos) < 3 {
                 return None;
             }
             let freq = read_u16_be(slice, meta_pos).clamp(1, MAX_FREQUENCY);
@@ -1231,7 +1231,7 @@ impl AkdLexicon {
         for j in 0..=target_j {
             if j == 0 {
                 let (len, p1) = read_uvarint(slice, pos)?;
-                if p1 + len > slice.len() {
+                if len > slice.len().saturating_sub(p1) {
                     return None;
                 }
                 scratch.extend_from_slice(&slice[p1..p1 + len]);
@@ -1239,14 +1239,14 @@ impl AkdLexicon {
             } else {
                 let (shared, p1) = read_uvarint(slice, pos)?;
                 let (suf_len, p2) = read_uvarint(slice, p1)?;
-                if shared > scratch.len() || p2 + suf_len > slice.len() {
+                if shared > scratch.len() || suf_len > slice.len().saturating_sub(p2) {
                     return None;
                 }
                 scratch.truncate(shared);
                 scratch.extend_from_slice(&slice[p2..p2 + suf_len]);
                 pos = p2 + suf_len;
             }
-            if pos + 3 > slice.len() {
+            if slice.len().saturating_sub(pos) < 3 {
                 return None;
             }
             if j == target_j {
