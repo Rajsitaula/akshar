@@ -129,7 +129,7 @@ impl Default for HostCapabilities {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct FocusContext {
     pub field_kind: FieldKind,
-    /// True when the OS signals a private or secure input session.
+    /// True when the host signals a private session: typing works, nothing personal is used or learned.
     pub private_session: bool,
     /// Optional per-application mode remembered by the host (e.g. for terminals/games).
     pub mode_override: Option<TypingMode>,

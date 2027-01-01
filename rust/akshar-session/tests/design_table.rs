@@ -762,7 +762,7 @@ fn altgr_is_not_ctrl_alt_dead_keys_pass_through_and_held_keys_across_focus_are_b
 }
 
 #[test]
-fn protected_fields_and_private_sessions_are_silent_and_do_not_learn_switch_still_types() {
+fn protected_fields_are_silent_and_private_sessions_type_without_learning() {
     let engine = FakeEngine::new();
 
     for ctx in [
@@ -771,7 +771,6 @@ fn protected_fields_and_private_sessions_are_silent_and_do_not_learn_switch_stil
         FocusContext::of(FieldKind::Number),
         FocusContext::of(FieldKind::Email),
         FocusContext::of(FieldKind::Address),
-        FocusContext::of(FieldKind::Text).with_private_session(true),
     ] {
         let mut session = Session::new(SessionSettings::default());
         session.handle(SessionEvent::FocusIn(ctx));
@@ -794,32 +793,39 @@ fn protected_fields_and_private_sessions_are_silent_and_do_not_learn_switch_stil
         assert!(session.buffers_are_empty());
     }
 
-    // Quick "do not learn" switch: typing still works, PrivacyMode::PrivateSession sent,
-    // personal data disabled, zero Learn/Unlearn actions emitted!
-    let mut no_learn = Session::new(SessionSettings {
-        learning_enabled: false,
-        ..SessionSettings::default()
-    });
-    let mut host = FakeHost::new();
-    let k = key_char('n');
-    let actions = no_learn.handle(SessionEvent::Key(k.clone()));
-    let req = actions
-        .iter()
-        .find_map(|a| match a {
-            Action::RequestEngine(r) => Some(r),
-            _ => None,
-        })
-        .expect("still sends engine request");
-    assert_eq!(req.request.privacy, PrivacyMode::PrivateSession);
-    assert!(!req.request.can_use_personal_data);
-    host.apply(&actions, Some(&k));
-    host.drain_engine_sync(&mut no_learn, &engine, Some(&k));
-    host.tap_sync(
-        &mut no_learn,
-        &engine,
-        KeyEvent::press(PhysicalKey::Space, Some(" "), Modifiers::NONE),
-    );
-    assert!(host.learning_log.is_empty());
+    // The "do not learn" switch and a private session: typing works, no personal data, no learning.
+    for (learning_enabled, private_session) in [(false, false), (true, true)] {
+        let mut no_learn = Session::new(SessionSettings {
+            learning_enabled,
+            ..SessionSettings::default()
+        });
+        no_learn.handle(SessionEvent::FocusIn(
+            FocusContext::of(FieldKind::Text).with_private_session(private_session),
+        ));
+        let mut host = FakeHost::new();
+        for ch in "namaste".chars() {
+            let k = key_char(ch);
+            let actions = no_learn.handle(SessionEvent::Key(k.clone()));
+            let req = actions
+                .iter()
+                .find_map(|a| match a {
+                    Action::RequestEngine(r) => Some(r),
+                    _ => None,
+                })
+                .expect("still sends engine request");
+            assert_eq!(req.request.privacy, PrivacyMode::PrivateSession);
+            assert!(!req.request.can_use_personal_data);
+            host.apply(&actions, Some(&k));
+            host.drain_engine_sync(&mut no_learn, &engine, Some(&k));
+        }
+        host.tap_sync(
+            &mut no_learn,
+            &engine,
+            KeyEvent::press(PhysicalKey::Space, Some(" "), Modifiers::NONE),
+        );
+        assert_eq!(host.document_text(), "नमस्ते ");
+        assert!(host.learning_log.is_empty());
+    }
 }
 
 #[test]

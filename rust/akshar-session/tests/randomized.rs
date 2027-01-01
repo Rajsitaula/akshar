@@ -16,7 +16,7 @@
 //! - zero panics across all event orders, modes, and async delays;
 //! - zero lost, doubled, or reordered characters under async/out-of-order/timeout replies;
 //! - pass-on and write never emitted together improperly;
-//! - protected fields and private sessions strictly silent;
+//! - protected fields strictly silent, private sessions never learning;
 //! - all buffers empty after FocusOut.
 
 mod common;
@@ -219,6 +219,9 @@ fn seeded_220k_random_sequences_preserve_all_state_machine_invariants() {
         host.apply(&init_actions, None);
 
         let mut active_wait_key: Option<KeyEvent> = None;
+        // While a private session has the focus, nothing may be learned.
+        let mut private_now = initial_private;
+        let mut learned_before_private = 0;
         let steps = 4 + rng.gen_range(9);
         for _ in 0..steps {
             let silent_before = session.is_silent();
@@ -301,8 +304,10 @@ fn seeded_220k_random_sequences_preserve_all_state_machine_invariants() {
                     )
                 }
                 _ => {
-                    let next_focus = FocusContext::of(random_field(&mut rng))
-                        .with_private_session(rng.gen_range(5) == 0);
+                    private_now = rng.gen_range(5) == 0;
+                    learned_before_private = host.learning_log.len();
+                    let next_focus =
+                        FocusContext::of(random_field(&mut rng)).with_private_session(private_now);
                     host.pending_wait = None;
                     active_wait_key = None;
                     host.pending_requests.clear();
@@ -310,12 +315,12 @@ fn seeded_220k_random_sequences_preserve_all_state_machine_invariants() {
                 }
             };
 
-            // If we were in a protected field or private session, verify complete silence!
+            // If we were in a protected field, verify complete silence!
             if silent_before && trigger_key.is_some() {
                 assert_eq!(
                     actions,
                     vec![Action::PassThroughKey],
-                    "protected/private field must only PassThroughKey"
+                    "protected field must only PassThroughKey"
                 );
                 assert!(session.buffers_are_empty());
             } else if silent_before && !actions.is_empty() {
@@ -331,12 +336,15 @@ fn seeded_220k_random_sequences_preserve_all_state_machine_invariants() {
                                 | Action::SetPreedit { .. }
                                 | Action::CommitText(_)
                         ),
-                        "forbidden action {a:?} emitted during protected/private session"
+                        "forbidden action {a:?} emitted in a protected field"
                     );
                 }
             }
 
             host.apply(&actions, trigger_key.as_ref());
+            if private_now {
+                assert_eq!(host.learning_log.len(), learned_before_private);
+            }
 
             if host.pending_wait.is_some() && active_wait_key.is_none() {
                 active_wait_key = trigger_key.clone();

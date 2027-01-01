@@ -241,9 +241,12 @@ impl Session {
         self.field_kind
     }
 
-    /// Returns `true` when currently focused on a protected field or private session.
+    /// Returns `true` when currently focused on a protected field, where Akshar stays out completely.
+    ///
+    /// A private session in an ordinary field is not silent: typing and the list work as on Android,
+    /// without personal data and without learning.
     pub const fn is_silent(&self) -> bool {
-        self.field_kind.is_protected() || self.private_session
+        self.field_kind.is_protected()
     }
 
     /// Returns `true` when a Romanized composing word is currently open.
@@ -253,7 +256,7 @@ impl Session {
 
     /// Returns `true` when all ephemeral text and history buffers are empty.
     ///
-    /// Always holds after [`SessionEvent::FocusOut`] and throughout protected/private focus.
+    /// Always holds after [`SessionEvent::FocusOut`] and throughout protected focus.
     pub fn buffers_are_empty(&self) -> bool {
         self.composing.is_empty()
             && self.shown_preedit.is_empty()
@@ -305,7 +308,7 @@ impl Session {
             return actions;
         }
 
-        // Protected fields and private sessions: stay out completely.
+        // Protected fields: stay out completely.
         if self.is_silent() {
             actions.push(Action::PassThroughKey);
             return actions;
@@ -1991,7 +1994,7 @@ impl Session {
     }
 
     const fn learning_allowed(&self) -> bool {
-        !self.is_silent() && self.settings.learning_enabled
+        !self.is_silent() && !self.private_session && self.settings.learning_enabled
     }
 
     fn record_word_context(&mut self, word: String) {
