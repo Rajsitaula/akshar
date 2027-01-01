@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `xh` is read as `छ` in chat spelling (`hunxha`, `xha`).
 - Polite requests of any known verb (`khanus` gives `खानुस्`, `nakhanus` gives `नखानुस्`).
 - After `हामी` the verb takes its first-person ending (`hami janchhau` gives `हामी जान्छौँ`).
+- Turning incognito on or off forgets the word typed before it, as changing to another text field already did.
+- The quick **Style** strip over selected text says that screen readers may misread stylish letters, as the full panel already did.
 
 ### Security
 - **Language Lab abuse reports**: one network can report an entry only once, so it can no longer send the two reports that hide a verified entry. Personal data and spam in the report text are refused, and answers no longer contain the internal visitor fingerprint. Anonymous visitors of the newer Lab service are also told apart by network only, not by browser name.

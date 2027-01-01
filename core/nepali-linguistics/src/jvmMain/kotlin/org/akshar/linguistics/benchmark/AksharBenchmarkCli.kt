@@ -44,6 +44,7 @@ import org.akshar.linguistics.context.RomanContextRule
 import org.akshar.linguistics.lm.NepaliTypingLanguageModel
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.time.Instant
 import kotlin.math.roundToLong
 
@@ -122,12 +123,14 @@ object AksharBenchmarkCli {
         val coldStartNs = System.nanoTime()
 
         var dictBytes = 0L
+        var dictSha256 = ""
         val dictionaryFormat: String
         val loadedLexicon = when {
             neAkdFile != null -> {
                 dictionaryFormat = "akd1"
                 val akdBytes = neAkdFile.readBytes()
                 dictBytes += akdBytes.size.toLong()
+                dictSha256 = sha256(akdBytes)
                 val loaded = AksharDictionaryLoader.loadNepaliBinaryLexicon(
                     bytes = akdBytes,
                     base = NepaliCoreLexicon.default(),
@@ -149,6 +152,7 @@ object AksharBenchmarkCli {
             neDictFile != null -> {
                 dictionaryFormat = "tsv"
                 dictBytes += neDictFile.length()
+                dictSha256 = sha256(neDictFile.readBytes())
                 AksharDictionaryLoader.loadNepaliLexicon(
                     content = neDictFile.readText(StandardCharsets.UTF_8),
                     base = NepaliCoreLexicon.default(),
@@ -403,6 +407,7 @@ object AksharBenchmarkCli {
             put("engine_name", "Akshar Engine (KMP JVM)")
             put("engine_version", engineVersion)
             put("git_commit_sha", gitSha)
+            if (dictSha256.isNotEmpty()) put("dictionary_sha256", dictSha256)
             put("network_mode", "offline")
             put("input_mode", "programmatic_jvm_cli")
             put("device_model", deviceLabel)
@@ -611,6 +616,9 @@ object AksharBenchmarkCli {
     }
 
     private fun round2(v: Double): Double = (v * 100.0).roundToLong() / 100.0
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
     private fun round4(v: Double): Double = (v * 10_000.0).roundToLong() / 10_000.0
     private fun round6(v: Double): Double = (v * 1_000_000.0).roundToLong() / 1_000_000.0
 

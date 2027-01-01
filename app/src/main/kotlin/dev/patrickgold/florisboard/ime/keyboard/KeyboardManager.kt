@@ -697,8 +697,9 @@ class KeyboardManager(context: Context) : InputKeyEventReceiver {
         val newState = !activeState.isIncognitoMode
         activeState.isIncognitoMode = newState
         // A private session begins or ends here: neither side inherits what the transliteration
-        // model remembered or was still computing for the other.
+        // model remembered or was still computing for the other, nor the word typed last.
         nlpManager.onInputSessionEnded()
+        editorInstance.romanizedShadowTracker.onReset()
         resetSuggestions(editorInstance.activeContent)
         lastToastReference.get()?.cancel()
         lastToastReference = WeakReference(

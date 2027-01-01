@@ -209,6 +209,7 @@ fun SelectionActionsBar(
                     if (options.isEmpty()) {
                         SelectionHint(text = stringRes(R.string.akshar__selection__style_unavailable), palette = palette)
                     } else {
+                        SelectionHint(text = stringRes(R.string.akshar__selection__style_notice), palette = palette)
                         for ((style, converted) in options) {
                             ReplacementChip(
                                 caption = style.displayName,
