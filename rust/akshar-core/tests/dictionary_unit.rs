@@ -529,3 +529,220 @@ fn tsv_loader_merge_and_recognition_tail_edge_cases() {
     });
     assert!(lex_roots.may_be_root("गोसानेप", tail_flags));
 }
+
+#[test]
+fn typing_language_model_fill_next_words_and_evidence_rules() {
+    use akshar_core::dictionary::{CoreLexicon, ModelNextWordRule};
+    use akshar_core::traits::{
+        LanguageModelStore, MorphologyAnalyzer, NepaliLexiconStore, OverlayView,
+    };
+    use akshar_core::types::{Candidate, CandidateKind, LmPrediction, WordRecognition};
+
+    struct PairModel {
+        vocab: Vec<&'static str>,
+        pairs: HashMap<(&'static str, &'static str), f32>,
+        single: HashMap<&'static str, f32>,
+    }
+
+    impl LanguageModelStore for PairModel {
+        fn order(&self) -> u8 {
+            2
+        }
+        fn vocabulary_size(&self) -> usize {
+            self.vocab.len()
+        }
+        fn start_state(&self) -> u64 {
+            0
+        }
+        fn size_bytes(&self) -> usize {
+            0
+        }
+        fn word_id(&self, word: &str) -> u32 {
+            self.vocab.iter().position(|&w| w == word).unwrap_or(0) as u32
+        }
+        fn word_of(&self, id: u32) -> Option<String> {
+            if id == 0 {
+                None
+            } else {
+                self.vocab.get(id as usize).map(|&s| s.to_owned())
+            }
+        }
+        fn next_state(&self, _state: u64, word_id: u32) -> u64 {
+            let w = self.vocab[word_id as usize];
+            if self.pairs.keys().any(|&(a, _)| a == w) {
+                u64::from(word_id)
+            } else {
+                0
+            }
+        }
+        fn log_prob(&self, state: u64, word_id: u32) -> f32 {
+            let w = self.vocab[word_id as usize];
+            let alone = self.single.get(w).copied().unwrap_or(-12.0);
+            if state == 0 {
+                return alone;
+            }
+            let prev = self.vocab[state as usize];
+            self.pairs.get(&(prev, w)).copied().unwrap_or(alone - 1.0)
+        }
+        fn unknown_word_log_prob(&self, state: u64, _word: &str) -> f32 {
+            self.log_prob(state, 0)
+        }
+        fn predict(&self, state: u64, limit: usize) -> Vec<LmPrediction> {
+            let mut v: Vec<LmPrediction> = (1..self.vocab.len())
+                .map(|id| LmPrediction {
+                    word_id: id as u32,
+                    word: self.vocab[id].to_owned(),
+                    log_prob: self.log_prob(state, id as u32),
+                })
+                .collect();
+            v.sort_by(|a, b| b.log_prob.total_cmp(&a.log_prob));
+            v.truncate(limit);
+            v
+        }
+    }
+
+    struct SimpleMorph;
+    impl MorphologyAnalyzer for SimpleMorph {
+        fn recognise(
+            &self,
+            word: &str,
+            lexicon: &dyn NepaliLexiconStore,
+            _overlay: Option<&dyn OverlayView>,
+            _weak_roots: bool,
+            _analyse_listed: bool,
+        ) -> WordRecognition {
+            match lexicon.entry(word) {
+                Some(e) => WordRecognition {
+                    word: word.to_owned(),
+                    is_listed: true,
+                    is_form: false,
+                    is_personal: false,
+                    is_weak_form: false,
+                    flags: e.flags,
+                    weight: e.frequency,
+                    root: None,
+                    spelling: None,
+                },
+                None => WordRecognition {
+                    word: word.to_owned(),
+                    is_listed: false,
+                    is_form: false,
+                    is_personal: false,
+                    is_weak_form: false,
+                    flags: 0,
+                    weight: 0,
+                    root: None,
+                    spelling: None,
+                },
+            }
+        }
+        fn decompose_romanized_inflection(
+            &self,
+            _lower: &str,
+            _enhanced: bool,
+            _lexicon: &dyn NepaliLexiconStore,
+            _overlay: Option<&dyn OverlayView>,
+        ) -> Vec<(String, f64)> {
+            Vec::new()
+        }
+        fn decompose_devanagari(
+            &self,
+            _word: &str,
+            _lexicon: &dyn NepaliLexiconStore,
+        ) -> Option<(String, String)> {
+            None
+        }
+        fn clear_session_cache(&self) {}
+        fn session_cache_len(&self) -> usize {
+            0
+        }
+    }
+
+    let lex = CoreLexicon::starter().merge_rows(
+        &[akshar_core::dictionary::DictionaryRow {
+            word: String::from("गालीशब्द"),
+            frequency: 300,
+            flags: FLAG_POSSIBLY_OFFENSIVE,
+        }],
+        false,
+    );
+    let followers = ["गालीशब्द", "टटठठडड", "घर", "पानी", "किताब", "राम्रो"];
+    let mut pairs = HashMap::new();
+    for (i, &w) in followers.iter().enumerate() {
+        pairs.insert(("झिलिमिली", w), -1.0 - i as f32);
+    }
+    let mut vocab = vec!["<unk>", "झिलिमिली"];
+    vocab.extend_from_slice(&followers);
+    let model = PairModel {
+        vocab,
+        pairs,
+        single: HashMap::from([("घर", -6.0), ("पानी", -6.0)]),
+    };
+
+    let typing = TypingLanguageModel::new(&model, TypingLanguageModelConfig::default());
+    let offered = vec![Candidate {
+        text: String::from("नेपाल"),
+        secondary_text: None,
+        raw_typed_text: None,
+        confidence: 0.9,
+        kind: CandidateKind::Word,
+        is_auto_commit: false,
+        is_verbatim: false,
+        is_eligible_for_user_removal: true,
+    }];
+    let filled = typing.fill_next_words(
+        &offered,
+        4,
+        "झिलिमिली",
+        None,
+        &lex,
+        &SimpleMorph,
+        None,
+        false,
+    );
+    assert_eq!(filled.len(), 4);
+    assert_eq!(filled[0].text, "नेपाल");
+    assert!(!filled.iter().any(|c| c.text == "गालीशब्द"));
+    assert!(!filled.iter().any(|c| c.text == "टटठठडड"));
+    assert_eq!(filled[1].text, "घर");
+    assert!(filled[1].confidence <= filled[0].confidence);
+
+    // Allow offensive surfaces the offensive follower.
+    let filled_off = typing.fill_next_words(
+        &offered,
+        4,
+        "झिलिमिली",
+        None,
+        &lex,
+        &SimpleMorph,
+        None,
+        true,
+    );
+    assert!(filled_off.iter().any(|c| c.text == "गालीशब्द"));
+
+    // AnyModelWord surfaces unlisted word while still blocking offensive.
+    let typing_any = TypingLanguageModel::new(
+        &model,
+        TypingLanguageModelConfig {
+            next_word_rule: ModelNextWordRule::AnyModelWord,
+            ..TypingLanguageModelConfig::default()
+        },
+    );
+    let filled_any = typing_any.fill_next_words(
+        &offered,
+        4,
+        "झिलिमिली",
+        None,
+        &lex,
+        &SimpleMorph,
+        None,
+        false,
+    );
+    assert!(filled_any.iter().any(|c| c.text == "टटठठडड"));
+    assert!(!filled_any.iter().any(|c| c.text == "गालीशब्द"));
+
+    // Unseen context fills nothing under default config.
+    let filled_unseen =
+        typing.fill_next_words(&offered, 4, "पानी", None, &lex, &SimpleMorph, None, false);
+    assert_eq!(filled_unseen.len(), 1);
+}
