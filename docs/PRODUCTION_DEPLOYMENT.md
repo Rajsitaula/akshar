@@ -241,3 +241,8 @@ Use a shell that has read privileges for the chosen backup (the backup
 directory is root-only). For production restore, get explicit operator
 approval, stop writes, preserve the current DB, verify the selected archive
 in an isolated database, and restore according to the incident-specific plan.
+
+See [docs/BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) for the consolidated
+backup custody, rollback, and disaster recovery runbook covering signing keys,
+PostgreSQL and voice storage, website images, dictionaries/data packs, F-Droid,
+Wiki, and the Project v2 board.

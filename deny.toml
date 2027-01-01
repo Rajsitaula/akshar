@@ -1,0 +1,53 @@
+# cargo-deny policy for Akshar's Rust crates:
+#   - lib/native/src/main/rust/Cargo.toml (fl_native_rust)
+#   - libnative/dummy/Cargo.toml (dummy)
+#
+# Run locally (example):
+#   cargo-deny --config deny.toml --manifest-path lib/native/src/main/rust/Cargo.toml --locked check
+#   cargo-deny --config deny.toml --manifest-path libnative/dummy/Cargo.toml --locked check
+
+[graph]
+all-features = false
+
+[advisories]
+version = 2
+# Fail on any RustSec vulnerability or yanked crate. Do not add an entry to `ignore`
+# without a written explanation and a follow-up plan; prefer updating the dependency.
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+# Strict allowlist containing only SPDX licenses actually present in the current
+# Rust dependency trees and compatible with an Apache-2.0 Android application:
+# - Apache-2.0: fl_native_rust, dummy, and Apache-2.0 / dual-licensed crates
+# - MIT: bytes, combine, jni, jni-sys, memchr/walkdir/same-file/winapi-util (Unlicense OR MIT)
+# - Unicode-3.0: unicode-ident (licensed "(MIT OR Apache-2.0) AND Unicode-3.0")
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.8
+# libnative/dummy has no third-party dependencies, so MIT and Unicode-3.0 are unused when
+# checking it alone against this shared policy file.
+unused-allowed-license = "allow"
+
+[bans]
+# Warn rather than deny on duplicate transitive versions: jni 0.21.1 pulls windows-sys 0.45.0
+# directly while its build-dependency walkdir -> winapi-util pulls windows-sys 0.61.2 on
+# Windows targets (neither is linked into Android builds).
+multiple-versions = "warn"
+# Deny crates.io "*" wildcard requirements, while allowing local relative path dependencies:
+# fl_native_rust references the in-repo crate `dummy = { path = "../../../../../libnative/dummy" }`.
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = []
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

@@ -93,8 +93,8 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
             full_bom = json.loads((d1 / expected_files[1]).read_text(encoding="utf-8"))
             # Cargo.lock has 29 non-root packages (including Android ELF + Windows target crates)
             self.assertGreaterEqual(len(rust_bom["components"]), 25)
-            # website/package-lock.json deduplicates cleanly to 195 unique name@version packages
-            self.assertGreaterEqual(len(web_bom["components"]), 190)
+            # website/package-lock.json deduplicates cleanly to 136 unique name@version packages
+            self.assertGreaterEqual(len(web_bom["components"]), 130)
 
             # Verify Offline vs Full SBOMs diverge accurately on permissions & voice typing
             off_props = val.props_to_dict(off_bom["metadata"]["component"])

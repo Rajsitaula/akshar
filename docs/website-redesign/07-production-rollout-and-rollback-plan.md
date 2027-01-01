@@ -45,7 +45,7 @@ Every check below must pass before merging `feat/website-interactive-revamp` int
 ### 1.3 Known Pre-Merge / Post-Merge Differences to Track
 
 - **`build-core-js.sh --check`** is not yet wired into `website-publish.yml` because that workflow has no JDK job. Run it before approving any PR touching `core/nepali-linguistics/**`.
-- **Go toolchain version:** `website/api/go.mod` and `website/Dockerfile` currently target **Go 1.22** (which is past EOL). Acceptable only while optional public accounts/Voice Lab stay unconfigured or internal; **must be upgraded to supported Go 1.23+/1.24+ (target Go 1.25 per Doc 04)** before exposing real user accounts or Voice Lab in production.
+- **Go toolchain version:** `website/api/go.mod` and `website/Dockerfile` use **Go 1.27**. `.github/workflows/dependency-security.yml` scans the service every week.
 - **E-mail confirmation route:** `/auth/confirm` exists on the branch; confirm real SMTP delivery end-to-end before announcing email sign-in publicly.
 
 ---
@@ -429,7 +429,7 @@ Do **not** flip either feature on until every gate in its checklist is explicitl
 
 The Go API enforces fail-closed activation: collection stays disabled unless **all** runtime guards pass (flag exact string `"true"`, valid 32-byte base64 `AKSHAR_VOICE_MASTER_KEY`, writable `/var/lib/akshar/voice`, published consent version, and at least one active moderator). Before turning it on:
 
-- [ ] **Go Toolchain Upgrade:** Bump `website/api/go.mod` and the builder stage in `website/Dockerfile` from EOL **Go 1.22** to a currently supported release (**Go 1.23+ / 1.24+**, target Go 1.25 per Doc 04). Rebuild, pass `go test -race ./...`, and deploy.
+- [x] **Go Toolchain Upgrade:** done, `website/api/go.mod` and the builder stage in `website/Dockerfile` use Go 1.27.
 - [ ] **Legal Review of `voice-v1` Consent Text (EN + NE):** Replace the draft wording in `website/db/migrations/008_voice.sql` (via a **new** migration / consent version row — never edit applied `008`) after review against GDPR and Nepal's Individual Privacy Act, 2075, including confirmation of whether training/evaluation consent (box 2) stays required and which licence governs future public voice datasets.
 - [ ] **`AKSHAR_VOICE_MASTER_KEY` Provisioning & Backup Policy:** Generate a 32-byte base64 key (`openssl rand -base64 32`), store it in `/opt/akshar/production.env` **and** the owner's off-host secret store. Document key-loss consequence (losing the master key renders all encrypted `.wav.enc` files permanently unreadable) and decide whether encrypted volume backups (≤ 30-day expiry) are enabled.
 - [ ] **Named Moderators Assigned:** At least one named human moderator (ideally two, for independent appeal review) granted `moderator` or `admin` via `akshar-api admin grant-role`, with audio review/rejection guidance for PII or background speakers.

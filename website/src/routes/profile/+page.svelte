@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import { cancelDeletion, getMe, getMyPoints, listMySubmissions, type Points } from '$lib/client/api';
 	import {
@@ -88,7 +88,11 @@
 
 	function select(id: TabId) {
 		active = id;
-		replaceState(id === 'dashboard' ? '/profile' : `/profile?tab=${id}`, page.state);
+		void goto(id === 'dashboard' ? '/profile' : `/profile?tab=${id}`, {
+			shallow: true,
+			replace: true,
+			state: page.state
+		});
 	}
 
 	async function run(action: () => Promise<void>) {

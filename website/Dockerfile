@@ -14,7 +14,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
 
 # The /api/v1 service. It ships in the same image as the site, so both are promoted and rolled back
 # as one digest; Compose runs it as a second service. Cross-compiled, so no emulation is needed.
-FROM --platform=$BUILDPLATFORM golang:1.22-bookworm AS api
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS api
 WORKDIR /src
 ENV GOTOOLCHAIN=local CGO_ENABLED=0
 COPY api/go.mod api/go.sum ./
