@@ -1,6 +1,6 @@
 <!--
-  Voluntary, non-identifying speaker diversity profile. Every field is optional and defaults to
-  "Prefer not to say". Never collects legal names, contact details, or precise location.
+  Optional, non-identifying speaker details kept under More. Every field defaults to
+  "Prefer not to say". Never collects names, contact details, or exact location.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -43,11 +43,11 @@
 
 	const AGE_OPTIONS: readonly Option[] = [
 		{ value: 'prefer_not_to_say', en: 'Prefer not to say', ne: 'भन्न चाहन्नँ' },
-		{ value: '18-24', en: '18–24', ne: '१८–२४' },
-		{ value: '25-34', en: '25–34', ne: '२५–३४' },
-		{ value: '35-44', en: '35–44', ne: '३५–४४' },
-		{ value: '45-54', en: '45–54', ne: '४५–५४' },
-		{ value: '55-64', en: '55–64', ne: '५५–६४' },
+		{ value: '18-24', en: '18-24', ne: '१८-२४' },
+		{ value: '25-34', en: '25-34', ne: '२५-३४' },
+		{ value: '35-44', en: '35-44', ne: '३५-४४' },
+		{ value: '45-54', en: '45-54', ne: '४५-५४' },
+		{ value: '55-64', en: '55-64', ne: '५५-६४' },
 		{ value: '65+', en: '65+', ne: '६५+' }
 	];
 
@@ -55,20 +55,20 @@
 		{ value: 'prefer_not_to_say', en: 'Prefer not to say', ne: 'भन्न चाहन्नँ' },
 		{ value: 'female', en: 'Female', ne: 'महिला' },
 		{ value: 'male', en: 'Male', ne: 'पुरुष' },
-		{ value: 'non_binary', en: 'Non-binary', ne: 'गैर-द्विआधारी' },
+		{ value: 'non_binary', en: 'Non-binary', ne: 'अन्य पहिचान' },
 		{ value: 'other', en: 'Other', ne: 'अन्य' }
 	];
 
 	const PROVINCE_OPTIONS: readonly Option[] = [
 		{ value: 'prefer_not_to_say', en: 'Prefer not to say', ne: 'भन्न चाहन्नँ' },
-		{ value: 'koshi', en: 'Koshi Province', ne: 'कोशी प्रदेश' },
-		{ value: 'madhesh', en: 'Madhesh Province', ne: 'मधेश प्रदेश' },
-		{ value: 'bagmati', en: 'Bagmati Province', ne: 'बागमती प्रदेश' },
-		{ value: 'gandaki', en: 'Gandaki Province', ne: 'गण्डकी प्रदेश' },
-		{ value: 'lumbini', en: 'Lumbini Province', ne: 'लुम्बिनी प्रदेश' },
-		{ value: 'karnali', en: 'Karnali Province', ne: 'कर्णाली प्रदेश' },
-		{ value: 'sudurpashchim', en: 'Sudurpashchim Province', ne: 'सुदूरपश्चिम प्रदेश' },
-		{ value: 'diaspora', en: 'Nepali diaspora (abroad)', ne: 'प्रवास (विदेश)' }
+		{ value: 'koshi', en: 'Koshi', ne: 'कोशी प्रदेश' },
+		{ value: 'madhesh', en: 'Madhesh', ne: 'मधेश प्रदेश' },
+		{ value: 'bagmati', en: 'Bagmati', ne: 'बागमती प्रदेश' },
+		{ value: 'gandaki', en: 'Gandaki', ne: 'गण्डकी प्रदेश' },
+		{ value: 'lumbini', en: 'Lumbini', ne: 'लुम्बिनी प्रदेश' },
+		{ value: 'karnali', en: 'Karnali', ne: 'कर्णाली प्रदेश' },
+		{ value: 'sudurpashchim', en: 'Sudurpashchim', ne: 'सुदूरपश्चिम प्रदेश' },
+		{ value: 'diaspora', en: 'Living abroad', ne: 'विदेशमा बसोबास' }
 	];
 
 	const NATIVE_LANGUAGE_OPTIONS: readonly Option[] = [
@@ -90,23 +90,23 @@
 
 	const DIALECT_OPTIONS: readonly Option[] = [
 		{ value: 'prefer_not_to_say', en: 'Prefer not to say', ne: 'भन्न चाहन्नँ' },
-		{ value: 'khas_central', en: 'Central / Khas Nepali', ne: 'मध्य / खस नेपाली' },
+		{ value: 'khas_central', en: 'Central Nepali', ne: 'मध्य / खस नेपाली' },
 		{ value: 'eastern', en: 'Eastern Nepali (Purbeli)', ne: 'पूर्वी नेपाली (पूर्वेली)' },
 		{ value: 'western', en: 'Western Nepali (Pashchimeli)', ne: 'पश्चिमी नेपाली (पश्चिमेली)' },
 		{ value: 'far_western_doteli', en: 'Far-western / Doteli', ne: 'सुदूरपश्चिमी / डोटेली' },
-		{ value: 'madhesh_terai', en: 'Madhesh / Terai accent', ne: 'मधेश / तराई लवज' },
-		{ value: 'himalayan', en: 'Himalayan accent', ne: 'हिमाली लवज' },
+		{ value: 'madhesh_terai', en: 'Madhesh / Terai', ne: 'मधेश / तराई लवज' },
+		{ value: 'himalayan', en: 'Himalayan', ne: 'हिमाली लवज' },
 		{ value: 'kathmandu_valley', en: 'Kathmandu Valley', ne: 'काठमाडौँ उपत्यका' },
-		{ value: 'diaspora', en: 'Diaspora Nepali', ne: 'प्रवासी नेपाली' },
+		{ value: 'diaspora', en: 'Nepali abroad', ne: 'प्रवासी नेपाली' },
 		{ value: 'other', en: 'Other', ne: 'अन्य' }
 	];
 
 	const ENVIRONMENT_OPTIONS: readonly Option[] = [
 		{ value: 'prefer_not_to_say', en: 'Prefer not to say', ne: 'भन्न चाहन्नँ' },
-		{ value: 'quiet_indoor', en: 'Quiet indoor room', ne: 'शान्त कोठा' },
-		{ value: 'normal_room', en: 'Normal home / office', ne: 'सामान्य घर / कार्यालय' },
-		{ value: 'outdoor', en: 'Outdoors', ne: 'बाहिर खुला ठाउँ' },
-		{ value: 'public_noisy', en: 'Public / background noise', ne: 'सार्वजनिक / हल्ला भएको ठाउँ' }
+		{ value: 'quiet_indoor', en: 'Quiet room', ne: 'शान्त कोठा' },
+		{ value: 'normal_room', en: 'Home or office', ne: 'घर वा कार्यालय' },
+		{ value: 'outdoor', en: 'Outside', ne: 'बाहिर खुला ठाउँ' },
+		{ value: 'public_noisy', en: 'Noisy place', ne: 'हल्ला भएको ठाउँ' }
 	];
 
 	const filledCount = $derived(
@@ -136,7 +136,7 @@
 				onChange?.({ ...profile });
 			}
 		} catch {
-			// Voluntary profile: ignore 404/503 cleanly.
+			// Optional speaker details: ignore 404/503 cleanly.
 		}
 	}
 
@@ -180,48 +180,40 @@
 				error instanceof ApiError
 					? locale === 'ne' && error.errorsNe[0]
 						? error.errorsNe[0]
-						: error.errors[0] ?? t('Could not save profile.', 'विवरण सुरक्षित गर्न सकिएन।')
-					: t('Could not save profile.', 'विवरण सुरक्षित गर्न सकिएन।');
+						: error.errors[0] ?? t('Could not save.', 'सुरक्षित गर्न सकिएन।')
+					: t('Could not save.', 'सुरक्षित गर्न सकिएन।');
 		} finally {
 			saving = false;
 		}
 	}
 </script>
 
-<details class="diversity-card">
-	<summary class="diversity-summary">
-		<div class="summary-title">
-			<span class="summary-heading">
-				{t('Voluntary speaker diversity profile', 'ऐच्छिक वक्ता विविधता विवरण')}
-			</span>
-			<span class="summary-sub">
-				{t(
-					'Helps balance accents, ages, and regions across Nepal. Never asks for your name or address.',
-					'नेपालभरका लवज, उमेर र क्षेत्र सन्तुलनमा राख्न मद्दत गर्छ। नाम वा ठेगाना कहिल्यै माग्दैन।'
-				)}
-			</span>
-		</div>
-		<div class="summary-trailing">
-			<span class="badge">
-				{#if filledCount > 0}
-					{t(
-						`${formatNumber(filledCount, locale)} of 6 shared`,
-						`६ मध्ये ${formatNumber(filledCount, locale)} साझा`
-					)}
-				{:else}
-					{t('All optional', 'सबै ऐच्छिक')}
-				{/if}
-			</span>
-			<svg class="summary-chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-				<path d="M6.5 9.5 12 15l5.5-5.5" />
-			</svg>
-		</div>
+<details class="speaker-details">
+	<summary class="speaker-summary">
+		<span>
+			{t('About your voice (optional)', 'तपाईंको आवाजको बारेमा (ऐच्छिक)')}
+			{#if filledCount > 0}
+				<span class="filled-count">
+					({formatNumber(filledCount, locale)}/{formatNumber(6, locale)})
+				</span>
+			{/if}
+		</span>
+		<svg class="chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+			<path d="M6.5 9.5 12 15l5.5-5.5" />
+		</svg>
 	</summary>
 
-	<div class="diversity-body stack-sm">
+	<div class="speaker-body stack-sm">
+		<p class="helper">
+			{t(
+				'Helps include all Nepali accents and ages. We never ask for your name or address.',
+				'नेपालभरका सबै लवज र उमेर समेट्न मद्दत गर्छ। नाम वा ठेगाना कहिल्यै माग्दैन।'
+			)}
+		</p>
+
 		<div class="profile-grid">
 			<div class="form-field">
-				<label for="{uid}-age">{t('Age range', 'उमेर समूह')}</label>
+				<label for="{uid}-age">{t('Age', 'उमेर')}</label>
 				<select id="{uid}-age" bind:value={profile.ageRange} onchange={handleFieldChange} disabled={saving}>
 					{#each AGE_OPTIONS as opt (opt.value)}
 						<option value={opt.value}>{t(opt.en, opt.ne)}</option>
@@ -248,7 +240,7 @@
 			</div>
 
 			<div class="form-field">
-				<label for="{uid}-native">{t('Native language', 'मातृभाषा')}</label>
+				<label for="{uid}-native">{t('First language', 'मातृभाषा')}</label>
 				<select
 					id="{uid}-native"
 					bind:value={profile.nativeLanguage}
@@ -262,7 +254,7 @@
 			</div>
 
 			<div class="form-field">
-				<label for="{uid}-dialect">{t('Nepali dialect / accent', 'नेपाली भाषिका / लवज')}</label>
+				<label for="{uid}-dialect">{t('Accent', 'लवज')}</label>
 				<select
 					id="{uid}-dialect"
 					bind:value={profile.dialectAccent}
@@ -276,7 +268,7 @@
 			</div>
 
 			<div class="form-field">
-				<label for="{uid}-env">{t('Recording environment', 'रेकर्डिङ वातावरण')}</label>
+				<label for="{uid}-env">{t('Place', 'ठाउँ')}</label>
 				<select
 					id="{uid}-env"
 					bind:value={profile.recordingEnvironment}
@@ -292,26 +284,26 @@
 
 		<div class="profile-footer">
 			{#if signedIn}
-				<button type="button" class="btn btn-tonal btn-sm" disabled={saving} onclick={() => void save()}>
+				<button type="button" class="btn btn-tonal" disabled={saving} onclick={() => void save()}>
 					{#if saving}
 						<ExpressiveLoadingIndicator size="sm" label={t('Saving', 'सुरक्षित हुँदैछ')} />
-						<span>{t('Saving…', 'सुरक्षित हुँदैछ…')}</span>
+						<span>{t('Saving...', 'सुरक्षित हुँदैछ...')}</span>
 					{:else}
-						{t('Save diversity profile', 'विविधता विवरण सुरक्षित गर्नुहोस्')}
+						{t('Save', 'सुरक्षित गर्नुहोस्')}
 					{/if}
 				</button>
 			{:else}
 				<span class="guest-note">
 					{t(
-						'Applied to recordings in this session. Sign in to save across sessions.',
-						'यस सत्रका रेकर्डिङमा लागू हुन्छ। सधैँ सुरक्षित राख्न साइन इन गर्नुहोस्।'
+						'Used while this page is open. Sign in to save for later.',
+						'यो पृष्ठ खुला हुँदासम्म लागू हुन्छ। पछि पनि राख्न साइन इन गर्नुहोस्।'
 					)}
 				</span>
 			{/if}
 
 			{#if saveStatus === 'saved'}
 				<span class="saved-msg" role="status">
-					{t('✓ Saved to your profile', '✓ तपाईंको प्रोफाइलमा सुरक्षित भयो')}
+					{t('Saved.', 'सुरक्षित भयो।')}
 				</span>
 			{:else if saveStatus === 'error' && errorMessage}
 				<span class="error-msg" role="alert">{errorMessage}</span>
@@ -321,55 +313,34 @@
 </details>
 
 <style>
-	.diversity-card {
-		border: 1px solid var(--outline-hairline);
-		border-radius: var(--radius-xl);
-		background: var(--surface-container);
-		padding: 0.9rem 1.1rem;
-		transition: background-color var(--motion-effects-fast);
+	.speaker-details {
+		border-top: 1px solid var(--outline-hairline);
+		padding-top: 0.25rem;
 	}
 
-	.diversity-summary {
+	.speaker-summary {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.55rem 1rem;
+		gap: 0.75rem;
+		min-height: 44px;
+		font-size: var(--type-ui);
+		font-weight: 600;
+		color: var(--ink-primary);
 		cursor: pointer;
 		list-style: none;
 	}
 
-	.diversity-summary::-webkit-details-marker {
+	.speaker-summary::-webkit-details-marker {
 		display: none;
 	}
 
-	.summary-title {
-		display: flex;
-		flex-direction: column;
-		gap: 0.15rem;
-		min-width: 0;
-		flex: 1 1 16rem;
-	}
-
-	.summary-heading {
-		font-size: var(--type-ui);
-		font-weight: 700;
-		color: var(--ink-primary);
-	}
-
-	.summary-sub {
-		font-size: var(--type-meta);
+	.filled-count {
+		font-weight: 500;
 		color: var(--ink-muted);
-		line-height: 1.48;
 	}
 
-	.summary-trailing {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.summary-chevron {
+	.chevron {
 		fill: none;
 		stroke: var(--ink-secondary);
 		stroke-width: 2;
@@ -378,20 +349,25 @@
 		transition: transform var(--motion-spatial-fast);
 	}
 
-	.diversity-card[open] .summary-chevron {
+	.speaker-details[open] .chevron {
 		transform: rotate(180deg);
 	}
 
-	.diversity-body {
-		margin-top: 0.95rem;
-		padding-top: 0.95rem;
-		border-top: 1px solid var(--outline-hairline);
+	.speaker-body {
+		padding-top: 0.5rem;
+	}
+
+	.helper {
+		margin: 0;
+		font-size: var(--type-meta);
+		color: var(--ink-muted);
+		line-height: 1.5;
 	}
 
 	.profile-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
-		gap: 0.8rem;
+		grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+		gap: 0.75rem;
 	}
 
 	.profile-grid .form-field label {
@@ -400,11 +376,11 @@
 	}
 
 	.profile-grid select {
-		min-height: 40px;
-		font-size: 0.92rem;
-		padding: 0.45rem 0.72rem;
+		min-height: 44px;
+		font-size: 0.94rem;
+		padding: 0.5rem 0.72rem;
 		background: var(--surface-container-lowest);
-		border-color: var(--outline-hairline);
+		border-color: var(--border-control);
 	}
 
 	.profile-footer {
@@ -412,7 +388,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.75rem;
-		padding-top: 0.3rem;
+		padding-top: 0.2rem;
 	}
 
 	.guest-note {
@@ -430,12 +406,5 @@
 		font-size: var(--type-meta);
 		font-weight: 600;
 		color: var(--status-danger);
-	}
-
-	@media (prefers-contrast: more) {
-		.diversity-card,
-		.profile-grid select {
-			border-color: var(--border-control);
-		}
 	}
 </style>
