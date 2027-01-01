@@ -328,6 +328,341 @@ pub fn to_preferred_eyelash_ra<'a>(text: &'a str) -> Cow<'a, str> {
     Cow::Owned(text.replace(EYELASH_RA_ALTERNATE, EYELASH_RA))
 }
 
+/// Repairs ill-formed Devanagari code-point sequences (`DevanagariTextNormalizer.normalizeWord`).
+pub fn normalize_word_text(word: &str) -> String {
+    normalize_word_text_impl(word, false)
+}
+
+fn normalize_word_text_impl(word: &str, keep_matra_before_virama: bool) -> String {
+    if word.is_empty() || !contains_devanagari(word) {
+        return word.to_owned();
+    }
+    let src_cow = to_preferred_eyelash_ra(word);
+    let src: Vec<char> = src_cow.chars().collect();
+    let mut out: Vec<char> = Vec::with_capacity(src.len());
+    for (index, &raw) in src.iter().enumerate() {
+        let c = if raw == LETTER_RRA { LETTER_RA } else { raw };
+        let last = out.last().copied().unwrap_or('\0');
+        if c == ZWJ || c == ZWNJ {
+            if last == VIRAMA {
+                out.push(c);
+            }
+        } else if c == VIRAMA {
+            if last == VIRAMA {
+                // skip
+            } else if is_consonant(last) || last == NUKTA {
+                out.push(c);
+            } else if is_dependent_vowel(last)
+                && has_consonant_before(&out, out.len() - 1)
+                && !keep_matra_before_virama
+                && consonant_follows(&src, index + 1)
+            {
+                out.pop();
+                out.push(c);
+            }
+        } else if is_dependent_vowel(c) {
+            append_matra(&mut out, c, last);
+        } else if is_vowel_modifier(c) {
+            if last == c
+                || (is_vowel_modifier(last) && is_nasal_sign(last) && is_nasal_sign(c))
+                || last == '\0'
+                || !is_devanagari(last)
+                || last == VIRAMA
+            {
+                // skip
+            } else {
+                out.push(c);
+            }
+        } else if c == NUKTA {
+            if is_consonant(last) {
+                out.push(c);
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    while matches!(out.last(), Some(&ZWJ | &ZWNJ)) {
+        out.pop();
+    }
+    let raw_out: String = out.into_iter().collect();
+    normalize_devanagari(&raw_out).into_owned()
+}
+
+fn append_matra(out: &mut Vec<char>, c: char, last: char) {
+    if last == '\0' || (!is_devanagari(last) && last != ZWJ && last != ZWNJ) {
+        if let Some(v) = independent_vowel_of_matra(c) {
+            out.push(v);
+        }
+    } else if last == VIRAMA {
+        out.pop();
+        out.push(c);
+    } else if last == ZWJ || last == ZWNJ {
+        out.pop();
+        if out.last() == Some(&VIRAMA) {
+            out.pop();
+        }
+        out.push(c);
+    } else if is_dependent_vowel(last) {
+        if let Some(fused) = fuse_matras(last, c) {
+            out.pop();
+            out.push(fused);
+        }
+    } else if is_independent_vowel(last) {
+        if let Some(fused) = fuse_vowel_and_matra(last, c) {
+            out.pop();
+            out.push(fused);
+        }
+    } else if is_vowel_modifier(last) {
+        if out.len() >= 2 && is_consonant(out[out.len() - 2]) {
+            let pos = out.len() - 1;
+            out.insert(pos, c);
+        }
+    } else if is_consonant(last) || last == NUKTA {
+        out.push(c);
+    } else if let Some(v) = independent_vowel_of_matra(c) {
+        out.push(v);
+    }
+}
+
+fn consonant_follows(src: &[char], from: usize) -> bool {
+    let mut i = from;
+    while i < src.len() && (src[i] == ZWJ || src[i] == ZWNJ || src[i] == VIRAMA) {
+        i += 1;
+    }
+    i < src.len() && is_consonant(src[i])
+}
+
+fn has_consonant_before(out: &[char], matra_index: usize) -> bool {
+    if matra_index < 1 {
+        return false;
+    }
+    let before = out[matra_index - 1];
+    is_consonant(before) || before == NUKTA
+}
+
+const fn is_nasal_sign(c: char) -> bool {
+    c == CANDRABINDU || c == ANUSVARA
+}
+
+const fn fuse_matras(first: char, second: char) -> Option<char> {
+    if first == second {
+        return Some(first);
+    }
+    match (first, second) {
+        ('ा', 'े') | ('े', 'ा') => Some('ो'),
+        ('ा', 'ै') | ('ै', 'ा') => Some('ौ'),
+        _ => None,
+    }
+}
+
+const fn fuse_vowel_and_matra(vowel: char, matra: char) -> Option<char> {
+    match (vowel, matra) {
+        ('अ', 'ा') => Some('आ'),
+        ('अ', 'ो') | ('आ', 'े') => Some('ओ'),
+        ('अ', 'ौ') | ('आ', 'ै') => Some('औ'),
+        ('ए', 'े') => Some('ऐ'),
+        _ => None,
+    }
+}
+
+const fn independent_vowel_of_matra(matra: char) -> Option<char> {
+    match matra {
+        'ा' => Some('आ'),
+        'ि' => Some('इ'),
+        'ी' => Some('ई'),
+        'ु' => Some('उ'),
+        'ू' => Some('ऊ'),
+        'ृ' => Some('ऋ'),
+        'े' => Some('ए'),
+        'ै' => Some('ऐ'),
+        'ो' => Some('ओ'),
+        'ौ' => Some('औ'),
+        _ => None,
+    }
+}
+
+/// Devanagari phonetic skeleton matching `AksharBinaryLexicon.devanagariSkeleton`.
+pub fn devanagari_skeleton(word: &str) -> String {
+    if word.is_empty() {
+        return String::new();
+    }
+    let normalized = normalize_devanagari(word);
+    let mut out = String::with_capacity(normalized.len());
+    let mut last_pushed: Option<char> = None;
+    for c in normalized.chars() {
+        let code = c as u32;
+        if code == 0x093C
+            || code == 0x094D
+            || (0x0900..=0x0903).contains(&code)
+            || (0x093E..=0x094C).contains(&code)
+            || code == 0x094E
+            || code == 0x094F
+            || (0x0955..=0x0957).contains(&code)
+            || code == 0x0962
+            || code == 0x0963
+            || code == 0x200C
+            || code == 0x200D
+            || c == '-'
+        {
+            continue;
+        }
+        let folded = match c {
+            '\u{0936}' | '\u{0937}' => '\u{0938}',
+            '\u{0935}' => '\u{092C}',
+            '\u{0923}' | '\u{091E}' | '\u{0919}' | '\u{0929}' => '\u{0928}',
+            '\u{091F}' => '\u{0924}',
+            '\u{0920}' => '\u{0925}',
+            '\u{0921}' => '\u{0926}',
+            '\u{0922}' => '\u{0927}',
+            '\u{0908}' => '\u{0907}',
+            '\u{090A}' => '\u{0909}',
+            '\u{0910}' => '\u{090F}',
+            '\u{0914}' => '\u{0913}',
+            '\u{0906}' => '\u{0905}',
+            '\u{0933}' | '\u{0934}' => '\u{0932}',
+            '\u{0931}' => '\u{0930}',
+            _ => c,
+        };
+        let f_code = folded as u32;
+        let keep = (0x0904..=0x0939).contains(&f_code)
+            || f_code == 0x0950
+            || (0x0958..=0x0961).contains(&f_code);
+        if !keep {
+            continue;
+        }
+        if last_pushed != Some(folded) {
+            out.push(folded);
+            last_pushed = Some(folded);
+        }
+    }
+    out
+}
+
+/// Collapses doubled vowel-length markers (`aa->a`, `ii->i`, `uu->u`) (`NepaliPhonetics.singleVowelRoman`).
+pub fn single_vowel_roman<'a>(romanized: &'a str) -> Cow<'a, str> {
+    let bytes = romanized.as_bytes();
+    let len = bytes.len();
+    let mut has_double = false;
+    let mut i = 0;
+    while i + 1 < len {
+        let c = bytes[i];
+        if (c == b'a' || c == b'i' || c == b'u') && bytes[i + 1] == c {
+            has_double = true;
+            break;
+        }
+        i += 1;
+    }
+    if !has_double {
+        return Cow::Borrowed(romanized);
+    }
+    let mut out = String::with_capacity(len);
+    let chars: Vec<char> = romanized.chars().collect();
+    let mut k = 0;
+    while k < chars.len() {
+        let c = chars[k];
+        if k + 1 < chars.len() && chars[k + 1] == c && matches!(c, 'a' | 'i' | 'u') {
+            out.push(c);
+            k += 2;
+        } else {
+            out.push(c);
+            k += 1;
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// Exact Kotlin `frequencyNorm`: `ln(1.0 + frequency.coerceAtLeast(0)) / ln(1001.0)`.
+#[inline]
+pub fn frequency_norm(frequency: u16) -> f64 {
+    (1.0 + f64::from(frequency)).ln() / 1001.0_f64.ln()
+}
+
+/// Exact Kotlin `softmax`.
+pub fn softmax(scores: &[f64]) -> Vec<f64> {
+    let n = scores.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let mut max = scores[0];
+    for &v in &scores[1..] {
+        if v > max {
+            max = v;
+        }
+    }
+    let mut exps = Vec::with_capacity(n);
+    let mut sum = 0.0f64;
+    for &v in scores {
+        let e = (v - max).exp();
+        exps.push(e);
+        sum += e;
+    }
+    for e in &mut exps {
+        *e /= sum;
+    }
+    exps
+}
+
+/// Standard IEEE CRC-32 matching `lm/NgramTable.kt` `Crc32.of`.
+pub fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &b in data {
+        crc ^= u32::from(b);
+        for _ in 0..8 {
+            if (crc & 1) != 0 {
+                crc = (crc >> 1) ^ 0xEDB8_8320;
+            } else {
+                crc >>= 1;
+            }
+        }
+    }
+    !crc
+}
+
+/// Exact JVM `String.hashCode()` over UTF-16 code units (for `RecognitionCache` slot parity).
+pub fn java_string_hash_code(s: &str) -> i32 {
+    let mut h: i32 = 0;
+    for u in s.encode_utf16() {
+        h = h.wrapping_mul(31).wrapping_add(i32::from(u));
+    }
+    h
+}
+
+/// Counts Unicode scalar values (equals UTF-16 length for BMP Devanagari strings).
+#[inline]
+pub fn char_len(s: &str) -> usize {
+    s.chars().count()
+}
+
+/// Strips the last `n` chars (Unicode scalar values) from `s`.
+#[inline]
+pub fn drop_last_chars(s: &str, n: usize) -> &str {
+    let mut it = s.char_indices().rev();
+    let mut cut = s.len();
+    for _ in 0..n {
+        if let Some((idx, _)) = it.next() {
+            cut = idx;
+        } else {
+            return "";
+        }
+    }
+    &s[..cut]
+}
+
+/// Returns the last `n` chars slice of `s`.
+#[inline]
+pub fn last_n_chars(s: &str, n: usize) -> &str {
+    let mut it = s.char_indices().rev();
+    let mut cut = s.len();
+    for _ in 0..n {
+        if let Some((idx, _)) = it.next() {
+            cut = idx;
+        } else {
+            return s;
+        }
+    }
+    &s[cut..]
+}
+
 // -----------------------------------------------------------------------------
 // Kotlin-compatible UTF-16 & whitespace helpers
 // -----------------------------------------------------------------------------

@@ -21,11 +21,23 @@
 
 pub mod edit_distance;
 pub(crate) mod helpers;
+pub(crate) mod morph_tables;
+pub mod morphology;
 pub mod overlay;
+pub mod verb_forms;
 
+pub use morphology::{
+    GeneratedForm, GeneratorOptions, GeneratorRefusal, LemmaClass, Morph, MorphAnalysis, MorphTag,
+    MorphWeights, NepaliFormGenerator, NepaliMorphology, NepaliMorphologyEngine, NominalMorphology,
+    RecognitionCache, RichWordRecognition, RootClass, RootGuess, RuleLabels, Spelling,
+    VerbFeatures, VerbMorphology, VerbReading, VerbTense,
+};
 pub use overlay::{
     OverlaySnapshot, PersonalizationNormalizer, Rejection, RomanizedChoice, SensitiveTokenFilter,
     Shortcut, StagedWord, UserBigram, UserLexiconOverlay, UserWordUsage,
+};
+pub use verb_forms::{
+    Finiteness, NepaliVerbForms, NepaliWordForms, Person, VerbAnalysis, WordInfo, WordSupport,
 };
 
 use std::sync::Arc;
