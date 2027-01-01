@@ -283,12 +283,12 @@ export function getModeSpec(id: GameModeId): GameModeSpec {
 	return found;
 }
 
-export function isPhoneticQueryParam(params: URLSearchParams): boolean {
+export function isPhoneticQueryParam(params: Pick<URLSearchParams, 'get'>): boolean {
 	const raw = (params.get('tab') ?? params.get('mode') ?? '').toLowerCase();
 	return raw === 'phonetic' || raw === 'unicode-phonetic' || raw === 'nepali_unicode_phonetic';
 }
 
-export function resolveInitialModeFromUrl(params: URLSearchParams): GameModeId {
+export function resolveInitialModeFromUrl(params: Pick<URLSearchParams, 'get'>): GameModeId {
 	const raw = (params.get('mode') ?? '').toLowerCase().trim();
 	if (raw === 'voice_verify' || raw === 'verify_voice' || raw === 'voice-verify') {
 		return 'voice_verify';

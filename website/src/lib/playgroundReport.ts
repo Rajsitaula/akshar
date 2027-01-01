@@ -65,7 +65,9 @@ export function buildPlaygroundReportUrl(payload: PlaygroundReportPayload): stri
 	return query ? `/lab/transliteration?${query}` : '/lab/transliteration';
 }
 
-export function parsePlaygroundReportParams(searchParams: URLSearchParams): ParsedPlaygroundReport {
+export function parsePlaygroundReportParams(
+	searchParams: Pick<URLSearchParams, 'get'>
+): ParsedPlaygroundReport {
 	const romanized = trimToMax(
 		searchParams.get('romanized') ?? searchParams.get('roman'),
 		MAX_ROMANIZED_LEN

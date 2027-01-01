@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { afterNavigate, replaceState } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import { verifyEmailSignIn } from '$lib/client/api';
 	import { describeError, linkToken, safeReturnTo } from '$lib/client/account';
@@ -20,13 +20,14 @@
 	let error = $state.raw<unknown>(null);
 
 	// Opening the page uses nothing up: a mail scanner that follows the link must not sign in.
-	afterNavigate(() => {
+	afterNavigate((nav) => {
+		if (nav.shallow) return;
 		const found = linkToken(new URL(window.location.href));
 		if (!found) return;
 		token = found;
 		error = null;
 		// Keep the token out of the address bar, history and any copied link.
-		setTimeout(() => replaceState('/auth/confirm', {}));
+		setTimeout(() => void goto('/auth/confirm', { shallow: true, replace: true, state: {} }));
 	});
 
 	onMount(() => void session.start(data.apiConfigured));

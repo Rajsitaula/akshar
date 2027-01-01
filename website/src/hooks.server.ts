@@ -1,4 +1,4 @@
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { verifyAdminRequest } from '$lib/server/auth';
 import { bodyLimitFailure } from '$lib/server/bodyLimit';
 
