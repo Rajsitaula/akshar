@@ -12,7 +12,7 @@ build = "build.rs"
 
 [lib]
 name = "akshar_tsf"
-crate-type = ["cdylib", "rlib"]
+crate-type = ["cdylib"]
 
 [dependencies]
 # Thin DLL by design: no akshar-core, no akshar-desktop, no akshar-session, no file or network crates.

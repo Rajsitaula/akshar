@@ -25,11 +25,17 @@ fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
     let def_path = manifest_dir.join("exports.def");
     let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
     if target_env == "msvc" {
         println!("cargo:rustc-cdylib-link-arg=/DEF:{}", def_path.display());
     } else {
         // MinGW / gnullvm linker accepts a .def file directly so 32-bit x86 stdcall
-        // exports (`DllGetClassObject`, `DllCanUnloadNow`) stay undecorated.
+        // exports (`DllGetClassObject`, `DllCanUnloadNow`) stay undecorated, and
+        // `--gc-sections` strips unused Rust std subsystems (such as std::net/WS2_32).
         println!("cargo:rustc-cdylib-link-arg={}", def_path.display());
+        println!("cargo:rustc-cdylib-link-arg=-Wl,--gc-sections");
+        if target_arch == "x86" {
+            println!("cargo:rustc-cdylib-link-arg=-Wl,--enable-stdcall-fixup");
+        }
     }
 }

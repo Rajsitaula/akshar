@@ -33,3 +33,6 @@ pub mod pipe_state;
 
 #[cfg(target_os = "windows")]
 pub mod win;
+
+#[cfg(test)]
+mod logic_tests;

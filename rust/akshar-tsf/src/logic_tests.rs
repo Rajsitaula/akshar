@@ -12,27 +12,27 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use akshar_tsf::candidate_layout::{
+use crate::candidate_layout::{
     compute_metrics, hit_test_row, place_popup, resolve_palette, scale_px, PixelRect,
     SystemContrastColors, UiLessCandidateModel, MAX_VISIBLE_ROWS, TF_CLUIE_COUNT,
     TF_CLUIE_SELECTION, TF_CLUIE_STRING,
 };
-use akshar_tsf::edit::{
+use crate::edit::{
     plan_edit_ops, utf16_len, verify_delete_target, verify_owned_range, CompositionTracker, EditOp,
 };
-use akshar_tsf::field::{
+use crate::field::{
     classify_field, map_single_input_scope, FieldProbe, ES_PASSWORD_STYLE, IS_ALPHANUMERIC_PIN,
     IS_CHAT, IS_DEFAULT, IS_DIGITS, IS_EMAIL_SMTPEMAILADDRESS, IS_NUMBER, IS_NUMERIC_PASSWORD,
     IS_NUMERIC_PIN, IS_PASSWORD, IS_PRIVATE, IS_URL, TF_TMAE_CONSOLE, TF_TMAE_SECUREMODE,
     TF_TMAE_UIELEMENTENABLEDONLY, TS_SD_READONLY,
 };
-use akshar_tsf::keymap::{
+use crate::keymap::{
     build_key_event, decode_to_unicode_result, extract_modifiers, is_injected_or_packet_key,
     is_nepali_hkl, map_windows_scancode, physical_to_scancode, shortcut_to_preserved_key,
     WinKeyLParam, TF_MOD_ALT, VK_CAPITAL, VK_LCONTROL, VK_MENU, VK_OEM_3, VK_PACKET, VK_PROCESSKEY,
     VK_RMENU, VK_SHIFT,
 };
-use akshar_tsf::pipe_state::{
+use crate::pipe_state::{
     CachedKeyDecision, ConnectPlan, LinkState, PipeClientState, INITIAL_BACKOFF_MS,
     LAUNCH_COOLDOWN_MS, MAX_BACKOFF_MS,
 };
