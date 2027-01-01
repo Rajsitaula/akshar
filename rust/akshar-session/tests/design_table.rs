@@ -626,23 +626,33 @@ fn mode_switch_shortcut_repeat_guard_and_system_shortcut_rejection() {
     assert!(Shortcut::validated(PhysicalKey::Space, true, false, false, false).is_none()); // Ctrl+Space
     assert!(Shortcut::validated(PhysicalKey::Function(4), false, true, false, false).is_none()); // Alt+F4
     assert!(Shortcut::validated(PhysicalKey::KeyC, true, false, false, false).is_none()); // Ctrl+C
+                                                                                          // All three OS default shortcuts must be valid.
+    assert!(Shortcut::DEFAULT_WINDOWS_MODE_SWITCH.is_allowed_for_mode_switch());
+    assert!(Shortcut::DEFAULT_MACOS_MODE_SWITCH.is_allowed_for_mode_switch());
+    assert!(Shortcut::DEFAULT_LINUX_MODE_SWITCH.is_allowed_for_mode_switch());
     assert!(Shortcut::validated(PhysicalKey::Space, true, false, true, false).is_some()); // Ctrl+Shift+Space
 
-    // Type a word, then toggle Nepali -> English with Ctrl+Shift+Space: commits shown word first!
+    // Type a word, then toggle Nepali -> English with the OS default shortcut: commits shown word first!
     type_word(&mut host, &mut session, &engine, "ghar");
-    let toggle = KeyEvent::press(PhysicalKey::Space, Some(" "), Modifiers::CTRL_SHIFT);
+    let def = Shortcut::DEFAULT_MODE_SWITCH;
+    let def_mods = Modifiers {
+        ctrl: def.ctrl,
+        alt: def.alt,
+        shift: def.shift,
+        meta: def.meta,
+        ..Modifiers::NONE
+    };
+    let toggle = KeyEvent::press(def.key, None, def_mods);
     host.press_sync(&mut session, &engine, toggle.clone());
     assert_eq!(session.active_mode(), TypingMode::English);
+    assert_eq!(session.settings().mode, TypingMode::English);
     assert_eq!(host.document_text(), "घर");
 
     // Held repeat of toggle must NOT flip back to Nepali!
     host.press_sync(&mut session, &engine, toggle.clone().with_repeat(true));
     assert_eq!(session.active_mode(), TypingMode::English);
     host.apply(
-        &session.handle(SessionEvent::Key(KeyEvent::release(
-            PhysicalKey::Space,
-            Modifiers::CTRL_SHIFT,
-        ))),
+        &session.handle(SessionEvent::Key(KeyEvent::release(def.key, def_mods))),
         None,
     );
 
@@ -654,6 +664,73 @@ fn mode_switch_shortcut_repeat_guard_and_system_shortcut_rejection() {
 
     // Toggle back to Nepali.
     host.tap_sync(&mut session, &engine, toggle);
+    assert_eq!(session.active_mode(), TypingMode::RomanizedMixed);
+    assert_eq!(session.settings().mode, TypingMode::RomanizedMixed);
+
+    // UpdateSettings compares against active_mode even if settings.mode and active_mode diverged.
+    let mut en_settings = session.settings().clone();
+    en_settings.mode = TypingMode::English;
+    let acts = session.handle(SessionEvent::UpdateSettings(en_settings));
+    assert!(acts.contains(&Action::ModeChanged(TypingMode::English)));
+    assert_eq!(session.active_mode(), TypingMode::English);
+    let mut ne_settings = session.settings().clone();
+    ne_settings.mode = TypingMode::RomanizedMixed;
+    let acts2 = session.handle(SessionEvent::UpdateSettings(ne_settings));
+    assert!(acts2.contains(&Action::ModeChanged(TypingMode::RomanizedMixed)));
+    assert_eq!(session.active_mode(), TypingMode::RomanizedMixed);
+}
+
+#[test]
+fn update_context_preserves_composing_and_protects_password_transition() {
+    let engine = FakeEngine::new();
+    let mut session = Session::new(SessionSettings::default());
+    let mut host = FakeHost::new();
+
+    // Start typing a word, then receive post-focus capability update (e.g. SetCapabilities).
+    type_word(&mut host, &mut session, &engine, "gha");
+    assert!(session.is_composing());
+    let cap_actions = session.handle(SessionEvent::UpdateContext(
+        FocusContext::of(FieldKind::Text).with_capabilities(HostCapabilities {
+            can_delete_before_caret: false,
+            tracks_caret_moves: false,
+        }),
+    ));
+    assert!(
+        cap_actions.is_empty(),
+        "capability update must keep composing intact"
+    );
+    assert!(session.is_composing());
+    assert_eq!(host.document_text(), "");
+
+    // Finishing the word still commits properly!
+    host.tap_sync(&mut session, &engine, key_char('r'));
+    host.tap_sync(
+        &mut session,
+        &engine,
+        KeyEvent::press(PhysicalKey::Space, Some(" "), Modifiers::NONE),
+    );
+    assert_eq!(host.document_text(), "घर ");
+
+    // Start composing again, then receive SetContentType -> Password: must clear without committing.
+    type_word(&mut host, &mut session, &engine, "sec");
+    let pw_actions = session.handle(SessionEvent::UpdateContext(FocusContext::of(
+        FieldKind::Password,
+    )));
+    host.apply(&pw_actions, None);
+    assert_eq!(
+        host.document_text(),
+        "घर ",
+        "password transition must not commit composing text"
+    );
+    assert!(session.is_silent());
+    assert!(session.buffers_are_empty());
+
+    // Transitioning back out of password restores active typing mode.
+    let txt_actions = session.handle(SessionEvent::UpdateContext(FocusContext::of(
+        FieldKind::Text,
+    )));
+    host.apply(&txt_actions, None);
+    assert!(!session.is_silent());
     assert_eq!(session.active_mode(), TypingMode::RomanizedMixed);
 }
 

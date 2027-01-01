@@ -29,7 +29,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use akshar_core::{AksharEngine, CoreError, SuggestionRequest};
+use akshar_core::{AksharEngine, CancelToken, CoreError, SuggestionRequest};
 use akshar_desktop::{DesktopSettings, LearningStore};
 use akshar_session::{
     Action, CandidateList, EngineAnswer, EngineUnicodeAdapter, FocusContext, HostCapabilities,
@@ -152,6 +152,8 @@ pub enum EngineCmd {
 struct WorkerJob {
     session_generation: u64,
     latest_generation: Arc<AtomicU64>,
+    cancel: Arc<CancelToken>,
+    cancel_generation: u64,
     request: SuggestionRequest,
     reply_tx: mpsc::UnboundedSender<EngineAnswer>,
 }
@@ -189,12 +191,8 @@ impl EngineHub {
                     if job.latest_generation.load(Ordering::Acquire) != job.session_generation {
                         continue;
                     }
-                    // Clear core_req.generation to 0 so shared AksharEngine::CancelToken does not
-                    // collide with akshar-session's independent per-instance generation counter
-                    // or cancel requests from another input context.
-                    let mut core_req = job.request;
-                    core_req.generation = 0;
-                    let result = worker_engine.suggest(&core_req, None);
+                    let check = job.cancel.check_for(job.cancel_generation);
+                    let result = worker_engine.suggest(&job.request, Some(check));
                     let _ = job.reply_tx.send(EngineAnswer {
                         generation: job.session_generation,
                         result,
@@ -308,6 +306,7 @@ struct EngineActor {
     session: Session,
     answer_tx: mpsc::UnboundedSender<EngineAnswer>,
     latest_generation: Arc<AtomicU64>,
+    cancel: Arc<CancelToken>,
     contexts: HashMap<String, InputContextMeta>,
     active_ic: Option<String>,
     last_focus_ctx: Option<FocusContext>,
@@ -336,6 +335,7 @@ impl EngineActor {
             session,
             answer_tx,
             latest_generation: Arc::new(AtomicU64::new(0)),
+            cancel: Arc::new(CancelToken::new()),
             contexts: HashMap::new(),
             active_ic: None,
             last_focus_ctx: None,
@@ -486,6 +486,7 @@ impl EngineActor {
                 }
                 self.last_focus_ctx = None;
                 self.latest_generation.fetch_add(1, Ordering::AcqRel);
+                self.cancel.cancel_and_bump();
                 let actions = self.session.handle(SessionEvent::FocusOut);
                 let _ = self.apply_actions(actions, answer_rx).await;
                 self.hub.engine.end_input_session();
@@ -521,6 +522,7 @@ impl EngineActor {
                     }
                 }
                 self.last_focus_ctx = None;
+                self.cancel.cancel_and_bump();
                 let actions = self.session.handle(SessionEvent::FocusOut);
                 let _ = self.apply_actions(actions, answer_rx).await;
                 self.hub.engine.end_input_session();
@@ -624,6 +626,7 @@ impl EngineActor {
                 let _ = reply.send(());
             }
             EngineCmd::Destroy { reply } => {
+                self.cancel.cancel_and_bump();
                 let actions = self.session.handle(SessionEvent::FocusOut);
                 let _ = self.apply_actions(actions, answer_rx).await;
                 self.hub.engine.end_input_session();
@@ -664,7 +667,7 @@ impl EngineActor {
             return;
         }
         self.last_focus_ctx = Some(next_ctx);
-        let actions = self.session.handle(SessionEvent::FocusIn(next_ctx));
+        let actions = self.session.handle(SessionEvent::UpdateContext(next_ctx));
         let _ = self.apply_actions(actions, answer_rx).await;
     }
 
@@ -676,11 +679,14 @@ impl EngineActor {
     ) {
         if name == PROP_KEY_LEARNING {
             let new_enabled = state == PROP_STATE_CHECKED;
-            let new_session_settings = {
+            let mut new_session_settings = {
                 let mut s = self.hub.settings.write().unwrap_or_else(|e| e.into_inner());
                 s.learning_enabled = new_enabled;
                 s.to_session_settings()
             };
+            if self.session.field_kind().defaults_to_english() {
+                new_session_settings.mode = self.session.active_mode();
+            }
             if let Ok(mut store) = self.hub.learning.lock() {
                 store.set_enabled(new_enabled);
                 if new_enabled {
@@ -707,15 +713,6 @@ impl EngineActor {
                 s.apply_typing_mode(new_mode);
                 s.to_session_settings()
             };
-            let prev_active = self.session.active_mode();
-            // Session::update_settings only switches active_mode when new_settings.mode differs
-            // from self.settings.mode; if the user previously toggled to English via shortcut,
-            // align through prev_active first so selecting new_mode from the menu always applies.
-            if prev_active != new_mode && self.session.settings().mode == new_mode {
-                let mut interim = new_session_settings.clone();
-                interim.mode = prev_active;
-                let _ = self.session.handle(SessionEvent::UpdateSettings(interim));
-            }
             let actions = self
                 .session
                 .handle(SessionEvent::UpdateSettings(new_session_settings));
@@ -803,9 +800,12 @@ impl EngineActor {
                     Action::RequestEngine(req) => {
                         self.latest_generation
                             .store(req.generation, Ordering::Release);
+                        let cancel_generation = self.cancel.cancel_and_bump();
                         let _ = self.hub.worker_tx.send(WorkerJob {
                             session_generation: req.generation,
                             latest_generation: Arc::clone(&self.latest_generation),
+                            cancel: Arc::clone(&self.cancel),
+                            cancel_generation,
                             request: req.request,
                             reply_tx: self.answer_tx.clone(),
                         });
@@ -875,17 +875,9 @@ impl EngineActor {
                             }
                         }
                         if !in_english_default_field && !self.session.is_silent() {
-                            let synced_settings = {
-                                let mut s =
-                                    self.hub.settings.write().unwrap_or_else(|e| e.into_inner());
-                                s.apply_typing_mode(mode);
-                                s.to_session_settings()
-                            };
-                            if self.session.settings().mode != synced_settings.mode {
-                                let _ = self
-                                    .session
-                                    .handle(SessionEvent::UpdateSettings(synced_settings));
-                            }
+                            let mut s =
+                                self.hub.settings.write().unwrap_or_else(|e| e.into_inner());
+                            s.apply_typing_mode(mode);
                         }
                         self.emit(OutboundSignal::UpdateProperty(build_mode_menu_property(
                             mode,

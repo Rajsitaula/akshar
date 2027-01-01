@@ -982,7 +982,7 @@ mod dev_engine_level2_tests {
         IBUS_CAP_SURROUNDING_TEXT, IBUS_CONTROL_MASK, IBUS_INPUT_HINT_PRIVATE,
         IBUS_INPUT_PURPOSE_EMAIL, IBUS_INPUT_PURPOSE_FREE_FORM, IBUS_INPUT_PURPOSE_NUMBER,
         IBUS_INPUT_PURPOSE_PIN, IBUS_INPUT_PURPOSE_TERMINAL, IBUS_INPUT_PURPOSE_URL,
-        IBUS_SHIFT_MASK, PROP_KEY_LEARNING, PROP_KEY_MODE_ENGLISH, PROP_KEY_MODE_ROMANIZED_MIXED,
+        IBUS_MOD1_MASK, PROP_KEY_LEARNING, PROP_KEY_MODE_ENGLISH, PROP_KEY_MODE_ROMANIZED_MIXED,
         PROP_STATE_CHECKED, PROP_STATE_UNCHECKED,
     };
 
@@ -1167,10 +1167,10 @@ mod dev_engine_level2_tests {
             "backspace must pass through when client lacks surrounding-text capability"
         );
 
-        // 6. Mode-switch shortcut (Ctrl+Shift+Space) updates language bar property and passes keys in English.
+        // 6. Mode-switch shortcut (Ctrl+Alt+Space on Linux) updates language bar property and passes keys in English.
         let _ = c1.drain_signals();
         assert!(
-            c1.tap_key(0x20, 57, IBUS_CONTROL_MASK | IBUS_SHIFT_MASK)
+            c1.tap_key(0x20, 57, IBUS_CONTROL_MASK | IBUS_MOD1_MASK)
                 .await
         );
         let sym_en = c1

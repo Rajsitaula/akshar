@@ -419,6 +419,11 @@ impl Modifiers {
         shift: true,
         ..Self::NONE
     };
+    pub const CTRL_ALT: Self = Self {
+        ctrl: true,
+        alt: true,
+        ..Self::NONE
+    };
 
     pub const CTRL: Self = Self {
         ctrl: true,
@@ -588,14 +593,47 @@ pub struct Shortcut {
 }
 
 impl Shortcut {
-    /// Default mode-switch shortcut: `Ctrl+Shift+Space` (not owned by Windows, macOS, or GNOME).
-    pub const DEFAULT_MODE_SWITCH: Self = Self {
-        key: PhysicalKey::Space,
+    /// Default Windows mode-switch shortcut: `Alt+\`` (Backquote).
+    pub const DEFAULT_WINDOWS_MODE_SWITCH: Self = Self {
+        key: PhysicalKey::Backquote,
+        ctrl: false,
+        alt: true,
+        shift: false,
+        meta: false,
+    };
+
+    /// Default macOS mode-switch shortcut: `Ctrl+Shift+;` (Semicolon).
+    pub const DEFAULT_MACOS_MODE_SWITCH: Self = Self {
+        key: PhysicalKey::Semicolon,
         ctrl: true,
         alt: false,
         shift: true,
         meta: false,
     };
+
+    /// Default Linux mode-switch shortcut: `Ctrl+Alt+Space`.
+    pub const DEFAULT_LINUX_MODE_SWITCH: Self = Self {
+        key: PhysicalKey::Space,
+        ctrl: true,
+        alt: true,
+        shift: false,
+        meta: false,
+    };
+
+    /// Default mode-switch shortcut for the current OS target:
+    /// Windows `Alt+\``, macOS `Ctrl+Shift+;`, Linux `Ctrl+Alt+Space`.
+    #[cfg(target_os = "windows")]
+    pub const DEFAULT_MODE_SWITCH: Self = Self::DEFAULT_WINDOWS_MODE_SWITCH;
+
+    /// Default mode-switch shortcut for the current OS target:
+    /// Windows `Alt+\``, macOS `Ctrl+Shift+;`, Linux `Ctrl+Alt+Space`.
+    #[cfg(target_os = "macos")]
+    pub const DEFAULT_MODE_SWITCH: Self = Self::DEFAULT_MACOS_MODE_SWITCH;
+
+    /// Default mode-switch shortcut for the current OS target:
+    /// Windows `Alt+\``, macOS `Ctrl+Shift+;`, Linux `Ctrl+Alt+Space`.
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    pub const DEFAULT_MODE_SWITCH: Self = Self::DEFAULT_LINUX_MODE_SWITCH;
 
     /// Constructs a shortcut if it is valid and not owned by the OS or standard apps.
     pub const fn validated(

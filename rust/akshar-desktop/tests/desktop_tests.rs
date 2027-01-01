@@ -221,11 +221,25 @@ fn damaged_settings_never_crash_and_never_overwrite_silently() {
 #[test]
 fn shortcut_parser_validates_os_reserved_shortcuts() {
     let default_str = format_shortcut(Shortcut::DEFAULT_MODE_SWITCH);
-    assert_eq!(default_str, "Ctrl+Shift+Space");
+    #[cfg(target_os = "windows")]
+    assert_eq!(default_str, "Alt+Backquote");
+    #[cfg(target_os = "macos")]
+    assert_eq!(default_str, "Ctrl+Shift+Semicolon");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    assert_eq!(default_str, "Ctrl+Alt+Space");
     assert_eq!(
         parse_shortcut(&default_str).unwrap(),
         Some(Shortcut::DEFAULT_MODE_SWITCH)
     );
+    // All three per-OS defaults must round-trip cleanly.
+    for (shortcut, expected) in [
+        (Shortcut::DEFAULT_WINDOWS_MODE_SWITCH, "Alt+Backquote"),
+        (Shortcut::DEFAULT_MACOS_MODE_SWITCH, "Ctrl+Shift+Semicolon"),
+        (Shortcut::DEFAULT_LINUX_MODE_SWITCH, "Ctrl+Alt+Space"),
+    ] {
+        assert_eq!(format_shortcut(shortcut), expected);
+        assert_eq!(parse_shortcut(expected).unwrap(), Some(shortcut));
+    }
     assert_eq!(parse_shortcut("none").unwrap(), None);
     // Reserved OS shortcuts must be rejected cleanly.
     assert!(parse_shortcut("Ctrl+Space").is_err());

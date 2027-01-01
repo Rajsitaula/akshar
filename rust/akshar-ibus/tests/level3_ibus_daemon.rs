@@ -45,9 +45,9 @@ mod real_ibus_daemon_tests {
     use akshar_ibus::protocol::{
         parse_ibus_text, IBUS_CAP_FOCUS, IBUS_CAP_PREEDIT_TEXT, IBUS_CAP_SURROUNDING_TEXT,
         IBUS_CONTROL_MASK, IBUS_INPUT_HINT_PRIVATE, IBUS_INPUT_PURPOSE_FREE_FORM,
-        IBUS_INPUT_PURPOSE_PASSWORD, IBUS_PATH_IBUS, IBUS_RELEASE_MASK, IBUS_SERVICE_IBUS,
-        IBUS_SHIFT_MASK, PROP_KEY_MODE_ENGLISH, PROP_KEY_MODE_MENU, PROP_KEY_MODE_ROMANIZED_MIXED,
-        PROP_STATE_CHECKED,
+        IBUS_INPUT_PURPOSE_PASSWORD, IBUS_MOD1_MASK, IBUS_PATH_IBUS, IBUS_RELEASE_MASK,
+        IBUS_SERVICE_IBUS, PROP_KEY_MODE_ENGLISH, PROP_KEY_MODE_MENU,
+        PROP_KEY_MODE_ROMANIZED_MIXED, PROP_STATE_CHECKED,
     };
     use tokio::sync::mpsc;
     use zbus::interface;
@@ -1100,7 +1100,7 @@ loop.quit()
         drain_events(&mut event_rx);
         assert!(
             bridge
-                .tap_key(&ic1, 0x20, 57, IBUS_CONTROL_MASK | IBUS_SHIFT_MASK)
+                .tap_key(&ic1, 0x20, 57, IBUS_CONTROL_MASK | IBUS_MOD1_MASK)
                 .await
         );
         let sym_en = wait_event(
@@ -1163,7 +1163,7 @@ loop.quit()
         assert_eq!(sym_en2, "EN");
         assert!(
             bridge
-                .tap_key(&ic1, 0x20, 57, IBUS_CONTROL_MASK | IBUS_SHIFT_MASK)
+                .tap_key(&ic1, 0x20, 57, IBUS_CONTROL_MASK | IBUS_MOD1_MASK)
                 .await
         );
         let sym_ne2 = wait_event(
