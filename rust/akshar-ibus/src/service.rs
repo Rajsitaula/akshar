@@ -345,13 +345,13 @@ impl IbusEngineDbus {
     async fn cancel_hand_writing(&self, _n_strokes: u32) {}
 
     #[zbus(property)]
-    async fn focus_id(&self) -> (bool,) {
-        (true,)
+    async fn focus_id(&self) -> bool {
+        true
     }
 
     #[zbus(property)]
-    async fn active_surrounding_text(&self) -> (bool,) {
-        (true,)
+    async fn active_surrounding_text(&self) -> bool {
+        true
     }
 
     #[zbus(property)]

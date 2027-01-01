@@ -476,7 +476,7 @@ impl FakeIbusEngineClient {
             .expect("Set ContentType property");
     }
 
-    async fn get_bool_tuple_prop(&self, prop: &str) -> bool {
+    async fn get_bool_prop(&self, prop: &str) -> bool {
         let reply = self
             .conn
             .call_method(
@@ -490,12 +490,9 @@ impl FakeIbusEngineClient {
             .expect("Get property");
         let (val,): (OwnedValue,) = reply.body().deserialize().expect("prop variant");
         let inner: &Value<'_> = &val;
-        let Value::Structure(s) = inner else {
-            panic!("expected 1-tuple struct for {prop}, got {val:?}");
-        };
-        match s.fields().first() {
-            Some(Value::Bool(b)) => *b,
-            other => panic!("expected bool inside tuple for {prop}, got {other:?}"),
+        match inner {
+            Value::Bool(b) => *b,
+            other => panic!("expected bool for {prop}, got {other:?}"),
         }
     }
 
@@ -685,8 +682,8 @@ async fn level2_spawned_default_binary_works_cleanly_over_private_dbus() {
     );
 
     let mut client = FakeIbusEngineClient::attach(&bus.address, &bus_name, "akshar-ne").await;
-    assert!(client.get_bool_tuple_prop("FocusId").await);
-    assert!(client.get_bool_tuple_prop("ActiveSurroundingText").await);
+    assert!(client.get_bool_prop("FocusId").await);
+    assert!(client.get_bool_prop("ActiveSurroundingText").await);
 
     client.enable().await;
     client.focus_in_id("/ic/1", "test-app").await;
@@ -770,7 +767,7 @@ impl TransliteratorEngine for BijectiveTagTransliterator {
         _cancel: Option<CancelCheck<'_>>,
     ) -> CoreResult<Vec<Candidate>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed);
-        if self.delay_every_n > 0 && n % self.delay_every_n == 0 {
+        if self.delay_every_n > 0 && n.is_multiple_of(self.delay_every_n) {
             std::thread::sleep(self.delay);
         }
         Ok(vec![Candidate {
@@ -839,9 +836,11 @@ async fn level2_20000_random_key_sequences_zero_lost_doubled_or_reordered() {
         counter: AtomicU64::new(1),
     });
     let engine = Arc::new(AksharEngine::with_subsystems(sub));
-    let mut settings = DesktopSettings::default();
-    settings.learning_enabled = false;
-    settings.engine_wait_timeout_ms = 5;
+    let settings = DesktopSettings {
+        learning_enabled: false,
+        engine_wait_timeout_ms: 5,
+        ..DesktopSettings::default()
+    };
 
     let hub = EngineHub::new(EngineHubConfig {
         engine,

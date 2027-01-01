@@ -861,15 +861,30 @@ impl EngineActor {
                         }
                     }
                     Action::ModeChanged(mode) => {
+                        let mut in_english_default_field = false;
                         if let Some(ref key) = self.active_ic {
                             if let Some(meta) = self.contexts.get_mut(key) {
                                 if map_content_type(meta.purpose, meta.hints, &meta.client)
                                     .field_kind
                                     .defaults_to_english()
                                 {
+                                    in_english_default_field = true;
                                     meta.mode_override =
                                         if mode.is_english() { None } else { Some(mode) };
                                 }
+                            }
+                        }
+                        if !in_english_default_field && !self.session.is_silent() {
+                            let synced_settings = {
+                                let mut s =
+                                    self.hub.settings.write().unwrap_or_else(|e| e.into_inner());
+                                s.apply_typing_mode(mode);
+                                s.to_session_settings()
+                            };
+                            if self.session.settings().mode != synced_settings.mode {
+                                let _ = self
+                                    .session
+                                    .handle(SessionEvent::UpdateSettings(synced_settings));
                             }
                         }
                         self.emit(OutboundSignal::UpdateProperty(build_mode_menu_property(

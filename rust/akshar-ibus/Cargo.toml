@@ -13,6 +13,11 @@ license.workspace = true
 name = "ibus-engine-akshar"
 path = "src/main.rs"
 
+[[example]]
+name = "measure_dbus"
+path = "examples/measure_dbus.rs"
+required-features = ["dev-word-table-engine"]
+
 [features]
 default = []
 # Development-only word-table engine forwarded to akshar-desktop for local
