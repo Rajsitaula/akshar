@@ -47,6 +47,7 @@ DEVICE_METADATA_FIELDS = (
     "engine_name",
     "engine_version",
     "git_commit_sha",
+    "dictionary_sha256",
     "network_mode",
     "input_mode",
     "device_model",

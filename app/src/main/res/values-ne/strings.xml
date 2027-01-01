@@ -1238,6 +1238,7 @@
     <string name="akshar__selection__replace_a11y">छानिएको पाठलाई {text} ले बदल्नुहोस्</string>
     <string name="akshar__selection__send_sticker_a11y">छानिएको पाठ {style} स्टिकरको रूपमा पठाउनुहोस्</string>
     <string name="akshar__selection__style_unavailable">शैली अङ्ग्रेजी अक्षर र अङ्कमा मात्र लागू हुन्छ</string>
+    <string name="akshar__selection__style_notice">स्क्रिन रिडरले ठीकसँग नपढ्न सक्छ</string>
     <string name="akshar__selection__convert_preeti_to_unicode">Preeti → यूनिकोड</string>
     <string name="akshar__selection__convert_unicode_to_preeti">यूनिकोड → Preeti</string>
     <string name="akshar__selection__selection_changed">छनोट परिवर्तन भयो। पाठ फेरि छान्नुहोस्।</string>

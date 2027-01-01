@@ -1257,6 +1257,7 @@
     <string name="akshar__selection__replace_a11y">Replace selected text with {text}</string>
     <string name="akshar__selection__send_sticker_a11y">Send selected text as a {style} sticker</string>
     <string name="akshar__selection__style_unavailable">Styles apply to English letters and digits only</string>
+    <string name="akshar__selection__style_notice">Screen readers may misread these</string>
     <string name="akshar__selection__convert_preeti_to_unicode">Preeti → यूनिकोड</string>
     <string name="akshar__selection__convert_unicode_to_preeti">यूनिकोड → Preeti</string>
     <string name="akshar__selection__selection_changed">Selection changed. Select the text again.</string>
