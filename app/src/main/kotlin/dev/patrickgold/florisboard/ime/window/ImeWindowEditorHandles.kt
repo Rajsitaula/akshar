@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2025-2026 The FlorisBoard Contributors
+ * Modified 2026 by The Akshar Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -50,6 +51,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -63,6 +68,7 @@ import dev.patrickgold.jetpref.datastore.model.collectAsState
 import kotlinx.coroutines.delay
 import org.florisboard.lib.compose.conditional
 import org.florisboard.lib.compose.drawableRes
+import org.florisboard.lib.compose.stringRes
 import org.florisboard.lib.compose.toDp
 import org.florisboard.lib.snygg.ui.SnyggIcon
 import org.florisboard.lib.snygg.ui.SnyggIconButton
@@ -234,37 +240,54 @@ fun BoxScope.ImeWindowResizeHandlesFixed() {
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val resetSizeDesc = stringRes(R.string.akshar__a11y__window_reset_size)
+            val moveHandleDesc = stringRes(R.string.akshar__a11y__window_move_handle)
+            val resizeDoneDesc = stringRes(R.string.akshar__a11y__window_resize_done)
             SnyggIconButton(
                 elementName = FlorisImeUi.WindowResizeAction.elementName,
                 attributes = attributes,
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = resetSizeDesc
+                    role = Role.Button
+                },
                 onClick = { windowController.actions.resetFixedSize() },
             ) {
                 SnyggIcon(
                     elementName = FlorisImeUi.WindowResizeAction.elementName,
                     imageVector = drawableRes(R.drawable.ic_restart_alt),
+                    contentDescription = null,
                 )
             }
 
             SnyggIconButton(
                 FlorisImeUi.WindowMoveHandle.elementName,
                 attributes = attributes,
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = moveHandleDesc
+                },
                 onClick = {}
             ) {
                 SnyggIcon(
                     elementName = FlorisImeUi.WindowMoveHandle.elementName,
                     imageVector = drawableRes(R.drawable.ic_drag_pan),
                     modifier = Modifier.imeWindowMoveHandle(windowController),
+                    contentDescription = null,
                 )
             }
 
             SnyggIconButton(
                 elementName = FlorisImeUi.WindowResizeAction.elementName,
                 attributes = attributes,
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = resizeDoneDesc
+                    role = Role.Button
+                },
                 onClick = { windowController.editor.disable() },
             ) {
                 SnyggIcon(
                     elementName = FlorisImeUi.WindowResizeAction.elementName,
                     imageVector = drawableRes(R.drawable.ic_check),
+                    contentDescription = null,
                 )
             }
         }

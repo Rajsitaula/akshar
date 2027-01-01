@@ -65,6 +65,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.patrickgold.florisboard.R
+import org.florisboard.lib.compose.stringRes
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.ImeUiMode
 import dev.patrickgold.florisboard.ime.editor.EditorInstance
@@ -124,7 +126,7 @@ fun TextEditingPanel(
             ) {
                 SnyggIcon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back to keyboard",
+                    contentDescription = stringRes(R.string.akshar__a11y__back_to_keyboard),
                 )
             }
             SnyggText(
