@@ -2091,7 +2091,19 @@ class TranslitParityDump {
         val romInputs = allDictWords.take(20_000)
         val looseInputs = listedRomanRows.take(10_000)
         val latticeInputs = listedRomanRows.take(2_000)
-        val numInputs = generateNumberSentences(2_000, rng)
+        val parityDir = propOrEnv("akshar.translit.parity.dir", "AKSHAR_TRANSLIT_PARITY_DIR")
+            .ifEmpty { "/home/blackkspydo/data/raj-projects/akshar-data/scratch/rust-core/translit-parity" }
+        val numFile = File(parityDir, "numbers.tsv")
+        val numInputs = if (numFile.isFile) {
+            numFile.useLines { lines ->
+                lines.filter { it.startsWith("NUM_NORM\t") }
+                    .map { it.split('\t')[9] }
+                    .take(2_000)
+                    .toList()
+            }
+        } else {
+            generateNumberSentences(2_000, rng)
+        }
         val translitInputs = listedRomanRows.take(2_000)
         val tr = RomanizedNepaliTransliterator(
             lexicon,
@@ -2127,6 +2139,15 @@ class TranslitParityDump {
             }
             acc
         }
+        bench("akshara_prev_next", normInputs.size, 3, 7) {
+            var acc = 0L
+            for (w in normInputs) {
+                val mid = w.length / 2
+                acc += DevanagariDeletionEngine.previousAksharaBoundary(w, mid)
+                acc += DevanagariDeletionEngine.nextAksharaBoundary(w, mid)
+            }
+            acc
+        }
         bench("romanize", romInputs.size, 3, 7) {
             var acc = 0L
             for (w in romInputs) acc += NepaliPhonetics.romanize(w).length
@@ -2140,6 +2161,11 @@ class TranslitParityDump {
         bench("lattice_enh", latticeInputs.size, 2, 5) {
             var acc = 0L
             for (w in latticeInputs) acc += PhoneticSyllableLattice.generate(w, 8, true).size
+            acc
+        }
+        bench("nikit_hdkey", normInputs.size, 3, 7) {
+            var acc = 0L
+            for (w in normInputs) acc += NikitInspiredEnhancements.orthographicKey(w).length
             acc
         }
         bench("numbers_normalize", numInputs.size, 2, 5) {

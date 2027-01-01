@@ -23,36 +23,10 @@ use std::time::Instant;
 
 use akshar_core::traits::UnicodeProcessor;
 use akshar_core::translit::lattice;
+use akshar_core::translit::nikit::orthographic_key;
 use akshar_core::translit::numbers::{self, NumberOptions};
 use akshar_core::translit::phonetics::{loose_key, romanize};
 use akshar_core::translit::DevanagariUnicodeProcessor;
-
-fn unesc(s: &str) -> String {
-    if !s.contains('\\') {
-        return s.to_owned();
-    }
-    let mut out = String::with_capacity(s.len());
-    let mut chars = s.chars();
-    while let Some(c) = chars.next() {
-        if c == '\\' {
-            match chars.next() {
-                Some('\\') => out.push('\\'),
-                Some('t') => out.push('\t'),
-                Some('n') => out.push('\n'),
-                Some('r') => out.push('\r'),
-                Some('0') => out.push('\0'),
-                Some(other) => {
-                    out.push('\\');
-                    out.push(other);
-                }
-                None => out.push('\\'),
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
 
 fn bench<F: FnMut() -> usize>(name: &str, ops: usize, warmup: usize, repeats: usize, mut f: F) {
     let mut sink = 0usize;
@@ -77,64 +51,56 @@ fn bench<F: FnMut() -> usize>(name: &str, ops: usize, warmup: usize, repeats: us
 #[test]
 #[ignore]
 fn bench_translit_hot_paths() {
-    let dir = std::env::var("AKSHAR_TRANSLIT_PARITY_DIR")
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let dict_tsv = repo_root.join("app/src/main/assets/ime/dict/ne_NP/akshar_ne_v1.tsv");
+    let roman_tsv = repo_root.join("app/src/main/assets/ime/dict/ne_NP/akshar_ne_roman_v1.tsv");
+    let parity_dir = std::env::var("AKSHAR_TRANSLIT_PARITY_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| {
             PathBuf::from(
                 "/home/blackkspydo/data/raj-projects/akshar-data/scratch/rust-core/translit-parity",
             )
         });
-    if !dir.join("unicode.tsv").is_file() {
-        eprintln!("SKIPPED bench_translit_hot_paths: parity dir missing");
+    if !dict_tsv.is_file() || !roman_tsv.is_file() || !parity_dir.join("numbers.tsv").is_file() {
+        eprintln!("SKIPPED bench_translit_hot_paths: dictionary or parity dump files missing");
         return;
     }
 
-    let mut norm_inputs = Vec::with_capacity(20_000);
-    for line in BufReader::new(File::open(dir.join("unicode.tsv")).unwrap()).lines() {
-        let line = line.unwrap();
-        if let Some(rest) = line.strip_prefix("NORM\t") {
-            if let Some(inp) = rest.split('\t').next() {
-                norm_inputs.push(unesc(inp));
-                if norm_inputs.len() >= 20_000 {
-                    break;
-                }
-            }
-        }
-    }
+    let norm_inputs: Vec<String> = BufReader::new(File::open(&dict_tsv).unwrap())
+        .lines()
+        .skip(1)
+        .filter_map(|l| {
+            let line = l.ok()?;
+            let w = line.split('\t').next()?;
+            (!w.is_empty()).then(|| w.to_owned())
+        })
+        .take(20_000)
+        .collect();
 
-    let mut loose_inputs = Vec::with_capacity(10_000);
-    for line in BufReader::new(File::open(dir.join("phonetics.tsv")).unwrap()).lines() {
-        let line = line.unwrap();
-        if let Some(rest) = line.strip_prefix("LOOSE\t") {
-            if let Some(inp) = rest.split('\t').next() {
-                loose_inputs.push(unesc(inp));
-                if loose_inputs.len() >= 10_000 {
-                    break;
-                }
-            }
-        }
-    }
-
-    let mut lattice_inputs = Vec::with_capacity(2_000);
-    for line in BufReader::new(File::open(dir.join("lattice.tsv")).unwrap()).lines() {
-        let line = line.unwrap();
-        if let Some(rest) = line.strip_prefix("LATTICE\t") {
-            if let Some(inp) = rest.split('\t').next() {
-                lattice_inputs.push(unesc(inp));
-                if lattice_inputs.len() >= 2_000 {
-                    break;
-                }
-            }
-        }
-    }
+    let roman_rows: Vec<String> = BufReader::new(File::open(&roman_tsv).unwrap())
+        .lines()
+        .skip(1)
+        .filter_map(|l| {
+            let line = l.ok()?;
+            let w = line.split('\t').next()?;
+            (!w.is_empty()).then(|| w.to_owned())
+        })
+        .take(10_000)
+        .collect();
+    let lattice_inputs = &roman_rows[..2_000.min(roman_rows.len())];
 
     let mut num_inputs = Vec::with_capacity(2_000);
-    for line in BufReader::new(File::open(dir.join("numbers.tsv")).unwrap()).lines() {
+    for line in BufReader::new(File::open(parity_dir.join("numbers.tsv")).unwrap()).lines() {
         let line = line.unwrap();
         if let Some(rest) = line.strip_prefix("NUM_NORM\t") {
             let cols: Vec<&str> = rest.split('\t').collect();
             if cols.len() >= 10 {
-                num_inputs.push(unesc(cols[8]));
+                num_inputs.push(cols[8].to_owned());
                 if num_inputs.len() >= 2_000 {
                     break;
                 }
@@ -160,6 +126,18 @@ fn bench_translit_hot_paths() {
         }
         acc
     });
+    let norm_mids: Vec<u32> = norm_inputs
+        .iter()
+        .map(|w| (w.encode_utf16().count() / 2) as u32)
+        .collect();
+    bench("akshara_prev_next", norm_inputs.len(), 3, 7, || {
+        let mut acc = 0usize;
+        for (w, &mid) in norm_inputs.iter().zip(&norm_mids) {
+            acc += proc.previous_akshara_boundary(black_box(w), mid).unwrap() as usize;
+            acc += proc.next_akshara_boundary(black_box(w), mid).unwrap() as usize;
+        }
+        acc
+    });
     bench("romanize", norm_inputs.len(), 3, 7, || {
         let mut acc = 0usize;
         for w in &norm_inputs {
@@ -167,17 +145,24 @@ fn bench_translit_hot_paths() {
         }
         acc
     });
-    bench("loose_key", loose_inputs.len(), 3, 7, || {
+    bench("loose_key", roman_rows.len(), 3, 7, || {
         let mut acc = 0usize;
-        for w in &loose_inputs {
+        for w in &roman_rows {
             acc += loose_key(black_box(w)).len();
         }
         acc
     });
     bench("lattice_enh", lattice_inputs.len(), 2, 5, || {
         let mut acc = 0usize;
-        for w in &lattice_inputs {
+        for w in lattice_inputs {
             acc += lattice::generate(black_box(w), 8, true).len();
+        }
+        acc
+    });
+    bench("nikit_hdkey", norm_inputs.len(), 3, 7, || {
+        let mut acc = 0usize;
+        for w in &norm_inputs {
+            acc += orthographic_key(black_box(w)).len();
         }
         acc
     });
