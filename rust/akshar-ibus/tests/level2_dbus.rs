@@ -37,10 +37,15 @@ use akshar_core::traits::{
 use akshar_core::{
     AksharEngine, CancelCheck, Candidate, CandidateKind, CoreResult, EngineSubsystems,
 };
-use akshar_desktop::{DesktopSettings, LearningStore};
-use akshar_ibus::keymap::{KEY_BACKSPACE, KEY_RETURN, KEY_TAB};
+use akshar_desktop::{build_engine, discover_assets, load_assets, DesktopSettings, LearningStore};
+use akshar_ibus::keymap::{KEY_BACKSPACE, KEY_DOWN, KEY_ESCAPE, KEY_RETURN, KEY_TAB};
 use akshar_ibus::protocol::{
-    parse_ibus_text, IBUS_FACTORY_PATH, IBUS_INPUT_PURPOSE_PASSWORD, IBUS_RELEASE_MASK,
+    parse_ibus_text, IBUS_CAP_SURROUNDING_TEXT, IBUS_CONTROL_MASK, IBUS_FACTORY_PATH,
+    IBUS_INPUT_HINT_PRIVATE, IBUS_INPUT_PURPOSE_EMAIL, IBUS_INPUT_PURPOSE_FREE_FORM,
+    IBUS_INPUT_PURPOSE_NUMBER, IBUS_INPUT_PURPOSE_PASSWORD, IBUS_INPUT_PURPOSE_PIN,
+    IBUS_INPUT_PURPOSE_TERMINAL, IBUS_INPUT_PURPOSE_URL, IBUS_MOD1_MASK, IBUS_RELEASE_MASK,
+    PROP_KEY_LEARNING, PROP_KEY_MODE_MENU, PROP_KEY_MODE_ROMANIZED_MIXED,
+    PROP_KEY_MODE_ROMANIZED_NEPALI, PROP_STATE_CHECKED,
 };
 use akshar_ibus::{serve_ibus_engine, EngineHub, EngineHubConfig, ServeOptions};
 use tokio::sync::{mpsc, watch};
@@ -267,8 +272,9 @@ impl FakeIbusEngineClient {
             .await
             .expect("connect fake daemon");
 
-        // Wait up to 3s for the engine process to own bus_name.
-        let deadline = Instant::now() + Duration::from_secs(3);
+        // Wait up to 15s for the engine process to load assets and own bus_name
+        // (debug builds under parallel test contention can take several seconds).
+        let deadline = Instant::now() + Duration::from_secs(15);
         let engine_path: OwnedObjectPath = loop {
             match conn
                 .call_method(
@@ -692,6 +698,16 @@ async fn level2_spawned_default_binary_works_cleanly_over_private_dbus() {
     for ch in "nepal".chars() {
         assert!(client.tap_key(u32::from(ch), evdev_for_ascii(ch), 0).await);
     }
+    let _ = client
+        .wait_signal_matching(Duration::from_secs(5), |s| match s {
+            CapturedSignal::UpdateLookupTable {
+                candidates,
+                visible: true,
+                ..
+            } if !candidates.is_empty() && candidates[0] == "नेपाल" => Some(()),
+            _ => None,
+        })
+        .await;
     assert!(client.tap_key(0x20, 57, 0).await);
     let committed = client
         .wait_signal_matching(Duration::from_secs(2), |s| match s {
@@ -974,17 +990,600 @@ async fn level2_20000_random_key_sequences_zero_lost_doubled_or_reordered() {
     let _ = server_handle.await;
 }
 
+fn repo_ime_assets_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../app/src/main/assets/ime")
+        .canonicalize()
+        .expect("shipped ime assets directory exists")
+}
+
+/// Spawns the real default `ibus-engine-akshar` binary (WITHOUT `--dev-word-table-engine`)
+/// pointing at the shipped linguistic assets and exercises every IBus feature end-to-end:
+/// real Nepali typing, mixed English vs Nepali-only (`einstein`), Bikram Sambat date rows,
+/// lookup list navigation and click, Backspace restore + rejection, mode-switch shortcut
+/// (`Ctrl+Alt+Space`), protected/private fields, concurrent contexts, and learning persistence
+/// across process restart.
+#[tokio::test(flavor = "current_thread")]
+async fn level2_real_engine_full_protocol_over_private_dbus() {
+    let bus = PrivateDbus::start("l2-real-full");
+    let cfg_dir = bus.dir.join("cfg");
+    let state_dir = bus.dir.join("state");
+    let data_dir = repo_ime_assets_dir();
+    let bus_name = format!("org.freedesktop.IBus.AksharReal{}", std::process::id());
+
+    let spawn_real_engine = |name: &str| {
+        ChildGuard(
+            Command::new(env!("CARGO_BIN_EXE_ibus-engine-akshar"))
+                .args([
+                    "--ibus",
+                    "--data-dir",
+                    data_dir.to_str().unwrap(),
+                    "--address",
+                    &bus.address,
+                    "--bus-name",
+                    name,
+                    "--config-dir",
+                    cfg_dir.to_str().unwrap(),
+                    "--state-dir",
+                    state_dir.to_str().unwrap(),
+                ])
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped())
+                .spawn()
+                .expect("spawn real ibus-engine-akshar"),
+        )
+    };
+
+    let mut engine_proc = spawn_real_engine(&bus_name);
+
+    let mut c1 = FakeIbusEngineClient::attach(&bus.address, &bus_name, "akshar-ne").await;
+    c1.enable().await;
+    let props = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::RegisterProperties(keys) => Some(keys.clone()),
+            _ => None,
+        })
+        .await;
+    assert!(props.iter().any(|k| k == PROP_KEY_MODE_MENU));
+    assert!(props.iter().any(|k| k == PROP_KEY_LEARNING));
+
+    // 1. Real Nepali typing with surrounding text enabled: "namaste" -> "नमस्ते ".
+    c1.focus_in_id("/ic/real1", "gedit").await;
+    c1.set_capabilities(IBUS_CAP_SURROUNDING_TEXT | 0x07).await;
+    let _ = c1.drain_signals();
+
+    for ch in "namaste".chars() {
+        assert!(c1.tap_key(u32::from(ch), evdev_for_ascii(ch), 0).await);
+    }
+    let (rows, labels) = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::UpdateLookupTable {
+                candidates,
+                labels,
+                visible: true,
+                ..
+            } if !candidates.is_empty() && candidates[0] == "नमस्ते" => {
+                Some((candidates.clone(), labels.clone()))
+            }
+            _ => None,
+        })
+        .await;
+    assert_eq!(rows[0], "नमस्ते");
+    assert_ne!(labels[0], "1");
+
+    assert!(c1.tap_key(0x20, 57, 0).await);
+    let committed = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::CommitText(t) => Some(t.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(committed, "नमस्ते ");
+
+    // 2. Backspace restore deletes "नमस्ते " and restores Roman "namaste", plus rejection suppresses auto-commit.
+    c1.set_surrounding_text("नमस्ते ", 7, 7).await;
+    let _ = c1.drain_signals();
+    assert!(c1.tap_key(KEY_BACKSPACE, 14, 0).await);
+    let (offset, nchars) = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::DeleteSurrounding { offset, nchars } => Some((*offset, *nchars)),
+            _ => None,
+        })
+        .await;
+    assert_eq!((offset, nchars), (-7, 7));
+
+    assert!(c1.tap_key(KEY_ESCAPE, 1, 0).await);
+    let esc_commit = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::CommitText(t) => Some(t.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(esc_commit, "namaste");
+
+    // 3. Mixed English stays English ("hello", "einstein"); Nepali-only transliterates "einstein".
+    let _ = c1.drain_signals();
+    for ch in "hello".chars() {
+        assert!(c1.tap_key(u32::from(ch), evdev_for_ascii(ch), 0).await);
+    }
+    assert!(c1.tap_key(0x20, 57, 0).await);
+    let hello_out = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::CommitText(t) => Some(t.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(hello_out, "hello ");
+
+    let _ = c1.drain_signals();
+    for ch in "einstein".chars() {
+        assert!(c1.tap_key(u32::from(ch), evdev_for_ascii(ch), 0).await);
+    }
+    assert!(c1.tap_key(0x20, 57, 0).await);
+    let einstein_mixed = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::CommitText(t) => Some(t.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(einstein_mixed, "einstein ");
+
+    // Switch to Nepali-only mode via PropertyActivate: "einstein" now produces Devanagari!
+    c1.property_activate(PROP_KEY_MODE_ROMANIZED_NEPALI, PROP_STATE_CHECKED)
+        .await;
+    let _ = c1.drain_signals();
+    for ch in "einstein".chars() {
+        assert!(c1.tap_key(u32::from(ch), evdev_for_ascii(ch), 0).await);
+    }
+    let _ = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::UpdateLookupTable {
+                candidates,
+                visible: true,
+                ..
+            } if !candidates.is_empty()
+                && candidates[0]
+                    .chars()
+                    .any(|c| ('\u{0900}'..='\u{097F}').contains(&c)) =>
+            {
+                Some(())
+            }
+            _ => None,
+        })
+        .await;
+    assert!(c1.tap_key(0x20, 57, 0).await);
+    let einstein_ne = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::CommitText(t) => Some(t.clone()),
+            _ => None,
+        })
+        .await;
+    assert!(
+        einstein_ne
+            .chars()
+            .any(|c| ('\u{0900}'..='\u{097F}').contains(&c)),
+        "Nepali-only mode must transliterate 'einstein' to Devanagari, got {einstein_ne:?}"
+    );
+    c1.property_activate(PROP_KEY_MODE_ROMANIZED_MIXED, PROP_STATE_CHECKED)
+        .await;
+
+    // 4. Date suggestions: "aaja" offers "आज" first followed by Bikram Sambat date rows.
+    let _ = c1.drain_signals();
+    for ch in "aaja".chars() {
+        assert!(c1.tap_key(u32::from(ch), evdev_for_ascii(ch), 0).await);
+    }
+    let aaja_rows = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::UpdateLookupTable {
+                candidates,
+                visible: true,
+                ..
+            } if candidates.len() >= 2 && candidates[0] == "आज" => Some(candidates.clone()),
+            _ => None,
+        })
+        .await;
+    assert!(
+        aaja_rows[1]
+            .chars()
+            .any(|c| ('\u{0966}'..='\u{096F}').contains(&c)),
+        "expected BS date row after 'आज', got {aaja_rows:?}"
+    );
+    // Down + '2' picks the BS date row explicitly!
+    assert!(c1.tap_key(KEY_DOWN, 108, 0).await);
+    assert!(c1.tap_key(u32::from(b'2'), 3, 0).await);
+    let picked_date = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::CommitText(t) => Some(t.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(picked_date, aaja_rows[1]);
+
+    // 5. Learning persistence across restart: explicitly pick verbatim "ram" twice via CandidateClicked.
+    for _ in 0..2 {
+        let _ = c1.drain_signals();
+        for ch in "ram".chars() {
+            assert!(c1.tap_key(u32::from(ch), evdev_for_ascii(ch), 0).await);
+        }
+        let ram_rows = c1
+            .wait_signal_matching(Duration::from_secs(3), |s| match s {
+                CapturedSignal::UpdateLookupTable {
+                    candidates,
+                    visible: true,
+                    ..
+                } if candidates.iter().any(|c| c == "ram") => Some(candidates.clone()),
+                _ => None,
+            })
+            .await;
+        let idx = ram_rows
+            .iter()
+            .position(|c| c == "ram")
+            .expect("verbatim 'ram' in lookup table");
+        c1.candidate_clicked(idx as u32, 1, 0).await;
+        let picked = c1
+            .wait_signal_matching(Duration::from_secs(3), |s| match s {
+                CapturedSignal::CommitText(t) => Some(t.clone()),
+                _ => None,
+            })
+            .await;
+        assert_eq!(picked, "ram");
+    }
+
+    // 6. Mode-switch shortcut (Ctrl+Alt+Space on Linux) + protected/private fields + two contexts.
+    let _ = c1.drain_signals();
+    assert!(
+        c1.tap_key(0x20, 57, IBUS_CONTROL_MASK | IBUS_MOD1_MASK)
+            .await
+    );
+    let sym_en = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::UpdateProperty { key, symbol, .. } if key == PROP_KEY_MODE_MENU => {
+                Some(symbol.clone())
+            }
+            _ => None,
+        })
+        .await;
+    assert_eq!(sym_en, "EN");
+    assert!(!c1.tap_key(u32::from(b'a'), 30, 0).await);
+    c1.property_activate(PROP_KEY_MODE_ROMANIZED_MIXED, PROP_STATE_CHECKED)
+        .await;
+
+    for protected_purpose in [
+        IBUS_INPUT_PURPOSE_PASSWORD,
+        IBUS_INPUT_PURPOSE_PIN,
+        IBUS_INPUT_PURPOSE_NUMBER,
+        IBUS_INPUT_PURPOSE_EMAIL,
+        IBUS_INPUT_PURPOSE_URL,
+    ] {
+        c1.set_content_type(protected_purpose, 0).await;
+        assert!(!c1.tap_key(u32::from(b'a'), 30, 0).await);
+    }
+    c1.set_content_type(IBUS_INPUT_PURPOSE_TERMINAL, 0).await;
+    assert!(!c1.tap_key(u32::from(b'l'), 38, 0).await);
+
+    // Two isolated input contexts typing concurrently must not cancel or mix each other.
+    let mut c2 = FakeIbusEngineClient::attach(&bus.address, &bus_name, "akshar-ne").await;
+    c2.enable().await;
+    c2.focus_in_id("/ic/real2", "libreoffice").await;
+    c1.set_content_type(IBUS_INPUT_PURPOSE_FREE_FORM, 0).await;
+    let _ = c1.drain_signals();
+    let _ = c2.drain_signals();
+
+    for (ch1, ch2) in "nepal".chars().zip("ghar ".chars()) {
+        assert!(c1.tap_key(u32::from(ch1), evdev_for_ascii(ch1), 0).await);
+        if ch2 != ' ' {
+            assert!(c2.tap_key(u32::from(ch2), evdev_for_ascii(ch2), 0).await);
+        }
+    }
+    assert!(c1.tap_key(0x20, 57, 0).await);
+    assert!(c2.tap_key(0x20, 57, 0).await);
+    let out1 = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::CommitText(t) => Some(t.clone()),
+            _ => None,
+        })
+        .await;
+    let out2 = c2
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::CommitText(t) => Some(t.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(out1, "नेपाल ");
+    assert_eq!(out2, "घर ");
+
+    // Private hint ignores learned "ram" preference and stays on default "राम".
+    c1.set_content_type(IBUS_INPUT_PURPOSE_FREE_FORM, IBUS_INPUT_HINT_PRIVATE)
+        .await;
+    let _ = c1.drain_signals();
+    for ch in "ram".chars() {
+        assert!(c1.tap_key(u32::from(ch), evdev_for_ascii(ch), 0).await);
+    }
+    assert!(c1.tap_key(0x20, 57, 0).await);
+    let priv_ram = c1
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::CommitText(t) => Some(t.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(priv_ram, "राम ");
+
+    // Clean shutdown flushes learned-v1.tsv; respawn fresh process and confirm "ram" leads!
+    c1.focus_out_id("/ic/real1").await;
+    c2.focus_out_id("/ic/real2").await;
+    c1.destroy_factory().await;
+    let status = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            if let Some(st) = engine_proc.0.try_wait().expect("try_wait") {
+                return st;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("first real engine exited cleanly");
+    assert!(status.success());
+
+    let bus_name2 = format!("org.freedesktop.IBus.AksharReal2_{}", std::process::id());
+    let mut engine_proc2 = spawn_real_engine(&bus_name2);
+    let mut c3 = FakeIbusEngineClient::attach(&bus.address, &bus_name2, "akshar-ne").await;
+    c3.enable().await;
+    c3.focus_in_id("/ic/real3", "gedit").await;
+    let _ = c3.drain_signals();
+
+    for ch in "ram".chars() {
+        assert!(c3.tap_key(u32::from(ch), evdev_for_ascii(ch), 0).await);
+    }
+    let persisted_rows = c3
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::UpdateLookupTable {
+                candidates,
+                visible: true,
+                ..
+            } if !candidates.is_empty() && candidates[0] == "ram" => Some(candidates.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(
+        persisted_rows[0], "ram",
+        "learned verbatim preference must persist across restart"
+    );
+    assert!(c3.tap_key(0x20, 57, 0).await);
+    let persisted_commit = c3
+        .wait_signal_matching(Duration::from_secs(3), |s| match s {
+            CapturedSignal::CommitText(t) => Some(t.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(persisted_commit, "ram ");
+
+    c3.destroy_factory().await;
+    let status2 = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            if let Some(st) = engine_proc2.0.try_wait().expect("try_wait") {
+                return st;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("second real engine exited cleanly");
+    assert!(status2.success());
+}
+
+/// Runs 20,000 seeded random key sequences through Level 2 over a real private D-Bus
+/// backed by the REAL `AksharEngine::from_assets` (shipped dictionaries + LM) across 4
+/// concurrent isolated input contexts, verifying zero panics, zero deadlocks, zero lost
+/// words/separators, and valid real-engine output on every sequence.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn level2_20000_random_key_sequences_with_real_engine() {
+    const TOTAL_SEQUENCES: usize = 20_000;
+    const WORKERS: usize = 4;
+    const PER_WORKER: usize = TOTAL_SEQUENCES / WORKERS;
+
+    const SEED_SYLLABLES: &[&str] = &[
+        "na", "ma", "ka", "ga", "ra", "la", "pa", "ba", "sa", "ta", "da", "ha", "ne", "ko", "ho",
+        "ch", "gh", "ar", "am", "in", "un", "an", "ee", "aa", "he", "lo", "ok", "hi", "go", "to",
+    ];
+
+    let bus = PrivateDbus::start("l2-real-rand20k");
+    let bus_name = format!("org.freedesktop.IBus.AksharRealRand{}", std::process::id());
+
+    let asset_paths = discover_assets(&[repo_ime_assets_dir()]);
+    let loaded_assets = load_assets(&asset_paths).expect("load shipped assets");
+    let engine = Arc::new(build_engine(&loaded_assets).expect("build real AksharEngine"));
+
+    let settings = DesktopSettings {
+        learning_enabled: false,
+        engine_wait_timeout_ms: 15,
+        ..DesktopSettings::default()
+    };
+
+    let hub = EngineHub::new(EngineHubConfig {
+        engine,
+        settings,
+        learning: LearningStore::new(bus.dir.join("pers"), false, false),
+    });
+
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let serve_opts = ServeOptions {
+        address: bus.address.clone(),
+        bus_name: bus_name.clone(),
+        register_component: false,
+        exec_path: String::from("test"),
+    };
+    let server_handle = tokio::spawn(async move {
+        serve_ibus_engine(hub, serve_opts, shutdown_rx)
+            .await
+            .expect("serve real engine for 20k test");
+    });
+
+    let mut tasks = Vec::with_capacity(WORKERS);
+    for worker_id in 0..WORKERS {
+        let addr = bus.address.clone();
+        let name = bus_name.clone();
+        tasks.push(tokio::spawn(async move {
+            let mut client =
+                FakeIbusEngineClient::attach_commits_only(&addr, &name, "akshar-ne").await;
+            client.enable().await;
+            let ic_path = format!("/org/freedesktop/IBus/RealRandIC_{worker_id}");
+            client.focus_in_id(&ic_path, "real-rand-editor").await;
+            let _ = client.drain_signals();
+
+            let mut rng = SplitMix64(0xA5A5_2027_0101_0000 ^ ((worker_id as u64 + 1) * 0x517C));
+            let mut total_words_verified = 0usize;
+            let mut total_keys_sent = 0usize;
+            let mut devanagari_commits = 0usize;
+
+            for seq in 0..PER_WORKER {
+                let word_count = 1 + usize::from(rng.gen_range(5) == 0);
+                let mut doc = String::new();
+                let mut expected: Vec<(String, char)> = Vec::with_capacity(word_count);
+
+                for _ in 0..word_count {
+                    let mut typed = String::new();
+                    if rng.gen_range(3) != 0 {
+                        // Syllable-based realistic Roman token (2-4 letters)
+                        let syl = SEED_SYLLABLES[rng.gen_range(SEED_SYLLABLES.len())];
+                        for ch in syl.chars() {
+                            typed.push(ch);
+                            let handled = client
+                                .process_key(u32::from(ch), evdev_for_ascii(ch), 0)
+                                .await;
+                            total_keys_sent += 1;
+                            assert!(
+                                handled,
+                                "worker {worker_id} seq {seq}: letter must be swallowed"
+                            );
+                        }
+                        if rng.gen_range(3) == 0 {
+                            let extra = (b'a' + (rng.gen_range(26) as u8)) as char;
+                            typed.push(extra);
+                            let handled = client
+                                .process_key(u32::from(extra), evdev_for_ascii(extra), 0)
+                                .await;
+                            total_keys_sent += 1;
+                            assert!(handled);
+                        }
+                    } else {
+                        // Pure random 1-3 letter token
+                        let word_len = 1 + rng.gen_range(3);
+                        for _ in 0..word_len {
+                            let ch = (b'a' + (rng.gen_range(26) as u8)) as char;
+                            typed.push(ch);
+                            let handled = client
+                                .process_key(u32::from(ch), evdev_for_ascii(ch), 0)
+                                .await;
+                            total_keys_sent += 1;
+                            assert!(handled);
+                        }
+                    }
+
+                    // Occasionally press Backspace while composing
+                    if typed.len() > 1 && rng.gen_range(5) == 0 {
+                        let handled = client.process_key(KEY_BACKSPACE, 14, 0).await;
+                        total_keys_sent += 1;
+                        assert!(handled, "composing backspace must be swallowed");
+                        typed.pop();
+                    }
+
+                    let (term_kv, term_kc, sep, expect_swallowed) = match rng.gen_range(4) {
+                        0 => (0x20, 57, ' ', true),
+                        1 => (KEY_RETURN, 28, '\n', false),
+                        2 => (KEY_TAB, 15, '\t', false),
+                        _ => (u32::from(b','), 51, ',', false),
+                    };
+                    let handled = client.process_key(term_kv, term_kc, 0).await;
+                    total_keys_sent += 1;
+                    assert_eq!(
+                        handled, expect_swallowed,
+                        "worker {worker_id} seq {seq}: terminator handled mismatch for {sep:?}"
+                    );
+                    let committed = client
+                        .wait_signal_matching(Duration::from_secs(5), |s| match s {
+                            CapturedSignal::CommitText(t) => Some(t.clone()),
+                            _ => None,
+                        })
+                        .await;
+                    let word_part = if expect_swallowed {
+                        committed.strip_suffix(sep).unwrap_or_else(|| {
+                            panic!(
+                                "worker {worker_id} seq {seq}: Space commit {committed:?} missing trailing space"
+                            )
+                        })
+                    } else {
+                        committed.as_str()
+                    };
+                    assert!(
+                        !word_part.is_empty(),
+                        "worker {worker_id} seq {seq}: empty commit for {typed:?}"
+                    );
+                    assert!(
+                        !word_part.chars().any(|c| matches!(c, ' ' | '\n' | '\t' | ',')),
+                        "worker {worker_id} seq {seq}: commit {word_part:?} contains unexpected separator"
+                    );
+                    if word_part
+                        .chars()
+                        .any(|c| ('\u{0900}'..='\u{097F}').contains(&c))
+                    {
+                        devanagari_commits += 1;
+                    } else {
+                        assert_eq!(
+                            word_part, typed,
+                            "worker {worker_id} seq {seq}: non-Devanagari commit must match typed Roman word"
+                        );
+                    }
+                    doc.push_str(&committed);
+                    if !handled {
+                        doc.push(sep);
+                    }
+                    expected.push((typed, sep));
+                    total_words_verified += 1;
+                }
+
+                // Verify exact separator count and order in the assembled document.
+                let mut sep_positions = Vec::with_capacity(expected.len());
+                for ch in doc.chars() {
+                    if matches!(ch, ' ' | '\n' | '\t' | ',') {
+                        sep_positions.push(ch);
+                    }
+                }
+                let expected_seps: Vec<char> = expected.iter().map(|(_, s)| *s).collect();
+                assert_eq!(
+                    sep_positions, expected_seps,
+                    "worker {worker_id} seq {seq}: lost/doubled/reordered separators in {doc:?}"
+                );
+            }
+            (total_words_verified, total_keys_sent, devanagari_commits)
+        }));
+    }
+
+    let mut total_words = 0usize;
+    let mut total_keys = 0usize;
+    let mut total_deva = 0usize;
+    for t in tasks {
+        let (w, k, d) = t.await.expect("real-engine 20k worker succeeded");
+        total_words += w;
+        total_keys += k;
+        total_deva += d;
+    }
+    eprintln!(
+        "level2 real-engine randomized: {TOTAL_SEQUENCES} sequences, {total_words} words ({total_deva} Devanagari), {total_keys} D-Bus key events verified"
+    );
+    assert!(total_words >= TOTAL_SEQUENCES);
+    assert!(
+        total_deva > TOTAL_SEQUENCES / 2,
+        "expected majority real Devanagari transliterations, got {total_deva}/{total_words}"
+    );
+
+    let _ = shutdown_tx.send(true);
+    let _ = server_handle.await;
+}
+
 #[cfg(feature = "dev-word-table-engine")]
 mod dev_engine_level2_tests {
     use super::*;
-    use akshar_ibus::keymap::{KEY_DOWN, KEY_ESCAPE};
-    use akshar_ibus::protocol::{
-        IBUS_CAP_SURROUNDING_TEXT, IBUS_CONTROL_MASK, IBUS_INPUT_HINT_PRIVATE,
-        IBUS_INPUT_PURPOSE_EMAIL, IBUS_INPUT_PURPOSE_FREE_FORM, IBUS_INPUT_PURPOSE_NUMBER,
-        IBUS_INPUT_PURPOSE_PIN, IBUS_INPUT_PURPOSE_TERMINAL, IBUS_INPUT_PURPOSE_URL,
-        IBUS_MOD1_MASK, PROP_KEY_LEARNING, PROP_KEY_MODE_ENGLISH, PROP_KEY_MODE_ROMANIZED_MIXED,
-        PROP_STATE_CHECKED, PROP_STATE_UNCHECKED,
-    };
+    use akshar_ibus::protocol::{PROP_KEY_MODE_ENGLISH, PROP_STATE_UNCHECKED};
 
     /// Spawns the real `ibus-engine-akshar --dev-word-table-engine` process on a private
     /// D-Bus and exercises every IBus feature end-to-end against a scripted fake IBus daemon.

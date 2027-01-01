@@ -16,7 +16,6 @@ path = "src/main.rs"
 [[example]]
 name = "measure_dbus"
 path = "examples/measure_dbus.rs"
-required-features = ["dev-word-table-engine"]
 
 [features]
 default = []

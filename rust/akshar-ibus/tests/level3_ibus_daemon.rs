@@ -26,12 +26,11 @@
 //! - Inline preedit, Roman auxiliary text, and 5-row lookup list
 //! - Lookup list selection via Down + digit `2` AND real Panel `CandidateClicked`
 //! - Backspace restore via `SetSurroundingText` / `DeleteSurroundingText`
-//! - Mode-switch shortcut (`Ctrl+Shift+Space`) and language bar `PropertyActivate`
+//! - Mode-switch shortcut (`Ctrl+Alt+Space`) and language bar `PropertyActivate`
 //! - Password fields (strict passthrough) and private hint (typing without learning)
 //! - Two input contexts at once (interleaved prose + password/prose without state mixing)
 //! - Killing the engine process (`SIGKILL`) and recovering via restart on `ibus-daemon`
 
-#[cfg(feature = "dev-word-table-engine")]
 mod real_ibus_daemon_tests {
     use std::fs;
     use std::io::{BufRead, BufReader, Write};
@@ -42,12 +41,14 @@ mod real_ibus_daemon_tests {
     use std::time::{Duration, Instant};
 
     use akshar_ibus::keymap::{KEY_BACKSPACE, KEY_DOWN, KEY_ESCAPE};
+    #[cfg(feature = "dev-word-table-engine")]
+    use akshar_ibus::protocol::PROP_KEY_MODE_ENGLISH;
     use akshar_ibus::protocol::{
         parse_ibus_text, IBUS_CAP_FOCUS, IBUS_CAP_PREEDIT_TEXT, IBUS_CAP_SURROUNDING_TEXT,
         IBUS_CONTROL_MASK, IBUS_INPUT_HINT_PRIVATE, IBUS_INPUT_PURPOSE_FREE_FORM,
         IBUS_INPUT_PURPOSE_PASSWORD, IBUS_MOD1_MASK, IBUS_PATH_IBUS, IBUS_RELEASE_MASK,
-        IBUS_SERVICE_IBUS, PROP_KEY_MODE_ENGLISH, PROP_KEY_MODE_MENU,
-        PROP_KEY_MODE_ROMANIZED_MIXED, PROP_STATE_CHECKED,
+        IBUS_SERVICE_IBUS, PROP_KEY_MODE_MENU, PROP_KEY_MODE_ROMANIZED_MIXED,
+        PROP_KEY_MODE_ROMANIZED_NEPALI, PROP_STATE_CHECKED,
     };
     use tokio::sync::mpsc;
     use zbus::interface;
@@ -291,7 +292,7 @@ loop.quit()
     }
 
     impl PrivateIbusDaemon {
-        fn start(ibus_root: &Path) -> Self {
+        fn start(ibus_root: &Path, engine_extra_args: &str) -> Self {
             let base = std::env::var_os("AKSHAR_SCRATCH")
                 .map(PathBuf::from)
                 .unwrap_or_else(std::env::temp_dir);
@@ -308,12 +309,12 @@ loop.quit()
             let sock = scratch.join("ibus.sock");
             let address = format!("unix:path={}", sock.display());
 
-            // Wrapper script so ibus-daemon launches our freshly built dev-engine binary
+            // Wrapper script so ibus-daemon launches our freshly built engine binary
             // with isolated config/state dirs and records its exact PID (kept by `exec`).
             let wrapper = scratch.join("run-akshar.sh");
             let engine_bin = env!("CARGO_BIN_EXE_ibus-engine-akshar");
             let script = format!(
-                "#!/bin/sh\necho $$ >> \"{}\"\nexec \"{}\" --ibus --dev-word-table-engine --config-dir \"{}\" --state-dir \"{}\" 2>>\"{}\"\n",
+                "#!/bin/sh\necho $$ >> \"{}\"\nexec \"{}\" --ibus {engine_extra_args} --config-dir \"{}\" --state-dir \"{}\" 2>>\"{}\"\n",
                 pids_file.display(),
                 engine_bin,
                 scratch.join("config/akshar").display(),
@@ -840,6 +841,485 @@ loop.quit()
         }
     }
 
+    fn repo_ime_assets_dir() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../app/src/main/assets/ime")
+            .canonicalize()
+            .expect("shipped ime assets directory exists")
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn level3_real_ibus_daemon_with_real_engine() {
+        let Some(ibus_root) = find_ibus_root() else {
+            eprintln!(
+                "SKIPPED level3_real_ibus_daemon_with_real_engine: ibus-daemon not unpacked at {DEFAULT_IBUS_ROOT}"
+            );
+            return;
+        };
+        if !has_python_gio() {
+            eprintln!(
+                "SKIPPED level3_real_ibus_daemon_with_real_engine: python3 gi.repository.Gio unavailable"
+            );
+            return;
+        }
+
+        let data_dir = repo_ime_assets_dir();
+        let extra_args = format!("--data-dir \"{}\"", data_dir.display());
+        let daemon = PrivateIbusDaemon::start(&ibus_root, &extra_args);
+        let conn = zbus::connection::Builder::address(daemon.address.as_str())
+            .expect("valid ibus address")
+            .build()
+            .await
+            .expect("connect to real ibus-daemon");
+
+        let (event_tx, mut event_rx) = mpsc::unbounded_channel::<BusEvent>();
+
+        conn.object_server()
+            .at(
+                "/org/freedesktop/IBus/Panel",
+                TestPanel {
+                    event_tx: event_tx.clone(),
+                },
+            )
+            .await
+            .expect("export test panel");
+        conn.request_name("org.freedesktop.IBus.Panel")
+            .await
+            .expect("acquire panel name");
+
+        conn.call_method(
+            Some(IBUS_SERVICE_IBUS),
+            IBUS_PATH_IBUS,
+            Some(IBUS_SERVICE_IBUS),
+            "SetGlobalEngine",
+            &("akshar-ne",),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("SetGlobalEngine failed: {e}\n{}", daemon.dump_logs()));
+
+        let app_caps = IBUS_CAP_PREEDIT_TEXT | IBUS_CAP_FOCUS | IBUS_CAP_SURROUNDING_TEXT;
+        let mut bridge = GdbusIcBridge::start(&daemon.address, event_tx).await;
+        let ic1 = bridge.create_ic("akshar-l3-real1").await;
+        let ic2 = bridge.create_ic("akshar-l3-real2").await;
+        bridge.set_capabilities(&ic1, app_caps).await;
+        bridge.set_capabilities(&ic2, app_caps).await;
+
+        // 1. Real Nepali word "namaste" -> inline preedit, aux Roman, lookup list, Space commit "नमस्ते ".
+        bridge.focus_in(&ic1).await;
+        drain_events(&mut event_rx);
+        for ch in "namaste".chars() {
+            assert!(
+                bridge
+                    .tap_key(&ic1, u32::from(ch), evdev_ascii(ch), 0)
+                    .await
+            );
+        }
+
+        let mut saw_preedit = false;
+        let mut saw_aux = false;
+        let mut saw_lookup = false;
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        while !(saw_preedit && saw_aux && saw_lookup) {
+            let rem = deadline.saturating_duration_since(tokio::time::Instant::now());
+            assert!(
+                !rem.is_zero(),
+                "missing real-engine signals: preedit={saw_preedit} aux={saw_aux} lookup={saw_lookup}\n{}",
+                daemon.dump_logs()
+            );
+            if let Ok(Some(ev)) = tokio::time::timeout(rem, event_rx.recv()).await {
+                match ev {
+                    BusEvent::UpdatePreedit {
+                        ic,
+                        text,
+                        visible: true,
+                    } if ic == ic1 && text == "नमस्ते" => {
+                        saw_preedit = true;
+                    }
+                    BusEvent::UpdateAuxiliary {
+                        text,
+                        visible: true,
+                    } if text == "namaste" => {
+                        saw_aux = true;
+                    }
+                    BusEvent::UpdateLookupTable {
+                        candidates,
+                        visible: true,
+                    } if !candidates.is_empty() && candidates[0] == "नमस्ते" => {
+                        saw_lookup = true;
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        assert!(bridge.tap_key(&ic1, 0x20, 57, 0).await);
+        let commit1 = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::CommitText { ic, text } if ic == &ic1 => Some(text.clone()),
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(commit1, "नमस्ते ");
+
+        // 2. Backspace restore via real ibus-daemon surrounding text + Escape keeps Roman verbatim.
+        bridge.set_surrounding_text(&ic1, "नमस्ते ", 7, 7).await;
+        drain_events(&mut event_rx);
+        assert!(bridge.tap_key(&ic1, KEY_BACKSPACE, 14, 0).await);
+        let del = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::DeleteSurrounding { ic, offset, nchars } if ic == &ic1 => {
+                    Some((*offset, *nchars))
+                }
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(del, (-7, 7));
+
+        assert!(bridge.tap_key(&ic1, KEY_ESCAPE, 1, 0).await);
+        let esc = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::CommitText { ic, text } if ic == &ic1 => Some(text.clone()),
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(esc, "namaste");
+
+        // 3. Date row + Down + '2' picks the Bikram Sambat date for "aaja".
+        drain_events(&mut event_rx);
+        for ch in "aaja".chars() {
+            assert!(
+                bridge
+                    .tap_key(&ic1, u32::from(ch), evdev_ascii(ch), 0)
+                    .await
+            );
+        }
+        let aaja_rows = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::UpdateLookupTable {
+                    candidates,
+                    visible: true,
+                } if candidates.len() >= 2 && candidates[0] == "आज" => Some(candidates.clone()),
+                _ => None,
+            },
+        )
+        .await;
+        assert!(aaja_rows[1]
+            .chars()
+            .any(|c| ('\u{0966}'..='\u{096F}').contains(&c)));
+        assert!(bridge.tap_key(&ic1, KEY_DOWN, 108, 0).await);
+        assert!(bridge.tap_key(&ic1, u32::from(b'2'), 3, 0).await);
+        let picked_date = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::CommitText { ic, text } if ic == &ic1 => Some(text.clone()),
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(picked_date, aaja_rows[1]);
+
+        // 4. Panel CandidateClicked on row 1 of "nepal".
+        drain_events(&mut event_rx);
+        for ch in "nepal".chars() {
+            assert!(
+                bridge
+                    .tap_key(&ic1, u32::from(ch), evdev_ascii(ch), 0)
+                    .await
+            );
+        }
+        let nepal_rows = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::UpdateLookupTable {
+                    candidates,
+                    visible: true,
+                } if candidates.len() >= 2 && candidates[0] == "नेपाल" => {
+                    Some(candidates.clone())
+                }
+                _ => None,
+            },
+        )
+        .await;
+        let panel_ref = conn
+            .object_server()
+            .interface::<_, TestPanel>("/org/freedesktop/IBus/Panel")
+            .await
+            .expect("panel interface");
+        TestPanel::candidate_clicked(panel_ref.signal_emitter(), 1, 1, 0)
+            .await
+            .expect("emit panel CandidateClicked");
+        let click_pick = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::CommitText { ic, text } if ic == &ic1 => Some(text.clone()),
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(click_pick, nepal_rows[1]);
+
+        // 5. Mixed English ("hello", "einstein") vs Nepali-only ("einstein" -> Devanagari).
+        drain_events(&mut event_rx);
+        for ch in "hello".chars() {
+            assert!(
+                bridge
+                    .tap_key(&ic1, u32::from(ch), evdev_ascii(ch), 0)
+                    .await
+            );
+        }
+        assert!(bridge.tap_key(&ic1, 0x20, 57, 0).await);
+        let en_commit = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::CommitText { ic, text } if ic == &ic1 => Some(text.clone()),
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(en_commit, "hello ");
+
+        TestPanel::property_activate(
+            panel_ref.signal_emitter(),
+            PROP_KEY_MODE_ROMANIZED_NEPALI,
+            PROP_STATE_CHECKED,
+        )
+        .await
+        .expect("switch to Nepali-only mode");
+        drain_events(&mut event_rx);
+        for ch in "einstein".chars() {
+            assert!(
+                bridge
+                    .tap_key(&ic1, u32::from(ch), evdev_ascii(ch), 0)
+                    .await
+            );
+        }
+        let _ = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::UpdateLookupTable {
+                    candidates,
+                    visible: true,
+                } if !candidates.is_empty()
+                    && candidates[0]
+                        .chars()
+                        .any(|c| ('\u{0900}'..='\u{097F}').contains(&c)) =>
+                {
+                    Some(())
+                }
+                _ => None,
+            },
+        )
+        .await;
+        assert!(bridge.tap_key(&ic1, 0x20, 57, 0).await);
+        let einstein_ne = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::CommitText { ic, text } if ic == &ic1 => Some(text.clone()),
+                _ => None,
+            },
+        )
+        .await;
+        assert!(einstein_ne
+            .chars()
+            .any(|c| ('\u{0900}'..='\u{097F}').contains(&c)));
+
+        TestPanel::property_activate(
+            panel_ref.signal_emitter(),
+            PROP_KEY_MODE_ROMANIZED_MIXED,
+            PROP_STATE_CHECKED,
+        )
+        .await
+        .expect("switch back to mixed mode");
+        let _ = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::UpdateProperty { key, symbol }
+                    if key == PROP_KEY_MODE_MENU && symbol == "ने" =>
+                {
+                    Some(())
+                }
+                _ => None,
+            },
+        )
+        .await;
+
+        // 6. Mode-switch shortcut (Ctrl+Alt+Space) + password & private fields + two isolated ICs.
+        drain_events(&mut event_rx);
+        assert!(
+            bridge
+                .tap_key(&ic1, 0x20, 57, IBUS_CONTROL_MASK | IBUS_MOD1_MASK)
+                .await
+        );
+        let sym_en = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::UpdateProperty { key, symbol } if key == PROP_KEY_MODE_MENU => {
+                    Some(symbol.clone())
+                }
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(sym_en, "EN");
+        assert!(!bridge.tap_key(&ic1, u32::from(b'a'), 30, 0).await);
+        assert!(
+            bridge
+                .tap_key(&ic1, 0x20, 57, IBUS_CONTROL_MASK | IBUS_MOD1_MASK)
+                .await
+        );
+        let sym_ne = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::UpdateProperty { key, symbol } if key == PROP_KEY_MODE_MENU => {
+                    Some(symbol.clone())
+                }
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(sym_ne, "ने");
+
+        bridge
+            .set_content_type(&ic1, IBUS_INPUT_PURPOSE_PASSWORD, 0)
+            .await;
+        assert!(!bridge.tap_key(&ic1, u32::from(b'p'), 25, 0).await);
+
+        let learned_path = daemon
+            .state_dir()
+            .join("personalization")
+            .join("learned-v1.tsv");
+        let _ = fs::remove_file(&learned_path);
+        bridge
+            .set_content_type(&ic1, IBUS_INPUT_PURPOSE_FREE_FORM, IBUS_INPUT_HINT_PRIVATE)
+            .await;
+        drain_events(&mut event_rx);
+        for ch in "ghar".chars() {
+            assert!(
+                bridge
+                    .tap_key(&ic1, u32::from(ch), evdev_ascii(ch), 0)
+                    .await
+            );
+        }
+        assert!(bridge.tap_key(&ic1, 0x20, 57, 0).await);
+        let priv_commit = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::CommitText { ic, text } if ic == &ic1 => Some(text.clone()),
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(priv_commit, "घर ");
+        assert!(!learned_path.exists());
+
+        // Switch to IC 2 and verify clean isolation.
+        bridge.focus_out(&ic1).await;
+        bridge.focus_in(&ic2).await;
+        drain_events(&mut event_rx);
+        for ch in "nepal".chars() {
+            assert!(
+                bridge
+                    .tap_key(&ic2, u32::from(ch), evdev_ascii(ch), 0)
+                    .await
+            );
+        }
+        assert!(bridge.tap_key(&ic2, 0x20, 57, 0).await);
+        let ic2_commit = wait_event(
+            &mut event_rx,
+            Duration::from_secs(4),
+            &daemon,
+            |ev| match ev {
+                BusEvent::CommitText { ic, text } if ic == &ic2 => Some(text.clone()),
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(ic2_commit, "नेपाल ");
+
+        // 7. SIGKILL the real engine process and verify ibus-daemon restarts it cleanly!
+        let pids_before = daemon.recorded_engine_pids();
+        assert!(!pids_before.is_empty());
+        let first_pid = *pids_before.last().unwrap();
+        assert!(Command::new("kill")
+            .args(["-9", &first_pid.to_string()])
+            .status()
+            .expect("send SIGKILL")
+            .success());
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        conn.call_method(
+            Some(IBUS_SERVICE_IBUS),
+            IBUS_PATH_IBUS,
+            Some(IBUS_SERVICE_IBUS),
+            "SetGlobalEngine",
+            &("akshar-ne",),
+        )
+        .await
+        .expect("SetGlobalEngine after SIGKILL");
+
+        let ic3 = bridge.create_ic("akshar-l3-real-restarted").await;
+        bridge.set_capabilities(&ic3, app_caps).await;
+        bridge.focus_in(&ic3).await;
+        drain_events(&mut event_rx);
+        for ch in "nepal".chars() {
+            assert!(
+                bridge
+                    .tap_key(&ic3, u32::from(ch), evdev_ascii(ch), 0)
+                    .await
+            );
+        }
+        assert!(bridge.tap_key(&ic3, 0x20, 57, 0).await);
+        let post_restart = wait_event(
+            &mut event_rx,
+            Duration::from_secs(5),
+            &daemon,
+            |ev| match ev {
+                BusEvent::CommitText { ic, text } if ic == &ic3 => Some(text.clone()),
+                _ => None,
+            },
+        )
+        .await;
+        assert_eq!(post_restart, "नेपाल ");
+        let pids_after = daemon.recorded_engine_pids();
+        assert!(pids_after.len() > pids_before.len());
+        assert_ne!(*pids_after.last().unwrap(), first_pid);
+    }
+
+    #[cfg(feature = "dev-word-table-engine")]
     #[tokio::test(flavor = "current_thread")]
     async fn level3_real_ibus_daemon_full_end_to_end_scenarios() {
         let Some(ibus_root) = find_ibus_root() else {
@@ -855,7 +1335,7 @@ loop.quit()
             return;
         }
 
-        let daemon = PrivateIbusDaemon::start(&ibus_root);
+        let daemon = PrivateIbusDaemon::start(&ibus_root, "--dev-word-table-engine");
         let conn = zbus::connection::Builder::address(daemon.address.as_str())
             .expect("valid ibus address")
             .build()
