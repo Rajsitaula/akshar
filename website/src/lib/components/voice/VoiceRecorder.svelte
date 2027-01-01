@@ -23,6 +23,8 @@
 		/** Optional guard called before requesting the microphone; return false to block recording. */
 		beforeStart?: () => boolean;
 		onTake?: (take: EncodedRecording | null) => void;
+		/** Whether the microphone is on, and how loud it is now (0 to 1). */
+		onActivity?: (recording: boolean, level: number) => void;
 	}
 
 	let {
@@ -34,7 +36,8 @@
 		autoSubmit = false,
 		hideValidTake = false,
 		beforeStart,
-		onTake
+		onTake,
+		onActivity
 	}: Props = $props();
 
 	const BARS = 28;
@@ -65,6 +68,7 @@
 	}
 
 	function release() {
+		if (active) onActivity?.(false, 0);
 		abort?.abort();
 		abort = null;
 		active = null;
@@ -98,12 +102,14 @@
 					// Decibels, so that ordinary speech moves the meter visibly.
 					const scaled = (20 * Math.log10(level || 1e-6) + 60) / 60;
 					levels = [...levels.slice(1), Math.max(0, Math.min(1, scaled))];
+					if (phase === 'recording') onActivity?.(true, levels[BARS - 1]);
 				},
 				onLimit: () => void stop()
 			});
 			if (controller.signal.aborted) return recording.cancel();
 			active = recording;
 			phase = 'recording';
+			onActivity?.(true, 0);
 		} catch (error) {
 			if (controller.signal.aborted) return;
 			release();

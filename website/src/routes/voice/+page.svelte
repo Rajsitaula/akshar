@@ -5,6 +5,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
+	import KeyBuddy, { type BuddyMood } from '$lib/components/play/KeyBuddy.svelte';
+	import LetterTrail from '$lib/components/play/LetterTrail.svelte';
 	import VoiceRecordings from '$lib/components/voice/VoiceRecordings.svelte';
 	import VoiceStudio from '$lib/components/voice/VoiceStudio.svelte';
 	import VoiceVerifyPanel from '$lib/components/voice/VoiceVerifyPanel.svelte';
@@ -26,6 +28,9 @@
 	let hasVoiceSession = $state(false);
 	let refreshKey = $state(0);
 	let view = $state<'record' | 'listen'>('record');
+	let sentCount = $state(0);
+	let micOn = $state(false);
+	let level = $state(0);
 
 	const anySignInMethod = $derived(
 		Boolean(features?.signIn.google || features?.signIn.github || features?.signIn.email)
@@ -33,6 +38,11 @@
 	const canRecord = $derived(
 		features?.voice.collection === true &&
 			(user !== null || features?.voice.guestCollection === true)
+	);
+
+	const justSent = $derived(sentCount > 0 && !micOn && view === 'record');
+	const buddyMood = $derived<BuddyMood>(
+		!ready ? 'think' : micOn ? 'listen' : justSent ? 'happy' : 'idle'
 	);
 
 	function setView(next: 'record' | 'listen') {
@@ -71,17 +81,26 @@
 </svelte:head>
 
 <div class="container voice-page">
+	{#if view === 'record' && (!ready || canRecord)}
+		<LetterTrail locale={prefs.locale} count={sentCount} />
+	{/if}
+
 	<header class="voice-head">
-		<h1>
-			{view === 'listen'
-				? t('Listen to others', 'अरूको आवाज सुन्नुहोस्')
-				: t('Voice Lab', 'स्वर प्रयोगशाला')}
-		</h1>
-		{#if ready && view === 'record' && canRecord}
-			<p class="subtitle">
-				{t('Read the sentence aloud.', 'यो वाक्य ठूलो स्वरमा पढ्नुहोस्।')}
-			</p>
-		{/if}
+		<div class="voice-title">
+			<h1>
+				{view === 'listen'
+					? t('Listen to others', 'अरूको आवाज सुन्नुहोस्')
+					: t('Voice Lab', 'स्वर प्रयोगशाला')}
+			</h1>
+			{#if ready && view === 'record' && canRecord}
+				<p class="subtitle">
+					{justSent
+						? t('Got it! One more?', 'सुनें! अर्को पढ्ने?')
+						: t('Read it aloud to me.', 'मलाई पढेर सुनाउनुहोस्।')}
+				</p>
+			{/if}
+		</div>
+		<div class="voice-buddy"><KeyBuddy mood={buddyMood} {level} hop={sentCount} /></div>
 	</header>
 
 	{#if !ready}
@@ -122,6 +141,7 @@
 					onSubmitted={() => {
 						hasVoiceSession = true;
 						refreshKey += 1;
+						sentCount += 1;
 					}}
 					onSignedOut={() => {
 						user = null;
@@ -130,9 +150,14 @@
 						if (features) features = { ...features, voice: { collection: false } };
 					}}
 					onSwitchToVerify={user ? () => setView('listen') : undefined}
+					onActivity={(recording, loudness) => {
+						micOn = recording;
+						level = loudness;
+					}}
 				/>
 			{/if}
 		</section>
+
 
 		{#if view === 'record' && (user || hasVoiceSession)}
 			<VoiceRecordings
@@ -198,10 +223,24 @@
 		gap: 1.5rem;
 	}
 
+	/* The buddy sits on the top edge of the card. */
 	.voice-head {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.voice-title {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
+	}
+
+	.voice-buddy {
+		flex: none;
+		width: clamp(4.75rem, 20vw, 6rem);
+		margin: 0 1rem -1.6rem 0;
 	}
 
 	.voice-head h1 {
