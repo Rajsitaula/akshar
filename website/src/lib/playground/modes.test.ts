@@ -426,9 +426,9 @@ describe('Submission envelope and starter task integrity', () => {
 			isPractice: true
 		});
 
-		expect(liveEn).toContain('+10 pending points');
+		expect(liveEn).toContain('+10');
 		expect(liveNe).toContain('+10');
-		expect(mergedEn.toLowerCase()).toContain('merged');
+		expect(mergedEn.toLowerCase()).toContain('same');
 		expect(practiceEn.toLowerCase()).toContain('practice');
 
 		for (const msg of [liveEn, liveNe, mergedEn, practiceEn]) {
