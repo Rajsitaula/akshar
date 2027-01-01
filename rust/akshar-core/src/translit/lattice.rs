@@ -1083,11 +1083,29 @@ pub fn generate(
     max_results: usize,
     enhanced_mode: bool,
 ) -> Vec<GeneratedSpelling> {
-    if max_results == 0 {
+    if max_results == 0 || latin_word.is_empty() {
         return Vec::new();
     }
-    let lowered = latin_word.to_lowercase();
-    let units = tokenize(&lowered, enhanced_mode);
+    let cleaned_owned: String;
+    let clean: &str = if latin_word.bytes().all(|b| b.is_ascii_lowercase()) {
+        latin_word
+    } else {
+        cleaned_owned = latin_word
+            .chars()
+            .filter_map(|c| {
+                if c.is_ascii_lowercase() {
+                    Some(c)
+                } else if c.is_ascii_uppercase() {
+                    Some(c.to_ascii_lowercase())
+                } else {
+                    let lo = c.to_lowercase().next()?;
+                    lo.is_ascii_lowercase().then_some(lo)
+                }
+            })
+            .collect();
+        &cleaned_owned
+    };
+    let units = tokenize_clean(clean, enhanced_mode);
     if units.is_empty() {
         return Vec::new();
     }
@@ -1095,15 +1113,17 @@ pub fn generate(
     let log_schwa_between = ln_weight(0.42);
     let log_final_halanta = ln_weight(0.18);
 
-    let mut beam = vec![State {
+    let mut beam = Vec::with_capacity(BEAM_WIDTH);
+    beam.push(State {
         text: String::new(),
         score: 0.0,
         pending_consonant: false,
         skip_next: false,
-    }];
+    });
+    let mut next = Vec::with_capacity(BEAM_WIDTH * 4);
 
     for (index, unit) in units.iter().enumerate() {
-        let mut next = Vec::with_capacity(beam.len() * 4);
+        next.clear();
         let following = units.get(index + 1);
         for state in &beam {
             if state.skip_next {
@@ -1151,7 +1171,7 @@ pub fn generate(
                 }
             }
         }
-        beam = prune(next);
+        prune_into(&mut next, &mut beam);
     }
 
     let mut finals = Vec::with_capacity(beam.len() * 2);
@@ -1175,16 +1195,35 @@ pub fn generate(
 
     finals.sort_by(|a, b| b.score.total_cmp(&a.score));
 
-    let mut seen: HashSet<String> = HashSet::with_capacity(max_results * 2);
-    let mut out = Vec::with_capacity(max_results);
+    let mut out: Vec<GeneratedSpelling> = Vec::with_capacity(max_results);
+    let mut seen_large: Option<HashSet<String>> = if max_results > 16 {
+        Some(HashSet::with_capacity(max_results * 2))
+    } else {
+        None
+    };
     for s in finals {
         if s.text.is_empty() {
             continue;
         }
-        let normalized = normalize_devanagari(&s.text).into_owned();
-        if seen.insert(normalized.clone()) {
+        let normalized = normalize_devanagari(&s.text);
+        let is_new = match seen_large.as_mut() {
+            Some(set) => {
+                if set.contains(normalized.as_ref()) {
+                    false
+                } else {
+                    set.insert(normalized.as_ref().to_owned());
+                    true
+                }
+            }
+            None => !out.iter().any(|g| g.text == normalized.as_ref()),
+        };
+        if is_new {
+            let text = match normalized {
+                std::borrow::Cow::Borrowed(_) => s.text,
+                std::borrow::Cow::Owned(owned) => owned,
+            };
             out.push(GeneratedSpelling {
-                text: normalized,
+                text,
                 log_score: s.score,
             });
             if out.len() >= max_results {
@@ -1284,37 +1323,33 @@ const fn vocalic_r_weight(consonant: Option<char>) -> f64 {
     }
 }
 
-fn prune(mut states: Vec<State>) -> Vec<State> {
+fn prune_into(states: &mut [State], out: &mut Vec<State>) {
     states.sort_by(|a, b| b.score.total_cmp(&a.score));
-    let mut seen_pending: HashSet<String> = HashSet::with_capacity(BEAM_WIDTH * 2);
-    let mut seen_ready: HashSet<String> = HashSet::with_capacity(BEAM_WIDTH * 2);
-    let mut seen_pending_skip: Option<HashSet<String>> = None;
-    let mut seen_ready_skip: Option<HashSet<String>> = None;
-    let mut result = Vec::with_capacity(BEAM_WIDTH);
-    for s in states {
-        let added = if !s.skip_next {
-            if s.pending_consonant {
-                seen_pending.insert(s.text.clone())
-            } else {
-                seen_ready.insert(s.text.clone())
-            }
-        } else if s.pending_consonant {
-            seen_pending_skip
-                .get_or_insert_with(HashSet::new)
-                .insert(s.text.clone())
-        } else {
-            seen_ready_skip
-                .get_or_insert_with(HashSet::new)
-                .insert(s.text.clone())
-        };
-        if added {
-            result.push(s);
-            if result.len() >= BEAM_WIDTH {
-                break;
+    let mut keep = [0usize; BEAM_WIDTH];
+    let mut keep_len = 0usize;
+    {
+        let mut seen: HashSet<(&str, u8)> = HashSet::with_capacity(BEAM_WIDTH * 2);
+        for (idx, s) in states.iter().enumerate() {
+            let flags = (u8::from(s.skip_next) << 1) | u8::from(s.pending_consonant);
+            if seen.insert((s.text.as_str(), flags)) {
+                keep[keep_len] = idx;
+                keep_len += 1;
+                if keep_len >= BEAM_WIDTH {
+                    break;
+                }
             }
         }
     }
-    result
+    out.clear();
+    for &idx in &keep[..keep_len] {
+        let s = &mut states[idx];
+        out.push(State {
+            text: std::mem::take(&mut s.text),
+            score: s.score,
+            pending_consonant: s.pending_consonant,
+            skip_next: s.skip_next,
+        });
+    }
 }
 
 #[inline]
@@ -1329,10 +1364,9 @@ fn is_sanskrit_jn_context(s: &str, start: usize) -> bool {
         .any(|&p| prefix == p || (p.len() >= 2 && prefix.ends_with(p)))
 }
 
-fn tokenize(input: &str, enhanced_mode: bool) -> Vec<LatticeUnit> {
-    let s: String = input.chars().filter(|c| c.is_ascii_lowercase()).collect();
+fn tokenize_clean(s: &str, enhanced_mode: bool) -> Vec<LatticeUnit> {
     let sb = s.as_bytes();
-    let mut units = Vec::new();
+    let mut units = Vec::with_capacity(s.len());
     let mut i = 0;
     while i < s.len() {
         let rest = &s[i..];
@@ -1379,7 +1413,7 @@ fn tokenize(input: &str, enhanced_mode: bool) -> Vec<LatticeUnit> {
 
         if let Some(&vowel) = VOWEL_PATTERNS.iter().find(|&&pat| rest.starts_with(pat)) {
             let is_final = i + vowel.len() == s.len();
-            units.push(vowel_unit(vowel, is_final, &s, i, enhanced_mode));
+            units.push(vowel_unit(vowel, is_final, s, i, enhanced_mode));
             i += vowel.len();
             continue;
         }
@@ -1392,7 +1426,7 @@ fn tokenize(input: &str, enhanced_mode: bool) -> Vec<LatticeUnit> {
         if (pattern == "gy" || pattern == "jn") && !is_vowel_start(sb, i + 2) {
             pattern = if pattern == "gy" { "g" } else { "j" };
         }
-        if enhanced_mode && pattern == "jn" && !is_sanskrit_jn_context(&s, i) {
+        if enhanced_mode && pattern == "jn" && !is_sanskrit_jn_context(s, i) {
             pattern = "j";
         }
         let pat_len = if pattern.is_empty() { 1 } else { pattern.len() };
@@ -1412,7 +1446,7 @@ fn tokenize(input: &str, enhanced_mode: bool) -> Vec<LatticeUnit> {
         let prev_is_vowel = matches!(units.last(), Some(LatticeUnit::Vow { .. }));
         units.push(consonant_unit(
             pattern,
-            &s,
+            s,
             i,
             end,
             prev_is_vowel,

@@ -221,43 +221,46 @@ where
 /// Turns a Devanagari word into a plain, ITRANS-like lowercase romanization
 /// (`नमस्ते` -> `namaste`, `काठमाडौं` -> `kaathamaadaun`).
 pub fn romanize(devanagari: &str) -> String {
-    let chars: Vec<char> = devanagari.chars().collect();
-    let len = chars.len();
-    let mut out = String::with_capacity(len * 2);
-    let mut i = 0;
-    while i < len {
-        let c = chars[i];
+    if devanagari.is_empty() {
+        return String::new();
+    }
+    let mut out = String::with_capacity(devanagari.len());
+    let mut chars = devanagari.chars().peekable();
+    while let Some(c) = chars.next() {
         if is_consonant(c) {
             // ज्ञ is pronounced "gy" in Nepali.
-            if c == '\u{091C}'
-                && i + 2 < len
-                && chars[i + 1] == VIRAMA
-                && chars[i + 2] == '\u{091E}'
-            {
-                out.push_str("gy");
-                i += 3;
+            if c == '\u{091C}' && chars.peek() == Some(&VIRAMA) {
+                let mut lookahead = chars.clone();
+                lookahead.next();
+                if lookahead.next() == Some('\u{091E}') {
+                    out.push_str("gy");
+                    chars = lookahead;
+                } else {
+                    out.push_str(consonant_roman(c));
+                }
             } else {
                 let mut roman = consonant_roman(c);
-                i += 1;
-                if i < len && chars[i] == NUKTA {
+                if chars.peek() == Some(&NUKTA) {
+                    chars.next();
                     if let Some(nr) = nukta_roman(c) {
                         roman = nr;
                     }
-                    i += 1;
                 }
                 out.push_str(roman);
             }
             // Vowel part of the syllable.
-            if i < len && chars[i] == VIRAMA {
-                i += 1;
-                while i < len && is_joiner(chars[i]) {
-                    i += 1;
+            match chars.peek().copied() {
+                Some(VIRAMA) => {
+                    chars.next();
+                    while chars.peek().copied().is_some_and(is_joiner) {
+                        chars.next();
+                    }
                 }
-            } else if i < len && is_dependent_vowel(chars[i]) {
-                out.push_str(matra_roman(chars[i]));
-                i += 1;
-            } else {
-                out.push('a');
+                Some(next_c) if is_dependent_vowel(next_c) => {
+                    chars.next();
+                    out.push_str(matra_roman(next_c));
+                }
+                _ => out.push('a'),
             }
             continue;
         }
@@ -277,7 +280,6 @@ pub fn romanize(devanagari: &str) -> String {
         } else if is_unicode_letter_bmp(c) {
             out.push(single_char_lowercase(c));
         }
-        i += 1;
     }
     out
 }
@@ -628,6 +630,34 @@ fn levenshtein_slice<T: PartialEq>(
 /// Collapses pure Devanagari vowel-length markers (`aa`->`a`, `ii`->`i`, `uu`->`u`) in an
 /// internal `romanize` string.
 pub fn single_vowel_roman(romanized: &str) -> String {
+    if romanized.is_ascii() {
+        let bytes = romanized.as_bytes();
+        let len = bytes.len();
+        let mut has_double = false;
+        for i in 0..len.saturating_sub(1) {
+            let b = bytes[i];
+            if matches!(b, b'a' | b'i' | b'u') && bytes[i + 1] == b {
+                has_double = true;
+                break;
+            }
+        }
+        if !has_double {
+            return romanized.to_owned();
+        }
+        let mut out = Vec::with_capacity(len);
+        let mut i = 0;
+        while i < len {
+            let b = bytes[i];
+            if i + 1 < len && bytes[i + 1] == b && matches!(b, b'a' | b'i' | b'u') {
+                out.push(b);
+                i += 2;
+            } else {
+                out.push(b);
+                i += 1;
+            }
+        }
+        return String::from_utf8(out).unwrap_or_default();
+    }
     let chars: Vec<char> = romanized.chars().collect();
     let len = chars.len();
     let mut has_double = false;

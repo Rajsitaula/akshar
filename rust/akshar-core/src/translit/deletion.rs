@@ -66,14 +66,16 @@ pub fn chars_to_delete_before_cursor(text_before: &str) -> DeletionPlan {
 /// Start UTF-16 offset of the akshara (or other text unit) that ends at or contains
 /// `cursor_utf16 - 1`.
 pub fn previous_akshara_boundary(text: &str, cursor_utf16: u32) -> u32 {
-    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut stack = [0u16; 128];
+    let mut heap: Vec<u16> = Vec::new();
+    let units: &[u16] = encode_utf16_buf(text, &mut stack, &mut heap);
     let cursor = (cursor_utf16 as usize).min(units.len());
     if cursor == 0 {
         return 0;
     }
-    let mut unit_start = run_start(&units, cursor);
+    let mut unit_start = run_start(units, cursor);
     loop {
-        let end = unit_end(&units, unit_start);
+        let end = unit_end(units, unit_start);
         if end >= cursor {
             return u32::try_from(unit_start).unwrap_or(u32::MAX);
         }
@@ -84,18 +86,41 @@ pub fn previous_akshara_boundary(text: &str, cursor_utf16: u32) -> u32 {
 /// End UTF-16 offset of the akshara (or other text unit) that starts at or contains
 /// `cursor_utf16`.
 pub fn next_akshara_boundary(text: &str, cursor_utf16: u32) -> u32 {
-    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut stack = [0u16; 128];
+    let mut heap: Vec<u16> = Vec::new();
+    let units: &[u16] = encode_utf16_buf(text, &mut stack, &mut heap);
     let cursor = (cursor_utf16 as usize).min(units.len());
     if cursor >= units.len() {
         return u32::try_from(units.len()).unwrap_or(u32::MAX);
     }
-    let mut unit_start = run_start(&units, cursor);
+    let mut unit_start = run_start(units, cursor);
     loop {
-        let end = unit_end(&units, unit_start);
+        let end = unit_end(units, unit_start);
         if end > cursor {
             return u32::try_from(end).unwrap_or(u32::MAX);
         }
         unit_start = end;
+    }
+}
+
+#[inline]
+fn encode_utf16_buf<'a>(
+    text: &str,
+    stack: &'a mut [u16; 128],
+    heap: &'a mut Vec<u16>,
+) -> &'a [u16] {
+    if text.len() <= stack.len() {
+        // Every UTF-8 byte produces at most 1 UTF-16 code unit (1-3 byte BMP chars -> 1 unit;
+        // 4-byte non-BMP chars -> 2 units). So `text.len() <= 128` always fits in `[u16; 128]`.
+        let mut n = 0usize;
+        for u in text.encode_utf16() {
+            stack[n] = u;
+            n += 1;
+        }
+        &stack[..n]
+    } else {
+        heap.extend(text.encode_utf16());
+        heap.as_slice()
     }
 }
 

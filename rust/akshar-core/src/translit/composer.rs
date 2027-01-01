@@ -112,6 +112,12 @@ fn compose_canonical(preceding_text: &str, insert: &str) -> ComposeAction {
         preceding_text.len()
     };
     let tail = &preceding_text[tail_byte_start..];
+    if tail.is_empty() {
+        return ComposeAction {
+            delete_utf16_before_cursor: 0,
+            insert_text: normalize_devanagari(insert).into_owned(),
+        };
+    }
     let mut combined = String::with_capacity(tail.len() + insert.len());
     combined.push_str(tail);
     combined.push_str(insert);
@@ -458,28 +464,28 @@ const fn is_attachable_pair(prev: Option<char>, c: char) -> bool {
     false
 }
 
-/// Matches `C ़? (् (ZWJ|ZWNJ)? C ़?)* ्?` exactly.
+/// Matches `C ़? (् (ZWJ|ZWNJ)? C ़?)* ्?` without heap allocation.
 fn is_consonant_cluster(s: &str) -> bool {
-    let chars: Vec<char> = s.chars().collect();
-    let mut i = 0;
-    if i >= chars.len() || !is_consonant(chars[i]) {
+    let mut chars = s.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !is_consonant(first) {
         return false;
     }
-    i += 1;
-    while i < chars.len() {
-        let c = chars[i];
-        if c == NUKTA && is_consonant(chars[i - 1]) {
-            i += 1;
+    let mut prev_was_consonant = true;
+    while let Some(c) = chars.next() {
+        if c == NUKTA && prev_was_consonant {
+            prev_was_consonant = false;
         } else if c == VIRAMA {
-            i += 1;
-            if i < chars.len() && (chars[i] == ZWJ || chars[i] == ZWNJ) {
-                i += 1;
+            let mut next = chars.next();
+            if matches!(next, Some(ZWJ | ZWNJ)) {
+                next = chars.next();
             }
-            if i < chars.len() {
-                if !is_consonant(chars[i]) {
-                    return false;
-                }
-                i += 1;
+            match next {
+                None => return true,
+                Some(nc) if is_consonant(nc) => prev_was_consonant = true,
+                Some(_) => return false,
             }
         } else {
             return false;

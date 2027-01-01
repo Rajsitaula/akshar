@@ -206,12 +206,10 @@ pub fn orthographic_key_normalized(nfc: &str) -> String {
     if nfc.is_empty() {
         return String::new();
     }
-    let chars: Vec<char> = nfc.chars().collect();
-    let n = chars.len();
     let mut out = String::with_capacity(nfc.len());
-    let mut i = 0usize;
-    while i < n {
-        let c = match chars[i] {
+    let mut chars = nfc.chars().peekable();
+    while let Some(raw) = chars.next() {
+        let c = match raw {
             'ी' => 'ि',
             'ू' => 'ु',
             'ई' => 'इ',
@@ -220,12 +218,11 @@ pub fn orthographic_key_normalized(nfc: &str) -> String {
             'श' | 'ष' => 'स',
             other => other,
         };
-        if matches!(c, 'ङ' | 'ञ' | 'ण' | 'न') && i + 1 < n && chars[i + 1] == VIRAMA {
+        if matches!(c, 'ङ' | 'ञ' | 'ण' | 'न') && chars.peek() == Some(&VIRAMA) {
+            chars.next();
             out.push('ं');
-            i += 2;
         } else {
             out.push(c);
-            i += 1;
         }
     }
     out
@@ -292,13 +289,12 @@ pub fn devanagari_skeleton(word: &str) -> String {
 /// Returns `true` when `word` has a `र्` + `य` cluster written without the eyelash joiner
 /// (mirroring `NepaliOrthography.hasPlainRaYa`).
 pub fn has_plain_ra_ya(word: &str) -> bool {
-    let chars: Vec<char> = word.chars().collect();
-    let mut from = 0usize;
-    while let Some(at) = index_of_ra_virama_ya(&chars, from) {
-        if chars[at + 2] != ZWJ {
+    const PLAIN_RA_YA: &str = "\u{0930}\u{094D}\u{092F}";
+    for (idx, _) in word.match_indices(PLAIN_RA_YA) {
+        let subjoined = word[..idx].ends_with(VIRAMA);
+        if !subjoined {
             return true;
         }
-        from = at + 2;
     }
     false
 }
