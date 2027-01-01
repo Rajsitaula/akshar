@@ -424,3 +424,108 @@ fn sorted_lines_mixed_case_names_and_misspelling_edge_cases() {
     let freqs: Vec<u16> = rows.iter().map(|r| r.frequency).collect();
     assert_eq!(freqs, vec![1000, 675, 424]);
 }
+
+#[test]
+fn tsv_loader_merge_and_recognition_tail_edge_cases() {
+    use akshar_core::dictionary::{
+        encode_akd, parse_bigrams_tsv, parse_dictionary_tsv, with_recognition_tail, AkdLexicon,
+        CoreLexicon, DictionaryRow, LexiconAliasTable,
+    };
+    use akshar_core::traits::NepaliLexiconStore;
+
+    // Duplicate collapsing, BOM, CRLF, and nukta decomposition.
+    let rows = parse_dictionary_tsv(
+        "\u{FEFF}# header\r\nनेपाल\t300\t0\r\nनेपाल\t700\t1\r\n  कमल  \t20\n\u{095C}\t10\n",
+        100,
+        None,
+    );
+    assert_eq!(rows.len(), 3);
+    assert_eq!(
+        rows[0],
+        DictionaryRow {
+            word: String::from("नेपाल"),
+            frequency: 700,
+            flags: 1
+        }
+    );
+    assert_eq!(
+        rows[1],
+        DictionaryRow {
+            word: String::from("कमल"),
+            frequency: 20,
+            flags: 0
+        }
+    );
+    assert_eq!(rows[2].word, "\u{0921}\u{093C}");
+
+    // Raw corpus counts rescaled keeping order.
+    let scaled = parse_dictionary_tsv("क\t1000000\nख\t5000\nग\t1\n", 100, None);
+    assert_eq!(scaled[0].frequency, 1000);
+    assert!((2..=999).contains(&scaled[1].frequency));
+    assert!((1..=scaled[1].frequency).contains(&scaled[2].frequency));
+
+    // Bigrams TSV parsing.
+    let bigrams = parse_bigrams_tsv("# bigrams\nमेरो\tनाम\t90\nतिम्रो घर\n");
+    assert_eq!(bigrams.len(), 2);
+    assert_eq!(bigrams[0].weight, 90);
+    assert_eq!(bigrams[1].weight, 50);
+
+    // CoreLexicon::merge_rows keeps higher freq unless override_frequencies = true.
+    let base = CoreLexicon::starter();
+    let merge_in = parse_dictionary_tsv(
+        "नमस्ते\t5\t0\nसितौला\t300\t0\nगालीशब्द\t10\t1\nhello\t900\t0\n",
+        100,
+        None,
+    );
+    let merged = base.merge_rows(&merge_in, false);
+    assert_eq!(merged.word_count(), base.word_count() + 2);
+    assert_eq!(merged.frequency_of("नमस्ते"), base.frequency_of("नमस्ते"));
+    assert_eq!(merged.frequency_of("सितौला"), 300);
+    assert!(!merged.contains("hello"));
+
+    let overridden = base.merge_rows(&merge_in, true);
+    assert_eq!(overridden.frequency_of("नमस्ते"), 5);
+
+    // Recognition tail root policy (`may_be_root`) matches RecognitionTailTest.
+    let akd_rows = vec![
+        DictionaryRow {
+            word: String::from("किमालूड"),
+            frequency: 500,
+            flags: with_tier(0, LexiconTier::Common),
+        },
+        DictionaryRow {
+            word: String::from("फडमालीक"),
+            frequency: 450,
+            flags: with_tier(0, LexiconTier::Common),
+        },
+    ];
+    let base_akd = encode_akd(&akd_rows, &[], "unit-tail", 16).expect("encode akd");
+    let with_tail =
+        with_recognition_tail(&base_akd, &["गोसानेप", "गोसानेपट", "फडमालीक"]).expect("with tail");
+    let akd = AkdLexicon::from_bytes(Bytes::from_vec(with_tail), true).expect("parse tail");
+    assert_eq!(akd.word_count(), 2);
+    assert_eq!(akd.recognition_tail_count(), 2);
+    assert!(akd.in_recognition_tail("गोसानेप"));
+    assert!(!akd.in_recognition_tail("फडमालीक"));
+    assert!(!akd.has_record("गोसानेप"));
+    assert!(akd.contains("गोसानेप"));
+
+    let lex = CoreLexicon::new(
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Some(akd),
+        EligibilityConfig::default(),
+        LexiconAliasTable::empty(),
+    );
+    let tail_flags = lex.flags_of("गोसानेप").expect("tail flags");
+    assert!(lex.is_recognition_only("गोसानेप"));
+    assert!(!lex.may_be_root("गोसानेप", tail_flags));
+    assert!(lex.may_be_root("किमालूड", lex.flags_of("किमालूड").unwrap()));
+
+    let lex_roots = lex.with_eligibility(EligibilityConfig {
+        recognition_tail_roots: true,
+        ..EligibilityConfig::default()
+    });
+    assert!(lex_roots.may_be_root("गोसानेप", tail_flags));
+}
