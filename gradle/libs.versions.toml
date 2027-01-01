@@ -36,7 +36,7 @@ kotest = "6.1.11"
 kotlinx-kover = "0.9.8"
 robolectric = "4.14.1"
 # The Android 15 (SDK 35) jar that Robolectric 4.14.1 runs on. Update both together.
-robolectric-android-all = "15-robolectric-12650502-i7"
+robolectric-android-all = "17-robolectric-16653203-i7"
 turbine = "1.2.1"
 
 
