@@ -1,14 +1,12 @@
 <!--
-  Reusable Akshar Voice Studio used in both /playground (Mode H) and /voice.
-  Supports:
-    A. Read & Record (read_aloud) with 9 category filters, speaker-coverage badges, and Stop & send toggle
-    B. Natural Speech (natural_speech) with conversational topic prompts, Shrota draft ASR, and DevanagariHelperStrip
-  Strictly enforces voice-v2 consent (single required session checkbox + separate unchecked public-dataset opt-in),
-  voluntary speaker diversity metadata, bilingual audio-quality rejection feedback, and zero technical WER/CER exposure.
+  Akshar Voice Studio used in both /voice and /playground.
+  Default screen: the sentence in large letters, a big round record button, "Another sentence",
+  one-line required consent with "Read more" for optional ticks and full legal text, and one quiet
+  "More" menu for Speak freely, sentence kinds, send-automatically, speaker details, and Listen to others.
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import DevanagariHelperStrip from '$lib/components/DevanagariHelperStrip.svelte';
+	import NepaliInput from '$lib/components/NepaliInput.svelte';
 	import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
 	import {
 		ConnectedButtonGroup,
@@ -18,18 +16,17 @@
 	} from '$lib/components/m3e';
 	import SpeakerProfileCard from '$lib/components/voice/SpeakerProfileCard.svelte';
 	import VoiceRecorder from '$lib/components/voice/VoiceRecorder.svelte';
+	import { READ_SENTENCE_KINDS, VOICE_EXAMPLE_SENTENCE } from '$lib/components/voice/voicePlain';
 	import {
 		ApiError,
 		createVoiceRecording,
 		getVoiceConsent,
-		getVoiceDiversityStats,
 		listVoicePrompts,
 		transcribeVoiceDraft,
 		uploadRecording,
 		type Features,
 		type SessionUser,
 		type SpeakerProfile,
-		type VoiceDiversityStats,
 		type VoicePromptItem,
 		type VoiceRecordingMode
 	} from '$lib/client/api';
@@ -38,10 +35,9 @@
 		voiceConsentKey,
 		writeSessionConsent
 	} from '$lib/client/sessionConsent';
-	import { insertTextAtCursor } from '$lib/formHelpers';
 	import { pickText, type Locale } from '$lib/i18n';
 	import { formatNumber } from '$lib/voice/format';
-	import { describePrompt, type PromptKind } from '$lib/voice/prompt';
+	import { describePrompt } from '$lib/voice/prompt';
 	import type { EncodedRecording } from '$lib/voice/wavEncoder';
 
 	interface Props {
@@ -79,37 +75,6 @@
 		body: Record<string, string>;
 	}
 
-	const READ_CATEGORIES = [
-		{ id: '', en: 'All', ne: 'सबै' },
-		{ id: 'everyday', en: 'Everyday', ne: 'दैनिक' },
-		{ id: 'literary', en: 'Literary', ne: 'साहित्यिक' },
-		{ id: 'regional', en: 'Regional', ne: 'क्षेत्रीय' },
-		{ id: 'numbers_dates', en: 'Numbers & Dates', ne: 'अङ्क र मिति' },
-		{ id: 'addresses', en: 'Addresses', ne: 'ठेगाना' },
-		{ id: 'technical', en: 'Technical', ne: 'प्राविधिक' },
-		{ id: 'names', en: 'Names', ne: 'नाम' },
-		{ id: 'code_mixed', en: 'Mixed NE-EN', ne: 'मिश्रित ने-अं' }
-	] as const;
-
-	const KIND_LABELS: Record<PromptKind, [string, string]> = {
-		nepali_sentence: ['Nepali sentence', 'नेपाली वाक्य'],
-		numbers_words: ['Numbers & words', 'अङ्क र शब्द'],
-		romanized: ['Romanized Nepali (speak in Nepali)', 'रोमन नेपाली (नेपालीमै बोल्नुहोस्)'],
-		english: ['English speech', 'अङ्ग्रेजी बोली'],
-		latin: ['Read as written', 'लेखिएजस्तै पढ्नुहोस्']
-	};
-
-	const PROVINCE_NAMES: Record<string, [string, string]> = {
-		koshi: ['Koshi', 'कोशी'],
-		madhesh: ['Madhesh', 'मधेश'],
-		bagmati: ['Bagmati', 'बागमती'],
-		gandaki: ['Gandaki', 'गण्डकी'],
-		lumbini: ['Lumbini', 'लुम्बिनी'],
-		karnali: ['Karnali', 'कर्णाली'],
-		sudurpashchim: ['Sudurpashchim', 'सुदूरपश्चिम'],
-		diaspora: ['Diaspora', 'प्रवास']
-	};
-
 	let studioMode = $state<VoiceRecordingMode>('read_aloud');
 	let selectedCategory = $state<string>('');
 	let autoSendRead = $state<boolean>(true);
@@ -117,12 +82,12 @@
 	const studioModeItems = $derived<ConnectedButtonItem[]>([
 		{
 			id: 'read_aloud',
-			label: t('Read & Record', 'पढेर रेकर्ड'),
+			label: t('Read sentences', 'वाक्य पढ्नुहोस्'),
 			lang: locale
 		},
 		{
 			id: 'natural_speech',
-			label: t('Natural Speech', 'स्वाभाविक बोली'),
+			label: t('Speak freely', 'आफ्नै शब्दमा बोल्नुहोस्'),
 			lang: locale
 		}
 	]);
@@ -131,7 +96,7 @@
 	let consentState = $state<'loading' | 'ready' | 'failed'>('loading');
 	let consentAccepted = $state(false);
 	let consentMissing = $state(false);
-	// Strictly unchecked by default: separate explicit opt-in for future public dataset release.
+	// Strictly unchecked by default: separate explicit opt-in for future public sharing.
 	let allowPublicDataset = $state(false);
 	let allowAttribution = $state(false);
 
@@ -143,7 +108,7 @@
 	let transcribing = $state(false);
 	let transcribeNote = $state('');
 	let contributorTranscript = $state('');
-	let transcriptEl = $state<HTMLTextAreaElement | null>(null);
+	let transcriptInput = $state<ReturnType<typeof NepaliInput> | null>(null);
 
 	let speakerProfile = $state<SpeakerProfile>({
 		ageRange: 'prefer_not_to_say',
@@ -154,12 +119,11 @@
 		recordingEnvironment: 'prefer_not_to_say'
 	});
 
-	let diversityStats = $state<VoiceDiversityStats | null>(null);
-
 	let turnstileToken = $state('');
 	let turnstileReset = $state(0);
 	let submitting = $state(false);
 	let submitProblem = $state('');
+	let speakerShareReached = $state(false);
 	let sessionSentCount = $state(0);
 	let lastSent = $state<{ points: number; count: number } | null>(null);
 	let promptHeadingEl = $state<HTMLElement | null>(null);
@@ -175,48 +139,11 @@
 		const described = describePrompt(currentItem.payload);
 		const rawPromptEn = currentItem.payload?.promptEn;
 		const promptEn = typeof rawPromptEn === 'string' ? rawPromptEn.trim() : '';
-		const rawCategory = currentItem.category ?? currentItem.payload?.category;
-		const category = typeof rawCategory === 'string' ? rawCategory : '';
-		const speakerCount =
-			typeof currentItem.recordedCount === 'number'
-				? currentItem.recordedCount
-				: typeof currentItem.speakerCount === 'number'
-					? currentItem.speakerCount
-					: typeof currentItem.recordingCount === 'number'
-						? currentItem.recordingCount
-						: null;
 		return {
 			id: currentItem.id,
 			...described,
-			promptEn,
-			category,
-			speakerCount
+			promptEn
 		};
-	});
-
-	const diversityCue = $derived.by(() => {
-		if (!diversityStats) return '';
-		const under = diversityStats.underrepresentedProvinces ?? [];
-		if (under.length > 0) {
-			const named = under
-				.slice(0, 3)
-				.map((key) => (PROVINCE_NAMES[key] ? t(...PROVINCE_NAMES[key]) : key))
-				.join(', ');
-			return t(
-				`Voices from ${named} are especially welcome right now.`,
-				`अहिले ${named} क्षेत्रका आवाजहरू विशेष रूपमा स्वागतयोग्य छन्।`
-			);
-		}
-		if (diversityStats.uniqueSpeakers > 0) {
-			return t(
-				`${formatNumber(diversityStats.uniqueSpeakers, locale)} speakers have contributed so far — every regional accent helps.`,
-				`अहिलेसम्म ${formatNumber(diversityStats.uniqueSpeakers, locale)} वक्ताले योगदान गरिसक्नुभएको छ — हरेक क्षेत्रीय लवज उपयोगी हुन्छ।`
-			);
-		}
-		return t(
-			'Every accent, age group, and dialect makes open Nepali speech recognition fairer.',
-			'हरेक लवज, उमेर समूह र भाषिकाले खुला नेपाली वाक् प्रविधिलाई अझ समावेशी बनाउँछ।'
-		);
 	});
 
 	let consentRequestSeq = 0;
@@ -248,6 +175,7 @@
 		const seq = ++promptRequestSeq;
 		promptState = 'loading';
 		submitProblem = '';
+		speakerShareReached = false;
 		take = null;
 		contributorTranscript = '';
 		transcribeNote = '';
@@ -268,14 +196,6 @@
 		}
 	}
 
-	async function loadDiversity() {
-		try {
-			diversityStats = await getVoiceDiversityStats();
-		} catch {
-			// Optional gentle cue; ignore errors silently.
-		}
-	}
-
 	$effect(() => {
 		const loc = locale;
 		untrack(() => void loadConsent(loc));
@@ -290,7 +210,6 @@
 		if (readyToContribute) {
 			untrack(() => {
 				void loadPrompts();
-				if (!diversityStats) void loadDiversity();
 			});
 		}
 	});
@@ -306,50 +225,50 @@
 			case 'silent':
 			case 'no_speech':
 				return [
-					'No speech was detected in the recording. Check your microphone and try again.',
-					'रेकर्डिङमा बोली सुनिएन। माइक्रोफोन जाँचेर फेरि प्रयास गर्नुहोस्।'
+					'We could not hear your voice. Check your microphone and try again.',
+					'बोली सुनिएन। माइक्रोफोन जाँचेर फेरि प्रयास गर्नुहोस्।'
 				];
 			case 'too_quiet':
 			case 'low_volume':
 				return [
-					'The volume is too low. Move closer to the microphone and speak clearly.',
-					'आवाज धेरै मधुरो छ। माइक्रोफोन नजिक बसेर स्पष्ट बोल्नुहोस्।'
+					'The sound is too quiet. Speak closer to the phone and try again.',
+					'आवाज धेरै मधुरो भयो। फोन नजिक बोलेर फेरि प्रयास गर्नुहोस्।'
 				];
 			case 'noisy':
 			case 'excessive_noise':
 			case 'low_snr':
 				return [
-					'Too much background noise was detected. Try recording in a quieter spot.',
+					'There was too much background noise. Try again in a quieter spot.',
 					'पृष्ठभूमिमा धेरै हल्ला सुनियो। अलि शान्त ठाउँमा फेरि रेकर्ड गर्नुहोस्।'
 				];
 			case 'clipped':
 			case 'clipping':
 			case 'distorted':
 				return [
-					'The audio is clipped or distorted. Step slightly back from the microphone and try again.',
-					'आवाज चर्को भएर बिग्रिएको छ। माइक्रोफोनबाट अलि टाढा बसेर फेरि प्रयास गर्नुहोस्।'
+					'The sound was too loud and unclear. Hold the phone a little further away.',
+					'आवाज धेरै चर्को भएर बुझिएन। फोन अलि टाढा राखेर फेरि प्रयास गर्नुहोस्।'
 				];
 			case 'cutoff':
 			case 'truncated':
 				return [
-					'The recording looks cut off at the start or end. Pause briefly before and after speaking.',
-					'रेकर्डिङ सुरु वा अन्त्यमा काटिएको जस्तो छ। बोल्नुअघि र पछि एकछिन पर्खनुहोस्।'
+					'The start or end was cut off. Wait a moment before and after speaking.',
+					'सुरु वा अन्त्य काटियो। बोल्नुअघि र पछि एकछिन पर्खनुहोस्।'
 				];
 			case 'too_short':
 				return [
-					'The recording is too short for this prompt. Speak the full sentence clearly.',
-					'यो वाक्यका लागि रेकर्डिङ धेरै छोटो भयो। पूरा वाक्य स्पष्टसँग बोल्नुहोस्।'
+					'Too short. Please read the whole sentence clearly.',
+					'धेरै छोटो भयो। पूरा वाक्य स्पष्टसँग पढ्नुहोस्।'
 				];
 			case 'too_long':
 				return [
-					'The recording exceeded the maximum length. Keep it concise and try again.',
-					'रेकर्डिङ अधिकतम समयभन्दा लामो भयो। छोटकरीमा फेरि रेकर्ड गर्नुहोस्।'
+					'Too long. Please keep it shorter and try again.',
+					'धेरै लामो भयो। अलि छोटो बोलेर फेरि प्रयास गर्नुहोस्।'
 				];
 			case 'duplicate':
 			case 'near_duplicate':
 				return [
-					'This recording duplicates audio already submitted. Please record a fresh take.',
-					'यो रेकर्डिङ पहिले नै पठाइसकिएको अडियोसँग मिल्छ। कृपया नयाँ रेकर्ड गर्नुहोस्।'
+					'This recording was already sent. Please record a new one.',
+					'यो रेकर्डिङ पहिले नै पठाइसकिएको छ। कृपया नयाँ रेकर्ड गर्नुहोस्।'
 				];
 			default:
 				return null;
@@ -358,7 +277,7 @@
 
 	function explainError(error: unknown): string {
 		if (!(error instanceof ApiError)) {
-			return t('Sending failed. Please try again.', 'पठाउन सकिएन। फेरि प्रयास गर्नुहोस्।');
+			return t('Could not send. Please try again.', 'पठाउन सकिएन। फेरि प्रयास गर्नुहोस्।');
 		}
 		if (locale === 'ne' && error.errorsNe.length > 0) {
 			return error.errorsNe[0];
@@ -379,61 +298,62 @@
 
 		const known: Record<string, [string, string]> = {
 			consent_outdated: [
-				'The consent wording has been updated. Please tick the consent box again.',
+				'The consent wording was updated. Please tick the consent box again.',
 				'सहमतिको पाठ अद्यावधिक भएको छ। कृपया सहमति बाकसमा फेरि चिह्न लगाउनुहोस्।'
 			],
 			consent_required: [
-				'Please tick the required consent checkbox before recording or sending.',
-				'रेकर्ड वा पठाउनुअघि अनिवार्य सहमति बाकसमा चिह्न लगाउनुहोस्।'
+				'Please tick the consent box before recording or sending.',
+				'रेकर्ड वा पठाउनुअघि सहमति बाकसमा चिह्न लगाउनुहोस्।'
 			],
 			audio_rejected: [
-				error.errors[0] || 'Audio quality check did not pass. Please record again clearly.',
-				'अडियो गुणस्तर जाँच पास भएन। कृपया स्पष्ट रूपमा फेरि रेकर्ड गर्नुहोस्।'
+				error.errors[0] || 'The sound was not clear enough. Please record again.',
+				'आवाज स्पष्ट भएन। कृपया फेरि स्पष्टसँग रेकर्ड गर्नुहोस्।'
 			],
 			duplicate: [
-				'This exact recording was already uploaded. Record a fresh take.',
-				'ठ्याक्कै यही रेकर्डिङ पहिले नै अपलोड भइसकेको छ। नयाँ रेकर्ड गर्नुहोस्।'
+				'This recording was already sent. Please record a new one.',
+				'यो रेकर्डिङ पहिले नै पठाइसकिएको छ। नयाँ रेकर्ड गर्नुहोस्।'
 			],
 			rate_limited: [
-				`Too many uploads in a short time. Try again in about ${waitEn}.`,
-				`छोटो समयमा धेरै अपलोड भयो। करिब ${waitNe}पछि फेरि प्रयास गर्नुहोस्।`
+				`Too many recordings sent quickly. Try again in about ${waitEn}.`,
+				`छोटो समयमा धेरै रेकर्डिङ पठाइयो। करिब ${waitNe}पछि फेरि प्रयास गर्नुहोस्।`
 			],
 			quota_exceeded: [
-				'Your recording storage is full. Remove an older recording to make room.',
-				'तपाईंको रेकर्डिङ भण्डारण भरियो। ठाउँ बनाउन पुरानो रेकर्डिङ हटाउनुहोस्।'
+				'Your recording space is full. Delete an older recording to make room.',
+				'तपाईंको रेकर्डिङ ठाउँ भरियो। ठाउँ बनाउन पुरानो रेकर्डिङ मेटाउनुहोस्।'
 			],
 			speaker_share_reached: [
-				'Thank you! To keep the dataset balanced across speakers, please help by verifying others’ recordings for now.',
-				'धन्यवाद! डेटासेटमा सबै वक्ताको सन्तुलन राख्न अहिलेका लागि कृपया अरूको आवाज प्रमाणित गरेर सहयोग गर्नुहोस्।'
+				'Thank you! We need more voices from other people right now. You can still help by listening to others.',
+				'धन्यवाद! अहिले अरू मानिसको आवाज पनि थप्नु छ। तपाईं अरूको आवाज सुनेर मद्दत गर्न सक्नुहुन्छ।'
 			],
 			task_unavailable: [
-				'That prompt is no longer open. Skip to the next one.',
-				'त्यो वाक्य अब खुला छैन। अर्को वाक्यमा जानुहोस्।'
+				'That sentence is no longer open. Try another sentence.',
+				'यो वाक्य अब खुला छैन। अर्को वाक्य छान्नुहोस्।'
 			],
 			reservation_expired: [
-				'The upload window expired. Please press Send again.',
-				'अपलोड समय सकियो। कृपया फेरि पठाउनुहोस् थिच्नुहोस्।'
+				'That took too long to send. Press Send again.',
+				'पठाउन ढिलो भयो। कृपया फेरि पठाउनुहोस् थिच्नुहोस्।'
 			],
 			voice_collection_disabled: [
-				'Voice collection is currently closed. Nothing was uploaded.',
-				'आवाज सङ्कलन अहिले बन्द छ। केही पनि अपलोड भएन।'
+				'Voice recording is closed right now. Nothing was sent.',
+				'आवाज रेकर्डिङ अहिले बन्द छ। केही पनि पठाइएन।'
 			],
 			turnstile_failed: [
-				'Please complete the human verification check and press Send again.',
-				'कृपया मानव प्रमाणीकरण पूरा गरेर फेरि पठाउनुहोस् थिच्नुहोस्।'
+				'Complete the check below, then press Send again.',
+				'तलको जाँच पूरा गरेर फेरि पठाउनुहोस् थिच्नुहोस्।'
 			],
 			network_error: [
-				'Connection interrupted. Check your connection and try again.',
-				'जडान टुट्यो। इन्टरनेट जाँचेर फेरि प्रयास गर्नुहोस्।'
+				'No internet connection. Check your network and try again.',
+				'इन्टरनेट जडान छैन। नेटवर्क जाँचेर फेरि प्रयास गर्नुहोस्।'
 			]
 		};
 		const hit = known[error.code];
 		if (hit) return t(...hit);
-		return error.errors[0] ?? t('Sending failed. Please try again.', 'पठाउन सकिएन। फेरि प्रयास गर्नुहोस्।');
+		return error.errors[0] ?? t('Could not send. Please try again.', 'पठाउन सकिएन। फेरि प्रयास गर्नुहोस्।');
 	}
 
 	function ensureReadyToRecord(): boolean {
 		submitProblem = '';
+		speakerShareReached = false;
 		if (!consentAccepted || !consent) {
 			consentMissing = true;
 			document.getElementById(`${uid}-consent`)?.focus();
@@ -454,20 +374,20 @@
 			if (draftText) {
 				contributorTranscript = draftText;
 				transcribeNote = t(
-					'Draft transcript filled by Shrota. Listen to your recording and fix any word that differs from what you spoke.',
-					'श्रोताबाट मस्यौदा पाठ भरियो। आफ्नो रेकर्डिङ सुन्नुहोस् र बोलेको भन्दा फरक शब्द भए सच्याउनुहोस्।'
+					'Check the words below and fix anything that does not match what you said.',
+					'तल लेखिएको कुरा हेर्नुहोस् र आफूले बोलेको भन्दा फरक भए सच्याउनुहोस्।'
 				);
 			} else {
 				transcribeNote = t(
-					'No draft transcript was detected. Please type what you spoke in Nepali below.',
-					'मस्यौदा पाठ तयार हुन सकेन। कृपया तपाईंले बोल्नुभएको कुरा तल नेपालीमा लेख्नुहोस्।'
+					'Type what you said in Nepali below.',
+					'तपाईंले बोल्नुभएको कुरा तल नेपालीमा लेख्नुहोस्।'
 				);
 			}
 		} catch {
 			if (seq !== transcribeSeq) return;
 			transcribeNote = t(
-				'Draft transcription is unavailable right now. You can type what you spoke in Nepali below.',
-				'अहिले मस्यौदा ट्रान्सक्रिप्सन उपलब्ध छैन। तपाईंले बोल्नुभएको कुरा तल नेपालीमा लेख्न सक्नुहुन्छ।'
+				'Type what you said in Nepali below.',
+				'तपाईंले बोल्नुभएको कुरा तल नेपालीमा लेख्नुहोस्।'
 			);
 		} finally {
 			if (seq === transcribeSeq) transcribing = false;
@@ -477,6 +397,7 @@
 	function handleTake(value: EncodedRecording | null) {
 		take = value;
 		submitProblem = '';
+		speakerShareReached = false;
 		if (!value) {
 			transcribeSeq += 1;
 			transcribing = false;
@@ -518,6 +439,7 @@
 	async function submitTake(recordingTake: EncodedRecording | null = take) {
 		if (!recordingTake || recordingTake.errors.length > 0 || !currentPrompt || submitting) return;
 		submitProblem = '';
+		speakerShareReached = false;
 		consentMissing = !consentAccepted;
 		if (consentMissing || !consent) {
 			document.getElementById(`${uid}-consent`)?.focus();
@@ -528,18 +450,18 @@
 		if (studioMode === 'natural_speech') {
 			if (!cleanedTranscript || !/[\u0900-\u097F]/.test(cleanedTranscript)) {
 				submitProblem = t(
-					'Please write or confirm what you spoke in Nepali Devanagari before submitting.',
-					'पठाउनुअघि तपाईंले बोल्नुभएको कुरा नेपाली देवनागरीमा लेखेर पुष्टि गर्नुहोस्।'
+					'Please write what you said in Nepali before sending.',
+					'पठाउनुअघि तपाईंले बोल्नुभएको कुरा नेपालीमा लेख्नुहोस्।'
 				);
-				transcriptEl?.focus();
+				transcriptInput?.focus();
 				return;
 			}
 		}
 
 		if (needsTurnstile && !turnstileToken) {
 			submitProblem = t(
-				'Complete the human verification check below, then press Send.',
-				'तलको मानव प्रमाणीकरण पूरा गरेर पठाउनुहोस् थिच्नुहोस्।'
+				'Complete the check below, then press Send.',
+				'तलको जाँच पूरा गरेर पठाउनुहोस् थिच्नुहोस्।'
 			);
 			return;
 		}
@@ -597,6 +519,7 @@
 			promptHeadingEl?.focus();
 		} catch (error) {
 			submitProblem = explainError(error);
+			speakerShareReached = error instanceof ApiError && error.code === 'speaker_share_reached';
 			handleSharedError(error);
 			if (!user) {
 				turnstileToken = '';
@@ -616,6 +539,7 @@
 		if (submitting || prompts.length < 2) return;
 		take = null;
 		submitProblem = '';
+		speakerShareReached = false;
 		contributorTranscript = '';
 		transcribeNote = '';
 		prompts = [...prompts.slice(1), prompts[0]];
@@ -629,253 +553,258 @@
 		studioMode = next;
 		take = null;
 		submitProblem = '';
+		speakerShareReached = false;
 		contributorTranscript = '';
 		transcribeNote = '';
 		transcribeSeq += 1;
 		transcribing = false;
 	}
-
-	async function insertIntoTranscript(text: string) {
-		const res = insertTextAtCursor(transcriptEl, contributorTranscript, text);
-		contributorTranscript = res.value;
-		submitProblem = '';
-		await tick();
-		if (transcriptEl) {
-			transcriptEl.focus();
-			transcriptEl.setSelectionRange(res.nextCaret, res.nextCaret);
-		}
-	}
-
-	async function replaceTranscript(text: string) {
-		contributorTranscript = text;
-		submitProblem = '';
-		await tick();
-		if (transcriptEl) {
-			transcriptEl.focus();
-			transcriptEl.setSelectionRange(text.length, text.length);
-		}
-	}
-
-	function categoryLabel(catId: string): string {
-		const found = READ_CATEGORIES.find((c) => c.id === catId);
-		if (found) return t(found.en, found.ne);
-		if (catId === 'conversational') return t('Conversational', 'संवादात्मक');
-		return catId;
-	}
 </script>
 
-<div class="voice-studio stack-md">
+<div class="voice-studio">
 	{#if !collection}
-		<section class="callout stack-sm" aria-labelledby="{uid}-closed">
-			<h3 id="{uid}-closed">
+		<div class="signed-out stack-md">
+			<p class="why-line">
 				{features
-					? t('Voice collection is not open yet', 'आवाज सङ्कलन अझै खुला छैन')
-					: t('Voice service cannot be reached right now', 'अहिले आवाज सेवामा जडान हुन सकेन')}
-			</h3>
-			<p>
-				{features
-					? t(
-							'Public recording stays switched off until consent review and moderation are enabled. You can still test your microphone locally below — nothing leaves your browser.',
-							'सहमति समीक्षा र मोडरेसन सुरु नहुँदासम्म सार्वजनिक रेकर्डिङ बन्द रहन्छ। तल आफ्नै माइक्रोफोन परीक्षण गर्न सक्नुहुन्छ — केही पनि ब्राउजरबाहिर जाँदैन।'
-						)
-					: t(
-							'No audio can be uploaded right now. You can test your microphone locally below.',
-							'अहिले कुनै अडियो अपलोड गर्न सकिँदैन। तल आफ्नै माइक्रोफोन परीक्षण गर्न सक्नुहुन्छ।'
-						)}
+					? t('Voice recording is closed right now.', 'अहिले आवाज रेकर्डिङ बन्द छ।')
+					: t('Voice service cannot be reached right now.', 'अहिले आवाज सेवामा जडान हुन सकेन।')}
 			</p>
-			<div class="mic-test-box">
-				<VoiceRecorder {locale} maxSeconds={10} />
-			</div>
-		</section>
+			<details class="quiet-details">
+				<summary>{t('Test your microphone', 'माइक्रोफोन जाँच्नुहोस्')}</summary>
+				<div class="details-body">
+					<VoiceRecorder {locale} maxSeconds={10} />
+				</div>
+			</details>
+		</div>
 	{:else if !user && !guestAllowed}
-		<section class="callout stack-sm" aria-labelledby="{uid}-signin">
-			<h3 id="{uid}-signin">{t('Sign in to contribute voice', 'आवाज योगदान गर्न साइन इन गर्नुहोस्')}</h3>
-			<p>
+		<div class="signed-out stack-md">
+			<p class="why-line">
 				{t(
-					'Voice recordings require an account so your consent is recorded and you can delete or withdraw any recording later.',
-					'तपाईंको सहमति अभिलेखमा राख्न र पछि जुनसुकै बेला रेकर्डिङ मेटाउन वा फिर्ता लिन खाता आवश्यक छ।'
+					'Sign in to help phones learn Nepali with your voice, and delete your recordings any time.',
+					'आफ्नो आवाजले फोनलाई नेपाली सिकाउन र रेकर्डिङ जुनसुकै बेला मेटाउन साइन इन गर्नुहोस्।'
 				)}
 			</p>
-			<div class="row-wrap">
-				<a class="btn btn-primary" href={`/signin?returnTo=${encodeURIComponent(returnTo)}`}>
-					{t('Sign in', 'साइन इन')}
-				</a>
-			</div>
-			<div class="mic-test-box">
-				<p class="small-label">{t('Local microphone check (stays in this browser):', 'स्थानीय माइक्रोफोन जाँच (ब्राउजरभित्रै रहन्छ):')}</p>
-				<VoiceRecorder {locale} maxSeconds={10} />
-			</div>
-		</section>
-	{:else}
-		<!-- Mode toggle: Read & Record vs Natural Speech -->
-		<div class="studio-topbar">
-			<div class="mode-switch-wrap">
-				<ConnectedButtonGroup
-					items={studioModeItems}
-					value={studioMode}
-					onchange={(next) => switchStudioMode(next as VoiceRecordingMode)}
-					ariaLabel={t('Voice recording mode', 'आवाज रेकर्डिङ विधा')}
-					size="md"
-					variant="primary"
-					wrap={true}
-				/>
-				<span class="mode-caption">
-					{studioMode === 'read_aloud'
-						? t('Short Nepali sentences read aloud', 'छोटा नेपाली वाक्य पढेर रेकर्ड')
-						: t('Answer conversational topics in your own words', 'संवादात्मक विषयमा आफ्नै शब्दमा बोल्नुहोस्')}
-				</span>
+
+			<div class="example-block">
+				<span class="example-label">{t('Example', 'उदाहरण')}</span>
+				<p class="example-sentence" lang="ne">{VOICE_EXAMPLE_SENTENCE}</p>
 			</div>
 
-			<div class="studio-status-pills">
-				{#if lastSent}
-					<span class="sent-pill" role="status">
-						{t(
-							`✓ Sent (${formatNumber(lastSent.count, locale)})`,
-							`✓ पठाइयो (${formatNumber(lastSent.count, locale)})`
-						)}
-						{#if lastSent.points > 0}
-							· +{formatNumber(lastSent.points, locale)} {t('pts', 'अङ्क')}
-						{/if}
-					</span>
-				{/if}
-				{#if onSwitchToVerify}
-					<button type="button" class="btn btn-tonal btn-sm" onclick={onSwitchToVerify}>
-						{t('Verify others’ voices', 'अरूको आवाज प्रमाणित गर्नुहोस्')}
-					</button>
-				{/if}
-			</div>
+			<a class="btn btn-primary sign-in-btn" href={`/signin?returnTo=${encodeURIComponent(returnTo)}`}>
+				{t('Sign in', 'साइन इन गर्नुहोस्')}
+			</a>
 		</div>
-
-		{#if diversityCue}
-			<p class="diversity-cue">{diversityCue}</p>
+	{:else}
+		{#if studioMode === 'natural_speech'}
+			<div class="mode-bar">
+				<span class="mode-note">{t('Speak freely', 'आफ्नै शब्दमा बोल्नुहोस्')}</span>
+				<button
+					type="button"
+					class="text-action"
+					disabled={submitting}
+					onclick={() => switchStudioMode('read_aloud')}
+				>
+					{t('Read sentences', 'वाक्य पढ्नुहोस्')}
+				</button>
+			</div>
 		{/if}
 
-		<!-- Category filter chips for Read & Record -->
-		{#if studioMode === 'read_aloud'}
-			<div class="category-strip" role="group" aria-label={t('Sentence categories', 'वाक्य श्रेणीहरू')}>
-				{#each READ_CATEGORIES as cat (cat.id)}
-					<button
-						type="button"
-						class="cat-chip"
-						class:active={selectedCategory === cat.id}
-						aria-pressed={selectedCategory === cat.id}
-						disabled={submitting}
-						onclick={() => (selectedCategory = cat.id)}
-					>
-						{t(cat.en, cat.ne)}
-					</button>
-				{/each}
-			</div>
+		{#if lastSent}
+			<p class="sent-line" role="status">
+				{t(
+					`Sent (${formatNumber(lastSent.count, locale)})`,
+					`पठाइयो (${formatNumber(lastSent.count, locale)})`
+				)}
+			</p>
 		{/if}
 
 		{#if promptState === 'loading'}
-			<div class="prompt-well loading-well" role="status" aria-live="polite">
+			<div class="loading-row" role="status" aria-live="polite">
 				<ExpressiveLoadingIndicator
 					size="md"
 					contained={true}
-					label={t('Loading Nepali prompts', 'नेपाली वाक्य लोड हुँदैछ')}
+					label={t('Loading sentence', 'वाक्य लोड हुँदैछ')}
 				/>
-				<span>{t('Loading Nepali prompts…', 'नेपाली वाक्यहरू लोड हुँदैछन्…')}</span>
+				<span>{t('Loading sentence...', 'वाक्य लोड हुँदैछ...')}</span>
 			</div>
 		{:else if promptState === 'failed'}
-			<div class="prompt-well stack-sm">
-				<p role="alert">{t('Prompts could not be loaded right now.', 'अहिले वाक्यहरू लोड हुन सकेनन्।')}</p>
-				<button type="button" class="btn btn-outline btn-sm self-start" onclick={() => void loadPrompts()}>
+			<div class="state-block stack-sm">
+				<p role="alert">{t('Could not load a sentence right now.', 'अहिले वाक्य लोड हुन सकेन।')}</p>
+				<button type="button" class="btn btn-outline" onclick={() => void loadPrompts()}>
 					{t('Try again', 'फेरि प्रयास गर्नुहोस्')}
 				</button>
 			</div>
 		{:else if !currentPrompt}
-			<div class="prompt-well stack-sm">
+			<div class="state-block stack-sm">
 				<p>
 					{t(
-						'You have recorded all open prompts in this category. Try another category or switch to Natural speech!',
-						'यस श्रेणीका सबै खुला वाक्य पूरा गर्नुभयो। अर्को श्रेणी छान्नुहोस् वा स्वाभाविक बोलीमा जानुहोस्!'
+						'No more sentences left here. Try another kind under More.',
+						'यहाँ अब बाँकी वाक्य छैनन्। थप विकल्पबाट अर्को प्रकार छान्नुहोस्।'
 					)}
 				</p>
 				<div class="row-wrap">
 					{#if studioMode === 'read_aloud' && selectedCategory !== ''}
-						<button type="button" class="btn btn-outline btn-sm" onclick={() => (selectedCategory = '')}>
-							{t('Show all categories', 'सबै श्रेणी देखाउनुहोस्')}
+						<button type="button" class="btn btn-outline" onclick={() => (selectedCategory = '')}>
+							{t('Show all kinds', 'सबै प्रकार देखाउनुहोस्')}
 						</button>
 					{/if}
-					<button type="button" class="btn btn-outline btn-sm" onclick={() => void loadPrompts()}>
-						{t('Check for more prompts', 'थप वाक्य खोज्नुहोस्')}
+					<button type="button" class="btn btn-outline" onclick={() => void loadPrompts()}>
+						{t('Check again', 'फेरि हेर्नुहोस्')}
 					</button>
 				</div>
 			</div>
 		{:else}
-			<!-- Prompt Card -->
-			<div class="prompt-well" bind:this={promptHeadingEl} tabindex="-1">
-				<div class="prompt-meta-row">
-					<span class="badge">
-						{#if studioMode === 'natural_speech'}
-							{t('Conversational topic', 'संवादात्मक विषय')}
-						{:else if currentPrompt.category}
-							{categoryLabel(currentPrompt.category)}
-						{:else}
-							{t(...KIND_LABELS[currentPrompt.kind])}
-						{/if}
-					</span>
+			<div class="stage">
+				<div class="sentence-area" bind:this={promptHeadingEl} tabindex="-1">
+					<p
+						class="prompt-text"
+						lang={currentPrompt.kind === 'english' || currentPrompt.kind === 'latin'
+							? 'en'
+							: currentPrompt.kind === 'romanized'
+								? 'ne-Latn'
+								: 'ne'}
+					>
+						{currentPrompt.text}
+					</p>
 
-					{#if currentPrompt.speakerCount !== null}
-						<span class="coverage-pill">
-							{#if currentPrompt.speakerCount === 0}
-								{t('Needs first speaker', 'पहिलो वक्ता आवश्यक')}
-							{:else if currentPrompt.speakerCount === 1}
-								{t('1 speaker recorded — help diversify', '१ वक्ताले रेकर्ड गर्नुभएको छ — विविधता थप्नुहोस्')}
-							{:else}
-								{t(
-									`${formatNumber(currentPrompt.speakerCount, locale)} speakers recorded — help diversify`,
-									`${formatNumber(currentPrompt.speakerCount, locale)} वक्ताले रेकर्ड गर्नुभएको छ — विविधता थप्नुहोस्`
-								)}
-							{/if}
-						</span>
+					{#if studioMode === 'natural_speech' && currentPrompt.promptEn && locale === 'en'}
+						<p class="prompt-sub" lang="en">{currentPrompt.promptEn}</p>
+					{/if}
+
+					{#if currentPrompt.reference}
+						<p class="prompt-sub">
+							{t('Say in Nepali:', 'नेपालीमा भन्नुहोस्:')}
+							<strong lang="ne">{currentPrompt.reference}</strong>
+						</p>
 					{/if}
 				</div>
 
-				<p
-					class="prompt-text"
-					lang={currentPrompt.kind === 'english' || currentPrompt.kind === 'latin'
-						? 'en'
-						: currentPrompt.kind === 'romanized'
-							? 'ne-Latn'
-							: 'ne'}
-				>
-					{currentPrompt.text}
-				</p>
+				{#key `${studioMode}:${currentPrompt.id}:${attempt}`}
+					<VoiceRecorder
+						{locale}
+						minSeconds={currentPrompt.minSeconds || (studioMode === 'natural_speech' ? 2 : 1)}
+						maxSeconds={currentPrompt.maxSeconds || (studioMode === 'natural_speech' ? 25 : 15)}
+						primary
+						autoSubmit={studioMode === 'read_aloud' && autoSendRead}
+						hideValidTake={studioMode === 'read_aloud' && autoSendRead && !submitProblem}
+						disabled={submitting || consentState === 'failed'}
+						beforeStart={ensureReadyToRecord}
+						onTake={handleTake}
+					/>
+				{/key}
 
-				{#if currentPrompt.promptEn && locale === 'en'}
-					<p class="prompt-sub" lang="en">{currentPrompt.promptEn}</p>
+				{#if submitting}
+					<div class="loading-row" role="status" aria-live="polite">
+						<ExpressiveLoadingIndicator
+							size="sm"
+							contained={true}
+							label={t('Sending recording', 'रेकर्डिङ पठाइँदैछ')}
+						/>
+						<span>{t('Sending...', 'पठाउँदै...')}</span>
+					</div>
 				{/if}
 
-				{#if currentPrompt.reference}
-					<p class="prompt-sub">
-						{t('Speak in Nepali:', 'नेपालीमा बोल्नुहोस्:')}
-						<strong lang="ne">{currentPrompt.reference}</strong>
-					</p>
-				{/if}
-			</div>
+				{#if studioMode === 'natural_speech' && take && take.errors.length === 0}
+					<div class="natural-transcript stack-sm">
+						{#if transcribing}
+							<div class="loading-row" role="status" aria-live="polite">
+								<ExpressiveLoadingIndicator
+									size="sm"
+									contained={true}
+									label={t('Writing down what you said', 'बोलेको कुरा लेखिँदैछ')}
+								/>
+								<span>{t('Writing down what you said...', 'तपाईंले बोल्नुभएको कुरा लेखिँदैछ...')}</span>
+							</div>
+						{:else if transcribeNote}
+							<p class="draft-note">{transcribeNote}</p>
+						{/if}
 
-			<!-- Streamlined voice-v2 Consent -->
-			{#if consentState === 'failed'}
-				<div class="callout callout-amber stack-sm" role="alert">
-					<p>
-						{t(
-							'Consent wording could not be loaded, so recording upload is paused.',
-							'सहमतिको पाठ लोड हुन सकेन, त्यसैले रेकर्डिङ पठाउन रोकिएको छ।'
-						)}
-					</p>
+						<NepaliInput
+							bind:this={transcriptInput}
+							id={`${uid}-transcript`}
+							label={t('What did you say?', 'तपाईंले के भन्नुभयो?')}
+							bind:value={contributorTranscript}
+							rows={3}
+							maxlength={1000}
+							disabled={submitting}
+							placeholder={t(
+								'Type what you said in Nepali...',
+								'तपाईंले बोल्नुभएको कुरा नेपालीमा लेख्नुहोस्...'
+							)}
+							oninput={() => (submitProblem = '')}
+						/>
+					</div>
+				{/if}
+
+				{#if needsTurnstile && features?.turnstileSiteKey}
+					<TurnstileWidget
+						siteKey={features.turnstileSiteKey}
+						onToken={(tok) => (turnstileToken = tok)}
+						resetKey={turnstileReset}
+					/>
+				{/if}
+
+				{#if submitProblem}
+					<div class="callout callout-crimson stack-sm" role="alert">
+						<p>{submitProblem}</p>
+						{#if speakerShareReached && onSwitchToVerify}
+							<button type="button" class="btn btn-outline self-start" onclick={onSwitchToVerify}>
+								{t('Listen to others', 'अरूको आवाज सुन्नुहोस्')}
+							</button>
+						{/if}
+					</div>
+				{/if}
+
+				<div class="stage-actions">
+					{#if take && take.errors.length === 0 && (studioMode === 'natural_speech' || !autoSendRead || Boolean(submitProblem))}
+						<button
+							type="button"
+							class="btn btn-primary"
+							disabled={submitting || transcribing || !consent || (needsTurnstile && !turnstileToken)}
+							onclick={() => void submitTake(take)}
+						>
+							{#if submitting}
+								<ExpressiveLoadingIndicator size="sm" label={t('Sending', 'पठाउँदै')} />
+								<span>{t('Sending...', 'पठाउँदै...')}</span>
+							{:else}
+								{t('Send', 'पठाउनुहोस्')}
+							{/if}
+						</button>
+					{/if}
+
 					<button
 						type="button"
-						class="btn btn-outline btn-sm self-start"
-						onclick={() => void loadConsent(locale)}
+						class="btn btn-ghost another-btn"
+						disabled={submitting || prompts.length < 2}
+						onclick={() => void skipPrompt()}
 					>
-						{t('Try again', 'फेरि प्रयास गर्नुहोस्')}
+						{studioMode === 'natural_speech'
+							? t('Another topic', 'अर्को विषय')
+							: t('Another sentence', 'अर्को वाक्य')}
 					</button>
 				</div>
-			{:else}
-				<div class="consent-block stack-sm">
-					<label class="checkbox-row required-consent">
+			</div>
+
+			<!-- Consent: one required line + optional ticks and full server wording under Read more -->
+			<div class="consent-area">
+				{#if consentState === 'failed'}
+					<div class="callout callout-amber stack-sm" role="alert">
+						<p>
+							{t(
+								'Consent text could not be loaded right now.',
+								'अहिले सहमतिको पाठ लोड हुन सकेन।'
+							)}
+						</p>
+						<button
+							type="button"
+							class="btn btn-outline self-start"
+							onclick={() => void loadConsent(locale)}
+						>
+							{t('Try again', 'फेरि प्रयास गर्नुहोस्')}
+						</button>
+					</div>
+				{:else}
+					<label class="consent-line">
 						<input
 							id="{uid}-consent"
 							type="checkbox"
@@ -890,8 +819,8 @@
 						/>
 						<span>
 							{t(
-								'I am 18+ and consent for this session to encrypted storage, Shrota ASR & quality checks, human reviewer verification, and Nepali speech research/training (removable anytime).',
-								'म १८+ छु र यस सत्रका मेरा रेकर्डिङ सुरक्षित भण्डारण, श्रोता ASR र गुणस्तर जाँच, मानव प्रमाणीकरण तथा नेपाली वाक् अनुसन्धान/तालिममा प्रयोग गर्न सहमत छु (जुनसुकै बेला हटाउन मिल्ने)।'
+								'I am 18 or older. People may listen to my recording, keep it, and use it to train phones in Nepali. I can delete it any time.',
+								'म १८ वर्ष वा माथिको छु। मेरो आवाज सुरक्षित राख्न, मानिसले सुनेर जाँच्न र फोनलाई नेपाली सिकाउन तालिममा प्रयोग गर्न दिन्छु। म यो जुनसुकै बेला मेटाउन सक्छु।'
 							)}
 						</span>
 					</label>
@@ -899,213 +828,132 @@
 					{#if consentMissing && !consentAccepted}
 						<p id="{uid}-consent-err" class="field-error" role="alert">
 							{t(
-								'Please tick the required consent box above before recording.',
-								'रेकर्ड गर्नुअघि माथिको अनिवार्य सहमति बाकसमा चिह्न लगाउनुहोस्।'
+								'Tick the box above before recording.',
+								'रेकर्ड गर्नुअघि माथिको बाकसमा चिह्न लगाउनुहोस्।'
 							)}
 						</p>
 					{:else}
 						<span id="{uid}-consent-err" class="sr-only"></span>
 					{/if}
 
-					<!-- Separate, explicit, unchecked-by-default public dataset opt-in -->
-					<div class="optional-consents">
-						<label class="mini-checkbox">
-							<input type="checkbox" bind:checked={allowPublicDataset} disabled={submitting} />
-							<span>
-								{t(
-									'Optional: also allow my verified recordings in a future open public Nepali speech dataset.',
-									'ऐच्छिक: मेरा प्रमाणित रेकर्डिङ भविष्यको खुला सार्वजनिक नेपाली वाक् डेटासेटमा पनि समावेश गर्न अनुमति दिन्छु।'
-								)}
-							</span>
-						</label>
-
-						{#if user}
-							<label class="mini-checkbox">
-								<input type="checkbox" bind:checked={allowAttribution} disabled={submitting} />
+					<details class="read-more">
+						<summary>
+							<span>{t('Read more', 'थप पढ्नुहोस्')}</span>
+							<svg class="mini-chevron" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+								<path d="M6.5 9.5 12 15l5.5-5.5" />
+							</svg>
+						</summary>
+						<div class="read-more-body stack-sm">
+							<label class="optional-tick">
+								<input type="checkbox" bind:checked={allowPublicDataset} disabled={submitting} />
 								<span>
 									{t(
-										'Optional: credit my display name in dataset acknowledgements.',
-										'ऐच्छिक: डेटासेट आभार सूचीमा मेरो नाम उल्लेख गर्नुहोस्।'
+										'Optional: allow my accepted recordings in an open public Nepali voice collection.',
+										'ऐच्छिक: मेरा स्वीकृत रेकर्डिङ भविष्यको खुला सार्वजनिक नेपाली आवाज सङ्ग्रहमा पनि राख्न दिन्छु।'
 									)}
 								</span>
 							</label>
-						{/if}
-					</div>
-				</div>
-			{/if}
 
-			{#if needsTurnstile && features?.turnstileSiteKey}
-				<TurnstileWidget
-					siteKey={features.turnstileSiteKey}
-					onToken={(tok) => (turnstileToken = tok)}
-					resetKey={turnstileReset}
-				/>
-			{/if}
+							{#if user}
+								<label class="optional-tick">
+									<input type="checkbox" bind:checked={allowAttribution} disabled={submitting} />
+									<span>
+										{t(
+											'Optional: show my display name in the thank-you list.',
+											'ऐच्छिक: आभार सूचीमा मेरो नाम देखाउनुहोस्।'
+										)}
+									</span>
+								</label>
+							{/if}
 
-			<!-- Read & Record quick-flow toggle -->
-			{#if studioMode === 'read_aloud'}
-				<ExpressiveToggle
-					variant="switch"
-					checked={autoSendRead}
-					onchange={(next) => (autoSendRead = next)}
-					label={t('Stop & send automatically', 'रोक्नेबित्तिकै स्वतः पठाउनुहोस्')}
-					description={t(
-						'Turn off to listen and review before sending.',
-						'पठाउनुअघि सुन्न र जाँच्न चाहेमा बन्द गर्नुहोस्।'
-					)}
-					disabled={submitting}
-					lang={locale}
-				/>
-			{/if}
-
-			<!-- Recorder -->
-			{#key `${studioMode}:${currentPrompt.id}:${attempt}`}
-				<VoiceRecorder
-					{locale}
-					minSeconds={currentPrompt.minSeconds || (studioMode === 'natural_speech' ? 2 : 1)}
-					maxSeconds={currentPrompt.maxSeconds || (studioMode === 'natural_speech' ? 25 : 15)}
-					primary
-					autoSubmit={studioMode === 'read_aloud' && autoSendRead}
-					hideValidTake={studioMode === 'read_aloud' && autoSendRead && !submitProblem}
-					disabled={submitting || consentState === 'failed'}
-					beforeStart={ensureReadyToRecord}
-					onTake={handleTake}
-				/>
-			{/key}
-
-			{#if submitting}
-				<div class="status-banner" role="status" aria-live="polite">
-					<ExpressiveLoadingIndicator
-						size="md"
-						contained={true}
-						label={t('Uploading recording', 'रेकर्डिङ अपलोड हुँदैछ')}
-					/>
-					<span>{t('Uploading and checking audio quality…', 'अपलोड र अडियो गुणस्तर जाँच हुँदैछ…')}</span>
-				</div>
-			{/if}
-
-			<!-- Mode B: Natural Speech Editable Devanagari Transcript + DevanagariHelperStrip -->
-			{#if studioMode === 'natural_speech' && take && take.errors.length === 0}
-				<div class="natural-transcript stack-sm">
-					{#if transcribing}
-						<div class="status-banner" role="status" aria-live="polite">
-							<ExpressiveLoadingIndicator
-								size="md"
-								contained={true}
-								label={t('Transcribing with Shrota', 'श्रोताबाट पाठ तयार हुँदैछ')}
-							/>
-							<span>
-								{t(
-									'Generating a draft Devanagari transcript with Shrota…',
-									'श्रोताबाट मस्यौदा देवनागरी पाठ तयार हुँदैछ…'
-								)}
-							</span>
+							{#if consent}
+								<div class="legal-text stack-sm">
+									{#if consent.body.intro}<p>{consent.body.intro}</p>{/if}
+									<ul>
+										{#if consent.body.adultConfirmed}<li>{consent.body.adultConfirmed}</li>{/if}
+										{#if consent.body.store}<li>{consent.body.store}</li>{/if}
+										{#if consent.body.asrAnalysis}<li>{consent.body.asrAnalysis}</li>{/if}
+										{#if consent.body.humanReview}<li>{consent.body.humanReview}</li>{/if}
+										{#if consent.body.trainingEval}<li>{consent.body.trainingEval}</li>{/if}
+										{#if consent.body.publicDataset}<li>{consent.body.publicDataset}</li>{/if}
+										{#if consent.body.attribution}<li>{consent.body.attribution}</li>{/if}
+									</ul>
+									{#if consent.body.deletion}<p>{consent.body.deletion}</p>{/if}
+								</div>
+							{/if}
 						</div>
-					{:else if transcribeNote}
-						<p class="draft-note">{transcribeNote}</p>
-					{/if}
-
-					<div class="form-field">
-						<label for="{uid}-transcript">
-							{t(
-								'What you spoke (edit to match your exact Nepali words)',
-								'तपाईंले के बोल्नुभयो (आफूले बोलेका ठ्याक्कै नेपाली शब्द मिल्ने गरी सम्पादन गर्नुहोस्)'
-							)}
-						</label>
-						<textarea
-							id="{uid}-transcript"
-							rows="3"
-							lang="ne"
-							class="deva-textarea"
-							bind:this={transcriptEl}
-							bind:value={contributorTranscript}
-							oninput={() => (submitProblem = '')}
-							disabled={submitting}
-							placeholder={t(
-								'Write or correct your spoken Nepali sentence in Devanagari…',
-								'तपाईंले बोल्नुभएको नेपाली वाक्य देवनागरीमा लेख्नुहोस् वा सच्याउनुहोस्…'
-							)}
-						></textarea>
-					</div>
-
-					<DevanagariHelperStrip
-						defaultOpen={true}
-						onInsert={insertIntoTranscript}
-						onReplace={replaceTranscript}
-						targetLabel={t('Inserts into your spoken transcript', 'तपाईंको बोलिएको पाठमा थपिन्छ')}
-					/>
-				</div>
-			{/if}
-
-			{#if submitProblem}
-				<div class="callout callout-crimson" role="alert">
-					<p>{submitProblem}</p>
-				</div>
-			{/if}
-
-			<!-- Submit & Skip Action Bar -->
-			<div class="studio-actions">
-				{#if take && take.errors.length === 0 && (studioMode === 'natural_speech' || !autoSendRead || Boolean(submitProblem))}
-					<button
-						type="button"
-						class="btn btn-primary"
-						disabled={submitting || transcribing || !consent || (needsTurnstile && !turnstileToken)}
-						onclick={() => void submitTake(take)}
-					>
-						{#if submitting}
-							<ExpressiveLoadingIndicator size="sm" label={t('Sending', 'पठाउँदै')} />
-							<span>{t('Sending…', 'पठाउँदै…')}</span>
-						{:else if studioMode === 'natural_speech'}
-							{t('Submit natural speech', 'स्वाभाविक बोली पठाउनुहोस्')}
-						{:else}
-							{t('Send recording', 'रेकर्डिङ पठाउनुहोस्')}
-						{/if}
-					</button>
+					</details>
 				{/if}
-
-				<button
-					type="button"
-					class="btn btn-outline"
-					disabled={submitting || prompts.length < 2}
-					onclick={() => void skipPrompt()}
-				>
-					{t('Skip prompt', 'अर्को वाक्यमा जानुहोस्')}
-				</button>
 			</div>
 		{/if}
 
-		<!-- Voluntary Speaker Diversity Card -->
-		<SpeakerProfileCard
-			{locale}
-			signedIn={user !== null}
-			onChange={(next) => (speakerProfile = next)}
-		/>
-
-		<!-- Expandable full voice-v2 consent & withdrawal disclosure -->
-		<details class="consent-disclosure">
-			<summary>
-				{t('Full voice-v2 consent & withdrawal notice', 'पूर्ण voice-v2 सहमति र फिर्ता लिने सूचना')}
+		<!-- Everything secondary goes under one quiet More -->
+		<details class="quiet-details more-menu">
+			<summary class="more-summary">
+				<span>{t('More', 'थप विकल्प')}</span>
+				<svg class="chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+					<path d="M6.5 9.5 12 15l5.5-5.5" />
+				</svg>
 			</summary>
-			<div class="disclosure-body">
-				{#if consent}
-					<p>{consent.body.intro}</p>
-					<ul>
-						{#if consent.body.adultConfirmed}<li>{consent.body.adultConfirmed}</li>{/if}
-						{#if consent.body.store}<li>{consent.body.store}</li>{/if}
-						{#if consent.body.asrAnalysis}<li>{consent.body.asrAnalysis}</li>{/if}
-						{#if consent.body.humanReview}<li>{consent.body.humanReview}</li>{/if}
-						{#if consent.body.trainingEval}<li>{consent.body.trainingEval}</li>{/if}
-						{#if consent.body.publicDataset}<li>{consent.body.publicDataset}</li>{/if}
-						{#if consent.body.attribution}<li>{consent.body.attribution}</li>{/if}
-					</ul>
-					<p>{consent.body.deletion}</p>
-				{:else}
-					<p>
-						{t(
-							'Recordings are encrypted, never used for speaker identification or voice cloning, and can be withdrawn or deleted anytime from Voice Lab or your Profile.',
-							'रेकर्डिङ एन्क्रिप्टेड हुन्छन्, वक्ता पहिचान वा भ्वाइस क्लोनिङमा कहिल्यै प्रयोग हुँदैनन्, र जुनसुकै बेला भ्वाइस ल्याब वा प्रोफाइलबाट हटाउन मिल्छ।'
+
+			<div class="details-body stack-md">
+				<div class="more-group stack-sm">
+					<span class="group-label">{t('How to speak', 'कसरी बोल्ने')}</span>
+					<ConnectedButtonGroup
+						items={studioModeItems}
+						value={studioMode}
+						onchange={(next) => switchStudioMode(next as VoiceRecordingMode)}
+						ariaLabel={t('How to speak', 'कसरी बोल्ने')}
+						size="md"
+						variant="primary"
+						wrap={true}
+					/>
+				</div>
+
+				{#if studioMode === 'read_aloud'}
+					<div class="more-group stack-sm">
+						<span class="group-label">{t('Kind of sentence', 'वाक्यको प्रकार')}</span>
+						<div class="kind-chips" role="group" aria-label={t('Kind of sentence', 'वाक्यको प्रकार')}>
+							{#each READ_SENTENCE_KINDS as kind (kind.id)}
+								<button
+									type="button"
+									class={['chip kind-chip', selectedCategory === kind.id && 'active']}
+									aria-pressed={selectedCategory === kind.id}
+									disabled={submitting}
+									onclick={() => (selectedCategory = kind.id)}
+								>
+									{t(kind.en, kind.ne)}
+								</button>
+							{/each}
+						</div>
+					</div>
+
+					<ExpressiveToggle
+						variant="switch"
+						checked={autoSendRead}
+						onchange={(next) => (autoSendRead = next)}
+						label={t('Send right after stopping', 'रोक्नेबित्तिकै पठाउनुहोस्')}
+						description={t(
+							'Turn off to listen before sending.',
+							'पठाउनुअघि सुन्न चाहेमा बन्द गर्नुहोस्।'
 						)}
-					</p>
+						disabled={submitting}
+						lang={locale}
+					/>
+				{/if}
+
+				<SpeakerProfileCard
+					{locale}
+					signedIn={user !== null}
+					onChange={(next) => (speakerProfile = next)}
+				/>
+
+				{#if onSwitchToVerify}
+					<div class="more-listen">
+						<button type="button" class="btn btn-outline" onclick={onSwitchToVerify}>
+							{t('Listen to others', 'अरूको आवाज सुन्नुहोस्')}
+						</button>
+					</div>
 				{/if}
 			</div>
 		</details>
@@ -1116,145 +964,133 @@
 	.voice-studio {
 		width: 100%;
 		min-width: 0;
-	}
-
-	.studio-topbar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 0.75rem 1.25rem;
-	}
-
-	.mode-switch-wrap {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.35rem;
-		min-width: 0;
+		gap: 1.1rem;
 	}
 
-	.mode-caption {
+	.signed-out {
+		align-items: flex-start;
+	}
+
+	.why-line {
+		margin: 0;
+		font-size: 1.02rem;
+		line-height: 1.6;
+		color: var(--ink-secondary);
+	}
+
+	.example-block {
+		width: 100%;
+		padding: 0.25rem 0 0.25rem 1rem;
+		border-left: 3px solid var(--border-subtle);
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+	}
+
+	.example-label {
 		font-size: var(--type-meta);
+		font-weight: 600;
 		color: var(--ink-muted);
 	}
 
-	.studio-status-pills {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
+	.example-sentence {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: clamp(1.3rem, 4.4vw, 1.7rem);
+		font-weight: 700;
+		line-height: 1.55;
+		color: var(--ink-primary);
 	}
 
-	.sent-pill {
-		display: inline-flex;
+	.sign-in-btn {
+		min-height: 48px;
+		padding-inline: 1.6rem;
+		font-size: 1rem;
+	}
+
+	.mode-bar {
+		display: flex;
 		align-items: center;
-		gap: 0.3rem;
-		padding: 0.32rem 0.82rem;
-		border-radius: var(--radius-pill);
-		background: var(--status-success-bg);
-		color: var(--status-success);
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+
+	.mode-note {
 		font-size: var(--type-meta);
-		font-weight: 700;
+		font-weight: 600;
+		color: var(--ink-muted);
+	}
+
+	.text-action {
+		min-height: 44px;
+		padding: 0.25rem 0.5rem;
+		border: 0;
+		background: transparent;
+		color: var(--accent-primary-text);
+		font-size: var(--type-meta);
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.text-action:hover {
+		text-decoration: underline;
+	}
+
+	.sent-line {
+		margin: 0;
+		text-align: center;
+		font-size: var(--type-meta);
+		font-weight: 600;
+		color: var(--status-success);
 		font-variant-numeric: tabular-nums;
 	}
 
-	.diversity-cue {
-		margin: 0;
-		padding: 0.62rem 0.95rem;
-		border-radius: var(--radius-lg);
-		background: var(--surface-container);
-		font-size: var(--type-meta);
-		color: var(--ink-secondary);
-	}
-
-	.category-strip {
+	.loading-row {
 		display: flex;
-		flex-wrap: nowrap;
-		gap: 0.4rem;
-		overflow-x: auto;
-		overscroll-behavior-x: contain;
-		padding-bottom: 0.25rem;
-		scrollbar-width: thin;
-	}
-
-	@media (min-width: 54rem) {
-		.category-strip {
-			flex-wrap: wrap;
-			overflow-x: visible;
-		}
-	}
-
-	.cat-chip {
-		min-height: 36px;
-		padding: 0.32rem 0.82rem;
-		border-radius: var(--shape-morph-active);
-		border: 1px solid transparent;
-		background: var(--surface-container);
-		color: var(--ink-secondary);
-		font-size: 0.84rem;
-		font-weight: 600;
-		white-space: nowrap;
-		flex-shrink: 0;
-		cursor: pointer;
-		touch-action: manipulation;
-		transition:
-			background-color var(--motion-effects-fast),
-			color var(--motion-effects-fast),
-			border-radius var(--motion-spatial-fast);
-	}
-
-	@media (hover: hover) and (pointer: fine) {
-		.cat-chip:hover:not(.active):not(:disabled) {
-			background: var(--surface-container-high);
-			color: var(--ink-primary);
-		}
-	}
-
-	.cat-chip.active {
-		border-radius: var(--radius-pill);
-		background: var(--secondary-container);
-		color: var(--on-secondary-container);
-	}
-
-	.prompt-well {
-		background: var(--surface-container-lowest);
-		border-radius: var(--radius-xl);
-		box-shadow: var(--shadow-tonal);
-		padding: clamp(1.15rem, 2.5vw, 1.7rem);
-		display: flex;
-		flex-direction: column;
-		gap: 0.7rem;
-	}
-
-	.loading-well {
-		flex-direction: row;
 		align-items: center;
-		gap: 0.85rem;
+		justify-content: center;
+		gap: 0.75rem;
+		padding: 0.75rem 0;
 		color: var(--ink-secondary);
+		font-size: var(--type-ui);
 		font-weight: 500;
 	}
 
-	.prompt-meta-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.45rem 0.75rem;
+	.state-block {
+		padding: 0.75rem 0;
+		align-items: flex-start;
 	}
 
-	.coverage-pill {
-		font-size: 0.78rem;
-		font-weight: 600;
-		padding: 0.2rem 0.68rem;
-		border-radius: var(--radius-pill);
-		background: var(--surface-container);
-		color: var(--ink-secondary);
+	.state-block p {
+		margin: 0;
+	}
+
+	.stage {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 1.15rem;
+	}
+
+	.sentence-area {
+		width: 100%;
+		text-align: center;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		padding: 0.25rem 0;
+	}
+
+	.sentence-area:focus {
+		outline: none;
 	}
 
 	.prompt-text {
 		margin: 0;
 		font-family: var(--font-display);
-		font-size: clamp(1.45rem, 2.8vw, 2.05rem);
+		font-size: clamp(1.45rem, 4.8vw, 2.05rem);
 		font-weight: 700;
 		line-height: 1.55;
 		color: var(--ink-primary);
@@ -1263,152 +1099,198 @@
 
 	.prompt-sub {
 		margin: 0;
-		font-size: 0.92rem;
+		font-size: 0.94rem;
 		color: var(--ink-secondary);
 	}
 
-	.consent-block {
+	.natural-transcript {
 		width: 100%;
-	}
-
-	.required-consent {
-		cursor: pointer;
-		color: var(--ink-primary);
-		font-size: var(--type-ui);
-		line-height: 1.5;
-		background: var(--surface-container);
-		border-color: var(--outline-hairline);
-		border-radius: var(--radius-lg);
-	}
-
-	.optional-consents {
-		display: flex;
-		flex-direction: column;
-		gap: 0.4rem;
-		padding-left: 0.25rem;
-	}
-
-	.mini-checkbox {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.55rem;
-		cursor: pointer;
-		font-size: var(--type-meta);
-		color: var(--ink-secondary);
-		line-height: 1.45;
-	}
-
-	.mini-checkbox input[type='checkbox'] {
-		margin-top: 0.18rem;
-		width: 1rem;
-		height: 1rem;
-		accent-color: var(--accent-primary);
-		flex-shrink: 0;
-	}
-
-	.field-error {
-		margin: 0;
-		font-size: var(--type-ui);
-		font-weight: 600;
-		color: var(--status-danger);
-	}
-
-	.status-banner {
-		display: flex;
-		align-items: center;
-		gap: 0.85rem;
-		padding: 0.85rem 1.05rem;
-		border-radius: var(--radius-xl);
-		background: var(--surface-container);
-		color: var(--ink-primary);
-		font-size: var(--type-ui);
-		font-weight: 600;
 	}
 
 	.draft-note {
 		margin: 0;
 		font-size: var(--type-meta);
 		color: var(--ink-secondary);
-		background: var(--surface-container);
-		padding: 0.6rem 0.85rem;
-		border-radius: var(--radius-md);
 	}
 
-	.deva-textarea {
-		font-size: 1.15rem;
-		line-height: 1.7;
-		min-height: 5.5rem;
-	}
-
-	.studio-actions {
+	.stage-actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.65rem;
-		padding-top: 0.65rem;
-		border-top: 1px solid var(--outline-hairline);
+		justify-content: center;
+		gap: 0.5rem 0.9rem;
 	}
 
-	.mic-test-box {
-		width: 100%;
-		padding-top: 0.55rem;
-		border-top: 1px solid var(--outline-hairline);
-	}
-
-	.small-label {
-		margin: 0 0 0.5rem;
-		font-size: var(--type-meta);
-		font-weight: 600;
-		color: var(--ink-muted);
-	}
-
-	.consent-disclosure {
-		font-size: var(--type-meta);
-		color: var(--ink-muted);
-	}
-
-	.consent-disclosure summary {
-		cursor: pointer;
-		font-weight: 600;
+	.another-btn {
 		color: var(--ink-secondary);
-		padding: 0.25rem 0;
 	}
 
-	.disclosure-body {
-		margin-top: 0.5rem;
-		padding: 0.95rem 1.1rem;
-		border-radius: var(--radius-lg);
-		background: var(--surface-container);
+	.consent-area {
+		border-top: 1px solid var(--outline-hairline);
+		padding-top: 0.85rem;
 		display: flex;
 		flex-direction: column;
-		gap: 0.45rem;
+		gap: 0.15rem;
+	}
+
+	.consent-line {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.7rem;
+		min-height: 44px;
+		font-size: 0.9rem;
+		line-height: 1.5;
+		color: var(--ink-primary);
+		cursor: pointer;
+	}
+
+	.consent-line input[type='checkbox'],
+	.optional-tick input[type='checkbox'] {
+		flex-shrink: 0;
+		width: 1.25rem;
+		height: 1.25rem;
+		margin-top: 0.12rem;
+		accent-color: var(--accent-primary);
+	}
+
+	.field-error {
+		margin: 0;
+		padding-left: 1.95rem;
+		font-size: var(--type-ui);
+		font-weight: 600;
+		color: var(--status-danger);
+	}
+
+	.read-more {
+		padding-left: 1.95rem;
+		font-size: var(--type-meta);
+		color: var(--ink-muted);
+	}
+
+	.read-more summary {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		min-height: 44px;
+		font-weight: 600;
+		color: var(--ink-secondary);
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.read-more summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.mini-chevron {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		transition: transform var(--motion-spatial-fast);
+	}
+
+	.read-more[open] > summary .mini-chevron {
+		transform: rotate(180deg);
+	}
+
+	.read-more-body {
+		padding: 0.45rem 0 0.25rem;
+	}
+
+	.optional-tick {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.6rem;
+		min-height: 44px;
+		color: var(--ink-primary);
+		font-size: var(--type-meta);
+		line-height: 1.48;
+		cursor: pointer;
+	}
+
+	.legal-text {
+		padding-top: 0.4rem;
+		border-top: 1px solid var(--outline-hairline);
+		color: var(--ink-muted);
 		line-height: 1.55;
 	}
 
-	.disclosure-body p {
+	.legal-text p {
 		margin: 0;
-		color: var(--ink-secondary);
+		color: var(--ink-muted);
 	}
 
-	.disclosure-body ul {
+	.legal-text ul {
 		margin: 0;
-		padding-left: 1.25rem;
+		padding-left: 1.2rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
+	}
+
+	.quiet-details {
+		border-top: 1px solid var(--outline-hairline);
+		padding-top: 0.2rem;
+	}
+
+	.quiet-details > summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 44px;
+		font-size: var(--type-ui);
+		font-weight: 600;
 		color: var(--ink-secondary);
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.quiet-details > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.chevron {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		transition: transform var(--motion-spatial-fast);
+	}
+
+	.more-menu[open] > .more-summary .chevron {
+		transform: rotate(180deg);
+	}
+
+	.details-body {
+		padding-top: 0.75rem;
+	}
+
+	.group-label {
+		font-size: var(--type-meta);
+		font-weight: 600;
+		color: var(--ink-secondary);
+	}
+
+	.kind-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+	}
+
+	.kind-chip {
+		min-height: 44px;
+		padding-inline: 0.9rem;
+	}
+
+	.more-listen {
+		border-top: 1px solid var(--outline-hairline);
+		padding-top: 0.75rem;
 	}
 
 	.self-start {
 		align-self: flex-start;
-	}
-
-	@media (prefers-contrast: more) {
-		.cat-chip,
-		.prompt-well,
-		.status-banner,
-		.disclosure-body {
-			border: 1px solid var(--border-control);
-		}
 	}
 </style>

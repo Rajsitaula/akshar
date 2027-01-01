@@ -246,16 +246,18 @@
 
 <svelte:window onpagehide={cancel} />
 
-<div class="recorder" class:is-primary={primary}>
+<div class={['recorder', primary && 'is-primary']}>
 	{#if primary}
 		<div class="round-control">
 			<button
 				bind:this={button}
 				type="button"
 				data-no-haptic
-				class="record record-round"
-				class:is-recording={phase === 'recording'}
-				class:is-secondary={phase === 'recorded' && showingTake}
+				class={[
+					'record record-round',
+					phase === 'recording' && 'is-recording',
+					phase === 'recorded' && showingTake && 'is-secondary'
+				]}
 				disabled={disabled || phase === 'processing'}
 				aria-label={buttonLabel}
 				onclick={press}
@@ -313,7 +315,7 @@
 		</div>
 	{/if}
 
-	<p class="status" class:empty={!statusText} role="status">{statusText}</p>
+	<p class={['status', !statusText && 'empty']} role="status">{statusText}</p>
 
 	{#if phase === 'recording' || phase === 'processing'}
 		<div class="meter" aria-hidden="true">
