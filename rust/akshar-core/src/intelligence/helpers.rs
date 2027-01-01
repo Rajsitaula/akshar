@@ -18,8 +18,6 @@
 //! - Nepali phonetic romanization, loose keys, skeletons, and edit similarity
 //! - Insertion-ordered string map (`OrderedMap`) matching Kotlin `LinkedHashMap` iteration order
 
-#![allow(dead_code)]
-
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -37,28 +35,16 @@ pub const EXTENDED_BLOCK_END: char = '\u{A8FF}';
 
 pub const CANDRABINDU: char = '\u{0901}';
 pub const ANUSVARA: char = '\u{0902}';
-pub const VISARGA: char = '\u{0903}';
 pub const NUKTA: char = '\u{093C}';
 pub const AVAGRAHA: char = '\u{093D}';
-pub const VOWEL_SIGN_AA: char = '\u{093E}';
 pub const VOWEL_SIGN_I: char = '\u{093F}';
-pub const VOWEL_SIGN_II: char = '\u{0940}';
-pub const VOWEL_SIGN_U: char = '\u{0941}';
-pub const VOWEL_SIGN_UU: char = '\u{0942}';
-pub const VOWEL_SIGN_VOCALIC_R: char = '\u{0943}';
 pub const VOWEL_SIGN_E: char = '\u{0947}';
-pub const VOWEL_SIGN_AI: char = '\u{0948}';
-pub const VOWEL_SIGN_O: char = '\u{094B}';
 pub const VOWEL_SIGN_AU: char = '\u{094C}';
 pub const VIRAMA: char = '\u{094D}';
 pub const OM: char = '\u{0950}';
-pub const DANDA: char = '\u{0964}';
-pub const DOUBLE_DANDA: char = '\u{0965}';
 pub const DIGIT_ZERO: char = '\u{0966}';
 pub const DIGIT_NINE: char = '\u{096F}';
 
-pub const LETTER_KA: char = '\u{0915}';
-pub const LETTER_HA: char = '\u{0939}';
 pub const LETTER_RA: char = '\u{0930}';
 pub const LETTER_RRA: char = '\u{0931}';
 
@@ -74,20 +60,10 @@ pub const fn is_devanagari(c: char) -> bool {
 }
 
 #[inline]
-pub const fn is_devanagari_u16(c: u16) -> bool {
-    (c >= 0x0900 && c <= 0x097F) || (c >= 0xA8E0 && c <= 0xA8FF)
-}
-
-#[inline]
 pub const fn is_consonant(c: char) -> bool {
     (c >= '\u{0915}' && c <= '\u{0939}')
         || (c >= '\u{0958}' && c <= '\u{095F}')
         || (c >= '\u{0979}' && c <= '\u{097F}')
-}
-
-#[inline]
-pub const fn is_consonant_u16(c: u16) -> bool {
-    (c >= 0x0915 && c <= 0x0939) || (c >= 0x0958 && c <= 0x095F) || (c >= 0x0979 && c <= 0x097F)
 }
 
 #[inline]
@@ -108,18 +84,6 @@ pub const fn is_dependent_vowel(c: char) -> bool {
         || (c >= '\u{0955}' && c <= '\u{0957}')
         || c == '\u{0962}'
         || c == '\u{0963}'
-}
-
-#[inline]
-pub const fn is_dependent_vowel_u16(c: u16) -> bool {
-    c == 0x093A
-        || c == 0x093B
-        || (c >= 0x093E && c <= 0x094C)
-        || c == 0x094E
-        || c == 0x094F
-        || (c >= 0x0955 && c <= 0x0957)
-        || c == 0x0962
-        || c == 0x0963
 }
 
 #[inline]

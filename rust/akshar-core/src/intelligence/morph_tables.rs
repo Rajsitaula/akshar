@@ -623,11 +623,6 @@ impl VerbParadigmData {
         &self.node_matches[node]
     }
 
-    #[allow(dead_code)]
-    pub fn node_count(&self) -> usize {
-        self.letters.len()
-    }
-
     pub fn matches_of_class(&self, cls: StemClass) -> Vec<&ParadigmMatch> {
         self.matches.iter().filter(|m| m.cls == cls).collect()
     }

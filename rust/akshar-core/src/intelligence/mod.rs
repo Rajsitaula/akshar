@@ -38,6 +38,7 @@ pub use context::{
     ContextTableRows, PreviousWordKind, PreviousWordKinds, RomanContextClassTable,
     RomanContextConfig, RomanContextRule,
 };
+pub use morph_tables::FormCell;
 pub use morphology::{
     GeneratedForm, GeneratorOptions, GeneratorRefusal, LemmaClass, Morph, MorphAnalysis, MorphTag,
     MorphWeights, NepaliFormGenerator, NepaliMorphology, NepaliMorphologyEngine, NominalMorphology,

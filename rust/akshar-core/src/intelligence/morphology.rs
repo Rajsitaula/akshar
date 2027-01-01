@@ -240,7 +240,7 @@ pub struct MorphAnalysis {
     pub confidence: f64,
     pub spelling: Spelling,
     pub verb: Option<VerbFeatures>,
-    pub(crate) participle: Option<VerbFeatures>,
+    pub participle: Option<VerbFeatures>,
 }
 
 impl MorphAnalysis {
