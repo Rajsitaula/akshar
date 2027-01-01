@@ -414,28 +414,30 @@ impl CoreLexicon {
                 .of(LexiconFeature::GlideTyping, e.flags, allow_offensive)
                 .candidate_use
         };
-        let mut merged: HashMap<String, LexiconEntry> =
-            HashMap::with_capacity(limit.min(self.word_count().max(16)) * 2);
+        let mut list: Vec<LexiconEntry> = Vec::with_capacity(
+            limit
+                .min(self.word_count())
+                .saturating_add(self.entries.len()),
+        );
         for entry in &self.entries {
             let whole = match bin {
                 None => entry.clone(),
-                Some(b) => self
-                    .merge_with_bin(Some(entry), b.entry(&entry.word))
-                    .unwrap_or_else(|| entry.clone()),
+                Some(b) => match b.entry_with_record_flag(&entry.word) {
+                    Some((be, true)) => merge_entry(Some(entry), Some(be)).unwrap(),
+                    _ => entry.clone(),
+                },
             };
             if use_of(&whole) >= CandidateUse::Penalized {
-                merged.insert(entry.word.clone(), whole);
+                list.push(whole);
             }
         }
         if let Some(b) = bin {
             for entry in b.top_entries(limit, allow_offensive) {
-                if merged.contains_key(&entry.word) || self.by_word.contains_key(&entry.word) {
-                    continue;
+                if !self.by_word.contains_key(&entry.word) {
+                    list.push(entry);
                 }
-                merged.insert(entry.word.clone(), entry);
             }
         }
-        let mut list: Vec<LexiconEntry> = merged.into_values().collect();
         list.sort_by(|a, b| {
             let a_norm = u8::from(use_of(a) == CandidateUse::Normal);
             let b_norm = u8::from(use_of(b) == CandidateUse::Normal);
@@ -1346,28 +1348,30 @@ impl NepaliLexiconStore for CoreLexicon {
                 .of(LexiconFeature::GlideTyping, e.flags, allow_offensive)
                 .candidate_use
         };
-        let mut merged: HashMap<String, LexiconEntry> =
-            HashMap::with_capacity(limit.min(self.word_count().max(16)) * 2);
+        let mut list: Vec<LexiconEntry> = Vec::with_capacity(
+            limit
+                .min(self.word_count())
+                .saturating_add(self.entries.len()),
+        );
         for entry in &self.entries {
             let whole = match bin {
                 None => entry.clone(),
-                Some(b) => self
-                    .merge_with_bin(Some(entry), b.entry(&entry.word))
-                    .unwrap_or_else(|| entry.clone()),
+                Some(b) => match b.entry_with_record_flag(&entry.word) {
+                    Some((be, true)) => merge_entry(Some(entry), Some(be)).unwrap(),
+                    _ => entry.clone(),
+                },
             };
             if use_of(&whole) >= CandidateUse::Penalized {
-                merged.insert(entry.word.clone(), whole);
+                list.push(whole);
             }
         }
         if let Some(b) = bin {
             for entry in b.swipe_entries(limit, min_frequency, allow_offensive) {
-                if merged.contains_key(&entry.word) || self.by_word.contains_key(&entry.word) {
-                    continue;
+                if !self.by_word.contains_key(&entry.word) {
+                    list.push(entry);
                 }
-                merged.insert(entry.word.clone(), entry);
             }
         }
-        let mut list: Vec<LexiconEntry> = merged.into_values().collect();
         list.sort_by(|a, b| {
             b.frequency
                 .cmp(&a.frequency)

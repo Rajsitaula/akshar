@@ -766,19 +766,28 @@ impl EnglishLexicon {
         if n == 0 {
             return None;
         }
-        if trimmed.is_ascii() {
-            if n <= 64 {
-                let mut stack = [0u8; 64];
-                for i in 0..n {
-                    stack[i] = bytes[i].to_ascii_lowercase();
-                }
-                return self.index_of_bytes(&stack[..n]);
+        let mut has_upper = false;
+        for &b in bytes {
+            if b >= 0x80 {
+                // Dictionary keys are purely ASCII, so any non-ASCII trimmed word is absent.
+                return None;
             }
-            let lower = trimmed.to_ascii_lowercase();
-            return self.index_of_bytes(lower.as_bytes());
+            if b.is_ascii_uppercase() {
+                has_upper = true;
+            }
         }
-        // Dictionary keys are purely ASCII, so any non-ASCII trimmed word is absent.
-        None
+        if !has_upper {
+            return self.index_of_bytes(bytes);
+        }
+        if n <= 64 {
+            let mut stack = [0u8; 64];
+            for i in 0..n {
+                stack[i] = bytes[i].to_ascii_lowercase();
+            }
+            return self.index_of_bytes(&stack[..n]);
+        }
+        let lower = trimmed.to_ascii_lowercase();
+        self.index_of_bytes(lower.as_bytes())
     }
 
     #[inline]

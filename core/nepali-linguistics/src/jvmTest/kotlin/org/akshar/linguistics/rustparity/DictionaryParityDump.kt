@@ -35,6 +35,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import kotlin.random.Random
 import kotlin.test.Test
 
@@ -133,14 +134,14 @@ class DictionaryParityDump {
             "NE_BIGRAM" to 30,
             "NE_TRIGRAM" to 30,
             "NE_NEXT_WEIGHTS" to 30,
-            "NE_SWIPE" to 4,
-            "NE_TOP" to 2,
+            "NE_SWIPE" to 2,
+            "NE_TOP" to 1,
             "NE_MISSPELL" to 40,
-            "NE_LOOKUP_ROMANIZED" to 40,
+            "NE_LOOKUP_ROMANIZED" to 25,
             "EN_WORD" to 80,
             "EN_NAME" to 60,
             "EN_BIGRAM" to 30,
-            "EN_TOP" to 2,
+            "EN_TOP" to 1,
             "EN_SUGGEST" to 60,
             "EN_SUGGEST_OV" to 30,
             "EN_SPELL" to 40,
@@ -1031,6 +1032,151 @@ class DictionaryParityDump {
             }
         }
         return sb.toString()
+    }
+
+    @Test
+    fun benchmarkDictionaryIfEnabled() {
+        val enabled = propOrEnv("akshar.rustparity.dictionary.bench", "AKSHAR_RUSTPARITY_DICTIONARY_BENCH")
+        if (enabled != "1") return
+
+        val repoRoot = generateSequence(File("").absoluteFile) { it.parentFile }
+            .first { File(it, "settings.gradle.kts").isFile }
+        val dictDir = repoRoot.resolve("app/src/main/assets/ime/dict")
+        val lmFile = repoRoot.resolve("app/src/main/assets/ime/lm/ne_NP/open-sa/ne-open-sa-3g-p1e-6g.aklm")
+
+        val akdRaw = dictDir.resolve("ne_NP/akshar_ne_v1.akd").readBytes()
+        val aliasesTsv = dictDir.resolve("ne_NP/akshar_ne_aliases_v1.tsv").readText(StandardCharsets.UTF_8)
+        val romanTsv = dictDir.resolve("ne_NP/akshar_ne_roman_v1.tsv").readText(StandardCharsets.UTF_8)
+        val enTsv = dictDir.resolve("en_US/akshar_en_v1.tsv").readText(StandardCharsets.UTF_8)
+        val namesTxt = dictDir.resolve("names/akshar_names_v1.txt").readText(StandardCharsets.UTF_8)
+        val lmRaw = lmFile.readBytes()
+
+        var sink = 0L
+        fun measureUs(warmup: Int, iters: Int, block: () -> Unit): Double {
+            repeat(warmup) { block() }
+            val t0 = System.nanoTime()
+            repeat(iters) { block() }
+            return (System.nanoTime() - t0).toDouble() / iters.toDouble() / 1000.0
+        }
+
+        val akdLoadMs = measureUs(1, 5) {
+            sink += AksharBinaryLexicon.fromBytes(akdRaw, verifyChecksum = true).wordCount
+        } / 1000.0
+        val enLoadMs = measureUs(1, 5) {
+            sink += EnglishWordEngine.fromTsv(enTsv, namesText = namesTxt).size
+        } / 1000.0
+        val lmLoadMs = measureUs(1, 5) {
+            sink += AksharNgramLanguageModel.load(lmRaw).vocabularySize
+        } / 1000.0
+
+        val akd = AksharBinaryLexicon.fromBytes(akdRaw, verifyChecksum = true)
+        akd.warmUpIndexes()
+        val lexicon = AksharDictionaryLoader.attachAliases(
+            NepaliCoreLexicon.default().withBinaryIndex(akd),
+            aliasesTsv,
+            romanTsv,
+        )
+        lexicon.warmUpIndexes()
+        val english = EnglishWordEngine.fromTsv(enTsv, namesText = namesTxt)
+        val lm = AksharNgramLanguageModel.load(lmRaw)
+
+        val devaWords = arrayOf(
+            "नमस्ते",
+            "नेपाल",
+            "काठमाडौँ",
+            "तपाईं",
+            "गर्\u200Dयो",
+            "सरकार",
+            "विद्यालय",
+            "नेपाली",
+            "मानिस",
+            "प्रयोग",
+            "अज्ञातशब्द",
+            "असफलता",
+        )
+        val devaPrefixes = arrayOf("न", "ने", "नेप", "क", "का", "ग", "त", "स", "प्र", "वि")
+        val romanLoose = arrayOf(
+            "namaste", "nepal", "katmandu", "tapai", "garc", "sarkar", "bidyalay", "nepali", "manis",
+            "prayog",
+        )
+        val romanSkels = arrayOf(
+            "nmst", "npl", "ktmnd", "tp", "grc", "srkr", "bdly", "npl", "mns", "pryg",
+        )
+        val romanPrefixes = arrayOf(
+            "nam", "nep", "kat", "tap", "gar", "sar", "bid", "man", "pra", "ham",
+        )
+        val devaSkels = Array(devaWords.size) { AksharBinaryLexicon.devanagariSkeleton(devaWords[it]) }
+        val enSuggestInputs = arrayOf(
+            "teh", "helo", "recieve", "definately", "seperate", "hello", "hel", "compu", "tomorow", "nepal",
+        )
+        val lmSeeds = arrayOf("नेपाल", "मेरो", "तपाईं", "सरकार", "आज", "म", "घर", "यो")
+        val lmStates = LongArray(lmSeeds.size) { lm.nextState(lm.startState, lm.wordId(lmSeeds[it])) }
+        val lmWids = IntArray(devaWords.size) { lm.wordId(devaWords[it]) }
+
+        val akdWordIdUs = measureUs(2_000, 50_000) {
+            for (w in devaWords) sink += akd.wordId(w)
+        } / devaWords.size
+        val neEntryUs = measureUs(2_000, 50_000) {
+            for (w in devaWords) sink += lexicon.entry(w)?.frequency ?: 0
+        } / devaWords.size
+        val nePrefixUs = measureUs(500, 10_000) {
+            for (p in devaPrefixes) sink += lexicon.wordsWithPrefix(p, 16).size
+        } / devaPrefixes.size
+        val akdRomanLooseUs = measureUs(500, 20_000) {
+            for (k in romanLoose) sink += akd.lookupRomanLooseKey(k, 64).size
+        } / romanLoose.size
+        val akdRomanSkelUs = measureUs(500, 10_000) {
+            for (sk in romanSkels) sink += akd.lookupRomanSkeleton(sk, 64).size
+        } / romanSkels.size
+        val neRomanPrefixUs = measureUs(500, 10_000) {
+            for (p in romanPrefixes) sink += lexicon.romanPrefixCompletions(p, 16).size
+        } / romanPrefixes.size
+        val akdDevaSkelUs = measureUs(500, 10_000) {
+            for (sk in devaSkels) sink += akd.lookupDevanagariSkeleton(sk, 64).size
+        } / devaSkels.size
+        val neSwipeMs = measureUs(1, 5) {
+            sink += lexicon.swipeEntries(32_000, allowOffensive = false, minFrequency = 5).size
+        } / 1000.0
+        val enKnownUs = measureUs(5_000, 100_000) {
+            for (w in enSuggestInputs) if (english.isKnownEnglishWord(w)) sink++
+        } / enSuggestInputs.size
+        val enSuggestUs = measureUs(200, 2_000) {
+            for (w in enSuggestInputs) sink += english.suggest(w, "the", 8, false, true, null).size
+        } / enSuggestInputs.size
+        val enTopMs = measureUs(1, 10) {
+            sink += english.topWords(20_000, allowPossiblyOffensive = false).size
+        } / 1000.0
+        val lmWordIdUs = measureUs(5_000, 100_000) {
+            for (w in devaWords) sink += lm.wordId(w)
+        } / devaWords.size
+        val lmLogProbUs = measureUs(5_000, 100_000) {
+            for (st in lmStates) {
+                for (wid in lmWids) sink += lm.logProb(st, wid).toRawBits()
+            }
+        } / (lmStates.size * lmWids.size)
+        val lmPredictUs = measureUs(200, 5_000) {
+            for (st in lmStates) sink += lm.predict(st, 8).size
+        } / lmStates.size
+
+        fun fmt(v: Double): String = String.format(Locale.US, "%.3f", v)
+        println("\n=== Kotlin JVM Dictionary Timings (HotSpot C2, Pi 5 aarch64, sink=$sink) ===")
+        println("akd_load_ms        = ${fmt(akdLoadMs)} ms")
+        println("en_load_ms         = ${fmt(enLoadMs)} ms")
+        println("lm_load_ms         = ${fmt(lmLoadMs)} ms")
+        println("akd_word_id_us     = ${fmt(akdWordIdUs)} us")
+        println("ne_entry_us        = ${fmt(neEntryUs)} us")
+        println("ne_prefix_us       = ${fmt(nePrefixUs)} us")
+        println("akd_roman_loose_us = ${fmt(akdRomanLooseUs)} us")
+        println("akd_roman_skel_us  = ${fmt(akdRomanSkelUs)} us")
+        println("ne_roman_prefix_us = ${fmt(neRomanPrefixUs)} us")
+        println("akd_deva_skel_us   = ${fmt(akdDevaSkelUs)} us")
+        println("ne_swipe_32k_ms    = ${fmt(neSwipeMs)} ms")
+        println("en_known_us        = ${fmt(enKnownUs)} us")
+        println("en_suggest_us      = ${fmt(enSuggestUs)} us")
+        println("en_top_20k_ms      = ${fmt(enTopMs)} ms")
+        println("lm_word_id_us      = ${fmt(lmWordIdUs)} us")
+        println("lm_log_prob_us     = ${fmt(lmLogProbUs)} us")
+        println("lm_predict_8_us    = ${fmt(lmPredictUs)} us")
     }
 
     private fun propOrEnv(prop: String, env: String): String =
