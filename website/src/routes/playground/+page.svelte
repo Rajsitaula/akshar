@@ -115,7 +115,8 @@
 	let taskQueues = $state<Partial<Record<TextMode, GameTask[]>>>({});
 	let taskIndices = $state<Partial<Record<TextMode, number>>>({});
 	let answeredTaskIds = $state<Set<string>>(new Set());
-	let loadingTasks = $state(false);
+	// Until the first questions are here the page says so; "All done" would greet every new visitor.
+	let loadingTasks = $state(true);
 	let queueExhausted = $state(false);
 
 	// Current answer, consent & submission UI state
