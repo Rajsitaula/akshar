@@ -1,0 +1,1044 @@
+NORM					
+NORM	 				
+NORM	   				
+NORM	\t\n				
+NORM	 नमस्ते 	नमस्ते	नमस्ते	नमस्ते	नमस्ते
+NORM	नमस्ते	नमस्ते	नमस्ते	नमस्ते	नमस्ते
+NORM	  नमस्ते  	नमस्ते	नमस्ते	नमस्ते	नमस्ते
+NORM	गर्‍यो	गर्‍यो	गर्‍यो	गर्‍यो	गर्‍यो
+NORM	गऱ्यो	गऱ्यो	गर्‍यो	गऱ्यो	गऱ्यो
+NORM	गर्‌यो	गर्‌यो	गर्‌यो	गर्‌यो	गर्‌यो
+NORM	‍नमस्ते‍	नमस्ते	नमस्ते	‍नमस्ते‍	नमस्ते
+NORM	‌नमस्ते‌	नमस्ते	नमस्ते	‌नमस्ते‌	नमस्ते
+NORM	क‍ख	क‍ख	क‍ख	क‍ख	क‍ख
+NORM	र‍य	र‍य	र‍य	र‍य	र‍य
+NORM	र्‍य	र्‍य	र्‍य	र्‍य	र्‍य
+NORM	र्‍‍य	र्‍‍य	र्‍‍य	र्‍‍य	र्‍‍य
+NORM	र्‌य	र्‌य	र्‌य	र्‌य	र्‌य
+NORM	क्‍ष	क्‍ष	क्‍ष	क्‍ष	क्‍ष
+NORM	क्‌ष	क्‌ष	क्‌ष	क्‌ष	क्‌ष
+NORM	क्‍	क्	क्	क्‍	क्
+NORM	र्‍	र्	र्	र्‍	र्
+NORM	क़	क़	क़	क़	क़
+NORM	क़	क़	क़	क़	क़
+NORM	ख़	ख़	ख़	ख़	ख़
+NORM	ग़	ग़	ग़	ग़	ग़
+NORM	ज़	ज़	ज़	ज़	ज़
+NORM	ड़	ड़	ड़	ड़	ड़
+NORM	ढ़	ढ़	ढ़	ढ़	ढ़
+NORM	फ़	फ़	फ़	फ़	फ़
+NORM	कां	कां	कां	कां	कां
+SENS		false
+SENS	 	false
+SENS	a	false
+SENS	न	false
+SENS	म	false
+SENS	हो	false
+SENS	घर	true
+SENS	नेपाल	true
+SENS	नमस्ते	true
+SENS	काठमाडौँ	true
+SENS	अक्षरकीबोर्ड	true
+SENS	hello	true
+SENS	world	true
+SENS	Kathmandu	true
+SENS	eSewa	false
+SENS	WorldLink	false
+SENS	user\aexample.com	false
+SENS	a\ab.co	false
+SENS	https\k\f\fexample.com	false
+SENS	http\k\f\fnepal.gov.np	false
+SENS	www.akshar.org	false
+SENS	ftp\k\f\ffiles.net	false
+SENS	9841234567	false
+SENS	+9779841234567	false
+SENS	01-4412345	false
+SENS	१२३४५६	false
+SENS	९८४१२३४५६७	false
+SENS	1234	false
+SENS	123456	false
+SENS	0000	false
+SENS	2026	false
+SENS	2082	false
+SENS	4111-1111-1111-1111	false
+SENS	4111111111111111	false
+SENS	550e8400-e29b-41d4-a716-446655440000	false
+SENS	P\assw0rd!	false
+SENS	Abc123!\a#	false
+SENS	ghp_1234567890abcdef1234567890abcdef1234	false
+SENS	sk-live-1234567890abcdefghij	false
+SENS	eyJhbGciOiJIUzI1NiJ9.abc.def	false
+OV_STEP	00_init	w=0,st=0,sc=0,bl=0,rp=0,rj=0,bg=0,us=0,act=false,hpw=false
+OV_STEP	01_confirm_sitaula	false,false,true,false
+OV_STEP	02_explicit_pulchowk	false,true
+OV_STEP	03_known_and_sensitive	false,false
+OV_STEP	04_rollback	false,true,false,true
+OV_STEP	04_after_rollback	w=1,st=1,sc=0,bl=0,rp=0,rj=0,bg=0,us=2,act=true,hpw=true
+OV_STEP	05_explicit_and_block	w=3,st=1,sc=1,bl=1,rp=0,rj=0,bg=0,us=2,act=true,hpw=true
+OV_STEP	06_roman_choices	के:false:2:1:0.3333333333333333|मा:false:1:1:0.3333333333333333|ok:false:2:2:0.6666666666666666|false|true|0.8345143010338383|0.2
+OV_STEP	07_apply_choice	के:1.0666666666666667,को:1.2,कि:0.5||के:1.0666666666666667,को:1.2,कि:0.5||त:1.03,ता:1.04,ति:0.8
+OV_STEP	08_queries	true,true,false|2|true|50|0.30373278373319756|सिटौला:50,अक्षरकीबोर्ड:30|अक्षरकीबोर्ड:700:true,अक्षरनेपाल:500:true|सिटौला:1.0|अक्षरकीबोर्ड:700,अक्षरनेपाल:500|धन्यवाद|true
+OV_STEP	09_learned_tsv	10	# akshar-user-lexicon v1\nlearned\tसिटौला\t140\tne\t4\t102\nblocked\tबदनाम\nrejection\tनमते\tनमस्ते\t2\nusage\tनेपाल\t1\t4\nusage\tसिटौला\t5\t8\nroman_pref\tk\tके\t0\t2\t0\t101\nroman_pref\tk\tको\t0\t1\t0\t100\nroman_pref\tma\tमा\t0\t2\t1\t106\nroman_pref\tok\tok\t0\t2\t0\t100\nroman_pref\tt\tत\t0\t1\t0\t100\n	# akshar-user-lexicon v1\nlearned\tसिटौला\t140\tne\t4\t102\nblocked\tबदनाम\nrejection\tनमते\tनमस्ते\t2\nusage\tनेपाल\t1\t4\nusage\tसिटौला\t5\t8\nroman_pref\tk\tके\t0\t2\t0\t101\nroman_pref\tk\tको\t0\t1\t0\t100\nroman_pref\tma\tमा\t0\t2\t1\t106\nroman_pref\tok\tok\t0\t2\t0\t100\nroman_pref\tt\tत\t0\t1\t0\t100\n
+OV_STEP	10_user_tsv	17	# akshar-user-lexicon v1\nword\tअक्षरकीबोर्ड\t700\tne-NP\nword\tअक्षरनेपाल\t500\tne-NP\nlearned\tसिटौला\t140\tne\t4\t102\nshortcut\tधन्य\tधन्यवाद\nblocked\tबदनाम\nrejection\tनमते\tनमस्ते\t2\nbigram\tमेरो\tअक्षरकीबोर्ड\t1\nbigram\tमेरो\tबदनाम\t1\nbigram\tमेरो\tसिटौला\t2\nusage\tनेपाल\t1\t4\nusage\tत\t1\t5\nusage\tसिटौला\t5\t8\nroman_pref\tk\tके\t0\t2\t0\t101\nroman_pref\tk\tको\t0\t1\t0\t100\nroman_pref\tma\tमा\t0\t2\t1\t106\nroman_pref\tok\tok\t0\t2\t0\t100\nroman_pref\tt\tत\t0\t1\t0\t100\n	# akshar-user-lexicon v1\nword\tअक्षरकीबोर्ड\t700\tne-NP\nword\tअक्षरनेपाल\t500\tne-NP\nlearned\tसिटौला\t140\tne\t4\t102\nshortcut\tधन्य\tधन्यवाद\nblocked\tबदनाम\nrejection\tनमते\tनमस्ते\t2\nbigram\tमेरो\tअक्षरकीबोर्ड\t1\nbigram\tमेरो\tबदनाम\t1\nbigram\tमेरो\tसिटौला\t2\nusage\tनेपाल\t1\t4\nusage\tत\t1\t5\nusage\tसिटौला\t5\t8\nroman_pref\tk\tके\t0\t2\t0\t101\nroman_pref\tk\tको\t0\t1\t0\t100\nroman_pref\tma\tमा\t0\t2\t1\t106\nroman_pref\tok\tok\t0\t2\t0\t100\nroman_pref\tt\tत\t0\t1\t0\t100\n
+OV_STEP	11_decay_evict	true,true,true	# akshar-user-lexicon v1\nlearned\tसिटौला\t101\tne\t4\t102\nblocked\tबदनाम\nrejection\tनमते\tनमस्ते\t2\nusage\tनेपाल\t1\t4\nusage\tसिटौला\t5\t8\nroman_pref\tk\tके\t0\t1\t0\t101\nroman_pref\tt\tत\t0\t1\t0\t100\n
+OV_STEP	11_after_decay	w=3,st=1,sc=1,bl=1,rp=2,rj=1,bg=3,us=3,act=true,hpw=true
+OV_STEP	12_after_clear_learned	w=2,st=0,sc=1,bl=1,rp=0,rj=0,bg=0,us=0,act=true,hpw=true
+OV_STEP	12_after_clear_learned_tsv	# akshar-user-lexicon v1\nword\tअक्षरकीबोर्ड\t700\tne-NP\nword\tअक्षरनेपाल\t500\tne-NP\nshortcut\tधन्य\tधन्यवाद\nblocked\tबदनाम\n
+OV_STEP	13_rejection_cap	520,1,1,1,1
+MORPH_REC		1	1	1	|0|0|0|0|0|0|<NONE>|<NONE>|<NONE>|<NONE>|-,-,-,-
+MORPH_REC	 	0	0	0	 |0|0|0|0|0|0|<NONE>|<NONE>|<NONE>|<NONE>|-,-,-,-
+MORPH_REC	क	0	0	0	क|1|0|0|0|16|365|क|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	म	0	1	0	म|1|0|0|0|16|980|म|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	हो	0	0	1	हो|1|0|0|0|16|950|हो|COMMON|हुनु@VERB_IRREGULAR@STANDARD@0.95@हो/VERB_ENDING@COPULA:THIRD:FINITE:false:false:false@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	छ	1	0	0	छ|1|0|0|0|16|1000|छ|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	छु	0	1	0	छु|1|0|0|0|16|850|छु|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	छन्	0	0	0	छन्|1|0|0|0|16|900|छन्|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	छैन	0	0	1	छैन|1|0|0|0|16|900|छैन|COMMON|हुनु@VERB_IRREGULAR@STANDARD@0.95@छैन/VERB_ENDING@COPULA:THIRD:FINITE:true:false:false@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	छैनन्	0	1	0	छैनन्|1|0|0|0|16|612|छैनन्|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	थियो	1	0	0	थियो|1|0|0|0|16|863|थियो|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	थिए	0	0	0	थिए|1|0|0|0|16|788|थिए|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घर	0	1	1	घर|1|0|0|0|16|900|घर|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरको	0	0	0	घरको|1|0|0|0|16|510|घरको|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरमा	0	0	0	घरमा|1|0|0|0|16|631|घरमा|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरले	1	1	0	घरले|1|0|0|0|48|125|घरले|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरलाई	0	0	1	घरलाई|1|0|0|0|48|314|घरलाई|INFLECTED|घर@NOMINAL@STANDARD@0.9@लाई/CASE@-@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरबाट	0	0	0	घरबाट|1|0|0|0|48|412|घरबाट|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरहरू	0	1	0	घरहरू|1|0|0|0|48|306|घरहरू|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरहरूको	0	0	0	घरहरूको|1|0|0|0|48|165|घरहरूको|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरहरूमा	1	0	1	घरहरूमा|1|0|0|0|48|173|घरहरूमा|INFLECTED|घर@NOMINAL@STANDARD@0.9@हरू/PLURAL,मा/CASE@-@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरहरु	0	1	0	घरहरु|0|0|0|0|48|440|<NONE>|<NONE>|घर@NOMINAL@ALTERNATIVE@0.9@हरु/PLURAL@-@-|<NONE>|-,-,-,-
+MORPH_REC	घरहरुको	0	0	0	घरहरुको|0|0|0|0|48|440|<NONE>|<NONE>|घर@NOMINAL@ALTERNATIVE@0.9@हरु/PLURAL,को/CASE@-@-|<NONE>|-,-,-,-
+MORPH_REC	घरनै	0	0	0	घरनै|0|0|0|0|48|700|<NONE>|<NONE>|घर@NOMINAL@JOINED@0.9@नै/EMPHATIC@-@-|<NONE>|-,-,-,-
+MORPH_REC	घरै	0	1	1	घरै|0|0|1|0|48|700|घर|INFLECTED|घर@NOMINAL@STANDARD@0.7@ै/EMPHATIC@-@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरसम्म	1	0	0	घरसम्म|0|0|1|0|48|440|घर|INFLECTED|घर@NOMINAL@STANDARD@0.9@सम्म/POSTPOSITION@-@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरतिर	0	0	0	घरतिर|0|0|1|0|48|440|घर|INFLECTED|घर@NOMINAL@STANDARD@0.9@तिर/POSTPOSITION@-@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरभित्र	0	1	0	घरभित्र|0|0|1|0|48|440|घर|INFLECTED|घर@NOMINAL@STANDARD@0.9@भित्र/POSTPOSITION@-@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	घरबाहिर	0	0	1	घरबाहिर|0|0|1|0|48|440|घर|INFLECTED|घर@NOMINAL@STANDARD@0.9@बाहिर/POSTPOSITION@-@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	मानिस	0	0	0	मानिस|1|0|0|0|16|600|मानिस|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	मानिसहरू	1	1	0	मानिसहरू|1|0|0|0|48|522|मानिसहरू|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	मानिसहरूले	0	0	0	मानिसहरूले|1|0|0|0|48|400|मानिसहरूले|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	विद्यार्थी	0	0	1	विद्यार्थी|1|0|0|0|16|650|विद्यार्थी|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	विद्यार्थीहरूको	0	1	0	विद्यार्थीहरूको|1|0|0|0|48|98|विद्यार्थीहरूको|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	नेपाल	0	0	0	नेपाल|1|0|0|0|16|950|नेपाल|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	नेपालको	1	0	0	नेपालको|1|0|0|0|16|624|नेपालको|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	नेपालमा	0	1	1	नेपालमा|1|0|0|0|16|671|नेपालमा|COMMON|नेपाल@NOMINAL@STANDARD@0.9@मा/CASE@-@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	नेपाली	0	0	0	नेपाली|1|0|0|0|16|850|नेपाली|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	नेपालीहरू	0	0	0	नेपालीहरू|1|0|0|0|48|302|नेपालीहरू|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	काठमाडौँ	0	1	0	काठमाडौँ|1|0|0|0|16|529|काठमाडौँ|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	काठमाडौँबाट	1	0	1	काठमाडौँबाट|1|0|0|0|48|286|काठमाडौँबाट|INFLECTED|काठमाडौँ@NOMINAL@STANDARD@0.9@बाट/CASE@-@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	राम्रो	0	0	0	राम्रो|1|0|0|0|16|900|राम्रो|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	राम्रा	0	1	0	राम्रा|1|0|0|0|48|431|राम्रा|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	राम्री	0	0	0	राम्री|1|0|0|0|16|400|राम्री|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	केटो	0	0	1	केटो|1|0|0|0|16|173|केटो|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	केटा	1	1	0	केटा|1|0|0|0|16|600|केटा|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	केटी	0	0	0	केटी|1|0|0|0|16|600|केटी|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	केटाहरू	0	0	0	केटाहरू|1|0|0|0|48|404|केटाहरू|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्नु	0	1	1	गर्नु|1|0|0|0|16|700|गर्नु|COMMON|गर्नु@VERB_CONSONANT@STANDARD@0.95@्नु/VERB_ENDING@INFINITIVE:UNKNOWN:NON_FINITE:false:false:false@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्छ	0	0	0	गर्छ|1|0|0|0|16|750|गर्छ|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्छु	1	0	0	गर्छु|1|0|0|0|16|750|गर्छु|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्छन्	0	1	0	गर्छन्|1|0|0|0|16|600|गर्छन्|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्छौं	0	0	1	गर्छौं|1|0|0|0|18|510|गर्छौं|COMMON|गर्नु@VERB_CONSONANT@VARIANT@0.95@्छौं/VERB_ENDING@PRESENT:FIRST_PLURAL:FINITE:false:false:false@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्छौँ	0	0	0	गर्छौँ|1|0|0|0|48|165|गर्छौँ|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गरे	0	1	0	गरे|1|0|0|0|16|729|गरे|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्यो	1	0	0	गर्यो|0|0|0|0|48|620|<NONE>|<NONE>|गर्नु@VERB_CONSONANT@MISSPELT@0.95@्यो/VERB_ENDING@SIMPLE_PAST:THIRD:FINITE:false:false:false@-|<NONE>|-,-,-,-
+MORPH_REC	गर्‍यो	0	0	1	गर्‍यो|1|0|0|0|48|750|गर्‍यो|INFLECTED|गर्नु@VERB_CONSONANT@STANDARD@0.95@्‍यो/VERB_ENDING@SIMPLE_PAST:THIRD:FINITE:false:false:false@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गरेको	0	1	0	गरेको|1|0|0|0|16|839|गरेको|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गरेका	0	0	0	गरेका|1|0|0|0|16|741|गरेका|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गरेकी	0	0	0	गरेकी|1|0|0|0|16|490|गरेकी|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गरेकाहरूले	1	1	1	गरेकाहरूले|0|0|1|0|48|240|गर्नु|INFLECTED|गर्नु@VERB_CONSONANT@STANDARD@0.9@ेका/VERB_ENDING,हरू/PLURAL,ले/CASE@-@PERFECT_PARTICIPLE:UNKNOWN:NON_FINITE:false:false:false|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्दै	0	0	0	गर्दै|1|0|0|0|16|753|गर्दै|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्दैछ	0	0	0	गर्दैछ|1|0|0|0|112|584|गर्दैछ|UNVERIFIED|<NONE>|<NONE>|EXACT_ONLY,NEVER,NEVER,NEVER
+MORPH_REC	गरेर	0	1	0	गरेर|1|0|0|0|16|675|गरेर|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्न	0	0	1	गर्न|1|0|0|0|16|890|गर्न|COMMON|गर्नु@VERB_CONSONANT@STANDARD@0.95@्न/VERB_ENDING@INFINITIVE:UNKNOWN:NON_FINITE:false:false:false@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गर्नुहोस्	1	0	0	गर्नुहोस्|1|0|0|0|16|700|गर्नुहोस्|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	नगर्नु	0	1	0	नगर्नु|1|0|0|0|48|337|नगर्नु|INFLECTED|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	नगरेको	0	0	0	नगरेको|0|0|1|0|48|540|गर्नु|INFLECTED|गर्नु@VERB_CONSONANT@STANDARD@0.95@न/NEGATIVE,ेको/VERB_ENDING@PERFECT_PARTICIPLE:UNKNOWN:NON_FINITE:true:false:false@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	नगर्नुहोस्	0	0	1	नगर्नुहोस्|1|0|0|0|48|482|नगर्नुहोस्|INFLECTED|गर्नु@VERB_CONSONANT@STANDARD@0.95@न/NEGATIVE,्नु/HONORIFIC,होस्/VERB_ENDING@OPTATIVE:HONORIFIC:FINITE:true:true:false@-|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_REC	गरिन्छ	0	1	0	गरिन्छ|1|0|0|0|16|600|गरिन्छ|COMMON|<NONE>|<NONE>|NORMAL,NORMAL,NORMAL,NORMAL
+MORPH_STD		1	<NONE>
+MORPH_STD	 	0	<NONE>
+MORPH_STD	क	0	<NONE>
+MORPH_STD	म	0	<NONE>
+MORPH_STD	हो	0	<NONE>
+MORPH_STD	छ	0	<NONE>
+MORPH_STD	छु	1	<NONE>
+MORPH_STD	छन्	0	<NONE>
+MORPH_STD	छैन	0	<NONE>
+MORPH_STD	छैनन्	0	<NONE>
+MORPH_STD	थियो	0	<NONE>
+MORPH_STD	थिए	0	<NONE>
+MORPH_STD	घर	1	<NONE>
+MORPH_STD	घरको	0	<NONE>
+MORPH_STD	घरमा	0	<NONE>
+MORPH_STD	घरले	0	<NONE>
+MORPH_STD	घरलाई	0	<NONE>
+MORPH_STD	घरबाट	0	<NONE>
+MORPH_STD	घरहरू	1	<NONE>
+MORPH_STD	घरहरूको	0	<NONE>
+MORPH_STD	घरहरूमा	0	<NONE>
+MORPH_STD	घरहरु	0	घरहरू
+MORPH_STD	घरहरुको	0	घरहरूको
+MORPH_STD	घरनै	0	<NONE>
+MORPH_STD	घरै	1	<NONE>
+MORPH_STD	घरसम्म	0	<NONE>
+MORPH_STD	घरतिर	0	<NONE>
+MORPH_STD	घरभित्र	0	<NONE>
+MORPH_STD	घरबाहिर	0	<NONE>
+MORPH_STD	मानिस	0	<NONE>
+MORPH_STD	मानिसहरू	1	<NONE>
+MORPH_STD	मानिसहरूले	0	<NONE>
+MORPH_STD	विद्यार्थी	0	<NONE>
+MORPH_STD	विद्यार्थीहरूको	0	<NONE>
+MORPH_STD	नेपाल	0	<NONE>
+MORPH_STD	नेपालको	0	<NONE>
+MORPH_STD	नेपालमा	1	<NONE>
+MORPH_STD	नेपाली	0	<NONE>
+MORPH_STD	नेपालीहरू	0	<NONE>
+MORPH_STD	काठमाडौँ	0	<NONE>
+MORPH_GUESS		0	<NONE>
+MORPH_GUESS	 	1	<NONE>
+MORPH_GUESS	क	0	<NONE>
+MORPH_GUESS	म	1	<NONE>
+MORPH_GUESS	हो	0	<NONE>
+MORPH_GUESS	छ	1	<NONE>
+MORPH_GUESS	छु	0	<NONE>
+MORPH_GUESS	छन्	1	<NONE>
+MORPH_GUESS	छैन	0	<NONE>
+MORPH_GUESS	छैनन्	1	<NONE>
+MORPH_GUESS	थियो	0	<NONE>
+MORPH_GUESS	थिए	1	<NONE>
+MORPH_GUESS	घर	0	<NONE>
+MORPH_GUESS	घरको	1	घर@NOMINAL@STANDARD@0.9@को/CASE@-@-
+MORPH_GUESS	घरमा	0	<NONE>
+MORPH_GUESS	घरले	1	घर@NOMINAL@STANDARD@0.9@ले/CASE@-@-
+MORPH_GUESS	घरलाई	0	घर@NOMINAL@STANDARD@0.9@लाई/CASE@-@-
+MORPH_GUESS	घरबाट	1	घर@NOMINAL@STANDARD@0.9@बाट/CASE@-@-
+MORPH_GUESS	घरहरू	0	घर@NOMINAL@STANDARD@0.9@हरू/PLURAL@-@-
+MORPH_GUESS	घरहरूको	1	घर@NOMINAL@STANDARD@0.9@हरू/PLURAL,को/CASE@-@-
+MORPH_GUESS	घरहरूमा	0	घर@NOMINAL@STANDARD@0.9@हरू/PLURAL,मा/CASE@-@-
+MORPH_GUESS	घरहरु	1	<NONE>
+MORPH_GUESS	घरहरुको	0	<NONE>
+MORPH_GUESS	घरनै	1	<NONE>
+MORPH_GUESS	घरै	0	<NONE>
+MORPH_GUESS	घरसम्म	1	घर@NOMINAL@STANDARD@0.9@सम्म/POSTPOSITION@-@-
+MORPH_GUESS	घरतिर	0	<NONE>
+MORPH_GUESS	घरभित्र	1	घर@NOMINAL@STANDARD@0.9@भित्र/POSTPOSITION@-@-
+MORPH_GUESS	घरबाहिर	0	<NONE>
+MORPH_GUESS	मानिस	1	मानिस्नु@VERB_CONSONANT@STANDARD@0.2@/VERB_ENDING@IMPERATIVE:SECOND:WEAK:false:true:false@-
+MORPH_GUESS	मानिसहरू	0	मानिस@NOMINAL@STANDARD@0.9@हरू/PLURAL@-@-
+MORPH_GUESS	मानिसहरूले	1	मानिस@NOMINAL@STANDARD@0.9@हरू/PLURAL,ले/CASE@-@-
+MORPH_GUESS	विद्यार्थी	0	<NONE>
+MORPH_GUESS	विद्यार्थीहरूको	1	विद्यार्थी@NOMINAL@STANDARD@0.9@हरू/PLURAL,को/CASE@-@-
+MORPH_GUESS	नेपाल	0	<NONE>
+MORPH_GUESS	नेपालको	1	नेपाल@NOMINAL@STANDARD@0.9@को/CASE@-@-
+MORPH_GUESS	नेपालमा	0	<NONE>
+MORPH_GUESS	नेपाली	1	<NONE>
+MORPH_GUESS	नेपालीहरू	0	नेपाली@NOMINAL@STANDARD@0.9@हरू/PLURAL@-@-
+MORPH_GUESS	काठमाडौँ	1	काठमाड्नु@VERB_CONSONANT@STANDARD@0.2@ौँ/VERB_ENDING@OPTATIVE:FIRST_PLURAL:FINITE:false:false:false@-
+MORPH_CLASS		<NONE>
+MORPH_CLASS	 	<NONE>
+MORPH_CLASS	क	NOMINAL
+MORPH_CLASS	म	PRONOUN
+MORPH_CLASS	हो	NOMINAL_O
+MORPH_CLASS	छ	NOMINAL
+MORPH_CLASS	छु	NOMINAL
+MORPH_CLASS	छन्	NOMINAL
+MORPH_CLASS	छैन	NOMINAL
+MORPH_CLASS	छैनन्	NOMINAL
+MORPH_CLASS	थियो	NOMINAL
+MORPH_CLASS	थिए	NOMINAL
+MORPH_CLASS	घर	NOMINAL
+MORPH_CLASS	घरको	NOMINAL_O
+MORPH_CLASS	घरमा	NOMINAL
+MORPH_CLASS	घरले	NOMINAL
+MORPH_CLASS	घरलाई	NOMINAL
+MORPH_CLASS	घरबाट	NOMINAL
+MORPH_CLASS	घरहरू	NOMINAL
+MORPH_CLASS	घरहरूको	NOMINAL_O
+MORPH_CLASS	घरहरूमा	NOMINAL
+MORPH_CLASS	घरहरु	<NONE>
+MORPH_CLASS	घरहरुको	<NONE>
+MORPH_CLASS	घरनै	<NONE>
+MORPH_CLASS	घरै	<NONE>
+MORPH_CLASS	घरसम्म	<NONE>
+MORPH_CLASS	घरतिर	<NONE>
+MORPH_CLASS	घरभित्र	<NONE>
+MORPH_CLASS	घरबाहिर	<NONE>
+MORPH_CLASS	मानिस	NOMINAL
+MORPH_CLASS	मानिसहरू	NOMINAL
+MORPH_CLASS	मानिसहरूले	NOMINAL
+MORPH_CLASS	विद्यार्थी	NOMINAL
+MORPH_CLASS	विद्यार्थीहरूको	NOMINAL_O
+MORPH_CLASS	नेपाल	NOMINAL
+MORPH_CLASS	नेपालको	NOMINAL_O
+MORPH_CLASS	नेपालमा	NOMINAL
+MORPH_CLASS	नेपाली	NOMINAL
+MORPH_CLASS	नेपालीहरू	NOMINAL
+MORPH_CLASS	काठमाडौँ	NOMINAL
+MORPH_GEN	घर	2	घरहरू:0:हरू/PLURAL;घरहरूको:0:हरू/PLURAL,को/CASE;घरहरूका:0:हरू/PLURAL,का/CASE;घरहरूमा:0:हरू/PLURAL,मा/CASE;घरहरूले:0:हरू/PLURAL,ले/CASE;घरहरूलाई:0:हरू/PLURAL,लाई/CASE;घरहरूबाट:0:हरू/PLURAL,बाट/CASE;घरहरूसँग:0:हरू/PLURAL,सँग/POSTPOSITION;घरको:0:को/CASE;घरका:0:का/CASE;घरमा:0:मा/CASE;घरले:0:ले/CASE;घरलाई:0:लाई/CASE;घरबाट:0:बाट/CASE;घरसँग:0:सँग/POSTPOSITION;घरकी:1:की/CASE;घरकै:1:कै/CASE;घरमै:1:मै/CASE;घरदेखि:1:देखि/POSTPOSITION;घरसम्म:1:सम्म/POSTPOSITION;घरद्वारा:1:द्वारा/POSTPOSITION;घरतिर:1:तिर/POSTPOSITION;घरभन्दा:1:भन्दा/POSTPOSITION;घरप्रति:1:प्रति/POSTPOSITION;घरमाथि:1:माथि/POSTPOSITION;घरहरूकी:2:हरू/PLURAL,की/CASE;घरहरूकै:2:हरू/PLURAL,कै/CASE;घरहरूमै:2:हरू/PLURAL,मै/CASE;घरहरूदेखि:2:हरू/PLURAL,देखि/POSTPOSITION;घरहरूसम्म:2:हरू/PLURAL,सम्म/POSTPOSITION;घरहरूद्वारा:2:हरू/PLURAL,द्वारा/POSTPOSITION;घरहरूतिर:2:हरू/PLURAL,तिर/POSTPOSITION;घरहरूभन्दा:2:हरू/PLURAL,भन्दा/POSTPOSITION;घरहरूप्रति:2:हरू/PLURAL,प्रति/POSTPOSITION;घरहरूमाथि:2:हरू/PLURAL,माथि/POSTPOSITION;घरहरूबाटै:2:हरू/PLURAL,बाटै/CASE;घरहरूभित्र:2:हरू/PLURAL,भित्र/POSTPOSITION;घरहरूपछि:2:हरू/PLURAL,पछि/POSTPOSITION;घरहरूसहित:2:हरू/PLURAL,सहित/POSTPOSITION;घरहरूसँगै:2:हरू/PLURAL,सँगै/POSTPOSITION;घरहरूबाहिर:2:हरू/PLURAL,बाहिर/POSTPOSITION;घरहरूमुनि:2:हरू/PLURAL,मुनि/POSTPOSITION;घरहरूअघि:2:हरू/PLURAL,अघि/POSTPOSITION;घरहरूनजिक:2:हरू/PLURAL,नजिक/POSTPOSITION;घरहरूबीच:2:हरू/PLURAL,बीच/POSTPOSITION;घरहरूभर:2:हरू/PLURAL,भर/POSTPOSITION;घरहरूभरि:2:हरू/PLURAL,भरि/POSTPOSITION;घरहरूमध्ये:2:हरू/PLURAL,मध्ये/POSTPOSITION;घरहरूलगायत:2:हरू/PLURAL,लगायत/POSTPOSITION;घरहरूविरुद्ध:2:हरू/PLURAL,विरुद्ध/POSTPOSITION;घरहरूअन्तर्गत:2:हरू/PLURAL,अन्तर्गत/POSTPOSITION;घरहरूबाहेक:2:हरू/PLURAL,बाहेक/POSTPOSITION;घरहरूअनुसार:2:हरू/PLURAL,अनुसार/POSTPOSITION;घरहरूमार्फत:2:हरू/PLURAL,मार्फत/POSTPOSITION;घरहरूबारे:2:हरू/PLURAL,बारे/POSTPOSITION;घरहरूबिना:2:हरू/PLURAL,बिना/POSTPOSITION;घरहरूसम्बन्धी:2:हरू/PLURAL,सम्बन्धी/POSTPOSITION;घरहरूसमेत:2:हरू/PLURAL,समेत/POSTPOSITION;घरहरूजस्तो:2:हरू/PLURAL,जस्तो/POSTPOSITION;घरहरूजस्ता:2:हरू/PLURAL,जस्ता/POSTPOSITION;घरहरूजस्तै:2:हरू/PLURAL,जस्तै/POSTPOSITION;घरहरूझैँ:2:हरू/PLURAL,झैँ/POSTPOSITION;घरहरूसँगको:2:हरू/PLURAL,सँग/POSTPOSITION,को/CASE;घरहरूसँगका:2:हरू/PLURAL,सँग/POSTPOSITION,का/CASE;घरहरूदेखिको:2:हरू/PLURAL,देखि/POSTPOSITION,को/CASE;घरहरूदेखिका:2:हरू/PLURAL,देखि/POSTPOSITION,का/CASE;घरहरूसम्मको:2:हरू/PLURAL,सम्म/POSTPOSITION,को/CASE;घरहरूसम्मका:2:हरू/PLURAL,सम्म/POSTPOSITION,का/CASE;घरहरूप्रतिको:2:हरू/PLURAL,प्रति/POSTPOSITION,को/CASE;घरहरूप्रतिका:2:हरू/PLURAL,प्रति/POSTPOSITION,का/CASE;घरहरूमाथिको:2:हरू/PLURAL,माथि/POSTPOSITION,को/CASE;घरहरूमाथिका:2:हरू/PLURAL,माथि/POSTPOSITION,का/CASE;घरहरूभित्रको:2:हरू/PLURAL,भित्र/POSTPOSITION,को/CASE;घरहरूभित्रका:2:हरू/PLURAL,भित्र/POSTPOSITION,का/CASE;घरहरूबीचको:2:हरू/PLURAL,बीच/POSTPOSITION,को/CASE;घरहरूबीचका:2:हरू/PLURAL,बीच/POSTPOSITION,का/CASE;घरहरूपछिको:2:हरू/PLURAL,पछि/POSTPOSITION,को/CASE;घरहरूपछिका:2:हरू/PLURAL,पछि/POSTPOSITION,का/CASE;घरबाटै:2:बाटै/CASE;घरभित्र:2:भित्र/POSTPOSITION;घरपछि:2:पछि/POSTPOSITION;घरसहित:2:सहित/POSTPOSITION;घरसँगै:2:सँगै/POSTPOSITION;घरबाहिर:2:बाहिर/POSTPOSITION;घरमुनि:2:मुनि/POSTPOSITION;घरअघि:2:अघि/POSTPOSITION;घरनजिक:2:नजिक/POSTPOSITION;घरबीच:2:बीच/POSTPOSITION;घरभर:2:भर/POSTPOSITION;घरभरि:2:भरि/POSTPOSITION;घरमध्ये:2:मध्ये/POSTPOSITION;घरलगायत:2:लगायत/POSTPOSITION;घरविरुद्ध:2:विरुद्ध/POSTPOSITION;घरअन्तर्गत:2:अन्तर्गत/POSTPOSITION;घरबाहेक:2:बाहेक/POSTPOSITION;घरअनुसार:2:अनुसार/POSTPOSITION;घरमार्फत:2:मार्फत/POSTPOSITION;घरबारे:2:बारे/POSTPOSITION;घरबिना:2:बिना/POSTPOSITION;घरसम्बन्धी:2:सम्बन्धी/POSTPOSITION;घरसमेत:2:समेत/POSTPOSITION;घरजस्तो:2:जस्तो/POSTPOSITION;घरजस्ता:2:जस्ता/POSTPOSITION;घरजस्तै:2:जस्तै/POSTPOSITION;घरझैँ:2:झैँ/POSTPOSITION;घरसँगको:2:सँग/POSTPOSITION,को/CASE;घरसँगका:2:सँग/POSTPOSITION,का/CASE;घरदेखिको:2:देखि/POSTPOSITION,को/CASE;घरदेखिका:2:देखि/POSTPOSITION,का/CASE;घरसम्मको:2:सम्म/POSTPOSITION,को/CASE;घरसम्मका:2:सम्म/POSTPOSITION,का/CASE;घरप्रतिको:2:प्रति/POSTPOSITION,को/CASE;घरप्रतिका:2:प्रति/POSTPOSITION,का/CASE;घरमाथिको:2:माथि/POSTPOSITION,को/CASE;घरमाथिका:2:माथि/POSTPOSITION,का/CASE;घरभित्रको:2:भित्र/POSTPOSITION,को/CASE;घरभित्रका:2:भित्र/POSTPOSITION,का/CASE;घरबीचको:2:बीच/POSTPOSITION,को/CASE;घरबीचका:2:बीच/POSTPOSITION,का/CASE;घरपछिको:2:पछि/POSTPOSITION,को/CASE;घरपछिका:2:पछि/POSTPOSITION,का/CASE
+MORPH_GEN	मानिस	1	मानिसहरू:0:हरू/PLURAL;मानिसहरूको:0:हरू/PLURAL,को/CASE;मानिसहरूका:0:हरू/PLURAL,का/CASE;मानिसहरूमा:0:हरू/PLURAL,मा/CASE;मानिसहरूले:0:हरू/PLURAL,ले/CASE;मानिसहरूलाई:0:हरू/PLURAL,लाई/CASE;मानिसहरूबाट:0:हरू/PLURAL,बाट/CASE;मानिसहरूसँग:0:हरू/PLURAL,सँग/POSTPOSITION;मानिसको:0:को/CASE;मानिसका:0:का/CASE;मानिसमा:0:मा/CASE;मानिसले:0:ले/CASE;मानिसलाई:0:लाई/CASE;मानिसबाट:0:बाट/CASE;मानिससँग:0:सँग/POSTPOSITION;मानिसकी:1:की/CASE;मानिसकै:1:कै/CASE;मानिसमै:1:मै/CASE;मानिसदेखि:1:देखि/POSTPOSITION;मानिससम्म:1:सम्म/POSTPOSITION;मानिसद्वारा:1:द्वारा/POSTPOSITION;मानिसतिर:1:तिर/POSTPOSITION;मानिसभन्दा:1:भन्दा/POSTPOSITION;मानिसप्रति:1:प्रति/POSTPOSITION;मानिसमाथि:1:माथि/POSTPOSITION
+MORPH_GEN	किताब	1	किताबहरू:0:हरू/PLURAL;किताबहरूको:0:हरू/PLURAL,को/CASE;किताबहरूका:0:हरू/PLURAL,का/CASE;किताबहरूमा:0:हरू/PLURAL,मा/CASE;किताबहरूले:0:हरू/PLURAL,ले/CASE;किताबहरूलाई:0:हरू/PLURAL,लाई/CASE;किताबहरूबाट:0:हरू/PLURAL,बाट/CASE;किताबहरूसँग:0:हरू/PLURAL,सँग/POSTPOSITION;किताबको:0:को/CASE;किताबका:0:का/CASE;किताबमा:0:मा/CASE;किताबले:0:ले/CASE;किताबलाई:0:लाई/CASE;किताबबाट:0:बाट/CASE;किताबसँग:0:सँग/POSTPOSITION;किताबकी:1:की/CASE;किताबकै:1:कै/CASE;किताबमै:1:मै/CASE;किताबदेखि:1:देखि/POSTPOSITION;किताबसम्म:1:सम्म/POSTPOSITION;किताबद्वारा:1:द्वारा/POSTPOSITION;किताबतिर:1:तिर/POSTPOSITION;किताबभन्दा:1:भन्दा/POSTPOSITION;किताबप्रति:1:प्रति/POSTPOSITION;किताबमाथि:1:माथि/POSTPOSITION
+MORPH_GEN	विद्यार्थी	2	विद्यार्थीहरू:0:हरू/PLURAL;विद्यार्थीहरूको:0:हरू/PLURAL,को/CASE;विद्यार्थीहरूका:0:हरू/PLURAL,का/CASE;विद्यार्थीहरूमा:0:हरू/PLURAL,मा/CASE;विद्यार्थीहरूले:0:हरू/PLURAL,ले/CASE;विद्यार्थीहरूलाई:0:हरू/PLURAL,लाई/CASE;विद्यार्थीहरूबाट:0:हरू/PLURAL,बाट/CASE;विद्यार्थीहरूसँग:0:हरू/PLURAL,सँग/POSTPOSITION;विद्यार्थीको:0:को/CASE;विद्यार्थीका:0:का/CASE;विद्यार्थीमा:0:मा/CASE;विद्यार्थीले:0:ले/CASE;विद्यार्थीलाई:0:लाई/CASE;विद्यार्थीबाट:0:बाट/CASE;विद्यार्थीसँग:0:सँग/POSTPOSITION;विद्यार्थीकी:1:की/CASE;विद्यार्थीकै:1:कै/CASE;विद्यार्थीमै:1:मै/CASE;विद्यार्थीदेखि:1:देखि/POSTPOSITION;विद्यार्थीसम्म:1:सम्म/POSTPOSITION;विद्यार्थीद्वारा:1:द्वारा/POSTPOSITION;विद्यार्थीतिर:1:तिर/POSTPOSITION;विद्यार्थीभन्दा:1:भन्दा/POSTPOSITION;विद्यार्थीप्रति:1:प्रति/POSTPOSITION;विद्यार्थीमाथि:1:माथि/POSTPOSITION;विद्यार्थीहरूकी:2:हरू/PLURAL,की/CASE;विद्यार्थीहरूकै:2:हरू/PLURAL,कै/CASE;विद्यार्थीहरूमै:2:हरू/PLURAL,मै/CASE;विद्यार्थीहरूदेखि:2:हरू/PLURAL,देखि/POSTPOSITION;विद्यार्थीहरूसम्म:2:हरू/PLURAL,सम्म/POSTPOSITION;विद्यार्थीहरूद्वारा:2:हरू/PLURAL,द्वारा/POSTPOSITION;विद्यार्थीहरूतिर:2:हरू/PLURAL,तिर/POSTPOSITION;विद्यार्थीहरूभन्दा:2:हरू/PLURAL,भन्दा/POSTPOSITION;विद्यार्थीहरूप्रति:2:हरू/PLURAL,प्रति/POSTPOSITION;विद्यार्थीहरूमाथि:2:हरू/PLURAL,माथि/POSTPOSITION;विद्यार्थीहरूबाटै:2:हरू/PLURAL,बाटै/CASE;विद्यार्थीहरूभित्र:2:हरू/PLURAL,भित्र/POSTPOSITION;विद्यार्थीहरूपछि:2:हरू/PLURAL,पछि/POSTPOSITION;विद्यार्थीहरूसहित:2:हरू/PLURAL,सहित/POSTPOSITION;विद्यार्थीहरूसँगै:2:हरू/PLURAL,सँगै/POSTPOSITION;विद्यार्थीहरूबाहिर:2:हरू/PLURAL,बाहिर/POSTPOSITION;विद्यार्थीहरूमुनि:2:हरू/PLURAL,मुनि/POSTPOSITION;विद्यार्थीहरूअघि:2:हरू/PLURAL,अघि/POSTPOSITION;विद्यार्थीहरूनजिक:2:हरू/PLURAL,नजिक/POSTPOSITION;विद्यार्थीहरूबीच:2:हरू/PLURAL,बीच/POSTPOSITION;विद्यार्थीहरूभर:2:हरू/PLURAL,भर/POSTPOSITION;विद्यार्थीहरूभरि:2:हरू/PLURAL,भरि/POSTPOSITION;विद्यार्थीहरूमध्ये:2:हरू/PLURAL,मध्ये/POSTPOSITION;विद्यार्थीहरूलगायत:2:हरू/PLURAL,लगायत/POSTPOSITION;विद्यार्थीहरूविरुद्ध:2:हरू/PLURAL,विरुद्ध/POSTPOSITION;विद्यार्थीहरूअन्तर्गत:2:हरू/PLURAL,अन्तर्गत/POSTPOSITION;विद्यार्थीहरूबाहेक:2:हरू/PLURAL,बाहेक/POSTPOSITION;विद्यार्थीहरूअनुसार:2:हरू/PLURAL,अनुसार/POSTPOSITION;विद्यार्थीहरूमार्फत:2:हरू/PLURAL,मार्फत/POSTPOSITION;विद्यार्थीहरूबारे:2:हरू/PLURAL,बारे/POSTPOSITION;विद्यार्थीहरूबिना:2:हरू/PLURAL,बिना/POSTPOSITION;विद्यार्थीहरूसम्बन्धी:2:हरू/PLURAL,सम्बन्धी/POSTPOSITION;विद्यार्थीहरूसमेत:2:हरू/PLURAL,समेत/POSTPOSITION;विद्यार्थीहरूजस्तो:2:हरू/PLURAL,जस्तो/POSTPOSITION;विद्यार्थीहरूजस्ता:2:हरू/PLURAL,जस्ता/POSTPOSITION;विद्यार्थीहरूजस्तै:2:हरू/PLURAL,जस्तै/POSTPOSITION;विद्यार्थीहरूझैँ:2:हरू/PLURAL,झैँ/POSTPOSITION;विद्यार्थीहरूसँगको:2:हरू/PLURAL,सँग/POSTPOSITION,को/CASE;विद्यार्थीहरूसँगका:2:हरू/PLURAL,सँग/POSTPOSITION,का/CASE;विद्यार्थीहरूदेखिको:2:हरू/PLURAL,देखि/POSTPOSITION,को/CASE;विद्यार्थीहरूदेखिका:2:हरू/PLURAL,देखि/POSTPOSITION,का/CASE;विद्यार्थीहरूसम्मको:2:हरू/PLURAL,सम्म/POSTPOSITION,को/CASE;विद्यार्थीहरूसम्मका:2:हरू/PLURAL,सम्म/POSTPOSITION,का/CASE;विद्यार्थीहरूप्रतिको:2:हरू/PLURAL,प्रति/POSTPOSITION,को/CASE;विद्यार्थीहरूप्रतिका:2:हरू/PLURAL,प्रति/POSTPOSITION,का/CASE;विद्यार्थीहरूमाथिको:2:हरू/PLURAL,माथि/POSTPOSITION,को/CASE;विद्यार्थीहरूमाथिका:2:हरू/PLURAL,माथि/POSTPOSITION,का/CASE;विद्यार्थीहरूभित्रको:2:हरू/PLURAL,भित्र/POSTPOSITION,को/CASE;विद्यार्थीहरूभित्रका:2:हरू/PLURAL,भित्र/POSTPOSITION,का/CASE;विद्यार्थीहरूबीचको:2:हरू/PLURAL,बीच/POSTPOSITION,को/CASE;विद्यार्थीहरूबीचका:2:हरू/PLURAL,बीच/POSTPOSITION,का/CASE;विद्यार्थीहरूपछिको:2:हरू/PLURAL,पछि/POSTPOSITION,को/CASE;विद्यार्थीहरूपछिका:2:हरू/PLURAL,पछि/POSTPOSITION,का/CASE;विद्यार्थीबाटै:2:बाटै/CASE;विद्यार्थीभित्र:2:भित्र/POSTPOSITION;विद्यार्थीपछि:2:पछि/POSTPOSITION;विद्यार्थीसहित:2:सहित/POSTPOSITION;विद्यार्थीसँगै:2:सँगै/POSTPOSITION;विद्यार्थीबाहिर:2:बाहिर/POSTPOSITION;विद्यार्थीमुनि:2:मुनि/POSTPOSITION;विद्यार्थीअघि:2:अघि/POSTPOSITION;विद्यार्थीनजिक:2:नजिक/POSTPOSITION;विद्यार्थीबीच:2:बीच/POSTPOSITION;विद्यार्थीभर:2:भर/POSTPOSITION;विद्यार्थीभरि:2:भरि/POSTPOSITION;विद्यार्थीमध्ये:2:मध्ये/POSTPOSITION;विद्यार्थीलगायत:2:लगायत/POSTPOSITION;विद्यार्थीविरुद्ध:2:विरुद्ध/POSTPOSITION;विद्यार्थीअन्तर्गत:2:अन्तर्गत/POSTPOSITION;विद्यार्थीबाहेक:2:बाहेक/POSTPOSITION;विद्यार्थीअनुसार:2:अनुसार/POSTPOSITION;विद्यार्थीमार्फत:2:मार्फत/POSTPOSITION;विद्यार्थीबारे:2:बारे/POSTPOSITION;विद्यार्थीबिना:2:बिना/POSTPOSITION;विद्यार्थीसम्बन्धी:2:सम्बन्धी/POSTPOSITION;विद्यार्थीसमेत:2:समेत/POSTPOSITION;विद्यार्थीजस्तो:2:जस्तो/POSTPOSITION;विद्यार्थीजस्ता:2:जस्ता/POSTPOSITION;विद्यार्थीजस्तै:2:जस्तै/POSTPOSITION;विद्यार्थीझैँ:2:झैँ/POSTPOSITION;विद्यार्थीसँगको:2:सँग/POSTPOSITION,को/CASE;विद्यार्थीसँगका:2:सँग/POSTPOSITION,का/CASE;विद्यार्थीदेखिको:2:देखि/POSTPOSITION,को/CASE;विद्यार्थीदेखिका:2:देखि/POSTPOSITION,का/CASE;विद्यार्थीसम्मको:2:सम्म/POSTPOSITION,को/CASE;विद्यार्थीसम्मका:2:सम्म/POSTPOSITION,का/CASE;विद्यार्थीप्रतिको:2:प्रति/POSTPOSITION,को/CASE;विद्यार्थीप्रतिका:2:प्रति/POSTPOSITION,का/CASE;विद्यार्थीमाथिको:2:माथि/POSTPOSITION,को/CASE;विद्यार्थीमाथिका:2:माथि/POSTPOSITION,का/CASE;विद्यार्थीभित्रको:2:भित्र/POSTPOSITION,को/CASE;विद्यार्थीभित्रका:2:भित्र/POSTPOSITION,का/CASE;विद्यार्थीबीचको:2:बीच/POSTPOSITION,को/CASE;विद्यार्थीबीचका:2:बीच/POSTPOSITION,का/CASE;विद्यार्थीपछिको:2:पछि/POSTPOSITION,को/CASE;विद्यार्थीपछिका:2:पछि/POSTPOSITION,का/CASE
+MORPH_GEN	नेपाल	1	नेपालहरू:0:हरू/PLURAL;नेपालहरूको:0:हरू/PLURAL,को/CASE;नेपालहरूका:0:हरू/PLURAL,का/CASE;नेपालहरूमा:0:हरू/PLURAL,मा/CASE;नेपालहरूले:0:हरू/PLURAL,ले/CASE;नेपालहरूलाई:0:हरू/PLURAL,लाई/CASE;नेपालहरूबाट:0:हरू/PLURAL,बाट/CASE;नेपालहरूसँग:0:हरू/PLURAL,सँग/POSTPOSITION;नेपालको:0:को/CASE;नेपालका:0:का/CASE;नेपालमा:0:मा/CASE;नेपालले:0:ले/CASE;नेपाललाई:0:लाई/CASE;नेपालबाट:0:बाट/CASE;नेपालसँग:0:सँग/POSTPOSITION;नेपालकी:1:की/CASE;नेपालकै:1:कै/CASE;नेपालमै:1:मै/CASE;नेपालदेखि:1:देखि/POSTPOSITION;नेपालसम्म:1:सम्म/POSTPOSITION;नेपालद्वारा:1:द्वारा/POSTPOSITION;नेपालतिर:1:तिर/POSTPOSITION;नेपालभन्दा:1:भन्दा/POSTPOSITION;नेपालप्रति:1:प्रति/POSTPOSITION;नेपालमाथि:1:माथि/POSTPOSITION
+MORPH_GEN	काठमाडौँ	1	काठमाडौँहरू:0:हरू/PLURAL;काठमाडौँहरूको:0:हरू/PLURAL,को/CASE;काठमाडौँहरूका:0:हरू/PLURAL,का/CASE;काठमाडौँहरूमा:0:हरू/PLURAL,मा/CASE;काठमाडौँहरूले:0:हरू/PLURAL,ले/CASE;काठमाडौँहरूलाई:0:हरू/PLURAL,लाई/CASE;काठमाडौँहरूबाट:0:हरू/PLURAL,बाट/CASE;काठमाडौँहरूसँग:0:हरू/PLURAL,सँग/POSTPOSITION;काठमाडौँको:0:को/CASE;काठमाडौँका:0:का/CASE;काठमाडौँमा:0:मा/CASE;काठमाडौँले:0:ले/CASE;काठमाडौँलाई:0:लाई/CASE;काठमाडौँबाट:0:बाट/CASE;काठमाडौँसँग:0:सँग/POSTPOSITION;काठमाडौँकी:1:की/CASE;काठमाडौँकै:1:कै/CASE;काठमाडौँमै:1:मै/CASE;काठमाडौँदेखि:1:देखि/POSTPOSITION;काठमाडौँसम्म:1:सम्म/POSTPOSITION;काठमाडौँद्वारा:1:द्वारा/POSTPOSITION;काठमाडौँतिर:1:तिर/POSTPOSITION;काठमाडौँभन्दा:1:भन्दा/POSTPOSITION;काठमाडौँप्रति:1:प्रति/POSTPOSITION;काठमाडौँमाथि:1:माथि/POSTPOSITION
+MORPH_GEN	राम्रो	2	राम्रा:0:ा/AGREEMENT;राम्री:1:ी/AGREEMENT;राम्रै:1:ै/EMPHATIC;राम्रोको:1:को/CASE;राम्रोका:1:का/CASE;राम्रोमा:1:मा/CASE;राम्रोले:1:ले/CASE;राम्रोलाई:1:लाई/CASE;राम्रोबाट:1:बाट/CASE;राम्रोसँग:1:सँग/POSTPOSITION;राम्रोकी:1:की/CASE;राम्रोकै:1:कै/CASE;राम्रोमै:1:मै/CASE;राम्रोदेखि:1:देखि/POSTPOSITION;राम्रोसम्म:1:सम्म/POSTPOSITION;राम्रोद्वारा:1:द्वारा/POSTPOSITION;राम्रोतिर:1:तिर/POSTPOSITION;राम्रोभन्दा:1:भन्दा/POSTPOSITION;राम्रोप्रति:1:प्रति/POSTPOSITION;राम्रोमाथि:1:माथि/POSTPOSITION;राम्राहरू:1:ा/OBLIQUE,हरू/PLURAL;राम्राहरूको:1:ा/OBLIQUE,हरू/PLURAL,को/CASE;राम्राहरूका:1:ा/OBLIQUE,हरू/PLURAL,का/CASE;राम्राहरूमा:1:ा/OBLIQUE,हरू/PLURAL,मा/CASE;राम्राहरूले:1:ा/OBLIQUE,हरू/PLURAL,ले/CASE;राम्राहरूलाई:1:ा/OBLIQUE,हरू/PLURAL,लाई/CASE;राम्राहरूबाट:1:ा/OBLIQUE,हरू/PLURAL,बाट/CASE;राम्राहरूसँग:1:ा/OBLIQUE,हरू/PLURAL,सँग/POSTPOSITION;राम्राको:1:ा/OBLIQUE,को/CASE;राम्राका:1:ा/OBLIQUE,का/CASE;राम्रामा:1:ा/OBLIQUE,मा/CASE;राम्राले:1:ा/OBLIQUE,ले/CASE;राम्रालाई:1:ा/OBLIQUE,लाई/CASE;राम्राबाट:1:ा/OBLIQUE,बाट/CASE;राम्रासँग:1:ा/OBLIQUE,सँग/POSTPOSITION;राम्राकी:1:ा/OBLIQUE,की/CASE;राम्राकै:1:ा/OBLIQUE,कै/CASE;राम्रामै:1:ा/OBLIQUE,मै/CASE;राम्रादेखि:1:ा/OBLIQUE,देखि/POSTPOSITION;राम्रासम्म:1:ा/OBLIQUE,सम्म/POSTPOSITION;राम्राद्वारा:1:ा/OBLIQUE,द्वारा/POSTPOSITION;राम्रातिर:1:ा/OBLIQUE,तिर/POSTPOSITION;राम्राभन्दा:1:ा/OBLIQUE,भन्दा/POSTPOSITION;राम्राप्रति:1:ा/OBLIQUE,प्रति/POSTPOSITION;राम्रामाथि:1:ा/OBLIQUE,माथि/POSTPOSITION;राम्रोबाटै:2:बाटै/CASE;राम्रोभित्र:2:भित्र/POSTPOSITION;राम्रोपछि:2:पछि/POSTPOSITION;राम्रोसहित:2:सहित/POSTPOSITION;राम्रोसँगै:2:सँगै/POSTPOSITION;राम्रोबाहिर:2:बाहिर/POSTPOSITION;राम्रोमुनि:2:मुनि/POSTPOSITION;राम्रोअघि:2:अघि/POSTPOSITION;राम्रोनजिक:2:नजिक/POSTPOSITION;राम्रोबीच:2:बीच/POSTPOSITION;राम्रोभर:2:भर/POSTPOSITION;राम्रोभरि:2:भरि/POSTPOSITION;राम्रोमध्ये:2:मध्ये/POSTPOSITION;राम्रोलगायत:2:लगायत/POSTPOSITION;राम्रोविरुद्ध:2:विरुद्ध/POSTPOSITION;राम्रोअन्तर्गत:2:अन्तर्गत/POSTPOSITION;राम्रोबाहेक:2:बाहेक/POSTPOSITION;राम्रोअनुसार:2:अनुसार/POSTPOSITION;राम्रोमार्फत:2:मार्फत/POSTPOSITION;राम्रोबारे:2:बारे/POSTPOSITION;राम्रोबिना:2:बिना/POSTPOSITION;राम्रोसम्बन्धी:2:सम्बन्धी/POSTPOSITION;राम्रोसमेत:2:समेत/POSTPOSITION;राम्रोजस्तो:2:जस्तो/POSTPOSITION;राम्रोजस्ता:2:जस्ता/POSTPOSITION;राम्रोजस्तै:2:जस्तै/POSTPOSITION;राम्रोझैँ:2:झैँ/POSTPOSITION;राम्रोसँगको:2:सँग/POSTPOSITION,को/CASE;राम्रोसँगका:2:सँग/POSTPOSITION,का/CASE;राम्रोदेखिको:2:देखि/POSTPOSITION,को/CASE;राम्रोदेखिका:2:देखि/POSTPOSITION,का/CASE;राम्रोसम्मको:2:सम्म/POSTPOSITION,को/CASE;राम्रोसम्मका:2:सम्म/POSTPOSITION,का/CASE;राम्रोप्रतिको:2:प्रति/POSTPOSITION,को/CASE;राम्रोप्रतिका:2:प्रति/POSTPOSITION,का/CASE;राम्रोमाथिको:2:माथि/POSTPOSITION,को/CASE;राम्रोमाथिका:2:माथि/POSTPOSITION,का/CASE;राम्रोभित्रको:2:भित्र/POSTPOSITION,को/CASE;राम्रोभित्रका:2:भित्र/POSTPOSITION,का/CASE;राम्रोबीचको:2:बीच/POSTPOSITION,को/CASE;राम्रोबीचका:2:बीच/POSTPOSITION,का/CASE;राम्रोपछिको:2:पछि/POSTPOSITION,को/CASE;राम्रोपछिका:2:पछि/POSTPOSITION,का/CASE;राम्राहरूकी:2:ा/OBLIQUE,हरू/PLURAL,की/CASE;राम्राहरूकै:2:ा/OBLIQUE,हरू/PLURAL,कै/CASE;राम्राहरूमै:2:ा/OBLIQUE,हरू/PLURAL,मै/CASE;राम्राहरूदेखि:2:ा/OBLIQUE,हरू/PLURAL,देखि/POSTPOSITION;राम्राहरूसम्म:2:ा/OBLIQUE,हरू/PLURAL,सम्म/POSTPOSITION;राम्राहरूद्वारा:2:ा/OBLIQUE,हरू/PLURAL,द्वारा/POSTPOSITION;राम्राहरूतिर:2:ा/OBLIQUE,हरू/PLURAL,तिर/POSTPOSITION;राम्राहरूभन्दा:2:ा/OBLIQUE,हरू/PLURAL,भन्दा/POSTPOSITION;राम्राहरूप्रति:2:ा/OBLIQUE,हरू/PLURAL,प्रति/POSTPOSITION;राम्राहरूमाथि:2:ा/OBLIQUE,हरू/PLURAL,माथि/POSTPOSITION;राम्राहरूबाटै:2:ा/OBLIQUE,हरू/PLURAL,बाटै/CASE;राम्राहरूभित्र:2:ा/OBLIQUE,हरू/PLURAL,भित्र/POSTPOSITION;राम्राहरूपछि:2:ा/OBLIQUE,हरू/PLURAL,पछि/POSTPOSITION;राम्राहरूसहित:2:ा/OBLIQUE,हरू/PLURAL,सहित/POSTPOSITION;राम्राहरूसँगै:2:ा/OBLIQUE,हरू/PLURAL,सँगै/POSTPOSITION;राम्राहरूबाहिर:2:ा/OBLIQUE,हरू/PLURAL,बाहिर/POSTPOSITION;राम्राहरूमुनि:2:ा/OBLIQUE,हरू/PLURAL,मुनि/POSTPOSITION;राम्राहरूअघि:2:ा/OBLIQUE,हरू/PLURAL,अघि/POSTPOSITION;राम्राहरूनजिक:2:ा/OBLIQUE,हरू/PLURAL,नजिक/POSTPOSITION;राम्राहरूबीच:2:ा/OBLIQUE,हरू/PLURAL,बीच/POSTPOSITION;राम्राहरूभर:2:ा/OBLIQUE,हरू/PLURAL,भर/POSTPOSITION;राम्राहरूभरि:2:ा/OBLIQUE,हरू/PLURAL,भरि/POSTPOSITION;राम्राहरूमध्ये:2:ा/OBLIQUE,हरू/PLURAL,मध्ये/POSTPOSITION;राम्राहरूलगायत:2:ा/OBLIQUE,हरू/PLURAL,लगायत/POSTPOSITION;राम्राहरूविरुद्ध:2:ा/OBLIQUE,हरू/PLURAL,विरुद्ध/POSTPOSITION;राम्राहरूअन्तर्गत:2:ा/OBLIQUE,हरू/PLURAL,अन्तर्गत/POSTPOSITION;राम्राहरूबाहेक:2:ा/OBLIQUE,हरू/PLURAL,बाहेक/POSTPOSITION;राम्राहरूअनुसार:2:ा/OBLIQUE,हरू/PLURAL,अनुसार/POSTPOSITION;राम्राहरूमार्फत:2:ा/OBLIQUE,हरू/PLURAL,मार्फत/POSTPOSITION;राम्राहरूबारे:2:ा/OBLIQUE,हरू/PLURAL,बारे/POSTPOSITION;राम्राहरूबिना:2:ा/OBLIQUE,हरू/PLURAL,बिना/POSTPOSITION;राम्राहरूसम्बन्धी:2:ा/OBLIQUE,हरू/PLURAL,सम्बन्धी/POSTPOSITION;राम्राहरूसमेत:2:ा/OBLIQUE,हरू/PLURAL,समेत/POSTPOSITION;राम्राहरूजस्तो:2:ा/OBLIQUE,हरू/PLURAL,जस्तो/POSTPOSITION;राम्राहरूजस्ता:2:ा/OBLIQUE,हरू/PLURAL,जस्ता/POSTPOSITION;राम्राहरूजस्तै:2:ा/OBLIQUE,हरू/PLURAL,जस्तै/POSTPOSITION;राम्राहरूझैँ:2:ा/OBLIQUE,हरू/PLURAL,झैँ/POSTPOSITION;राम्राहरूसँगको:2:ा/OBLIQUE,हरू/PLURAL,सँग/POSTPOSITION,को/CASE;राम्राहरूसँगका:2:ा/OBLIQUE,हरू/PLURAL,सँग/POSTPOSITION,का/CASE;राम्राहरूदेखिको:2:ा/OBLIQUE,हरू/PLURAL,देखि/POSTPOSITION,को/CASE;राम्राहरूदेखिका:2:ा/OBLIQUE,हरू/PLURAL,देखि/POSTPOSITION,का/CASE;राम्राहरूसम्मको:2:ा/OBLIQUE,हरू/PLURAL,सम्म/POSTPOSITION,को/CASE;राम्राहरूसम्मका:2:ा/OBLIQUE,हरू/PLURAL,सम्म/POSTPOSITION,का/CASE;राम्राहरूप्रतिको:2:ा/OBLIQUE,हरू/PLURAL,प्रति/POSTPOSITION,को/CASE;राम्राहरूप्रतिका:2:ा/OBLIQUE,हरू/PLURAL,प्रति/POSTPOSITION,का/CASE;राम्राहरूमाथिको:2:ा/OBLIQUE,हरू/PLURAL,माथि/POSTPOSITION,को/CASE;राम्राहरूमाथिका:2:ा/OBLIQUE,हरू/PLURAL,माथि/POSTPOSITION,का/CASE;राम्राहरूभित्रको:2:ा/OBLIQUE,हरू/PLURAL,भित्र/POSTPOSITION,को/CASE;राम्राहरूभित्रका:2:ा/OBLIQUE,हरू/PLURAL,भित्र/POSTPOSITION,का/CASE;राम्राहरूबीचको:2:ा/OBLIQUE,हरू/PLURAL,बीच/POSTPOSITION,को/CASE;राम्राहरूबीचका:2:ा/OBLIQUE,हरू/PLURAL,बीच/POSTPOSITION,का/CASE;राम्राहरूपछिको:2:ा/OBLIQUE,हरू/PLURAL,पछि/POSTPOSITION,को/CASE;राम्राहरूपछिका:2:ा/OBLIQUE,हरू/PLURAL,पछि/POSTPOSITION,का/CASE;राम्राबाटै:2:ा/OBLIQUE,बाटै/CASE;राम्राभित्र:2:ा/OBLIQUE,भित्र/POSTPOSITION;राम्रापछि:2:ा/OBLIQUE,पछि/POSTPOSITION;राम्रासहित:2:ा/OBLIQUE,सहित/POSTPOSITION;राम्रासँगै:2:ा/OBLIQUE,सँगै/POSTPOSITION;राम्राबाहिर:2:ा/OBLIQUE,बाहिर/POSTPOSITION;राम्रामुनि:2:ा/OBLIQUE,मुनि/POSTPOSITION;राम्राअघि:2:ा/OBLIQUE,अघि/POSTPOSITION;राम्रानजिक:2:ा/OBLIQUE,नजिक/POSTPOSITION;राम्राबीच:2:ा/OBLIQUE,बीच/POSTPOSITION;राम्राभर:2:ा/OBLIQUE,भर/POSTPOSITION;राम्राभरि:2:ा/OBLIQUE,भरि/POSTPOSITION;राम्रामध्ये:2:ा/OBLIQUE,मध्ये/POSTPOSITION;राम्रालगायत:2:ा/OBLIQUE,लगायत/POSTPOSITION;राम्राविरुद्ध:2:ा/OBLIQUE,विरुद्ध/POSTPOSITION;राम्राअन्तर्गत:2:ा/OBLIQUE,अन्तर्गत/POSTPOSITION;राम्राबाहेक:2:ा/OBLIQUE,बाहेक/POSTPOSITION;राम्राअनुसार:2:ा/OBLIQUE,अनुसार/POSTPOSITION;राम्रामार्फत:2:ा/OBLIQUE,मार्फत/POSTPOSITION;राम्राबारे:2:ा/OBLIQUE,बारे/POSTPOSITION;राम्राबिना:2:ा/OBLIQUE,बिना/POSTPOSITION;राम्रासम्बन्धी:2:ा/OBLIQUE,सम्बन्धी/POSTPOSITION;राम्रासमेत:2:ा/OBLIQUE,समेत/POSTPOSITION;राम्राजस्तो:2:ा/OBLIQUE,जस्तो/POSTPOSITION;राम्राजस्ता:2:ा/OBLIQUE,जस्ता/POSTPOSITION;राम्राजस्तै:2:ा/OBLIQUE,जस्तै/POSTPOSITION;राम्राझैँ:2:ा/OBLIQUE,झैँ/POSTPOSITION;राम्रासँगको:2:ा/OBLIQUE,सँग/POSTPOSITION,को/CASE;राम्रासँगका:2:ा/OBLIQUE,सँग/POSTPOSITION,का/CASE;राम्रादेखिको:2:ा/OBLIQUE,देखि/POSTPOSITION,को/CASE;राम्रादेखिका:2:ा/OBLIQUE,देखि/POSTPOSITION,का/CASE;राम्रासम्मको:2:ा/OBLIQUE,सम्म/POSTPOSITION,को/CASE;राम्रासम्मका:2:ा/OBLIQUE,सम्म/POSTPOSITION,का/CASE;राम्राप्रतिको:2:ा/OBLIQUE,प्रति/POSTPOSITION,को/CASE;राम्राप्रतिका:2:ा/OBLIQUE,प्रति/POSTPOSITION,का/CASE;राम्रामाथिको:2:ा/OBLIQUE,माथि/POSTPOSITION,को/CASE;राम्रामाथिका:2:ा/OBLIQUE,माथि/POSTPOSITION,का/CASE;राम्राभित्रको:2:ा/OBLIQUE,भित्र/POSTPOSITION,को/CASE;राम्राभित्रका:2:ा/OBLIQUE,भित्र/POSTPOSITION,का/CASE;राम्राबीचको:2:ा/OBLIQUE,बीच/POSTPOSITION,को/CASE;राम्राबीचका:2:ा/OBLIQUE,बीच/POSTPOSITION,का/CASE;राम्रापछिको:2:ा/OBLIQUE,पछि/POSTPOSITION,को/CASE;राम्रापछिका:2:ा/OBLIQUE,पछि/POSTPOSITION,का/CASE
+MORPH_GEN	केटो	1	केटा:0:ा/AGREEMENT;केटी:1:ी/AGREEMENT;केटै:1:ै/EMPHATIC;केटोको:1:को/CASE;केटोका:1:का/CASE;केटोमा:1:मा/CASE;केटोले:1:ले/CASE;केटोलाई:1:लाई/CASE;केटोबाट:1:बाट/CASE;केटोसँग:1:सँग/POSTPOSITION;केटोकी:1:की/CASE;केटोकै:1:कै/CASE;केटोमै:1:मै/CASE;केटोदेखि:1:देखि/POSTPOSITION;केटोसम्म:1:सम्म/POSTPOSITION;केटोद्वारा:1:द्वारा/POSTPOSITION;केटोतिर:1:तिर/POSTPOSITION;केटोभन्दा:1:भन्दा/POSTPOSITION;केटोप्रति:1:प्रति/POSTPOSITION;केटोमाथि:1:माथि/POSTPOSITION;केटाहरू:1:ा/OBLIQUE,हरू/PLURAL;केटाहरूको:1:ा/OBLIQUE,हरू/PLURAL,को/CASE;केटाहरूका:1:ा/OBLIQUE,हरू/PLURAL,का/CASE;केटाहरूमा:1:ा/OBLIQUE,हरू/PLURAL,मा/CASE;केटाहरूले:1:ा/OBLIQUE,हरू/PLURAL,ले/CASE;केटाहरूलाई:1:ा/OBLIQUE,हरू/PLURAL,लाई/CASE;केटाहरूबाट:1:ा/OBLIQUE,हरू/PLURAL,बाट/CASE;केटाहरूसँग:1:ा/OBLIQUE,हरू/PLURAL,सँग/POSTPOSITION;केटाको:1:ा/OBLIQUE,को/CASE;केटाका:1:ा/OBLIQUE,का/CASE;केटामा:1:ा/OBLIQUE,मा/CASE;केटाले:1:ा/OBLIQUE,ले/CASE;केटालाई:1:ा/OBLIQUE,लाई/CASE;केटाबाट:1:ा/OBLIQUE,बाट/CASE;केटासँग:1:ा/OBLIQUE,सँग/POSTPOSITION;केटाकी:1:ा/OBLIQUE,की/CASE;केटाकै:1:ा/OBLIQUE,कै/CASE;केटामै:1:ा/OBLIQUE,मै/CASE;केटादेखि:1:ा/OBLIQUE,देखि/POSTPOSITION;केटासम्म:1:ा/OBLIQUE,सम्म/POSTPOSITION;केटाद्वारा:1:ा/OBLIQUE,द्वारा/POSTPOSITION;केटातिर:1:ा/OBLIQUE,तिर/POSTPOSITION;केटाभन्दा:1:ा/OBLIQUE,भन्दा/POSTPOSITION;केटाप्रति:1:ा/OBLIQUE,प्रति/POSTPOSITION;केटामाथि:1:ा/OBLIQUE,माथि/POSTPOSITION
+FORM_GEN	घर	NOUN	2	0	1	<OK>	घर:LEMMA::STANDARD:0;घरहरू:NOUN.PLURAL:हरू:STANDARD:0;घरहरूको:NOUN.PLURAL+CASE:हरू+को:STANDARD:0;घरहरूका:NOUN.PLURAL+CASE:हरू+का:STANDARD:0;घरहरूमा:NOUN.PLURAL+CASE:हरू+मा:STANDARD:0;घरहरूले:NOUN.PLURAL+CASE:हरू+ले:STANDARD:0;घरहरूलाई:NOUN.PLURAL+CASE:हरू+लाई:STANDARD:0;घरहरूबाट:NOUN.PLURAL+CASE:हरू+बाट:STANDARD:0;घरहरूसँग:NOUN.PLURAL+POSTPOSITION:हरू+सँग:STANDARD:0;घरहरूकी:NOUN.PLURAL+CASE:हरू+की:STANDARD:2;घरहरूकै:NOUN.PLURAL+CASE:हरू+कै:STANDARD:2;घरहरूमै:NOUN.PLURAL+CASE:हरू+मै:STANDARD:2;घरहरूदेखि:NOUN.PLURAL+POSTPOSITION:हरू+देखि:STANDARD:2;घरहरूसम्म:NOUN.PLURAL+POSTPOSITION:हरू+सम्म:STANDARD:2;घरहरूद्वारा:NOUN.PLURAL+POSTPOSITION:हरू+द्वारा:STANDARD:2;घरहरूतिर:NOUN.PLURAL+POSTPOSITION:हरू+तिर:STANDARD:2;घरहरूभन्दा:NOUN.PLURAL+POSTPOSITION:हरू+भन्दा:STANDARD:2;घरहरूप्रति:NOUN.PLURAL+POSTPOSITION:हरू+प्रति:STANDARD:2;घरहरूमाथि:NOUN.PLURAL+POSTPOSITION:हरू+माथि:STANDARD:2;घरहरूबाटै:NOUN.PLURAL+CASE:हरू+बाटै:STANDARD:2;घरहरूभित्र:NOUN.PLURAL+POSTPOSITION:हरू+भित्र:STANDARD:2;घरहरूपछि:NOUN.PLURAL+POSTPOSITION:हरू+पछि:STANDARD:2;घरहरूसहित:NOUN.PLURAL+POSTPOSITION:हरू+सहित:STANDARD:2;घरहरूसँगै:NOUN.PLURAL+POSTPOSITION:हरू+सँगै:STANDARD:2;घरहरूबाहिर:NOUN.PLURAL+POSTPOSITION:हरू+बाहिर:STANDARD:2;घरहरूमुनि:NOUN.PLURAL+POSTPOSITION:हरू+मुनि:STANDARD:2;घरहरूअघि:NOUN.PLURAL+POSTPOSITION:हरू+अघि:STANDARD:2;घरहरूनजिक:NOUN.PLURAL+POSTPOSITION:हरू+नजिक:STANDARD:2;घरहरूबीच:NOUN.PLURAL+POSTPOSITION:हरू+बीच:STANDARD:2;घरहरूभर:NOUN.PLURAL+POSTPOSITION:हरू+भर:STANDARD:2;घरहरूभरि:NOUN.PLURAL+POSTPOSITION:हरू+भरि:STANDARD:2;घरहरूमध्ये:NOUN.PLURAL+POSTPOSITION:हरू+मध्ये:STANDARD:2;घरहरूलगायत:NOUN.PLURAL+POSTPOSITION:हरू+लगायत:STANDARD:2;घरहरूविरुद्ध:NOUN.PLURAL+POSTPOSITION:हरू+विरुद्ध:STANDARD:2;घरहरूअन्तर्गत:NOUN.PLURAL+POSTPOSITION:हरू+अन्तर्गत:STANDARD:2;घरहरूबाहेक:NOUN.PLURAL+POSTPOSITION:हरू+बाहेक:STANDARD:2;घरहरूअनुसार:NOUN.PLURAL+POSTPOSITION:हरू+अनुसार:STANDARD:2;घरहरूमार्फत:NOUN.PLURAL+POSTPOSITION:हरू+मार्फत:STANDARD:2;घरहरूबारे:NOUN.PLURAL+POSTPOSITION:हरू+बारे:STANDARD:2;घरहरूबिना:NOUN.PLURAL+POSTPOSITION:हरू+बिना:STANDARD:2;घरहरूसम्बन्धी:NOUN.PLURAL+POSTPOSITION:हरू+सम्बन्धी:STANDARD:2;घरहरूसमेत:NOUN.PLURAL+POSTPOSITION:हरू+समेत:STANDARD:2;घरहरूजस्तो:NOUN.PLURAL+POSTPOSITION:हरू+जस्तो:STANDARD:2;घरहरूजस्ता:NOUN.PLURAL+POSTPOSITION:हरू+जस्ता:STANDARD:2;घरहरूजस्तै:NOUN.PLURAL+POSTPOSITION:हरू+जस्तै:STANDARD:2;घरहरूझैँ:NOUN.PLURAL+POSTPOSITION:हरू+झैँ:STANDARD:2;घरहरूसँगको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+सँग+को:STANDARD:2;घरहरूसँगका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+सँग+का:STANDARD:2;घरहरूदेखिको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+देखि+को:STANDARD:2;घरहरूदेखिका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+देखि+का:STANDARD:2;घरहरूसम्मको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+सम्म+को:STANDARD:2;घरहरूसम्मका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+सम्म+का:STANDARD:2;घरहरूप्रतिको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+प्रति+को:STANDARD:2;घरहरूप्रतिका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+प्रति+का:STANDARD:2;घरहरूमाथिको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+माथि+को:STANDARD:2;घरहरूमाथिका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+माथि+का:STANDARD:2;घरहरूभित्रको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+भित्र+को:STANDARD:2;घरहरूभित्रका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+भित्र+का:STANDARD:2;घरहरूबीचको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+बीच+को:STANDARD:2;घरहरूबीचका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+बीच+का:STANDARD:2;घरहरूपछिको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+पछि+को:STANDARD:2;घरहरूपछिका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+पछि+का:STANDARD:2;घरको:NOUN.CASE:को:STANDARD:0;घरका:NOUN.CASE:का:STANDARD:0;घरमा:NOUN.CASE:मा:STANDARD:0;घरले:NOUN.CASE:ले:STANDARD:0;घरलाई:NOUN.CASE:लाई:STANDARD:0;घरबाट:NOUN.CASE:बाट:STANDARD:0;घरसँग:NOUN.POSTPOSITION:सँग:STANDARD:0;घरकी:NOUN.CASE:की:STANDARD:1;घरकै:NOUN.CASE:कै:STANDARD:1;घरमै:NOUN.CASE:मै:STANDARD:1;घरदेखि:NOUN.POSTPOSITION:देखि:STANDARD:1;घरसम्म:NOUN.POSTPOSITION:सम्म:STANDARD:1;घरद्वारा:NOUN.POSTPOSITION:द्वारा:STANDARD:1;घरतिर:NOUN.POSTPOSITION:तिर:STANDARD:1;घरभन्दा:NOUN.POSTPOSITION:भन्दा:STANDARD:1;घरप्रति:NOUN.POSTPOSITION:प्रति:STANDARD:1;घरमाथि:NOUN.POSTPOSITION:माथि:STANDARD:1;घरबाटै:NOUN.CASE:बाटै:STANDARD:2;घरभित्र:NOUN.POSTPOSITION:भित्र:STANDARD:2;घरपछि:NOUN.POSTPOSITION:पछि:STANDARD:2;घरसहित:NOUN.POSTPOSITION:सहित:STANDARD:2;घरसँगै:NOUN.POSTPOSITION:सँगै:STANDARD:2;घरबाहिर:NOUN.POSTPOSITION:बाहिर:STANDARD:2;घरमुनि:NOUN.POSTPOSITION:मुनि:STANDARD:2;घरअघि:NOUN.POSTPOSITION:अघि:STANDARD:2;घरनजिक:NOUN.POSTPOSITION:नजिक:STANDARD:2;घरबीच:NOUN.POSTPOSITION:बीच:STANDARD:2;घरभर:NOUN.POSTPOSITION:भर:STANDARD:2;घरभरि:NOUN.POSTPOSITION:भरि:STANDARD:2;घरमध्ये:NOUN.POSTPOSITION:मध्ये:STANDARD:2;घरलगायत:NOUN.POSTPOSITION:लगायत:STANDARD:2;घरविरुद्ध:NOUN.POSTPOSITION:विरुद्ध:STANDARD:2;घरअन्तर्गत:NOUN.POSTPOSITION:अन्तर्गत:STANDARD:2;घरबाहेक:NOUN.POSTPOSITION:बाहेक:STANDARD:2;घरअनुसार:NOUN.POSTPOSITION:अनुसार:STANDARD:2;घरमार्फत:NOUN.POSTPOSITION:मार्फत:STANDARD:2;घरबारे:NOUN.POSTPOSITION:बारे:STANDARD:2;घरबिना:NOUN.POSTPOSITION:बिना:STANDARD:2;घरसम्बन्धी:NOUN.POSTPOSITION:सम्बन्धी:STANDARD:2;घरसमेत:NOUN.POSTPOSITION:समेत:STANDARD:2;घरजस्तो:NOUN.POSTPOSITION:जस्तो:STANDARD:2;घरजस्ता:NOUN.POSTPOSITION:जस्ता:STANDARD:2;घरजस्तै:NOUN.POSTPOSITION:जस्तै:STANDARD:2;घरझैँ:NOUN.POSTPOSITION:झैँ:STANDARD:2;घरसँगको:NOUN.POSTPOSITION+CASE:सँग+को:STANDARD:2;घरसँगका:NOUN.POSTPOSITION+CASE:सँग+का:STANDARD:2;घरदेखिको:NOUN.POSTPOSITION+CASE:देखि+को:STANDARD:2;घरदेखिका:NOUN.POSTPOSITION+CASE:देखि+का:STANDARD:2;घरसम्मको:NOUN.POSTPOSITION+CASE:सम्म+को:STANDARD:2;घरसम्मका:NOUN.POSTPOSITION+CASE:सम्म+का:STANDARD:2;घरप्रतिको:NOUN.POSTPOSITION+CASE:प्रति+को:STANDARD:2;घरप्रतिका:NOUN.POSTPOSITION+CASE:प्रति+का:STANDARD:2;घरमाथिको:NOUN.POSTPOSITION+CASE:माथि+को:STANDARD:2;घरमाथिका:NOUN.POSTPOSITION+CASE:माथि+का:STANDARD:2;घरभित्रको:NOUN.POSTPOSITION+CASE:भित्र+को:STANDARD:2;घरभित्रका:NOUN.POSTPOSITION+CASE:भित्र+का:STANDARD:2;घरबीचको:NOUN.POSTPOSITION+CASE:बीच+को:STANDARD:2;घरबीचका:NOUN.POSTPOSITION+CASE:बीच+का:STANDARD:2;घरपछिको:NOUN.POSTPOSITION+CASE:पछि+को:STANDARD:2;घरपछिका:NOUN.POSTPOSITION+CASE:पछि+का:STANDARD:2	
+FORM_GEN	विद्यार्थी	NOUN	1	1	0	<OK>	विद्यार्थी:LEMMA::STANDARD:0;विद्यार्थीहरू:NOUN.PLURAL:हरू:STANDARD:0;विद्यार्थीहरूको:NOUN.PLURAL+CASE:हरू+को:STANDARD:0;विद्यार्थीहरूका:NOUN.PLURAL+CASE:हरू+का:STANDARD:0;विद्यार्थीहरूमा:NOUN.PLURAL+CASE:हरू+मा:STANDARD:0;विद्यार्थीहरूले:NOUN.PLURAL+CASE:हरू+ले:STANDARD:0;विद्यार्थीहरूलाई:NOUN.PLURAL+CASE:हरू+लाई:STANDARD:0;विद्यार्थीहरूबाट:NOUN.PLURAL+CASE:हरू+बाट:STANDARD:0;विद्यार्थीहरूसँग:NOUN.PLURAL+POSTPOSITION:हरू+सँग:STANDARD:0;विद्यार्थीको:NOUN.CASE:को:STANDARD:0;विद्यार्थीका:NOUN.CASE:का:STANDARD:0;विद्यार्थीमा:NOUN.CASE:मा:STANDARD:0;विद्यार्थीले:NOUN.CASE:ले:STANDARD:0;विद्यार्थीलाई:NOUN.CASE:लाई:STANDARD:0;विद्यार्थीबाट:NOUN.CASE:बाट:STANDARD:0;विद्यार्थीसँग:NOUN.POSTPOSITION:सँग:STANDARD:0;विद्यार्थीकी:NOUN.CASE:की:STANDARD:1;विद्यार्थीकै:NOUN.CASE:कै:STANDARD:1;विद्यार्थीमै:NOUN.CASE:मै:STANDARD:1;विद्यार्थीदेखि:NOUN.POSTPOSITION:देखि:STANDARD:1;विद्यार्थीसम्म:NOUN.POSTPOSITION:सम्म:STANDARD:1;विद्यार्थीद्वारा:NOUN.POSTPOSITION:द्वारा:STANDARD:1;विद्यार्थीतिर:NOUN.POSTPOSITION:तिर:STANDARD:1;विद्यार्थीभन्दा:NOUN.POSTPOSITION:भन्दा:STANDARD:1;विद्यार्थीप्रति:NOUN.POSTPOSITION:प्रति:STANDARD:1;विद्यार्थीमाथि:NOUN.POSTPOSITION:माथि:STANDARD:1	
+FORM_GEN	केटो	NOUN	1	0	0	<OK>	केटो:LEMMA::STANDARD:0;केटोको:NOUN_DIRECT.CASE:को:STANDARD:1;केटोका:NOUN_DIRECT.CASE:का:STANDARD:1;केटोमा:NOUN_DIRECT.CASE:मा:STANDARD:1;केटोले:NOUN_DIRECT.CASE:ले:STANDARD:1;केटोलाई:NOUN_DIRECT.CASE:लाई:STANDARD:1;केटोबाट:NOUN_DIRECT.CASE:बाट:STANDARD:1;केटोसँग:NOUN_DIRECT.POSTPOSITION:सँग:STANDARD:1;केटोकी:NOUN_DIRECT.CASE:की:STANDARD:1;केटोकै:NOUN_DIRECT.CASE:कै:STANDARD:1;केटोमै:NOUN_DIRECT.CASE:मै:STANDARD:1;केटोदेखि:NOUN_DIRECT.POSTPOSITION:देखि:STANDARD:1;केटोसम्म:NOUN_DIRECT.POSTPOSITION:सम्म:STANDARD:1;केटोद्वारा:NOUN_DIRECT.POSTPOSITION:द्वारा:STANDARD:1;केटोतिर:NOUN_DIRECT.POSTPOSITION:तिर:STANDARD:1;केटोभन्दा:NOUN_DIRECT.POSTPOSITION:भन्दा:STANDARD:1;केटोप्रति:NOUN_DIRECT.POSTPOSITION:प्रति:STANDARD:1;केटोमाथि:NOUN_DIRECT.POSTPOSITION:माथि:STANDARD:1;केटाहरू:NOUN.OBLIQUE+PLURAL:ा+हरू:STANDARD:1;केटाहरूको:NOUN.OBLIQUE+PLURAL+CASE:ा+हरू+को:STANDARD:1;केटाहरूका:NOUN.OBLIQUE+PLURAL+CASE:ा+हरू+का:STANDARD:1;केटाहरूमा:NOUN.OBLIQUE+PLURAL+CASE:ा+हरू+मा:STANDARD:1;केटाहरूले:NOUN.OBLIQUE+PLURAL+CASE:ा+हरू+ले:STANDARD:1;केटाहरूलाई:NOUN.OBLIQUE+PLURAL+CASE:ा+हरू+लाई:STANDARD:1;केटाहरूबाट:NOUN.OBLIQUE+PLURAL+CASE:ा+हरू+बाट:STANDARD:1;केटाहरूसँग:NOUN.OBLIQUE+PLURAL+POSTPOSITION:ा+हरू+सँग:STANDARD:1;केटाको:NOUN.OBLIQUE+CASE:ा+को:STANDARD:1;केटाका:NOUN.OBLIQUE+CASE:ा+का:STANDARD:1;केटामा:NOUN.OBLIQUE+CASE:ा+मा:STANDARD:1;केटाले:NOUN.OBLIQUE+CASE:ा+ले:STANDARD:1;केटालाई:NOUN.OBLIQUE+CASE:ा+लाई:STANDARD:1;केटाबाट:NOUN.OBLIQUE+CASE:ा+बाट:STANDARD:1;केटासँग:NOUN.OBLIQUE+POSTPOSITION:ा+सँग:STANDARD:1;केटाकी:NOUN.OBLIQUE+CASE:ा+की:STANDARD:1;केटाकै:NOUN.OBLIQUE+CASE:ा+कै:STANDARD:1;केटामै:NOUN.OBLIQUE+CASE:ा+मै:STANDARD:1;केटादेखि:NOUN.OBLIQUE+POSTPOSITION:ा+देखि:STANDARD:1;केटासम्म:NOUN.OBLIQUE+POSTPOSITION:ा+सम्म:STANDARD:1;केटाद्वारा:NOUN.OBLIQUE+POSTPOSITION:ा+द्वारा:STANDARD:1;केटातिर:NOUN.OBLIQUE+POSTPOSITION:ा+तिर:STANDARD:1;केटाभन्दा:NOUN.OBLIQUE+POSTPOSITION:ा+भन्दा:STANDARD:1;केटाप्रति:NOUN.OBLIQUE+POSTPOSITION:ा+प्रति:STANDARD:1;केटामाथि:NOUN.OBLIQUE+POSTPOSITION:ा+माथि:STANDARD:1;केटा:NOUN.OBLIQUE:ा:STANDARD:0	
+FORM_GEN	परिषद्	NOUN	2	1	0	<OK>	परिषद्:LEMMA::STANDARD:0;परिषद्हरू:NOUN.PLURAL:हरू:STANDARD:0;परिषद्हरूको:NOUN.PLURAL+CASE:हरू+को:STANDARD:0;परिषद्हरूका:NOUN.PLURAL+CASE:हरू+का:STANDARD:0;परिषद्हरूमा:NOUN.PLURAL+CASE:हरू+मा:STANDARD:0;परिषद्हरूले:NOUN.PLURAL+CASE:हरू+ले:STANDARD:0;परिषद्हरूलाई:NOUN.PLURAL+CASE:हरू+लाई:STANDARD:0;परिषद्हरूबाट:NOUN.PLURAL+CASE:हरू+बाट:STANDARD:0;परिषद्हरूसँग:NOUN.PLURAL+POSTPOSITION:हरू+सँग:STANDARD:0;परिषद्हरूकी:NOUN.PLURAL+CASE:हरू+की:STANDARD:2;परिषद्हरूकै:NOUN.PLURAL+CASE:हरू+कै:STANDARD:2;परिषद्हरूमै:NOUN.PLURAL+CASE:हरू+मै:STANDARD:2;परिषद्हरूदेखि:NOUN.PLURAL+POSTPOSITION:हरू+देखि:STANDARD:2;परिषद्हरूसम्म:NOUN.PLURAL+POSTPOSITION:हरू+सम्म:STANDARD:2;परिषद्हरूद्वारा:NOUN.PLURAL+POSTPOSITION:हरू+द्वारा:STANDARD:2;परिषद्हरूतिर:NOUN.PLURAL+POSTPOSITION:हरू+तिर:STANDARD:2;परिषद्हरूभन्दा:NOUN.PLURAL+POSTPOSITION:हरू+भन्दा:STANDARD:2;परिषद्हरूप्रति:NOUN.PLURAL+POSTPOSITION:हरू+प्रति:STANDARD:2;परिषद्हरूमाथि:NOUN.PLURAL+POSTPOSITION:हरू+माथि:STANDARD:2;परिषद्हरूबाटै:NOUN.PLURAL+CASE:हरू+बाटै:STANDARD:2;परिषद्हरूभित्र:NOUN.PLURAL+POSTPOSITION:हरू+भित्र:STANDARD:2;परिषद्हरूपछि:NOUN.PLURAL+POSTPOSITION:हरू+पछि:STANDARD:2;परिषद्हरूसहित:NOUN.PLURAL+POSTPOSITION:हरू+सहित:STANDARD:2;परिषद्हरूसँगै:NOUN.PLURAL+POSTPOSITION:हरू+सँगै:STANDARD:2;परिषद्हरूबाहिर:NOUN.PLURAL+POSTPOSITION:हरू+बाहिर:STANDARD:2;परिषद्हरूमुनि:NOUN.PLURAL+POSTPOSITION:हरू+मुनि:STANDARD:2;परिषद्हरूअघि:NOUN.PLURAL+POSTPOSITION:हरू+अघि:STANDARD:2;परिषद्हरूनजिक:NOUN.PLURAL+POSTPOSITION:हरू+नजिक:STANDARD:2;परिषद्हरूबीच:NOUN.PLURAL+POSTPOSITION:हरू+बीच:STANDARD:2;परिषद्हरूभर:NOUN.PLURAL+POSTPOSITION:हरू+भर:STANDARD:2;परिषद्हरूभरि:NOUN.PLURAL+POSTPOSITION:हरू+भरि:STANDARD:2;परिषद्हरूमध्ये:NOUN.PLURAL+POSTPOSITION:हरू+मध्ये:STANDARD:2;परिषद्हरूलगायत:NOUN.PLURAL+POSTPOSITION:हरू+लगायत:STANDARD:2;परिषद्हरूविरुद्ध:NOUN.PLURAL+POSTPOSITION:हरू+विरुद्ध:STANDARD:2;परिषद्हरूअन्तर्गत:NOUN.PLURAL+POSTPOSITION:हरू+अन्तर्गत:STANDARD:2;परिषद्हरूबाहेक:NOUN.PLURAL+POSTPOSITION:हरू+बाहेक:STANDARD:2;परिषद्हरूअनुसार:NOUN.PLURAL+POSTPOSITION:हरू+अनुसार:STANDARD:2;परिषद्हरूमार्फत:NOUN.PLURAL+POSTPOSITION:हरू+मार्फत:STANDARD:2;परिषद्हरूबारे:NOUN.PLURAL+POSTPOSITION:हरू+बारे:STANDARD:2;परिषद्हरूबिना:NOUN.PLURAL+POSTPOSITION:हरू+बिना:STANDARD:2;परिषद्हरूसम्बन्धी:NOUN.PLURAL+POSTPOSITION:हरू+सम्बन्धी:STANDARD:2;परिषद्हरूसमेत:NOUN.PLURAL+POSTPOSITION:हरू+समेत:STANDARD:2;परिषद्हरूजस्तो:NOUN.PLURAL+POSTPOSITION:हरू+जस्तो:STANDARD:2;परिषद्हरूजस्ता:NOUN.PLURAL+POSTPOSITION:हरू+जस्ता:STANDARD:2;परिषद्हरूजस्तै:NOUN.PLURAL+POSTPOSITION:हरू+जस्तै:STANDARD:2;परिषद्हरूझैँ:NOUN.PLURAL+POSTPOSITION:हरू+झैँ:STANDARD:2;परिषद्हरूसँगको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+सँग+को:STANDARD:2;परिषद्हरूसँगका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+सँग+का:STANDARD:2;परिषद्हरूदेखिको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+देखि+को:STANDARD:2;परिषद्हरूदेखिका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+देखि+का:STANDARD:2;परिषद्हरूसम्मको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+सम्म+को:STANDARD:2;परिषद्हरूसम्मका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+सम्म+का:STANDARD:2;परिषद्हरूप्रतिको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+प्रति+को:STANDARD:2;परिषद्हरूप्रतिका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+प्रति+का:STANDARD:2;परिषद्हरूमाथिको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+माथि+को:STANDARD:2;परिषद्हरूमाथिका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+माथि+का:STANDARD:2;परिषद्हरूभित्रको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+भित्र+को:STANDARD:2;परिषद्हरूभित्रका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+भित्र+का:STANDARD:2;परिषद्हरूबीचको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+बीच+को:STANDARD:2;परिषद्हरूबीचका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+बीच+का:STANDARD:2;परिषद्हरूपछिको:NOUN.PLURAL+POSTPOSITION+CASE:हरू+पछि+को:STANDARD:2;परिषद्हरूपछिका:NOUN.PLURAL+POSTPOSITION+CASE:हरू+पछि+का:STANDARD:2;परिषद्को:NOUN.CASE:को:STANDARD:0;परिषद्का:NOUN.CASE:का:STANDARD:0;परिषद्मा:NOUN.CASE:मा:STANDARD:0;परिषद्ले:NOUN.CASE:ले:STANDARD:0;परिषद्लाई:NOUN.CASE:लाई:STANDARD:0;परिषद्बाट:NOUN.CASE:बाट:STANDARD:0;परिषद्की:NOUN.CASE:की:STANDARD:1;परिषद्कै:NOUN.CASE:कै:STANDARD:1;परिषद्मै:NOUN.CASE:मै:STANDARD:1;परिषद्बाटै:NOUN.CASE:बाटै:STANDARD:2	
+FORM_GEN	उस्	NOUN	1	0	1	FINAL_HALANTA		
+FORM_GEN	घरहरू	NOUN	1	1	0	INFLECTED		
+FORM_GEN	को	NOUN	2	0	0	MARKER		
+FORM_GEN	काठमाडौँ	PROPER_NOUN	1	1	0	<OK>	काठमाडौँ:LEMMA::STANDARD:0;काठमाडौँको:NAME.CASE:को:STANDARD:0;काठमाडौँका:NAME.CASE:का:STANDARD:0;काठमाडौँमा:NAME.CASE:मा:STANDARD:0;काठमाडौँले:NAME.CASE:ले:STANDARD:0;काठमाडौँलाई:NAME.CASE:लाई:STANDARD:0;काठमाडौँबाट:NAME.CASE:बाट:STANDARD:0;काठमाडौँसँग:NAME.POSTPOSITION:सँग:STANDARD:0;काठमाडौँकी:NAME.CASE:की:STANDARD:1;काठमाडौँकै:NAME.CASE:कै:STANDARD:1;काठमाडौँमै:NAME.CASE:मै:STANDARD:1;काठमाडौँदेखि:NAME.POSTPOSITION:देखि:STANDARD:1;काठमाडौँसम्म:NAME.POSTPOSITION:सम्म:STANDARD:1;काठमाडौँद्वारा:NAME.POSTPOSITION:द्वारा:STANDARD:1;काठमाडौँतिर:NAME.POSTPOSITION:तिर:STANDARD:1;काठमाडौँभन्दा:NAME.POSTPOSITION:भन्दा:STANDARD:1;काठमाडौँप्रति:NAME.POSTPOSITION:प्रति:STANDARD:1;काठमाडौँमाथि:NAME.POSTPOSITION:माथि:STANDARD:1	
+VFORM		<NONE>	false	गर्	गर्नु
+VFORM	 	<NONE>	false	गर	<NONE>
+VFORM	क	<NONE>	false	जा	जानु
+VFORM	म	<NONE>	false	ग	<NONE>
+VFORM	हो	हुनु|FINITE|THIRD|false|false	true	हु	हुनु
+VFORM	छ	हुनु|FINITE|THIRD|false|false	true	भ	<NONE>
+VFORM	छु	हुनु|FINITE|FIRST_SINGULAR|false|false	true	खा	खानु
+VFORM	छन्	हुनु|FINITE|THIRD|false|false	true	दि	दिनु
+VFORM	छैन	हुनु|FINITE|THIRD|false|true	true	लि	लिनु
+VFORM	छैनन्	हुनु|FINITE|THIRD|false|true	true	आउ	आउनु
+VFORM	थियो	हुनु|FINITE|THIRD|false|false	true	बनाउ	बनाउनु
+VFORM	थिए	हुनु|FINITE|THIRD|false|false	true	पढ्	पढ्नु
+VFORM	घर	<NONE>	false	बस्	बस्नु
+VFORM	घरको	<NONE>	false	सुन्	सुन्नु
+VFORM	घरमा	<NONE>	false	लेख्	लेख्नु
+VFORM	घरले	<NONE>	false	फर्क	फर्कनु
+VFORM	घरलाई	<NONE>	false	उम्लि	उम्लिनु
+VFORM	घरबाट	<NONE>	false	गरि	गरिनु
+VFORM	घरहरू	<NONE>	false	सक्	सक्नु
+VFORM	घरहरूको	<NONE>	false	पर्	पर्नु
+VFORM	घरहरूमा	<NONE>	false	राख्	राख्नु
+VFORM	घरहरु	<NONE>	false	हेर्	हेर्नु
+VFORM	घरहरुको	<NONE>	false	बोल्	बोल्नु
+VFORM	घरनै	<NONE>	false	अज्ञात	<NONE>
+VFORM	घरै	<NONE>	false		<NONE>
+VFORM	घरसम्म	<NONE>	false	गर्	गर्नु
+VFORM	घरतिर	<NONE>	false	गर	<NONE>
+VFORM	घरभित्र	<NONE>	false	जा	जानु
+VFORM	घरबाहिर	<NONE>	false	ग	<NONE>
+VFORM	मानिस	<NONE>	false	हु	हुनु
+VFORM	मानिसहरू	<NONE>	false	भ	<NONE>
+VFORM	मानिसहरूले	<NONE>	false	खा	खानु
+VFORM	विद्यार्थी	<NONE>	false	दि	दिनु
+VFORM	विद्यार्थीहरूको	<NONE>	false	लि	लिनु
+VFORM	नेपाल	<NONE>	false	आउ	आउनु
+VFORM	नेपालको	<NONE>	false	बनाउ	बनाउनु
+VFORM	नेपालमा	<NONE>	false	पढ्	पढ्नु
+VFORM	नेपाली	<NONE>	false	बस्	बस्नु
+VFORM	नेपालीहरू	<NONE>	false	सुन्	सुन्नु
+VFORM	काठमाडौँ	<NONE>	false	लेख्	लेख्नु
+VFORM	काठमाडौँबाट	<NONE>	false	फर्क	फर्कनु
+VFORM	राम्रो	<NONE>	false	उम्लि	उम्लिनु
+VFORM	राम्रा	<NONE>	false	गरि	गरिनु
+VFORM	राम्री	<NONE>	false	सक्	सक्नु
+VFORM	केटो	<NONE>	false	पर्	पर्नु
+WFORM		1	NONE	<NONE>	<NONE>	false	false		false	0	false
+WFORM	 	0	NONE	<NONE>	<NONE>	false	false	 	false	0	false
+WFORM	क	0	HEADWORD	क	<NONE>	true	true	क	false	1	true
+WFORM	म	0	HEADWORD	म	<NONE>	true	true	म	false	1	true
+WFORM	हो	0	HEADWORD	हो	हुनु:FINITE:THIRD:false:false	true	true	हो	false	1	true
+WFORM	छ	1	HEADWORD	छ	हुनु:FINITE:THIRD:false:false	true	true	छ	false	1	true
+WFORM	छु	0	HEADWORD	छु	हुनु:FINITE:FIRST_SINGULAR:false:false	true	true	छु	false	1	true
+WFORM	छन्	0	HEADWORD	छन्	हुनु:FINITE:THIRD:false:false	true	true	छन्	false	2	true
+WFORM	छैन	0	HEADWORD	छैन	हुनु:FINITE:THIRD:false:true	true	true	छैन	false	2	true
+WFORM	छैनन्	0	HEADWORD	छैनन्	हुनु:FINITE:THIRD:false:true	true	true	छैनन्	false	3	true
+WFORM	थियो	1	HEADWORD	थियो	हुनु:FINITE:THIRD:false:false	true	true	थियो	false	2	true
+WFORM	थिए	0	HEADWORD	थिए	हुनु:FINITE:THIRD:false:false	true	true	थिए	false	2	true
+WFORM	घर	0	HEADWORD	घर	<NONE>	true	true	घर	false	2	true
+WFORM	घरको	0	HEADWORD	घरको	<NONE>	true	true	घरको	false	3	true
+WFORM	घरमा	0	HEADWORD	घरमा	<NONE>	true	true	घरमा	false	3	true
+WFORM	घरले	1	HEADWORD	घरले	<NONE>	true	true	घरले	false	3	true
+WFORM	घरलाई	0	HEADWORD	घरलाई	<NONE>	true	true	घरलाई	false	4	true
+WFORM	घरबाट	0	HEADWORD	घरबाट	<NONE>	true	true	घरबाट	false	4	true
+WFORM	घरहरू	0	HEADWORD	घरहरू	<NONE>	true	true	घरहरू	false	4	true
+WFORM	घरहरूको	0	HEADWORD	घरहरूको	<NONE>	true	true	घरहरूको	false	5	true
+WFORM	घरहरूमा	1	HEADWORD	घरहरूमा	<NONE>	true	true	घरहरूमा	false	5	true
+WFORM	घरहरु	0	INFLECTED	घर	<NONE>	true	true	घरहरु	false	4	true
+WFORM	घरहरुको	0	INFLECTED	घर	<NONE>	true	true	घरहरुको	false	5	true
+WFORM	घरनै	0	INFLECTED	घर	<NONE>	true	true	घरनै	false	3	true
+WFORM	घरै	0	INFLECTED	घर	<NONE>	true	true	घरै	false	2	true
+WFORM	घरसम्म	1	INFLECTED	घर	<NONE>	true	true	घरसम्म	false	5	true
+WFORM	घरतिर	0	INFLECTED	घर	<NONE>	true	true	घरतिर	false	4	true
+WFORM	घरभित्र	0	INFLECTED	घर	<NONE>	true	true	घरभित्र	false	5	true
+WFORM	घरबाहिर	0	INFLECTED	घर	<NONE>	true	true	घरबाहिर	false	5	true
+WFORM	मानिस	0	HEADWORD	मानिस	<NONE>	true	true	मानिस	false	3	true
+WFORM	मानिसहरू	1	HEADWORD	मानिसहरू	<NONE>	true	true	मानिसहरू	false	5	true
+WFORM	मानिसहरूले	0	HEADWORD	मानिसहरूले	<NONE>	true	true	मानिसहरूले	false	6	true
+WFORM	विद्यार्थी	0	HEADWORD	विद्यार्थी	<NONE>	true	true	विद्यार्थी	false	5	true
+WFORM	विद्यार्थीहरूको	0	HEADWORD	विद्यार्थीहरूको	<NONE>	true	true	विद्यार्थीहरूको	false	8	true
+WFORM	नेपाल	0	HEADWORD	नेपाल	<NONE>	true	true	नेपाल	false	3	true
+WFORM	नेपालको	1	HEADWORD	नेपालको	<NONE>	true	true	नेपालको	false	4	true
+WFORM	नेपालमा	0	HEADWORD	नेपालमा	<NONE>	true	true	नेपालमा	false	4	true
+WFORM	नेपाली	0	HEADWORD	नेपाली	<NONE>	true	true	नेपाली	false	3	true
+WFORM	नेपालीहरू	0	HEADWORD	नेपालीहरू	<NONE>	true	true	नेपालीहरू	false	5	true
+WFORM	काठमाडौँ	0	HEADWORD	काठमाडौँ	<NONE>	true	true	काठमाडौँ	false	4	true
+WFORM	काठमाडौँबाट	1	HEADWORD	काठमाडौँबाट	<NONE>	true	true	काठमाडौँबाट	false	6	true
+WFORM	राम्रो	0	HEADWORD	राम्रो	<NONE>	true	true	राम्रो	false	3	true
+WFORM	राम्रा	0	HEADWORD	राम्रा	<NONE>	true	true	राम्रा	false	3	true
+WFORM	राम्री	0	HEADWORD	राम्री	<NONE>	true	true	राम्री	false	3	true
+WFORM	केटो	0	HEADWORD	केटो	<NONE>	true	true	केटो	false	2	true
+ME_DEVA		1	false	<NONE>
+ME_DEVA	 	0	false	<NONE>
+ME_DEVA	क	0	true	<NONE>
+ME_DEVA	म	0	true	<NONE>
+ME_DEVA	हो	0	true	<NONE>
+ME_DEVA	छ	1	true	<NONE>
+ME_DEVA	छु	0	true	<NONE>
+ME_DEVA	छन्	0	true	<NONE>
+ME_DEVA	छैन	0	true	<NONE>
+ME_DEVA	छैनन्	0	true	<NONE>
+ME_DEVA	थियो	1	true	<NONE>
+ME_DEVA	थिए	0	true	<NONE>
+ME_DEVA	घर	0	true	<NONE>
+ME_DEVA	घरको	0	true	घर|को
+ME_DEVA	घरमा	0	true	घर|मा
+ME_DEVA	घरले	1	true	घर|ले
+ME_DEVA	घरलाई	0	true	घर|लाई
+ME_DEVA	घरबाट	0	true	घर|बाट
+ME_DEVA	घरहरू	0	true	घर|हरू
+ME_DEVA	घरहरूको	0	true	घर|हरूको
+ME_DEVA	घरहरूमा	1	true	घर|हरूमा
+ME_DEVA	घरहरु	0	false	<NONE>
+ME_DEVA	घरहरुको	0	false	<NONE>
+ME_DEVA	घरनै	0	true	घर|नै
+ME_DEVA	घरै	0	true	<NONE>
+ME_DEVA	घरसम्म	1	true	घर|सम्म
+ME_DEVA	घरतिर	0	true	घर|तिर
+ME_DEVA	घरभित्र	0	true	घर|भित्र
+ME_DEVA	घरबाहिर	0	true	घर|बाहिर
+ME_DEVA	मानिस	0	true	<NONE>
+ME_DEVA	मानिसहरू	1	true	मानिस|हरू
+ME_DEVA	मानिसहरूले	0	true	मानिस|हरूले
+ME_DEVA	विद्यार्थी	0	true	<NONE>
+ME_DEVA	विद्यार्थीहरूको	0	true	विद्यार्थी|हरूको
+ME_DEVA	नेपाल	0	true	<NONE>
+ME_DEVA	नेपालको	1	true	नेपाल|को
+ME_DEVA	नेपालमा	0	true	नेपाल|मा
+ME_DEVA	नेपाली	0	true	<NONE>
+ME_DEVA	नेपालीहरू	0	true	नेपाली|हरू
+ME_DEVA	काठमाडौँ	0	true	<NONE>
+ME_DEVA	काठमाडौँबाट	1	true	काठमाडौँ|बाट
+ME_DEVA	राम्रो	0	true	<NONE>
+ME_DEVA	राम्रा	0	true	<NONE>
+ME_DEVA	राम्री	0	true	<NONE>
+ME_DEVA	केटो	0	true	<NONE>
+ME_ROM		1	
+ME_ROM	a	0	
+ME_ROM	ko	0	
+ME_ROM	mako	0	
+ME_ROM	male	1	मले:0.7279095106603958
+ME_ROM	malai	0	
+ME_ROM	gharko	0	घरको:0.9203437861066831;घारको:0.8450036819522729;गरको:0.7653404429860536;गर्को:0.7130910019859078;गर्राको:0.6884734936887213;घर्राको:0.6884734936887213
+ME_ROM	gharma	0	घरमा:0.9203437861066831;घारमा:0.8450036819522729;गरमा:0.7653404429860536;गर्मा:0.7130910019859078;गर्रामा:0.6884734936887213;घर्रामा:0.6884734936887213
+ME_ROM	gharharu	1	घरहरू:0.9443437861066831;घारहरू:0.869003681952273;गरहरू:0.7893404429860537;गर्हरू:0.7370910019859078;गर्राहरू:0.7124734936887214;घर्राहरू:0.7124734936887214
+ME_ROM	gharharuko	0	घरहरूको:0.968343786106683;घारहरूको:0.8930036819522729;गरहरूको:0.8133404429860536;गर्हरूको:0.7610910019859078;गर्राहरूको:0.7364734936887214;घर्राहरूको:0.7364734936887214
+ME_ROM	gharharulai	0	घरहरूलाई:0.976343786106683;घारहरूलाई:0.9010036819522729;गरहरूलाई:0.8213404429860536;गर्हरूलाई:0.7690910019859077;गर्राहरूलाई:0.7444734936887213;घर्राहरूलाई:0.7444734936887213
+ME_ROM	gharaharuulaaii	0	घरहरूलाई:0.976343786106683;घारहरूलाई:0.9010036819522729;घाराहरूलाई:0.8844734936887213;गरहरूलाई:0.8213404429860536;गर्हरूलाई:0.7690910019859077;गर्राहरूलाई:0.7444734936887213
+ME_ROM	nepalko	1	नेपालको:0.9222199727132335
+ME_ROM	nepalma	0	नेपालमा:0.9222199727132335
+ME_ROM	manisharu	0	मानिसहरू:0.9302777958317782;मनीषाहरू:0.7124734936887214;मनिषहरू:0.6239095106603958
+ME_ROM	manisharule	0	मानिसहरूले:0.9542777958317781;मनीषाहरूले:0.7364734936887214;मनिषहरूले:0.6479095106603958
+ME_ROM	kathmanduma	1	काठमाडौंमा:0.9162569954430271
+ME_ROM	kathmandubata	0	काठमाडौंबाट:0.9402569954430271
+ME_ROM	garchhu	0	गर्छु:0.9439560752501586
+ME_ROM	garchha	0	गर्छ:0.9439560752501586
+ME_ROM	gardai	1	गर्दै:0.9319560752501586
+ME_ROM	gareko	0	गरेको:0.9319560752501586;गरेँको:0.7191877708904888;घारेको:0.5999095106603958
+ME_ROM	garera	0	गरेर:0.9319560752501586
+ME_ROM	garnuhos	0	गर्नुहोस्:0.9559560752501586
+ME_ROM	janchhu	1	जान्छु:0.9302777958317782;झान्छु:0.38101751066039563;झन्छु:0.33214076066039566
+ME_ROM	gayeko	0	गएको:0.9302777958317782;गाएको:0.869003681952273;जानेको:0.6805661323092731;गनेको:0.6585642021231286
+ME_ROM	aayeko	0	आएको:0.927260402573855;अएको:0.7420621152430447;अनेको:0.6531364250438131;अयेको:0.5999095106603958
+ME_ROM	khanuhos	0	खानुहोस्:0.9323034046413243;खन्नुहोस्:0.689583354890013
+ME_ROM	padhchhu	1	पढ्छु:0.9276989471266138
+ME_ROM	lekhdai	0	लेख्दै:0.9106847071946053
+ME_ROM	bajarma	0	बजारमा:0.9062777958317781;बजार्मा:0.7399095106603958;बाजरामा:0.5999095106603958;वजारमा:0.5999095106603958
+ME_ROM	schoolma	0	स्कुलमा:0.8963034046413244
+ME_ROM	hospitalma	1	अस्पतालमा:0.9082441228106792
+ME_ROM	officema	0	अफिसमा:0.8875951106331242
+ME_ROM	messiko	0	मेस्सीको:0.7399095106603958;मेसीको:0.5999095106603958
+ME_ROM	messile	0	मेस्सीले:0.7399095106603958;मेसीले:0.5999095106603958
+ME_ROM	sitaulako	1	सिटौलाको:0.8749635551142165;सितौलाको:0.7399095106603958
+ME_ROM	sitaulale	0	सिटौलाले:0.8749635551142165;सितौलाले:0.7399095106603958
+ME_ROM	aksharkeyboardko	0	
+ME_ROM	GHARKO	0	घरको:0.9203437861066831;घारको:0.8450036819522729;गरको:0.7653404429860536;गर्को:0.7130910019859078;गर्राको:0.6884734936887213;घर्राको:0.6884734936887213
+ME_EROM		1	1	
+ME_EROM	a	0	0	
+ME_EROM	ko	0	1	
+ME_EROM	mako	1	0	
+ME_EROM	male	0	1	
+ME_EROM	malai	0	0	
+ME_EROM	gharko	1	1	घरको:0.86822902803627
+ME_EROM	gharma	0	0	
+ME_EROM	gharharu	0	1	घरहरू:0.89222902803627
+ME_EROM	gharharuko	1	0	
+ME_EROM	gharharulai	0	1	घरहरूलाई:0.9242290280362699
+ME_EROM	gharaharuulaaii	0	0	
+ME_EROM	nepalko	1	1	नेपालको:0.86822902803627
+ME_EROM	nepalma	0	0	
+ME_EROM	manisharu	0	1	मानिसहरू:0.89222902803627
+ME_EROM	manisharule	1	0	
+ME_EROM	kathmanduma	0	1	काठमाडौँमा:0.86822902803627
+ME_EROM	kathmandubata	0	0	
+ME_EROM	garchhu	1	1	
+ME_EROM	garchha	0	0	
+ME_EROM	gardai	0	1	
+ME_EROM	gareko	1	0	
+ME_EROM	garera	0	1	
+ME_EROM	garnuhos	0	0	
+ME_EROM	janchhu	1	1	
+ME_EROM	gayeko	0	0	
+ME_EROM	aayeko	0	1	
+ME_EROM	khanuhos	1	0	
+ME_EROM	padhchhu	0	1	
+ME_EROM	lekhdai	0	0	
+BAKAMAN	KEYS	`1234567890-=qwertyuiop[]\\asdfghjkl\s'zxcvbnm\c.\f	~!\a#$%^&*()_+QWERTYUIOP{}\pASDFGHJKL\k"ZXCVBNM<>?
+BAKAMAN	MAP	0	<NONE>	<NONE>
+BAKAMAN	MAP	1	<NONE>	<NONE>
+BAKAMAN	MAP	2	<NONE>	<NONE>
+BAKAMAN	MAP	3	<NONE>	<NONE>
+BAKAMAN	MAP	4	<NONE>	<NONE>
+BAKAMAN	MAP	5	<NONE>	<NONE>
+BAKAMAN	MAP	6	<NONE>	<NONE>
+BAKAMAN	MAP	7	<NONE>	<NONE>
+BAKAMAN	MAP	8	<NONE>	<NONE>
+BAKAMAN	MAP	9	<NONE>	<NONE>
+BAKAMAN	MAP	10	<NONE>	<NONE>
+BAKAMAN	MAP	11	<NONE>	<NONE>
+BAKAMAN	MAP	12	<NONE>	<NONE>
+BAKAMAN	MAP	13	<NONE>	<NONE>
+BAKAMAN	MAP	14	<NONE>	<NONE>
+BAKAMAN	MAP	15	<NONE>	<NONE>
+BAKAMAN	MAP	16	<NONE>	<NONE>
+BAKAMAN	MAP	17	<NONE>	<NONE>
+BAKAMAN	MAP	18	<NONE>	<NONE>
+BAKAMAN	MAP	19	<NONE>	<NONE>
+BAKAMAN	MAP	20	<NONE>	<NONE>
+BAKAMAN	MAP	21	<NONE>	<NONE>
+BAKAMAN	MAP	22	<NONE>	<NONE>
+BAKAMAN	MAP	23	<NONE>	<NONE>
+BAKAMAN	MAP	24	<NONE>	<NONE>
+BAKAMAN	MAP	25	<NONE>	<NONE>
+BAKAMAN	MAP	26	<NONE>	<NONE>
+BAKAMAN	MAP	27	<NONE>	<NONE>
+BAKAMAN	MAP	28	<NONE>	<NONE>
+BAKAMAN	MAP	29	<NONE>	<NONE>
+BAKAMAN	MAP	30	<NONE>	<NONE>
+BAKAMAN	MAP	31	<NONE>	<NONE>
+BAKAMAN	MAP	32	<NONE>	<NONE>
+BAKAMAN	MAP	33	ज्ञ	ज्ञ
+BAKAMAN	MAP	34	ू	ू
+BAKAMAN	MAP	35	घ	घ
+BAKAMAN	MAP	36	द्ध	द्ध
+BAKAMAN	MAP	37	छ	छ
+BAKAMAN	MAP	38	ठ	ठ
+BAKAMAN	MAP	39	ु	ु
+BAKAMAN	MAP	40	ढ	ढ
+BAKAMAN	MAP	41	ण	ण
+BAKAMAN	MAP	42	ड	ड
+BAKAMAN	MAP	43	‌	‌
+BAKAMAN	MAP	44	ऽ	ऽ
+BAKAMAN	MAP	45	औ	औ
+BAKAMAN	MAP	46	।	।
+BAKAMAN	MAP	47	र	र
+BAKAMAN	MAP	48	०	०
+BAKAMAN	MAP	49	१	१
+BAKAMAN	MAP	50	२	२
+BAKAMAN	MAP	51	३	३
+BAKAMAN	MAP	52	४	४
+BAKAMAN	MAP	53	५	५
+BAKAMAN	MAP	54	६	६
+BAKAMAN	MAP	55	७	७
+BAKAMAN	MAP	56	८	८
+BAKAMAN	MAP	57	९	९
+BAKAMAN	MAP	58	ट्ठ	स्
+BAKAMAN	MAP	59	स	स
+BAKAMAN	MAP	60	ङ	ङ
+BAKAMAN	MAP	61	‍	‍
+BAKAMAN	MAP	62	श्र	श्र
+BAKAMAN	MAP	63	रु	रु
+BAKAMAN	MAP	64	ई	ई
+BAKAMAN	MAP	65	आ	आ
+BAKAMAN	MAP	66	ौ	ौ
+BAKAMAN	MAP	67	ऋ	ऋ
+BAKAMAN	MAP	68	ङ्ग	म्
+BAKAMAN	MAP	69	ऐ	ऐ
+BAKAMAN	MAP	70	ँ	ँ
+BAKAMAN	MAP	71	द्द	न्
+BAKAMAN	MAP	72	झ	झ
+BAKAMAN	MAP	73	क्ष	क्ष
+BAKAMAN	MAP	74	ो	ो
+BAKAMAN	MAP	75	फ	फ
+BAKAMAN	MAP	76	ी	ी
+BAKAMAN	MAP	77	ड्ड	ड्ड
+BAKAMAN	MAP	78	द्य	ल्
+BAKAMAN	MAP	79	इ	इ
+BAKAMAN	MAP	80	ए	ए
+BAKAMAN	MAP	81	त्त	त्त
+BAKAMAN	MAP	82	द्व	च्
+BAKAMAN	MAP	83	ङ्क	क्
+BAKAMAN	MAP	84	ट्ट	त्
+BAKAMAN	MAP	85	ऊ	ऊ
+BAKAMAN	MAP	86	ॐ	ॐ
+BAKAMAN	MAP	87	ड्ढ	ध्
+BAKAMAN	MAP	88	ह्म	ह्
+BAKAMAN	MAP	89	ठ्ठ	थ्
+BAKAMAN	MAP	90	क्क	श्
+BAKAMAN	MAP	91	र्	र्
+BAKAMAN	MAP	92	्	्
+BAKAMAN	MAP	93	े	े
+BAKAMAN	MAP	94	ट	ट
+BAKAMAN	MAP	95	ओ	ओ
+BAKAMAN	MAP	96	ञ	ञ
+BAKAMAN	MAP	97	ब	ब
+BAKAMAN	MAP	98	द	द
+BAKAMAN	MAP	99	अ	अ
+BAKAMAN	MAP	100	म	म
+BAKAMAN	MAP	101	भ	भ
+BAKAMAN	MAP	102	ा	ा
+BAKAMAN	MAP	103	न	न
+BAKAMAN	MAP	104	ज	ज
+BAKAMAN	MAP	105	ष	ष
+BAKAMAN	MAP	106	व	व
+BAKAMAN	MAP	107	प	प
+BAKAMAN	MAP	108	ि	ि
+BAKAMAN	MAP	109	ः	ः
+BAKAMAN	MAP	110	ल	ल
+BAKAMAN	MAP	111	य	य
+BAKAMAN	MAP	112	उ	उ
+BAKAMAN	MAP	113	त्र	त्र
+BAKAMAN	MAP	114	च	च
+BAKAMAN	MAP	115	क	क
+BAKAMAN	MAP	116	त	त
+BAKAMAN	MAP	117	ग	ग
+BAKAMAN	MAP	118	ख	ख
+BAKAMAN	MAP	119	ध	ध
+BAKAMAN	MAP	120	ह	ह
+BAKAMAN	MAP	121	थ	थ
+BAKAMAN	MAP	122	श	श
+BAKAMAN	MAP	123	ृ	ृ
+BAKAMAN	MAP	124	ं	ं
+BAKAMAN	MAP	125	ै	ै
+BAKAMAN	MAP	126	॥	॥
+BAKAMAN	MAP	127	<NONE>	<NONE>
+EDIT_COST	नमस्ते	नमस्ते	2.0	0.0
+EDIT_COST	शब	सब	2.0	0.35
+EDIT_COST	षब	सब	2.0	0.35
+EDIT_COST	नमसते	नमस्ते	2.0	0.45
+EDIT_COST	नमते	नमस्ते	2.0	1.45
+EDIT_COST	गर्यो	गर्‍यो	2.0	1.0
+EDIT_COST	कम्प्युटर	कम्पुटर	2.0	1.45
+EDIT_COST	विध्यालय	विद्यालय	2.0	0.45
+EDIT_COST	सम्बन्ध	संबन्ध	2.0	1.45
+EDIT_COST	अंक	अङ्क	2.0	1.45
+EDIT_COST	अन्त	अंत	2.0	1.45
+EDIT_COST	ज्ञान	ग्यान	2.0	0.45
+EDIT_COST	क्षमा	छमा	2.0	0.45
+EDIT_COST	ऋषि	रिषि	2.0	2.0
+EDIT_COST	बिकास	विकास	2.0	0.35
+EDIT_COST	नेपाल	नेपला	1.5	1.0
+EDIT_COST	नेपाल	नेपला	0.5	1.7976931348623157E308
+EDIT_COST			1.0	0.0
+EDIT_COST		क	1.0	1.0
+EDIT_COST	क		0.5	1.7976931348623157E308
+EDIT_COST	काठमाडौँ	काठमाण्डौ	2.0	2.0
+EDIT_COST	तपाईं	तपाई	1.0	0.55
+EDIT_COST	मसाजका	समाजका	0.5	1.7976931348623157E308
+EDIT_COST	समाजका	मसाजका	1.0	1.0
+EDIT_COST	पिाँजडाले	पिँजडाले	1.0	1.0
+EDIT_COST	्चयुरा	च्युरा	1.5	0.9
+EDIT_COST	च्युरा	्चयुरा	2.0	0.9
+EDIT_COST	पहाड्का	पहाडका	2.0	0.45
+EDIT_COST	ट्रय्ाक	ट्र्याक	3.0	0.9
+EDIT_COST	ट्र्याक	ट्रय्ाक	0.5	1.7976931348623157E308
+EDIT_COST	जाीानले	जापानले	0.5	1.7976931348623157E308
+EDIT_COST	मेर	गमेर	1.0	1.0
+EDIT_COST	गमेर	मेर	1.5	1.0
+EDIT_COST	फिरादाम	फिरादमा	1.5	1.0
+EDIT_COST	फाटाेको	फाटेको	2.0	1.0
+EDIT_COST	फाटेको	फाटाेको	3.0	1.0
+EDIT_COST	लोकगाकयसँग	लोकगायकसँग	3.0	1.0
+EDIT_COST	डेिवडका	डेविडका	0.5	1.7976931348623157E308
+EDIT_COST	डेविडका	डेिवडका	1.0	1.0
+EDIT_COST	ेलाउ	खेलाउ	1.0	1.0
+EDIT_COST	कपाघप	कपाकप	1.5	1.0
+EDIT_COST	कपाकप	कपाघप	2.0	1.0
+EDIT_COST	गुप्तचर्ँग	गुप्तचरसँग	2.0	1.0
+EDIT_COST	रोमिोय	रोमियो	3.0	1.0
+EDIT_COST	रोमियो	रोमिोय	0.5	1.7976931348623157E308
+AC_VALID		1	false	<NONE>	UNRECOGNISED
+AC_VALID	 	0	false	<NONE>	UNRECOGNISED
+AC_VALID	क	0	true	<NONE>	RECOGNISED
+AC_VALID	म	0	true	<NONE>	RECOGNISED
+AC_VALID	हो	1	true	<NONE>	RECOGNISED
+AC_VALID	छ	0	true	<NONE>	RECOGNISED
+AC_VALID	छु	0	true	<NONE>	RECOGNISED
+AC_VALID	छन्	0	true	<NONE>	RECOGNISED
+AC_VALID	छैन	1	true	<NONE>	RECOGNISED
+AC_VALID	छैनन्	0	true	<NONE>	RECOGNISED
+AC_VALID	थियो	0	true	<NONE>	RECOGNISED
+AC_VALID	थिए	0	true	<NONE>	RECOGNISED
+AC_VALID	घर	1	true	<NONE>	RECOGNISED
+AC_VALID	घरको	0	true	<NONE>	RECOGNISED
+AC_VALID	घरमा	0	true	<NONE>	RECOGNISED
+AC_VALID	घरले	0	true	<NONE>	RECOGNISED
+AC_VALID	घरलाई	1	true	<NONE>	RECOGNISED
+AC_VALID	घरबाट	0	true	<NONE>	RECOGNISED
+AC_VALID	घरहरू	0	true	<NONE>	RECOGNISED
+AC_VALID	घरहरूको	0	true	<NONE>	RECOGNISED
+AC_VALID	घरहरूमा	1	true	<NONE>	RECOGNISED
+AC_VALID	घरहरु	0	true	घरहरू	RECOGNISED
+AC_VALID	घरहरुको	0	true	घरहरूको	RECOGNISED
+AC_VALID	घरनै	0	true	<NONE>	RECOGNISED
+AC_VALID	घरै	1	true	<NONE>	RECOGNISED
+AC_VALID	घरसम्म	0	true	<NONE>	RECOGNISED
+AC_VALID	घरतिर	0	true	<NONE>	RECOGNISED
+AC_VALID	घरभित्र	0	true	<NONE>	RECOGNISED
+AC_VALID	घरबाहिर	1	true	<NONE>	RECOGNISED
+AC_VALID	मानिस	0	true	<NONE>	RECOGNISED
+AC_VALID	मानिसहरू	0	true	<NONE>	RECOGNISED
+AC_VALID	मानिसहरूले	0	true	<NONE>	RECOGNISED
+AC_VALID	विद्यार्थी	1	true	<NONE>	RECOGNISED
+AC_VALID	विद्यार्थीहरूको	0	true	<NONE>	RECOGNISED
+AC_VALID	नेपाल	0	true	<NONE>	RECOGNISED
+AC_VALID	नेपालको	0	true	<NONE>	RECOGNISED
+AC_VALID	नेपालमा	1	true	<NONE>	RECOGNISED
+AC_VALID	नेपाली	0	true	<NONE>	RECOGNISED
+AC_VALID	नेपालीहरू	0	true	<NONE>	RECOGNISED
+AC_VALID	काठमाडौँ	0	true	<NONE>	RECOGNISED
+AC_VALID	काठमाडौँबाट	1	true	<NONE>	RECOGNISED
+AC_VALID	राम्रो	0	true	<NONE>	RECOGNISED
+AC_VALID	राम्रा	0	true	<NONE>	RECOGNISED
+AC_VALID	राम्री	0	true	<NONE>	RECOGNISED
+AC_VALID	केटो	1	true	<NONE>	RECOGNISED
+AC_CORR	नमते	3	1	1	
+AC_CORR	नमसते	5	0	0	नमस्ते:0.45:0.8729423180464948:960:false:false
+AC_CORR	नेपला	5	0	0	नेपाल:1.0:0.7399940477771259:950:false:false
+AC_CORR	काठमान्डु	3	0	0	काठमाण्डू:0.7:0.7789628236645878:165:false:false
+AC_CORR	विध्यालय	5	0	1	विद्यालय:0.45:0.8624935924658829:553:false:false;विद्याले:1.45:0.458234099015112:4:false:false
+AC_CORR	सरकर	5	0	0	सरकार:1.0:0.7338980133409696:650:false:false;सरका:1.0:0.5244657821668781:4:false:false;सरको:1.0:0.5244657821668781:4:false:false;सकर:1.0:0.5244657821668781:4:false:false;सीकर:1.0:0.5244657821668781:4:false:false
+AC_CORR	मानिश	3	0	0	मानिस:0.35:0.890352188206934:600:false:false
+AC_CORR	किताव	5	1	0	किताब:0.35:0.890352188206934:600:false:false
+AC_CORR	अक्षरकीबोर्ड	5	0	1	
+AC_CORR	अक्षरकीबोड	3	0	0	
+AC_CORR	सम्बन्ध	5	0	0	सम्बन्धी:1.0:0.7302532101765953:518:false:false;सबन्ध:1.45:0.458234099015112:4:false:false
+AC_CORR	संबन्ध	5	0	0	सबन्ध:0.55:0.7503379747794694:4:false:false;सम्बन्ध:1.45:0.5075271582213217:400:false:false;संबन्धी:1.0:0.5244657821668781:4:false:false
+AC_CORR	घरहरु	3	0	1	घरहरू:0.35:0.8772212300667266:306:false:false
+AC_CORR	नेपाल	5	0	0	नैपाल:0.35:0.6373890271053368:4:false:false;नेपाली:1.0:0.5905656375541094:850:false:false;नेपाले:1.0:0.5572706883286431:63:false:false
+AC_CORR	१२३	5	1	0	
+AC_CORR	hello	3	0	0	
+AC_CORR		5	0	1	
+AC_CORR	क	5	0	0	म:0.5:0.8603308227089467:980:false:false;छ:1.0:0.5923948811759381:980:false:false;र:1.0:0.5923948811759381:980:false:false;के:1.0:0.5919952382217007:950:false:false;त:1.0:0.5905656375541094:850:false:false
+AC_CORR	असफल	3	0	0	सफल:1.0:0.5857429066324839:584:false:false;असल:1.0:0.5824240046879059:451:false:false;असुल:1.0:0.5771066698178204:298:false:false
+AC_CORR	बदनाम	5	0	0	बदाम:1.0:0.7070962775686963:122:false:false;बदनामी:1.0:0.5682305833147924:149:false:false;बेनाम:1.0:0.5244657821668781:4:false:false
+AC_CORR	पचास	5	0	1	
+AC_CORR	बजेट	3	1	0	बजे:1.0:0.7239623423286655:350:false:false
+AC_CORR	गर्‍यो	5	0	0	गर्‍यौ:0.35:0.8798393884368666:350:false:false;गर्‍यौं:0.9:0.5947705804263306:300:false:false;पर्‍यो:1.0:0.5837483750320884:500:false:false;झर्‍यो:1.0:0.5719965004374441:200:false:false;मर्‍यो:1.0:0.5719965004374441:200:false:false
+AC_CORR	गर्यो	5	0	0	गर्‍यो:0.0:0.97:750:false:true;गरियो:1.0:0.5825373751903372:455:false:false;गरायो:1.0:0.5765796008270181:286:false:false
+AC_CORR	तपाईं	3	0	1	तपाईँ:0.35:0.6954617786475761:204:false:false;तपाई:0.55:0.6716353087347289:635:false:false;तपाइ:0.9:0.5805515108066089:102:false:false
+AC_CORR	तपाई	5	0	0	तपाईं:0.55:0.677088257321488:920:false:false;तपाईँ:0.55:0.6549612375937064:204:false:false;तपाइ:0.35:0.684698456902816:102:false:false;तराई:1.0:0.5823955052990966:450:false:false;टपाइ:0.7:0.5940618902746161:20:false:false
+AC_CORR	अत्यन्त	5	0	0	अत्यन्तै:1.0:0.7289631935814835:478:false:false
+AC_CORR	अत्यंत	3	0	0	
+AC_CORR	कम्प्युटर	5	1	1	
+AC_CORR	कम्पुटर	5	0	0	कम्प्युटर:1.45:0.634408947776652:400:false:false
+AC_SUG	नमते	<NONE>	<NONE>	3	1	0.72	1	1	1	0	नमते:1.0:false:true
+AC_SUG	नमसते	मेरो	<NONE>	5	0	0.85	0	0	0	1	नमस्ते:0.7491524827061684:false:false;नमसते:0.2508475172938315:false:true
+AC_SUG	नेपला	नेपाल	<NONE>	5	1	0.85	0	0	0	1	नेपाल:0.49814581340929925:false:false;नेपला:0.5018541865907007:false:true
+AC_SUG	काठमान्डु	आज	नेपाल	5	0	0.85	0	0	0	0	काठमाण्डू:0.584173268110918:false:false;काठमान्डु:0.4158267318890821:false:true
+AC_SUG	विध्यालय	तपाईं	<NONE>	5	1	0.85	0	1	0	1	विद्यालय:0.8631168989408023:true:false;विध्यालय:0.1151435010972388:false:true;विद्याले:0.02173959996195889:false:false
+AC_SUG	सरकर	म	<NONE>	3	0	0.85	0	0	0	1	सरकार:0.3908573165008857:false:false;सरकर:0.4159719899508268:false:true;सकर:0.19317069354828761:false:false
+AC_SUG	मानिश	सरकार	यो	5	1	0.72	0	0	0	0	मानिस:0.9025739926843048:true:false;मानिश:0.09742600731569512:false:true
+AC_SUG	किताव	पाँच	<NONE>	5	0	0.85	0	0	0	1	किताब:0.7731453363391521:false:false;किताव:0.22685466366084797:false:true
+AC_SUG	अक्षरकीबोर्ड	गरेको	<NONE>	5	1	0.85	0	1	0	1	अक्षरकीबोर्ड:1.0:false:true
+AC_SUG	अक्षरकीबोड	घर	आज	5	0	0.85	1	0	0	0	अक्षरकीबोड:1.0:false:true
+AC_SUG	सम्बन्ध	<NONE>	<NONE>	3	1	0.85	0	0	0	1	सम्बन्ध:0.8742684469893625:false:true;सम्बन्धित:0.06350543898636134:false:false;सम्बन्धी:0.06222611402427613:false:false
+AC_SUG	संबन्ध	मेरो	<NONE>	5	0	0.85	0	0	1	1	सबन्ध:0.38552266606327:false:false;संबन्ध:0.3375263878198504:false:true;संबन्धी:0.15674181916363236:false:false;सम्बन्ध:0.1202091269532472:false:false
+AC_SUG	घरहरु	नेपाल	हाम्रो	5	1	0.72	0	1	0	0	घरहरु:0.7310585786300049:false:true;घरहरू:0.2689414213699951:false:false
+AC_SUG	नेपाल	आज	<NONE>	5	0	0.85	0	0	0	1	नेपाल:0.7685468542351958:false:true;नेपाली:0.060901290858116984:false:false;नेपालमा:0.057857416409807856:false:false;नेपालको:0.056953736393524614:false:false;नेपालका:0.055740702103354745:false:false
+AC_SUG	१२३	तपाईं	<NONE>	5	1	0.85	0	0	0	1	१२३:1.0:false:true
+AC_SUG	hello	म	<NONE>	3	0	0.85	0	0	0	0	hello:1.0:false:true
+AC_SUG		सरकार	<NONE>	5	1	0.85	0	1	0	1	
+AC_SUG	क	पाँच	<NONE>	5	0	0.85	0	0	0	1	क:0.7593975361800869:false:true;के:0.06164549991215043:false:false;काम:0.06017627939400515:false:false;कस्तो:0.059390342256878725:false:false;काठमाडौं:0.059390342256878725:false:false
+AC_SUG	असफल	गरेको	नेपाल	5	1	0.72	1	0	0	0	असफल:0.812938337314516:false:true;असफलताको:0.05271661493596931:false:false;असफलतासँगै:0.051480190231546714:false:false;असफलता:0.05044750228132908:false:false;असफलतामा:0.03241735523663885:false:false
+AC_SUG	बदनाम	घर	<NONE>	5	0	0.85	0	0	0	1	बदनाम:0.9058744505429428:false:true;बदनामका:0.023531387364264335:false:false;बदनामको:0.023531387364264335:false:false;बदनामबाट:0.023531387364264335:false:false;बदनामलाई:0.023531387364264335:false:false
+AC_SUG	पचास	<NONE>	<NONE>	3	1	0.85	0	1	0	1	पचास:0.9220519935997742:false:true;पचासौं:0.0485901277020429:false:false;पचासी:0.02935787869818291:false:false
+AC_SUG	बजेट	मेरो	यो	5	0	0.85	0	0	0	0	बजेट:0.8270909421609005:false:true;बजेटको:0.054569207944574025:false:false;बजेटमा:0.05237641907981409:false:false;बजेटका:0.03298171540735561:false:false;बजेटलाई:0.03298171540735561:false:false
+AC_SUG	गर्‍यो	नेपाल	<NONE>	5	1	0.85	0	0	1	1	गर्‍यो:1.0:false:true
+AC_SUG	गर्यो	आज	<NONE>	5	0	0.85	0	0	0	1	गर्‍यो:0.6960846901537858:false:false;गर्यो:0.09820561205443946:false:true;गरियो:0.08764168594001097:false:false;गरायो:0.08196061278680618:false:false;गर्योल:0.036107399064957475:false:false
+AC_SUG	तपाईं	तपाईं	आज	5	1	0.72	0	1	0	0	तपाईं:0.7694066010304129:false:true;तपाईंको:0.06017312302559482:false:false;तपाईंलाई:0.05845590629481847:false:false;तपाईंले:0.057619884577355555:false:false;तपाईंहरू:0.054344485071818084:false:false
+AC_SUG	तपाई	म	<NONE>	3	0	0.85	0	0	0	1	तपाई:0.8629460092079474:false:true;तपाईं:0.06956541413183838:false:false;तपाईंको:0.06748857666021424:false:false
+AC_SUG	अत्यन्त	सरकार	<NONE>	5	1	0.85	0	0	0	1	अत्यन्त:0.9346262629802372:false:true;अत्यन्तै:0.06537373701976285:false:false
+AC_SUG	अत्यंत	पाँच	हाम्रो	5	0	0.85	1	0	0	0	अत्यंत:1.0:false:true
+AC_SUG	कम्प्युटर	गरेको	<NONE>	5	1	0.85	0	1	0	1	कम्प्युटर:0.8281729344237762:false:true;कम्प्युटरमा:0.04689438601293991:false:false;कम्प्युटरले:0.04602181123279493:false:false;कम्प्युटरको:0.04149176620192369:false:false;कम्प्युटरबाट:0.037419102128565224:false:false
+AC_SUG	कम्पुटर	घर	<NONE>	5	0	0.85	0	0	0	1	कम्प्युटर:0.2626169984053688:false:false;कम्पुटर:0.7373830015946312:false:true
+AC_SUG	कोप्र्याइने	<NONE>	<NONE>	3	1	0.72	0	0	0	0	कोप्र्‍याइने:0.9031702064779403:true:false;कोप्र्याइने:0.09682979352205975:false:true
+AC_SUG	अरर्याइ	मेरो	<NONE>	5	0	0.85	0	0	0	1	अरर्‍याइ:0.7743355760521695:false:false;अरर्याइ:0.22566442394783048:false:true
+AC_SUG	कथुर्याइने	नेपाल	<NONE>	5	1	0.85	0	1	0	1	कथुर्‍याइने:0.9031702064779403:true:false;कथुर्याइने:0.09682979352205975:false:true
+AC_SUG	चर्चर्याइनु	आज	नेपाल	5	0	0.85	0	0	1	0	चर्चर्‍याइनु:0.7743355760521695:false:false;चर्चर्याइनु:0.22566442394783048:false:true
+AC_SUG	फकार्यो	तपाईं	<NONE>	5	1	0.85	0	0	0	1	फकार्‍यो:0.886954991696265:true:false;फकार्यो:0.0950913439054051:false:true;फकायो:0.01795366439832997:false:false
+AC_SUG	घोर्याउ	म	<NONE>	3	0	0.85	0	0	0	1	घोर्‍याउ:0.7743355760521695:false:false;घोर्याउ:0.22566442394783048:false:true
+AC_SUG	मुर्याइ	सरकार	यो	5	1	0.72	1	1	0	0	मुर्‍याइ:0.9031702064779403:true:false;मुर्याइ:0.09682979352205975:false:true
+AC_SUG	गइछस्	पाँच	<NONE>	5	0	0.85	0	0	0	1	गएछस्:0.6401637519409309:false:false;गइछस्:0.1865627626855919:false:true;गइछेस्:0.08663674268673857:false:false;गइस्:0.08663674268673857:false:false
+AC_SUG	मर्यो	गरेको	<NONE>	5	1	0.85	0	0	0	1	मर्‍यो:0.9157678598912083:true:false;मर्यो:0.05752053154049237:false:true;मोर्यो:0.026711608568299412:false:false
+AC_SUG	खस्र्याउने	घर	आज	5	0	0.85	0	0	0	0	खस्र्‍याउने:0.7743355760521695:false:false;खस्र्याउने:0.22566442394783048:false:true
+PRED_COMP		<NONE>	<NONE>	5	1	1	1	
+PRED_COMP	 	मेरो	<NONE>	3	0	0	0	घर:0.39144736842105265:false:false;नाम:0.32894736842105265:false:false;देश:0.27960526315789475:false:false
+PRED_COMP	न	नेपाल	<NONE>	8	0	0	1	नमस्ते:0.1300571019899729:false:false;नेपाल:0.12966386626045176:false:false;नमस्कार:0.1255598838452333:false:false;नाम:0.1255598838452333:false:false;नेपाली:0.1255598838452333:false:false;नै:0.12391039837355994:false:false;निर्णय:0.11991632023607589:false:false;नयाँ:0.1197726616042396:false:false
+PRED_COMP	ने	आज	नेपाल	1	1	0	0	नेपाल:1.0:false:false
+PRED_COMP	नेप	तपाईं	<NONE>	5	0	0	1	नेपाल:0.2165062170747167:false:false;नेपाली:0.2096535931843005:false:false;नेपालमा:0.195799853024192:false:false;नेपालको:0.19173288499259483:false:false;नेपालका:0.1863074517241959:false:false
+PRED_COMP	नेपाल	म	<NONE>	3	0	0	0	नेपाली:0.783411062430717:false:false;नेपालमा:0.10943096668363163:false:false;नेपालको:0.10715797088565154:false:false
+PRED_COMP	क	सरकार	तिमी	8	1	0	1	कोठावारी:0.23457919208875774:false:false;काठमाण्डू:0.13498327308948643:false:false;के:0.10925574135629317:false:false;काम:0.10579769514635504:false:false;कस्तो:0.10395934484928462:false:false;काठमाडौं:0.10395934484928462:false:false;किन:0.10395934484928462:false:false;कि:0.1035060637712537:false:false
+PRED_COMP	का	पाँच	<NONE>	1	0	0	0	काम:1.0:false:false
+PRED_COMP	काठ	१०	<NONE>	5	0	1	1	काठमाडौं:0.2250470069845813:false:false;काठमाडौँ:0.19968787074513514:false:false;काठमाडौंमा:0.1989207699082997:false:false;काठमाडौंको:0.19214606008879379:false:false;काठमाडौंका:0.18419829227318996:false:false
+PRED_COMP	ग	पचास	मेरो	3	1	0	0	गर्‍यो:0.5660770738346143:false:false;गर्न:0.218812440416571:false:false;गरेको:0.21511048574881478:false:false
+PRED_COMP	गर	गरेको	<NONE>	8	0	0	1	गर्न:0.1295118252864663:false:false;गरेको:0.12732069344206065:false:false;गर्ने:0.12696847278267318:false:false;गर्दै:0.12340129588120924:false:false;गर्छ:0.12325895990740224:false:false;गर्छु:0.12325895990740224:false:false;गर्‍यो:0.12325895990740224:false:false;गरिएको:0.12302083288538396:false:false
+PRED_COMP	गर्	गर्दै	<NONE>	1	0	0	0	गर्न:1.0:false:false
+PRED_COMP	म	खाएर	आज	5	1	0	1	मेस्सीपुर:0.3598296436206985:false:false;मेरो:0.16428489870486027:false:false;मलाई:0.16173629810956552:false:false;मैले:0.15782830881624266:false:false;मन:0.15632085074863303:false:false
+PRED_COMP	मे	बस्न	<NONE>	3	0	0	0	मेरो:0.35825700264842514:false:false;मेरी:0.32287245486731675:false:false;मेरीलाई:0.3188705424842581:false:false
+PRED_COMP	मेरो	धन्यवाद	<NONE>	8	0	0	1	मेरो:0.7060147782831264:false:false;मेरोइ:0.14699261085843676:false:false;मेरोपन:0.14699261085843676:false:false
+PRED_COMP	स	नमस्ते	यो	1	1	0	0	सबै:1.0:false:false
+PRED_COMP	सर	यो	<NONE>	5	0	1	1	सरकारले:0.20779801644318988:false:false;सरकार:0.20390075803329008:false:false;सरकारी:0.19807791397666882:false:false;सरकारको:0.19768755735285717:false:false;सर्वोच्च:0.19253575419399405:false:false
+PRED_COMP	प्र	अज्ञातशब्द	<NONE>	3	0	0	0	प्रयोग:0.33648895437289406:false:false;प्रहरी:0.3320474359951927:false:false;प्रमुख:0.3314636096319133:false:false
+PRED_COMP	वि	<NONE>	<NONE>	8	1	0	1	विद्यार्थी:0.12719119739744106:false:false;विभिन्न:0.12702124009726967:false:false;विश्वास:0.12610523366141033:false:false;विकास:0.12569929479986636:false:false;विशेष:0.12475915372834238:false:false;विषय:0.12452138138912784:false:false;विदेशी:0.12331546666530795:false:false;विद्यालय:0.1213870322612345:false:false
+PRED_COMP	अक्ष	मेरो	<NONE>	1	0	0	0	अक्षर:1.0:false:false
+PRED_COMP	धन्य	नेपाल	<NONE>	5	0	0	1	धन्यवाद:0.34357594203115177:false:false;धन्यवादका:0.2506186285805872:false:false;धन्यवादको:0.13526847646275372:false:false;धन्यवादमा:0.13526847646275372:false:false;धन्यवादलाई:0.13526847646275372:false:false
+PRED_COMP	नम	आज	<NONE>	3	1	0	0	नमस्कार:1.0:false:false;नमस्ते:0.5087967904989673:false:false;नमस्कार:0.49120320950103274:false:false
+PRED_COMP	बद	तपाईं	<NONE>	8	0	0	1	बदलामा:0.1339468645082386:false:false;बदामको:0.1339468645082386:false:false;बदलिएको:0.13089606325724382:false:false;बदलिएछौ:0.12777908542471753:false:false;बदल्न:0.12382508546283358:false:false;बदनाम:0.12239155599372097:false:false;बदल्ने:0.11796824909491578:false:false;बदलेर:0.1092462317500911:false:false
+PRED_COMP	रुप	म	<NONE>	1	0	0	0	रुपमा:1.0:false:false
+PRED_COMP	बज	सरकार	नेपाल	5	1	1	1	बजार:0.20707184324698466:false:false;बजेट:0.20224761048437462:false:false;बजारमा:0.200539047023945:false:false;बजाउन:0.1953017143846526:false:false;बजे:0.1948397848600431:false:false
+PRED_COMP	वट	पाँच	<NONE>	3	0	0	0	वटा:0.4039316883417224:false:false;वटाभन्दा:0.2980341558291388:false:false;वटामध्ये:0.2980341558291388:false:false
+PRED_COMP	जन	१०	<NONE>	8	0	0	1	जना:0.15017661530193605:false:false;जनता:0.12736774316087066:false:false;जनावरहरू:0.12234388614180812:false:false;जनताको:0.12097069373790639:false:false;जन्मदिनको:0.12069141802612227:false:false;जनसंख्या:0.12012805897010519:false:false;जनतालाई:0.11955813985462922:false:false;जन्म:0.11876344480662215:false:false
+PRED_COMP	hello	पचास	तिमी	1	1	0	0	
+PRED_COMP	addr	गरेको	<NONE>	5	0	0	1	
+PRED_COMP	१२	गर्दै	<NONE>	3	0	0	0	
+PRED_COMP	ककककककककककककककककककककककककक	खाएर	मेरो	8	1	0	1	
+PRED_COMP	गै	बस्न	<NONE>	1	0	0	0	गैंडा:1.0:false:false
+PRED_COMP	डा	धन्यवाद	<NONE>	5	0	1	1	डाक्टर:0.2151699072429959:false:false;डाउनलोड:0.20472741982941015:false:false;डाँडामा:0.19625924724476343:false:false;डाक्टरले:0.19454066848704096:false:false;डान:0.18930275719578965:false:false
+PRED_COMP	चु	नमस्ते	आज	3	1	0	0	चुनाव:0.3414395692484988:false:false;चुनौती:0.33998754343813675:false:false;चुनौतीहरू:0.31857288731336453:false:false
+PRED_COMP	छाता	यो	<NONE>	8	0	0	1	छाताहरू:0.23953181120743777:false:false;छाता:0.15815745018430688:false:false;छाताको:0.12831283323323275:false:false;छातामा:0.12831283323323275:false:false;छाताले:0.12831283323323275:false:false;छाताका:0.07245741296951903:false:false;छाताबाट:0.07245741296951903:false:false;छातालाई:0.07245741296951903:false:false
+PRED_COMP	घसेकी	अज्ञातशब्द	<NONE>	1	0	0	0	घसेकी:1.0:false:false
+PRED_COMP	थ	<NONE>	<NONE>	5	1	0	1	थियो:0.20848980630776523:false:false;थिए:0.20308056932020968:false:false;थाहा:0.20104382063536388:false:false;थप:0.19386028060984797:false:false;थिएन:0.19352552312681326:false:false
+PRED_COMP	प्रो	मेरो	<NONE>	3	0	0	0	प्रोत्साहन:0.34689505693123174:false:false;प्रोजेक्टले:0.32975810347923057:false:false;प्रोत्साहित:0.3233468395895377:false:false
+PRED_COMP	कोर्	नेपाल	<NONE>	8	0	0	1	कोर्राबाट:0.15234749168672407:false:false;कोर्राले:0.15234749168672407:false:false;कोर्स:0.13605436687303993:false:false;कोर्न:0.1312376217988762:false:false;कोर्ने:0.12799180254969988:false:false;कोर्छु:0.1088967234235656:false:false;कोर्दै:0.1088967234235656:false:false;कोर्दा:0.0822277785578046:false:false
+PRED_COMP	त	आज	हाम्रो	1	1	0	0	तपाईं:1.0:false:false
+PRED_NEXT		<NONE>	8	1	1	1	
+PRED_NEXT	 	<NONE>	5	0	0	0	
+PRED_NEXT	मेरो	<NONE>	5	0	0	1	घर:0.27107061503416857:false:false;नाम:0.22779043280182232:false:false;देश:0.19362186788154898:false:false;साथी:0.15945330296127563:false:false;काम:0.1480637813211845:false:false
+PRED_NEXT	नेपाल	नेपाल	5	0	0	0	सरकार:0.5517241379310345:false:false;राष्ट्र:0.4482758620689655:false:false
+PRED_NEXT	नेपालको	<NONE>	5	1	0	1	एक:0.03150949456178881:false:false;पहिलो:0.025102208899446296:false:false;पूर्व:0.025102208899446296:false:false;सबैभन्दा:0.019394977161737964:false:false;राष्ट्रिय:0.017402519082570882:false:false
+PRED_NEXT	आज	<NONE>	8	0	0	0	धेरै:0.17572463768115942:false:false;बिहान:0.16304347826086957:false:false;राति:0.1358695652173913:false:false;पनि:0.12681159420289856:false:false;राम्रो:0.12681159420289856:false:false;बिदा:0.12681159420289856:false:false;म:0.07246376811594203:false:false;के:0.07246376811594203:false:false
+PRED_NEXT	तपाईं	तिमी	5	0	0	1	के:0.20833333333333334:false:false;पनि:0.20833333333333334:false:false;सञ्चै:0.20833333333333334:false:false;कस्तो:0.19444444444444445:false:false;घर:0.18055555555555555:false:false
+PRED_NEXT	म	<NONE>	5	0	0	0	पनि:0.23832923832923833:false:false;त:0.22113022113022113:false:false;जान्छु:0.19656019656019655:false:false;घर:0.171990171990172:false:false;गर्छु:0.171990171990172:false:false
+PRED_NEXT	हामी	<NONE>	5	1	0	1	सबै:0.2886297376093295:false:false;पनि:0.21865889212827988:false:false;नेपाली:0.21865889212827988:false:false;घर:0.18950437317784258:false:false;यहाँ:0.08454810495626822:false:false
+PRED_NEXT	उनी	मेरो	5	0	1	0	पनि:0.48951048951048953:false:false;भन्छन्:0.2727272727272727:false:false;आफ्नो:0.13286713286713286:false:false;अहिले:0.1048951048951049:false:false
+PRED_NEXT	सरकार	<NONE>	8	0	0	1	र:0.08158003225905672:false:false;गठन:0.04995387367947919:false:false;प्रमुख:0.025679821006020117:false:false;तथा:0.015999845999927417:false:false;हो:0.015048033951754124:false:false;विरुद्ध:0.014139548838779898:false:false;वा:0.013708697044258132:false:false;स्थापना:0.01200848792712875:false:false
+PRED_NEXT	सरकारले	<NONE>	5	0	0	0	
+PRED_NEXT	यो	आज	5	1	0	1	पनि:0.28225806451612906:false:false;के:0.20161290322580644:false:false;हो:0.20161290322580644:false:false;मेरो:0.1693548387096774:false:false;लेख:0.14516129032258066:false:false
+PRED_NEXT	त्यो	<NONE>	5	0	0	0	पनि:0.56:false:false;हो:0.32:false:false;दिन:0.12:false:false
+PRED_NEXT	एक	<NONE>	5	0	0	1	जना:0.2073170731707317:false:false;पटक:0.2073170731707317:false:false;दिन:0.1951219512195122:false:false;घण्टा:0.1951219512195122:false:false;मिनेट:0.1951219512195122:false:false
+PRED_NEXT	दुई	यो	8	0	0	0	पटक:0.3884297520661157:false:false;जना:0.3512396694214876:false:false;हप्ताको:0.06198347107438017:false:false;बजे:0.049586776859504134:false:false;गते:0.045454545454545456:false:false;प्रतिशत:0.04132231404958678:false:false;वटा:0.03305785123966942:false:false;रुपैयाँ:0.028925619834710745:false:false
+PRED_NEXT	पाँच	<NONE>	5	1	0	1	जना:0.6611570247933884:false:false;बजे:0.09917355371900827:false:false;गते:0.09090909090909091:false:false;प्रतिशत:0.08264462809917356:false:false;वटा:0.06611570247933884:false:false
+PRED_NEXT	१०	<NONE>	5	0	0	0	बजे:0.24:false:false;गते:0.22:false:false;प्रतिशत:0.2:false:false;जना:0.18:false:false;वटा:0.16:false:false
+PRED_NEXT	२०८२	हाम्रो	5	0	1	1	साल:0.24:false:false;जना:0.22:false:false;वटा:0.2:false:false;रुपैयाँ:0.18:false:false;प्रतिशत:0.16:false:false
+PRED_NEXT	पचास	<NONE>	5	0	0	0	प्रतिशत:0.24:false:false;जना:0.22:false:false;वटा:0.2:false:false;रुपैयाँ:0.18:false:false;वर्ष:0.16:false:false
+PRED_NEXT	सय	<NONE>	8	1	0	1	वर्ष:0.2:false:false;प्रतिशत:0.16:false:false;जना:0.14666666666666667:false:false;वटा:0.13333333333333333:false:false;रुपैयाँ:0.12:false:false;दिन:0.09333333333333334:false:false;किलो:0.08:false:false;महिना:0.06666666666666667:false:false
+PRED_NEXT	हजार	<NONE>	5	0	0	0	जना:0.24:false:false;वटा:0.22:false:false;रुपैयाँ:0.2:false:false;प्रतिशत:0.18:false:false;वर्ष:0.16:false:false
+PRED_NEXT	गरेको	<NONE>	5	0	0	1	छ:0.3615819209039548:false:false;थियो:0.24293785310734464:false:false;छैन:0.22033898305084745:false:false;छु:0.1751412429378531:false:false;पाइन्छ:0.02815881609521514:false:false
+PRED_NEXT	गर्दै	<NONE>	5	0	0	0	आफ्नो:0.5:false:false;आएका:0.5:false:false
+PRED_NEXT	खाएर	नेपाल	5	1	0	1	जीवन:0.019394977161737964:false:false;रमाइलो:0.019394977161737964:false:false;बचेको:0.01200848792712875:false:false;र:0.010373473255173276:false:false;एक:0.0023142462775677134:false:false
+PRED_NEXT	बस्न	<NONE>	8	0	0	0	
+PRED_NEXT	पढ्दै	<NONE>	5	0	0	1	छ:0.2682926829268293:false:false;थियो:0.21951219512195122:false:false;छैन:0.1951219512195122:false:false;छन्:0.17073170731707318:false:false;छु:0.14634146341463414:false:false
+PRED_NEXT	हिँडेको	तिमी	5	0	1	0	छ:0.2682926829268293:false:false;थियो:0.21951219512195122:false:false;छैन:0.1951219512195122:false:false;छन्:0.17073170731707318:false:false;छु:0.14634146341463414:false:false
+PRED_NEXT	गएर	<NONE>	5	1	0	1	आफ्नो:0.019394977161737964:false:false;बसे:0.013278811223911393:false:false;मिसिन्छ:0.010843954854539187:false:false;र:0.010534982889382826:false:false;बस्न:0.009666683135168535:false:false
+PRED_NEXT	काठमाडौँ	<NONE>	5	0	0	0	
+PRED_NEXT	विद्यालय	मेरो	8	0	0	1	र:0.05443520464511618:false:false;तथा:0.038643397559679105:false:false;सन्:0.02208896963519488:false:false;हो:0.019922838382452696:false:false;शिक्षा:0.018895016858857156:false:false;स्थापना:0.01692162993384312:false:false;आदि:0.008542826411440095:false:false;कलेज:0.00818052620509642:false:false
+PRED_NEXT	नमस्ते	<NONE>	5	0	0	0	हजुर:1.0:false:false
+PRED_NEXT	धन्यवाद	<NONE>	5	1	0	1	छ:0.6521739130434783:false:false;हजुर:0.34782608695652173:false:false;दिन:0.051651263371474264:false:false;व्यक्त:0.028842800654100168:false:false;दिएकी:0.01789739872552779:false:false
+PRED_NEXT	प्रधानमन्त्री	आज	5	0	0	0	
+PRED_NEXT	संयुक्त	<NONE>	5	0	0	1	राष्ट्र:1.0:false:false;राज्य:0.20993888065128313:false:false;अरब:0.04995387367947919:false:false;रूपमा:0.04753198688496038:false:false;अधिराज्य:0.03795877640761609:false:false
+PRED_NEXT	अक्षरकीबोर्ड	<NONE>	8	0	0	0	
+PRED_NEXT	बकवास	यो	5	1	1	1	
+PRED_NEXT	अज्ञातशब्द	<NONE>	5	0	0	0	
+PRED_NEXT	hello	<NONE>	5	0	0	1	र:0.038643397559679105:false:false;भनिन्छ:0.019394977161737964:false:false;वा:0.015048033951754124:false:false;एक:0.01200848792712875:false:false;हो:0.010044204211272369:false:false
+PRED_NEXT	100	हाम्रो	5	0	0	0	प्रतिशत:0.24:false:false;जना:0.22:false:false;वटा:0.2:false:false;रुपैयाँ:0.18:false:false;वर्ष:0.16:false:false
+PWK		OTHER	false	<NONE>
+PWK	 	OTHER	false	<NONE>
+PWK	म	OTHER	false	म
+PWK	तिमी	OTHER	false	तिमी
+PWK	तपाईं	OTHER	false	तपाईं
+PWK	ऊ	OTHER	false	ऊ
+PWK	हामी	OTHER	false	हामी
+PWK	उनी	VERB	false	उनी
+PWK	यो	OTHER	false	यो
+PWK	त्यो	OTHER	false	त्यो
+PWK	मेरो	OTHER	false	मेरो
+PWK	हाम्रो	OTHER	false	हाम्रो
+PWK	एक	NUMBER	true	एक
+PWK	दुई	NUMBER	true	दुई
+PWK	पाँच	NUMBER	true	पाँच
+PWK	पचास	NUMBER	true	पचास
+PWK	सय	NUMBER	true	सय
+PWK	१२३	NUMBER	true	<num>
+PWK	123	NUMBER	true	<num>
+PWK	२०८२	NUMBER	true	<num>
+PWK	३.१४	NUMBER	true	<num>
+PWK	को	MARKED	false	को
+PWK	ले	MARKED	false	ले
+PWK	मा	MARKED	false	मा
+PWK	लाई	MARKED	false	लाई
+PWK	बाट	MARKED	false	बाट
+PWK	सँग	MARKED	false	सँग
+PWK	देखि	VERB	false	देखि
+PWK	र	OTHER	false	र
+PWK	तर	OTHER	false	तर
+PWK	पनि	OTHER	false	पनि
+PWK	नै	OTHER	false	नै
+PWK	कि	OTHER	false	कि
+PWK	गर्छ	VERB	false	गर्छ
+PWK	गयो	VERB	false	गयो
+PWK	गर्नु	VERB	false	गर्नु
+PWK	गरेको	VERB	false	गरेको
+PWK	गर्दै	VERB	false	गर्दै
+PWK	खाएर	VERB	false	खाएर
+PWK	छ	OTHER	false	छ
+AKCC_HASH		तिमी	-2128831035	2079388128
+AKCC_HASH	 	मेरो	-775559955	-2024229321
+AKCC_HASH	म	१२३	-1126904216	1599750209
+AKCC_HASH	तिमी	लाई	269001560	-46030133
+AKCC_HASH	तपाईं	नै	967477200	2113171544
+AKCC_HASH	ऊ	खाएर	-2070982212	-2100463825
+AKCC_HASH	हामी	नयाँ	-1466360928	-270209212
+AKCC_HASH	उनी	मानिसहरू	-1159604681	1129651543
+AKCC_HASH	यो	टङ्स्टेन	-131869719	1394244851
+AKCC_HASH	त्यो	फट्कारे	593608644	-1120102118
+AKCC_HASH	मेरो	सिमरदही	-1137661433	1571201602
+AKCC_HASH	हाम्रो	ढलाएको	1729739786	-982082503
+AKCC_HASH	एक	जनश्रुतिहरूमा	250629355	-331921706
+AKCC_HASH	दुई	फिलिपिन्सका	1811983793	1520717344
+AKCC_HASH	पाँच	नातिकाजीले	-1377387446	2032154565
+AKCC_HASH	पचास	कार्कीबाट	-163100657	-715393798
+AKCC_HASH	सय	कोर्नु	-2032827710	1525158616
+AKCC_HASH	१२३	चुलीबाट	1903727160	1445481887
+AKCC_HASH	123	लट्टो	-1333679699	978419294
+AKCC_HASH	२०८२	मूलधन	-168880295	-129158049
+AKCC_HASH	३.१४	जलसेना	1183287720	929966991
+AKCC_HASH	को	स्मार्टकार्ड	-639686181	-220350129
+AKCC_HASH	ले	पकाउँदिनन्	-51901792	-978958283
+AKCC_HASH	मा	हारिन्	1196010353	-591446548
+AKCC_HASH	लाई	सर्वदिशा	426200906	1025762251
+AKCC_HASH	बाट	उभिनुहुने	1675705367	-1027237931
+AKCC_HASH	सँग	दुख्छ	177001420	-738551152
+AKCC_HASH	देखि	विद्यार्थीहरूबाट	1327941821	-889219697
+AKCC_HASH	र	नाच्नेछ	686652754	1301539100
+AKCC_HASH	तर	पनीर	-499995991	1077727971
+AKCC_HASH	पनि	छिनोफानोको	618236123	1985777192
+AKCC_HASH	नै	अवतरणको	-463893523	-163939873
+AKCC_HASH	कि	घेर्मु	-1039097633	-787485934
+AKCC_HASH	गर्छ	दर्जीले	629293164	-959680771
+AKCC_HASH	गयो	कमाइँदो	331627057	-1858925740
+AKCC_TBL	SINGLE_BYTES	414b4343010410001d0000006b261303af7675124bc1dd16633ded1881712b202514e3203d206a226c408225d579de3289c87f34eb62e837d2341c44d0e24147db9abe4a8d2d2b534ddee07717a362784c8249801dad4091e9d640b86a1c4cba834b35bb0981b4c08e2286c43dc46dd39a2eafdf74c4bbe30985bef5a0d741f6e4801c38082440b8001c38b0183450c8dcf814307fcce8044cc4e0fcc4e0fc180c2844bcb4d0ec08f00c2844d4f00c28bcd8f41050c8e4001c38b0cc14304cc4cce804203cb4d0ece0fc183448c0dcf8d8f4102c2c48c0dcf814304c44bcd8f440b8d4f0e804203c102c48c03450c8e42440b8d402af4bca
+AKCC_TBL	PAIR_BYTES	414b4343010110010e0000006c70c10a831d6915782a652e0f07143038962242cea3574529f3675af94c1d727ebcb97a5303bca4653a05b5984dfdb6774792b733d448e37fec8028322008381cf82e2440181b161ae4
+AKCC_TBL	SINGLE_Q	घर	7.9375,-3.25,-1.5,0.25
+AKCC_TBL	SINGLE_Q	मन	-1.75,-8.0,1.75,3.5
+AKCC_TBL	SINGLE_Q	राम्रो	1.5,3.25,5.0,-3.5
+AKCC_TBL	SINGLE_Q	बजे	4.75,-3.75,-2.0,-0.25
+AKCC_TBL	SINGLE_Q	रुपैयाँ	-2.25,-0.5,1.25,3.0
+AKCC_TBL	SINGLE_Q	जना	1.0,2.75,4.5,-4.0
+AKCC_TBL	SINGLE_Q	वटा	4.25,-4.25,-2.5,-0.75
+AKCC_TBL	SINGLE_Q	वर्ष	-2.75,-1.0,0.75,2.5
+AKCC_TBL	SINGLE_Q	दिन	0.5,2.25,4.0,-4.5
+AKCC_TBL	SINGLE_Q	महिना	3.75,-4.75,-3.0,-1.25
+AKCC_TBL	SINGLE_Q	काम	-3.25,-1.5,0.25,2.0
+AKCC_TBL	SINGLE_Q	नेपाल	0.0,1.75,3.5,-5.0
+AKCC_TBL	SINGLE_Q	मानिस	3.25,5.0,-3.5,-1.75
+AKCC_TBL	SINGLE_Q	गर्छ	-3.75,-2.0,-0.25,1.5
+AKCC_TBL	SINGLE_Q	छ	-0.5,1.25,3.0,4.75
+AKCC_TBL	SINGLE_Q	छु	2.75,4.5,-4.0,-2.25
+AKCC_TBL	SINGLE_Q	छन्	-4.25,-2.5,-0.75,1.0
+AKCC_TBL	SINGLE_Q	थियो	-1.0,0.75,2.5,4.25
+AKCC_TBL	SINGLE_Q	हुन्छ	2.25,4.0,-4.5,-2.75
+AKCC_TBL	SINGLE_Q	पर्छ	-4.75,-3.0,-1.25,0.5
+AKCC_TBL	SINGLE_Q	किताब	-1.5,0.25,2.0,3.75
+AKCC_TBL	SINGLE_Q	पानी	1.75,3.5,-5.0,-3.25
+AKCC_TBL	SINGLE_Q	खाना	5.0,-3.5,-1.75,0.0
+AKCC_TBL	SINGLE_Q	देश	-2.0,-0.25,1.5,3.25
+AKCC_TBL	SINGLE_Q	सरकार	1.25,3.0,4.75,-3.75
+AKCC_TBL	SINGLE_Q	स्कुल	4.5,-4.0,-2.25,-0.5
+AKCC_TBL	SINGLE_Q	काठमाडौँ	-2.5,-0.75,1.0,2.75
+AKCC_TBL	SINGLE_Q	नमस्ते	0.75,2.5,4.25,-4.25
+AKCC_TBL	SINGLE_Q	गर्‍यो	4.0,-4.5,-2.75,-1.0
+AKCC_TBL	SINGLE_Q	अज्ञात	0.0,0.0,0.0,0.0
+AKCC_TBL	SINGLE_Q	गर्यो	0.0,0.0,0.0,0.0
+AKCC_TBL	SINGLE_Q	घर‍	7.9375,-3.25,-1.5,0.25
+AKCC_TBL	SINGLE_Q		0.0,0.0,0.0,0.0
+AKCC_TBL	SINGLE_Q	१२३	0.0,0.0,0.0,0.0
+AKCC_TBL	PAIR_Q	मेरो	घर	2.5
+AKCC_TBL	PAIR_Q	मेरो	नाम	3.125
+AKCC_TBL	PAIR_Q	मेरो	देश	-1.25
+AKCC_TBL	PAIR_Q	नेपाल	सरकार	4.0
+AKCC_TBL	PAIR_Q	नेपाल	राष्ट्र	1.75
+AKCC_TBL	PAIR_Q	<num>	बजे	3.5
+AKCC_TBL	PAIR_Q	<num>	रुपैयाँ	2.875
+AKCC_TBL	PAIR_Q	<num>	जना	2.25
+AKCC_TBL	PAIR_Q	म	छु	2.0
+CTX_RULE	0	<NONE>	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	
+CTX_RULE	0		बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:0.0,रुपैयाँ:0.0,जना:0.0,घर:0.0,वटा:0.0
+CTX_RULE	0	मेरो	छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	छु:0.0,छ:0.0,छन्:0.0,गर्छु:0.0
+CTX_RULE	0	म	सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:0.0,राष्ट्र:0.0,देश:0.0,मानिस:0.0
+CTX_RULE	0	नेपाल	नेपाल:0.5	नेपाल:0.5	नेपाल:0.0
+CTX_RULE	0	१०	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:0.0,मन:0.0,नाम:0.0,अज्ञात:0.0
+CTX_RULE	0	पाँच	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:0.6,रुपैयाँ:0.7,जना:0.5,घर:1.1,वटा:0.4	बजे:0.1,रुपैयाँ:0.1,जना:0.1,घर:0.0,वटा:0.1
+CTX_RULE	0	पचास	छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	छु:0.0,छ:0.0,छन्:0.0,गर्छु:0.0
+CTX_RULE	0	आज	सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:0.0,राष्ट्र:0.0,देश:0.0,मानिस:0.0
+CTX_RULE	0	राम्रो	नेपाल:0.5	नेपाल:0.5	नेपाल:0.0
+CTX_RULE	0	गरेको	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:0.0,मन:0.0,नाम:0.0,अज्ञात:0.0
+CTX_RULE	0	अज्ञात	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:0.0,रुपैयाँ:0.0,जना:0.0,घर:0.0,वटा:0.0
+CTX_RULE	1	<NONE>	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	
+CTX_RULE	1		छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	छु:-0.09999999999999998,छ:1.8,छन्:1.15,गर्छु:0.6	छु:-0.9,छ:0.9,छन्:0.45,गर्छु:0.0
+CTX_RULE	1	मेरो	सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:0.29999999999999993,राष्ट्र:0.9,देश:1.9,मानिस:-0.08750000000000002	सरकार:-0.9,राष्ट्र:0.0,देश:0.9,मानिस:-0.7875
+CTX_RULE	1	म	नेपाल:0.5	नेपाल:0.5	नेपाल:-0.9
+CTX_RULE	1	नेपाल	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:1.1125,मन:1.8,नाम:0.8,अज्ञात:0.5	घर:0.1125,मन:0.9,नाम:0.0,अज्ञात:0.0
+CTX_RULE	1	१०	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:3.7,रुपैयाँ:2.0,जना:2.9999999999999996,घर:2.0,वटा:2.0	बजे:3.2,रुपैयाँ:1.4,जना:2.5999999999999996,घर:0.9,वटा:1.7000000000000002
+CTX_RULE	1	पाँच	छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	छु:1.7000000000000002,छ:0.675,छन्:-0.20000000000000007,गर्छु:0.6	छु:0.9,छ:-0.225,छन्:-0.9,गर्छु:0.0
+CTX_RULE	1	पचास	सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:1.7625,राष्ट्र:0.9,देश:0.09999999999999998,मानिस:1.6	सरकार:0.5625,राष्ट्र:0.0,देश:-0.9,मानिस:0.9
+CTX_RULE	1	आज	नेपाल:0.5	नेपाल:0.5	नेपाल:-0.9
+CTX_RULE	1	राम्रो	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:1.1125,मन:1.8,नाम:0.8,अज्ञात:0.5	घर:0.1125,मन:0.9,नाम:0.0,अज्ञात:0.0
+CTX_RULE	1	गरेको	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:-0.4,रुपैयाँ:1.1625,जना:1.3,घर:0.42500000000000004,वटा:-0.6000000000000001	बजे:-0.9,रुपैयाँ:0.5625,जना:0.9,घर:-0.675,वटा:-0.9
+CTX_RULE	1	अज्ञात	छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	छु:-0.09999999999999998,छ:1.8,छन्:1.15,गर्छु:0.6	छु:-0.9,छ:0.9,छन्:0.45,गर्छु:0.0
+CTX_RULE	2	<NONE>	छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	
+CTX_RULE	2		सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:0.0,राष्ट्र:0.0,देश:0.0,मानिस:0.0
+CTX_RULE	2	मेरो	नेपाल:0.5	नेपाल:0.5	नेपाल:0.0
+CTX_RULE	2	म	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:0.0,मन:0.0,नाम:0.0,अज्ञात:0.0
+CTX_RULE	2	नेपाल	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:0.0,रुपैयाँ:0.0,जना:0.0,घर:0.0,वटा:0.0
+CTX_RULE	2	१०	छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	छु:1.25,छ:0.75,छन्:0.25,गर्छु:0.6	छु:0.44999999999999996,छ:-0.15,छन्:-0.44999999999999996,गर्छु:0.0
+CTX_RULE	2	पाँच	सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:1.575,राष्ट्र:0.9,देश:0.55,मानिस:1.15	सरकार:0.375,राष्ट्र:0.0,देश:-0.44999999999999996,मानिस:0.44999999999999996
+CTX_RULE	2	पचास	नेपाल:0.5	नेपाल:0.5	नेपाल:0.0
+CTX_RULE	2	आज	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:1.0,मन:0.9,नाम:0.8,अज्ञात:0.5	घर:0.0,मन:0.0,नाम:0.0,अज्ञात:0.0
+CTX_RULE	2	राम्रो	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:0.5,रुपैयाँ:0.6,जना:0.4,घर:1.1,वटा:0.3	बजे:0.0,रुपैयाँ:0.0,जना:0.0,घर:0.0,वटा:0.0
+CTX_RULE	2	गरेको	छु:0.8,छ:0.9,छन्:0.7,गर्छु:0.6	छु:0.3500000000000001,छ:1.35,छन्:0.475,गर्छु:0.6	छु:-0.44999999999999996,छ:0.44999999999999996,छन्:-0.22499999999999998,गर्छु:0.0
+CTX_RULE	2	अज्ञात	सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:1.2,राष्ट्र:0.9,देश:1.0,मानिस:0.7	सरकार:0.0,राष्ट्र:0.0,देश:0.0,मानिस:0.0
+TLM_EVID	<NONE>	नेपाल	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	सरकार:1.2,देश:1.5548447132110597,राष्ट्र:2.75,hello:2.0,अज्ञात:0.9	true,true
+TLM_EVID	<NONE>	नेपाल	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	घर:1.0,नाम:0.95,देश:1.3548447132110595,काम:0.85,किताब:0.8	true,true
+TLM_EVID	<NONE>	नेपाल	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	true,true
+TLM_EVID	मेरो	नाम	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	true,true
+TLM_EVID	मेरो	नाम	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	true,true
+TLM_EVID	मेरो	नाम	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	छ:1.0871515274047852,थियो:1.621144676208496,हुन्छ:0.85,पर्छ:0.8	true,true
+TLM_EVID	<NONE>	मेरो	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	सरकार:1.2,देश:2.7961631774902345,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	true,true
+TLM_EVID	<NONE>	मेरो	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	घर:1.0,नाम:2.2289900302886965,देश:2.5961631774902343,काम:0.85,किताब:0.8	true,true
+TLM_EVID	<NONE>	मेरो	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	true,true
+TLM_EVID	नेपाल	सरकार	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	true,true
+TLM_EVID	नेपाल	सरकार	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	true,true
+TLM_EVID	नेपाल	सरकार	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	छ:1.4379935264587402,थियो:1.7188400268554687,हुन्छ:0.85,पर्छ:0.8	true,true
+TLM_EVID	<NONE>	आज	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	true,true
+TLM_EVID	<NONE>	आज	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	true,true
+TLM_EVID	<NONE>	आज	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	true,true
+TLM_EVID	<NONE>	अज्ञातशब्द	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	true,true
+TLM_EVID	<NONE>	अज्ञातशब्द	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	घर:1.1498026847839355,नाम:1.1330787658691406,देश:0.9,काम:1.0330787658691407,किताब:0.8480079650878907	true,true
+TLM_EVID	<NONE>	अज्ञातशब्द	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	छ:1.1288561820983887,थियो:1.2246684074401855,हुन्छ:1.1140538215637208,पर्छ:0.9370964050292969	true,true
+TLM_EVID	<NONE>	<NONE>	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	सरकार:1.2,देश:1.1,राष्ट्र:1.0,hello:2.0,अज्ञात:0.9	true,true
+TLM_EVID	<NONE>	<NONE>	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	घर:1.0,नाम:0.95,देश:0.9,काम:0.85,किताब:0.8	true,true
+TLM_EVID	<NONE>	<NONE>	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	छ:1.0,थियो:0.9,हुन्छ:0.85,पर्छ:0.8	true,true

@@ -19,6 +19,41 @@
 //! [`OverlayStore`], [`MorphologyAnalyzer`], [`AutocorrectEngineTrait`],
 //! [`WordPredictorTrait`], and [`VoicePostProcessor`].
 
+pub mod autocorrect;
+pub mod context;
+pub mod edit_distance;
+pub(crate) mod helpers;
+pub(crate) mod morph_tables;
+pub mod morphology;
+pub(crate) mod number_helpers;
+pub mod overlay;
+pub mod predictor;
+pub mod verb_forms;
+
+pub use autocorrect::{
+    BakamanKeyMapper, BakamanVariant, ModelNextWordRule, NepaliAutocorrectEngine,
+    SpellingConfidence, TypingLanguageModel, TypingLanguageModelConfig, WeakWordPolicyExtras,
+};
+pub use context::{
+    ContextTableRows, PreviousWordKind, PreviousWordKinds, RomanContextClassTable,
+    RomanContextConfig, RomanContextRule,
+};
+pub use morph_tables::FormCell;
+pub use morphology::{
+    GeneratedForm, GeneratorOptions, GeneratorRefusal, LemmaClass, Morph, MorphAnalysis, MorphTag,
+    MorphWeights, NepaliFormGenerator, NepaliMorphology, NepaliMorphologyEngine, NominalMorphology,
+    RecognitionCache, RichWordRecognition, RootClass, RootGuess, RuleLabels, Spelling,
+    VerbFeatures, VerbMorphology, VerbReading, VerbTense,
+};
+pub use overlay::{
+    OverlaySnapshot, PersonalizationNormalizer, Rejection, RomanizedChoice, SensitiveTokenFilter,
+    Shortcut, StagedWord, UserBigram, UserLexiconOverlay, UserWordUsage,
+};
+pub use predictor::NepaliWordPredictor;
+pub use verb_forms::{
+    Finiteness, NepaliVerbForms, NepaliWordForms, Person, VerbAnalysis, WordInfo, WordSupport,
+};
+
 use std::sync::Arc;
 
 use crate::error::{CoreError, CoreResult};
