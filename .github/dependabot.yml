@@ -1,0 +1,136 @@
+# Dependabot configuration for Akshar (https://github.com/Rajsitaula/akshar)
+# Weekly grouped updates with low open-PR limits suited for a single maintainer.
+# Auto-merge is intentionally never configured; every update requires human review and CI.
+
+version: 2
+updates:
+  # Android / KMP Gradle dependencies (root, submodules, and version catalogs)
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 3
+    labels:
+      - "area:android"
+      - "security"
+    groups:
+      gradle-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Rust JNI native library (lib/native/src/main/rust/Cargo.toml)
+  - package-ecosystem: "cargo"
+    directory: "/lib/native/src/main/rust"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 2
+    labels:
+      - "area:android"
+      - "security"
+    groups:
+      cargo-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Rust dummy native crate (libnative/dummy/Cargo.toml)
+  - package-ecosystem: "cargo"
+    directory: "/libnative/dummy"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 1
+    labels:
+      - "area:android"
+      - "security"
+    groups:
+      cargo-dummy-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Website SvelteKit / Vite / Vitest npm dependencies (website/package.json)
+  - package-ecosystem: "npm"
+    directory: "/website"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 3
+    labels:
+      - "area:website"
+      - "security"
+    groups:
+      svelte-and-vite:
+        patterns:
+          - "@sveltejs/*"
+          - "svelte"
+          - "svelte-check"
+          - "vite"
+          - "vitest"
+          - "@vitest/*"
+        update-types:
+          - "minor"
+          - "patch"
+      npm-other-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Language Lab Go API dependencies (website/api/go.mod)
+  - package-ecosystem: "gomod"
+    directory: "/website/api"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 2
+    labels:
+      - "area:website"
+      - "security"
+    groups:
+      gomod-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # GitHub Actions workflow dependencies (SHA-pinned actions)
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 2
+    labels:
+      - "area:infra"
+      - "security"
+    groups:
+      github-actions-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
