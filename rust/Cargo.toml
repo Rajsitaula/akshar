@@ -12,6 +12,7 @@ members = [
     "akshar-bench",
     "akshar-win-proto",
     "akshar-win-host",
+    "akshar-tsf",
 ]
 
 [workspace.package]
