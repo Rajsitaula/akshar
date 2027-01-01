@@ -20,11 +20,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-use crate::intelligence::helpers::{char_len, LETTER_RA, VIRAMA, ZWJ};
 use crate::intelligence::morphology::{
     Morph, MorphTag, NominalMorphology, RootClass, RuleLabels, Spelling, VerbFeatures, VerbTense,
 };
 use crate::intelligence::verb_forms::{Finiteness, Person};
+use crate::text::{char_len, LETTER_RA, VIRAMA, ZWJ};
 
 // -----------------------------------------------------------------------------
 // RulePriorTable (mirrors morph/RulePriorTable.kt)

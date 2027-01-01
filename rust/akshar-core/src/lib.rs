@@ -23,11 +23,13 @@
 
 #![forbid(unsafe_code)]
 
+pub mod date;
 pub mod dictionary;
 pub mod engine;
 pub mod error;
 pub mod input;
 pub mod intelligence;
+pub mod text;
 pub mod traits;
 pub mod translit;
 pub mod types;

@@ -448,6 +448,8 @@ pub enum SessionEvent {
     Key(KeyEvent),
     /// Input focus entered a field (or switched to a different field/window).
     FocusIn(FocusContext),
+    /// Host updated capabilities, privacy flag, or field kind for the already-focused field.
+    UpdateContext(FocusContext),
     /// Input focus left the current field.
     FocusOut,
     /// The user moved the caret (mouse click or cursor jump).
@@ -471,6 +473,7 @@ impl fmt::Debug for SessionEvent {
         match self {
             Self::Key(k) => f.debug_tuple("Key").field(k).finish(),
             Self::FocusIn(ctx) => f.debug_tuple("FocusIn").field(ctx).finish(),
+            Self::UpdateContext(ctx) => f.debug_tuple("UpdateContext").field(ctx).finish(),
             Self::FocusOut => f.write_str("FocusOut"),
             Self::CaretMoved => f.write_str("CaretMoved"),
             Self::CandidateClicked { index } => f

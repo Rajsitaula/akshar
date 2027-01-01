@@ -16,7 +16,7 @@
 
 use std::collections::HashMap;
 
-use crate::dictionary::text::{
+use crate::text::{
     skeleton, utf16_cmp, weighted_edit_distance_bytes, weighted_edit_distance_slices,
 };
 use crate::types::{LexiconEntry, MisspellingMatch};

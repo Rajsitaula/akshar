@@ -211,6 +211,7 @@ impl TransliteratorEngine for DevWordTableTransliterator {
         _token: &str,
         _lexicon: &dyn akshar_core::traits::NepaliLexiconStore,
         _english: Option<&dyn akshar_core::traits::EnglishLexiconStore>,
+        _morphology: Option<&dyn akshar_core::traits::MorphologyAnalyzer>,
         _overlay: Option<&dyn OverlayView>,
     ) -> bool {
         false
@@ -220,6 +221,7 @@ impl TransliteratorEngine for DevWordTableTransliterator {
         &self,
         token: &str,
         _lexicon: &dyn akshar_core::traits::NepaliLexiconStore,
+        _morphology: Option<&dyn akshar_core::traits::MorphologyAnalyzer>,
         _overlay: Option<&dyn OverlayView>,
     ) -> String {
         token.to_ascii_lowercase()
@@ -666,7 +668,15 @@ impl OverlayStore for DevOverlayStore {
                 Ok(changed)
             }
             OverlayMutation::SyncManualEntries(_)
-            | OverlayMutation::ApplyDailyMaintenance { .. } => Ok(false),
+            | OverlayMutation::AddWord { .. }
+            | OverlayMutation::RemoveWord { .. }
+            | OverlayMutation::AddShortcut { .. }
+            | OverlayMutation::RemoveShortcut { .. }
+            | OverlayMutation::RecordConfirmedWord { .. }
+            | OverlayMutation::RollbackWordConfirmation { .. }
+            | OverlayMutation::UnblockWord { .. }
+            | OverlayMutation::ApplyDailyMaintenance { .. }
+            | OverlayMutation::ImportFullTsv { .. } => Ok(false),
         }
     }
 

@@ -23,9 +23,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use crate::error::CoreResult;
+pub use crate::text::{cmp_utf16, frequency_norm, softmax};
 use crate::traits::{
-    EnglishLexiconStore, LanguageModelStore, MorphologyAnalyzer, NepaliLexiconStore, OverlayView,
-    TranslitContext, TransliteratorEngine,
+    CuratedStemsFn, EnglishLexiconStore, LanguageModelStore, MorphologyAnalyzer,
+    NepaliLexiconStore, OverlayView, TranslitContext, TransliteratorEngine,
 };
 use crate::translit::input_guard::{
     capitalize_first, fold_case, is_bypassed_form, is_code_switch_word, nepali_evidence,
@@ -38,13 +39,13 @@ use crate::translit::nikit::{
 };
 use crate::translit::numbers::{self, DigitSystem};
 use crate::translit::phonetics::{
-    chat_xh_as_chh, loose_key, loose_key_with_mode, loose_keys, phonetic_fidelity,
-    precompute_fine_key, precompute_fine_key_v_bh, romanize, similarity_with_scratch,
-    single_vowel_roman, skeleton, unrequested_aspiration_count, PhoneticScratch,
+    chat_xh_as_chh, loose_keys, phonetic_fidelity, precompute_fine_key, precompute_fine_key_v_bh,
+    romanize, unrequested_aspiration_count, PhoneticScratch,
 };
 use crate::translit::unicode::{
-    contains_devanagari, normalize_devanagari, ANUSVARA, CANDRABINDU, LETTER_RA, VIRAMA, ZWJ, ZWNJ,
+    contains_devanagari, normalize_devanagari, LETTER_RA, VIRAMA, ZWJ, ZWNJ,
 };
+pub use crate::types::RomanMatch;
 use crate::types::{
     CancelCheck, Candidate, CandidateKind, CandidateUse, LexiconEntry, LexiconFeature, LexiconTier,
     TransliterationMode, FLAG_EXTENDED_VOCABULARY, FLAG_POSSIBLY_OFFENSIVE, FLAG_SECONDARY_VARIANT,
@@ -53,18 +54,6 @@ use crate::types::{
 // -----------------------------------------------------------------------------
 // Scoring and lookup constants (exact match to Kotlin)
 // -----------------------------------------------------------------------------
-
-const MIN_MATCH_QUALITY: f64 = 0.6;
-const BINARY_ROMAN_LIMIT: usize = 64;
-const BINARY_TYPO_LIMIT: usize = 16;
-const TYPO_TRANSPOSITION_LONG_QUALITY: f64 = 0.78;
-const TYPO_TRANSPOSITION_SHORT_QUALITY: f64 = 0.74;
-const TYPO_DELETION_QUALITY: f64 = 0.74;
-const OMITTED_NASAL_QUALITY: f64 = 0.96;
-const GLIDE_ELIDED_QUALITY: f64 = 0.96;
-const LISTED_SPELLING_QUALITY: f64 = 0.97;
-const RIVAL_QUALITY: f64 = 0.99;
-const RIVAL_FREQUENCY: u16 = 120;
 
 const MIN_ROW_FOR_DIGITS: usize = 3;
 const DIGIT_FORM_CONFIDENCE: f64 = 0.5;
@@ -140,25 +129,6 @@ impl Default for RomanContextConfig {
         Self {
             number_follower_boost: 0.1,
         }
-    }
-}
-
-/// One lexicon match returned by [`lookup_romanized`], mirroring `NepaliCoreLexicon.RomanMatch`.
-#[derive(Debug, Clone)]
-pub struct RomanMatch {
-    pub entry: LexiconEntry,
-    pub quality: f64,
-    pub explicit_alias: bool,
-    pub auto_exact: bool,
-    pub romanization: String,
-    pub in_core_lexicon: bool,
-    pub listed_spelling: bool,
-}
-
-impl RomanMatch {
-    #[inline]
-    pub fn is_exact(&self) -> bool {
-        self.explicit_alias || self.auto_exact || self.listed_spelling
     }
 }
 
@@ -297,18 +267,20 @@ impl TransliteratorEngine for RomanizedTransliterator {
         token: &str,
         lexicon: &dyn NepaliLexiconStore,
         english: Option<&dyn EnglishLexiconStore>,
+        morphology: Option<&dyn MorphologyAnalyzer>,
         overlay: Option<&dyn OverlayView>,
     ) -> bool {
-        self.is_bypassed_token_with_morph(token, lexicon, english, None, overlay)
+        self.is_bypassed_token_with_morph(token, lexicon, english, morphology, overlay)
     }
 
     fn learning_input_of(
         &self,
         token: &str,
         lexicon: &dyn NepaliLexiconStore,
+        morphology: Option<&dyn MorphologyAnalyzer>,
         overlay: Option<&dyn OverlayView>,
     ) -> String {
-        self.learning_input_of_with_morph(token, lexicon, None, overlay)
+        self.learning_input_of_with_morph(token, lexicon, morphology, overlay)
     }
 
     fn romanize_devanagari(&self, word: &str) -> String {
@@ -338,7 +310,7 @@ impl TransliteratorEngine for RomanizedTransliterator {
 
         let active_overlay = ctx.overlay.filter(|ov| ov.has_active_data());
         let expansion = if ctx.max_candidates >= 2 {
-            active_overlay.and_then(|ov| ov.expansion_for(token))
+            active_overlay.and_then(|ov| ov.expansion_for_ref(token))
         } else {
             None
         };
@@ -362,7 +334,10 @@ impl TransliteratorEngine for RomanizedTransliterator {
             let verbatim = make_candidate(token.to_owned(), 1.0, false, true, token);
             return Ok(match expansion {
                 Some(exp_text) => {
-                    vec![make_candidate(exp_text, 1.0, false, false, token), verbatim]
+                    vec![
+                        make_candidate(exp_text.into_owned(), 1.0, false, false, token),
+                        verbatim,
+                    ]
                 }
                 None => vec![verbatim],
             });
@@ -449,7 +424,7 @@ impl TransliteratorEngine for RomanizedTransliterator {
              has_listed_spelling: &mut bool,
              has_strong_nepali_loose_match: &mut bool,
              scratch: &mut PhoneticScratch| {
-                let matches = lookup_romanized(query, ctx.lexicon, scratch);
+                let matches = ctx.lexicon.lookup_romanized(query);
                 if matches.is_empty() {
                     return;
                 }
@@ -672,6 +647,7 @@ impl TransliteratorEngine for RomanizedTransliterator {
             false,
             ctx.lexicon,
             active_overlay,
+            None,
         ) {
             offer_reading(
                 &mut scores,
@@ -683,11 +659,18 @@ impl TransliteratorEngine for RomanizedTransliterator {
         let has_full_reading =
             has_explicit_nepali_alias || has_exact_nepali_reading || has_listed_spelling;
         if enh.enabled && enh.enable_enhanced_morphology && !has_full_reading {
+            let curated_fn = |stem: &str| direct_candidates(stem);
+            let curated_stems: Option<CuratedStemsFn<'_>> = if enh.enable_direct_nepali_aliases {
+                Some(&curated_fn)
+            } else {
+                None
+            };
             for (inflected, q) in ctx.morphology.decompose_romanized_inflection(
                 &lower,
                 true,
                 ctx.lexicon,
                 active_overlay,
+                curated_stems,
             ) {
                 offer_reading(
                     &mut scores,
@@ -702,6 +685,7 @@ impl TransliteratorEngine for RomanizedTransliterator {
                     false,
                     ctx.lexicon,
                     active_overlay,
+                    None,
                 ) {
                     offer(&mut scores, inflected, 3.3 + 1.4 * q);
                 }
@@ -710,6 +694,7 @@ impl TransliteratorEngine for RomanizedTransliterator {
                     true,
                     ctx.lexicon,
                     active_overlay,
+                    None,
                 ) {
                     offer(&mut scores, inflected, 3.3 + 1.4 * q);
                 }
@@ -959,7 +944,11 @@ impl TransliteratorEngine for RomanizedTransliterator {
                 let is_whole = non_prefix_candidates
                     .as_ref()
                     .is_none_or(|set| set.contains(&w));
-                let personal_entry = if is_whole { ov.personal_word(&w) } else { None };
+                let personal_entry = if is_whole {
+                    ov.personal_word_ref(&w)
+                } else {
+                    None
+                };
                 let personal_boost = match personal_entry {
                     None => 0.0,
                     Some(pe) if pe.is_explicit => EXPLICIT_PERSONAL_BOOST,
@@ -1043,7 +1032,7 @@ impl TransliteratorEngine for RomanizedTransliterator {
         let curated_english = !is_nepali_only_mode && is_code_switch_word(&lower);
         let personal_english = !is_nepali_only_mode
             && active_overlay
-                .and_then(|ov| ov.personal_word(token))
+                .and_then(|ov| ov.personal_word_ref(token))
                 .is_some_and(|pw| {
                     pw.is_explicit
                         && !contains_devanagari(&pw.word)
@@ -1218,7 +1207,10 @@ impl TransliteratorEngine for RomanizedTransliterator {
 
         let mut row = with_digit_form(body, body_max, token);
         if let Some(exp_text) = expansion {
-            row.insert(0, make_candidate(exp_text, 1.0, false, false, token));
+            row.insert(
+                0,
+                make_candidate(exp_text.into_owned(), 1.0, false, false, token),
+            );
         }
         Ok(row)
     }
@@ -1314,321 +1306,8 @@ fn with_digit_form(mut body: Vec<Candidate>, limit: usize, raw_token: &str) -> V
 }
 
 // -----------------------------------------------------------------------------
-// Lexicon Romanized lookup (mirrors NepaliCoreLexicon.lookupRomanized)
-// -----------------------------------------------------------------------------
-
-/// Phonetic lookup of a lowercase Latin token against `lexicon` (mirrors
-/// `NepaliCoreLexicon.lookupRomanized`).
-pub fn lookup_romanized(
-    input: &str,
-    lexicon: &dyn NepaliLexiconStore,
-    scratch: &mut PhoneticScratch,
-) -> Vec<RomanMatch> {
-    let lower = input.to_lowercase();
-    let query_keys = loose_keys(&lower);
-    if query_keys.is_empty() {
-        return Vec::new();
-    }
-
-    let listed = lexicon.listed_roman_spellings(&lower);
-    let mut candidate_order: Vec<String> = Vec::new();
-    let mut candidates: HashMap<String, LexiconEntry> = HashMap::new();
-    let mut insert_cand = |e: LexiconEntry| {
-        if !candidates.contains_key(&e.word) {
-            candidate_order.push(e.word.clone());
-            candidates.insert(e.word.clone(), e);
-        }
-    };
-
-    for word in &listed {
-        if let Some(e) = lexicon.entry(word) {
-            insert_cand(e);
-        }
-    }
-
-    let mut has_exact_loose_hit = false;
-    let q_count = query_keys.len();
-    let mut query_with_nasal: Vec<Option<String>> = vec![None; q_count];
-    let mut query_elided: Vec<Option<String>> = vec![None; q_count];
-
-    for q_idx in 0..q_count {
-        let qk = &query_keys[q_idx];
-        let loose_hits = lexicon.lookup_roman_loose(qk, BINARY_ROMAN_LIMIT);
-        if !loose_hits.is_empty() {
-            has_exact_loose_hit = true;
-            for e in loose_hits {
-                insert_cand(e);
-            }
-        }
-        if qk.len() >= 3 && !qk.ends_with('n') {
-            let mut with_nasal = String::with_capacity(qk.len() + 1);
-            with_nasal.push_str(qk);
-            with_nasal.push('n');
-            for e in lexicon.lookup_roman_loose(&with_nasal, BINARY_TYPO_LIMIT) {
-                insert_cand(e);
-            }
-            query_with_nasal[q_idx] = Some(with_nasal);
-        }
-        if let Some(glide_elided) = elide_intervocalic_y(qk) {
-            for e in lexicon.lookup_roman_loose(&glide_elided, BINARY_TYPO_LIMIT) {
-                insert_cand(e);
-            }
-            query_elided[q_idx] = Some(glide_elided);
-        }
-        let sk = skeleton(qk);
-        for e in lexicon.lookup_roman_skeleton(&sk, BINARY_ROMAN_LIMIT) {
-            insert_cand(e);
-        }
-    }
-
-    // Romanized typo recovery when exact loose-key hits are empty on tokens >= 4 chars.
-    let typo_quality_by_word: Option<HashMap<String, f64>> =
-        if !has_exact_loose_hit && lower.encode_utf16().count() >= 4 {
-            let mut map: HashMap<String, f64> = HashMap::new();
-            let mut seen_variants: HashSet<String> = HashSet::new();
-            let mut probe_typo = |variant_key: &str, typo_q: f64| {
-                for e in lexicon.lookup_roman_loose(variant_key, BINARY_TYPO_LIMIT) {
-                    let word = e.word.clone();
-                    insert_cand(e);
-                    let slot = map.entry(word).or_insert(0.0);
-                    if typo_q > *slot {
-                        *slot = typo_q;
-                    }
-                }
-            };
-            for qk in &query_keys {
-                let bytes = qk.as_bytes();
-                if bytes.len() >= 4 {
-                    let trans_q = if bytes.len() >= 5 {
-                        TYPO_TRANSPOSITION_LONG_QUALITY
-                    } else {
-                        TYPO_TRANSPOSITION_SHORT_QUALITY
-                    };
-                    let mut chars = bytes.to_vec();
-                    for i in 0..(chars.len() - 1) {
-                        if chars[i] == chars[i + 1] {
-                            continue;
-                        }
-                        chars.swap(i, i + 1);
-                        if let Ok(swapped) = std::str::from_utf8(&chars) {
-                            if seen_variants.insert(swapped.to_owned()) {
-                                probe_typo(swapped, trans_q);
-                            }
-                        }
-                        chars.swap(i, i + 1);
-                    }
-                }
-                if bytes.len() >= 6 {
-                    for i in 0..bytes.len() {
-                        let mut deleted = Vec::with_capacity(bytes.len() - 1);
-                        deleted.extend_from_slice(&bytes[..i]);
-                        deleted.extend_from_slice(&bytes[i + 1..]);
-                        if deleted.len() >= 5 {
-                            if let Ok(del_str) = std::str::from_utf8(&deleted) {
-                                if seen_variants.insert(del_str.to_owned()) {
-                                    probe_typo(del_str, TYPO_DELETION_QUALITY);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Some(map)
-        } else {
-            None
-        };
-
-    let starter_entries = lexicon.starter_entries();
-    let mut result: Vec<RomanMatch> = Vec::with_capacity(candidates.len());
-
-    for word_key in candidate_order {
-        let Some(e) = candidates.remove(&word_key) else {
-            continue;
-        };
-        let r = lexicon
-            .romanization_of(&e.word)
-            .unwrap_or_else(|| romanize(&e.word));
-
-        let mut word_keys: Vec<String> = Vec::with_capacity(1 + e.aliases.len());
-        let rk = loose_key(&r);
-        if !rk.is_empty() {
-            word_keys.push(rk);
-        }
-        if !e.aliases.is_empty() {
-            let has_ksha = e.word.contains("\u{0915}\u{094D}\u{0937}");
-            for alias in &e.aliases {
-                let ak = loose_key_with_mode(alias, has_ksha);
-                if !ak.is_empty() && !word_keys.iter().any(|existing| existing == &ak) {
-                    word_keys.push(ak);
-                }
-            }
-        }
-
-        let mut quality = 0.0_f64;
-        let mut nasal_checked = false;
-        let mut has_nasal_mark = false;
-        for k in &word_keys {
-            for q_idx in 0..q_count {
-                let qk = &query_keys[q_idx];
-                let q = similarity_with_scratch(qk, k, scratch);
-                if q > quality {
-                    quality = q;
-                }
-                if let Some(ref with_nasal) = query_with_nasal[q_idx] {
-                    if k == with_nasal {
-                        if !nasal_checked {
-                            has_nasal_mark =
-                                e.word.contains(CANDRABINDU) || e.word.contains(ANUSVARA);
-                            nasal_checked = true;
-                        }
-                        if has_nasal_mark && OMITTED_NASAL_QUALITY > quality {
-                            quality = OMITTED_NASAL_QUALITY;
-                        }
-                    }
-                }
-                if let Some(ref elided) = query_elided[q_idx] {
-                    if k == elided && GLIDE_ELIDED_QUALITY > quality {
-                        quality = GLIDE_ELIDED_QUALITY;
-                    }
-                }
-            }
-        }
-        if let Some(ref typo_map) = typo_quality_by_word {
-            if let Some(&tq) = typo_map.get(&e.word) {
-                if tq > quality {
-                    quality = tq;
-                }
-            }
-        }
-        if !listed.is_empty() && listed.iter().any(|lw| lw == &e.word) {
-            quality = quality.max(LISTED_SPELLING_QUALITY);
-        }
-        if quality < MIN_MATCH_QUALITY {
-            continue;
-        }
-        let has_trailing_schwa = r.ends_with('a') && !r.ends_with("aa");
-        let auto_exact = if lower == r {
-            true
-        } else {
-            let r_no_schwa = if has_trailing_schwa {
-                &r[..r.len() - 1]
-            } else {
-                r.as_str()
-            };
-            lower == r_no_schwa
-                || lower == single_vowel_roman(&r)
-                || (has_trailing_schwa && lower == single_vowel_roman(r_no_schwa))
-        };
-        let explicit_alias = e.aliases.iter().any(|a| a == &lower);
-
-        // Only pay for starter_entries check when needed by `isDanglingBoundVerbStem` or
-        // `isShortFormOfLargeDictionary` (or when starter_entries is small).
-        let may_need_core_flag = {
-            let char_len = e.word.chars().count();
-            (char_len <= 2) || ((2..=4).contains(&char_len) && e.word.ends_with(VIRAMA))
-        };
-        let in_core_lexicon = if may_need_core_flag {
-            starter_entries.iter().any(|se| se.word == e.word)
-        } else {
-            false
-        };
-
-        result.push(RomanMatch {
-            entry: e,
-            quality,
-            explicit_alias,
-            auto_exact,
-            romanization: r,
-            in_core_lexicon,
-            listed_spelling: false,
-        });
-    }
-
-    if !listed.is_empty() {
-        prefer_listed(&listed, &mut result);
-    }
-    result
-}
-
-fn prefer_listed(listed: &[String], matches: &mut [RomanMatch]) {
-    let Some(at) = listed
-        .iter()
-        .find_map(|word| matches.iter().position(|m| m.entry.word == *word))
-    else {
-        return;
-    };
-    let m_freq = matches[at].entry.frequency;
-    let has_rival = matches.iter().enumerate().any(|(idx, it)| {
-        idx != at
-            && (it.is_exact() || (it.quality >= RIVAL_QUALITY && it.entry.frequency >= m_freq))
-            && !listed.iter().any(|lw| lw == &it.entry.word)
-            && it.entry.frequency >= RIVAL_FREQUENCY
-    });
-    if has_rival {
-        return;
-    }
-    matches[at].quality = 1.0;
-    matches[at].listed_spelling = true;
-}
-
-fn elide_intervocalic_y(key: &str) -> Option<String> {
-    let b = key.as_bytes();
-    if b.len() < 4 || !b.contains(&b'y') {
-        return None;
-    }
-    let mut out: Vec<u8> = Vec::with_capacity(b.len());
-    let mut changed = false;
-    for i in 0..b.len() {
-        if b[i] == b'y'
-            && i > 0
-            && i + 1 < b.len()
-            && matches!(b[i - 1], b'a' | b'e' | b'i' | b'o' | b'u')
-            && b[i + 1] == b'e'
-        {
-            changed = true;
-            continue;
-        }
-        out.push(b[i]);
-    }
-    if changed && out.len() >= 3 {
-        String::from_utf8(out).ok()
-    } else {
-        None
-    }
-}
-
-// -----------------------------------------------------------------------------
 // Scoring & ordering helpers
 // -----------------------------------------------------------------------------
-
-#[inline]
-pub fn frequency_norm(frequency: u16) -> f64 {
-    (1.0 + f64::from(frequency)).ln() / 1001.0_f64.ln()
-}
-
-pub fn softmax(scores: &[f64]) -> Vec<f64> {
-    let n = scores.len();
-    if n == 0 {
-        return Vec::new();
-    }
-    let mut max = scores[0];
-    for &v in &scores[1..] {
-        if v > max {
-            max = v;
-        }
-    }
-    let mut exps = Vec::with_capacity(n);
-    let mut sum = 0.0;
-    for &v in scores {
-        let e = (v - max).exp();
-        exps.push(e);
-        sum += e;
-    }
-    for e in &mut exps {
-        *e /= sum;
-    }
-    exps
-}
 
 /// Pool order of entries under eligibility config (`NepaliCoreLexicon.entryOrder`).
 pub fn entry_order(a: &LexiconEntry, b: &LexiconEntry, tiers_enabled: bool) -> Ordering {
@@ -1658,17 +1337,6 @@ pub const fn rank_class(flags: u8, tiers_enabled: bool) -> u8 {
         LexiconTier::Unverified => 2,
         LexiconTier::Fragment | LexiconTier::Misspelling => 3,
     }
-}
-
-/// Lexicographical comparison in UTF-16 code-unit order, matching Kotlin/JVM `String.compareTo`.
-#[inline]
-pub fn cmp_utf16(a: &str, b: &str) -> Ordering {
-    // Fast path: if both strings contain only BMP characters (or ASCII), UTF-8 byte order equals
-    // Unicode scalar order equals UTF-16 code-unit order!
-    if !a.bytes().any(|byte| byte >= 0xF0) && !b.bytes().any(|byte| byte >= 0xF0) {
-        return a.cmp(b);
-    }
-    a.encode_utf16().cmp(b.encode_utf16())
 }
 
 #[inline]

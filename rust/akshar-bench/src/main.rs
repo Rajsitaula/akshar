@@ -141,13 +141,13 @@ mod tests {
     }
 
     #[test]
-    fn workload_run_returns_unsupported_until_engine_wired() {
+    fn workload_run_builds_engine_and_reports_unimplemented_runner() {
         let args = parse_args(["--wire".to_owned()]).expect("parse --wire");
         assert!(matches!(
             run(args),
             Err(CoreError::Unsupported {
-                component: "engine",
-                operation: "from_assets"
+                component: "bench",
+                operation: "execute_workload"
             })
         ));
     }

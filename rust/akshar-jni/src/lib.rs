@@ -26,15 +26,20 @@ use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, OnceLock, RwLock};
 
-use akshar_core::{wire, AksharEngine, CoreError, ENGINE_ABI_VERSION};
+use akshar_core::{wire, AksharEngine, CancelToken, CoreError, ENGINE_ABI_VERSION};
 use jni::objects::{JByteArray, JClass};
 use jni::sys::{jbyteArray, jint, jlong};
 use jni::JNIEnv;
 
+struct EngineHandle {
+    engine: Arc<AksharEngine>,
+    cancel: Arc<CancelToken>,
+}
+
 #[derive(Default)]
 struct HandleTable {
     next_id: u64,
-    engines: HashMap<u64, Arc<AksharEngine>>,
+    engines: HashMap<u64, EngineHandle>,
 }
 
 static HANDLES: OnceLock<RwLock<HandleTable>> = OnceLock::new();
@@ -50,14 +55,28 @@ pub fn register_engine(engine: AksharEngine) -> u64 {
     };
     table.next_id = table.next_id.wrapping_add(1).max(1);
     let id = table.next_id;
-    table.engines.insert(id, Arc::new(engine));
+    table.engines.insert(
+        id,
+        EngineHandle {
+            engine: Arc::new(engine),
+            cancel: Arc::new(CancelToken::new()),
+        },
+    );
     id
 }
 
 /// Clones a shared handle to a live engine, or `None` if invalid/destroyed.
 pub fn lookup_engine(handle: u64) -> Option<Arc<AksharEngine>> {
     let table = handles().read().ok()?;
-    table.engines.get(&handle).cloned()
+    table.engines.get(&handle).map(|h| Arc::clone(&h.engine))
+}
+
+fn lookup_entry(handle: u64) -> Option<(Arc<AksharEngine>, Arc<CancelToken>)> {
+    let table = handles().read().ok()?;
+    table
+        .engines
+        .get(&handle)
+        .map(|h| (Arc::clone(&h.engine), Arc::clone(&h.cancel)))
 }
 
 /// Removes an engine from the handle table and cancels any in-flight requests.
@@ -65,8 +84,8 @@ pub fn unregister_engine(handle: u64) -> bool {
     let Ok(mut table) = handles().write() else {
         return false;
     };
-    if let Some(engine) = table.engines.remove(&handle) {
-        engine.cancel_all();
+    if let Some(entry) = table.engines.remove(&handle) {
+        entry.cancel.cancel_and_bump();
         true
     } else {
         false
@@ -75,19 +94,19 @@ pub fn unregister_engine(handle: u64) -> bool {
 
 fn run_wire_call<F>(env: &JNIEnv, handle: jlong, req: JByteArray, f: F) -> jbyteArray
 where
-    F: FnOnce(&AksharEngine, &[u8]) -> Vec<u8>,
+    F: FnOnce(&AksharEngine, &CancelToken, &[u8]) -> Vec<u8>,
 {
     let response_bytes = match catch_unwind(AssertUnwindSafe(|| {
         let Ok(handle_u64) = u64::try_from(handle) else {
             return wire::encode_error_frame(&CoreError::InvalidHandle);
         };
-        let Some(engine) = lookup_engine(handle_u64) else {
+        let Some((engine, cancel)) = lookup_entry(handle_u64) else {
             return wire::encode_error_frame(&CoreError::InvalidHandle);
         };
         let Ok(input) = env.convert_byte_array(req) else {
             return wire::encode_error_frame(&CoreError::InvalidWire("jni byte array read failed"));
         };
-        f(&engine, &input)
+        f(&engine, &cancel, &input)
     })) {
         Ok(bytes) => bytes,
         Err(_) => wire::encode_error_frame(&CoreError::Internal("panic caught at JNI boundary")),
@@ -142,7 +161,7 @@ pub extern "system" fn Java_org_akshar_nativecore_AksharNativeBridge_nativeCance
         let Ok(id) = u64::try_from(handle) else {
             return 0;
         };
-        lookup_engine(id).map_or(0, |e| e.cancel_all() as jlong)
+        lookup_entry(id).map_or(0, |(_, cancel)| cancel.cancel_and_bump() as jlong)
     })
     .unwrap_or_default()
 }
@@ -171,8 +190,12 @@ pub extern "system" fn Java_org_akshar_nativecore_AksharNativeBridge_nativeSugge
     handle: jlong,
     req_bytes: JByteArray,
 ) -> jbyteArray {
-    run_wire_call(&env, handle, req_bytes, |engine, input| {
-        engine.handle_wire_suggest(input)
+    run_wire_call(&env, handle, req_bytes, |engine, cancel, input| {
+        let result = wire::decode_suggestion_request(input).and_then(|req| {
+            let check = (req.generation > 0).then(|| cancel.check_for(req.generation));
+            engine.suggest(&req, check)
+        });
+        wire::encode_suggestion_response(&result)
     })
 }
 
@@ -184,8 +207,12 @@ pub extern "system" fn Java_org_akshar_nativecore_AksharNativeBridge_nativeEvalu
     handle: jlong,
     req_bytes: JByteArray,
 ) -> jbyteArray {
-    run_wire_call(&env, handle, req_bytes, |engine, input| {
-        engine.handle_wire_glide(input)
+    run_wire_call(&env, handle, req_bytes, |engine, cancel, input| {
+        let result = wire::decode_glide_request(input).and_then(|req| {
+            let check = (req.generation > 0).then(|| cancel.check_for(req.generation));
+            engine.evaluate_glide(&req, check)
+        });
+        wire::encode_glide_response(&result)
     })
 }
 
@@ -215,7 +242,7 @@ mod tests {
             generation: 0,
         };
         let packed = wire::encode_suggestion_request(&req);
-        let out = engine.handle_wire_suggest(&packed);
+        let out = engine.handle_wire_suggest(&packed, None);
         assert!(matches!(
             wire::decode_suggestion_response(&out),
             Err(CoreError::Unsupported { .. })

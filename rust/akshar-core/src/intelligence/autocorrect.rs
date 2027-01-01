@@ -22,22 +22,19 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{OnceLock, RwLock};
 
 use crate::error::CoreResult;
-use crate::intelligence::edit_distance::{
-    distance, distance_utf16_with_bufs, distance_with_scratch, EditDistanceScratch, EXCEEDED,
-};
-use crate::intelligence::helpers::{
-    char_len, cmp_utf16, contains_devanagari, devanagari_skeleton, frequency_norm, is_consonant,
+use crate::intelligence::morphology::{is_recognition_only, NepaliMorphology};
+use crate::text::{
+    char_len, cmp_utf16, contains_devanagari, devanagari_skeleton, distance,
+    distance_utf16_with_bufs, distance_with_scratch, frequency_norm, is_consonant,
     is_independent_vowel, is_joiner, kotlin_trim, normalize_devanagari, softmax, utf16_len,
-    OrderedMap, ANUSVARA, CANDRABINDU, OM, VIRAMA,
+    EditDistanceScratch, OrderedMap, ANUSVARA, CANDRABINDU, EDIT_DISTANCE_EXCEEDED as EXCEEDED, OM,
+    VIRAMA,
 };
-use crate::intelligence::morphology::{
-    is_recognition_only, is_word_flags, NepaliMorphology, Spelling,
-};
-use crate::intelligence::number_helpers::is_protected_number;
 use crate::traits::{
     AutocorrectEngineTrait, AutocorrectRequest, IntelligenceContext, LanguageModelStore,
     MorphologyAnalyzer, NepaliLexiconStore, OverlayView,
 };
+use crate::translit::numbers::is_protected as is_protected_number;
 use crate::types::{
     CancelCheck, Candidate, CandidateKind, CandidateUse, EligibilityConfig, LexiconEntry,
     LexiconFeature, LexiconTier, SpellingCorrection, SpellingLevel, FLAG_EXTENDED_VOCABULARY,
@@ -608,27 +605,6 @@ pub enum SpellingConfidence {
     Recognised,
 }
 
-/// Extra weak-word tuning knobs that exist on Kotlin `LexiconEligibilityConfig`
-/// but are not yet on frozen `types::EligibilityConfig`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct WeakWordPolicyExtras {
-    pub weak_typed_word_min_neighbour_frequency: u16,
-    pub weak_typed_word_max_edit_cost: f64,
-    pub recognition_only_neighbour_max_edit_cost: f64,
-    pub recognition_only_missing_conjunct_member: bool,
-}
-
-impl Default for WeakWordPolicyExtras {
-    fn default() -> Self {
-        Self {
-            weak_typed_word_min_neighbour_frequency: 350,
-            weak_typed_word_max_edit_cost: 0.60,
-            recognition_only_neighbour_max_edit_cost: 0.0,
-            recognition_only_missing_conjunct_member: false,
-        }
-    }
-}
-
 struct MaskedEntry {
     entry: LexiconEntry,
     lo_mask: u64,
@@ -648,7 +624,6 @@ struct TypedWordInfo {
 
 /// Conservative Devanagari autocorrect engine (`NepaliAutocorrectEngine.kt`).
 pub struct NepaliAutocorrectEngine {
-    extras: WeakWordPolicyExtras,
     lm_config: TypingLanguageModelConfig,
     starter_cache: RwLock<Option<StarterBucketsCache>>,
 }
@@ -662,7 +637,7 @@ impl Default for NepaliAutocorrectEngine {
 impl std::fmt::Debug for NepaliAutocorrectEngine {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("NepaliAutocorrectEngine")
-            .field("extras", &self.extras)
+            .field("lm_config", &self.lm_config)
             .finish()
     }
 }
@@ -670,15 +645,13 @@ impl std::fmt::Debug for NepaliAutocorrectEngine {
 impl NepaliAutocorrectEngine {
     pub fn new() -> Self {
         Self {
-            extras: WeakWordPolicyExtras::default(),
             lm_config: TypingLanguageModelConfig::default(),
             starter_cache: RwLock::new(None),
         }
     }
 
-    pub fn with_extras(extras: WeakWordPolicyExtras, lm_config: TypingLanguageModelConfig) -> Self {
+    pub fn with_lm_config(lm_config: TypingLanguageModelConfig) -> Self {
         Self {
-            extras,
             lm_config,
             starter_cache: RwLock::new(None),
         }
@@ -859,7 +832,7 @@ impl NepaliAutocorrectEngine {
         let known = morphology.recognise(word, lexicon, active_overlay, true, false);
         if known.is_listed
             || known.is_personal
-            || known.spelling != Some(SpellingLevel::Alternative)
+            || known.analysis_spelling != Some(SpellingLevel::Alternative)
         {
             return None;
         }
@@ -918,7 +891,7 @@ impl NepaliAutocorrectEngine {
             .map(|r| r.weight);
         let valid = match &recognised {
             Some(r) => {
-                is_protected_number(word) || Self::is_wire_rec_known_for_autocorrect(r, lexicon)
+                is_protected_number(word) || r.is_known(SpellingLevel::Alternative, true, policy)
             }
             None => self.is_valid_word(word, lexicon, morphology, active_overlay),
         };
@@ -931,20 +904,6 @@ impl NepaliAutocorrectEngine {
                 .or(typed_form_weight)
                 .unwrap_or(0),
         }
-    }
-
-    fn is_wire_rec_known_for_autocorrect(
-        rec: &crate::types::WordRecognition,
-        lexicon: &dyn NepaliLexiconStore,
-    ) -> bool {
-        if rec.is_personal {
-            return true;
-        }
-        if rec.is_listed {
-            return is_word_flags(rec.flags, lexicon);
-        }
-        rec.spelling
-            .is_some_and(|s| Spelling::from_wire_level(s) <= Spelling::Alternative)
     }
 
     fn with_starter_buckets<R>(
@@ -1131,9 +1090,9 @@ impl NepaliAutocorrectEngine {
             .map(|s| normalize_devanagari(s).into_owned());
 
         let mut head: Vec<Candidate> = Vec::new();
-        if let Some(exp) = active_overlay.and_then(|ov| ov.expansion_for(&word)) {
+        if let Some(exp) = active_overlay.and_then(|ov| ov.expansion_for_ref(&word)) {
             head.push(Candidate {
-                text: exp,
+                text: exp.into_owned(),
                 secondary_text: None,
                 raw_typed_text: None,
                 confidence: 1.0,
@@ -1176,18 +1135,17 @@ impl NepaliAutocorrectEngine {
         };
 
         let corrections: Vec<SpellingCorrection> = if is_weak_typed {
-            let min_neighbour_freq = self
-                .extras
+            let min_neighbour_freq = policy
                 .weak_typed_word_min_neighbour_frequency
                 .max(typed_weight.saturating_mul(10));
-            let wider_cost = self.extras.recognition_only_neighbour_max_edit_cost;
-            let conjunct_class = self.extras.recognition_only_missing_conjunct_member;
+            let wider_cost = policy.recognition_only_neighbour_max_edit_cost;
+            let conjunct_class = policy.recognition_only_missing_conjunct_member;
             let recognition_only =
                 (wider_cost > 0.0 || conjunct_class) && is_recognition_only(&word, ctx.lexicon);
             raw_corrections
                 .into_iter()
                 .filter(|c| {
-                    let near = c.cost <= self.extras.weak_typed_word_max_edit_cost
+                    let near = c.cost <= policy.weak_typed_word_max_edit_cost
                         || (recognition_only
                             && (c.cost <= wider_cost
                                 || (conjunct_class
@@ -1397,7 +1355,11 @@ impl AutocorrectEngineTrait for NepaliAutocorrectEngine {
             return true;
         }
         let rec = morphology.recognise(&w, lexicon, active_overlay, true, false);
-        Self::is_wire_rec_known_for_autocorrect(&rec, lexicon)
+        rec.is_known(
+            SpellingLevel::Alternative,
+            true,
+            lexicon.eligibility_config(),
+        )
     }
 
     fn corrections(
@@ -1732,19 +1694,19 @@ impl AutocorrectEngineTrait for NepaliAutocorrectEngine {
 
         // Personal words
         if let Some(ov) = active_overlay {
-            for p in ov.all_personal_words() {
+            ov.visit_personal_words(&mut |p| {
                 if p.word == word.as_ref()
                     || !contains_devanagari(&p.word)
                     || ov.is_blocked(&p.word)
                 {
-                    continue;
+                    return;
                 }
                 let d = Self::raw_cost(&word, &p.word, max_cost, &mut scratch);
                 if d == EXCEEDED {
-                    continue;
+                    return;
                 }
                 record_hit(&p.word, d, p.frequency, true, false);
-            }
+            });
         }
 
         if hits.is_empty() {
@@ -1827,8 +1789,8 @@ impl AutocorrectEngineTrait for NepaliAutocorrectEngine {
             request.previous_previous_word,
             request.max_candidates,
             request.opt_in_autocorrect,
-            DEFAULT_AUTO_COMMIT_THRESHOLD,
-            false,
+            request.auto_commit_threshold,
+            request.is_likely_proper_noun,
             ctx,
             cancel,
         )

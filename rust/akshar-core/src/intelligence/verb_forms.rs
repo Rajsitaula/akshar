@@ -19,12 +19,12 @@
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
-use crate::intelligence::helpers::{
-    char_len, is_consonant, is_independent_vowel, is_joiner, is_nepali_digit, LETTER_RA, VIRAMA,
-    ZWJ, ZWNJ,
-};
 use crate::intelligence::morphology::{
     NepaliMorphology, Spelling, StoreRootLexicon, VerbMorphology, VerbTense,
+};
+use crate::text::{
+    char_len, is_consonant, is_independent_vowel, is_joiner, is_nepali_digit, LETTER_RA, VIRAMA,
+    ZWJ, ZWNJ,
 };
 use crate::traits::{NepaliLexiconStore, OverlayView};
 

@@ -277,6 +277,7 @@ impl Session {
         match event {
             SessionEvent::Key(key) => self.handle_key(key),
             SessionEvent::FocusIn(ctx) => self.focus_in(ctx),
+            SessionEvent::UpdateContext(ctx) => self.update_context(ctx),
             SessionEvent::FocusOut => self.focus_out(),
             SessionEvent::CaretMoved => self.caret_moved(),
             SessionEvent::CandidateClicked { index } => self.candidate_clicked(index),
@@ -393,6 +394,74 @@ impl Session {
         self.active_mode = target_mode;
         if self.active_mode != previous_mode {
             actions.push(Action::ModeChanged(self.active_mode));
+        }
+        actions
+    }
+
+    /// Convenience wrapper for [`SessionEvent::UpdateContext`].
+    ///
+    /// Applies post-focus host updates (capabilities, privacy flag, or content type)
+    /// without wiping in-progress composing text when remaining in an active field.
+    /// Entering a protected field clears UI without committing and wipes all buffers.
+    pub fn update_context(&mut self, ctx: FocusContext) -> Vec<Action> {
+        let mut actions = Vec::new();
+        let was_silent = self.is_silent();
+        let old_field_kind = self.field_kind;
+        let old_mode = self.active_mode;
+
+        self.field_kind = ctx.field_kind;
+        self.private_session = ctx.private_session;
+        self.capabilities = ctx.capabilities;
+
+        if self.is_silent() {
+            if !self.shown_preedit.is_empty() {
+                self.shown_preedit.clear();
+                actions.push(Action::ClearPreedit);
+            }
+            if self.candidates_visible {
+                self.candidates_visible = false;
+                actions.push(Action::HideCandidates);
+            }
+            self.wipe_all_buffers();
+            return actions;
+        }
+
+        if !self.capabilities.can_delete_before_caret || !self.capabilities.tracks_caret_moves {
+            self.restore = None;
+        } else if !self.learning_allowed() {
+            if let Some(ref mut restore) = self.restore {
+                restore.can_unlearn = false;
+            }
+        }
+
+        let mode_context_changed = was_silent
+            || ctx.field_kind.defaults_to_english() != old_field_kind.defaults_to_english()
+            || ctx.mode_override.is_some();
+        if mode_context_changed {
+            let target_mode = if let Some(override_mode) = ctx.mode_override {
+                override_mode
+            } else if ctx.field_kind.defaults_to_english() {
+                TypingMode::English
+            } else {
+                self.settings.mode
+            };
+            if !target_mode.is_english() {
+                self.last_nepali_mode = target_mode;
+            }
+            if target_mode != old_mode {
+                if self.pending_wait.is_some() {
+                    self.flush_abandoned_wait(&mut actions);
+                }
+                if !self.composing.is_empty() {
+                    self.commit_shown_preedit(&mut actions);
+                } else if self.candidates_visible {
+                    self.hide_candidates(&mut actions);
+                }
+                self.clear_direct_context();
+                self.restore = None;
+                self.active_mode = target_mode;
+                actions.push(Action::ModeChanged(self.active_mode));
+            }
         }
         actions
     }
@@ -596,12 +665,17 @@ impl Session {
     pub fn update_settings(&mut self, new_settings: SessionSettings) -> Vec<Action> {
         let mut actions = Vec::new();
         let old_mode = self.active_mode;
-        let mode_setting_changed = new_settings.mode != self.settings.mode;
+        let mode_setting_changed = new_settings.mode != self.active_mode;
         let inline_changed = new_settings.inline_display != self.settings.inline_display;
 
         self.settings = new_settings;
         if !self.settings.mode.is_english() {
             self.last_nepali_mode = self.settings.mode;
+        }
+        if !self.learning_allowed() {
+            if let Some(ref mut restore) = self.restore {
+                restore.can_unlearn = false;
+            }
         }
 
         if self.is_silent() {
@@ -1715,8 +1789,9 @@ impl Session {
 
     /// Default candidate index for implicit commits (Space / Enter / Tab / digit / punctuation).
     ///
-    /// Never selects a `SmartPhrase`, `Date`, or `DevanagariDigit` automatically:
-    /// those are offered in the list and require explicit user selection.
+    /// Respects the engine's `auto_commit_index` (so rejected words, shortcuts, and
+    /// exact-typed offensive words with `auto_commit_index == None` stay verbatim on Space)
+    /// and never selects a `SmartPhrase`, `Date`, or `DevanagariDigit` automatically.
     fn default_commit_index(&self) -> Option<usize> {
         if let Some(idx) = self.auto_commit_index {
             if self
@@ -1728,8 +1803,9 @@ impl Session {
             }
         }
         self.candidates
-            .iter()
-            .position(|c| c.kind == CandidateKind::Word)
+            .first()
+            .filter(|c| c.kind == CandidateKind::Word && c.is_verbatim)
+            .map(|_| 0)
     }
 
     fn apply_engine_response(&mut self, resp: SuggestionResponse) {
@@ -1989,6 +2065,9 @@ impl Session {
         } else {
             self.last_nepali_mode = self.active_mode;
             self.active_mode = TypingMode::English;
+        }
+        if !self.field_kind.defaults_to_english() {
+            self.settings.mode = self.active_mode;
         }
         actions.push(Action::ModeChanged(self.active_mode));
     }

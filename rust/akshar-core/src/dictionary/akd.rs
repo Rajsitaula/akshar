@@ -19,10 +19,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use crate::dictionary::eligibility::{merge_flags, EligibilityTable};
-use crate::dictionary::text::{
-    crc32, loose_key, normalize_devanagari, romanize, skeleton, utf16_cmp,
-};
 use crate::error::{CoreError, CoreResult};
+pub use crate::text::devanagari_skeleton;
+use crate::text::{crc32, loose_key, normalize_devanagari, romanize, skeleton, utf16_cmp};
 use crate::types::{
     Bytes, CandidateUse, EligibilityConfig, LexiconEntry, LexiconFeature, FLAG_EXTENDED_VOCABULARY,
 };
@@ -1417,63 +1416,6 @@ pub fn tail_label(ch: char) -> Option<u8> {
         0x200D => Some(0x81),
         _ => None,
     }
-}
-
-/// Canonical Devanagari phonetic skeleton (`AksharBinaryLexicon.devanagariSkeleton`).
-pub fn devanagari_skeleton(word: &str) -> String {
-    if word.is_empty() {
-        return String::new();
-    }
-    let normalized = normalize_devanagari(word);
-    let mut out = String::with_capacity(normalized.len());
-    let mut last_pushed: Option<char> = None;
-    for c in normalized.chars() {
-        let code = c as u32;
-        if code == 0x093C
-            || code == 0x094D
-            || (0x0900..=0x0903).contains(&code)
-            || (0x093E..=0x094C).contains(&code)
-            || code == 0x094E
-            || code == 0x094F
-            || (0x0955..=0x0957).contains(&code)
-            || code == 0x0962
-            || code == 0x0963
-            || code == 0x200C
-            || code == 0x200D
-            || c == '-'
-        {
-            continue;
-        }
-        let folded = match c {
-            '\u{0936}' | '\u{0937}' => '\u{0938}',
-            '\u{0935}' => '\u{092C}',
-            '\u{0923}' | '\u{091E}' | '\u{0919}' | '\u{0929}' => '\u{0928}',
-            '\u{091F}' => '\u{0924}',
-            '\u{0920}' => '\u{0925}',
-            '\u{0921}' => '\u{0926}',
-            '\u{0922}' => '\u{0927}',
-            '\u{0908}' => '\u{0907}',
-            '\u{090A}' => '\u{0909}',
-            '\u{0910}' => '\u{090F}',
-            '\u{0914}' => '\u{0913}',
-            '\u{0906}' => '\u{0905}',
-            '\u{0933}' | '\u{0934}' => '\u{0932}',
-            '\u{0931}' => '\u{0930}',
-            other => other,
-        };
-        let f_code = folded as u32;
-        let keep = (0x0904..=0x0939).contains(&f_code)
-            || f_code == 0x0950
-            || (0x0958..=0x0961).contains(&f_code);
-        if !keep {
-            continue;
-        }
-        if last_pushed != Some(folded) {
-            out.push(folded);
-            last_pushed = Some(folded);
-        }
-    }
-    out
 }
 
 /// Pure-Rust `AKD1` v1 encoder for deterministic round-trip tests (`AksharBinaryLexicon.encode`).

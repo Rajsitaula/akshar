@@ -21,25 +21,25 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::sync::{OnceLock, RwLock};
+use std::sync::{Arc, OnceLock, RwLock};
 
-use crate::intelligence::helpers::{
-    char_len, cmp_utf16, contains_devanagari, drop_last_chars, frequency_norm, is_consonant,
-    is_dependent_vowel, is_independent_vowel, is_nepali_digit, java_string_hash_code,
-    kotlin_lowercase, kotlin_trim, last_n_chars, loose_key, loose_key_mode, loose_keys,
-    normalize_devanagari, normalize_word_text, phonetic_fidelity, romanize_devanagari, similarity,
-    single_vowel_roman, skeleton, utf16_len, OrderedMap, ANUSVARA, CANDRABINDU, LETTER_RA, VIRAMA,
-    VOWEL_SIGN_AU as MATRA_AU_CHAR, VOWEL_SIGN_E as MATRA_E_CHAR, VOWEL_SIGN_I as MATRA_I_CHAR,
-    ZWJ,
-};
 use crate::intelligence::morph_tables::{
     form_cells, rule_prior_tables, verb_paradigm, Ending, FormCell, Host, Irregular, ParadigmMatch,
     StemClass, UnsureRule, DEFAULT_PRIOR_STEPS, IRREGULARS,
 };
 use crate::intelligence::verb_forms::{Finiteness, NepaliWordForms, Person};
+use crate::text::{
+    char_len, cmp_utf16, contains_devanagari, drop_last_chars, frequency_norm, is_consonant,
+    is_dependent_vowel, is_independent_vowel, is_nepali_digit, java_string_hash_code,
+    kotlin_lowercase, kotlin_trim, last_n_chars, normalize_devanagari, normalize_word,
+    phonetic_fidelity, romanize, single_vowel_roman, utf16_len, OrderedMap, PhoneticScratch,
+    CANDRABINDU, LETTER_RA, VIRAMA, VOWEL_SIGN_AU as MATRA_AU_CHAR, VOWEL_SIGN_E as MATRA_E_CHAR,
+    VOWEL_SIGN_I as MATRA_I_CHAR, ZWJ,
+};
+pub use crate::traits::CuratedStemsFn;
 use crate::traits::{MorphologyAnalyzer, NepaliLexiconStore, OverlayView};
 use crate::types::{
-    EligibilityConfig, LexiconEligibility, LexiconEntry, LexiconFeature, LexiconTier,
+    EligibilityConfig, LexiconEligibility, LexiconEntry, LexiconFeature, LexiconTier, RomanMatch,
     SpellingLevel, WordRecognition, FLAG_EXTENDED_VOCABULARY, FLAG_POSSIBLY_OFFENSIVE,
 };
 
@@ -163,49 +163,8 @@ impl VerbTense {
     }
 }
 
-/// Spelling quality in exact Kotlin `morph.Spelling` order:
-/// `Standard (0) < Variant (1) < Joined (2) < Alternative (3) < Misspelt (4)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[repr(u8)]
-pub enum Spelling {
-    Standard = 0,
-    Variant = 1,
-    Joined = 2,
-    Alternative = 3,
-    Misspelt = 4,
-}
-
-impl Spelling {
-    pub const fn to_wire_level(self) -> SpellingLevel {
-        match self {
-            Self::Standard => SpellingLevel::Standard,
-            Self::Variant => SpellingLevel::Variant,
-            Self::Joined => SpellingLevel::Joined,
-            Self::Alternative => SpellingLevel::Alternative,
-            Self::Misspelt => SpellingLevel::Misspelt,
-        }
-    }
-
-    pub const fn from_wire_level(level: SpellingLevel) -> Self {
-        match level {
-            SpellingLevel::Standard => Self::Standard,
-            SpellingLevel::Variant => Self::Variant,
-            SpellingLevel::Joined => Self::Joined,
-            SpellingLevel::Alternative => Self::Alternative,
-            SpellingLevel::Misspelt => Self::Misspelt,
-        }
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Standard => "STANDARD",
-            Self::Variant => "VARIANT",
-            Self::Joined => "JOINED",
-            Self::Alternative => "ALTERNATIVE",
-            Self::Misspelt => "MISSPELT",
-        }
-    }
-}
+/// Spelling quality in exact Kotlin `morph.Spelling` order (`Standard < Variant < Joined < Alternative < Misspelt`).
+pub type Spelling = SpellingLevel;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VerbFeatures {
@@ -496,14 +455,11 @@ impl MorphWeights {
 // -----------------------------------------------------------------------------
 
 pub fn is_recognition_only(word: &str, lexicon: &dyn NepaliLexiconStore) -> bool {
-    !lexicon.has_record(word) && lexicon.in_recognition_tail(word)
+    lexicon.is_recognition_only(word)
 }
 
 pub fn may_be_root(word: &str, flags: u8, lexicon: &dyn NepaliLexiconStore) -> bool {
-    flags != RECOGNITION_TAIL_FLAGS
-        || lexicon.eligibility_config().recognition_tail_roots
-        || lexicon.recognition_tail_count() == 0
-        || !is_recognition_only(word, lexicon)
+    lexicon.may_be_root(word, flags)
 }
 
 pub fn is_word_flags(flags: u8, lexicon: &dyn NepaliLexiconStore) -> bool {
@@ -2838,7 +2794,6 @@ pub enum GeneratorRefusal {
 }
 
 pub type FormSink<'a> = &'a mut dyn FnMut(&str, &FormCell);
-pub type CuratedStemsFn<'a> = &'a dyn Fn(&str) -> Option<Vec<String>>;
 
 pub struct GeneratorOptions<'a> {
     pub max_rarity: u8,
@@ -3483,7 +3438,7 @@ impl NepaliFormGenerator {
             }
             previous = c;
         }
-        normalize_word_text(word) == word
+        normalize_word(word) == word
     }
 }
 
@@ -3493,7 +3448,7 @@ impl NepaliFormGenerator {
 
 #[derive(Debug, Clone)]
 pub struct RichWordRecognition {
-    pub word: String,
+    pub word: Arc<str>,
     pub is_listed: bool,
     pub is_personal: bool,
     pub flags: u8,
@@ -3521,7 +3476,7 @@ impl RichWordRecognition {
         if self.is_form() {
             self.analysis.as_ref().map(|a| a.root.as_str())
         } else if self.is_listed || self.is_personal {
-            Some(self.word.as_str())
+            Some(self.word.as_ref())
         } else {
             None
         }
@@ -3585,27 +3540,35 @@ impl RichWordRecognition {
     }
 
     pub fn to_wire_recognition(&self) -> WordRecognition {
-        let spelling = self
-            .analysis
-            .as_ref()
-            .or(self.weak_analysis.as_ref())
-            .map(|a| a.spelling.to_wire_level());
+        let analysis_spelling = self.analysis.as_ref().map(|a| a.spelling);
+        let weak_spelling = self.weak_analysis.as_ref().map(|a| a.spelling);
+        let spelling = analysis_spelling.or(weak_spelling);
+        let is_form = self.is_form();
+        let root = if is_form {
+            self.analysis.as_ref().map(|a| Arc::from(a.root.as_str()))
+        } else if self.is_listed || self.is_personal {
+            Some(Arc::clone(&self.word))
+        } else {
+            None
+        };
         WordRecognition {
-            word: self.word.clone(),
+            word: Arc::clone(&self.word),
             is_listed: self.is_listed,
             is_personal: self.is_personal,
-            is_form: self.is_form(),
+            is_form,
             is_weak_form: self.is_weak_form(),
             flags: self.flags,
             weight: self.weight,
-            root: self.root().map(str::to_owned),
+            root,
             spelling,
+            analysis_spelling,
+            weak_spelling,
         }
     }
 
     fn with_analysis(&self, analysis: Option<MorphAnalysis>, flags: u8, weight: u16) -> Self {
         Self {
-            word: self.word.clone(),
+            word: Arc::clone(&self.word),
             is_listed: self.is_listed,
             is_personal: self.is_personal,
             flags,
@@ -3620,7 +3583,7 @@ impl RichWordRecognition {
 
     fn with_weak(&self, weak: Option<MorphAnalysis>) -> Self {
         Self {
-            word: self.word.clone(),
+            word: Arc::clone(&self.word),
             is_listed: self.is_listed,
             is_personal: self.is_personal,
             flags: self.flags,
@@ -3696,7 +3659,7 @@ impl CacheTag {
 
 struct CacheEntry {
     tag: CacheTag,
-    rec: RichWordRecognition,
+    rec: Arc<RichWordRecognition>,
 }
 
 /// Sharded 4,096-slot session recognition cache (`RecognitionCache` in `WordRecognition.kt`).
@@ -3729,18 +3692,18 @@ impl RecognitionCache {
         (idx >> 6, idx & (SLOTS_PER_SHARD - 1))
     }
 
-    fn get(&self, word: &str, tag: &CacheTag) -> Option<RichWordRecognition> {
+    fn get(&self, word: &str, tag: &CacheTag) -> Option<Arc<RichWordRecognition>> {
         let (shard_idx, slot_idx) = Self::slot_of(word);
         let guard = self.shards[shard_idx]
             .read()
             .unwrap_or_else(|e| e.into_inner());
         guard[slot_idx]
             .as_ref()
-            .filter(|e| e.rec.word == word && e.tag == *tag)
-            .map(|e| e.rec.clone())
+            .filter(|e| e.rec.word.as_ref() == word && e.tag == *tag)
+            .map(|e| Arc::clone(&e.rec))
     }
 
-    fn put(&self, rec: RichWordRecognition, tag: CacheTag) {
+    fn put(&self, rec: Arc<RichWordRecognition>, tag: CacheTag) {
         let (shard_idx, slot_idx) = Self::slot_of(&rec.word);
         let mut guard = self.shards[shard_idx]
             .write()
@@ -3896,20 +3859,24 @@ impl NepaliMorphology {
         overlay: Option<&dyn OverlayView>,
         weak_roots: bool,
         analyse_listed: bool,
-    ) -> RichWordRecognition {
-        let config = lexicon.eligibility_config().clone();
+    ) -> Arc<RichWordRecognition> {
+        let config = lexicon.eligibility_config();
         let word = NepaliWordForms::lookup_key(text);
         if let Some(ov) = overlay {
             if ov.is_blocked(text) {
-                return Self::unknown_rec(word.into_owned(), config, true);
+                return Arc::new(Self::unknown_rec(
+                    Arc::from(word.as_ref()),
+                    config.clone(),
+                    true,
+                ));
             }
             if ov.is_personal_word(text) {
                 let own = lexicon.entry(&word);
-                let ov_freq = ov.personal_word(text).map_or(1, |p| p.frequency);
+                let ov_freq = ov.personal_word_ref(text).map_or(1, |p| p.frequency);
                 let weight = own.as_ref().map_or(0, |e| e.frequency).max(ov_freq);
                 let flags = own.as_ref().map_or(0, |e| e.flags);
-                return RichWordRecognition {
-                    word: word.into_owned(),
+                return Arc::new(RichWordRecognition {
+                    word: Arc::from(word.as_ref()),
                     is_listed: own.is_some(),
                     is_personal: true,
                     flags,
@@ -3918,8 +3885,8 @@ impl NepaliMorphology {
                     weak_analysis: None,
                     analysis_done: false,
                     weak_done: false,
-                    config,
-                };
+                    config: config.clone(),
+                });
             }
         }
         let tag = CacheTag::of(lexicon);
@@ -3927,9 +3894,10 @@ impl NepaliMorphology {
             Some(cached) => cached,
             None => {
                 let own = lexicon.entry(&word);
+                let word_arc: Arc<str> = Arc::from(word.as_ref());
                 let rec = match own {
                     Some(entry) => RichWordRecognition {
-                        word: word.into_owned(),
+                        word: word_arc,
                         is_listed: true,
                         is_personal: false,
                         flags: entry.flags,
@@ -3941,27 +3909,28 @@ impl NepaliMorphology {
                         config: config.clone(),
                     },
                     None => {
-                        let base = Self::unknown_rec(word.into_owned(), config.clone(), false);
-                        Self::analysed(base, lexicon)
+                        let base = Self::unknown_rec(word_arc, config.clone(), false);
+                        Self::analysed(&base, lexicon)
                     }
                 };
-                self.cache.put(rec.clone(), tag.clone());
+                let rec = Arc::new(rec);
+                self.cache.put(Arc::clone(&rec), tag.clone());
                 rec
             }
         };
         if analyse_listed && !found.analysis_done {
-            found = Self::analysed(found, lexicon);
-            self.cache.put(found.clone(), tag.clone());
+            found = Arc::new(Self::analysed(&found, lexicon));
+            self.cache.put(Arc::clone(&found), tag.clone());
         }
         if weak_roots && !found.weak_done && found.analysis_done && found.analysis.is_none() {
             let weak = Self::analyze(&found.word, lexicon, None, Spelling::Misspelt, true);
-            found = found.with_weak(weak);
-            self.cache.put(found.clone(), tag);
+            found = Arc::new(found.with_weak(weak));
+            self.cache.put(Arc::clone(&found), tag);
         }
         let Some(ov) = overlay else {
             return found;
         };
-        if found.is_listed || found.analysis.is_some() || !ov.has_active_data() {
+        if found.is_listed || found.analysis.is_some() || !ov.has_personal_words() {
             return found;
         }
         let Some(personal) = Self::analyze(
@@ -3973,15 +3942,15 @@ impl NepaliMorphology {
         ) else {
             return found;
         };
-        Self::form_of(
-            Self::unknown_rec(found.word, config, true),
+        Arc::new(Self::form_of(
+            &Self::unknown_rec(Arc::clone(&found.word), config.clone(), true),
             personal,
             lexicon,
-        )
+        ))
     }
 
     fn analysed(
-        base: RichWordRecognition,
+        base: &RichWordRecognition,
         lexicon: &dyn NepaliLexiconStore,
     ) -> RichWordRecognition {
         let analysis = Self::analyze(&base.word, lexicon, None, Spelling::Misspelt, false);
@@ -3994,7 +3963,7 @@ impl NepaliMorphology {
     }
 
     fn form_of(
-        base: RichWordRecognition,
+        base: &RichWordRecognition,
         analysis: MorphAnalysis,
         lexicon: &dyn NepaliLexiconStore,
     ) -> RichWordRecognition {
@@ -4015,7 +3984,7 @@ impl NepaliMorphology {
         base.with_analysis(Some(analysis), flags, weight)
     }
 
-    fn unknown_rec(word: String, config: EligibilityConfig, done: bool) -> RichWordRecognition {
+    fn unknown_rec(word: Arc<str>, config: EligibilityConfig, done: bool) -> RichWordRecognition {
         RichWordRecognition {
             word,
             is_listed: false,
@@ -4181,10 +4150,14 @@ impl MorphologyAnalyzer for NepaliMorphology {
         enhanced: bool,
         lexicon: &dyn NepaliLexiconStore,
         overlay: Option<&dyn OverlayView>,
+        curated_stems: Option<CuratedStemsFn<'_>>,
     ) -> Vec<(String, f64)> {
         if enhanced {
             NepaliMorphologyEngine::decompose_enhanced_romanized_inflection(
-                lower, lexicon, overlay, None,
+                lower,
+                lexicon,
+                overlay,
+                curated_stems,
             )
         } else {
             NepaliMorphologyEngine::decompose_romanized_inflection(lower, lexicon, overlay)
@@ -5070,282 +5043,6 @@ const MIN_STEM_FIDELITY: f64 = 0.78;
 const MAX_DECOMPOSITIONS: usize = 6;
 const CURATED_STEM_FREQUENCY: u16 = 200;
 
-struct RomanMatch {
-    entry: LexiconEntry,
-    quality: f64,
-    explicit_alias: bool,
-    auto_exact: bool,
-    romanization: String,
-    listed_spelling: bool,
-}
-
-impl RomanMatch {
-    fn is_exact(&self) -> bool {
-        self.explicit_alias || self.auto_exact || self.listed_spelling
-    }
-}
-
-/// Faithful replication of `NepaliCoreLexicon.lookupRomanized` over [`NepaliLexiconStore`].
-fn lookup_romanized(lexicon: &dyn NepaliLexiconStore, input: &str) -> Vec<RomanMatch> {
-    const BINARY_ROMAN_LIMIT: usize = 64;
-    const BINARY_TYPO_LIMIT: usize = 16;
-    const MIN_MATCH_QUALITY: f64 = 0.6;
-    const TYPO_TRANSPOSITION_LONG_QUALITY: f64 = 0.78;
-    const TYPO_TRANSPOSITION_SHORT_QUALITY: f64 = 0.74;
-    const TYPO_DELETION_QUALITY: f64 = 0.74;
-    const OMITTED_NASAL_QUALITY: f64 = 0.96;
-    const GLIDE_ELIDED_QUALITY: f64 = 0.96;
-    const LISTED_SPELLING_QUALITY: f64 = 0.97;
-    const RIVAL_QUALITY: f64 = 0.99;
-    const RIVAL_FREQUENCY: u16 = 120;
-
-    let lower = kotlin_lowercase(input);
-    let query_keys = loose_keys(&lower);
-    if query_keys.is_empty() {
-        return Vec::new();
-    }
-
-    let mut candidates: OrderedMap<LexiconEntry> = OrderedMap::new();
-    let listed = lexicon.listed_roman_spellings(&lower);
-    for word in &listed {
-        if let Some(e) = lexicon.entry(word) {
-            candidates.insert(word.clone(), e);
-        }
-    }
-
-    let mut has_exact_loose_hit = false;
-    let q_count = query_keys.len();
-    let mut query_with_nasal: Vec<Option<String>> = vec![None; q_count];
-    let mut query_elided: Vec<Option<String>> = vec![None; q_count];
-
-    for (q_idx, qk) in query_keys.iter().enumerate() {
-        let exact_hits = lexicon.lookup_roman_loose(qk, BINARY_ROMAN_LIMIT);
-        if !exact_hits.is_empty() {
-            has_exact_loose_hit = true;
-            for e in exact_hits {
-                if !candidates.contains_key(&e.word) {
-                    candidates.insert(e.word.clone(), e);
-                }
-            }
-        }
-        if qk.len() >= 3 && !qk.ends_with('n') {
-            let with_nasal = format!("{qk}n");
-            for e in lexicon.lookup_roman_loose(&with_nasal, BINARY_TYPO_LIMIT) {
-                if !candidates.contains_key(&e.word) {
-                    candidates.insert(e.word.clone(), e);
-                }
-            }
-            query_with_nasal[q_idx] = Some(with_nasal);
-        }
-        if let Some(elided) = elide_intervocalic_y(qk) {
-            for e in lexicon.lookup_roman_loose(&elided, BINARY_TYPO_LIMIT) {
-                if !candidates.contains_key(&e.word) {
-                    candidates.insert(e.word.clone(), e);
-                }
-            }
-            query_elided[q_idx] = Some(elided);
-        }
-        let sk = skeleton(qk);
-        for e in lexicon.lookup_roman_skeleton(&sk, BINARY_ROMAN_LIMIT) {
-            if !candidates.contains_key(&e.word) {
-                candidates.insert(e.word.clone(), e);
-            }
-        }
-    }
-
-    let mut typo_quality_by_word: Option<HashMap<String, f64>> = None;
-    if !has_exact_loose_hit && utf16_len(&lower) >= 4 {
-        let mut map: HashMap<String, f64> = HashMap::new();
-        let mut probe_typo = |variant_key: &str, typo_q: f64| {
-            for e in lexicon.lookup_roman_loose(variant_key, BINARY_TYPO_LIMIT) {
-                let w = e.word.clone();
-                if !candidates.contains_key(&w) {
-                    candidates.insert(w.clone(), e);
-                }
-                let entry = map.entry(w).or_insert(0.0);
-                if typo_q > *entry {
-                    *entry = typo_q;
-                }
-            }
-        };
-        let mut seen_variants = HashSet::new();
-        for qk in &query_keys {
-            let bytes = qk.as_bytes();
-            if bytes.len() >= 4 {
-                let trans_q = if bytes.len() >= 5 {
-                    TYPO_TRANSPOSITION_LONG_QUALITY
-                } else {
-                    TYPO_TRANSPOSITION_SHORT_QUALITY
-                };
-                let mut swapped_bytes = bytes.to_vec();
-                for i in 0..(bytes.len() - 1) {
-                    if swapped_bytes[i] == swapped_bytes[i + 1] {
-                        continue;
-                    }
-                    swapped_bytes.swap(i, i + 1);
-                    let swapped = String::from_utf8(swapped_bytes.clone()).unwrap_or_default();
-                    swapped_bytes.swap(i, i + 1);
-                    if seen_variants.insert(swapped.clone()) {
-                        probe_typo(&swapped, trans_q);
-                    }
-                }
-            }
-            if bytes.len() >= 6 {
-                for i in 0..bytes.len() {
-                    let mut del = Vec::with_capacity(bytes.len() - 1);
-                    del.extend_from_slice(&bytes[..i]);
-                    del.extend_from_slice(&bytes[i + 1..]);
-                    if del.len() >= 5 {
-                        let deleted = String::from_utf8(del).unwrap_or_default();
-                        if seen_variants.insert(deleted.clone()) {
-                            probe_typo(&deleted, TYPO_DELETION_QUALITY);
-                        }
-                    }
-                }
-            }
-        }
-        typo_quality_by_word = Some(map);
-    }
-
-    let mut result = Vec::with_capacity(candidates.len());
-    for e in candidates.values() {
-        let r = lexicon
-            .romanization_of(&e.word)
-            .unwrap_or_else(|| romanize_devanagari(&e.word));
-        let mut quality = 0.0f64;
-        let mut nasal_checked = false;
-        let mut has_nasal_mark = false;
-        let mut score_key = |k: &str| {
-            for (q_idx, qk) in query_keys.iter().enumerate() {
-                let q = similarity(qk, k);
-                if q > quality {
-                    quality = q;
-                }
-                if let Some(ref with_nasal) = query_with_nasal[q_idx] {
-                    if k == with_nasal {
-                        if !nasal_checked {
-                            has_nasal_mark =
-                                e.word.contains(CANDRABINDU) || e.word.contains(ANUSVARA);
-                            nasal_checked = true;
-                        }
-                        if has_nasal_mark && OMITTED_NASAL_QUALITY > quality {
-                            quality = OMITTED_NASAL_QUALITY;
-                        }
-                    }
-                }
-                if let Some(ref elided) = query_elided[q_idx] {
-                    if k == elided && GLIDE_ELIDED_QUALITY > quality {
-                        quality = GLIDE_ELIDED_QUALITY;
-                    }
-                }
-            }
-        };
-
-        let rk = loose_key(&r);
-        if !rk.is_empty() {
-            score_key(&rk);
-        }
-        if !e.aliases.is_empty() {
-            let has_ksha = e.word.contains("\u{0915}\u{094D}\u{0937}");
-            let mut seen_aliases: Vec<String> = Vec::with_capacity(e.aliases.len());
-            for alias in &e.aliases {
-                let ak = loose_key_mode(alias, has_ksha);
-                if !ak.is_empty() && ak != rk && !seen_aliases.contains(&ak) {
-                    score_key(&ak);
-                    seen_aliases.push(ak);
-                }
-            }
-        }
-        if let Some(ref tmap) = typo_quality_by_word {
-            if let Some(&tq) = tmap.get(&e.word) {
-                if tq > quality {
-                    quality = tq;
-                }
-            }
-        }
-        if !listed.is_empty()
-            && listed.iter().any(|w| w == &e.word)
-            && LISTED_SPELLING_QUALITY > quality
-        {
-            quality = LISTED_SPELLING_QUALITY;
-        }
-        if quality < MIN_MATCH_QUALITY {
-            continue;
-        }
-        let has_trailing_schwa = r.ends_with('a') && !r.ends_with("aa");
-        let auto_exact = if lower == r {
-            true
-        } else {
-            let r_no_schwa = if has_trailing_schwa {
-                &r[..r.len() - 1]
-            } else {
-                r.as_str()
-            };
-            lower == r_no_schwa
-                || lower == single_vowel_roman(&r).as_ref()
-                || (has_trailing_schwa && lower == single_vowel_roman(r_no_schwa).as_ref())
-        };
-        let explicit_alias = e.aliases.iter().any(|a| a == &lower);
-        result.push(RomanMatch {
-            entry: e.clone(),
-            quality,
-            explicit_alias,
-            auto_exact,
-            romanization: r,
-            listed_spelling: false,
-        });
-    }
-
-    if !listed.is_empty() {
-        let pos = listed
-            .iter()
-            .find_map(|word| result.iter().position(|m| m.entry.word == *word));
-        if let Some(at) = pos {
-            let m_freq = result[at].entry.frequency;
-            let has_rival = result.iter().enumerate().any(|(idx, it)| {
-                idx != at
-                    && (it.is_exact()
-                        || (it.quality >= RIVAL_QUALITY && it.entry.frequency >= m_freq))
-                    && !listed.iter().any(|w| w == &it.entry.word)
-                    && it.entry.frequency >= RIVAL_FREQUENCY
-            });
-            if !has_rival {
-                result[at].quality = 1.0;
-                result[at].listed_spelling = true;
-            }
-        }
-    }
-
-    result
-}
-
-fn elide_intervocalic_y(key: &str) -> Option<String> {
-    let bytes = key.as_bytes();
-    if bytes.len() < 4 || !bytes.contains(&b'y') {
-        return None;
-    }
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut changed = false;
-    for i in 0..bytes.len() {
-        let c = bytes[i];
-        if c == b'y'
-            && i > 0
-            && i + 1 < bytes.len()
-            && matches!(bytes[i - 1], b'a' | b'e' | b'i' | b'o' | b'u')
-            && bytes[i + 1] == b'e'
-        {
-            changed = true;
-            continue;
-        }
-        out.push(c);
-    }
-    if changed && out.len() >= 3 {
-        String::from_utf8(out).ok()
-    } else {
-        None
-    }
-}
-
 pub struct NepaliMorphologyEngine;
 
 impl NepaliMorphologyEngine {
@@ -5447,7 +5144,7 @@ impl NepaliMorphologyEngine {
             }
             let matches = rom_cache
                 .entry(stem_latin.to_owned())
-                .or_insert_with(|| lookup_romanized(lexicon, stem_latin));
+                .or_insert_with(|| lexicon.lookup_romanized(stem_latin));
             for m in matches.iter() {
                 if m.quality < MIN_STEM_QUALITY {
                     continue;
@@ -5486,7 +5183,7 @@ impl NepaliMorphologyEngine {
             for probe in Self::verb_infinitive_probes(stem_latin, suf) {
                 let matches = rom_cache
                     .entry(probe.clone())
-                    .or_insert_with(|| lookup_romanized(lexicon, &probe));
+                    .or_insert_with(|| lexicon.lookup_romanized(&probe));
                 for m in matches.iter() {
                     let min_q = if suf.require_exact_stem {
                         1.0
@@ -5549,7 +5246,7 @@ impl NepaliMorphologyEngine {
             if utf16_len(stem_latin) < 3 {
                 continue;
             }
-            for m in lookup_romanized(lexicon, stem_latin) {
+            for m in lexicon.lookup_romanized(stem_latin) {
                 if m.quality < MIN_STEM_QUALITY {
                     continue;
                 }
@@ -5587,7 +5284,7 @@ impl NepaliMorphologyEngine {
                 continue;
             }
             for probe in Self::verb_infinitive_probes(stem_latin, suf) {
-                for m in &lookup_romanized(lexicon, &probe) {
+                for m in &lexicon.lookup_romanized(&probe) {
                     if m.quality < MIN_STEM_QUALITY || !Self::is_verb_infinitive(&m.entry.word) {
                         continue;
                     }
@@ -5618,7 +5315,7 @@ impl NepaliMorphologyEngine {
         // 3. Negative verb prefix `na-`
         if let Some(rest) = lower.strip_prefix("na") {
             if utf16_len(&lower) >= 6 {
-                for m in lookup_romanized(lexicon, rest) {
+                for m in lexicon.lookup_romanized(rest) {
                     if m.quality < 0.94 {
                         continue;
                     }
@@ -5641,7 +5338,7 @@ impl NepaliMorphologyEngine {
                     if utf16_len(inner_verb) < 3 {
                         continue;
                     }
-                    for m in lookup_romanized(lexicon, inner_verb) {
+                    for m in lexicon.lookup_romanized(inner_verb) {
                         if m.quality < 0.95 {
                             continue;
                         }
@@ -5673,7 +5370,7 @@ impl NepaliMorphologyEngine {
         if let Some(base_stem) = lower.strip_suffix("eli") {
             if utf16_len(&lower) >= 6 {
                 for probe in [format!("{base_stem}a"), base_stem.to_owned()] {
-                    for m in lookup_romanized(lexicon, &probe) {
+                    for m in lexicon.lookup_romanized(&probe) {
                         if m.quality < 0.94 || char_len(&m.entry.word) < 3 {
                             continue;
                         }
@@ -6061,18 +5758,28 @@ impl NepaliMorphologyEngine {
         }
         let owned;
         let roman = if m.romanization.is_empty() {
-            owned = romanize_devanagari(&m.entry.word);
+            owned = romanize(&m.entry.word);
             owned.as_str()
         } else {
             m.romanization.as_str()
         };
-        phonetic_fidelity(probe, &m.entry.word, Some(roman), true)
+        let mut scratch = PhoneticScratch::default();
+        phonetic_fidelity(
+            probe,
+            &m.entry.word,
+            Some(roman),
+            true,
+            None,
+            None,
+            None,
+            &mut scratch,
+        )
     }
 
     fn drops_only_aspiration(probe: &str, m: &RomanMatch) -> bool {
         let owned;
         let roman = if m.romanization.is_empty() {
-            owned = romanize_devanagari(&m.entry.word);
+            owned = romanize(&m.entry.word);
             owned.as_str()
         } else {
             m.romanization.as_str()
@@ -6285,16 +5992,18 @@ mod tests {
             Vec::new()
         }
         fn lookup_roman_loose(&self, loose_k: &str, _limit: usize) -> Vec<LexiconEntry> {
+            use crate::text::loose_key;
             self.entries
                 .values()
-                .filter(|e| loose_key(&romanize_devanagari(&e.word)) == loose_k)
+                .filter(|e| loose_key(&romanize(&e.word)) == loose_k)
                 .cloned()
                 .collect()
         }
         fn lookup_roman_skeleton(&self, sk: &str, _limit: usize) -> Vec<LexiconEntry> {
+            use crate::text::{loose_key, skeleton};
             self.entries
                 .values()
-                .filter(|e| skeleton(&loose_key(&romanize_devanagari(&e.word))) == sk)
+                .filter(|e| skeleton(&loose_key(&romanize(&e.word))) == sk)
                 .cloned()
                 .collect()
         }
@@ -6327,9 +6036,7 @@ mod tests {
             Vec::new()
         }
         fn romanization_of(&self, word: &str) -> Option<String> {
-            self.entries
-                .contains_key(word)
-                .then(|| romanize_devanagari(word))
+            self.entries.contains_key(word).then(|| romanize(word))
         }
         fn misspelled_words(&self, _lower: &str) -> Vec<MisspellingMatch> {
             Vec::new()
@@ -6386,7 +6093,7 @@ mod tests {
         morph.clear_session_cache();
         assert_eq!(morph.session_cache_len(), 0);
 
-        let roman = morph.decompose_romanized_inflection("gharharuma", false, &lex, None);
+        let roman = morph.decompose_romanized_inflection("gharharuma", false, &lex, None, None);
         assert!(roman.iter().any(|(w, _)| w == "घरहरूमा"));
     }
 }

@@ -17,7 +17,7 @@
 
 use std::collections::HashMap;
 
-use crate::dictionary::text::{canonical_word, kotlin_lines, normalize_devanagari, utf16_cmp};
+use crate::text::{canonical_word, kotlin_lines, normalize_devanagari, utf16_cmp};
 use crate::types::{LexiconAlias, LexiconAliasKind};
 
 /// A text file of sorted lines searched in place by binary search (`SortedLines.kt`).

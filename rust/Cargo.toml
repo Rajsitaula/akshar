@@ -22,7 +22,9 @@ license = "Apache-2.0"
 all = { level = "warn", priority = -1 }
 
 [profile.release]
-opt-level = "z"
+# Chosen over "z" from Pi 5 benchmarks: 2.1x faster core p95 (0.52 ms vs 1.12 ms),
+# 2.8x faster cold first key over IBus (10.6 ms vs 29.8 ms), at +1.37 MiB binary (3.63 MiB).
+opt-level = 3
 lto = true
 codegen-units = 1
 panic = "abort"

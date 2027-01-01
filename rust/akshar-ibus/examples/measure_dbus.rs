@@ -12,9 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Measures key-to-answer latency (p50, p95, p99) over private D-Bus and process
-//! resident memory (`VmRSS` / `VmHWM`) of `ibus-engine-akshar` running with the
-//! development word-table engine (`--features dev-word-table-engine`).
+//! Measures core startup, first-word latency, warm key-to-list latency (p50, p95, p99),
+//! and process memory (`VmRSS`, `VmHWM`, `RssAnon`, `RssFile`) in `akshar-core` directly
+//! and over private D-Bus (Level 2) + real `ibus-daemon` (Level 3).
+//!
+//! Usage:
+//!   measure_dbus [--bin PATH] [--data-dir PATH | --dev]
 
 #![forbid(unsafe_code)]
 
@@ -26,6 +29,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+use akshar_core::{FieldPolicy, InputMode, PrivacyMode, SuggestionRequest};
+use akshar_desktop::{build_engine, discover_assets, load_assets};
 use akshar_ibus::protocol::{
     IBUS_CAP_FOCUS, IBUS_CAP_PREEDIT_TEXT, IBUS_CAP_SURROUNDING_TEXT, IBUS_FACTORY_PATH,
     IBUS_PATH_IBUS, IBUS_RELEASE_MASK, IBUS_SERVICE_IBUS,
@@ -54,6 +59,12 @@ const SAMPLE_WORDS: &[&str] = &[
     "aaja",
     "mero",
     "hamro",
+    "office",
+    "meeting",
+    "einstein",
+    "pokhara",
+    "bidesh",
+    "samaya",
 ];
 
 fn evdev_ascii(ch: char) -> u32 {
@@ -140,7 +151,7 @@ fn print_stats(label: &str, samples: &mut [u64]) {
         (sum as f64 / samples.len() as f64) / 1_000_000.0
     };
     println!(
-        "  {label:<34} n={:<5} p50={:.3} ms  p95={:.3} ms  p99={:.3} ms  mean={:.3} ms  max={:.3} ms",
+        "  {label:<36} n={:<5} p50={:.3} ms  p95={:.3} ms  p99={:.3} ms  mean={:.3} ms  max={:.3} ms",
         samples.len(),
         percentile_ms(samples, 0.50),
         percentile_ms(samples, 0.95),
@@ -168,10 +179,31 @@ impl Drop for ChildDrop {
     }
 }
 
+enum EngineMode {
+    RealAssets(PathBuf),
+    DevWordTable,
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    let args: Vec<String> = env::args().collect();
-    let engine_bin = args.get(1).map(PathBuf::from).unwrap_or_else(|| {
+    let mut engine_bin: Option<PathBuf> = None;
+    let mut data_dir: Option<PathBuf> = None;
+    let mut use_dev = false;
+
+    let mut args = env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--bin" => engine_bin = args.next().map(PathBuf::from),
+            "--data-dir" => data_dir = args.next().map(PathBuf::from),
+            "--dev" => use_dev = true,
+            other if !other.starts_with('-') && engine_bin.is_none() => {
+                engine_bin = Some(PathBuf::from(other));
+            }
+            other => panic!("unknown argument: {other}"),
+        }
+    }
+
+    let engine_bin = engine_bin.unwrap_or_else(|| {
         env::current_exe()
             .expect("current exe")
             .parent()
@@ -186,10 +218,29 @@ async fn main() {
     );
     let bin_size_bytes = fs::metadata(&engine_bin).expect("stat bin").len();
 
-    println!("=== Akshar IBus Latency & Memory Benchmark (DEVELOPMENT word-table engine) ===");
+    let mode = if use_dev {
+        EngineMode::DevWordTable
+    } else {
+        let dir = data_dir.unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../app/src/main/assets/ime")
+                .canonicalize()
+                .expect("shipped assets dir exists")
+        });
+        EngineMode::RealAssets(dir)
+    };
+
+    let mode_label = match &mode {
+        EngineMode::RealAssets(d) => format!("REAL AksharEngine ({})", d.display()),
+        EngineMode::DevWordTable => String::from("DEVELOPMENT word-table engine"),
+    };
+
+    println!("=== Akshar Core & IBus Latency & Memory Benchmark ===");
+    println!("Engine mode: {mode_label}");
     println!(
-        "Binary: {} ({:.2} MiB)",
+        "Binary: {} ({} bytes / {:.2} MiB)",
         engine_bin.display(),
+        bin_size_bytes,
         bin_size_bytes as f64 / (1024.0 * 1024.0)
     );
     println!(
@@ -201,7 +252,11 @@ async fn main() {
         }
     );
 
-    run_level2_measurement(&engine_bin).await;
+    if let EngineMode::RealAssets(ref dir) = mode {
+        run_core_direct_measurement(dir);
+    }
+
+    run_level2_measurement(&engine_bin, &mode).await;
 
     let ibus_root = env::var_os("AKSHAR_IBUS_ROOT")
         .map(PathBuf::from)
@@ -211,7 +266,7 @@ async fn main() {
             )
         });
     if ibus_root.join("usr/bin/ibus-daemon").is_file() {
-        run_level3_measurement(&engine_bin, &ibus_root).await;
+        run_level3_measurement(&engine_bin, &mode, &ibus_root).await;
     } else {
         println!(
             "Level 3 measurement skipped: ibus-daemon not found at {}",
@@ -220,7 +275,97 @@ async fn main() {
     }
 }
 
-async fn run_level2_measurement(engine_bin: &Path) {
+fn run_core_direct_measurement(data_dir: &Path) {
+    println!("\n--- Core Direct (in-process AksharEngine::from_assets) ---");
+
+    let mut start_ns = Vec::with_capacity(5);
+    let mut first_word_ns = Vec::with_capacity(5);
+    let mut last_engine = None;
+
+    for _ in 0..5 {
+        let t0 = Instant::now();
+        let paths = discover_assets(&[data_dir.to_path_buf()]);
+        let assets = load_assets(&paths).expect("mmap shipped assets");
+        let engine = build_engine(&assets).expect("build AksharEngine");
+        start_ns.push(t0.elapsed().as_nanos() as u64);
+
+        // First word typed on a fresh engine (triggers lazy Roman index build).
+        let fw_t0 = Instant::now();
+        let mut prefix = String::new();
+        for ch in "namaste".chars() {
+            prefix.push(ch);
+            let req = SuggestionRequest {
+                mode: InputMode::RomanizedNepali,
+                composing: prefix.clone(),
+                text_before_cursor: prefix.clone(),
+                text_after_cursor: String::new(),
+                previous_word: None,
+                previous_previous_word: None,
+                max_candidates: 5,
+                privacy: PrivacyMode::Normal,
+                can_use_personal_data: true,
+                field: FieldPolicy::default(),
+                epoch_day: 20_587,
+                generation: 1,
+            };
+            let _ = engine.suggest(&req, None).expect("suggest ok");
+        }
+        first_word_ns.push(fw_t0.elapsed().as_nanos() as u64);
+        last_engine = Some(engine);
+    }
+
+    start_ns.sort_unstable();
+    first_word_ns.sort_unstable();
+    println!(
+        "  Engine start (discover+mmap+build)   median={:.2} ms  min={:.2} ms  max={:.2} ms",
+        percentile_ms(&start_ns, 0.50),
+        start_ns[0] as f64 / 1_000_000.0,
+        *start_ns.last().unwrap() as f64 / 1_000_000.0,
+    );
+    println!(
+        "  First word ('namaste', 7 keys cold)  median={:.2} ms  min={:.2} ms  max={:.2} ms",
+        percentile_ms(&first_word_ns, 0.50),
+        first_word_ns[0] as f64 / 1_000_000.0,
+        *first_word_ns.last().unwrap() as f64 / 1_000_000.0,
+    );
+
+    let engine = last_engine.unwrap();
+    let mut warm_ns = Vec::with_capacity(4000);
+    let mut gen = 1u64;
+    for round in 0..24usize {
+        let measure = round >= 4;
+        for &word in SAMPLE_WORDS {
+            let mut prefix = String::new();
+            for ch in word.chars() {
+                prefix.push(ch);
+                gen += 1;
+                let req = SuggestionRequest {
+                    mode: InputMode::RomanizedNepali,
+                    composing: prefix.clone(),
+                    text_before_cursor: prefix.clone(),
+                    text_after_cursor: String::new(),
+                    previous_word: None,
+                    previous_previous_word: None,
+                    max_candidates: 5,
+                    privacy: PrivacyMode::Normal,
+                    can_use_personal_data: true,
+                    field: FieldPolicy::default(),
+                    epoch_day: 20_587,
+                    generation: gen,
+                };
+                let t0 = Instant::now();
+                let _ = engine.suggest(&req, None).expect("warm suggest ok");
+                let elapsed = t0.elapsed().as_nanos() as u64;
+                if measure {
+                    warm_ns.push(elapsed);
+                }
+            }
+        }
+    }
+    print_stats("Warm letter -> suggest()", &mut warm_ns);
+}
+
+async fn run_level2_measurement(engine_bin: &Path, mode: &EngineMode) {
     let dir = make_scratch("l2");
     let sock = dir.join("b.sock");
     let mut dbus = ChildDrop(
@@ -246,24 +391,31 @@ async fn run_level2_measurement(engine_bin: &Path) {
 
     let bus_name = format!("org.freedesktop.IBus.AksharBench{}", std::process::id());
     let spawn_t0 = Instant::now();
+    let mut cmd = Command::new(engine_bin);
+    cmd.arg("--ibus");
+    match mode {
+        EngineMode::RealAssets(d) => {
+            cmd.arg("--data-dir").arg(d);
+        }
+        EngineMode::DevWordTable => {
+            cmd.arg("--dev-word-table-engine");
+        }
+    }
     let engine = ChildDrop(
-        Command::new(engine_bin)
-            .args([
-                "--ibus",
-                "--dev-word-table-engine",
-                "--address",
-                &addr,
-                "--bus-name",
-                &bus_name,
-                "--config-dir",
-                dir.join("cfg").to_str().unwrap(),
-                "--state-dir",
-                dir.join("state").to_str().unwrap(),
-            ])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("spawn ibus-engine-akshar"),
+        cmd.args([
+            "--address",
+            &addr,
+            "--bus-name",
+            &bus_name,
+            "--config-dir",
+            dir.join("cfg").to_str().unwrap(),
+            "--state-dir",
+            dir.join("state").to_str().unwrap(),
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn ibus-engine-akshar"),
     );
     let engine_pid = engine.0.id();
 
@@ -332,11 +484,78 @@ async fn run_level2_measurement(engine_bin: &Path) {
     .await
     .unwrap();
 
+    // Measure first cold word ("namaste" + Space) over D-Bus!
+    let first_word_t0 = Instant::now();
+    let mut first_key_to_table_ms = 0.0;
+    for (idx, ch) in "namaste".chars().enumerate() {
+        while ev_rx.try_recv().is_ok() {}
+        let kt0 = Instant::now();
+        let _: bool = conn
+            .call_method(
+                Some(bus_name.as_str()),
+                engine_path.as_str(),
+                Some("org.freedesktop.IBus.Engine"),
+                "ProcessKeyEvent",
+                &(u32::from(ch), evdev_ascii(ch), 0u32),
+            )
+            .await
+            .unwrap()
+            .body()
+            .deserialize()
+            .unwrap();
+        while let Some(ev) = ev_rx.recv().await {
+            if ev == "UpdateLookupTable" {
+                break;
+            }
+        }
+        if idx == 0 {
+            first_key_to_table_ms = kt0.elapsed().as_secs_f64() * 1000.0;
+        }
+        let _ = conn
+            .call_method(
+                Some(bus_name.as_str()),
+                engine_path.as_str(),
+                Some("org.freedesktop.IBus.Engine"),
+                "ProcessKeyEvent",
+                &(u32::from(ch), evdev_ascii(ch), IBUS_RELEASE_MASK),
+            )
+            .await;
+    }
+    while ev_rx.try_recv().is_ok() {}
+    let _: bool = conn
+        .call_method(
+            Some(bus_name.as_str()),
+            engine_path.as_str(),
+            Some("org.freedesktop.IBus.Engine"),
+            "ProcessKeyEvent",
+            &(0x20u32, 57u32, 0u32),
+        )
+        .await
+        .unwrap()
+        .body()
+        .deserialize()
+        .unwrap();
+    while let Some(ev) = ev_rx.recv().await {
+        if ev == "CommitText" {
+            break;
+        }
+    }
+    let first_word_ms = first_word_t0.elapsed().as_secs_f64() * 1000.0;
+    let _ = conn
+        .call_method(
+            Some(bus_name.as_str()),
+            engine_path.as_str(),
+            Some("org.freedesktop.IBus.Engine"),
+            "ProcessKeyEvent",
+            &(0x20u32, 57u32, IBUS_RELEASE_MASK),
+        )
+        .await;
+
     let mut letter_rtt_ns = Vec::with_capacity(6000);
     let mut letter_to_table_ns = Vec::with_capacity(6000);
     let mut space_commit_ns = Vec::with_capacity(1500);
 
-    // 40 warmup words + 300 measured words (~2,100 keystrokes).
+    // 40 warmup words + 300 measured words (~1,900 keystrokes).
     for word_idx in 0..340usize {
         let measure = word_idx >= 40;
         let word = SAMPLE_WORDS[word_idx % SAMPLE_WORDS.len()];
@@ -415,11 +634,14 @@ async fn run_level2_measurement(engine_bin: &Path) {
     let mem_after = read_proc_mem(engine_pid);
     println!("\n--- Level 2: Private D-Bus (direct fake IBus daemon) ---");
     println!("  Cold startup (spawn -> CreateEngine): {startup_ms:.2} ms");
+    println!(
+        "  First key -> LookupTable (cold):      {first_key_to_table_ms:.2} ms  (full word 'namaste ': {first_word_ms:.2} ms)"
+    );
     print_stats("Letter ProcessKeyEvent RTT", &mut letter_rtt_ns);
     print_stats("Letter key -> UpdateLookupTable", &mut letter_to_table_ns);
     print_stats("Space key -> CommitText", &mut space_commit_ns);
     println!(
-        "  Engine memory idle:  VmRSS={:.2} MiB  VmHWM={:.2} MiB  RssAnon={:.2} MiB  RssFile={:.2} MiB",
+        "  Engine memory idle:   VmRSS={:.2} MiB  VmHWM={:.2} MiB  RssAnon={:.2} MiB  RssFile={:.2} MiB",
         mem_idle.vm_rss_kib as f64 / 1024.0,
         mem_idle.vm_hwm_kib as f64 / 1024.0,
         mem_idle.rss_anon_kib as f64 / 1024.0,
@@ -468,15 +690,19 @@ impl BenchPanel {
     async fn content_type(&self, _purpose: u32, _hints: u32) {}
 }
 
-async fn run_level3_measurement(engine_bin: &Path, ibus_root: &Path) {
+async fn run_level3_measurement(engine_bin: &Path, mode: &EngineMode, ibus_root: &Path) {
     let dir = make_scratch("l3");
     for sub in ["home", "config", "cache", "data", "state", "components"] {
         fs::create_dir_all(dir.join(sub)).unwrap();
     }
     let pids_file = dir.join("engine.pids");
     let wrapper = dir.join("run-akshar.sh");
+    let extra_flag = match mode {
+        EngineMode::RealAssets(d) => format!("--data-dir \"{}\"", d.display()),
+        EngineMode::DevWordTable => String::from("--dev-word-table-engine"),
+    };
     let script = format!(
-        "#!/bin/sh\necho $$ >> \"{}\"\nexec \"{}\" --ibus --dev-word-table-engine --config-dir \"{}\" --state-dir \"{}\" 2>/dev/null\n",
+        "#!/bin/sh\necho $$ >> \"{}\"\nexec \"{}\" --ibus {extra_flag} --config-dir \"{}\" --state-dir \"{}\" 2>/dev/null\n",
         pids_file.display(),
         engine_bin.display(),
         dir.join("config/akshar").display(),
@@ -569,6 +795,7 @@ async fn run_level3_measurement(engine_bin: &Path, ibus_root: &Path) {
         .await
         .unwrap();
 
+    let set_engine_t0 = Instant::now();
     conn.call_method(
         Some(IBUS_SERVICE_IBUS),
         IBUS_PATH_IBUS,
@@ -578,6 +805,7 @@ async fn run_level3_measurement(engine_bin: &Path, ibus_root: &Path) {
     )
     .await
     .unwrap();
+    let set_engine_ms = set_engine_t0.elapsed().as_secs_f64() * 1000.0;
 
     let ic_path: OwnedObjectPath = conn
         .call_method(
@@ -593,7 +821,6 @@ async fn run_level3_measurement(engine_bin: &Path, ibus_root: &Path) {
         .deserialize()
         .unwrap();
 
-    // Realistic desktop app caps: daemon routes UpdateLookupTable to Panel.
     let caps = IBUS_CAP_PREEDIT_TEXT | IBUS_CAP_FOCUS | IBUS_CAP_SURROUNDING_TEXT;
     conn.call_method(
         Some(IBUS_SERVICE_IBUS),
@@ -613,6 +840,63 @@ async fn run_level3_measurement(engine_bin: &Path, ibus_root: &Path) {
     )
     .await
     .unwrap();
+
+    // First cold word through real ibus-daemon
+    let first_word_t0 = Instant::now();
+    let mut first_key_to_panel_ms = 0.0;
+    for (idx, ch) in "namaste".chars().enumerate() {
+        while lookup_rx.try_recv().is_ok() {}
+        let kt0 = Instant::now();
+        let _: bool = conn
+            .call_method(
+                Some(IBUS_SERVICE_IBUS),
+                ic_path.as_str(),
+                Some("org.freedesktop.IBus.InputContext"),
+                "ProcessKeyEvent",
+                &(u32::from(ch), evdev_ascii(ch), 0u32),
+            )
+            .await
+            .unwrap()
+            .body()
+            .deserialize()
+            .unwrap();
+        let _ = lookup_rx.recv().await;
+        if idx == 0 {
+            first_key_to_panel_ms = kt0.elapsed().as_secs_f64() * 1000.0;
+        }
+        let _ = conn
+            .call_method(
+                Some(IBUS_SERVICE_IBUS),
+                ic_path.as_str(),
+                Some("org.freedesktop.IBus.InputContext"),
+                "ProcessKeyEvent",
+                &(u32::from(ch), evdev_ascii(ch), IBUS_RELEASE_MASK),
+            )
+            .await;
+    }
+    let _: bool = conn
+        .call_method(
+            Some(IBUS_SERVICE_IBUS),
+            ic_path.as_str(),
+            Some("org.freedesktop.IBus.InputContext"),
+            "ProcessKeyEvent",
+            &(0x20u32, 57u32, 0u32),
+        )
+        .await
+        .unwrap()
+        .body()
+        .deserialize()
+        .unwrap();
+    let first_word_ms = first_word_t0.elapsed().as_secs_f64() * 1000.0;
+    let _ = conn
+        .call_method(
+            Some(IBUS_SERVICE_IBUS),
+            ic_path.as_str(),
+            Some("org.freedesktop.IBus.InputContext"),
+            "ProcessKeyEvent",
+            &(0x20u32, 57u32, IBUS_RELEASE_MASK),
+        )
+        .await;
 
     let mut letter_rtt_ns = Vec::with_capacity(6000);
     let mut letter_to_table_ns = Vec::with_capacity(6000);
@@ -692,6 +976,10 @@ async fn run_level3_measurement(engine_bin: &Path, ibus_root: &Path) {
     let mem = read_proc_mem(engine_pid);
 
     println!("\n--- Level 3: Real ibus-daemon 1.5.29 on private bus ---");
+    println!("  SetGlobalEngine (on-demand spawn):    {set_engine_ms:.2} ms");
+    println!(
+        "  First key -> Panel LookupTable:       {first_key_to_panel_ms:.2} ms  (full word 'namaste ': {first_word_ms:.2} ms)"
+    );
     print_stats("Letter ProcessKeyEvent RTT", &mut letter_rtt_ns);
     print_stats("Letter key -> Panel LookupTable", &mut letter_to_table_ns);
     print_stats("Space commit ProcessKeyEvent RTT", &mut space_rtt_ns);

@@ -48,22 +48,6 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn kotlin_default_eligibility() -> EligibilityConfig {
-    EligibilityConfig {
-        tiers_enabled: true,
-        transliteration_margin: 0.75,
-        transliteration_lattice_margin: 0.45,
-        transliteration_completion_margin: 0.40,
-        transliteration_short_form_margin: 1.0,
-        completion_margin: 0.55,
-        correction_margin: 0.35,
-        voice_penalized_bonus: 0.5,
-        weak_typed_word_max_frequency: 50,
-        weak_form_max_weight: 0,
-        recognition_tail_roots: false,
-    }
-}
-
 fn load_assets() -> (Box<dyn NepaliLexiconStore>, Box<dyn LanguageModelStore>) {
     let root = repo_root();
     let dict = root.join("app/src/main/assets/ime/dict/ne_NP");
@@ -75,7 +59,7 @@ fn load_assets() -> (Box<dyn NepaliLexiconStore>, Box<dyn LanguageModelStore>) {
         Some(Bytes::from_vec(akd)),
         Some(&aliases),
         Some(&roman),
-        kotlin_default_eligibility(),
+        EligibilityConfig::default(),
     )
     .expect("load nepali lexicon");
 
