@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { pickText } from '$lib/i18n';
+	import { DONATE_URL } from '$lib/donate';
 	import { usePreferences } from '$lib/preferences.svelte';
 
 	interface Props {
@@ -77,8 +78,8 @@
 		name="description"
 		content={pickText(
 			prefs.locale,
-			'Transparent information about supporting Project Akshar through open-source contributions, testing, and future community funding channels.',
-			'खुला स्रोत योगदान, परीक्षण र आगामी सामुदायिक सहयोग माध्यममार्फत प्रोजेक्ट अक्षरलाई कसरी साथ दिन सकिन्छ भन्ने पारदर्शी जानकारी।'
+			'Support Project Akshar with a donation, open-source contributions or testing.',
+			'आर्थिक सहयोग, खुला स्रोत योगदान वा परीक्षणमार्फत प्रोजेक्ट अक्षरलाई साथ दिनुहोस्।'
 		)}
 	/>
 </svelte:head>
@@ -97,23 +98,22 @@
 </section>
 
 <div class="container stack-xl support-body">
-	<section class="notice-panel" aria-labelledby="channel-status-heading">
-		<h2 id="channel-status-heading">
-			{pickText(
-				prefs.locale,
-				'Payment channels are being configured',
-				'भुक्तानी माध्यमहरू हाल व्यवस्थित हुँदैछन्'
-			)}
+	<section class="notice-panel" aria-labelledby="donate-heading">
+		<h2 id="donate-heading">
+			{pickText(prefs.locale, 'Buy Akshar a momo', 'अक्षरलाई एक प्लेट मम')}
 		</h2>
 		<p>
 			{pickText(
 				prefs.locale,
-				'Direct Nepal-friendly and international support channels are not active yet. We do not list unverified handles, personal bank accounts, or placeholder donation links. Verified options will be published right here once configured transparently.',
-				'नेपालमै सहज र अन्तर्राष्ट्रिय प्रत्यक्ष सहयोग माध्यमहरू अझै सक्रिय भइसकेका छैनन्। हामी अप्रमाणित खाता, व्यक्तिगत बैंक विवरण वा नक्कली दान लिङ्क राख्दैनौं। पारदर्शी रूपमा तयार भएपछि प्रमाणित माध्यमहरू यहीँ प्रकाशित गरिनेछन्।'
+				'Give any amount to the maintainer of Akshar on BuyMeMomo. You pay on the BuyMeMomo website. Akshar never sees your payment details.',
+				'अक्षरको हेरचाह गर्ने व्यक्तिलाई BuyMeMomo मा आफूले चाहेको रकम दिन सकिन्छ। भुक्तानी BuyMeMomo को वेबसाइटमा हुन्छ। अक्षरले तपाईंको भुक्तानी विवरण कहिल्यै देख्दैन।'
 			)}
 		</p>
 		<div class="row-wrap">
-			<a href={data.siteConfig.githubRepoUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+			<a href={DONATE_URL} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+				{pickText(prefs.locale, 'Donate on BuyMeMomo', 'BuyMeMomo मा सहयोग गर्नुहोस्')}
+			</a>
+			<a href={data.siteConfig.githubRepoUrl} target="_blank" rel="noopener noreferrer" class="btn btn-outline">
 				{pickText(prefs.locale, 'Star and follow on GitHub', 'GitHub मा पछ्याउनुहोस्')}
 			</a>
 			<a href="/community" class="btn btn-outline">
