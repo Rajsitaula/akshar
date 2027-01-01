@@ -39,7 +39,8 @@ use akshar_core::{AksharEngine, CoreError, OverlayMutation};
 
 use crate::error::{DesktopError, DesktopResult};
 use crate::settings::{
-    create_private_new, ensure_private_dir, open_private_lock, sync_dir_best_effort,
+    create_private_new, ensure_private_dir, open_private_lock, replace_file_atomic,
+    sync_dir_best_effort,
 };
 
 /// File name matching Android's `PersonalizationStore.FILE_NAME`.
@@ -480,8 +481,7 @@ fn write_atomic_private(dir: &Path, target: &Path, bytes: &[u8]) -> DesktopResul
                 .map_err(|e| DesktopError::io("chmod learning temp", &temp_path, e))?;
         }
 
-        fs::rename(&temp_path, target)
-            .map_err(|e| DesktopError::io("rename learning file", target, e))?;
+        replace_file_atomic(&temp_path, target, "rename learning file")?;
         sync_dir_best_effort(dir);
         Ok(())
     })();

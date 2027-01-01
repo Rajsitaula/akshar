@@ -409,8 +409,7 @@ impl SettingsStore {
             file.sync_all()
                 .map_err(|e| DesktopError::io("sync settings temp", &temp_path, e))?;
             drop(file);
-            fs::rename(&temp_path, &self.path)
-                .map_err(|e| DesktopError::io("rename settings", &self.path, e))?;
+            replace_file_atomic(&temp_path, &self.path, "rename settings")?;
             sync_dir_best_effort(parent);
             Ok(())
         })();
@@ -1139,6 +1138,13 @@ pub(crate) fn open_private_lock(path: &Path) -> DesktopResult<File> {
         use std::os::unix::fs::OpenOptionsExt;
         opts.mode(0o600);
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE so concurrent
+        // lockers can open the lock file handle and coordinate via LockFileEx.
+        opts.share_mode(0x0000_0001 | 0x0000_0002 | 0x0000_0004);
+    }
     let file = opts
         .open(path)
         .map_err(|e| DesktopError::io("open lock file", path, e))?;
@@ -1148,6 +1154,49 @@ pub(crate) fn open_private_lock(path: &Path) -> DesktopResult<File> {
         let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
     }
     Ok(file)
+}
+
+/// Replaces `target` with `temp_path`.
+///
+/// On Windows, `std::fs::rename` calls `MoveFileExW(..., MOVEFILE_REPLACE_EXISTING)`,
+/// which can transiently return `ERROR_ACCESS_DENIED` (5) or `ERROR_SHARING_VIOLATION`
+/// (32) when an antivirus scanner briefly inspects the newly written temp file. We
+/// retry with a bounded short backoff before failing.
+pub(crate) fn replace_file_atomic(
+    temp_path: &Path,
+    target: &Path,
+    op: &'static str,
+) -> DesktopResult<()> {
+    #[cfg(windows)]
+    {
+        const RETRY_DELAYS_MS: [u64; 5] = [5, 10, 20, 40, 80];
+        let mut last_err = None;
+        for delay_ms in std::iter::once(0).chain(RETRY_DELAYS_MS) {
+            if delay_ms > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+            }
+            match fs::rename(temp_path, target) {
+                Ok(()) => return Ok(()),
+                Err(err) => {
+                    let retryable = matches!(err.raw_os_error(), Some(5) | Some(32))
+                        || err.kind() == std::io::ErrorKind::PermissionDenied;
+                    last_err = Some(err);
+                    if !retryable {
+                        break;
+                    }
+                }
+            }
+        }
+        Err(DesktopError::io(
+            op,
+            target,
+            last_err.unwrap_or_else(|| std::io::Error::other("rename failed")),
+        ))
+    }
+    #[cfg(not(windows))]
+    {
+        fs::rename(temp_path, target).map_err(|e| DesktopError::io(op, target, e))
+    }
 }
 
 pub(crate) fn sync_dir_best_effort(dir: &Path) {

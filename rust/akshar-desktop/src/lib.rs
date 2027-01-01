@@ -45,7 +45,7 @@ pub use learning::{
     FlushOutcome, LearningStore, LoadOutcome, DEFAULT_QUIET_DEBOUNCE, LEARNED_FILE_NAME,
     LEARNED_TSV_HEADER, MAX_LEARNED_FILE_BYTES,
 };
-pub use paths::AksharPaths;
+pub use paths::{resolve_windows_paths, AksharPaths, WindowsPathEnv};
 pub use settings::{
     format_shortcut, parse_shortcut, DesktopMode, DesktopSettings, ListTheme, SettingsLoadOutcome,
     SettingsLoadStatus, SettingsStore, SettingsWarning, SETTINGS_FILE_NAME,

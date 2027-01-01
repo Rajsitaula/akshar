@@ -164,6 +164,12 @@ fn resolve_data_search_dirs(extra_data_dir: Option<&Path>) -> Vec<PathBuf> {
         if let Some(local) = non_empty_env_path("LOCALAPPDATA") {
             push_unique(&mut dirs, local.join("Akshar").join("data"));
         }
+        if let Some(program_files) = non_empty_env_path("ProgramFiles") {
+            push_unique(&mut dirs, program_files.join("Akshar").join("data"));
+        }
+        if let Some(program_files_x86) = non_empty_env_path("ProgramFiles(x86)") {
+            push_unique(&mut dirs, program_files_x86.join("Akshar").join("data"));
+        }
         if let Some(program_data) = non_empty_env_path("PROGRAMDATA") {
             push_unique(&mut dirs, program_data.join("Akshar").join("data"));
         }
@@ -205,4 +211,74 @@ fn resolve_data_search_dirs(extra_data_dir: Option<&Path>) -> Vec<PathBuf> {
     }
 
     dirs
+}
+
+/// Pure Windows path resolution helper accepting environment values explicitly
+/// so Windows directory precedence can be unit-tested on any host OS.
+#[derive(Debug, Default, Clone)]
+pub struct WindowsPathEnv<'a> {
+    pub appdata: Option<&'a str>,
+    pub local_appdata: Option<&'a str>,
+    pub userprofile: Option<&'a str>,
+    pub program_files: Option<&'a str>,
+    pub program_files_x86: Option<&'a str>,
+    pub program_data: Option<&'a str>,
+    pub akshar_data_dir: Option<&'a str>,
+    pub exe_dir: Option<&'a Path>,
+    pub extra_data_dir: Option<&'a Path>,
+}
+
+/// Resolves Windows `AksharPaths` from explicit environment values.
+pub fn resolve_windows_paths(env: &WindowsPathEnv<'_>) -> Option<AksharPaths> {
+    let non_empty = |v: Option<&str>| -> Option<PathBuf> {
+        let s = v?;
+        if s.is_empty() {
+            None
+        } else {
+            Some(PathBuf::from(s))
+        }
+    };
+
+    let config_dir = non_empty(env.appdata)
+        .or_else(|| non_empty(env.local_appdata))
+        .or_else(|| non_empty(env.userprofile).map(|h| h.join("AppData").join("Roaming")))
+        .map(|base| base.join("Akshar"))?;
+
+    let state_dir = non_empty(env.local_appdata)
+        .or_else(|| non_empty(env.appdata))
+        .or_else(|| non_empty(env.userprofile).map(|h| h.join("AppData").join("Local")))
+        .map(|base| base.join("Akshar"))
+        .unwrap_or_else(|| config_dir.clone());
+
+    let mut data_search_dirs = Vec::new();
+    if let Some(extra) = env.extra_data_dir {
+        push_unique(&mut data_search_dirs, extra.to_path_buf());
+    }
+    if let Some(env_dir) = non_empty(env.akshar_data_dir) {
+        push_unique(&mut data_search_dirs, env_dir);
+    }
+    if let Some(exe_dir) = env.exe_dir {
+        push_unique(&mut data_search_dirs, exe_dir.join("data"));
+        if let Some(parent) = exe_dir.parent() {
+            push_unique(&mut data_search_dirs, parent.join("share").join("akshar"));
+        }
+    }
+    if let Some(local) = non_empty(env.local_appdata) {
+        push_unique(&mut data_search_dirs, local.join("Akshar").join("data"));
+    }
+    if let Some(pf) = non_empty(env.program_files) {
+        push_unique(&mut data_search_dirs, pf.join("Akshar").join("data"));
+    }
+    if let Some(pf86) = non_empty(env.program_files_x86) {
+        push_unique(&mut data_search_dirs, pf86.join("Akshar").join("data"));
+    }
+    if let Some(pd) = non_empty(env.program_data) {
+        push_unique(&mut data_search_dirs, pd.join("Akshar").join("data"));
+    }
+
+    Some(AksharPaths {
+        config_dir,
+        state_dir,
+        data_search_dirs,
+    })
 }

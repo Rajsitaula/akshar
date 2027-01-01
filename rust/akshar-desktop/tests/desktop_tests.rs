@@ -283,6 +283,46 @@ fn paths_helper_builds_expected_locations() {
 }
 
 #[test]
+fn windows_path_resolution_precedence() {
+    let env = akshar_desktop::WindowsPathEnv {
+        appdata: Some("C:/Users/Alice/AppData/Roaming"),
+        local_appdata: Some("C:/Users/Alice/AppData/Local"),
+        userprofile: Some("C:/Users/Alice"),
+        program_files: Some("C:/Program Files"),
+        program_files_x86: Some("C:/Program Files (x86)"),
+        program_data: Some("C:/ProgramData"),
+        akshar_data_dir: Some("D:/CustomData"),
+        exe_dir: Some(Path::new("C:/Program Files/Akshar/bin")),
+        extra_data_dir: Some(Path::new("E:/Override")),
+    };
+    let paths = akshar_desktop::resolve_windows_paths(&env).expect("resolves paths");
+    assert_eq!(
+        paths.config_dir,
+        PathBuf::from("C:/Users/Alice/AppData/Roaming/Akshar")
+    );
+    assert_eq!(
+        paths.state_dir,
+        PathBuf::from("C:/Users/Alice/AppData/Local/Akshar")
+    );
+    assert_eq!(paths.data_search_dirs[0], PathBuf::from("E:/Override"));
+    assert_eq!(paths.data_search_dirs[1], PathBuf::from("D:/CustomData"));
+    assert!(paths
+        .data_search_dirs
+        .contains(&PathBuf::from("C:/Program Files/Akshar/data")));
+    assert!(paths
+        .data_search_dirs
+        .contains(&PathBuf::from("C:/Program Files (x86)/Akshar/data")));
+    assert!(paths
+        .data_search_dirs
+        .contains(&PathBuf::from("C:/ProgramData/Akshar/data")));
+
+    // Empty env returns None cleanly without panicking.
+    assert!(
+        akshar_desktop::resolve_windows_paths(&akshar_desktop::WindowsPathEnv::default()).is_none()
+    );
+}
+
+#[test]
 fn damaged_learning_file_reports_error_without_crashing() {
     let dir = DirGuard(temp_test_dir("learning-damaged"));
     let pers_dir = dir.0.join("personalization");
