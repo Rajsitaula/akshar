@@ -1,6 +1,6 @@
 <!--
-  The signed-in person's recordings: listen, delete, withdraw consent. These work whether or not
-  collection is open.
+  The signed-in person's recordings: a plain list with Play and Delete, status in plain words,
+  and withdrawal controls kept quietly reachable.
 -->
 <script lang="ts">
 	import { onDestroy, tick, untrack } from 'svelte';
@@ -13,8 +13,12 @@
 		type VoiceLifecycleState,
 		type VoiceRecordingMode
 	} from '$lib/client/api';
+	import {
+		plainRecordingStatus,
+		recordingWithdrawKinds,
+		type RecordingWithdrawKind
+	} from '$lib/components/voice/voicePlain';
 	import { pickText, type Locale } from '$lib/i18n';
-	import { formatNumber } from '$lib/voice/format';
 
 	interface Props {
 		locale: Locale;
@@ -42,7 +46,7 @@
 		allowAttribution: boolean;
 	}
 
-	type Kind = 'delete' | 'withdraw_training' | 'withdraw_public' | 'withdraw_attribution';
+	type Kind = 'delete' | RecordingWithdrawKind;
 	/** `id` null means every recording. */
 	type Pending = { kind: Kind; id: string | null };
 
@@ -60,7 +64,20 @@
 	const t = (en: string, ne: string) => pickText(locale, en, ne);
 
 	// Reservations that never became a recording hold no audio and are left out.
-	const visible = $derived(items.filter((r) => r.state !== 'awaiting_upload' && r.state !== 'invalid'));
+	const visible = $derived(
+		items
+			.filter((r) => r.state !== 'awaiting_upload' && r.state !== 'invalid')
+			.map((row) => {
+				const text = displayTranscript(row);
+				return {
+					row,
+					text,
+					isNepali: /[\u0900-\u097F]/.test(text),
+					status: plainRecordingStatus(row),
+					extraKinds: recordingWithdrawKinds(row)
+				};
+			})
+	);
 
 	function fail(error: unknown) {
 		if (error instanceof ApiError && error.status === 401) return onSignedOut?.();
@@ -125,7 +142,7 @@
 			message =
 				kind === 'delete'
 					? t('Deleted.', 'मेटाइयो।')
-					: t('Your consent was withdrawn.', 'तपाईंको सहमति फिर्ता लिइयो।');
+					: t('Updated.', 'अद्यावधिक भयो।');
 			pending = null;
 			await fetchPage();
 			await tick();
@@ -143,23 +160,23 @@
 
 	const actionLabels: Record<Kind, [string, string]> = {
 		delete: ['Delete', 'मेटाउनुहोस्'],
-		withdraw_training: ['Withdraw from training', 'तालिमबाट फिर्ता लिनुहोस्'],
-		withdraw_public: ['Withdraw from public dataset', 'सार्वजनिक डेटासेटबाट फिर्ता लिनुहोस्'],
-		withdraw_attribution: ['Remove my name credit', 'मेरो नामको श्रेय हटाउनुहोस्']
+		withdraw_training: ['Stop using for training', 'तालिमबाट हटाउनुहोस्'],
+		withdraw_public: ['Remove from public sharing', 'सार्वजनिक साझाबाट हटाउनुहोस्'],
+		withdraw_attribution: ['Remove my name', 'मेरो नाम हटाउनुहोस्']
 	};
 
 	const confirmText: Record<Kind, [string, string]> = {
 		delete: [
-			'Delete permanently? The audio is removed from our storage and from future datasets. Models already trained with it cannot forget it, and released datasets cannot be recalled.',
-			'सधैंका लागि मेटाउने? अडियो हाम्रो भण्डारण र भविष्यका डेटासेटबाट हट्छ। यसबाट तालिम पाइसकेका मोडेलले बिर्सन सक्दैनन् र प्रकाशित डेटासेट फिर्ता लिन सकिँदैन।'
+			'Delete this recording? The audio is removed from storage and future releases. Already trained models or earlier public releases cannot be changed.',
+			'यो रेकर्डिङ मेटाउने? अडियो भण्डारण र भविष्यका प्रकाशनबाट हट्छ। पहिले तालिम पाइसकेका मोडेल वा प्रकाशित भइसकेका प्रतिलिपि बदलिँदैनन्।'
 		],
 		withdraw_training: [
-			'Leave out of all future training and evaluation? Models already trained are not changed.',
-			'भविष्यका सबै तालिम र जाँचबाट हटाउने? पहिले तालिम पाइसकेका मोडेल बदलिँदैनन्।'
+			'Stop using this for future training? Models already trained are not changed.',
+			'भविष्यको तालिममा प्रयोग रोक्ने? पहिले तालिम पाइसकेका मोडेल बदलिँदैनन्।'
 		],
 		withdraw_public: [
-			'Leave out of future public releases? Copies already released cannot be recalled.',
-			'भविष्यका सार्वजनिक प्रकाशनबाट हटाउने? प्रकाशित भइसकेका प्रतिलिपि फिर्ता लिन सकिँदैन।'
+			'Leave out of future public releases? Copies already released cannot be taken back.',
+			'भविष्यको सार्वजनिक प्रकाशनबाट हटाउने? प्रकाशित भइसकेका प्रतिलिपि फिर्ता लिन सकिँदैन।'
 		],
 		withdraw_attribution: [
 			'Remove your name from later releases?',
@@ -177,57 +194,10 @@
 		);
 	}
 
-	function statusLabel(row: Recording): string {
-		if (row.state === 'purged') return t('Deleted', 'मेटाइएको');
-		if (row.state === 'withdrawn' || row.reviewStatus === 'withdrawn' || row.lifecycleState === 'WITHDRAWN') {
-			return t('Withdrawn', 'फिर्ता लिइएको');
-		}
-		switch (row.lifecycleState) {
-			case 'RAW':
-			case 'PROCESSING':
-				return t('Processing', 'प्रशोधन हुँदै');
-			case 'PENDING_VERIFICATION':
-			case 'NEEDS_ADDITIONAL_REVIEW':
-			case 'TRANSCRIPT_CORRECTION_REQUIRED':
-				return t('In Verification', 'प्रमाणीकरणमा');
-			case 'QUARANTINED':
-				return t('Under Review', 'समीक्षाधीन');
-			case 'HUMAN_VERIFIED':
-				return t('Human Verified', 'मानव प्रमाणित');
-			case 'TRAINING_APPROVED':
-			case 'EVALUATION_RESERVED':
-				return t('Training Approved', 'तालिम स्वीकृत');
-			case 'REJECTED':
-				return t('Not Accepted', 'अस्वीकृत');
-			default:
-				if (row.reviewStatus === 'accepted') return t('Human Verified', 'मानव प्रमाणित');
-				if (row.reviewStatus === 'rejected') return t('Not Accepted', 'अस्वीकृत');
-				return t('In Verification', 'प्रमाणीकरणमा');
-		}
-	}
-
-	function statusTone(row: Recording): string {
-		if (row.lifecycleState === 'TRAINING_APPROVED' || row.lifecycleState === 'EVALUATION_RESERVED' || row.lifecycleState === 'HUMAN_VERIFIED') {
-			return 'badge badge-forest';
-		}
-		if (row.lifecycleState === 'REJECTED' || row.state === 'withdrawn' || row.lifecycleState === 'WITHDRAWN') {
-			return 'badge badge-crimson';
-		}
-		return 'badge';
-	}
-
 	const date = (iso: string) =>
-		new Intl.DateTimeFormat(locale === 'ne' ? 'ne-NP' : 'en-US', { dateStyle: 'medium' }).format(new Date(iso));
-
-	const allowed = (row: Recording): Kind[] => {
-		if (row.state !== 'stored') return [];
-		const kinds: Kind[] = [];
-		if (row.allowTrainingEval) kinds.push('withdraw_training');
-		if (row.allowPublicDataset) kinds.push('withdraw_public');
-		if (row.allowAttribution) kinds.push('withdraw_attribution');
-		kinds.push('delete');
-		return kinds;
-	};
+		new Intl.DateTimeFormat(locale === 'ne' ? 'ne-NP' : 'en-US', { dateStyle: 'medium' }).format(
+			new Date(iso)
+		);
 </script>
 
 {#snippet confirmation(id: string | null)}
@@ -235,13 +205,13 @@
 		<div class="callout callout-amber confirm">
 			<p>{t(...confirmText[pending.kind])}</p>
 			<div class="row-wrap">
-				<button type="button" class="btn btn-outline btn-sm" disabled={busy} onclick={confirm}>
-					{busy ? t('Working', 'हुँदैछ') : t(...actionLabels[pending.kind])}
+				<button type="button" class="btn btn-outline" disabled={busy} onclick={confirm}>
+					{busy ? t('Working...', 'हुँदैछ...') : t(...actionLabels[pending.kind])}
 				</button>
 				<button
 					bind:this={cancelButton}
 					type="button"
-					class="btn btn-ghost btn-sm"
+					class="btn btn-ghost"
 					disabled={busy}
 					onclick={() => (pending = null)}
 				>
@@ -252,98 +222,140 @@
 	{/if}
 {/snippet}
 
-<section class="stack-md" aria-labelledby="my-recordings">
+<section class="recordings stack-sm" aria-labelledby="my-recordings">
 	<h2 bind:this={heading} id="my-recordings" tabindex="-1">
-		{t('My voice recordings', 'मेरा स्वर रेकर्डिङ')}
+		{t('My recordings', 'मेरा रेकर्डिङ')}
 	</h2>
-	<p class="message" role="status">{message}</p>
+
+	{#if message}
+		<p class="message" role="status">{message}</p>
+	{/if}
 	{#if problem}
 		<p class="callout callout-crimson" role="alert">{problem}</p>
 	{/if}
 
 	{#if load === 'loading'}
-		<p role="status">{t('Loading your recordings.', 'तपाईंका रेकर्डिङ लोड हुँदैछन्।')}</p>
+		<p class="muted" role="status">{t('Loading...', 'लोड हुँदैछ...')}</p>
 	{:else if load === 'failed'}
-		<button type="button" class="btn btn-outline btn-sm self-start" onclick={() => { problem = ''; void fetchPage(); }}>
+		<button
+			type="button"
+			class="btn btn-outline self-start"
+			onclick={() => {
+				problem = '';
+				void fetchPage();
+			}}
+		>
 			{t('Try again', 'फेरि प्रयास गर्नुहोस्')}
 		</button>
 	{:else if visible.length === 0 && !nextCursor}
-		<p>{t('You have no recordings.', 'तपाईंको कुनै रेकर्डिङ छैन।')}</p>
+		<p class="muted">{t('No recordings yet.', 'अहिलेसम्म कुनै रेकर्डिङ छैन।')}</p>
 	{:else}
 		<ul class="list">
-			{#each visible as row (row.id)}
-				{@const text = displayTranscript(row)}
+			{#each visible as { row, text, isNepali, status, extraKinds } (row.id)}
 				<li>
-					<p class="prompt-text" lang={/[\u0900-\u097F]/.test(text) ? 'ne' : 'en'}>{text}</p>
+					<p class="prompt-text" lang={isNepali ? 'ne' : 'en'}>{text}</p>
 					<p class="meta">
+						<span class={['status-word', `tone-${status.tone}`]}>{t(status.en, status.ne)}</span>
+						<span class="dot" aria-hidden="true">·</span>
 						<span>{date(row.createdAt)}</span>
-						{#if row.durationMs !== null}
-							<span>{formatNumber(row.durationMs / 1000, locale, { maximumFractionDigits: 1 })} {t('s', 'से.')}</span>
-						{/if}
-						{#if row.recordingMode === 'natural_speech'}
-							<span class="badge">{t('Natural speech', 'स्वाभाविक बोली')}</span>
-						{/if}
-						<span class={statusTone(row)}>{statusLabel(row)}</span>
 					</p>
+
 					{#if audio[row.id]}
 						<audio controls src={audio[row.id]} aria-label={t('Your recording', 'तपाईंको रेकर्डिङ')}></audio>
 					{/if}
+
 					{#if row.state === 'stored'}
-						<div class="row-wrap">
+						<div class="row-actions">
 							{#if !audio[row.id]}
-								<button type="button" class="btn btn-outline btn-sm" onclick={() => play(row.id)}>
-									{t('Listen', 'सुन्नुहोस्')}
+								<button type="button" class="btn btn-outline" onclick={() => play(row.id)}>
+									{t('Play', 'सुन्नुहोस्')}
 								</button>
 							{/if}
-							{#each allowed(row) as kind (kind)}
-								<button type="button" class="btn btn-ghost btn-sm" onclick={() => ask(kind, row.id)}>
-									{t(...actionLabels[kind])}
-								</button>
-							{/each}
+							<button type="button" class="btn btn-ghost" onclick={() => ask('delete', row.id)}>
+								{t('Delete', 'मेटाउनुहोस्')}
+							</button>
+							{#if extraKinds.length > 0}
+								<details class="row-more">
+									<summary>
+										<span>{t('More', 'थप')}</span>
+										<svg class="mini-chevron" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+											<path d="M6.5 9.5 12 15l5.5-5.5" />
+										</svg>
+									</summary>
+									<div class="row-more-items">
+										{#each extraKinds as kind (kind)}
+											<button type="button" class="btn btn-ghost" onclick={() => ask(kind, row.id)}>
+												{t(...actionLabels[kind])}
+											</button>
+										{/each}
+									</div>
+								</details>
+							{/if}
 						</div>
 					{/if}
+
 					{@render confirmation(row.id)}
 				</li>
 			{/each}
 		</ul>
 
 		{#if nextCursor}
-			<button type="button" class="btn btn-outline btn-sm self-start" onclick={() => fetchPage(nextCursor ?? undefined)}>
+			<button
+				type="button"
+				class="btn btn-outline self-start"
+				onclick={() => fetchPage(nextCursor ?? undefined)}
+			>
 				{t('Show more', 'थप देखाउनुहोस्')}
 			</button>
 		{/if}
 
-		<div class="all">
-			<h3>{t('All recordings', 'सबै रेकर्डिङ')}</h3>
-			<div class="row-wrap">
-				<button type="button" class="btn btn-ghost btn-sm" onclick={() => ask('withdraw_training', null)}>
-					{t('Withdraw all from training', 'सबै तालिमबाट फिर्ता लिनुहोस्')}
-				</button>
-				<button type="button" class="btn btn-ghost btn-sm" onclick={() => ask('withdraw_public', null)}>
-					{t('Withdraw all from public dataset', 'सबै सार्वजनिक डेटासेटबाट फिर्ता लिनुहोस्')}
-				</button>
-				<button type="button" class="btn btn-ghost btn-sm" onclick={() => ask('delete', null)}>
-					{t('Delete all recordings', 'सबै रेकर्डिङ मेटाउनुहोस्')}
-				</button>
+		<details class="all-more">
+			<summary>
+				<span>{t('Manage all recordings', 'सबै रेकर्डिङ व्यवस्थापन')}</span>
+				<svg class="mini-chevron" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+					<path d="M6.5 9.5 12 15l5.5-5.5" />
+				</svg>
+			</summary>
+			<div class="all-actions stack-sm">
+				<div class="row-wrap">
+					<button type="button" class="btn btn-ghost" onclick={() => ask('withdraw_training', null)}>
+						{t('Stop using all for training', 'सबै तालिमबाट हटाउनुहोस्')}
+					</button>
+					<button type="button" class="btn btn-ghost" onclick={() => ask('withdraw_public', null)}>
+						{t('Remove all from public sharing', 'सबै सार्वजनिक साझाबाट हटाउनुहोस्')}
+					</button>
+					<button type="button" class="btn btn-ghost" onclick={() => ask('delete', null)}>
+						{t('Delete all recordings', 'सबै रेकर्डिङ मेटाउनुहोस्')}
+					</button>
+				</div>
+				{@render confirmation(null)}
 			</div>
-			{@render confirmation(null)}
-		</div>
+		</details>
 	{/if}
 </section>
 
 <style>
-	h2,
-	h3,
+	.recordings h2 {
+		margin: 0;
+		font-size: var(--type-h3);
+	}
+
+	.recordings h2:focus {
+		outline: none;
+	}
+
 	p {
 		margin: 0;
 	}
 
-	h3 {
-		margin-bottom: 0.6rem;
+	.muted {
+		color: var(--ink-muted);
+		font-size: var(--type-ui);
 	}
 
 	.message {
-		min-height: 1lh;
+		font-size: var(--type-ui);
+		font-weight: 600;
 		color: var(--status-success);
 	}
 
@@ -351,20 +363,21 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		border-top: 1px solid var(--border-subtle);
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	li {
 		display: flex;
 		flex-direction: column;
-		gap: 0.6rem;
-		padding: 1rem 0;
-		border-bottom: 1px solid var(--border-subtle);
+		gap: 0.45rem;
+		padding: 0.9rem 0;
+		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.prompt-text {
 		color: var(--ink-primary);
-		font-size: 1.05rem;
+		font-size: 1.04rem;
+		line-height: 1.55;
 		overflow-wrap: anywhere;
 	}
 
@@ -372,19 +385,111 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.4rem 1rem;
+		gap: 0.35rem 0.5rem;
 		font-size: var(--type-meta);
 		color: var(--ink-muted);
 		font-variant-numeric: tabular-nums;
 	}
 
-	audio {
-		width: 100%;
+	.status-word {
+		font-weight: 600;
 	}
 
-	.btn {
-		white-space: normal;
+	.status-word.tone-neutral {
+		color: var(--ink-secondary);
+	}
+
+	.status-word.tone-success {
+		color: var(--status-success);
+	}
+
+	.status-word.tone-danger {
+		color: var(--status-danger);
+	}
+
+	.dot {
+		opacity: 0.5;
+	}
+
+	audio {
+		width: 100%;
+		margin-top: 0.2rem;
+	}
+
+	.row-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem 0.5rem;
+	}
+
+	.row-actions .btn {
 		min-height: 44px;
+		padding: 0.45rem 0.95rem;
+		white-space: normal;
+	}
+
+	.row-more {
+		display: inline-block;
+	}
+
+	.row-more summary {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		min-height: 44px;
+		padding: 0 0.65rem;
+		font-size: var(--type-meta);
+		font-weight: 600;
+		color: var(--ink-muted);
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.row-more summary::-webkit-details-marker,
+	.all-more summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.mini-chevron {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		transition: transform var(--motion-spatial-fast);
+	}
+
+	.row-more[open] > summary .mini-chevron,
+	.all-more[open] > summary .mini-chevron {
+		transform: rotate(180deg);
+	}
+
+	.row-more-items {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		padding-top: 0.35rem;
+	}
+
+	.all-more {
+		padding-top: 0.25rem;
+	}
+
+	.all-more summary {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		min-height: 44px;
+		font-size: var(--type-meta);
+		font-weight: 600;
+		color: var(--ink-muted);
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.all-actions {
+		padding-top: 0.4rem;
 	}
 
 	.self-start {
