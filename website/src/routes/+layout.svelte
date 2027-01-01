@@ -6,6 +6,8 @@
 	import Footer from '$lib/components/Footer.svelte';
 	import { initPreferences } from '$lib/preferences.svelte';
 	import { installPressFeedback } from '$lib/pressFeedback';
+	import { shareCard } from '$lib/share';
+	import { page } from '$app/state';
 
 	interface Props {
 		data: LayoutData;
@@ -17,6 +19,10 @@
 		untrack(() => data.initialLocale),
 		untrack(() => data.initialTheme)
 	);
+
+	// Networks read only full addresses for the picture of a shared link.
+	const origin = $derived(data.siteConfig.appUrl || page.url.origin);
+	const share = $derived(shareCard(page.url.pathname));
 
 	// First visit without a saved choice: follow the OS colour scheme (not persisted).
 	$effect(() => {
@@ -41,12 +47,14 @@
 	/>
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Akshar (अक्षर)" />
-	<meta property="og:title" content="Akshar (अक्षर) - Open-Source Offline Nepali Keyboard" />
-	<meta
-		property="og:description"
-		content="Your language. Your keyboard. Your privacy. Free, ad-free, offline-first Nepali and English keyboard for Android with Bakaman, Romanized, Unicode Phonetic, Alphabet, and stickers."
-	/>
-	<meta property="og:image" content="/screenshots/akshar-collage.png" />
+	<meta property="og:title" content={share.title} />
+	<meta property="og:description" content={share.description} />
+	<meta property="og:url" content={`${origin}${page.url.pathname}`} />
+	<meta property="og:image" content={`${origin}${share.image}`} />
+	<meta property="og:image:type" content="image/jpeg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content={share.title} />
 	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
