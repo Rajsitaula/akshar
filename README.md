@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/akshar-logo.svg" alt="Akshar (अक्षर) Logo" width="88" height="88">
+  <a href="https://projectakshar.org"><img src="docs/assets/readme/hero.webp" alt="Three phones with the Akshar (अक्षर) Nepali keyboard: Everest night theme, the default theme typing Nepali, and the Bakaman layout in the Dhaka theme" width="100%"></a>
 </p>
 
 <h1 align="center">Akshar (अक्षर) - Open Nepali Keyboard &amp; Language Ecosystem</h1>
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="#download-android-alpha-v090-alpha3"><strong>Download</strong></a> &middot;
+  <a href="#download-android-alpha-v090-alpha5"><strong>Download</strong></a> &middot;
   <a href="#see-it-in-action"><strong>See It In Action</strong></a> &middot;
   <a href="#supported-keyboard-layouts"><strong>Layouts</strong></a> &middot;
   <a href="#feature-snapshot"><strong>Features</strong></a> &middot;
@@ -33,19 +33,22 @@
 ## See It In Action
 
 <p align="center">
-  <img src="docs/assets/readme/typing-romanized.gif" alt="Typing 'mero desh nepal ramro chha' on the Akshar Romanized layout and getting मेरो देश नेपाल राम्रो छ" width="380">
-  &nbsp;&nbsp;
-  <img src="docs/assets/readme/layouts.gif" alt="Switching between the Bakaman, Romanized, Nepali Alphabet and English layouts" width="380">
+  <img src="docs/assets/readme/typing.gif" alt="Typing 'mero desh nepal ramro chha' on the Romanized layout and getting मेरो देश नेपाल राम्रो छ" width="49%">
+  <img src="docs/assets/readme/layouts.gif" alt="Switching between the Romanized, Bakaman, Nepali Alphabet and English layouts" width="49%">
 </p>
 <p align="center">
-  <sub><b>Left:</b> Romanized typing turns <code>mero desh nepal ramro chha</code> into <code>मेरो देश नेपाल राम्रो छ</code>. <b>Right:</b> one tap on the flag button cycles layouts.</sub>
+  <sub><b>Left:</b> type <code>mero desh nepal ramro chha</code>, get <code>मेरो देश नेपाल राम्रो छ</code>. <b>Right:</b> one tap on the flag button changes the layout.</sub>
 </p>
 
-| Bikram Sambat calendar | Emoji | Nepali stickers | Quick actions |
-| :---: | :---: | :---: | :---: |
-| ![Bikram Sambat month calendar with AD dates](docs/assets/readme/calendar.png) | ![Emoji picker](docs/assets/readme/emoji.png) | ![Original Nepali character stickers](docs/assets/readme/stickers.png) | ![Quick actions: clipboard, handwriting, undo, redo, settings, floating](docs/assets/readme/quick-actions.png) |
+| Bikram Sambat calendar | Nepali stickers | Emoji |
+| :---: | :---: | :---: |
+| ![Bikram Sambat month calendar with AD dates](docs/assets/readme/calendar.webp) | ![Original Nepali character stickers](docs/assets/readme/stickers.webp) | ![Emoji picker with search in Nepali, Romanized or English](docs/assets/readme/emoji.webp) |
 
-<sub>Captured on an Android emulator from a debug build of the current source, so details can differ slightly from the latest release.</sub>
+<p align="center">
+  <img src="docs/assets/readme/themes.webp" alt="Eight of the Nepali themes: Everest, Dashain, Dhaka, Rhododendron, Tihar, Chandra Surya, Shivaratri and Jhanda" width="100%">
+</p>
+
+<sub>Taken from the web keyboard at <a href="https://projectakshar.org/keyboard">projectakshar.org/keyboard</a>, which shares its typing rules, dictionary, layouts and themes with the app. Details can differ from the latest Android release.</sub>
 
 ---
 
