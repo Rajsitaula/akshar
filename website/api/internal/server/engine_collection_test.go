@@ -41,6 +41,7 @@ func TestSnapshotCarriesEveryModeAndTheVoiceManifest(t *testing.T) {
 		"taskKey": "test-romanized", "mode": "voice_prompt", "sourceId": "akshar-starter",
 		"payload": map[string]any{"kind": "romanized", "text": shown, "reference": reference, "minSeconds": 1, "maxSeconds": 15},
 	}), 201).str("task", "id")
+	admin.want(admin.post("/api/v1/admin/tasks/"+taskID+"/publish", map[string]any{}), 200)
 	consent := author.want(author.get("/api/v1/voice/consent"), 200)
 	made := author.want(author.post("/api/v1/voice/recordings", map[string]any{
 		"taskId": taskID,
