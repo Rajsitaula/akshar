@@ -52,6 +52,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "akshar-win-host"
+version = "0.1.0"
+dependencies = [
+ "akshar-core",
+ "akshar-desktop",
+ "akshar-session",
+ "akshar-win-proto",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "akshar-win-proto"
 version = "0.1.0"
 

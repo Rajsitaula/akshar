@@ -1,0 +1,41 @@
+# Copyright (C) 2026 The Akshar Contributors
+# Licensed under the Apache License, Version 2.0
+
+[package]
+name = "akshar-win-host"
+description = "Per-user Windows input host process holding AksharEngine, sessions, settings, and learning"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "akshar-win-host"
+path = "src/main.rs"
+
+[features]
+default = []
+# Development-only word-table engine forwarded to akshar-desktop for fast tests.
+dev-word-table-engine = ["akshar-desktop/dev-word-table-engine"]
+
+[dependencies]
+akshar-core = { path = "../akshar-core" }
+akshar-desktop = { path = "../akshar-desktop" }
+akshar-session = { path = "../akshar-session" }
+akshar-win-proto = { path = "../akshar-win-proto" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
+
+[lints]
+workspace = true
