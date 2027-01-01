@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The Akshar Contributors
+  Licensed under the Apache License, Version 2.0
+-->
+<component>
+    <name>org.freedesktop.IBus.Akshar</name>
+    <description>Akshar Nepali Input Method</description>
+    <exec>@LIBEXECDIR@/ibus-engine-akshar --ibus</exec>
+    <version>@VERSION@</version>
+    <author>The Akshar Contributors</author>
+    <license>Apache-2.0</license>
+    <homepage>https://github.com/Rajsitaula/nepali-keyboard</homepage>
+    <textdomain>akshar</textdomain>
+    <engines>
+        <engine>
+            <name>akshar-ne</name>
+            <language>ne</language>
+            <license>Apache-2.0</license>
+            <author>The Akshar Contributors</author>
+            <layout>default</layout>
+            <longname>Akshar Nepali</longname>
+            <description>Akshar Romanized and direct Devanagari keyboard for Nepali</description>
+            <symbol>ने</symbol>
+            <icon>input-keyboard</icon>
+            <icon_prop_key>Akshar.Mode</icon_prop_key>
+            <rank>50</rank>
+        </engine>
+    </engines>
+</component>

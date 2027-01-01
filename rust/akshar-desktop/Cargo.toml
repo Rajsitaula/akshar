@@ -1,0 +1,25 @@
+# Copyright (C) 2026 The Akshar Contributors
+# Licensed under the Apache License, Version 2.0
+
+[package]
+name = "akshar-desktop"
+description = "Shared desktop asset loading, settings, and learning persistence for Akshar on Linux, Windows, and macOS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Development-only short word-table engine used for desktop host bring-up and
+# automated tests while akshar-core subsystems are still being merged.
+# Always off by default and never enabled in release packaging.
+dev-word-table-engine = []
+
+[dependencies]
+akshar-core = { path = "../akshar-core" }
+akshar-session = { path = "../akshar-session" }
+memmap2 = "0.9"
+
+[lints]
+workspace = true

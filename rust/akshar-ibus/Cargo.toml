@@ -1,0 +1,40 @@
+# Copyright (C) 2026 The Akshar Contributors
+# Licensed under the Apache License, Version 2.0
+
+[package]
+name = "akshar-ibus"
+description = "Linux IBus input method engine for Akshar speaking D-Bus via pure Rust zbus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ibus-engine-akshar"
+path = "src/main.rs"
+
+[[example]]
+name = "measure_dbus"
+path = "examples/measure_dbus.rs"
+required-features = ["dev-word-table-engine"]
+
+[features]
+default = []
+# Development-only word-table engine forwarded to akshar-desktop for local
+# integration tests and latency/memory measurements until akshar-core merges.
+# Off by default and never enabled in release packaging.
+dev-word-table-engine = ["akshar-desktop/dev-word-table-engine"]
+
+[dependencies]
+akshar-core = { path = "../akshar-core" }
+akshar-desktop = { path = "../akshar-desktop" }
+akshar-session = { path = "../akshar-session" }
+tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "time"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+
+[dev-dependencies]
+futures-lite = "2"
+tokio = { version = "1", features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true
