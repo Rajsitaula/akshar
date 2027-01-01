@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.editorInstance
 import dev.patrickgold.florisboard.ime.ImeUiMode
 import dev.patrickgold.florisboard.ime.editor.OperationUnit
@@ -67,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.florisboard.lib.compose.florisHorizontalScroll
+import org.florisboard.lib.compose.stringRes
 import org.florisboard.lib.snygg.ui.SnyggBox
 import org.florisboard.lib.snygg.ui.SnyggButton
 import org.florisboard.lib.snygg.ui.SnyggChip
@@ -159,7 +161,7 @@ fun HandwritingInputPanel(
             ) {
                 SnyggIcon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back to keyboard",
+                    contentDescription = stringRes(R.string.akshar__a11y__back_to_keyboard),
                 )
             }
 
@@ -200,7 +202,7 @@ fun HandwritingInputPanel(
             ) {
                 SnyggIcon(
                     imageVector = Icons.AutoMirrored.Filled.Undo,
-                    contentDescription = "Undo stroke",
+                    contentDescription = stringRes(R.string.akshar__a11y__handwriting_undo),
                 )
             }
 
@@ -216,7 +218,7 @@ fun HandwritingInputPanel(
             ) {
                 SnyggIcon(
                     imageVector = Icons.Default.DeleteSweep,
-                    contentDescription = "Clear canvas",
+                    contentDescription = stringRes(R.string.akshar__a11y__handwriting_clear),
                 )
             }
         }
@@ -359,7 +361,7 @@ fun HandwritingInputPanel(
             ) {
                 SnyggIcon(
                     imageVector = Icons.Default.SpaceBar,
-                    contentDescription = "Space",
+                    contentDescription = stringRes(R.string.akshar__a11y__space),
                 )
             }
 
@@ -385,7 +387,7 @@ fun HandwritingInputPanel(
             ) {
                 SnyggIcon(
                     imageVector = Icons.AutoMirrored.Outlined.Backspace,
-                    contentDescription = "Backspace",
+                    contentDescription = stringRes(R.string.akshar__a11y__backspace),
                 )
             }
 
@@ -400,7 +402,7 @@ fun HandwritingInputPanel(
             ) {
                 SnyggIcon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardReturn,
-                    contentDescription = "Enter",
+                    contentDescription = stringRes(R.string.akshar__a11y__enter),
                 )
             }
         }

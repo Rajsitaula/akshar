@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021-2025 The FlorisBoard Contributors
+ * Modified 2026 by The Akshar Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -87,6 +88,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
@@ -190,6 +195,23 @@ fun ClipboardInputLayout(
             val sizeModifier = Modifier
                 .sizeIn(maxHeight = FlorisImeSizing.smartbarHeight)
                 .aspectRatio(1f)
+            val backToKeyboardDesc = stringRes(R.string.akshar__a11y__back_to_keyboard)
+            val historyToggleDesc = stringRes(
+                if (historyEnabled) {
+                    R.string.akshar__a11y__clipboard_history_on
+                } else {
+                    R.string.akshar__a11y__clipboard_history_off
+                }
+            )
+            val clearHistoryDesc = stringRes(R.string.akshar__clipboard__clear_history__label)
+            val filterToggleDesc = stringRes(
+                if (!isFilterRowShown) {
+                    R.string.akshar__a11y__clipboard_filters_show
+                } else {
+                    R.string.akshar__a11y__clipboard_filters_hide
+                }
+            )
+            val backspaceDesc = stringRes(R.string.akshar__a11y__backspace)
             SnyggIconButton(
                 elementName = FlorisImeUi.ClipboardHeaderButton.elementName,
                 onClick = { keyboardManager.activeState.imeUiMode = ImeUiMode.TEXT },
@@ -197,6 +219,7 @@ fun ClipboardInputLayout(
             ) {
                 SnyggIcon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = backToKeyboardDesc,
                 )
             }
             SnyggText(
@@ -216,6 +239,7 @@ fun ClipboardInputLayout(
                     } else {
                         Icons.Default.ToggleOff
                     },
+                    contentDescription = historyToggleDesc,
                 )
             }
             SnyggIconButton(
@@ -226,6 +250,7 @@ fun ClipboardInputLayout(
             ) {
                 SnyggIcon(
                     imageVector = Icons.Default.DeleteSweep,
+                    contentDescription = clearHistoryDesc,
                 )
             }
             SnyggIconButton(
@@ -240,15 +265,22 @@ fun ClipboardInputLayout(
                     } else {
                         Icons.Default.FilterListOff
                     },
+                    contentDescription = filterToggleDesc,
                 )
             }
             KeyboardLikeButton(
-                modifier = sizeModifier,
+                modifier = sizeModifier.semantics(mergeDescendants = true) {
+                    contentDescription = backspaceDesc
+                    role = Role.Button
+                },
                 inputEventDispatcher = keyboardManager.inputEventDispatcher,
                 keyData = TextKeyData.DELETE,
                 elementName = FlorisImeUi.ClipboardHeaderButton.elementName,
             ) {
-                SnyggIcon(imageVector = Icons.AutoMirrored.Outlined.Backspace)
+                SnyggIcon(
+                    imageVector = Icons.AutoMirrored.Outlined.Backspace,
+                    contentDescription = null,
+                )
             }
         }
     }

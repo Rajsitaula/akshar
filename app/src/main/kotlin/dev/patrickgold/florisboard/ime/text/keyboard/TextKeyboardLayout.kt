@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -366,14 +367,72 @@ private fun TextKeyButton(
     }
     val isNepaliJoinerKey = keyCode == KeyCode.ZERO_WIDTH_JOINER ||
         (keyCode == KeyCode.HALF_SPACE && key.computedData.label != "half_space")
-    val customKeyA11y = when {
-        keyCode == KeyCode.LANGUAGE_SWITCH -> stringRes(
+    val a11yTarget = AksharKeyAccessibility.resolveTarget(
+        keyCode = keyCode,
+        label = key.label,
+        hasIcon = key.foregroundImageVector != null,
+        isNepaliJoinerKey = isNepaliJoinerKey,
+        shiftState = evaluator.state.inputShiftState,
+        imeAction = evaluator.editorInfo.imeOptions.action,
+        flagNoEnterAction = evaluator.editorInfo.imeOptions.flagNoEnterAction,
+        isMultiLine = evaluator.editorInfo.inputAttributes.flagTextMultiLine,
+        spaceBarMode = spaceBarMode,
+        isIncognitoMode = evaluator.state.isIncognitoMode,
+        isKanaKata = evaluator.state.isKanaKata,
+        isCharHalfWidth = evaluator.state.isCharHalfWidth,
+    )
+    val customKeyA11y = when (a11yTarget) {
+        KeyA11yTarget.LANGUAGE_SWITCH -> stringRes(
             R.string.akshar__a11y__language_switch,
             "layout" to AksharSubtypeDisplay.accessibilityLabel(evaluator.subtype),
         )
-        keyCode == KeyCode.ZERO_WIDTH_JOINER -> stringRes(R.string.akshar__a11y__zwj)
-        isNepaliJoinerKey -> stringRes(R.string.akshar__a11y__zwnj)
-        else -> key.label?.let { PreetiHalfShiftKeyMapper.accessibleKeyDescription(it) }
+        KeyA11yTarget.ZWJ -> stringRes(R.string.akshar__a11y__zwj)
+        KeyA11yTarget.ZWNJ -> stringRes(R.string.akshar__a11y__zwnj)
+        KeyA11yTarget.SPACE -> stringRes(R.string.akshar__a11y__space)
+        KeyA11yTarget.ENTER -> stringRes(R.string.akshar__a11y__enter)
+        KeyA11yTarget.ENTER_DONE -> stringRes(R.string.action__done)
+        KeyA11yTarget.ENTER_GO -> stringRes(R.string.akshar__a11y__enter_go)
+        KeyA11yTarget.ENTER_NEXT -> stringRes(R.string.akshar__a11y__enter_next)
+        KeyA11yTarget.ENTER_PREVIOUS -> stringRes(R.string.akshar__a11y__enter_previous)
+        KeyA11yTarget.ENTER_SEARCH -> stringRes(R.string.akshar__a11y__enter_search)
+        KeyA11yTarget.ENTER_SEND -> stringRes(R.string.akshar__a11y__enter_send)
+        KeyA11yTarget.SHIFT -> stringRes(R.string.akshar__a11y__shift)
+        KeyA11yTarget.SHIFT_ACTIVE -> stringRes(R.string.akshar__a11y__shift_active)
+        KeyA11yTarget.CAPS_LOCK -> stringRes(R.string.akshar__a11y__caps_lock)
+        KeyA11yTarget.BACKSPACE -> stringRes(R.string.akshar__a11y__backspace)
+        KeyA11yTarget.FORWARD_DELETE -> stringRes(R.string.quick_action__forward_delete)
+        KeyA11yTarget.ARROW_LEFT -> stringRes(R.string.quick_action__arrow_left)
+        KeyA11yTarget.ARROW_RIGHT -> stringRes(R.string.quick_action__arrow_right)
+        KeyA11yTarget.ARROW_UP -> stringRes(R.string.quick_action__arrow_up)
+        KeyA11yTarget.ARROW_DOWN -> stringRes(R.string.quick_action__arrow_down)
+        KeyA11yTarget.CLIPBOARD_COPY -> stringRes(R.string.quick_action__clipboard_copy)
+        KeyA11yTarget.CLIPBOARD_CUT -> stringRes(R.string.quick_action__clipboard_cut)
+        KeyA11yTarget.CLIPBOARD_PASTE -> stringRes(R.string.quick_action__clipboard_paste)
+        KeyA11yTarget.CLIPBOARD_SELECT_ALL -> stringRes(R.string.quick_action__clipboard_select_all)
+        KeyA11yTarget.CLIPBOARD_CLEAR_PRIMARY_CLIP -> stringRes(R.string.quick_action__clipboard_clear_primary_clip)
+        KeyA11yTarget.ONE_HANDED_MODE -> stringRes(R.string.quick_action__one_handed_mode)
+        KeyA11yTarget.FLOATING_WINDOW_MODE -> stringRes(R.string.quick_action__floating_window_mode)
+        KeyA11yTarget.RESIZE_MODE -> stringRes(R.string.quick_action__resize_mode)
+        KeyA11yTarget.VOICE_INPUT -> stringRes(R.string.quick_action__voice_input)
+        KeyA11yTarget.HIDE_KEYBOARD -> stringRes(R.string.quick_action__ime_hide_ui)
+        KeyA11yTarget.EMOJI_PANEL -> stringRes(R.string.quick_action__ime_ui_mode_media)
+        KeyA11yTarget.STICKERS_PANEL -> stringRes(R.string.quick_action__ime_ui_mode_stickers)
+        KeyA11yTarget.CLIPBOARD_PANEL -> stringRes(R.string.quick_action__ime_ui_mode_clipboard)
+        KeyA11yTarget.HANDWRITING_PANEL -> stringRes(R.string.quick_action__ime_ui_mode_handwriting)
+        KeyA11yTarget.TEXT_EDITING_PANEL -> stringRes(R.string.quick_action__ime_ui_mode_text_editing)
+        KeyA11yTarget.NEPALI_UTILITIES_PANEL -> stringRes(R.string.quick_action__ime_ui_mode_nepali_utilities)
+        KeyA11yTarget.SETTINGS -> stringRes(R.string.quick_action__settings)
+        KeyA11yTarget.UNDO -> stringRes(R.string.quick_action__undo)
+        KeyA11yTarget.REDO -> stringRes(R.string.quick_action__redo)
+        KeyA11yTarget.MORE_ACTIONS -> stringRes(R.string.quick_action__toggle_actions_overflow)
+        KeyA11yTarget.INCOGNITO_ON -> stringRes(R.string.akshar__a11y__incognito_on)
+        KeyA11yTarget.INCOGNITO_OFF -> stringRes(R.string.akshar__a11y__incognito_off)
+        KeyA11yTarget.TOGGLE_AUTOCORRECT -> stringRes(R.string.quick_action__toggle_autocorrect)
+        KeyA11yTarget.KANA_SWITCH_TO_HIRA -> stringRes(R.string.akshar__a11y__kana_switcher_kata)
+        KeyA11yTarget.KANA_SWITCH_TO_KATA -> stringRes(R.string.akshar__a11y__kana_switcher_hira)
+        KeyA11yTarget.CHAR_WIDTH_TO_HALF -> stringRes(R.string.akshar__a11y__char_width_full)
+        KeyA11yTarget.CHAR_WIDTH_TO_FULL -> stringRes(R.string.akshar__a11y__char_width_half)
+        null -> key.label?.let { PreetiHalfShiftKeyMapper.accessibleKeyDescription(it) }
     }
     SnyggBox(
         FlorisImeUi.Key.elementName,
@@ -412,7 +471,8 @@ private fun TextKeyButton(
                     modifier = Modifier
                         .wrapContentSize()
                         .padding(horizontal = 4.dp)
-                        .align(Alignment.Center),
+                        .align(Alignment.Center)
+                        .clearAndSetSemantics {},
                     text = customLabel,
                     color = LocalContentColor.current.copy(alpha = 0.28f),
                     fontSize = if (isLatinWatermark) 11.sp else 13.sp,
@@ -440,10 +500,12 @@ private fun TextKeyButton(
                 )
             } else {
                 val isSpaceKey = key.computedData.code == KeyCode.SPACE || key.computedData.code == KeyCode.CJK_SPACE
+                val hideDecorativeSpaceGlyph = isSpaceKey && spaceBarMode == SpaceBarMode.SPACE_BAR_KEY
                 SnyggText(
                     modifier = Modifier
                         .wrapContentSize()
                         .let { if (isSpaceKey) it.padding(horizontal = 4.dp) else it }
+                        .let { if (hideDecorativeSpaceGlyph) it.clearAndSetSemantics {} else it }
                         .align(if (isTelPadKey) BiasAlignment(-0.5f, 0f) else Alignment.Center),
                     text = customLabel,
                 )
