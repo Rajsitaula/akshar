@@ -84,11 +84,11 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.45rem;
-		min-height: 40px;
-		padding: 0.42rem 0.9rem;
+		min-height: 44px;
+		padding: 0.45rem 0.95rem;
 		border-radius: var(--shape-morph-active);
-		border: 1px solid var(--outline-hairline);
-		background: var(--surface-container-low);
+		border: 1px solid transparent;
+		background: var(--surface-container);
 		color: var(--ink-primary);
 		font-family: inherit;
 		text-align: left;
@@ -104,8 +104,8 @@
 	}
 
 	.m3e-toggle-chip.has-desc {
-		padding: 0.65rem 1rem;
-		border-radius: var(--radius-md);
+		padding: 0.7rem 1.05rem;
+		border-radius: var(--radius-lg);
 		align-items: flex-start;
 	}
 
@@ -117,16 +117,20 @@
 	}
 
 	.m3e-toggle-chip.has-desc.checked {
-		border-radius: var(--radius-xl);
+		border-radius: var(--radius-2xl);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
 		.m3e-toggle-chip:hover:not(:disabled):not(.checked) {
-			background: var(--surface-container);
+			background: var(--surface-container-high);
 		}
 	}
 
 	.m3e-toggle-chip:active:not(:disabled) {
+		border-radius: var(--radius-sm);
+	}
+
+	.m3e-toggle-chip:focus-visible:active:not(:disabled) {
 		transform: scale(0.97);
 	}
 
@@ -195,9 +199,9 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.85rem;
-		min-height: 44px;
-		padding: 0.45rem 0.75rem;
-		border-radius: var(--radius-md);
+		min-height: 48px;
+		padding: 0.5rem 0.8rem;
+		border-radius: var(--radius-lg);
 		border: 1px solid transparent;
 		background: transparent;
 		color: var(--ink-primary);
@@ -212,14 +216,20 @@
 	}
 
 	.m3e-switch-row.has-desc {
-		padding: 0.65rem 0.9rem;
+		padding: 0.7rem 1rem;
 		background: var(--surface-container-low);
-		border-color: var(--outline-hairline);
+		border-color: transparent;
 	}
 
 	.m3e-switch-row.has-desc.checked {
-		border-radius: var(--radius-xl);
+		border-radius: var(--radius-2xl);
 		background: var(--surface-container);
+	}
+
+	@media (pointer: coarse), (max-width: 47.99rem) {
+		.m3e-toggle-chip {
+			min-height: 48px;
+		}
 	}
 
 	@media (hover: hover) and (pointer: fine) {

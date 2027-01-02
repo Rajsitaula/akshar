@@ -104,9 +104,9 @@
 
 <style>
 	.site-footer {
-		border-top: 1px solid var(--outline-hairline);
+		border-top: 1px solid transparent;
 		background: var(--surface-container-low);
-		padding: clamp(2.75rem, 5vw, 3.75rem) 0 2rem;
+		padding: clamp(2.75rem, 5vw, 3.75rem) 0 2.25rem;
 	}
 
 	.inner,
@@ -125,6 +125,7 @@
 	.brand {
 		display: inline-flex;
 		align-items: center;
+		min-height: 48px;
 		gap: 0.55rem;
 		font-family: var(--font-display);
 		font-size: 1.15rem;
@@ -142,7 +143,7 @@
 	}
 
 	.tagline {
-		margin: 0.75rem 0 1.05rem;
+		margin: 0.45rem 0 1.05rem;
 		font-size: 0.92rem;
 		line-height: 1.55;
 		color: var(--ink-secondary);
@@ -157,7 +158,7 @@
 	}
 
 	.support-body {
-		margin: 0.6rem 0 0;
+		margin: 0.65rem 0 0;
 		font-size: var(--type-meta);
 		color: var(--ink-muted);
 		max-width: 34ch;
@@ -167,10 +168,10 @@
 	.col h2 {
 		font-family: var(--font-ui);
 		font-size: 0.86rem;
-		font-weight: 600;
+		font-weight: 700;
 		letter-spacing: 0;
 		color: var(--ink-primary);
-		margin-bottom: 0.65rem;
+		margin-bottom: 0.55rem;
 	}
 
 	.col ul {
@@ -179,15 +180,16 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.12rem;
+		gap: 0.05rem;
 	}
 
 	.col a {
 		display: inline-flex;
-		min-height: 32px;
+		min-height: 36px;
 		align-items: center;
 		color: var(--ink-secondary);
 		font-size: 0.9rem;
+		border-radius: var(--radius-sm);
 		transition: color var(--motion-effects-fast);
 	}
 
@@ -212,13 +214,24 @@
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.45rem 1.35rem;
+		align-items: center;
+		gap: 0.35rem 1.35rem;
 		font-size: var(--type-meta);
 		color: var(--ink-muted);
 	}
 
 	.meta a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 36px;
 		color: var(--ink-secondary);
+	}
+
+	@media (pointer: coarse), (max-width: 47.99rem) {
+		.col a,
+		.meta a {
+			min-height: 48px;
+		}
 	}
 
 	@media (max-width: 63.99rem) {
@@ -227,6 +240,12 @@
 		}
 		.brand-col {
 			grid-column: 1 / -1;
+		}
+	}
+
+	@media (prefers-contrast: more) {
+		.site-footer {
+			border-top-color: var(--border-control);
 		}
 	}
 </style>

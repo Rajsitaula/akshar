@@ -108,8 +108,7 @@
 			{#each navItems as item (item.href)}
 				<a
 					href={item.href}
-					class="nav-link"
-					class:active={isActive(item.href)}
+					class={['nav-link', isActive(item.href) && 'active']}
 					aria-current={isActive(item.href) ? 'page' : undefined}
 					data-sveltekit-reload={item.reload ? '' : undefined}>{item.label}</a
 				>
@@ -136,13 +135,13 @@
 					aria-label={prefs.theme === 'dark' ? t.nav.themeToLight : t.nav.themeToDark}
 				>
 					{#if prefs.theme === 'dark'}
-						<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"
+						<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
 							><circle cx="12" cy="12" r="4.2" /><path
 								d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"
 							/></svg
 						>
 					{:else}
-						<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"
+						<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
 							><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z" /></svg
 						>
 					{/if}
@@ -153,15 +152,13 @@
 				{#if session.isModerator}
 					<a
 						href="/moderate"
-						class="nav-link moderate"
-						class:active={isActive('/moderate')}
+						class={['nav-link moderate', isActive('/moderate') && 'active']}
 						aria-current={isActive('/moderate') ? 'page' : undefined}>{moderateLabel}</a
 					>
 				{/if}
 				<a
 					href="/profile"
-					class="nav-link profile hide-md"
-					class:active={isActive('/profile')}
+					class={['nav-link profile hide-md', isActive('/profile') && 'active']}
 					aria-current={isActive('/profile') ? 'page' : undefined}
 				>
 					<span class="initial" aria-hidden="true">{initial}</span>{profileLabel}
@@ -174,14 +171,14 @@
 
 			<button
 				type="button"
-				class="menu-btn"
+				class={['menu-btn', drawerOpen && 'open']}
 				bind:this={menuButton}
 				aria-expanded={drawerOpen}
 				aria-controls="mobile-drawer"
 				aria-label={drawerOpen ? t.nav.close : t.nav.menu}
 				onclick={() => (drawerOpen ? closeDrawer() : openDrawer())}
 			>
-				<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+				<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
 					{#if drawerOpen}
 						<path d="M6 6l12 12M18 6L6 18" />
 					{:else}
@@ -209,7 +206,7 @@
 			{#each navItems as item (item.href)}
 				<a
 					href={item.href}
-					class:active={isActive(item.href)}
+					class={[isActive(item.href) && 'active']}
 					aria-current={isActive(item.href) ? 'page' : undefined}
 					data-sveltekit-reload={item.reload ? '' : undefined}
 					onclick={() => closeDrawer(false)}>{item.label}</a
@@ -248,7 +245,6 @@
 		backdrop-filter: blur(20px) saturate(180%);
 		-webkit-backdrop-filter: blur(20px) saturate(180%);
 		border-bottom: 1px solid var(--surface-chrome-border);
-		box-shadow: inset 0 1px 0 var(--surface-chrome-highlight);
 	}
 
 	@media (prefers-reduced-transparency: reduce) {
@@ -266,13 +262,14 @@
 		padding: 0 var(--gutter);
 		display: flex;
 		align-items: center;
-		gap: 0.9rem;
+		gap: 0.75rem;
 	}
 
 	.brand {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.55rem;
+		min-height: 48px;
+		gap: 0.5rem;
 		color: var(--ink-primary);
 		text-decoration: none;
 		flex-shrink: 0;
@@ -285,18 +282,18 @@
 	.brand-text {
 		display: inline-flex;
 		align-items: baseline;
-		gap: 0.4rem;
+		gap: 0.35rem;
 		font-family: var(--font-display);
 		line-height: 1;
 	}
 
 	.brand-text strong {
-		font-size: 1.15rem;
-		font-weight: 700;
+		font-size: 1.12rem;
+		font-weight: 800;
 	}
 
 	.brand-text span {
-		font-size: 1rem;
+		font-size: 0.98rem;
 		font-weight: 500;
 		color: var(--ink-muted);
 	}
@@ -311,11 +308,11 @@
 	.nav-link {
 		display: inline-flex;
 		align-items: center;
-		min-height: 36px;
-		padding: 0.35rem 0.72rem;
+		min-height: 40px;
+		padding: 0.36rem 0.78rem;
 		border-radius: var(--radius-pill);
 		color: var(--ink-secondary);
-		font-size: 0.87rem;
+		font-size: 0.88rem;
 		font-weight: 500;
 		line-height: 1.25;
 		white-space: nowrap;
@@ -334,6 +331,10 @@
 		}
 	}
 
+	.nav-link:active {
+		border-radius: var(--shape-morph-active);
+	}
+
 	/* M3 Expressive secondary-container active pill */
 	.nav-link.active {
 		background: var(--secondary-container);
@@ -348,8 +349,8 @@
 	.initial {
 		display: grid;
 		place-items: center;
-		width: 1.55rem;
-		height: 1.55rem;
+		width: 1.6rem;
+		height: 1.6rem;
 		border-radius: var(--radius-pill);
 		background: var(--surface-container-high);
 		color: var(--ink-primary);
@@ -380,11 +381,11 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-width: 38px;
-		height: 36px;
-		padding: 0 0.62rem;
-		border: 1px solid var(--outline-hairline);
-		background: var(--surface-container-low);
+		min-width: 40px;
+		height: 40px;
+		padding: 0 0.65rem;
+		border: 1px solid transparent;
+		background: var(--surface-container);
 		color: var(--ink-primary);
 		cursor: pointer;
 		white-space: nowrap;
@@ -416,19 +417,19 @@
 
 	@media (hover: hover) and (pointer: fine) {
 		.cluster-btn:hover {
-			background: var(--surface-container);
+			background: var(--surface-container-high);
 		}
 	}
 
 	.cluster-btn:active {
-		transform: scale(0.96);
+		border-radius: var(--shape-morph-active);
 	}
 
 	.cluster-btn svg,
 	.menu-btn svg {
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.8;
+		stroke-width: 1.85;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
@@ -445,22 +446,29 @@
 	.menu-btn {
 		display: inline-grid;
 		place-items: center;
-		width: 40px;
-		height: 40px;
+		width: 48px;
+		height: 48px;
 		padding: 0;
 		border-radius: var(--radius-pill);
-		border: 1px solid var(--outline-hairline);
-		background: var(--surface-container-low);
+		border: 1px solid transparent;
+		background: var(--surface-container);
 		color: var(--ink-primary);
 		cursor: pointer;
 		touch-action: manipulation;
 		transition:
 			background-color var(--motion-effects-fast),
-			transform var(--motion-effects-fast);
+			border-radius var(--motion-spatial-fast),
+			color var(--motion-effects-fast);
+	}
+
+	.menu-btn.open {
+		border-radius: var(--shape-morph-active);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 	}
 
 	.menu-btn:active {
-		transform: scale(0.96);
+		border-radius: var(--shape-morph-active);
 	}
 
 	.drawer {
@@ -471,10 +479,10 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		background: var(--surface-canvas);
-		padding: 1.25rem var(--gutter) 2.25rem;
+		padding: 1.25rem var(--gutter) 2.5rem;
 		display: flex;
 		flex-direction: column;
-		gap: 1.4rem;
+		gap: 1.25rem;
 		animation: drawer-fade var(--motion-effects-default);
 	}
 
@@ -492,26 +500,32 @@
 	.drawer-nav {
 		display: flex;
 		flex-direction: column;
-		gap: 0.25rem;
+		gap: 0.3rem;
 	}
 
 	.drawer-nav a {
 		display: flex;
 		align-items: center;
-		min-height: 48px;
-		padding: 0 1rem;
+		min-height: 52px;
+		padding: 0 1.15rem;
 		border-radius: var(--radius-pill);
 		font-family: var(--font-display);
-		font-size: 1.15rem;
+		font-size: 1.12rem;
 		font-weight: 600;
 		color: var(--ink-primary);
 		text-decoration: none;
-		transition: background-color var(--motion-effects-fast);
+		transition:
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
 	}
 
 	.drawer-nav a:hover {
 		background: var(--surface-container-low);
 		text-decoration: none;
+	}
+
+	.drawer-nav a:active {
+		border-radius: var(--shape-morph-active);
 	}
 
 	.drawer-nav a.active {
@@ -528,19 +542,63 @@
 	.drawer-support {
 		list-style: none;
 		margin: 0;
-		padding: 1rem 0 0;
-		border-top: 1px solid var(--outline-hairline);
+		padding: 0.75rem 1.1rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-low);
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.35rem 1.25rem;
+		gap: 0.15rem 1.25rem;
 	}
 
 	.drawer-support a {
 		display: inline-flex;
-		min-height: 44px;
+		min-height: 48px;
 		align-items: center;
 		color: var(--ink-secondary);
 		font-size: 0.94rem;
+		font-weight: 500;
+	}
+
+	@media (pointer: coarse), (max-width: 47.99rem) {
+		.cluster-btn {
+			height: 48px;
+			min-width: 48px;
+		}
+	}
+
+	@media (max-width: 24rem) {
+		.bar {
+			padding: 0 0.75rem;
+			gap: 0.4rem;
+		}
+
+		.brand img {
+			width: 28px;
+			height: 28px;
+		}
+
+		.brand-text strong {
+			font-size: 0.98rem;
+		}
+
+		.brand-text span {
+			font-size: 0.86rem;
+		}
+
+		.utils {
+			gap: 0.35rem;
+		}
+
+		.cluster-btn.lang {
+			padding: 0 0.45rem;
+			min-width: 48px;
+			font-size: 0.78rem;
+		}
+
+		.cluster-btn.theme-btn {
+			padding: 0;
+			min-width: 44px;
+		}
 	}
 
 	@media (max-width: 39.99rem) {
@@ -569,11 +627,22 @@
 
 	@media (min-width: 74rem) {
 		.nav-link {
-			padding: 0.36rem 0.85rem;
+			padding: 0.38rem 0.88rem;
 			font-size: 0.9rem;
 		}
 		.moderate {
 			display: inline-flex;
+		}
+	}
+
+	@media (prefers-contrast: more) {
+		.site-header {
+			border-bottom-color: var(--border-control);
+		}
+		.cluster-btn,
+		.menu-btn,
+		.drawer-support {
+			border: 1px solid var(--border-control);
 		}
 	}
 </style>

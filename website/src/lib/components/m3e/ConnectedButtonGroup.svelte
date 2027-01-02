@@ -130,15 +130,15 @@
 	}
 
 	.size-sm .seg-btn {
-		min-height: 36px;
-		padding: 0.34rem 0.8rem;
-		font-size: 0.84rem;
+		min-height: 40px;
+		padding: 0.38rem 0.88rem;
+		font-size: 0.85rem;
 	}
 
 	.size-md .seg-btn {
-		min-height: 44px;
-		padding: 0.5rem 1.05rem;
-		font-size: 0.9rem;
+		min-height: 48px;
+		padding: 0.55rem 1.15rem;
+		font-size: 0.92rem;
 	}
 
 	/* M3 Expressive connected geometry: pill ends, tight 4px inner joints */
@@ -159,12 +159,20 @@
 	}
 
 	.seg-btn:active:not(:disabled) {
+		border-radius: var(--shape-morph-active);
+	}
+
+	.seg-btn:focus-visible:active:not(:disabled) {
 		transform: scale(0.97);
 	}
 
 	/* Expressive checked morph: active segment morphs smoothly into a full pill */
 	.seg-btn.active {
 		border-radius: var(--radius-pill);
+	}
+
+	.seg-btn.active:active:not(:disabled) {
+		border-radius: var(--shape-morph-active);
 	}
 
 	.variant-primary .seg-btn.active {
@@ -197,6 +205,12 @@
 	.variant-primary .seg-btn.active .seg-badge {
 		background: rgba(255, 255, 255, 0.22);
 		color: var(--ink-on-accent);
+	}
+
+	@media (pointer: coarse), (max-width: 47.99rem) {
+		.size-sm .seg-btn {
+			min-height: 48px;
+		}
 	}
 
 	@media (prefers-contrast: more) {

@@ -45,9 +45,10 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.35rem;
-		padding: 0.34rem 0.46rem;
+		min-height: 52px;
+		padding: 0.35rem 0.5rem;
 		border-radius: var(--radius-pill);
-		border: 1px solid var(--surface-chrome-border);
+		border: 1px solid transparent;
 		box-shadow: var(--shadow-floating);
 		max-width: 100%;
 	}
@@ -62,7 +63,6 @@
 	.variant-vibrant {
 		background: var(--secondary-container);
 		color: var(--on-secondary-container);
-		border-color: var(--outline-hairline);
 	}
 
 	@media (prefers-reduced-transparency: reduce) {
@@ -70,6 +70,12 @@
 			background: var(--surface-container-low);
 			backdrop-filter: none;
 			-webkit-backdrop-filter: none;
+		}
+	}
+
+	@media (max-width: 39.99rem) {
+		.m3e-floating-toolbar {
+			border-radius: var(--radius-2xl);
 		}
 	}
 
