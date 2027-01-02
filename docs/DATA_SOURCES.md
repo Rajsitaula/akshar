@@ -103,7 +103,7 @@ Quarantined today: the word lists taken from the Pragya Nepali Brihat Shabdakosh
    - **License:** Common Crawl Terms of Use / research dataset terms (not a clean OSI/CC-BY license for arbitrary downstream redistribution).
    - **Engineering Policy:** **Deprioritized.** Akshar prioritizes `LGPL-2.1` (MPP Hunspell), `CC BY 4.0` and `CC0` sources (Leipzig, Tatoeba, Common Voice, Global Voices), and `CC BY-SA 4.0` (Wikipedia, in its own pack). CC-100/OSCAR MUST NOT be used to build shipped artifacts unless explicit legal suitability is confirmed and documented.
 
-> **Voice Lab prompts:** 224 sentences of the Mozilla Common Voice Nepali collection (`CC0`, commit `7469b367a`) are read aloud in the Voice Lab. They were chosen by a dictionary check and one reading, not by a language expert (`website/db/migrations/014_more_voice_sentences.sql`).
+> **Voice Lab prompts:** 224 sentences of the Mozilla Common Voice Nepali collection (`CC0`, commit `7469b367a`) are read aloud in the Voice Lab. They were chosen by a dictionary check and one reading, not by a language expert (`website/db/migrations/014_more_voice_sentences.sql`). Another 205 sentences were written for Akshar with an AI writing tool (`CC0`), also not checked by a language expert (`website/db/migrations/015_voice_sentences_daily_life.sql`).
 
 6. **OpenSLR Nepali (`SLR43` & `SLR54`)**
    - **Source URL:** `https://www.openslr.org/43/` (Nepali ASR corpus) and `https://www.openslr.org/54/` (Large Nepali ASR corpus).
