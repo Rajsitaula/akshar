@@ -66,7 +66,7 @@
 	<div>
 		<button
 			type="submit"
-			class="btn {primary ? 'btn-primary' : 'btn-outline'}"
+			class="btn {primary ? 'btn-primary' : 'btn-tonal'}"
 			disabled={busy || normalizeCode(code).length !== 6}
 		>
 			{t('Confirm code', 'कोड पुष्टि गर्नुहोस्')}

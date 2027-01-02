@@ -121,72 +121,98 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="container profile">
-	{#if deletionDue}
-		<h1>{t('Your account is scheduled for deletion', 'तपाईंको खाता मेटाउने तालिकामा छ')}</h1>
-		<p>
-			{t(
-				`You are signed out everywhere. The account is erased after ${formatDate(deletionDue, 'en', true)} (Nepal time). To keep it, sign in before then and choose Keep my account.`,
-				`तपाईं सबै ठाउँबाट साइन आउट हुनुभयो। ${formatDate(deletionDue, 'ne', true)} (नेपाली समय) पछि खाता मेटिन्छ। कायम राख्न त्यसअघि साइन इन गरेर "मेरो खाता कायम राख्नुहोस्" रोज्नुहोस्।`
-			)}
-		</p>
-		<div class="row-wrap">
-			<a class="btn btn-outline" href="/">{t('Go to the home page', 'गृहपृष्ठमा जानुहोस्')}</a>
+{#if deletionDue}
+	<section class="page-header">
+		<div class="container">
+			<h1>{t('Your account is scheduled for deletion', 'तपाईंको खाता मेटाउने तालिकामा छ')}</h1>
+			<p class="lead">
+				{t(
+					`You are signed out everywhere. The account is erased after ${formatDate(deletionDue, 'en', true)} (Nepal time). To keep it, sign in before then and choose Keep my account.`,
+					`तपाईं सबै ठाउँबाट साइन आउट हुनुभयो। ${formatDate(deletionDue, 'ne', true)} (नेपाली समय) पछि खाता मेटिन्छ। कायम राख्न त्यसअघि साइन इन गरेर "मेरो खाता कायम राख्नुहोस्" रोज्नुहोस्।`
+				)}
+			</p>
+			<div class="row-wrap page-header-actions">
+				<a class="btn btn-primary" href="/">{t('Go to the home page', 'गृहपृष्ठमा जानुहोस्')}</a>
+			</div>
 		</div>
-	{:else if !session.ready}
-		<h1>{t('Your profile', 'तपाईंको प्रोफाइल')}</h1>
+	</section>
+{:else if !session.ready}
+	<section class="page-header">
+		<div class="container">
+			<h1>{t('Your profile', 'तपाईंको प्रोफाइल')}</h1>
+		</div>
+	</section>
+	<div class="container page-body profile">
 		<p class="wait" role="status">{t('Loading your profile.', 'प्रोफाइल लोड हुँदै।')}</p>
 		<noscript><p>{t('This page needs JavaScript.', 'यो पृष्ठलाई JavaScript चाहिन्छ।')}</p></noscript>
-	{:else if !session.accountsAvailable}
-		<h1>{t('Your profile', 'तपाईंको प्रोफाइल')}</h1>
-		<AccountsUnavailable />
-	{:else if !session.user}
-		<h1>{t('Your profile', 'तपाईंको प्रोफाइल')}</h1>
-		<p>
-			{t(
-				'Sign in to see your contributions, points, recordings and privacy settings.',
-				'आफ्ना योगदान, अंक, रेकर्ड र गोपनीयता सेटिङ हेर्न साइन इन गर्नुहोस्।'
-			)}
-		</p>
-		<div>
-			<a class="btn btn-primary" href={signInPath(active === 'dashboard' ? '/profile' : `/profile?tab=${active}`)}>
-				{t('Sign in', 'साइन इन')}
-			</a>
+	</div>
+{:else if !session.accountsAvailable}
+	<section class="page-header">
+		<div class="container">
+			<h1>{t('Your profile', 'तपाईंको प्रोफाइल')}</h1>
 		</div>
-	{:else}
-		<header>
-			<div>
-				<h1>{me?.displayName ?? session.user.displayName ?? t('Your profile', 'तपाईंको प्रोफाइल')}</h1>
-				{#if me}
-					<p class="who">
-						<span>
-							{me.leaderboardName
-								? t(`Pseudonym: ${me.leaderboardName}`, `उपनाम: ${me.leaderboardName}`)
-								: t('No public pseudonym', 'सार्वजनिक उपनाम छैन')}
-						</span>
-						<span class="badge" class:badge-forest={!pendingDeletion} class:badge-amber={pendingDeletion}>
-							{pendingDeletion ? t('Deletion scheduled', 'मेटाउने तालिकामा') : t('Active account', 'सक्रिय खाता')}
-						</span>
-						<span>{t('Since', 'सुरु')} {formatDate(me.createdAt, prefs.locale)}</span>
-					</p>
-				{/if}
+	</section>
+	<div class="container page-body profile">
+		<div class="narrow-col">
+			<AccountsUnavailable />
+		</div>
+	</div>
+{:else if !session.user}
+	<section class="page-header">
+		<div class="container">
+			<h1>{t('Your profile', 'तपाईंको प्रोफाइल')}</h1>
+			<p class="lead">
+				{t(
+					'Sign in to see your contributions, points, recordings and privacy settings.',
+					'आफ्ना योगदान, अंक, रेकर्ड र गोपनीयता सेटिङ हेर्न साइन इन गर्नुहोस्।'
+				)}
+			</p>
+			<div class="row-wrap page-header-actions">
+				<a class="btn btn-primary" href={signInPath(active === 'dashboard' ? '/profile' : `/profile?tab=${active}`)}>
+					{t('Sign in', 'साइन इन')}
+				</a>
 			</div>
-			<div class="row-wrap">
-				{#if session.isModerator}
-					<a class="btn btn-ghost btn-sm" href="/moderate">{t('Moderate', 'मोडरेसन')}</a>
-				{/if}
-				<button type="button" class="btn btn-ghost btn-sm" disabled={busy} onclick={() => run(() => session.signOut())}>
-					{t('Sign out', 'साइन आउट')}
-				</button>
-			</div>
-		</header>
+		</div>
+	</section>
+{:else}
+	<section class="page-header">
+		<div class="container">
+			<header class="profile-head">
+				<div>
+					<h1>{me?.displayName ?? session.user.displayName ?? t('Your profile', 'तपाईंको प्रोफाइल')}</h1>
+					{#if me}
+						<p class="who">
+							<span>
+								{me.leaderboardName
+									? t(`Pseudonym: ${me.leaderboardName}`, `उपनाम: ${me.leaderboardName}`)
+									: t('No public pseudonym', 'सार्वजनिक उपनाम छैन')}
+							</span>
+							<span class="badge" class:badge-forest={!pendingDeletion} class:badge-amber={pendingDeletion}>
+								{pendingDeletion ? t('Deletion scheduled', 'मेटाउने तालिकामा') : t('Active account', 'सक्रिय खाता')}
+							</span>
+							<span>{t('Since', 'सुरु')} {formatDate(me.createdAt, prefs.locale)}</span>
+						</p>
+					{/if}
+				</div>
+				<div class="row-wrap">
+					{#if session.isModerator}
+						<a class="btn btn-tonal btn-sm" href="/moderate">{t('Moderate', 'मोडरेसन')}</a>
+					{/if}
+					<button type="button" class="btn btn-ghost btn-sm" disabled={busy} onclick={() => run(() => session.signOut())}>
+						{t('Sign out', 'साइन आउट')}
+					</button>
+				</div>
+			</header>
+		</div>
+	</section>
 
+	<div class="container page-body profile">
 		{#if authFailure}<Notice kind="error">{authResultMessage(authFailure, prefs.locale)}</Notice>{/if}
 		{#if error}
 			<Notice kind="error">
 				{describeError(error, prefs.locale)}
 				{#if !me}
-					<button type="button" class="btn btn-outline btn-sm" onclick={load}>
+					<button type="button" class="btn btn-tonal btn-sm" onclick={load}>
 						{t('Try again', 'फेरि प्रयास गर्नुहोस्')}
 					</button>
 				{/if}
@@ -194,9 +220,9 @@
 		{/if}
 
 		{#if me && pendingDeletion}
-			<section class="stack-sm" aria-labelledby="pending-title">
+			<section class="card stack-sm" aria-labelledby="pending-title">
 				<h2 id="pending-title">{t('This account will be deleted', 'यो खाता मेटिनेछ')}</h2>
-				<p>
+				<p class="muted-copy">
 					{me.deletionDue
 						? t(
 								`Everything is erased after ${formatDate(me.deletionDue, 'en', true)} (Nepal time). Until then you can keep the account.`,
@@ -204,7 +230,7 @@
 							)
 						: t('Until it is erased you can keep the account.', 'मेटिनुअघि खाता कायम राख्न सकिन्छ।')}
 				</p>
-				<div>
+				<div class="row-wrap">
 					<button type="button" class="btn btn-primary" disabled={busy} onclick={keepAccount}>
 						{t('Keep my account', 'मेरो खाता कायम राख्नुहोस्')}
 					</button>
@@ -221,7 +247,7 @@
 						{#if ledger.error}<Notice kind="error">{describeError(ledger.error, prefs.locale)}</Notice>{/if}
 						<div class="row-wrap">
 							<a class="btn btn-primary" href="/playground">{t('Open the Playground', 'प्रयोगशाला खोल्नुहोस्')}</a>
-							<a class="btn btn-outline" href="/voice" data-sveltekit-reload>
+							<a class="btn btn-tonal" href="/voice" data-sveltekit-reload>
 								{t('Record in the Voice Lab', 'स्वर प्रयोगशालामा रेकर्ड गर्नुहोस्')}
 							</a>
 						</div>
@@ -258,59 +284,59 @@
 		{:else if !error}
 			<p class="wait" role="status">{t('Loading your profile.', 'प्रोफाइल लोड हुँदै।')}</p>
 		{/if}
-	{/if}
-</div>
+	</div>
+{/if}
 
 <style>
 	.profile {
-		padding-top: 2.5rem;
-		padding-bottom: 4rem;
-		max-width: 68rem;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: 1.25rem;
+		gap: 1.5rem;
 	}
 
-	h1,
-	p {
-		margin: 0;
+	.narrow-col {
+		max-width: 42rem;
 	}
 
-	.profile > p,
-	section > p {
-		max-width: var(--prose-max);
-	}
-
-	header {
+	.profile-head {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 0.75rem 1.5rem;
+		gap: 0.85rem 1.5rem;
 	}
 
-	header > div {
+	.profile-head > div {
 		min-width: 0;
+	}
+
+	.profile-head h1 {
+		margin-bottom: 0.35rem;
 	}
 
 	.who {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.3rem 0.9rem;
-		margin-top: 0.4rem;
+		gap: 0.35rem 0.9rem;
+		margin: 0;
 		color: var(--ink-muted);
 		font-size: 0.93rem;
 		overflow-wrap: anywhere;
 	}
 
 	.wait {
-		min-height: 20rem;
+		margin: 0;
+		min-height: 16rem;
 		color: var(--ink-muted);
 	}
 
 	.panel {
-		padding-top: 0.75rem;
-		min-height: 24rem;
+		padding-top: 0.35rem;
+		min-height: 22rem;
+	}
+
+	.panel h2 {
+		margin: 0;
 	}
 </style>

@@ -40,8 +40,8 @@
 		</p>
 		<div class="row-wrap">
 			<a class="btn btn-primary" href="/keyboard">{t('Try the keyboard', 'किबोर्ड चलाउनुहोस्')}</a>
-			<a class="btn btn-outline" href="/transliteration">{t('Transliteration', 'रूपान्तरण')}</a>
-			<a class="btn btn-outline" href="/lab">{t('Language Lab', 'भाषा ल्याब')}</a>
+			<a class="btn btn-tonal" href="/transliteration">{t('Transliteration', 'रूपान्तरण')}</a>
+			<a class="btn btn-ghost" href="/lab">{t('Language Lab', 'भाषा ल्याब')}</a>
 		</div>
 	{/if}
 </section>

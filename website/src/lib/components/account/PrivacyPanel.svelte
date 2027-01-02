@@ -70,83 +70,87 @@
 </script>
 
 <div class="stack-lg">
-	<section aria-labelledby="prefs-title">
-		<h2 id="prefs-title">{t('Preferences', 'रोजाइ')}</h2>
-		<form class="stack-sm" onsubmit={save}>
-			<div class="form-field">
-				<label for="{uid}-name">{t('Display name', 'देखिने नाम')}</label>
-				<input
-					id="{uid}-name"
-					type="text"
-					maxlength="60"
-					autocomplete="nickname"
-					aria-describedby="{uid}-name-hint"
-					bind:value={displayName}
-				/>
-				<span class="form-hint" id="{uid}-name-hint">
-					{t('Only you see it. Leave it empty to remove it.', 'तपाईंले मात्र देख्नुहुन्छ। हटाउन खाली छोड्नुहोस्।')}
-				</span>
-			</div>
-			<div class="form-field">
-				<label for="{uid}-locale">{t('Language for this site and emails', 'साइट र इमेलको भाषा')}</label>
-				<select id="{uid}-locale" bind:value={locale}>
-					<option value="en" lang="en">English</option>
-					<option value="ne" lang="ne">नेपाली</option>
-				</select>
-			</div>
-			{#if error}<Notice kind="error">{describeError(error, prefs.locale)}</Notice>{/if}
-			{#if saved}<Notice kind="ok">{t('Saved.', 'सुरक्षित भयो।')}</Notice>{/if}
-			<div>
-				<button type="submit" class="btn btn-primary" disabled={busy}>
-					{t('Save preferences', 'रोजाइ सुरक्षित गर्नुहोस्')}
+	<div class="tonal-list">
+		<section class="tonal-item stack-sm" aria-labelledby="prefs-title">
+			<h2 id="prefs-title">{t('Preferences', 'रोजाइ')}</h2>
+			<form class="stack-sm" onsubmit={save}>
+				<div class="form-field">
+					<label for="{uid}-name">{t('Display name', 'देखिने नाम')}</label>
+					<input
+						id="{uid}-name"
+						type="text"
+						maxlength="60"
+						autocomplete="nickname"
+						aria-describedby="{uid}-name-hint"
+						bind:value={displayName}
+					/>
+					<span class="form-hint" id="{uid}-name-hint">
+						{t('Only you see it. Leave it empty to remove it.', 'तपाईंले मात्र देख्नुहुन्छ। हटाउन खाली छोड्नुहोस्।')}
+					</span>
+				</div>
+				<div class="form-field">
+					<label for="{uid}-locale">{t('Language for this site and emails', 'साइट र इमेलको भाषा')}</label>
+					<select id="{uid}-locale" bind:value={locale}>
+						<option value="en" lang="en">English</option>
+						<option value="ne" lang="ne">नेपाली</option>
+					</select>
+				</div>
+				{#if error}<Notice kind="error">{describeError(error, prefs.locale)}</Notice>{/if}
+				{#if saved}<Notice kind="ok">{t('Saved.', 'सुरक्षित भयो।')}</Notice>{/if}
+				<div>
+					<button type="submit" class="btn btn-primary" disabled={busy}>
+						{t('Save preferences', 'रोजाइ सुरक्षित गर्नुहोस्')}
+					</button>
+				</div>
+			</form>
+		</section>
+
+		<section class="tonal-item stack-sm" aria-labelledby="board-title">
+			<h2 id="board-title">{t('Leaderboard', 'अग्रसूची')}</h2>
+			<LeaderboardForm {me} onchange={onmechange} />
+		</section>
+	</div>
+
+	<div class="tonal-list">
+		<section class="tonal-item stack-sm" aria-labelledby="export-title">
+			<h2 id="export-title">{t('Your data', 'तपाईंको डेटा')}</h2>
+			<p class="muted-copy">
+				{t(
+					'One JSON file with your profile, sign-in methods, sessions, contributions, reviews, points, badges, voice consents and recording details. Up to 3 downloads a day.',
+					'प्रोफाइल, साइन इन माध्यम, सत्र, योगदान, समीक्षा, अंक, पदक, स्वर सहमति र रेकर्ड विवरण भएको एउटा JSON फाइल। दिनमा ३ पटकसम्म।'
+				)}
+			</p>
+			<ExportButton />
+		</section>
+
+		<section class="tonal-item stack-sm" aria-labelledby="delete-title">
+			<h2 id="delete-title">{t('Delete my account', 'मेरो खाता मेटाउने')}</h2>
+			<p class="muted-copy">
+				{t(
+					'Deleting signs you out everywhere and starts a 7-day wait. Until it ends you can sign in and keep the account. After that it cannot be brought back.',
+					'मेटाउँदा सबै ठाउँबाट साइन आउट हुन्छ र ७ दिनको पर्खाइ सुरु हुन्छ। त्यसभित्र साइन इन गरेर खाता कायम राख्न सकिन्छ। त्यसपछि फिर्ता ल्याउन सकिँदैन।'
+				)}
+			</p>
+			{#if isCode(deletionError, 'recent_sign_in_required')}
+				<ReauthLink returnTo="/profile?tab=privacy" />
+			{:else if deletionError}
+				<Notice kind="error">{describeError(deletionError, prefs.locale)}</Notice>
+			{/if}
+			<div class="danger">
+				<button
+					type="button"
+					class="btn btn-danger-tonal"
+					onclick={() => {
+						understood = false;
+						recordingsNow = false;
+						deleting = true;
+					}}
+				>
+					{t('Delete my account', 'मेरो खाता मेटाउनुहोस्')}
 				</button>
 			</div>
-		</form>
-	</section>
-
-	<section aria-labelledby="board-title">
-		<h2 id="board-title">{t('Leaderboard', 'अग्रसूची')}</h2>
-		<LeaderboardForm {me} onchange={onmechange} />
-	</section>
-
-	<section aria-labelledby="export-title">
-		<h2 id="export-title">{t('Your data', 'तपाईंको डेटा')}</h2>
-		<p>
-			{t(
-				'One JSON file with your profile, sign-in methods, sessions, contributions, reviews, points, badges, voice consents and recording details. Up to 3 downloads a day.',
-				'प्रोफाइल, साइन इन माध्यम, सत्र, योगदान, समीक्षा, अंक, पदक, स्वर सहमति र रेकर्ड विवरण भएको एउटा JSON फाइल। दिनमा ३ पटकसम्म।'
-			)}
-		</p>
-		<ExportButton />
-	</section>
-
-	<section aria-labelledby="delete-title">
-		<h2 id="delete-title">{t('Delete my account', 'मेरो खाता मेटाउने')}</h2>
-		<p>
-			{t(
-				'Deleting signs you out everywhere and starts a 7-day wait. Until it ends you can sign in and keep the account. After that it cannot be brought back.',
-				'मेटाउँदा सबै ठाउँबाट साइन आउट हुन्छ र ७ दिनको पर्खाइ सुरु हुन्छ। त्यसभित्र साइन इन गरेर खाता कायम राख्न सकिन्छ। त्यसपछि फिर्ता ल्याउन सकिँदैन।'
-			)}
-		</p>
-		{#if isCode(deletionError, 'recent_sign_in_required')}
-			<ReauthLink returnTo="/profile?tab=privacy" />
-		{:else if deletionError}
-			<Notice kind="error">{describeError(deletionError, prefs.locale)}</Notice>
-		{/if}
-		<div class="danger">
-			<button
-				type="button"
-				class="btn btn-outline"
-				onclick={() => {
-					understood = false;
-					recordingsNow = false;
-					deleting = true;
-				}}
-			>
-				{t('Delete my account', 'मेरो खाता मेटाउनुहोस्')}
-			</button>
-		</div>
-	</section>
+		</section>
+	</div>
 </div>
 
 <ConfirmDialog
@@ -205,7 +209,7 @@
 	}
 
 	h2 {
-		margin-bottom: 0.4rem;
+		margin: 0;
 	}
 
 	form {
@@ -218,11 +222,17 @@
 	}
 
 	.danger {
-		margin-top: 0.75rem;
+		margin-top: 0.25rem;
 	}
 
-	.danger button {
+	.btn-danger-tonal {
+		background: var(--status-danger-bg);
 		color: var(--status-danger);
-		border-color: var(--status-danger);
+	}
+
+	@media (prefers-contrast: more) {
+		.btn-danger-tonal {
+			border-color: var(--status-danger);
+		}
 	}
 </style>

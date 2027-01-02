@@ -15,22 +15,34 @@
 
 <style>
 	.notice {
-		padding: 0.75rem 1rem;
-		border: 1px solid var(--border-control);
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
+		padding: 0.9rem 1.15rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container);
 		color: var(--ink-primary);
 		font-size: 0.95rem;
 		overflow-wrap: anywhere;
 	}
 
 	.error {
-		border-color: var(--status-danger);
 		background: var(--status-danger-bg);
 	}
 
 	.ok {
-		border-color: var(--status-success);
 		background: var(--status-success-bg);
+	}
+
+	@media (prefers-contrast: more) {
+		.notice {
+			border-color: var(--border-control);
+		}
+
+		.error {
+			border-color: var(--status-danger);
+		}
+
+		.ok {
+			border-color: var(--status-success);
+		}
 	}
 </style>

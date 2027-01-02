@@ -16,7 +16,7 @@
 			'तपाईंको सुरक्षाका लागि यो चरणमा पछिल्लो १० मिनेटभित्रको साइन इन चाहिन्छ।'
 		)}
 	</p>
-	<a class="btn btn-outline btn-sm" href={signInPath(returnTo, true)}>
+	<a class="btn btn-tonal btn-sm" href={signInPath(returnTo, true)}>
 		{t('Confirm it is you', 'तपाईं नै हो भनी पुष्टि गर्नुहोस्')}
 	</a>
 </Notice>

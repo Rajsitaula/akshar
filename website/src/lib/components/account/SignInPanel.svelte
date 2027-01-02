@@ -122,18 +122,18 @@
 	{#if reauth}<ReauthLink returnTo={HERE} />{/if}
 
 	{#if !sessionsOnly}
-		<section aria-labelledby="methods-title">
+		<section class="stack-sm" aria-labelledby="methods-title">
 			<h2 id="methods-title">{t('Sign-in methods', 'साइन इन माध्यम')}</h2>
-			<p>
+			<p class="muted-copy">
 				{t(
 					'Link a second method so you do not lose the account if you lose the first. All of them open this same account.',
 					'एउटा माध्यम गुमे पनि खाता नगुमोस् भनेर अर्को पनि जोड्नुहोस्। सबैले यही खाता खोल्छन्।'
 				)}
 			</p>
 			{#if identities}
-				<ul>
+				<ul class="tonal-list">
 					{#each identities as item (item.id)}
-						<li>
+						<li class="account-row">
 							<div>
 								<strong>{providerLabel(item.provider, prefs.locale)}</strong>
 								{#if item.email}<span class="meta">{item.email}</span>{/if}
@@ -155,15 +155,15 @@
 				{#if offered.length > 0 && !addingEmail}
 					<div class="row-wrap">
 						{#each offered as provider (provider)}
-							<button type="button" class="btn btn-outline" disabled={busy} onclick={() => link(provider)}>
+							<button type="button" class="btn btn-tonal" disabled={busy} onclick={() => link(provider)}>
 								{t(`Link ${PROVIDER_LABELS[provider][0]}`, `${PROVIDER_LABELS[provider][1]} जोड्नुहोस्`)}
 							</button>
 						{/each}
 					</div>
 				{/if}
 				{#if addingEmail}
-					<div class="email">
-						<p>
+					<div class="card email">
+						<p class="muted-copy">
 							{t(
 								'Use an address that has no other Akshar account. If it has one, the code signs you in to that account instead.',
 								'अर्को अक्षर खाता नभएको ठेगाना प्रयोग गर्नुहोस्। त्यसको छुट्टै खाता भए कोडले त्यही खातामा साइन इन गराउँछ।'
@@ -185,18 +185,18 @@
 		</section>
 	{/if}
 
-	<section aria-labelledby="sessions-title">
+	<section class="stack-sm" aria-labelledby="sessions-title">
 		<h2 id="sessions-title">{t('Active sessions', 'चालु सत्र')}</h2>
-		<p>
+		<p class="muted-copy">
 			{t(
 				'We store no address or device details, only how and when each session started.',
 				'हामी ठेगाना वा उपकरणको विवरण राख्दैनौँ, सत्र कसरी र कहिले सुरु भयो भन्ने मात्र राख्छौँ।'
 			)}
 		</p>
 		{#if sessions}
-			<ul>
+			<ul class="tonal-list">
 				{#each sessions as item (item.id)}
-					<li>
+					<li class="account-row">
 						<div>
 							<strong>{providerLabel(item.authMethod, prefs.locale)}</strong>
 							{#if item.current}<span class="badge badge-forest">{t('This browser', 'यही ब्राउजर')}</span>{/if}
@@ -236,34 +236,25 @@
 <style>
 	p {
 		max-width: var(--prose-max);
-		margin-bottom: 0.6rem;
 	}
 
 	h2 {
-		margin-bottom: 0.4rem;
+		margin: 0;
 	}
 
-	ul {
-		list-style: none;
-		margin: 0 0 1rem;
-		padding: 0;
-	}
-
-	li {
+	.account-row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.6rem 1rem;
-		padding: 0.85rem 0;
-		border-top: 1px solid var(--border-subtle);
 	}
 
-	li > div {
+	.account-row > div {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 0.2rem 0.9rem;
+		gap: 0.25rem 0.9rem;
 		min-width: 0;
 	}
 
@@ -276,7 +267,7 @@
 	.email {
 		max-width: 34rem;
 		display: grid;
-		gap: 0.8rem;
+		gap: 0.85rem;
 		justify-items: start;
 	}
 

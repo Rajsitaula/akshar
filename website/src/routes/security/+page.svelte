@@ -76,21 +76,12 @@
 	</div>
 </section>
 
-<div class="container stack-xl security-body">
-	<div class="grid-2">
-		{#each defenses as item (item.area)}
-			<article class="card stack-sm">
-				<h2 style="margin: 0; font-size: var(--type-h3);">{item.area}</h2>
-				<p class="card-copy">{item.detail}</p>
-			</article>
-		{/each}
-	</div>
-
+<div class="container page-body stack-xl">
 	<section class="callout callout-crimson stack-sm" aria-labelledby="disclosure-heading">
-		<h2 id="disclosure-heading" style="font-size: var(--type-h2); margin: 0;">
+		<h2 id="disclosure-heading" class="section-heading">
 			{pickText(prefs.locale, 'Responsible vulnerability disclosure', 'जिम्मेवार सुरक्षा कमजोरी रिपोर्टिङ')}
 		</h2>
-		<p class="card-copy" style="color: var(--ink-primary);">
+		<p class="disclosure-copy">
 			<strong>
 				{pickText(
 					prefs.locale,
@@ -104,12 +95,12 @@
 				' वास्तविक पासवर्ड, OTP वा निजी सन्देश नराखी नमुना उदाहरणसहित GitHub Security Advisories मार्फत निजी रूपमा रिपोर्ट गर्नुहोस्।'
 			)}
 		</p>
-		<div class="row-wrap action-row">
+		<div class="row-wrap disclosure-actions">
 			<a
 				href={`${data.siteConfig.githubRepoUrl}/security/advisories/new`}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn btn-sm btn-primary"
+				class="btn btn-primary"
 			>
 				{pickText(prefs.locale, 'Report privately on GitHub', 'GitHub मा निजी रिपोर्ट')}
 			</a>
@@ -117,7 +108,7 @@
 				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'docs/THREAT_MODEL.md')}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn btn-sm btn-outline"
+				class="btn btn-tonal"
 			>
 				THREAT_MODEL.md
 			</a>
@@ -125,15 +116,24 @@
 				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'docs/LAB_MODERATION.md')}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn btn-sm btn-ghost"
+				class="btn btn-ghost"
 			>
 				LAB_MODERATION.md
 			</a>
 		</div>
 	</section>
 
+	<ul class="tonal-list">
+		{#each defenses as item (item.area)}
+			<li class="stack-xs">
+				<h2 class="defense-heading">{item.area}</h2>
+				<p class="muted-copy">{item.detail}</p>
+			</li>
+		{/each}
+	</ul>
+
 	<section class="card stack-sm" aria-labelledby="response-heading">
-		<h2 id="response-heading" style="margin: 0; font-size: var(--type-h3);">
+		<h2 id="response-heading" class="defense-heading">
 			{pickText(prefs.locale, 'Response targets', 'प्रतिक्रिया समय लक्ष्य')}
 		</h2>
 		<ul class="clean-list">
@@ -158,33 +158,24 @@
 </div>
 
 <style>
-	.security-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.25rem;
-	}
-
-	.card-copy {
+	.section-heading {
 		margin: 0;
-		font-size: 0.94rem;
-		color: var(--ink-secondary);
+		font-size: var(--type-h2);
 	}
 
-	.clean-list {
+	.defense-heading {
 		margin: 0;
-		padding-left: 1.2rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.45rem;
-		color: var(--ink-secondary);
-		font-size: 0.94rem;
+		font-size: var(--type-h3);
 	}
 
-	.action-row {
+	.disclosure-copy {
+		margin: 0;
+		color: var(--ink-primary);
+		font-size: 0.96rem;
+		line-height: 1.65;
+	}
+
+	.disclosure-actions {
 		padding-top: 0.35rem;
 	}
 </style>

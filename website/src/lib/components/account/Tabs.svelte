@@ -50,39 +50,70 @@
 	.tabs {
 		position: relative;
 		display: flex;
-		gap: 0.15rem;
+		gap: 0.25rem;
 		overflow-x: auto;
 		overscroll-behavior-x: contain;
 		scrollbar-width: thin;
-		border-bottom: 1px solid var(--border-subtle);
+		padding: 0.3rem;
+		border-radius: var(--radius-2xl);
+		background: var(--surface-container-low);
+		border: 1px solid transparent;
 	}
 
 	button {
 		flex-shrink: 0;
-		min-height: 44px;
-		padding: 0.5rem 0.85rem;
-		border: 0;
+		min-height: 48px;
+		padding: 0.55rem 1.05rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius-pill);
 		background: transparent;
 		color: var(--ink-secondary);
-		font-size: 0.95rem;
-		font-weight: 500;
-		line-height: 1.6;
+		font-size: 0.94rem;
+		font-weight: 600;
+		line-height: 1.4;
 		white-space: nowrap;
 		cursor: pointer;
+		touch-action: manipulation;
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
 	}
 
-	button:hover {
-		color: var(--ink-primary);
-		background: var(--surface-subtle);
+	@media (hover: hover) and (pointer: fine) {
+		button:hover {
+			color: var(--ink-primary);
+			background: var(--surface-container);
+		}
+	}
+
+	button:active {
+		border-radius: var(--shape-morph-active);
 	}
 
 	button[aria-selected='true'] {
-		color: var(--ink-primary);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 		font-weight: 700;
-		box-shadow: inset 0 -3px 0 var(--accent-primary);
 	}
 
 	button:focus-visible {
 		outline-offset: -3px;
+	}
+
+	@media (prefers-contrast: more) {
+		.tabs {
+			border-color: var(--border-control);
+		}
+
+		button[aria-selected='true'] {
+			border-color: var(--ink-primary);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		button {
+			transition: none;
+		}
 	}
 </style>
