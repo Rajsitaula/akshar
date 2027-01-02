@@ -166,7 +166,7 @@
 		</div>
 	</section>
 
-	<section class="card attribution-panel stack-sm" aria-labelledby="upstream-heading">
+	<section class="card stack-sm" aria-labelledby="upstream-heading">
 		<h2 id="upstream-heading" class="section-heading">
 			{pickText(
 				prefs.locale,
@@ -215,7 +215,7 @@
 
 	.pillars-group {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
 		gap: 3px;
 		border-radius: var(--radius-2xl);
 		overflow: hidden;
@@ -230,10 +230,6 @@
 	.pillar-item h3 {
 		margin: 0 0 0.4rem;
 		font-size: var(--type-h3);
-	}
-
-	.attribution-panel {
-		max-width: 78ch;
 	}
 
 	@media (prefers-contrast: more) {

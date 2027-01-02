@@ -41,7 +41,7 @@
 </svelte:head>
 
 <section class="page-header">
-	<div class="container signin-head">
+	<div class="container">
 		<h1>{reauth ? t('Confirm it is you', 'तपाईं नै हो भनी पुष्टि गर्नुहोस्') : t('Sign in', 'साइन इन')}</h1>
 		<p class="lead">
 			{reauth
@@ -119,10 +119,6 @@
 </div>
 
 <style>
-	.signin-head {
-		max-width: 44rem;
-	}
-
 	.signin-body {
 		max-width: 40rem;
 	}

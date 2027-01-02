@@ -58,7 +58,7 @@
 </svelte:head>
 
 <section class="page-header">
-	<div class="container confirm-head">
+	<div class="container">
 		<h1>{t('Confirm your sign-in', 'साइन इन पुष्टि गर्नुहोस्')}</h1>
 	</div>
 </section>
@@ -105,10 +105,6 @@
 </div>
 
 <style>
-	.confirm-head {
-		max-width: 44rem;
-	}
-
 	.confirm-body {
 		max-width: 40rem;
 	}

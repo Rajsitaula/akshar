@@ -29,15 +29,17 @@
 	<title>{page.status}: {heading} · {pickText(prefs.locale, 'Akshar', 'अक्षर')}</title>
 </svelte:head>
 
-<section class="container page-section error-wrap">
-	<div class="card error-card stack-md">
-		<span class="badge badge-crimson error-badge">HTTP {page.status}</span>
-		<h1 class="error-title">{heading}</h1>
-		<p class="muted-copy">{detail}</p>
-		<div class="error-actions">
-			<a href="/" class="btn btn-primary">
-				{pickText(prefs.locale, 'Return home', 'गृहपृष्ठमा फर्कनुहोस्')}
-			</a>
+<section class="page-section error-wrap">
+	<div class="container">
+		<div class="card error-card stack-md">
+			<span class="badge badge-crimson error-badge">HTTP {page.status}</span>
+			<h1 class="error-title">{heading}</h1>
+			<p class="muted-copy">{detail}</p>
+			<div class="error-actions">
+				<a href="/" class="btn btn-primary">
+					{pickText(prefs.locale, 'Return home', 'गृहपृष्ठमा फर्कनुहोस्')}
+				</a>
+			</div>
 		</div>
 	</div>
 </section>

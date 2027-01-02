@@ -986,7 +986,7 @@
 
 	.edition-item {
 		padding: 1.3rem 1.4rem;
-		background: var(--surface-container-low);
+		background: var(--surface-container);
 		border: 1px solid transparent;
 	}
 

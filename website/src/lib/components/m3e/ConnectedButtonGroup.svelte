@@ -203,7 +203,7 @@
 	}
 
 	.variant-primary .seg-btn.active .seg-badge {
-		background: rgba(255, 255, 255, 0.22);
+		background: color-mix(in srgb, var(--ink-on-accent) 22%, transparent);
 		color: var(--ink-on-accent);
 	}
 

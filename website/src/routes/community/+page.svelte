@@ -727,7 +727,7 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
 		gap: 3px;
 		border-radius: var(--radius-2xl);
 		overflow: hidden;
