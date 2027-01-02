@@ -1757,7 +1757,6 @@
 	}
 
 	.history-details {
-		border-top: 1px solid var(--border-subtle);
 		padding-top: 0.75rem;
 	}
 
