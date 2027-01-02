@@ -553,7 +553,7 @@
 
 					<button
 						type="button"
-						class="btn btn-primary btn-sm"
+						class="btn btn-tonal-primary btn-sm"
 						disabled={exporting}
 						onclick={() => void downloadStudioPng()}
 					>
@@ -671,8 +671,6 @@
 	.studio-showcase {
 		padding: clamp(2.5rem, 4.8vw, 4rem) 0;
 		background: var(--surface-container-low);
-		border-top: 1px solid var(--outline-hairline);
-		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.section-head {
@@ -710,7 +708,7 @@
 		max-width: 58ch;
 	}
 
-	/* 10 Real Nepali Presets — M3E shape-morphing chips */
+	/* 10 Real Nepali Presets: M3E shape-morphing chips */
 	.presets-strip {
 		display: flex;
 		flex-wrap: wrap;
@@ -722,10 +720,10 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.45rem;
-		min-height: 38px;
-		padding: 0.34rem 0.85rem;
+		min-height: 40px;
+		padding: 0.36rem 0.9rem;
 		border-radius: var(--shape-morph-active);
-		border: 1px solid var(--outline-hairline);
+		border: 1px solid transparent;
 		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		font-size: 0.85rem;
@@ -736,8 +734,7 @@
 		transition:
 			border-radius var(--motion-spatial-fast),
 			background-color var(--motion-effects-fast),
-			color var(--motion-effects-fast),
-			transform var(--motion-effects-fast);
+			color var(--motion-effects-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
@@ -747,12 +744,11 @@
 	}
 
 	.preset-pill:active {
-		transform: scale(0.97);
+		border-radius: var(--radius-sm);
 	}
 
 	.preset-pill.active {
 		border-radius: var(--radius-pill);
-		border-color: transparent;
 		background: var(--secondary-container);
 		color: var(--on-secondary-container);
 	}
@@ -784,10 +780,9 @@
 	.stage-panel,
 	.controls-panel {
 		background: var(--surface-container-lowest);
-		border: 1px solid var(--outline-hairline);
-		box-shadow: var(--shadow-tonal);
-		border-radius: var(--radius-xl);
-		padding: 1.25rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius-2xl);
+		padding: 1.3rem;
 		min-width: 0;
 	}
 
@@ -926,5 +921,26 @@
 		font-size: 0.84rem;
 		color: var(--ink-muted);
 		line-height: 1.5;
+	}
+
+	@media (pointer: coarse), (max-width: 47.99rem) {
+		.preset-pill {
+			min-height: 48px;
+		}
+		.emoji-choices {
+			grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+		}
+		.emoji-choice {
+			height: 48px;
+		}
+	}
+
+	@media (prefers-contrast: more) {
+		.stage-panel,
+		.controls-panel,
+		.preset-pill,
+		.emoji-choice {
+			border-color: var(--border-control);
+		}
 	}
 </style>

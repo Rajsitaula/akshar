@@ -34,7 +34,7 @@
 				'CHANGELOG.md र आधिकारिक GitHub Releases सँग समन्वयित। हरेक संस्करणमा उपलब्ध सुविधा, प्रयोगात्मक परीक्षण र तत्कालीन शब्दकोश तथ्याङ्क स्पष्ट रूपमा राखिएको छ।'
 			)}
 		</p>
-		<div class="row-wrap header-links">
+		<div class="row-wrap page-header-actions">
 			<a href="/releases" class="btn btn-primary">
 				{pickText(prefs.locale, 'Current release hub', 'हालको संस्करण केन्द्र')}
 			</a>
@@ -42,7 +42,7 @@
 				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'CHANGELOG.md')}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn btn-outline"
+				class="btn btn-tonal"
 			>
 				CHANGELOG.md
 			</a>
@@ -50,9 +50,9 @@
 	</div>
 </section>
 
-<section class="container stack-lg changelog-body">
-	<article class="card stack-sm">
-		<div class="row-between">
+<section class="container stack-xl page-body">
+	<article class="card latest-release stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">
 				{CURRENT_RELEASE_TAG}: Smart Phrase, New Themes &amp; Better Typing
 			</h2>
@@ -62,7 +62,7 @@
 					href={releasePageUrl(data.siteConfig.githubRepoUrl)}
 					target="_blank"
 					rel="noopener noreferrer"
-					class="btn btn-sm btn-outline"
+					class="btn btn-sm btn-tonal"
 				>
 					{pickText(prefs.locale, 'GitHub Release', 'GitHub रिलिज')}
 				</a>
@@ -78,8 +78,9 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<div class="tonal-list">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">
 				v0.9.0-alpha.5: Names, Dates &amp; a New Top Bar
 			</h2>
@@ -94,8 +95,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">
 				v0.9.0-alpha.4: Romanized Typing Fixes, Learned Choices &amp; Poppins
 			</h2>
@@ -110,8 +111,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">
 				v0.9.0-alpha.3: Genuine Material 3 Expressive Redesign, Android Typing-Path Stall Fix &amp; Language Lab Pipeline
 			</h2>
@@ -125,8 +126,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">
 				v0.9.0-alpha.2: On-Device English Voice Typing for Offline Complete, Authentic Preeti Half-Shift, Typing Performance, and M3 Expressive Polish
 			</h2>
@@ -140,8 +141,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">
 				v0.9.0-alpha.1: Three Editions, On-Device Nepali Voice Typing, Neural Transliteration, Emoji Studio, and a Dictionary From Open Sources
 			</h2>
@@ -158,8 +159,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">v0.8.0-alpha.1: Nepali Calendar and Date Widget, Swipe Typing, WhatsApp Stickers, Bigger Dictionary, and On-Device Personalization</h2>
 			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
@@ -173,8 +174,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">v0.7.1-alpha.1: Graphical Quick Guide Tour, 6 Nepali Themes, Offline Stickers, Redesigned Settings Home, and Native Size Optimization</h2>
 			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
@@ -187,8 +188,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">v0.7.0-alpha.1: Signed <code>org.projectakshar.keyboard</code>, Miti/Wakyansa, Theme Previews, Quick Guide, and Shift+Enter Fix</h2>
 			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
@@ -200,8 +201,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">v0.5.0-alpha.1: 136k Nepali Lexicon, ZWJ/ZWNJ Key, Shift+Enter, and CycloneDX 1.5 SBOMs</h2>
 			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
@@ -212,8 +213,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">v0.4.0-alpha.1: Compact AKD1 Binary Lexicon and Nepali Unicode Phonetic Layout</h2>
 			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
@@ -224,8 +225,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">v0.3.0-alpha.1: Wave 1 Engine, Consistent Height, and Settings Overhaul</h2>
 			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
@@ -237,8 +238,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">v0.2.0-alpha.1: Phase 2/3 and Akshar Ecosystem Foundations</h2>
 			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
@@ -248,8 +249,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">v0.1.0-alpha.1: Functional Android Alpha (Phase 1)</h2>
 			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
@@ -260,8 +261,8 @@
 		</ul>
 	</article>
 
-	<article class="card stack-sm">
-		<div class="row-between">
+	<article class="tonal-item stack-sm">
+		<div class="row-between release-head">
 			<h2 class="release-title">Phase 0: Project Foundation</h2>
 			<span class="badge">{pickText(prefs.locale, 'Completed', 'सम्पन्न')}</span>
 		</div>
@@ -270,38 +271,21 @@
 			<li>Authored public governance, privacy, security, licensing, AI policy, threat model, Bakaman layout specification JSON, and ADRs 0001 to 0004.</li>
 		</ul>
 	</article>
+	</div>
 </section>
 
 <style>
-	.changelog-body {
-		padding-bottom: 4rem;
+	.latest-release {
+		background: var(--surface-container);
 	}
 
-	.header-links {
-		margin-top: 1.25rem;
-	}
-
-	.row-between {
-		display: flex;
-		flex-wrap: wrap;
+	.release-head {
 		align-items: flex-start;
-		justify-content: space-between;
-		gap: 0.75rem 1rem;
 	}
 
 	.release-title {
 		font-size: var(--type-h3);
 		margin: 0;
 		flex: 1 1 20rem;
-	}
-
-	.clean-list {
-		margin: 0;
-		padding-left: 1.2rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.48rem;
-		color: var(--ink-secondary);
-		font-size: 0.94rem;
 	}
 </style>

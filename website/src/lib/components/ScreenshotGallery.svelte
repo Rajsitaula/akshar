@@ -51,35 +51,33 @@
 <svelte:window onkeydown={handleWindowKeyDown} />
 
 <div id="screenshots" class="stack-lg">
-	<div class="stack-sm">
-		<div class="row-wrap" style="justify-content: space-between;">
-			<div class="stack-xs">
-				<span class="badge badge-forest" style="align-self: flex-start;">
-					{pickText(
-						prefs.locale,
-						'Real Physical-Device Android Screenshots',
-						'वास्तविक एन्ड्रोइड उपकरणका स्क्रिनसटहरू'
-					)}
-				</span>
-				<h2 style="margin: 0;">
-					{pickText(
-						prefs.locale,
-						'See Akshar Running on Android',
-						'एन्ड्रोइडमा अक्षर किबोर्डको वास्तविक रूप'
-					)}
-				</h2>
-				<p style="margin: 0; max-width: 74ch;">
-					{pickText(
-						prefs.locale,
-						'Unretouched physical-device screenshots captured directly from Akshar on Android - compare layouts side-by-side and click any screen below to inspect it in full detail.',
-						'एन्ड्रोइड फोनमा अक्षर चलाउँदा खिचिएका वास्तविक स्क्रिनसटहरू - लेआउट तुलना गर्नुहोस् र तलको कुनै पनि स्क्रिनमा क्लिक गरेर पूर्ण आकारमा हेर्नुहोस्।'
-					)}
-				</p>
-			</div>
-			<a href="/download" class="btn btn-sm btn-primary">
-				{pickText(prefs.locale, 'Download Android APK ->', 'एन्ड्रोइड APK डाउनलोड ->')}
-			</a>
+	<div class="row-between">
+		<div class="stack-xs">
+			<span class="badge badge-forest self-start">
+				{pickText(
+					prefs.locale,
+					'Real Physical-Device Android Screenshots',
+					'वास्तविक एन्ड्रोइड उपकरणका स्क्रिनसटहरू'
+				)}
+			</span>
+			<h2 class="gallery-heading">
+				{pickText(
+					prefs.locale,
+					'See Akshar Running on Android',
+					'एन्ड्रोइडमा अक्षर किबोर्डको वास्तविक रूप'
+				)}
+			</h2>
+			<p class="muted-copy gallery-lead">
+				{pickText(
+					prefs.locale,
+					'Unretouched physical-device screenshots captured directly from Akshar on Android - compare layouts side-by-side and click any screen below to inspect it in full detail.',
+					'एन्ड्रोइड फोनमा अक्षर चलाउँदा खिचिएका वास्तविक स्क्रिनसटहरू - लेआउट तुलना गर्नुहोस् र तलको कुनै पनि स्क्रिनमा क्लिक गरेर पूर्ण आकारमा हेर्नुहोस्।'
+				)}
+			</p>
 		</div>
+		<a href="/download" class="btn btn-sm btn-tonal">
+			{pickText(prefs.locale, 'Download Android APK ->', 'एन्ड्रोइड APK डाउनलोड ->')}
+		</a>
 	</div>
 
 	<!-- 3-Panel Layouts Strip -->
@@ -95,7 +93,7 @@
 				class="strip-img"
 			/>
 		</div>
-		<figcaption class="strip-caption row-wrap" style="justify-content: space-between;">
+		<figcaption class="strip-caption row-between">
 			<span>
 				{pickText(prefs.locale, LAYOUTS_STRIP_GRAPHIC.captionEn, LAYOUTS_STRIP_GRAPHIC.captionNe)}
 			</span>
@@ -106,10 +104,10 @@
 	</figure>
 
 	<!-- Interactive 7-Screen Gallery -->
-	<div class="gallery-shell card stack-md">
-		<div class="row-wrap" style="justify-content: space-between;">
+	<div class="card stack-md">
+		<div class="row-between">
 			<div class="stack-xs">
-				<h3 style="margin: 0;">
+				<h3 class="gallery-sub">
 					{pickText(
 						prefs.locale,
 						'Interactive Screen Explorer (7 Real Captures)',
@@ -127,16 +125,16 @@
 			<div class="row-wrap">
 				<button
 					type="button"
-					class="btn btn-sm btn-secondary"
+					class="btn btn-sm btn-tonal"
 					onclick={() => selectShot(activeIndex - 1)}
 					aria-label={pickText(prefs.locale, 'Previous screenshot', 'अघिल्लो स्क्रिनसट')}
 				>
 					&larr; {pickText(prefs.locale, 'Prev', 'अघिल्लो')}
 				</button>
-				<span class="badge">{activeIndex + 1} / {ANDROID_SCREENSHOTS.length}</span>
+				<span class="badge tabular">{activeIndex + 1} / {ANDROID_SCREENSHOTS.length}</span>
 				<button
 					type="button"
-					class="btn btn-sm btn-secondary"
+					class="btn btn-sm btn-tonal"
 					onclick={() => selectShot(activeIndex + 1)}
 					aria-label={pickText(prefs.locale, 'Next screenshot', 'अर्को स्क्रिनसट')}
 				>
@@ -182,10 +180,10 @@
 							{pickText(prefs.locale, activeShot.subtitleEn, activeShot.subtitleNe)}
 						</span>
 					</div>
-					<h3 class="deva" style="font-size: 1.35rem; margin: 0;">
+					<h3 class="deva spotlight-title">
 						{pickText(prefs.locale, activeShot.titleEn, activeShot.titleNe)}
 					</h3>
-					<p style="margin: 0; font-size: 0.96rem;">
+					<p class="muted-copy">
 						{pickText(prefs.locale, activeShot.descEn, activeShot.descNe)}
 					</p>
 				</div>
@@ -196,7 +194,7 @@
 							type="button"
 							role="tab"
 							aria-selected={idx === activeIndex}
-							class={`thumb-card ${idx === activeIndex ? 'active' : ''}`}
+							class={['thumb-card', idx === activeIndex && 'active']}
 							onclick={() => selectShot(idx)}
 						>
 							<div class="thumb-crop">
@@ -225,7 +223,7 @@
 				<div class="row-wrap">
 					<button
 						type="button"
-						class="btn btn-sm btn-secondary"
+						class="btn btn-sm btn-tonal"
 						onclick={() => openLightbox(activeIndex)}
 					>
 						{pickText(prefs.locale, 'Inspect Full-Resolution Screenshot', 'पूर्ण रिजोलुसनमा हेर्नुहोस्')}
@@ -253,8 +251,8 @@
 			aria-label={pickText(prefs.locale, 'Close screenshot preview', 'स्क्रिनसट पूर्वावलोकन बन्द गर्नुहोस्')}
 			onclick={closeLightbox}
 		></button>
-		<div class="lightbox-panel card stack-md">
-			<div class="row-wrap" style="justify-content: space-between;">
+		<div class="lightbox-panel card-elevated stack-md">
+			<div class="row-between">
 				<div class="row-wrap">
 					<span class="badge badge-crimson">
 						{pickText(prefs.locale, activeShot.categoryEn, activeShot.categoryNe)}
@@ -264,15 +262,15 @@
 				<div class="row-wrap">
 					<button
 						type="button"
-						class="btn btn-sm btn-secondary"
+						class="btn btn-sm btn-tonal"
 						onclick={() => selectShot(activeIndex - 1)}
 					>
 						&larr; {pickText(prefs.locale, 'Prev', 'अघिल्लो')}
 					</button>
-					<span class="badge">{activeIndex + 1} / {ANDROID_SCREENSHOTS.length}</span>
+					<span class="badge tabular">{activeIndex + 1} / {ANDROID_SCREENSHOTS.length}</span>
 					<button
 						type="button"
-						class="btn btn-sm btn-secondary"
+						class="btn btn-sm btn-tonal"
 						onclick={() => selectShot(activeIndex + 1)}
 					>
 						{pickText(prefs.locale, 'Next', 'अर्को')} &rarr;
@@ -293,7 +291,7 @@
 				/>
 			</div>
 
-			<p style="margin: 0; font-size: 0.9rem; text-align: center;">
+			<p class="lightbox-caption">
 				{pickText(prefs.locale, activeShot.descEn, activeShot.descNe)}
 			</p>
 		</div>
@@ -301,10 +299,22 @@
 {/if}
 
 <style>
-	.stack-xs {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
+	.self-start {
+		align-self: flex-start;
+	}
+
+	.gallery-heading,
+	.gallery-sub {
+		margin: 0;
+	}
+
+	.gallery-lead {
+		max-width: 70ch;
+	}
+
+	.spotlight-title {
+		font-size: var(--type-title-emphasized);
+		margin: 0;
 	}
 
 	.strip-card {
@@ -313,10 +323,9 @@
 	}
 
 	.strip-frame {
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-xl);
 		overflow: hidden;
-		border: 1px solid var(--border);
-		background: #0f172a;
+		background: var(--surface-well);
 	}
 
 	.strip-img {
@@ -327,16 +336,12 @@
 
 	.strip-caption {
 		font-size: 0.88rem;
-		color: var(--text-muted);
-	}
-
-	.gallery-shell {
-		padding: 1.35rem;
+		color: var(--ink-muted);
 	}
 
 	.spotlight-grid {
 		display: grid;
-		grid-template-columns: minmax(240px, 310px) 1fr;
+		grid-template-columns: minmax(240px, 310px) minmax(0, 1fr);
 		gap: 1.5rem;
 		align-items: start;
 	}
@@ -351,28 +356,28 @@
 		display: block;
 		width: 100%;
 		max-width: 300px;
-		padding: 0.5rem;
-		border-radius: 26px;
-		border: 2px solid var(--border-strong);
-		background: #141820;
-		box-shadow: var(--shadow-md);
+		padding: 0.45rem;
+		border-radius: var(--radius-2xl);
+		border: 1px solid transparent;
+		background: var(--surface-container-highest);
+		box-shadow: var(--shadow-floating);
 		cursor: zoom-in;
 		overflow: hidden;
+		touch-action: manipulation;
 		transition:
-			transform 0.16s ease,
-			border-color 0.16s ease;
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast);
 	}
 
-	.phone-frame-btn:hover {
-		transform: translateY(-2px);
-		border-color: var(--accent);
+	.phone-frame-btn:active {
+		border-radius: var(--radius-lg);
 	}
 
 	.phone-frame-img {
 		display: block;
 		width: 100%;
 		height: auto;
-		border-radius: 20px;
+		border-radius: var(--radius-xl);
 	}
 
 	.zoom-pill {
@@ -380,57 +385,60 @@
 		left: 50%;
 		bottom: 1rem;
 		transform: translateX(-50%);
-		padding: 0.28rem 0.72rem;
-		border-radius: 999px;
-		background: rgba(17, 19, 24, 0.84);
-		color: #f5f2eb;
-		font-size: 0.74rem;
-		font-weight: 650;
+		padding: 0.3rem 0.78rem;
+		border-radius: var(--radius-pill);
+		background: var(--ink-primary);
+		color: var(--surface-canvas);
+		font-size: 0.75rem;
+		font-weight: 600;
 		white-space: nowrap;
-		border: 1px solid rgba(255, 255, 255, 0.18);
 	}
 
 	.thumb-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-		gap: 0.7rem;
+		grid-template-columns: repeat(auto-fill, minmax(min(155px, 100%), 1fr));
+		gap: 0.65rem;
 	}
 
 	.thumb-card {
 		display: flex;
 		flex-direction: column;
 		text-align: left;
-		padding: 0.45rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-subtle);
-		color: var(--text);
+		padding: 0.5rem;
+		border-radius: var(--radius-lg);
+		border: 1px solid transparent;
+		background: var(--surface-container-lowest);
+		color: var(--ink-primary);
 		font-family: inherit;
 		cursor: pointer;
+		touch-action: manipulation;
 		transition:
-			border-color 0.14s ease,
-			background-color 0.14s ease,
-			box-shadow 0.14s ease;
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
 	}
 
-	.thumb-card:hover {
-		border-color: var(--accent);
-		background: var(--bg-elevated);
+	@media (hover: hover) and (pointer: fine) {
+		.thumb-card:hover:not(.active) {
+			background: var(--surface-container);
+		}
+	}
+
+	.thumb-card:active {
+		border-radius: var(--shape-morph-active);
 	}
 
 	.thumb-card.active {
-		border-color: var(--accent);
-		background: var(--bg-elevated);
-		box-shadow: 0 0 0 2px var(--accent-soft);
+		border-radius: var(--radius-xl);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 	}
 
 	.thumb-crop {
 		width: 100%;
 		aspect-ratio: 16 / 11;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		overflow: hidden;
-		border: 1px solid var(--border);
-		background: var(--bg);
+		background: var(--surface-well);
 		margin-bottom: 0.45rem;
 	}
 
@@ -450,22 +458,25 @@
 	}
 
 	.thumb-cat {
-		font-size: 0.68rem;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--text-muted);
+		font-size: 0.72rem;
+		font-weight: 600;
+		color: var(--ink-muted);
+	}
+
+	.thumb-card.active .thumb-cat {
+		color: var(--on-primary-container);
+		opacity: 0.85;
 	}
 
 	.thumb-title {
-		font-size: 0.83rem;
+		font-size: 0.84rem;
 		font-weight: 700;
 		line-height: 1.3;
-		color: var(--text);
+		color: var(--ink-primary);
 	}
 
 	.thumb-card.active .thumb-title {
-		color: var(--accent);
+		color: var(--on-primary-container);
 	}
 
 	.lightbox-backdrop {
@@ -476,8 +487,8 @@
 		align-items: center;
 		justify-content: center;
 		padding: 1rem;
-		background: rgba(11, 13, 18, 0.82);
-		backdrop-filter: blur(4px);
+		background: var(--surface-scrim);
+		backdrop-filter: blur(6px);
 	}
 
 	.lightbox-scrim {
@@ -494,26 +505,31 @@
 		position: relative;
 		z-index: 1;
 		width: min(760px, 100%);
-		max-height: 92vh;
+		max-height: 92dvh;
 		overflow-y: auto;
+		box-shadow: var(--shadow-floating);
 	}
 
 	.lightbox-body {
 		display: flex;
 		justify-content: center;
-		background: var(--bg-subtle);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-sm);
+		background: var(--surface-container-low);
+		border-radius: var(--radius-xl);
 		padding: 0.75rem;
 	}
 
 	.lightbox-img {
 		display: block;
-		max-height: 68vh;
+		max-height: 68dvh;
 		width: auto;
 		max-width: 100%;
-		border-radius: 16px;
-		box-shadow: var(--shadow-md);
+		border-radius: var(--radius-lg);
+	}
+
+	.lightbox-caption {
+		margin: 0;
+		font-size: 0.9rem;
+		text-align: center;
 	}
 
 	@media (max-width: 860px) {
@@ -522,6 +538,13 @@
 		}
 		.phone-frame-btn {
 			max-width: 260px;
+		}
+	}
+
+	@media (prefers-contrast: more) {
+		.phone-frame-btn,
+		.thumb-card {
+			border-color: var(--border-control);
 		}
 	}
 </style>

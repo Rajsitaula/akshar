@@ -10,20 +10,20 @@
 	const number = (value: number | undefined) => (value === undefined ? '…' : formatNumber(value, prefs.locale));
 </script>
 
-<dl>
-	<div>
+<dl class="stat-strip points-strip">
+	<div class="stat-cell">
 		<dt>{t('Verified points', 'प्रमाणित अंक')}</dt>
-		<dd class="stat-value">{number(points?.balances.verified)}</dd>
+		<dd class="stat-value tabular">{number(points?.balances.verified)}</dd>
 		<dd class="note">{t('From contributions a moderator accepted.', 'मोडरेटरले स्वीकृत गरेका योगदानबाट।')}</dd>
 	</div>
-	<div>
+	<div class="stat-cell">
 		<dt>{t('Pending points', 'पर्खाइमा रहेका अंक')}</dt>
-		<dd class="stat-value pending">{number(points?.balances.pending)}</dd>
+		<dd class="stat-value pending tabular">{number(points?.balances.pending)}</dd>
 		<dd class="note">{t('Waiting for review. They can still drop to zero.', 'समीक्षा हुन बाँकी। शून्य पनि हुन सक्छ।')}</dd>
 	</div>
-	<div>
+	<div class="stat-cell">
 		<dt>{t('Current streak in days', 'हालको निरन्तरता (दिन)')}</dt>
-		<dd class="stat-value">{number(points?.streak.current)}</dd>
+		<dd class="stat-value tabular">{number(points?.streak.current)}</dd>
 		<dd class="note">
 			{t('Longest:', 'सबैभन्दा लामो:')}
 			{number(points?.streak.longest)}{t('. Days change at midnight in Kathmandu.', '। दिन काठमाडौँको मध्यरातमा फेरिन्छ।')}
@@ -32,20 +32,15 @@
 </dl>
 
 <style>
-	dl {
+	.points-strip {
 		margin: 0;
-		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-		border-block: 1px solid var(--border-subtle);
-	}
-
-	dl > div {
-		padding: 1.1rem 1.25rem 1.1rem 0;
 	}
 
 	dt {
 		font-weight: 600;
-		font-size: 0.95rem;
+		font-size: 0.94rem;
+		color: var(--ink-primary);
 	}
 
 	dd {
@@ -53,17 +48,21 @@
 	}
 
 	.stat-value {
-		font-size: 2.4rem;
-		line-height: 1.4;
+		font-family: var(--font-display);
+		font-size: clamp(1.9rem, 3.5vw, 2.4rem);
+		font-weight: 800;
+		line-height: 1.25;
+		color: var(--ink-primary);
 	}
 
 	.pending {
 		color: var(--ink-muted);
-		font-weight: 500;
+		font-weight: 600;
 	}
 
 	.note {
 		color: var(--ink-muted);
 		font-size: 0.88rem;
+		line-height: 1.5;
 	}
 </style>

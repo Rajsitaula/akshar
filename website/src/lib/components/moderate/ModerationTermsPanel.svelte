@@ -256,11 +256,11 @@
 	<section class="card stack-md" aria-labelledby="{uid}-cfg">
 		<div class="section-head">
 			<div>
-				<h2 id="{uid}-cfg">{t('Voice Pipeline Thresholds', 'आवाज पाइपलाइन सीमाहरू')}</h2>
+				<h2 id="{uid}-cfg">{t('Voice limits', 'आवाज सीमाहरू')}</h2>
 				<p class="muted">
 					{t(
-						'Changes apply live to ASR confidence routing, human verification consensus, diversity caps, and anti-abuse checks.',
-						'परिवर्तनहरू ASR विश्वास वर्गीकरण, मानव प्रमाणीकरण सहमति, विविधता सीमा र दुरुपयोग रोकथाममा तुरुन्त लागू हुन्छन्।'
+						'Changes apply right away to review rules, speaker limits, and rapid-vote guards.',
+						'परिवर्तनहरू समीक्षा नियम, वक्ता सीमा र दुरुपयोग रोकथाममा तुरुन्त लागू हुन्छन्।'
 					)}
 				</p>
 			</div>
@@ -339,11 +339,11 @@
 	<!-- 2. Editable Moderation Terms Dictionary -->
 	<section class="card stack-md" aria-labelledby="{uid}-terms">
 		<div>
-			<h2 id="{uid}-terms">{t('Voice Moderation Terms Dictionary', 'आवाज मोडरेसन शब्दकोश')}</h2>
+			<h2 id="{uid}-terms">{t('Blocked words list', 'रोकिएका शब्दको सूची')}</h2>
 			<p class="muted">
 				{t(
-					'Editable profanity, harassment, sexual, threat, and spam rules checked across Nepali Devanagari, Romanized Nepali, Hindi, and English transcripts.',
-					'नेपाली देवनागरी, रोमनाइज्ड नेपाली, हिन्दी र अङ्ग्रेजी पाठमा जाँचिने अपशब्द, दुर्व्यवहार, धम्की र स्प्याम नियमहरू।'
+					'Words and phrases flagged across Nepali, Romanized Nepali, Hindi, and English transcripts.',
+					'नेपाली, रोमनाइज्ड नेपाली, हिन्दी र अङ्ग्रेजी पाठमा जाँचिने शब्द र वाक्यांशहरू।'
 				)}
 			</p>
 		</div>

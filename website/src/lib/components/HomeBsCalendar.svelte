@@ -851,8 +851,6 @@
 	.patro-showcase {
 		padding: clamp(2.5rem, 4.8vw, 4rem) 0;
 		background: var(--surface-container-low);
-		border-top: 1px solid var(--outline-hairline);
-		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.section-head {
@@ -886,8 +884,8 @@
 		align-items: center;
 		justify-content: center;
 		gap: 0.85rem;
-		border-radius: var(--radius-xl);
-		border: 1px solid var(--outline-hairline);
+		border-radius: var(--radius-2xl);
+		border: 1px solid transparent;
 		background: var(--surface-container-lowest);
 		color: var(--ink-muted);
 		font-size: 0.94rem;
@@ -917,10 +915,9 @@
 
 	.calendar-surface {
 		background: var(--surface-container-lowest);
-		border: 1px solid var(--outline-hairline);
-		box-shadow: var(--shadow-tonal);
-		border-radius: var(--radius-xl);
-		padding: 1.2rem 1.25rem 1.25rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius-2xl);
+		padding: 1.25rem 1.3rem 1.3rem;
 		min-width: 0;
 	}
 
@@ -933,8 +930,8 @@
 	}
 
 	.cal-nav-btn {
-		width: 40px;
-		height: 40px;
+		width: 44px;
+		height: 44px;
 		border-radius: var(--radius-pill);
 		border: 1px solid transparent;
 		background: var(--surface-container-low);
@@ -946,8 +943,7 @@
 		touch-action: manipulation;
 		transition:
 			background-color var(--motion-effects-fast),
-			border-radius var(--motion-spatial-fast),
-			transform var(--motion-effects-fast);
+			border-radius var(--motion-spatial-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
@@ -1190,10 +1186,9 @@
 
 	.widget-panel {
 		background: var(--surface-container-lowest);
-		border: 1px solid var(--outline-hairline);
-		box-shadow: var(--shadow-tonal);
-		border-radius: var(--radius-xl);
-		padding: 1.05rem 1.2rem 1.15rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius-2xl);
+		padding: 1.1rem 1.25rem 1.2rem;
 	}
 
 	.widget-meta-row {
@@ -1277,10 +1272,9 @@
 	/* 6 Date Formats Panel */
 	.formats-panel {
 		background: var(--surface-container-lowest);
-		border: 1px solid var(--outline-hairline);
-		box-shadow: var(--shadow-tonal);
-		border-radius: var(--radius-xl);
-		padding: 1.05rem 1.2rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius-2xl);
+		padding: 1.1rem 1.25rem;
 		display: flex;
 		flex-direction: column;
 		flex: 1;
@@ -1441,10 +1435,9 @@
 	/* Holidays Preview Panel (Left Column below 30-day grid) */
 	.holidays-preview-panel {
 		background: var(--surface-container-lowest);
-		border: 1px solid var(--outline-hairline);
-		box-shadow: var(--shadow-tonal);
-		border-radius: var(--radius-xl);
-		padding: 1.05rem 1.2rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius-2xl);
+		padding: 1.1rem 1.25rem;
 		display: flex;
 		flex-direction: column;
 		flex: 1;
@@ -1565,5 +1558,29 @@
 		font-size: 0.8rem;
 		line-height: 1.48;
 		color: var(--ink-muted);
+	}
+
+	@media (pointer: coarse), (max-width: 47.99rem) {
+		.cal-nav-btn {
+			width: 48px;
+			height: 48px;
+		}
+		.year-picker,
+		.today-jump-btn,
+		.fmt-btn,
+		.holiday-date-chip.interactive {
+			min-height: 48px;
+		}
+	}
+
+	@media (prefers-contrast: more) {
+		.status-box,
+		.patro-skeleton,
+		.calendar-surface,
+		.widget-panel,
+		.formats-panel,
+		.holidays-preview-panel {
+			border-color: var(--border-control);
+		}
 	}
 </style>

@@ -171,6 +171,21 @@
 		}
 	]);
 
+	const capabilityGroups = $derived([
+		{
+			heading: pickText(prefs.locale, 'Layouts & typing intelligence', 'लेआउट र टाइपिङ इन्जिन'),
+			items: [featureCards[0], featureCards[1], featureCards[2], featureCards[5]]
+		},
+		{
+			heading: pickText(prefs.locale, 'Ergonomics, tools & expression', 'सहजता, उपकरण र अभिव्यक्ति'),
+			items: [featureCards[4], featureCards[3], featureCards[6], featureCards[8], featureCards[9]]
+		},
+		{
+			heading: pickText(prefs.locale, 'Privacy, optional inputs & experimental', 'गोपनीयता, ऐच्छिक र प्रयोगात्मक'),
+			items: [featureCards[7], featureCards[10], featureCards[11]]
+		}
+	]);
+
 	const availabilityRows = $derived([
 		{
 			feature: pickText(prefs.locale, 'All 6 keyboard layouts (Bakaman, Preeti, Unicode Phonetic, Romanized, Alphabet, English)', 'सबै ६ किबोर्ड लेआउट (बकमान, प्रीति, युनिकोड ध्वन्यात्मक, रोमनाइज्ड, वर्णमाला, अङ्ग्रेजी)'),
@@ -310,11 +325,11 @@
 				`परम्परागत बकमान र प्रीति प्रयोगकर्तादेखि प्रत्यक्ष युनिकोड ध्वन्यात्मक र रोमनाइज्ड नेपाली सन्देशसम्म, अक्षर ${CURRENT_RELEASE_TAG} ले देवनागरीलाई प्रथम श्रेणीको लिपिका रूपमा निर्माण गरेको छ।`
 			)}
 		</p>
-		<div class="row-wrap header-links">
+		<div class="row-wrap page-header-actions">
 			<a href="/keyboard" class="btn btn-primary">
 				{pickText(prefs.locale, 'Try full interactive keyboard', 'पूर्ण किबोर्ड चलाएर हेर्नुहोस्')}
 			</a>
-			<a href="#screenshots" class="btn btn-outline">
+			<a href="#screenshots" class="btn btn-tonal">
 				{pickText(prefs.locale, 'Screenshots', 'स्क्रिनसटहरू')}
 			</a>
 			<a href="#unicode-phonetic-preview" class="btn btn-ghost">
@@ -324,7 +339,7 @@
 	</div>
 </section>
 
-<section class="container stack-xl features-body">
+<section class="container stack-xl page-body">
 	<ScreenshotGallery />
 
 	<NepaliLayoutComparison showTryLinks={true} />
@@ -333,9 +348,9 @@
 		<NepaliUnicodePhoneticPreview showPlaygroundLink={true} />
 	</div>
 
-	<section class="stack-md" aria-labelledby="capabilities-heading">
-		<div>
-			<h2 id="capabilities-heading">
+	<section class="stack-lg" aria-labelledby="capabilities-heading">
+		<div class="stack-xs">
+			<h2 id="capabilities-heading" style="margin: 0;">
 				{pickText(prefs.locale, 'Shipped capabilities', 'उपलब्ध मुख्य क्षमताहरू')}
 			</h2>
 			<p class="muted-copy">
@@ -347,20 +362,29 @@
 			</p>
 		</div>
 
-		<div class="grid-3">
-			{#each featureCards as card (card.title)}
-				<article class="card stack-sm">
-					<span class="badge badge-forest" style="align-self: flex-start;">{card.badge}</span>
-					<h3 style="margin: 0;">{card.title}</h3>
-					<p class="card-copy">{card.desc}</p>
-				</article>
+		<div class="stack-lg">
+			{#each capabilityGroups as group (group.heading)}
+				<div class="stack-sm">
+					<h3 class="group-heading">{group.heading}</h3>
+					<ul class="tonal-list">
+						{#each group.items as card (card.title)}
+							<li class="cap-row">
+								<div class="cap-head">
+									<h4>{card.title}</h4>
+									<span class="badge badge-forest">{card.badge}</span>
+								</div>
+								<p class="muted-copy">{card.desc}</p>
+							</li>
+						{/each}
+					</ul>
+				</div>
 			{/each}
 		</div>
 	</section>
 
 	<section class="stack-md" aria-labelledby="availability-heading">
-		<div>
-			<h2 id="availability-heading">
+		<div class="stack-xs">
+			<h2 id="availability-heading" style="margin: 0;">
 				{pickText(prefs.locale, 'Feature status: shipped versus planned', 'सुविधा स्थिति: उपलब्ध बनाम योजनाबद्ध')}
 			</h2>
 			<p class="muted-copy">
@@ -395,8 +419,8 @@
 	</section>
 
 	<section class="stack-md" aria-labelledby="editions-heading">
-		<div>
-			<h2 id="editions-heading">
+		<div class="stack-xs">
+			<h2 id="editions-heading" style="margin: 0;">
 				{pickText(
 					prefs.locale,
 					'Strict Offline, Offline Complete, and Full editions',
@@ -437,10 +461,10 @@
 	</section>
 
 	<div class="row-wrap">
-		<a href="/download" class="btn btn-primary">
+		<a href="/download" class="btn btn-tonal-primary">
 			{pickText(prefs.locale, `Download ${CURRENT_RELEASE_TAG} APKs`, `${CURRENT_RELEASE_TAG} APK डाउनलोड`)}
 		</a>
-		<a href="/playground" class="btn btn-outline">
+		<a href="/playground" class="btn btn-tonal">
 			{pickText(prefs.locale, 'Open Playground', 'प्रयोगशाला खोल्नुहोस्')}
 		</a>
 		<a href="/privacy" class="btn btn-ghost">
@@ -450,24 +474,29 @@
 </section>
 
 <style>
-	.features-body {
-		padding-bottom: 4rem;
+	.group-heading {
+		margin: 0;
+		font-size: var(--type-title-emphasized);
+		color: var(--ink-primary);
 	}
 
-	.stack-xl {
+	.cap-row {
 		display: flex;
 		flex-direction: column;
-		gap: 2.75rem;
+		gap: 0.4rem;
 	}
 
-	.header-links {
-		margin-top: 1.25rem;
+	.cap-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
 	}
 
-	.muted-copy,
-	.card-copy {
+	.cap-head h4 {
 		margin: 0;
-		font-size: 0.94rem;
-		color: var(--ink-secondary);
+		font-size: var(--type-h3);
+		color: var(--ink-primary);
 	}
 </style>

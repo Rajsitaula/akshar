@@ -13,7 +13,7 @@
 {#if list.error}
 	<Notice kind="error">
 		{describeError(list.error, prefs.locale)}
-		<button type="button" class="btn btn-outline btn-sm" onclick={() => list.reload()}>
+		<button type="button" class="btn btn-tonal btn-sm" onclick={() => list.reload()}>
 			{t('Try again', 'फेरि प्रयास गर्नुहोस्')}
 		</button>
 	</Notice>
@@ -21,7 +21,7 @@
 	<p role="status">{t('Loading.', 'लोड हुँदै।')}</p>
 {:else if list.cursor}
 	<div>
-		<button type="button" class="btn btn-outline" disabled={list.loading} onclick={() => list.more()}>
+		<button type="button" class="btn btn-tonal" disabled={list.loading} onclick={() => list.more()}>
 			{t('Load more', 'थप देखाउनुहोस्')}
 		</button>
 	</div>

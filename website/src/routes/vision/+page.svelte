@@ -52,11 +52,11 @@
 	/>
 </svelte:head>
 
-<article class="vision-article">
-	<header class="vision-hero">
+<article class="page-body">
+	<header class="page-header vision-hero">
 		<div class="container prose-col">
 			<h1 lang="ne" class="vision-title">हाम्रो भाषा, हाम्रो अक्षर।</h1>
-			<p class="vision-subtitle">
+			<p class="lead">
 				{pickText(
 					prefs.locale,
 					'Language technology should belong to the people who speak and write it.',
@@ -111,7 +111,7 @@
 				<a href="/keyboard" class="btn btn-primary">
 					{pickText(prefs.locale, 'Try the keyboard', 'किबोर्ड चलाउनुहोस्')}
 				</a>
-				<a href="/community" class="btn btn-outline">
+				<a href="/community" class="btn btn-tonal">
 					{pickText(prefs.locale, 'Join the community', 'समुदायमा जोडिनुहोस्')}
 				</a>
 				<a href="/roadmap" class="btn btn-ghost">
@@ -123,36 +123,13 @@
 </article>
 
 <style>
-	.vision-article {
-		padding-bottom: 4.5rem;
-	}
-
-	.vision-hero {
-		padding: 3.5rem 0 2.5rem;
-		border-bottom: 1px solid var(--border-subtle);
-		background: var(--surface-subtle);
-	}
-
-	.prose-col {
-		max-width: 72ch;
-	}
-
-	.vision-title {
+	.vision-hero .vision-title {
 		font-size: clamp(2.1rem, 4.8vw, 3.6rem);
 		line-height: 1.22;
-		margin-bottom: 0.9rem;
-		color: var(--ink-primary);
-	}
-
-	.vision-subtitle {
-		margin: 0;
-		font-size: var(--type-lead);
-		color: var(--ink-secondary);
-		line-height: 1.65;
+		margin-bottom: 0.8rem;
 	}
 
 	.essay-body {
-		padding-top: 2.75rem;
 		display: flex;
 		flex-direction: column;
 		gap: 1.5rem;
@@ -169,12 +146,6 @@
 		margin: 0;
 		font-size: 1.02rem;
 		line-height: 1.75;
-	}
-
-	.editorial-rule {
-		border: 0;
-		border-top: 1px solid var(--border-subtle);
-		margin: 1rem 0;
 	}
 
 	.principles-list {

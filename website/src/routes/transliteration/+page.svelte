@@ -793,7 +793,7 @@
 				<div class="picker-anchor">
 					<button
 						type="button"
-						class="btn btn-outline btn-sm report-toolbar-btn"
+						class="btn btn-tonal btn-sm report-toolbar-btn"
 						bind:this={reportToolbarBtnEl}
 						aria-expanded={wordPickerOpen}
 						aria-haspopup="dialog"
@@ -1406,11 +1406,11 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.5rem;
-		min-height: 38px;
-		padding: 0.3rem 0.85rem;
+		min-height: 40px;
+		padding: 0.32rem 0.9rem;
 		border-radius: var(--radius-pill);
 		background: var(--surface-container-low);
-		border: 1px solid var(--outline-hairline);
+		border: 1px solid transparent;
 		font-size: 0.82rem;
 		color: var(--ink-secondary);
 		font-variant-numeric: tabular-nums;
@@ -1688,10 +1688,10 @@
 		flex-direction: column;
 		min-width: 0;
 		background: var(--surface-container-low);
-		border: 1px solid var(--outline-hairline);
+		border: 1px solid transparent;
 		border-radius: var(--radius-2xl);
-		padding: 0.45rem;
-		gap: 0.45rem;
+		padding: 0.5rem;
+		gap: 0.5rem;
 	}
 
 	.panel-toolbar {
@@ -1806,7 +1806,6 @@
 		min-height: 14.5rem;
 		background: var(--surface-container-lowest);
 		border-radius: var(--radius-xl);
-		box-shadow: var(--shadow-tonal);
 	}
 
 	.roman-textarea,
@@ -2091,6 +2090,7 @@
 	}
 
 	@media (prefers-contrast: more) {
+		.engine-pill,
 		.editor-panel,
 		.cand-chip,
 		.sample-chip,
@@ -2100,21 +2100,22 @@
 		}
 	}
 
-	/* TOUCH / COARSE POINTER >= 44px TARGET GUARANTEE */
+	/* TOUCH / COARSE POINTER >= 48px TARGET GUARANTEE */
 	@media (pointer: coarse), (max-width: 47.99rem) {
 		.tb-btn,
 		.sample-chip,
 		.cand-chip,
 		.inline-action-btn,
 		.picker-chip,
-		.load-dict-btn {
-			min-height: 44px;
+		.load-dict-btn,
+		.menu-item {
+			min-height: 48px;
 		}
 
 		.word-token {
 			display: inline-block;
-			min-height: 44px;
-			padding: 0.35rem 0.38rem;
+			min-height: 48px;
+			padding: 0.4rem 0.42rem;
 		}
 	}
 </style>

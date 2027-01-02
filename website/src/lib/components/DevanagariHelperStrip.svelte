@@ -525,10 +525,10 @@
 
 <style>
 	.helper-wrap {
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-md);
+		border: 1px solid transparent;
+		border-radius: var(--radius-xl);
 		background: var(--surface-container-low);
-		padding: 0.55rem 0.75rem;
+		padding: 0.55rem 0.85rem;
 	}
 
 	.helper-header {
@@ -542,14 +542,15 @@
 	.helper-toggle {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.45rem;
+		gap: 0.5rem;
+		min-height: 48px;
 		padding: 0.25rem 0.35rem;
 		border: 0;
 		background: transparent;
 		color: var(--ink-primary);
 		font-family: inherit;
-		font-size: 0.86rem;
-		font-weight: 650;
+		font-size: 0.88rem;
+		font-weight: 600;
 		cursor: pointer;
 		text-align: left;
 	}
@@ -557,12 +558,12 @@
 	.helper-icon {
 		display: inline-grid;
 		place-items: center;
-		width: 24px;
-		height: 24px;
-		border-radius: var(--radius-xs);
-		background: var(--accent-soft);
-		color: var(--accent-primary-text);
-		font-size: 0.88rem;
+		width: 26px;
+		height: 26px;
+		border-radius: var(--radius-sm);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
+		font-size: 0.9rem;
 		font-weight: 800;
 		line-height: 1;
 		flex-shrink: 0;
@@ -574,44 +575,38 @@
 	}
 
 	.helper-body {
-		margin-top: 0.65rem;
-		padding-top: 0.65rem;
-		border-top: 1px solid var(--border-subtle);
+		margin-top: 0.55rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.helper-tabs {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.35rem;
+		gap: 0.38rem;
 	}
 
 	.helper-tab {
-		min-height: 36px;
-		padding: 0.35rem 0.75rem;
-		border-radius: var(--radius-pill);
-		border: 1px solid var(--border-subtle);
-		background: var(--surface-elevated);
+		min-height: 40px;
+		padding: 0.38rem 0.85rem;
+		border-radius: var(--shape-morph-active);
+		border: 1px solid transparent;
+		background: var(--surface-container-lowest);
 		color: var(--ink-secondary);
 		font-family: inherit;
-		font-size: 0.82rem;
-		font-weight: 650;
+		font-size: 0.84rem;
+		font-weight: 600;
 		cursor: pointer;
 		transition:
-			background-color var(--dur-micro) var(--ease-out),
-			border-color var(--dur-micro) var(--ease-out),
-			color var(--dur-micro) var(--ease-out);
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast),
+			color var(--motion-effects-fast);
 	}
 
 	.helper-tab.active {
+		border-radius: var(--radius-pill);
 		background: var(--accent-primary);
-		border-color: var(--accent-primary);
-		color: var(--accent-on-primary);
-	}
-
-	.stack-xs {
-		display: flex;
-		flex-direction: column;
-		gap: 0.45rem;
+		color: var(--ink-on-accent);
 	}
 
 	.tool-row,
@@ -625,13 +620,6 @@
 	.tool-input {
 		flex: 1 1 220px;
 		min-width: 0;
-		min-height: 40px;
-		padding: 0.45rem 0.7rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-strong);
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
-		font-size: 1rem;
 	}
 
 	.mono-preeti {
@@ -640,33 +628,33 @@
 
 	.layout-select {
 		width: auto;
-		min-height: 40px;
-		padding: 0.4rem 0.65rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-strong);
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
-		font-size: 0.85rem;
+		font-size: 0.88rem;
 	}
 
 	.tool-btn {
-		min-height: 40px;
-		padding: 0.4rem 0.85rem;
+		min-height: 44px;
+		padding: 0.45rem 0.95rem;
 		border-radius: var(--radius-pill);
-		border: 1px solid var(--border-strong);
-		background: var(--surface-elevated);
-		color: var(--ink-primary);
+		border: 1px solid transparent;
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 		font-family: inherit;
-		font-size: 0.84rem;
-		font-weight: 650;
+		font-size: 0.85rem;
+		font-weight: 600;
 		cursor: pointer;
 		white-space: nowrap;
+		transition:
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
+	}
+
+	.tool-btn:active:not(:disabled) {
+		border-radius: var(--shape-morph-active);
 	}
 
 	.tool-btn.primary {
 		background: var(--accent-primary);
-		border-color: var(--accent-primary);
-		color: var(--accent-on-primary);
+		color: var(--ink-on-accent);
 	}
 
 	.tool-btn:disabled {
@@ -679,15 +667,15 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: 0.5rem;
-		padding: 0.5rem 0.7rem;
-		border-radius: var(--radius-sm);
-		background: var(--surface-elevated);
-		border: 1px solid var(--border-subtle);
+		padding: 0.55rem 0.8rem;
+		border-radius: var(--radius-md);
+		background: var(--surface-container-lowest);
+		border: 1px solid transparent;
 	}
 
 	.preview-label {
 		font-size: 0.78rem;
-		font-weight: 650;
+		font-weight: 600;
 		color: var(--ink-muted);
 	}
 
@@ -702,20 +690,23 @@
 	.candidate-chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.35rem;
+		gap: 0.38rem;
 	}
 
 	.cand-chip {
-		min-height: 36px;
-		padding: 0.25rem 0.7rem;
+		min-height: 40px;
+		padding: 0.28rem 0.78rem;
 		border-radius: var(--radius-pill);
-		border: 1px solid var(--border-strong);
-		background: var(--surface-elevated);
+		border: 1px solid transparent;
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		font-size: 0.98rem;
 		font-weight: 600;
 		line-height: 1.35;
 		cursor: pointer;
+		transition:
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast);
 	}
 
 	.tool-hint {
@@ -732,7 +723,7 @@
 	}
 
 	.helper-group-label {
-		font-size: 0.76rem;
+		font-size: 0.78rem;
 		font-weight: 700;
 		color: var(--ink-muted);
 		min-width: 145px;
@@ -745,29 +736,51 @@
 	}
 
 	.helper-key {
-		min-width: 34px;
-		height: 34px;
-		padding: 0 0.45rem;
-		border-radius: 7px;
-		border: 1px solid var(--border-strong);
-		background: var(--surface-elevated);
+		min-width: 38px;
+		height: 38px;
+		padding: 0 0.5rem;
+		border-radius: var(--radius-sm);
+		border: 1px solid transparent;
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
 		font-size: 1rem;
-		font-weight: 650;
+		font-weight: 600;
 		line-height: 1;
 		cursor: pointer;
 		transition:
-			border-color 0.12s ease,
-			background-color 0.12s ease;
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
 		.helper-tab:not(.active):hover,
 		.cand-chip:hover,
 		.helper-key:hover {
-			border-color: var(--accent-primary);
-			background: var(--accent-soft);
-			color: var(--accent-primary-text);
+			background: var(--secondary-container);
+			color: var(--on-secondary-container);
+		}
+	}
+
+	@media (pointer: coarse), (max-width: 47.99rem) {
+		.helper-tab,
+		.tool-btn,
+		.cand-chip {
+			min-height: 48px;
+		}
+		.helper-key {
+			min-width: 44px;
+			height: 44px;
+		}
+	}
+
+	@media (prefers-contrast: more) {
+		.helper-wrap,
+		.helper-tab,
+		.tool-btn,
+		.preview-strip,
+		.cand-chip,
+		.helper-key {
+			border-color: var(--border-control);
 		}
 	}
 </style>

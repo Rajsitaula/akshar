@@ -38,7 +38,7 @@
 		<Notice kind="error">{describeError(error, prefs.locale)}</Notice>
 	{/if}
 	<div>
-		<button type="button" class="btn btn-outline" disabled={busy} onclick={download}>
+		<button type="button" class="btn btn-tonal" disabled={busy} onclick={download}>
 			{t('Download my data', 'मेरो डेटा डाउनलोड गर्नुहोस्')}
 		</button>
 	</div>

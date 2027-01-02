@@ -111,21 +111,21 @@
 	<div aria-live="polite">{#if notice}<Notice kind="ok">{notice}</Notice>{/if}</div>
 
 	{#if list.loaded && shown.length === 0}
-		<div class="empty">
-			<p>
+		<div class="surface-note empty">
+			<p class="muted-copy">
 				{list.items.length === 0
 					? t('You have not sent any contributions from this account yet.', 'यो खाताबाट अझै कुनै योगदान पठाउनुभएको छैन।')
 					: t('Nothing of this kind among the loaded entries.', 'लोड भएका प्रविष्टिमा यस्तो केही छैन।')}
 			</p>
 			{#if list.items.length === 0}
-				<a class="btn btn-outline" href="/community">{t('Open the Language Lab', 'भाषा ल्याब खोल्नुहोस्')}</a>
+				<a class="btn btn-tonal" href="/community">{t('Open the Language Lab', 'भाषा ल्याब खोल्नुहोस्')}</a>
 			{/if}
 		</div>
 	{/if}
 
-	<ul>
+	<ul class="tonal-list">
 		{#each shown as item (item.id)}
-			<li>
+			<li class="entry-row">
 				<div class="head">
 					<strong>{say(prefs.locale, MODE_LABELS[item.mode])}</strong>
 					<StatusChip status={item.status} />
@@ -187,7 +187,7 @@
 						{#if item.canAppeal}
 							<button
 								type="button"
-								class="btn btn-outline btn-sm"
+								class="btn btn-tonal btn-sm"
 								onclick={() => {
 									statement = '';
 									appealing = item.id;
@@ -230,21 +230,9 @@
 		gap: 0.5rem;
 	}
 
-	fieldset button {
-		min-height: 40px;
-	}
-
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-
-	li {
+	.entry-row {
 		display: grid;
 		gap: 0.65rem;
-		padding: 1.1rem 0;
-		border-top: 1px solid var(--border-subtle);
 	}
 
 	.head {
@@ -264,9 +252,5 @@
 		margin: 0;
 		font-size: 0.93rem;
 		overflow-wrap: anywhere;
-	}
-
-	.empty p {
-		margin-bottom: 0.8rem;
 	}
 </style>

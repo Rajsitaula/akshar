@@ -59,13 +59,17 @@
 		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
-		gap: 1.5rem 2rem;
+		gap: 0.85rem;
 	}
 
 	li {
 		display: grid;
 		grid-template-columns: 3.25rem minmax(0, 1fr);
 		gap: 0.9rem;
+		padding: 1rem 1.1rem;
+		border-radius: var(--radius-2xl);
+		background: var(--surface-container-low);
+		border: 1px solid transparent;
 	}
 
 	.key {
@@ -73,8 +77,9 @@
 		place-items: center;
 		width: 3.25rem;
 		height: 3.25rem;
-		border: 1px dashed var(--border-control);
-		border-radius: var(--radius-md);
+		border: 1px solid transparent;
+		border-radius: var(--radius-lg);
+		background: var(--surface-container);
 		color: var(--ink-muted);
 		font-family: var(--font-display);
 		font-size: 1.35rem;
@@ -82,7 +87,6 @@
 	}
 
 	.earned .key {
-		border: 1px solid var(--accent-gold);
 		background: var(--accent-gold);
 		color: var(--ink-on-gold);
 		font-weight: 700;
@@ -114,24 +118,33 @@
 	progress {
 		display: block;
 		width: 100%;
-		height: 0.5rem;
-		margin: 0.4rem 0 0.2rem;
+		height: 0.45rem;
+		margin: 0.45rem 0 0.25rem;
 		appearance: none;
 		border: 0;
-		border-radius: var(--radius-sm);
-		background: var(--border-subtle);
+		border-radius: var(--radius-pill);
+		background: var(--surface-container-highest);
 		overflow: hidden;
 	}
 
 	progress::-webkit-progress-bar {
-		background: var(--border-subtle);
+		background: var(--surface-container-highest);
 	}
 
 	progress::-webkit-progress-value {
 		background: var(--accent-gold);
+		border-radius: var(--radius-pill);
 	}
 
 	progress::-moz-progress-bar {
 		background: var(--accent-gold);
+		border-radius: var(--radius-pill);
+	}
+
+	@media (prefers-contrast: more) {
+		li,
+		.key {
+			border-color: var(--border-control);
+		}
 	}
 </style>

@@ -227,26 +227,26 @@
 	}
 
 	.size-sm .split-leading {
-		min-height: 36px;
-		padding: 0.4rem 0.95rem 0.4rem 1.05rem;
-		font-size: 0.86rem;
+		min-height: 40px;
+		padding: 0.42rem 0.95rem 0.42rem 1.1rem;
+		font-size: 0.87rem;
 	}
 
 	.size-sm .split-trailing {
-		min-height: 36px;
-		width: 36px;
+		min-height: 40px;
+		width: 40px;
 		padding: 0;
 	}
 
 	.size-md .split-leading {
-		min-height: 46px;
-		padding: 0.65rem 1.25rem 0.65rem 1.45rem;
+		min-height: 48px;
+		padding: 0.65rem 1.25rem 0.65rem 1.5rem;
 		font-size: 0.98rem;
 	}
 
 	.size-md .split-trailing {
-		min-height: 46px;
-		width: 46px;
+		min-height: 48px;
+		width: 48px;
 		padding: 0;
 	}
 
@@ -266,6 +266,10 @@
 	}
 
 	.split-part:active:not(:disabled) {
+		border-radius: var(--shape-morph-active);
+	}
+
+	.split-part:focus-visible:active:not(:disabled) {
 		transform: scale(0.97);
 	}
 
@@ -297,14 +301,14 @@
 	}
 
 	.variant-outlined .split-part {
-		background: var(--surface-container-lowest);
+		background: transparent;
 		color: var(--ink-primary);
 		border-color: var(--border-control);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
 		.variant-outlined .split-part:hover:not(:disabled) {
-			background: var(--surface-container);
+			background: var(--state-hover);
 		}
 	}
 
@@ -327,9 +331,9 @@
 		z-index: 45;
 		min-width: 15.5rem;
 		max-width: min(21rem, calc(100vw - 2rem));
-		padding: 0.35rem;
-		border-radius: var(--radius-lg);
-		border: 1px solid var(--outline-hairline);
+		padding: 0.4rem;
+		border-radius: var(--radius-xl);
+		border: 1px solid transparent;
 		background: var(--surface-container-lowest);
 		box-shadow: var(--shadow-floating);
 		display: flex;
@@ -362,11 +366,13 @@
 
 	.menu-item {
 		width: 100%;
+		min-height: 48px;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
+		justify-content: center;
 		gap: 0.12rem;
-		padding: 0.58rem 0.8rem;
+		padding: 0.58rem 0.85rem;
 		border: 0;
 		border-radius: var(--radius-md);
 		background: transparent;
@@ -407,8 +413,21 @@
 		color: var(--ink-muted);
 	}
 
+	@media (pointer: coarse), (max-width: 47.99rem) {
+		.size-sm .split-leading {
+			min-height: 48px;
+		}
+		.size-sm .split-trailing {
+			min-height: 48px;
+			width: 48px;
+		}
+	}
+
 	@media (prefers-contrast: more) {
 		.split-menu {
+			border-color: var(--border-control);
+		}
+		.variant-tonal .split-part {
 			border-color: var(--border-control);
 		}
 	}

@@ -105,18 +105,18 @@
 				`${CURRENT_RELEASE_TAG} का प्रकाशित मापनहरू। हामी CI JVM मापनलाई स्पष्ट रूपमा उल्लेख गर्छौं, भौतिक फोनमा नगरिएका परीक्षणलाई NOT_MEASURED लेख्छौं र काल्पनिक तुलना अङ्क राख्दैनौं।`
 			)}
 		</p>
-		<div class="row-wrap header-links">
+		<div class="row-wrap page-header-actions">
 			<a href="/benchmarks" class="btn btn-primary">
 				{pickText(prefs.locale, 'Open Benchmarks hub', 'गुणस्तर मापन केन्द्र')}
 			</a>
-			<a href="/lab/sentences" class="btn btn-outline">
+			<a href="/lab/sentences" class="btn btn-tonal">
 				{pickText(prefs.locale, 'Contribute evaluation sentences', 'मूल्याङ्कन वाक्य योगदान')}
 			</a>
 		</div>
 	</div>
 </section>
 
-<div class="container stack-xl benchmark-body">
+<div class="container stack-xl page-body">
 	<div class="callout callout-amber">
 		<strong>{pickText(prefs.locale, 'Honest dataset maturity:', 'तथ्याङ्क परिपक्वता सूचना:')}</strong>
 		{pickText(
@@ -126,9 +126,9 @@
 		)}
 	</div>
 
-	<section class="grid-4" aria-label={pickText(prefs.locale, 'CI JVM snapshot', 'CI JVM मापन')}>
+	<section class="stat-strip" aria-label={pickText(prefs.locale, 'CI JVM snapshot', 'CI JVM मापन')}>
 		{#each ciSnapshot as stat (stat.label)}
-			<div class="card stack-xs">
+			<div class="stat-cell">
 				<div class="stat-value">{stat.value}</div>
 				<strong class="stat-title">{stat.label}</strong>
 				<span class="stat-label">{stat.note}</span>
@@ -137,7 +137,7 @@
 	</section>
 
 	<section class="stack-md" aria-labelledby="dimensions-heading">
-		<h2 id="dimensions-heading" style="margin: 0;">
+		<h2 id="dimensions-heading" class="section-heading">
 			{pickText(prefs.locale, 'Evaluation dimensions and status', 'मूल्याङ्कन आयाम र स्थिति')}
 		</h2>
 		<div class="table-wrap">
@@ -167,7 +167,7 @@
 			href={githubTreeUrl(data.siteConfig.githubRepoUrl, 'benchmarks')}
 			target="_blank"
 			rel="noopener noreferrer"
-			class="btn btn-outline btn-sm"
+			class="btn btn-tonal btn-sm"
 		>
 			benchmarks/
 		</a>
@@ -183,24 +183,8 @@
 </div>
 
 <style>
-	.benchmark-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.25rem;
-	}
-
-	.stack-xs {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-
-	.header-links {
-		margin-top: 1.25rem;
+	.section-heading {
+		margin: 0;
 	}
 
 	.stat-title {

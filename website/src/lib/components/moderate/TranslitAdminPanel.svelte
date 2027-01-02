@@ -462,7 +462,7 @@
 		<div class="section-head">
 			<div>
 				<h2 id="{uid}-analytics">
-					{t('Roman-Nepali Transliteration Dataset Analytics', 'रोमन-नेपाली लिप्यान्तरण डेटासेट विश्लेषण')}
+					{t('Roman-Nepali dataset overview', 'रोमन-नेपाली डेटासेट सारांश')}
 				</h2>
 				<p class="muted">
 					{t(
@@ -684,7 +684,7 @@
 	<section class="stack-md" aria-labelledby="{uid}-queue">
 		<div class="section-head">
 			<h2 id="{uid}-queue">
-				{t('Sentence Verification Queue & Detail Inspector', 'वाक्य प्रमाणीकरण लाम र विस्तृत निरीक्षण')}
+				{t('Sentence list and inspector', 'वाक्य सूची र निरीक्षण')}
 			</h2>
 		</div>
 
@@ -1220,7 +1220,7 @@
 	{#if session.isAdmin}
 		<section class="card stack-md" aria-labelledby="{uid}-cfg">
 			<div>
-				<h2 id="{uid}-cfg">{t('Transliteration Pipeline Thresholds', 'लिप्यान्तरण पाइपलाइन सीमाहरू')}</h2>
+				<h2 id="{uid}-cfg">{t('Roman-Nepali limits', 'रोमन-नेपाली सीमाहरू')}</h2>
 				<p class="muted">
 					{t(
 						'Live-editable thresholds controlling human consensus, audit sampling rate, rapid-review guards, and vocabulary dominance caps.',
@@ -1280,7 +1280,7 @@
 
 		<section class="card stack-md" aria-labelledby="{uid}-exports">
 			<div>
-				<h2 id="{uid}-exports">{t('Group-Locked Split-Safe Dataset Exports', 'समूह-बद्ध सुरक्षित डेटासेट निकासी')}</h2>
+				<h2 id="{uid}-exports">{t('Dataset exports', 'डेटासेट निकासी')}</h2>
 				<p class="muted">
 					{t(
 						'Exports enforce immutable sentence-group split isolation and never mix synthetic buckets with human-verified or held-out evaluation sets.',
@@ -1757,7 +1757,6 @@
 	}
 
 	.history-details {
-		border-top: 1px solid var(--border-subtle);
 		padding-top: 0.75rem;
 	}
 

@@ -946,7 +946,7 @@
 		max-height: min(90dvh, 54rem);
 		margin: auto;
 		padding: 0;
-		border: 1px solid var(--outline-hairline);
+		border: 1px solid transparent;
 		border-radius: var(--radius-2xl);
 		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
@@ -990,8 +990,8 @@
 	.close-btn {
 		display: inline-grid;
 		place-items: center;
-		min-width: 44px;
-		min-height: 44px;
+		min-width: 48px;
+		min-height: 48px;
 		border-radius: var(--radius-pill);
 		border: 1px solid transparent;
 		background: var(--surface-container-low);
@@ -1001,7 +1001,7 @@
 		transition:
 			background-color var(--motion-effects-fast),
 			color var(--motion-effects-fast),
-			transform var(--motion-effects-fast);
+			border-radius var(--motion-spatial-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
@@ -1012,7 +1012,7 @@
 	}
 
 	.close-btn:active {
-		transform: scale(0.96);
+		border-radius: var(--shape-morph-active);
 	}
 
 	.close-btn svg {

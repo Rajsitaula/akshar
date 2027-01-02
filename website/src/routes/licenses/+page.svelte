@@ -166,10 +166,36 @@
 				`सफ्टवेयर, मूल किबोर्ड कोड, फन्ट, इमोजी सामग्री र स्रोत अभिलेखबाट प्रत्यक्ष लिइएका सबै ${lexiconFacts.sources.length} नेपाली शब्दकोश स्रोतहरूको स्पष्ट इजाजतपत्र विवरण।`
 			)}
 		</p>
+		<div class="row-wrap page-header-actions">
+			<a
+				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'LICENSE')}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="btn btn-primary"
+			>
+				LICENSE
+			</a>
+			<a
+				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'NOTICE')}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="btn btn-tonal"
+			>
+				NOTICE
+			</a>
+			<a
+				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'THIRD_PARTY_NOTICES.md')}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="btn btn-ghost"
+			>
+				THIRD_PARTY_NOTICES.md
+			</a>
+		</div>
 	</div>
 </section>
 
-<div class="container stack-xl licenses-body">
+<div class="container page-body stack-xl">
 	<div class="callout callout-amber">
 		<strong>{pickText(prefs.locale, 'Combined lexicon notice:', 'संयुक्त शब्दकोश सूचना:')}</strong>
 		{lexiconFacts.combinedLicenceText}
@@ -199,7 +225,7 @@
 	</div>
 
 	<section class="card stack-sm" aria-labelledby="notice-heading">
-		<h2 id="notice-heading" style="margin: 0;">
+		<h2 id="notice-heading" class="section-heading">
 			{pickText(prefs.locale, 'Excerpt from NOTICE', 'NOTICE बाट अंश')}
 		</h2>
 		<pre><code>Akshar (अक्षर)
@@ -221,7 +247,7 @@ or endorsed by the FlorisBoard project or its maintainers.</code></pre>
 				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'LICENSE')}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn btn-sm btn-outline"
+				class="btn btn-sm btn-tonal"
 			>
 				LICENSE
 			</a>
@@ -229,7 +255,7 @@ or endorsed by the FlorisBoard project or its maintainers.</code></pre>
 				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'NOTICE')}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn btn-sm btn-outline"
+				class="btn btn-sm btn-tonal"
 			>
 				NOTICE
 			</a>
@@ -246,13 +272,7 @@ or endorsed by the FlorisBoard project or its maintainers.</code></pre>
 </div>
 
 <style>
-	.licenses-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.25rem;
+	.section-heading {
+		margin: 0;
 	}
 </style>

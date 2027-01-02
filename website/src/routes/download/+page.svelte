@@ -92,11 +92,11 @@
 				`हालको संस्करण: ${CURRENT_RELEASE_TAG}। गुगल प्ले क्लोज्ड टेस्टिङमा सहभागी हुनुहोस् वा खाता बिना हस्ताक्षरित GitHub APK डाउनलोड गर्नुहोस्: पूर्ण अफलाइन (माइक्रोफोन छैन), Offline Complete (फोनमै नेपाली भ्वाइस टाइपिङ) वा पूर्ण संस्करण (Android स्पिच सेवाबाट भ्वाइस टाइपिङ)। कुनै पनि संस्करणमा INTERNET अनुमति छैन।`
 			)}
 		</p>
-		<div class="row-wrap header-links">
+		<div class="row-wrap page-header-actions">
 			<a href="#google-play-testing" class="btn btn-primary">
 				{pickText(prefs.locale, 'Google Play Closed Testing', 'गुगल प्ले क्लोज्ड टेस्टिङ')}
 			</a>
-			<a href="#fdroid" class="btn btn-outline">
+			<a href="#fdroid" class="btn btn-tonal">
 				{pickText(prefs.locale, 'F-Droid repository', 'F-Droid रिपोजिटरी')}
 			</a>
 			<a href="#apk-editions" class="btn btn-ghost">
@@ -106,7 +106,7 @@
 	</div>
 </section>
 
-<section class="container stack-xl download-body">
+<section class="container stack-xl page-body">
 	<div class="callout callout-amber">
 		<strong>{pickText(prefs.locale, 'Alpha release notice:', 'अल्फा रिलिज सूचना:')}</strong>
 		{#if isNe}
@@ -134,7 +134,7 @@
 		</div>
 
 		<div class="stack-sm">
-			<h2 style="margin: 0;">
+			<h2 class="section-heading">
 				{pickText(
 					prefs.locale,
 					'Join Akshar on Google Play Closed Testing',
@@ -213,7 +213,7 @@
 		</ol>
 
 		<div class="callout callout-forest">
-			<p style="margin: 0;">
+			<p>
 				<strong>{pickText(prefs.locale, 'Important note:', 'नोट:')}</strong>
 				{pickText(
 					prefs.locale,
@@ -224,10 +224,10 @@
 		</div>
 
 		<div class="row-wrap">
-			<a href={PLAY_CLOSED_TESTING.formUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+			<a href={PLAY_CLOSED_TESTING.formUrl} target="_blank" rel="noopener noreferrer" class="btn btn-tonal-primary">
 				{pickText(prefs.locale, 'Step 1: Fill tester form', 'चरण १: फाराम भर्नुहोस्')}
 			</a>
-			<a href={PLAY_CLOSED_TESTING.optInUrl} target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+			<a href={PLAY_CLOSED_TESTING.optInUrl} target="_blank" rel="noopener noreferrer" class="btn btn-tonal">
 				{pickText(prefs.locale, 'Step 3: Join testing', 'चरण ३: Join Testing')}
 			</a>
 			<a href={PLAY_CLOSED_TESTING.storeUrl} target="_blank" rel="noopener noreferrer" class="btn btn-ghost">
@@ -260,7 +260,7 @@
 		<div class="fdroid-grid">
 			<div class="stack-md">
 				<div class="stack-sm">
-					<h2 style="margin: 0;">
+					<h2 class="section-heading">
 						{pickText(
 							prefs.locale,
 							'Install via F-Droid',
@@ -281,7 +281,7 @@
 						<strong class="label-sm">
 							{pickText(prefs.locale, 'Repository URL', 'रिपोजिटरी URL')}
 						</strong>
-						<button type="button" class="btn btn-sm btn-ghost copy-btn" onclick={copyFdroidRepoUrl}>
+						<button type="button" class="btn btn-sm btn-tonal copy-btn" onclick={copyFdroidRepoUrl}>
 							{copiedFdroidUrl
 								? pickText(prefs.locale, 'Copied', 'कपी भयो')
 								: pickText(prefs.locale, 'Copy repo URL', 'URL कपी गर्नुहोस्')}
@@ -327,7 +327,7 @@
 				</ol>
 
 				<div class="row-wrap">
-					<a href={fdroidQrPayload} class="btn btn-outline">
+					<a href={fdroidQrPayload} class="btn btn-tonal-primary">
 						{pickText(prefs.locale, 'Open in F-Droid app', 'F-Droid एपमा खोल्नुहोस्')}
 					</a>
 					<a
@@ -398,7 +398,7 @@
 
 	<section class="stack-md" aria-labelledby="channels-heading">
 		<div class="stack-xs">
-			<h2 id="channels-heading" style="margin: 0;">
+			<h2 id="channels-heading" class="section-heading">
 				{pickText(
 					prefs.locale,
 					'Release channels and signing compatibility',
@@ -414,9 +414,9 @@
 			</p>
 		</div>
 
-		<div class="grid-3">
+		<div class="stat-strip">
 			{#each RELEASE_CHANNELS as channel (channel.id)}
-				<div class="channel-well">
+				<div class="stat-cell channel-cell">
 					<div class="row-between">
 						<strong>{pickText(prefs.locale, channel.labelEn, channel.labelNe)}</strong>
 						<span class={`badge ${channel.active ? 'badge-amber' : ''}`}>
@@ -470,7 +470,7 @@
 	</section>
 
 	<section id="apk-editions" class="stack-md" aria-labelledby="editions-heading">
-		<h2 id="editions-heading">
+		<h2 id="editions-heading" class="section-heading">
 			{pickText(prefs.locale, `Direct signed APKs (${CURRENT_RELEASE_TAG})`, `प्रत्यक्ष हस्ताक्षरित APK (${CURRENT_RELEASE_TAG})`)}
 		</h2>
 		<div class="grid-3">
@@ -486,7 +486,7 @@
 						</div>
 
 						<div class="stack-xs">
-							<h3 style="margin: 0;">{pickText(prefs.locale, artifact.nameEn, artifact.nameNe)}</h3>
+							<h3 class="section-heading">{pickText(prefs.locale, artifact.nameEn, artifact.nameNe)}</h3>
 							<code class="tag-code">{artifact.filename}</code>
 						</div>
 
@@ -532,7 +532,7 @@
 					</div>
 
 					<div class="row-wrap edition-actions">
-						<a href={url} class="btn btn-outline btn-sm" rel="noopener noreferrer">
+						<a href={url} class="btn btn-tonal-primary btn-sm" rel="noopener noreferrer">
 							{pickText(prefs.locale, 'Download APK', 'APK डाउनलोड')}
 						</a>
 						<a
@@ -576,14 +576,14 @@
 
 	<section class="card stack-sm" aria-labelledby="verify-apk-heading">
 		<div class="row-between">
-			<h2 id="verify-apk-heading" style="margin: 0;">
+			<h2 id="verify-apk-heading" class="section-heading">
 				{pickText(
 					prefs.locale,
 					`Verify your downloaded APK (${CURRENT_RELEASE_TAG})`,
 					`डाउनलोड गरिएको APK रुजु गर्नुहोस् (${CURRENT_RELEASE_TAG})`
 				)}
 			</h2>
-			<button type="button" class="btn btn-sm btn-outline copy-btn" onclick={copyVerifyCommands}>
+			<button type="button" class="btn btn-sm btn-tonal copy-btn" onclick={copyVerifyCommands}>
 				{copiedVerifyCmd
 					? pickText(prefs.locale, 'Copied', 'कपी भयो')
 					: pickText(prefs.locale, 'Copy sha256sum commands', 'कमान्ड कपी गर्नुहोस्')}
@@ -607,8 +607,8 @@
 
 	<div class="grid-2">
 		<section class="card stack-sm">
-			<span class="badge">{pickText(prefs.locale, 'iOS deferred', 'iOS स्थगित')}</span>
-			<h2 style="margin: 0; font-size: var(--type-h2);">
+			<span class="badge self-start">{pickText(prefs.locale, 'iOS deferred', 'iOS स्थगित')}</span>
+			<h2 class="section-heading">
 				{pickText(prefs.locale, 'iOS and iPadOS status', 'iOS र iPadOS स्थिति')}
 			</h2>
 			<p class="muted-copy">
@@ -631,8 +631,8 @@
 		</section>
 
 		<section class="card stack-sm">
-			<span class="badge badge-forest">{pickText(prefs.locale, 'Quick setup', 'छिटो सेटअप')}</span>
-			<h2 style="margin: 0; font-size: var(--type-h2);">
+			<span class="badge badge-forest self-start">{pickText(prefs.locale, 'Quick setup', 'छिटो सेटअप')}</span>
+			<h2 class="section-heading">
 				{pickText(prefs.locale, 'Install and enable on Android', 'एन्ड्रोइडमा इन्स्टल र सक्रिय गर्ने तरिका')}
 			</h2>
 			<ol class="clean-list">
@@ -670,38 +670,12 @@
 </section>
 
 <style>
-	.download-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.25rem;
-	}
-
-	.stack-xs {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-
-	.header-links {
-		margin-top: 1.25rem;
-	}
-
-	.row-between {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.65rem 1rem;
-	}
-
-	.muted-copy {
+	.section-heading {
 		margin: 0;
-		color: var(--ink-secondary);
-		font-size: 0.95rem;
+	}
+
+	.self-start {
+		align-self: flex-start;
 	}
 
 	.label-sm {
@@ -709,33 +683,35 @@
 		color: var(--ink-primary);
 	}
 
-	.clean-list {
-		margin: 0;
-		padding-left: 1.2rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.45rem;
-		color: var(--ink-secondary);
-		font-size: 0.93rem;
-	}
-
 	.play-steps {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: 0.65rem;
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
 	}
 
 	.play-steps li {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
-		padding: 0.85rem 1rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
+		padding: 0.9rem 1.1rem;
+		border-radius: var(--shape-connected-inner);
+		background: var(--surface-container-lowest);
+		border: 1px solid transparent;
 		font-size: 0.94rem;
 		color: var(--ink-secondary);
+	}
+
+	.play-steps li:first-child {
+		border-top-left-radius: var(--radius-xl);
+		border-top-right-radius: var(--radius-xl);
+	}
+
+	.play-steps li:last-child {
+		border-bottom-left-radius: var(--radius-xl);
+		border-bottom-right-radius: var(--radius-xl);
 	}
 
 	.play-steps strong {
@@ -764,18 +740,17 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 0.6rem;
-		padding: 1rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
+		gap: 0.65rem;
+		padding: 1.1rem;
+		border-radius: var(--radius-xl);
+		background: var(--surface-container-lowest);
 		text-align: center;
 	}
 
 	.qr-frame {
 		background: var(--ink-on-accent);
 		padding: 8px;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-subtle);
+		border-radius: var(--radius-md);
 		width: 210px;
 		height: 210px;
 	}
@@ -798,13 +773,8 @@
 		color: var(--ink-muted);
 	}
 
-	.channel-well {
-		display: flex;
-		flex-direction: column;
-		gap: 0.45rem;
-		padding: 1.1rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
+	.channel-cell {
+		gap: 0.5rem;
 	}
 
 	.channel-copy {
@@ -828,24 +798,20 @@
 
 	.edition-actions {
 		padding-top: 0.5rem;
-		border-top: 1px solid var(--border-subtle);
 	}
 
 	.preview-collage {
 		margin: 0;
-		padding-top: 0.5rem;
-		border-top: 1px solid var(--border-subtle);
 	}
 
 	.preview-title {
-		font-size: 1rem;
+		font-size: 1.05rem;
 		color: var(--ink-primary);
 	}
 
 	.collage-wrap {
-		border-radius: var(--radius-lg);
+		border-radius: var(--radius-2xl);
 		overflow: hidden;
-		border: 1px solid var(--border-subtle);
 		background: var(--surface-well);
 	}
 
@@ -860,13 +826,6 @@
 		color: var(--ink-muted);
 	}
 
-	.text-action {
-		font-size: 0.88rem;
-		font-weight: 600;
-		text-decoration: underline;
-		text-underline-offset: 0.2em;
-	}
-
 	.copy-btn {
 		min-width: 9rem;
 	}
@@ -874,6 +833,14 @@
 	@media (max-width: 48.75rem) {
 		.fdroid-grid {
 			grid-template-columns: 1fr;
+		}
+	}
+
+	@media (prefers-contrast: more) {
+		.play-steps li,
+		.qr-panel,
+		.qr-frame {
+			border: 1px solid var(--border-control);
 		}
 	}
 </style>

@@ -85,7 +85,7 @@
 				'साझा Kotlin Multiplatform कोर र Kotlin/JS ब्राउजर बन्डल प्रयोग गरी अफलाइन नेपाली रूपान्तरण, देवनागरी संयोजन, बकमान म्यापिङ, विक्रम संवत् मिति र प्रीति रूपान्तरण प्रयोग गर्नुहोस्।'
 			)}
 		</p>
-		<div class="row-wrap header-links">
+		<div class="row-wrap page-header-actions">
 			<a
 				href={githubTreeUrl(data.siteConfig.githubRepoUrl, 'core/nepali-linguistics')}
 				target="_blank"
@@ -94,14 +94,14 @@
 			>
 				core/nepali-linguistics
 			</a>
-			<a href="/docs" class="btn btn-outline">
+			<a href="/docs" class="btn btn-tonal">
 				{pickText(prefs.locale, 'Documentation hub', 'कागजात केन्द्र')}
 			</a>
 		</div>
 	</div>
 </section>
 
-<div class="container stack-xl dev-body">
+<div class="container stack-xl page-body">
 	<div class="callout callout-amber">
 		<strong>{pickText(prefs.locale, 'Priority note:', 'प्राथमिकता सूचना:')}</strong>
 		{pickText(
@@ -111,15 +111,15 @@
 		)}
 	</div>
 
-	<section class="grid-3" aria-label={pickText(prefs.locale, 'Architecture principles', 'वास्तुकला आधार')}>
-		<article class="card stack-sm">
-			<span class="badge badge-forest" style="align-self: flex-start;">
+	<section class="stat-strip" aria-label={pickText(prefs.locale, 'Architecture principles', 'वास्तुकला आधार')}>
+		<article class="stat-cell principle-cell">
+			<span class="badge badge-forest self-start">
 				{pickText(prefs.locale, '100% offline core', 'शतप्रतिशत अफलाइन कोर')}
 			</span>
-			<h2 style="margin: 0; font-size: var(--type-h3);">
+			<h2 class="principle-title">
 				{pickText(prefs.locale, 'Zero network calls', 'शून्य नेटवर्क कल')}
 			</h2>
-			<p class="card-copy">
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'Pure deterministic Kotlin Multiplatform logic with no HTTP clients, telemetry hooks, or external API keys.',
@@ -128,12 +128,12 @@
 			</p>
 		</article>
 
-		<article class="card stack-sm">
-			<span class="badge badge-crimson" style="align-self: flex-start;">Apache-2.0</span>
-			<h2 style="margin: 0; font-size: var(--type-h3);">
+		<article class="stat-cell principle-cell">
+			<span class="badge badge-crimson self-start">Apache-2.0</span>
+			<h2 class="principle-title">
 				{pickText(prefs.locale, 'Shared Kotlin/JS web engine', 'साझा Kotlin/JS वेब इन्जिन')}
 			</h2>
-			<p class="card-copy">
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'The website compiles the real Akshar core into akshar-core.mjs and runs it inside a Web Worker with zero typed-text network requests.',
@@ -142,12 +142,12 @@
 			</p>
 		</article>
 
-		<article class="card stack-sm">
-			<span class="badge" style="align-self: flex-start;">Go /api/v1</span>
-			<h2 style="margin: 0; font-size: var(--type-h3);">
+		<article class="stat-cell principle-cell">
+			<span class="badge self-start">Go /api/v1</span>
+			<h2 class="principle-title">
 				{pickText(prefs.locale, 'Separated backend API', 'छुट्टै गो ब्याकएन्ड API')}
 			</h2>
-			<p class="card-copy">
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'Optional accounts, daily challenges, leaderboards, and Voice Lab workflows are cleanly isolated behind the Go /api/v1 boundary alongside PostgreSQL.',
@@ -159,7 +159,7 @@
 
 	<section class="grid-2" aria-label={pickText(prefs.locale, 'Setup snippets', 'सेटअप उदाहरण')}>
 		<div class="card stack-sm">
-			<h2 style="margin: 0; font-size: var(--type-h3);">
+			<h2 class="principle-title">
 				{pickText(prefs.locale, 'Android and JVM Gradle setup', 'Android र JVM Gradle सेटअप')}
 			</h2>
 			<pre><code>// settings.gradle.kts
@@ -180,10 +180,10 @@ val candidates = engine.transliterate(
 		</div>
 
 		<div class="card stack-sm">
-			<h2 style="margin: 0; font-size: var(--type-h3);">
+			<h2 class="principle-title">
 				{pickText(prefs.locale, 'Website and Go API boundary', 'वेबसाइट र Go API संरचना')}
 			</h2>
-			<p class="card-copy">
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'Existing SvelteKit Language Lab routes (/api/contributions, /api/vocabulary) remain intact while optional community features mount under /api/v1.',
@@ -200,17 +200,17 @@ npm run check &amp;&amp; npm test
 	</section>
 
 	<section class="stack-md" aria-labelledby="api-surface-heading">
-		<h2 id="api-surface-heading">
+		<h2 id="api-surface-heading" class="section-heading">
 			{pickText(prefs.locale, 'Core API surface (org.akshar.linguistics)', 'मुख्य API संरचना (org.akshar.linguistics)')}
 		</h2>
-		<div class="grid-2">
+		<ul class="tonal-list">
 			{#each apis as api (api.symbol)}
-				<article class="card stack-sm">
+				<li class="stack-xs">
 					<code class="api-symbol">{api.symbol}</code>
-					<p class="card-copy">{api.summary}</p>
-				</article>
+					<p class="muted-copy">{api.summary}</p>
+				</li>
 			{/each}
-		</div>
+		</ul>
 	</section>
 
 	<div class="row-wrap">
@@ -218,7 +218,7 @@ npm run check &amp;&amp; npm test
 			href={githubTreeUrl(data.siteConfig.githubRepoUrl, 'sdk')}
 			target="_blank"
 			rel="noopener noreferrer"
-			class="btn btn-outline"
+			class="btn btn-tonal"
 		>
 			sdk/
 		</a>
@@ -242,28 +242,26 @@ npm run check &amp;&amp; npm test
 </div>
 
 <style>
-	.dev-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.5rem;
-	}
-
-	.header-links {
-		margin-top: 1.25rem;
-	}
-
-	.card-copy {
+	.section-heading {
 		margin: 0;
-		font-size: 0.94rem;
-		color: var(--ink-secondary);
+	}
+
+	.self-start {
+		align-self: flex-start;
+	}
+
+	.principle-cell {
+		gap: 0.55rem;
+	}
+
+	.principle-title {
+		margin: 0;
+		font-size: var(--type-h3);
 	}
 
 	.api-symbol {
 		align-self: flex-start;
 		word-break: break-word;
+		font-weight: 700;
 	}
 </style>

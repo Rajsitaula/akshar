@@ -133,15 +133,15 @@
 	{#if failure && failure.id === null}<Notice kind="error">{describeError(failure.error, prefs.locale)}</Notice>{/if}
 
 	{#if list.loaded && list.items.length === 0}
-		<p>{t('You have no recordings.', 'तपाईंको कुनै रेकर्ड छैन।')}</p>
-		<div>
-			<a class="btn btn-outline" href="/voice" data-sveltekit-reload>{t('Open the Voice Lab', 'स्वर प्रयोगशाला खोल्नुहोस्')}</a>
+		<div class="surface-note">
+			<p class="muted-copy">{t('You have no recordings.', 'तपाईंको कुनै रेकर्ड छैन।')}</p>
+			<a class="btn btn-tonal" href="/voice" data-sveltekit-reload>{t('Open the Voice Lab', 'स्वर प्रयोगशाला खोल्नुहोस्')}</a>
 		</div>
 	{/if}
 
-	<ul>
+	<ul class="tonal-list">
 		{#each list.items as item (item.id)}
-			<li>
+			<li class="recording-row">
 				<div class="head">
 					<span class="badge">{states[item.state]}</span>
 					{#if item.reviewStatus && item.state === 'stored'}<StatusChip status={item.reviewStatus} />{/if}
@@ -167,7 +167,7 @@
 					{/if}
 					<div class="row-wrap">
 						{#if !audio.has(item.id)}
-							<button type="button" class="btn btn-outline btn-sm" disabled={busy} onclick={() => listen(item)}>
+							<button type="button" class="btn btn-tonal btn-sm" disabled={busy} onclick={() => listen(item)}>
 								{t('Listen', 'सुन्नुहोस्')}
 							</button>
 						{/if}
@@ -183,7 +183,7 @@
 	<ListFooter {list} />
 
 	{#if anyStored}
-		<section class="all" aria-labelledby="all-title">
+		<section class="surface-note all" aria-labelledby="all-title">
 			<h2 id="all-title">{t('For all my recordings', 'मेरा सबै रेकर्डका लागि')}</h2>
 			<div class="row-wrap">
 				{@render action('withdraw_training', null)}
@@ -226,17 +226,9 @@
 		max-width: var(--prose-max);
 	}
 
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-
-	li {
+	.recording-row {
 		display: grid;
 		gap: 0.6rem;
-		padding: 1.1rem 0;
-		border-top: 1px solid var(--border-subtle);
 	}
 
 	.head {
@@ -267,12 +259,8 @@
 		max-width: 28rem;
 	}
 
-	.all {
-		border-top: 1px solid var(--border-subtle);
-		padding-top: 1.25rem;
-	}
-
 	.all h2 {
+		margin: 0;
 		font-size: var(--type-h3);
 	}
 </style>

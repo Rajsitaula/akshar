@@ -271,7 +271,6 @@
 	}
 
 	.privacy-details {
-		border-top: 1px solid var(--outline-hairline);
 		padding-top: 0.25rem;
 	}
 

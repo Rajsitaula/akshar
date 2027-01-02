@@ -177,67 +177,79 @@
 				'वास्तुकला निर्णय, तथ्याङ्क स्रोत अभिलेख, सुरक्षा मोडेल र मोडरेसन नीतिहरू GitHub मा खुला रूपमा व्यवस्थित छन्।'
 			)}
 		</p>
-		<div class="search-wrap">
-			<label for="docs-search" class="sr-only">
-				{pickText(prefs.locale, 'Filter documentation', 'कागजात खोज्नुहोस्')}
-			</label>
-			<input
-				id="docs-search"
-				type="search"
-				bind:value={query}
-				placeholder={pickText(
-					prefs.locale,
-					'Filter docs (for example: Bakaman, privacy, /api/v1)...',
-					'कागजात खोज्नुहोस् (जस्तै: बकमान, privacy, /api/v1)...'
-				)}
-			/>
+		<div class="header-bar page-header-actions">
+			<div class="search-wrap">
+				<label for="docs-search" class="sr-only">
+					{pickText(prefs.locale, 'Filter documentation', 'कागजात खोज्नुहोस्')}
+				</label>
+				<input
+					id="docs-search"
+					type="search"
+					bind:value={query}
+					placeholder={pickText(
+						prefs.locale,
+						'Filter docs (for example: Bakaman, privacy, /api/v1)...',
+						'कागजात खोज्नुहोस् (जस्तै: बकमान, privacy, /api/v1)...'
+					)}
+				/>
+			</div>
+			<a href="/developers" class="btn btn-primary">
+				{pickText(prefs.locale, 'Developer guide', 'विकासकर्ता निर्देशिका')}
+			</a>
 		</div>
 	</div>
 </section>
 
-<div class="container stack-xl docs-body">
+<div class="container stack-xl page-body">
 	{#if filteredGroups.length === 0}
 		<div class="surface-note">
-			<p style="margin: 0; color: var(--ink-primary);">
+			<p class="no-match">
 				{pickText(
 					prefs.locale,
 					`No documents matched "${query}".`,
 					`"${query}" सँग मिल्ने कुनै कागजात भेटिएन।`
 				)}
 			</p>
-			<button type="button" class="btn btn-outline btn-sm" onclick={() => (query = '')}>
+			<button type="button" class="btn btn-tonal btn-sm" onclick={() => (query = '')}>
 				{pickText(prefs.locale, 'Clear filter', 'खोज हटाउनुहोस्')}
 			</button>
 		</div>
 	{:else}
 		{#each filteredGroups as group (group.category)}
 			<section class="stack-md">
-				<h2 style="margin: 0;">{group.category}</h2>
-				<div class="grid-2">
+				<h2 class="section-heading">{group.category}</h2>
+				<ul class="tonal-list">
 					{#each group.items as doc (doc.path)}
-						<a
-							href={githubBlobUrl(data.siteConfig.githubRepoUrl, doc.path)}
-							target="_blank"
-							rel="noopener noreferrer"
-							class="card doc-card stack-sm"
-						>
-							<code class="doc-title">{doc.title}</code>
-							<p class="doc-desc">{doc.desc}</p>
-							<span class="doc-path">{doc.path}</span>
-						</a>
+						<li class="tonal-link-item">
+							<a
+								href={githubBlobUrl(data.siteConfig.githubRepoUrl, doc.path)}
+								target="_blank"
+								rel="noopener noreferrer"
+								class="tonal-row-link doc-row"
+							>
+								<div class="stack-xs doc-main">
+									<div class="row-wrap">
+										<code class="doc-title">{doc.title}</code>
+										<span class="doc-path">{doc.path}</span>
+									</div>
+									<p class="muted-copy">{doc.desc}</p>
+								</div>
+								<span class="doc-arrow" aria-hidden="true">↗</span>
+							</a>
+						</li>
 					{/each}
-				</div>
+				</ul>
 			</section>
 		{/each}
 	{/if}
 
 	<section class="card stack-md" aria-labelledby="build-heading">
-		<h2 id="build-heading" style="margin: 0;">
+		<h2 id="build-heading" class="section-heading">
 			{pickText(prefs.locale, 'Build from source', 'स्रोत कोडबाट बिल्ड गर्नुहोस्')}
 		</h2>
 		<div class="grid-2">
 			<div class="stack-sm">
-				<h3 style="margin: 0;">{pickText(prefs.locale, 'Android and KMP core', 'Android र KMP कोर')}</h3>
+				<h3 class="section-heading">{pickText(prefs.locale, 'Android and KMP core', 'Android र KMP कोर')}</h3>
 				<pre><code>git clone {data.siteConfig.githubRepoUrl}.git
 cd akshar
 ./gradlew :core:nepali-linguistics:jvmTest
@@ -245,7 +257,7 @@ cd akshar
 ./gradlew :app:assembleFullDebug</code></pre>
 			</div>
 			<div class="stack-sm">
-				<h3 style="margin: 0;">{pickText(prefs.locale, 'Website and Language Lab', 'वेबसाइट र भाषा ल्याब')}</h3>
+				<h3 class="section-heading">{pickText(prefs.locale, 'Website and Language Lab', 'वेबसाइट र भाषा ल्याब')}</h3>
 				<pre><code>cd website
 cp .env.example .env
 npm install
@@ -257,40 +269,38 @@ npm run dev</code></pre>
 </div>
 
 <style>
-	.docs-body {
-		padding-bottom: 4rem;
+	.section-heading {
+		margin: 0;
 	}
 
-	.stack-xl {
+	.header-bar {
 		display: flex;
-		flex-direction: column;
-		gap: 2.5rem;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
 	}
 
 	.search-wrap {
-		margin-top: 1.25rem;
-		max-width: 34rem;
+		flex: 1 1 18rem;
+		max-width: 30rem;
 	}
 
-	.doc-card {
-		color: inherit;
-		text-decoration: none;
-		transition: border-color var(--dur-micro) var(--ease-out);
+	.no-match {
+		margin: 0;
+		color: var(--ink-primary);
+		font-weight: 600;
 	}
 
-	.doc-card:hover {
-		text-decoration: none;
-		border-color: var(--border-control);
+	.doc-row {
+		align-items: flex-start;
+	}
+
+	.doc-main {
+		min-width: 0;
 	}
 
 	.doc-title {
-		align-self: flex-start;
-	}
-
-	.doc-desc {
-		margin: 0;
-		font-size: 0.94rem;
-		color: var(--ink-secondary);
+		font-weight: 700;
 	}
 
 	.doc-path {
@@ -300,14 +310,10 @@ npm run dev</code></pre>
 		word-break: break-all;
 	}
 
-	.surface-note {
-		padding: 1.35rem 1.5rem;
-		border-radius: var(--radius-lg);
-		background: var(--surface-subtle);
-		border-left: 3px solid var(--border-control);
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.75rem;
+	.doc-arrow {
+		color: var(--ink-muted);
+		font-size: 1.05rem;
+		line-height: 1.4;
+		flex-shrink: 0;
 	}
 </style>

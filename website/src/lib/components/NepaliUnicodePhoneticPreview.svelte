@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import { pickText } from '$lib/i18n';
+	import { ConnectedButtonGroup, type ConnectedButtonItem } from '$lib/components/m3e';
 	import {
 		DEVANAGARI_DANDA,
 		DOTTED_CIRCLE,
@@ -44,6 +45,16 @@
 	const effectiveLayer = $derived<PhoneticLayer>(
 		physicalShiftHeld || shiftMode !== 'normal' ? 'shift' : 'normal'
 	);
+
+	const activeLayerTab = $derived<ShiftMode>(
+		shiftMode === 'lock' ? 'lock' : physicalShiftHeld || shiftMode === 'shift' ? 'shift' : 'normal'
+	);
+
+	const layerGroupItems = $derived<ConnectedButtonItem[]>([
+		{ id: 'normal', label: pickText(prefs.locale, 'Normal (30)', 'सामान्य (३०)'), lang: prefs.locale },
+		{ id: 'shift', label: pickText(prefs.locale, 'Shift · 1 Tap (30)', 'Shift · १ ट्याप (३०)'), lang: prefs.locale },
+		{ id: 'lock', label: pickText(prefs.locale, 'Shift Lock', 'Shift लक'), lang: prefs.locale }
+	]);
 
 	const activePractice = $derived(
 		PRACTICE_WORDS.find((entry) => entry.id === activePracticeId) ?? PRACTICE_WORDS[0]
@@ -449,32 +460,15 @@
 
 	<!-- Layer Toggle Bar -->
 	<div class="layer-bar row-wrap">
-		<div class="layer-tabs" role="group" aria-label="Keyboard layer mode">
-			<button
-				type="button"
-				class={`layer-btn ${shiftMode === 'normal' && !physicalShiftHeld ? 'active' : ''}`}
-				aria-pressed={shiftMode === 'normal' && !physicalShiftHeld}
-				onclick={() => (shiftMode = 'normal')}
-			>
-				{pickText(prefs.locale, 'Normal (30)', 'सामान्य (३०)')}
-			</button>
-			<button
-				type="button"
-				class={`layer-btn ${shiftMode === 'shift' || (physicalShiftHeld && shiftMode !== 'lock') ? 'active' : ''}`}
-				aria-pressed={shiftMode === 'shift' || (physicalShiftHeld && shiftMode !== 'lock')}
-				onclick={() => (shiftMode = 'shift')}
-			>
-				{pickText(prefs.locale, 'Shift · 1 Tap (30)', 'Shift · १ ट्याप (३०)')}
-			</button>
-			<button
-				type="button"
-				class={`layer-btn ${shiftMode === 'lock' ? 'active' : ''}`}
-				aria-pressed={shiftMode === 'lock'}
-				onclick={() => (shiftMode = 'lock')}
-			>
-				{pickText(prefs.locale, 'Shift Lock', 'Shift लक')}
-			</button>
-		</div>
+		<ConnectedButtonGroup
+			items={layerGroupItems}
+			value={activeLayerTab}
+			onchange={(next) => (shiftMode = next as ShiftMode)}
+			ariaLabel="Keyboard layer mode"
+			size="sm"
+			variant="primary"
+			wrap={true}
+		/>
 
 		<span class="form-hint">
 			{physicalShiftHeld
@@ -691,7 +685,7 @@
 
 <style>
 	.phonetic-preview {
-		padding: 1.45rem;
+		padding: clamp(1.1rem, 2.5vw, 1.65rem);
 	}
 
 	.phonetic-preview.is-compact {
@@ -704,33 +698,26 @@
 		gap: 0.85rem;
 	}
 
-	.stack-xs {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
-	}
-
 	.preview-title {
 		margin: 0.15rem 0 0;
-		font-size: 1.28rem;
+		font-size: var(--type-title-emphasized);
 	}
 
 	.preview-subtitle {
 		margin: 0;
-		font-size: 0.92rem;
-		max-width: 74ch;
+		font-size: 0.94rem;
+		max-width: 72ch;
 	}
 
 	.section-kicker {
-		font-size: 0.78rem;
-		font-weight: 750;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--text-muted);
+		font-size: 0.82rem;
+		font-weight: 700;
+		color: var(--ink-secondary);
 	}
 
 	.practice-panel {
-		padding: 1.05rem;
+		padding: clamp(1rem, 2.2vw, 1.25rem);
+		background: var(--surface-container-lowest);
 	}
 
 	.practice-word-chips {
@@ -741,43 +728,51 @@
 		display: inline-flex;
 		align-items: baseline;
 		gap: 0.4rem;
-		padding: 0.35rem 0.75rem;
-		border-radius: 999px;
-		border: 1px solid var(--border-strong);
-		background: var(--bg-elevated);
-		color: var(--text);
+		min-height: 40px;
+		padding: 0.35rem 0.85rem;
+		border-radius: var(--shape-morph-active);
+		border: 1px solid transparent;
+		background: var(--surface-container);
+		color: var(--ink-primary);
 		font-size: 1rem;
 		font-weight: 700;
 		line-height: 1.3;
 		cursor: pointer;
+		touch-action: manipulation;
 		transition:
-			border-color 0.12s ease,
-			background-color 0.12s ease,
-			color 0.12s ease;
+			border-radius var(--motion-spatial-fast),
+			background-color var(--motion-effects-fast),
+			color var(--motion-effects-fast);
 	}
 
-	.word-chip:hover {
-		border-color: var(--accent);
+	@media (hover: hover) and (pointer: fine) {
+		.word-chip:hover:not(.active) {
+			background: var(--surface-container-high);
+		}
+	}
+
+	.word-chip:active {
+		border-radius: var(--radius-sm);
 	}
 
 	.word-chip.active {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: #ffffff;
+		border-radius: var(--radius-pill);
+		background: var(--accent-primary);
+		color: var(--ink-on-accent);
 	}
 
 	.word-chip-gloss {
-		font-family: var(--font-sans);
+		font-family: var(--font-ui);
 		font-size: 0.74rem;
 		font-weight: 600;
-		opacity: 0.8;
+		opacity: 0.85;
 	}
 
 	.guide-box {
-		padding: 0.78rem 0.9rem;
-		border-radius: var(--radius-sm);
-		background: var(--bg-elevated);
-		border: 1px solid var(--border);
+		padding: 0.85rem 1rem;
+		border-radius: var(--radius-lg);
+		background: var(--surface-container-low);
+		border: 1px solid transparent;
 	}
 
 	.step-sequence {
@@ -791,51 +786,51 @@
 	.step-plus {
 		font-size: 0.82rem;
 		font-weight: 700;
-		color: var(--text-muted);
+		color: var(--ink-muted);
 	}
 
 	.step-pill {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.22rem;
-		padding: 0.22rem 0.52rem;
-		border-radius: 8px;
-		border: 1px solid var(--border-strong);
-		background: var(--bg-subtle);
-		color: var(--text);
+		min-height: 36px;
+		padding: 0.22rem 0.6rem;
+		border-radius: var(--radius-sm);
+		border: 1px solid transparent;
+		background: var(--surface-container-lowest);
+		color: var(--ink-primary);
 		font-family: inherit;
 		cursor: pointer;
+		touch-action: manipulation;
 		transition:
-			border-color 0.12s ease,
-			background-color 0.12s ease,
-			transform 0.1s ease;
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
 	}
 
-	.step-pill:hover {
-		border-color: var(--accent);
-		transform: translateY(-1px);
+	@media (hover: hover) and (pointer: fine) {
+		.step-pill:hover {
+			background: var(--surface-container-high);
+		}
 	}
 
 	.step-pill.done {
-		border-color: var(--forest);
-		background: var(--forest-soft);
-		color: var(--forest);
+		background: var(--status-success-bg);
+		color: var(--status-success);
 	}
 
 	.step-pill.next {
-		border-color: var(--accent);
-		background: var(--accent-soft);
-		color: var(--accent);
-		box-shadow: 0 0 0 2px var(--accent-soft);
+		border-radius: var(--radius-pill);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 	}
 
 	.step-shift-tag {
 		font-size: 0.72rem;
 		font-weight: 800;
-		padding: 0.05rem 0.24rem;
-		border-radius: 4px;
-		background: var(--amber-soft);
-		color: var(--amber);
+		padding: 0.05rem 0.28rem;
+		border-radius: var(--radius-xs);
+		background: var(--tertiary-container);
+		color: var(--on-tertiary-container);
 		line-height: 1.1;
 	}
 
@@ -847,39 +842,40 @@
 
 	.live-output-box {
 		min-height: 76px;
-		padding: 0.85rem 1rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border-strong);
-		background: var(--bg-elevated);
+		padding: 0.9rem 1.05rem;
+		border-radius: var(--radius-lg);
+		border: 1px solid transparent;
+		background: var(--surface-container-low);
 		font-size: 1.7rem;
 		font-weight: 700;
-		color: var(--text);
+		color: var(--ink-primary);
 		white-space: pre-wrap;
 		word-break: break-word;
 	}
 
 	.output-placeholder {
-		font-family: var(--font-sans);
+		font-family: var(--font-ui);
 		font-size: 0.94rem;
 		font-weight: 500;
-		color: var(--text-muted);
+		color: var(--ink-muted);
 	}
 
 	.inspector-panel {
-		padding-top: 0.35rem;
-		border-top: 1px solid var(--border);
+		padding-top: 0.45rem;
+		border-top: 1px solid var(--outline-hairline);
 	}
 
 	.inspector-toggle {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4rem;
+		min-height: 44px;
 		padding: 0.15rem 0;
 		border: 0;
 		background: transparent;
-		color: var(--text);
+		color: var(--ink-primary);
 		font-family: inherit;
-		font-size: 0.84rem;
+		font-size: 0.86rem;
 		font-weight: 700;
 		cursor: pointer;
 	}
@@ -894,35 +890,45 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
-		padding: 0.22rem 0.52rem;
-		border-radius: 7px;
-		border: 1px solid var(--border);
-		background: var(--bg-elevated);
+		padding: 0.24rem 0.58rem;
+		border-radius: var(--radius-sm);
+		border: 1px solid transparent;
+		background: var(--surface-container-low);
 		font-size: 0.82rem;
 	}
 
 	.cp-pill.combining {
-		border-color: var(--amber);
-		background: var(--amber-soft);
+		background: var(--tertiary-container);
+		color: var(--on-tertiary-container);
 	}
 
 	.cp-pill.warn {
-		border-color: var(--accent);
-		background: var(--accent-soft);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 	}
 
 	.cp-glyph {
 		font-size: 1.02rem;
 		font-weight: 700;
 		line-height: 1.1;
-		color: var(--text);
+		color: inherit;
 	}
 
 	.cp-hex {
 		font-family: var(--font-mono);
 		font-size: 0.74rem;
-		font-weight: 650;
-		color: var(--text-muted);
+		font-weight: 600;
+		color: var(--ink-muted);
+	}
+
+	.cp-pill.combining .cp-hex {
+		color: var(--on-tertiary-container);
+		opacity: 0.85;
+	}
+
+	.cp-pill.warn .cp-hex {
+		color: var(--on-primary-container);
+		opacity: 0.85;
 	}
 
 	.layer-bar {
@@ -931,50 +937,15 @@
 		gap: 0.65rem;
 	}
 
-	.layer-tabs {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: 0.35rem;
-		padding: 0.25rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-subtle);
-	}
-
-	.layer-btn {
-		padding: 0.38rem 0.75rem;
-		border-radius: 6px;
-		border: 1px solid transparent;
-		background: transparent;
-		color: var(--text-muted);
-		font-family: inherit;
-		font-size: 0.84rem;
-		font-weight: 700;
-		cursor: pointer;
-		transition:
-			background-color 0.12s ease,
-			color 0.12s ease,
-			border-color 0.12s ease;
-	}
-
-	.layer-btn:hover {
-		color: var(--text);
-	}
-
-	.layer-btn.active {
-		background: var(--accent);
-		color: #ffffff;
-	}
-
-	/* Virtual Keyboard Grid */
+	/* Virtual Keyboard Grid (M3E tonal surface) */
 	.keyboard-shell {
 		display: flex;
 		flex-direction: column;
 		gap: 0.45rem;
 		padding: 0.75rem;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--border-strong);
-		background: var(--bg-subtle);
+		border-radius: var(--radius-xl);
+		border: 1px solid transparent;
+		background: var(--surface-container);
 		user-select: none;
 	}
 
@@ -1004,45 +975,41 @@
 		min-width: 0;
 		min-height: 54px;
 		padding: 0.3rem 0.15rem;
-		border-radius: 9px;
-		border: 1px solid var(--border-strong);
-		background: var(--bg-elevated);
-		color: var(--text);
-		box-shadow: 0 2px 0 var(--border-strong);
+		border-radius: var(--radius-md);
+		border: 1px solid transparent;
+		background: var(--surface-container-lowest);
+		color: var(--ink-primary);
 		font-family: inherit;
 		cursor: pointer;
+		touch-action: manipulation;
 		transition:
-			transform 0.08s ease,
-			border-color 0.12s ease,
-			background-color 0.12s ease,
-			box-shadow 0.08s ease;
+			background-color var(--motion-effects-fast),
+			border-radius var(--motion-spatial-fast);
 	}
 
-	.kb-key:hover {
-		border-color: var(--accent);
-		background: var(--bg);
+	@media (hover: hover) and (pointer: fine) {
+		.kb-key:hover {
+			background: var(--surface-container-high);
+		}
 	}
 
 	.kb-key:active {
-		transform: translateY(1px);
-		box-shadow: 0 1px 0 var(--border-strong);
+		border-radius: var(--radius-sm);
 	}
 
 	.kb-key.is-combining {
-		background: var(--bg-code);
+		background: var(--surface-container-low);
 	}
 
 	.kb-key.is-guided {
-		border-color: var(--accent);
-		background: var(--accent-soft);
-		box-shadow:
-			0 0 0 2px var(--accent-soft),
-			0 2px 0 var(--accent);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
+		box-shadow: inset 0 0 0 2px var(--accent-primary);
 	}
 
 	.kb-key.is-guided-alt {
-		border-color: var(--amber);
-		box-shadow: 0 0 0 1px var(--amber-soft);
+		background: var(--tertiary-container);
+		color: var(--on-tertiary-container);
 	}
 
 	.kb-digit-hint {
@@ -1052,7 +1019,7 @@
 		font-family: var(--font-mono);
 		font-size: 0.64rem;
 		font-weight: 700;
-		color: var(--text-muted);
+		color: var(--ink-muted);
 		opacity: 0.78;
 		line-height: 1;
 	}
@@ -1061,7 +1028,7 @@
 		font-size: clamp(1rem, 2.2vw, 1.32rem);
 		font-weight: 700;
 		line-height: 1.15;
-		color: var(--text);
+		color: inherit;
 	}
 
 	.kb-alt {
@@ -1071,12 +1038,13 @@
 		font-size: 0.68rem;
 		font-weight: 600;
 		line-height: 1;
-		color: var(--text-muted);
+		color: var(--ink-muted);
 		opacity: 0.72;
 	}
 
 	.kb-action-key {
-		background: var(--bg-code);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 		gap: 0.1rem;
 	}
 
@@ -1089,44 +1057,47 @@
 	.kb-action-label {
 		font-size: 0.68rem;
 		font-weight: 700;
-		color: var(--text-muted);
+		color: inherit;
+		opacity: 0.85;
 		line-height: 1;
 	}
 
 	.kb-shift-key.shift-on {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: #ffffff;
-		box-shadow: 0 2px 0 var(--accent-hover);
-	}
-
-	.kb-shift-key.shift-on .kb-action-label {
-		color: rgba(255, 255, 255, 0.9);
+		background: var(--accent-primary);
+		color: var(--ink-on-accent);
 	}
 
 	.kb-shift-key.shift-locked {
-		outline: 2px solid var(--amber);
+		outline: 2px solid var(--accent-gold);
 		outline-offset: 1px;
 	}
 
 	.kb-space-key {
-		min-height: 46px;
+		min-height: 48px;
 		font-size: 0.88rem;
-		font-weight: 650;
-		color: var(--text-muted);
+		font-weight: 600;
+		color: var(--ink-secondary);
 	}
 
 	.kb-danda-key,
 	.kb-clear-key {
-		min-height: 46px;
+		min-height: 48px;
 	}
 
 	.feedback-bar {
 		justify-content: space-between;
 		align-items: center;
 		padding-top: 0.75rem;
-		border-top: 1px solid var(--border);
+		border-top: 1px solid var(--outline-hairline);
 		gap: 0.65rem;
+	}
+
+	@media (pointer: coarse), (max-width: 47.99rem) {
+		.word-chip,
+		.step-pill,
+		.inspector-toggle {
+			min-height: 48px;
+		}
 	}
 
 	@media (max-width: 640px) {
@@ -1144,9 +1115,9 @@
 		}
 
 		.kb-key {
-			min-height: 46px;
+			min-height: 48px;
 			padding: 0.2rem 0.05rem;
-			border-radius: 7px;
+			border-radius: var(--radius-sm);
 		}
 
 		.kb-main {
@@ -1165,6 +1136,18 @@
 
 		.kb-action-label {
 			font-size: 0.6rem;
+		}
+	}
+
+	@media (prefers-contrast: more) {
+		.word-chip,
+		.guide-box,
+		.step-pill,
+		.live-output-box,
+		.cp-pill,
+		.keyboard-shell,
+		.kb-key {
+			border-color: var(--border-control);
 		}
 	}
 </style>

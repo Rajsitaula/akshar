@@ -75,7 +75,7 @@
 		</Notice>
 	{/if}
 	<div>
-		<button type="submit" class="btn btn-outline" disabled={busy}>
+		<button type="submit" class="btn btn-tonal" disabled={busy}>
 			{t('Save leaderboard choice', 'अग्रसूची रोजाइ सुरक्षित गर्नुहोस्')}
 		</button>
 	</div>

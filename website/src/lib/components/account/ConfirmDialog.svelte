@@ -37,7 +37,7 @@
 	<h2 id={titleId}>{title}</h2>
 	<div class="stack-sm">{@render children()}</div>
 	<div class="actions">
-		<button type="button" class="btn btn-outline" onclick={() => (open = false)}>
+		<button type="button" class="btn btn-tonal" onclick={() => (open = false)}>
 			{pickText(prefs.locale, 'Cancel', 'रद्द गर्नुहोस्')}
 		</button>
 		<button type="button" class="btn btn-primary" disabled={busy || disabled} onclick={onconfirm}>
@@ -53,11 +53,11 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding: 1.5rem;
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-lg);
-		background: var(--surface-elevated);
+		border: 1px solid transparent;
+		border-radius: var(--radius-2xl);
+		background: var(--surface-container-lowest);
 		color: var(--ink-primary);
-		box-shadow: var(--shadow-popover);
+		box-shadow: var(--shadow-floating);
 	}
 
 	dialog::backdrop {
@@ -73,7 +73,13 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: flex-end;
-		gap: 0.6rem;
-		margin-top: 1.25rem;
+		gap: 0.65rem;
+		margin-top: 1.35rem;
+	}
+
+	@media (prefers-contrast: more) {
+		dialog {
+			border-color: var(--border-control);
+		}
 	}
 </style>
