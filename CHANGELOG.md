@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Website
+- **Simple Moderate page**: one entry at a time with Good, Not good and Skip, one-tap reasons, and the Akshar key and letters from the Playground. A recording must be played before it can be marked good, and reports and appeals show before the buttons. The list, filters and all tools are under "More".
+
 ---
 
 ## [0.9.0-alpha.7] - 2027-01-02

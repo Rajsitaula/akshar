@@ -29,7 +29,13 @@
 		type ConnectedButtonItem
 	} from '$lib/components/m3e';
 	import SubmissionReview from './SubmissionReview.svelte';
+	import { canSkipItem, nextAfterDecide, nextAfterSkip } from './moderateLogic';
 
+	interface Props {
+		ondecided?: () => void;
+	}
+
+	let { ondecided }: Props = $props();
 	const prefs = usePreferences();
 	const uid = $props.id();
 	const t = (en: string, ne: string) => pickText(prefs.locale, en, ne);
@@ -37,6 +43,7 @@
 	let mode = $state<Mode | ''>('');
 	let status = $state<SubmissionStatus | ''>('');
 	let selected = $state<string | null>(null);
+	let hasAdvanced = $state(false);
 	let feedback = $state('');
 	let quickError = $state.raw<unknown>(null);
 	let quickBusyId = $state<string | null>(null);
@@ -71,6 +78,7 @@
 	function filter() {
 		feedback = '';
 		quickError = null;
+		hasAdvanced = false;
 		void reloadAndPickFirst();
 	}
 
@@ -80,56 +88,89 @@
 			? `${formatNumber(selectedIndex + 1, prefs.locale)} / ${formatNumber(list.items.length, prefs.locale)}${list.cursor ? '+' : ''}`
 			: ''
 	);
+	const canSkip = $derived(canSkipItem(list.items.length, Boolean(list.cursor)));
 
 	function preview(item: QueueItem) {
 		const [first] = payloadLines(item.mode, item.payload, prefs.locale);
 		return first ?? { value: t('Text erased', 'पाठ मेटाइएको'), lang: null };
 	}
 
-	function advanceAfter(id: string) {
-		const idx = list.items.findIndex((item) => item.id === id);
-		if (status === '') {
-			// Default queue ("Needs a decision"): remove the decided item and auto-advance to the next.
-			list.remove(id);
-			if (list.items.length > 0) {
-				const nextIdx = Math.min(Math.max(idx, 0), list.items.length - 1);
-				selected = list.items[nextIdx].id;
-			} else if (list.cursor) {
-				selected = null;
-				void list.more().then(() => {
-					if (list.items.length > 0) selected = list.items[0].id;
-				});
-			} else {
-				selected = null;
+	const rows = $derived(
+		list.items.map((item) => ({
+			item,
+			line: preview(item)
+		}))
+	);
+
+	async function advanceAfter(id: string) {
+		const step = nextAfterDecide({
+			ids: list.items.map((item) => item.id),
+			decidedId: id,
+			statusFilter: status,
+			hasCursor: Boolean(list.cursor)
+		});
+		if (step.removeDecided) list.remove(id);
+
+		if (step.action === 'select') {
+			selected = step.nextId;
+		} else if (step.action === 'load_more') {
+			const prevLen = list.items.length;
+			if (step.removeDecided) selected = null;
+			await list.more();
+			if (step.removeDecided) {
+				selected = list.items[0]?.id ?? null;
+			} else if (list.items.length > prevLen) {
+				selected = list.items[prevLen].id;
 			}
-		} else if (idx >= 0 && idx + 1 < list.items.length) {
-			selected = list.items[idx + 1].id;
+		} else if (step.action === 'empty') {
+			selected = null;
 		}
 	}
 
-	function handleDecided(next: { id: string; status: SubmissionStatus; revision: number; decision: Decision }) {
+	function handleDecided(next: {
+		id: string;
+		status: SubmissionStatus;
+		revision: number;
+		decision: Decision;
+	}) {
 		quickError = null;
+		hasAdvanced = true;
 		feedback =
 			next.decision === 'accept'
-				? t('✓ Approved.', '✓ स्वीकार भयो।')
+				? t('Marked good.', 'ठीक छ भनियो।')
 				: next.decision === 'reject'
-					? t('✕ Rejected.', '✕ अस्वीकार भयो।')
+					? t('Marked not good.', 'ठीक छैन भनियो।')
 					: t('Decision saved.', 'निर्णय सुरक्षित भयो।');
+		ondecided?.();
 		if (status !== '') {
 			list.replace(next.id, { status: next.status, revision: next.revision });
-		} else {
-			advanceAfter(next.id);
 		}
+		void advanceAfter(next.id);
 	}
 
-	function skipCurrent() {
-		if (list.items.length < 2) return;
-		const nextIdx = selectedIndex >= 0 ? (selectedIndex + 1) % list.items.length : 0;
-		selected = list.items[nextIdx].id;
+	async function skipCurrent() {
+		const step = nextAfterSkip({
+			ids: list.items.map((item) => item.id),
+			currentId: selected,
+			hasCursor: Boolean(list.cursor)
+		});
+		if (step.action === 'none') return;
+		hasAdvanced = true;
+		if (step.action === 'select') {
+			selected = step.nextId;
+			return;
+		}
+		const prevLen = list.items.length;
+		await list.more();
+		if (list.items.length > prevLen) {
+			selected = list.items[prevLen].id;
+		} else if (list.items.length > 1) {
+			selected = list.items[0].id;
+		}
 	}
 
 	function canQuickDecide(item: QueueItem): boolean {
-		// Voice recordings and PII reports should be opened first so audio/details are checked.
+		// Voice recordings and personal-data reports must be opened first so audio/details are checked.
 		if (item.mode === 'voice_prompt' || item.pii) return false;
 		const allowed = allowedDecisions(item.status);
 		return allowed.includes('accept') && allowed.includes('reject');
@@ -163,16 +204,23 @@
 				items={statusItems}
 				value={status}
 				onchange={selectStatusFilter}
-				ariaLabel={t('Queue status filter', 'लाम अवस्था छनोट')}
+				ariaLabel={t('Status filter', 'अवस्था छनोट')}
 				size="sm"
 				variant="tonal"
 				wrap={true}
 			/>
 			<label class="filter-field">
-				<span class="sr-only">{t('Task type', 'कार्यको प्रकार')}</span>
-				<select id="{uid}-mode" bind:value={mode} onchange={filter} aria-label={t('Task type', 'कार्यको प्रकार')}>
+				<span class="sr-only">{t('Entry type', 'प्रविष्टिको प्रकार')}</span>
+				<select
+					id="{uid}-mode"
+					bind:value={mode}
+					onchange={filter}
+					aria-label={t('Entry type', 'प्रविष्टिको प्रकार')}
+				>
 					<option value="">{t('All types', 'सबै प्रकार')}</option>
-					{#each MODES as id (id)}<option value={id}>{say(prefs.locale, MODE_LABELS[id])}</option>{/each}
+					{#each MODES as id (id)}
+						<option value={id}>{say(prefs.locale, MODE_LABELS[id])}</option>
+					{/each}
 				</select>
 			</label>
 		</div>
@@ -184,7 +232,7 @@
 			{#if list.loaded}
 				<span class="count-label">
 					{formatNumber(list.items.length, prefs.locale)}{list.cursor ? '+' : ''}
-					{t('in queue', 'लाममा')}
+					{t('entries', 'प्रविष्टि')}
 				</span>
 			{/if}
 		</div>
@@ -202,35 +250,37 @@
 					<SubmissionReview
 						id={selected}
 						position={positionLabel}
-						canSkip={list.items.length > 1}
-						onskip={skipCurrent}
+						showStatus={true}
+						inlineMore={true}
+						autoFocus={hasAdvanced}
+						{canSkip}
+						onskip={() => void skipCurrent()}
 						ondecided={handleDecided}
 					/>
 				{/key}
 			{:else if list.loaded && list.items.length === 0}
 				<div class="empty-card">
-					<p>{t('All caught up! Nothing waiting here.', 'सबै समीक्षा सकियो! यहाँ केही बाँकी छैन।')}</p>
+					<p>{t('All done. Nothing is waiting.', 'सबै सकियो। अहिले केही बाँकी छैन।')}</p>
 				</div>
 			{:else}
 				<div class="loading-card" role="status" aria-live="polite">
 					<ExpressiveLoadingIndicator
 						size="md"
 						contained={true}
-						label={t('Loading queue', 'लाम लोड हुँदैछ')}
+						label={t('Loading list', 'सूची लोड हुँदैछ')}
 					/>
-					<span>{t('Loading queue…', 'लाम लोड हुँदैछ…')}</span>
+					<span>{t('Loading list...', 'सूची लोड हुँदैछ...')}</span>
 				</div>
 			{/if}
 		</section>
 
-		<section class="queue-pane" aria-label={t('Queue', 'लाम')}>
+		<section class="list-pane" aria-label={t('Entries list', 'प्रविष्टि सूची')}>
 			{#if list.loaded && list.items.length === 0}
 				<p class="empty-hint">{t('Nothing matches these filters.', 'यी छनोटमा केही छैन।')}</p>
 			{/if}
 			<ul>
-				{#each list.items as item (item.id)}
-					{@const line = preview(item)}
-					<li class:active={selected === item.id}>
+				{#each rows as { item, line } (item.id)}
+					<li class={[selected === item.id && 'active']}>
 						<button
 							type="button"
 							class="row-select"
@@ -241,7 +291,9 @@
 							<span class="row meta">
 								<span>{say(prefs.locale, MODE_LABELS[item.mode])}</span>
 								{#if status !== ''}<StatusChip status={item.status} />{/if}
-								{#if item.pii}<span class="badge badge-crimson">{t('PII', 'निजी विवरण')}</span>{/if}
+								{#if item.pii}
+									<span class="badge badge-crimson">{t('Personal info', 'निजी विवरण')}</span>
+								{/if}
 								<span>{formatDate(item.createdAt, prefs.locale)}</span>
 							</span>
 						</button>
@@ -250,20 +302,20 @@
 								<button
 									type="button"
 									class="mini-btn mini-approve"
-									title={t('Approve', 'स्वीकार')}
-									aria-label={t('Approve', 'स्वीकार')}
+									title={t('Good', 'ठीक छ')}
+									aria-label={t('Good', 'ठीक छ')}
 									disabled={quickBusyId !== null}
-									onclick={() => quickDecide(item, 'accept')}
+									onclick={() => void quickDecide(item, 'accept')}
 								>
 									✓
 								</button>
 								<button
 									type="button"
 									class="mini-btn mini-reject"
-									title={t('Reject', 'अस्वीकार')}
-									aria-label={t('Reject', 'अस्वीकार')}
+									title={t('Not good', 'ठीक छैन')}
+									aria-label={t('Not good', 'ठीक छैन')}
 									disabled={quickBusyId !== null}
-									onclick={() => quickDecide(item, 'reject')}
+									onclick={() => void quickDecide(item, 'reject')}
 								>
 									✕
 								</button>
@@ -294,9 +346,9 @@
 	}
 
 	.filter-field select {
-		min-height: 36px;
-		padding: 0.32rem 0.75rem;
-		font-size: 0.86rem;
+		min-height: 44px;
+		padding: 0.4rem 0.85rem;
+		font-size: 0.88rem;
 		border-radius: var(--radius-pill);
 	}
 
@@ -307,7 +359,7 @@
 	}
 
 	.feedback-pill {
-		padding: 0.25rem 0.72rem;
+		padding: 0.28rem 0.78rem;
 		border-radius: var(--radius-pill);
 		background: var(--status-success-bg);
 		color: var(--status-success);
@@ -377,6 +429,7 @@
 	.row-select {
 		flex: 1 1 auto;
 		min-width: 0;
+		min-height: 48px;
 		display: grid;
 		gap: 0.25rem;
 		padding: 0.78rem 0.85rem;
@@ -402,17 +455,17 @@
 	.row-quick {
 		display: flex;
 		align-items: center;
-		gap: 0.32rem;
-		padding-right: 0.55rem;
+		gap: 0.35rem;
+		padding-right: 0.5rem;
 		flex-shrink: 0;
 	}
 
 	.mini-btn {
-		width: 36px;
-		height: 36px;
+		width: 48px;
+		height: 48px;
 		border-radius: var(--radius-pill);
 		border: 1px solid transparent;
-		font-size: 0.92rem;
+		font-size: 1rem;
 		font-weight: 700;
 		cursor: pointer;
 		display: grid;
@@ -420,12 +473,7 @@
 		touch-action: manipulation;
 		transition:
 			background-color var(--motion-effects-fast),
-			color var(--motion-effects-fast),
-			transform var(--motion-effects-fast);
-	}
-
-	.mini-btn:active:not(:disabled) {
-		transform: scale(0.95);
+			color var(--motion-effects-fast);
 	}
 
 	.mini-approve {
@@ -441,13 +489,13 @@
 	}
 
 	.mini-reject {
-		background: var(--status-danger-bg);
-		color: var(--status-danger);
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
 		.mini-reject:hover:not(:disabled) {
-			background: var(--status-danger);
+			background: var(--accent-primary);
 			color: var(--ink-on-accent);
 		}
 	}
@@ -477,7 +525,7 @@
 			align-items: start;
 		}
 
-		.queue-pane {
+		.list-pane {
 			order: 1;
 		}
 
@@ -485,6 +533,13 @@
 			order: 2;
 			position: sticky;
 			top: calc(var(--nav-h) + 1rem);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		li,
+		.mini-btn {
+			transition: none;
 		}
 	}
 </style>

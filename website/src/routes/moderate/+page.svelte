@@ -1,229 +1,233 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
-	import { signInPath } from '$lib/client/account';
+	import { describeError, signInPath } from '$lib/client/account';
 	import { session } from '$lib/client/session.svelte';
-	import AccountsUnavailable from '$lib/components/account/AccountsUnavailable.svelte';
 	import Notice from '$lib/components/account/Notice.svelte';
-	import {
-		ConnectedButtonGroup,
-		ExpressiveLoadingIndicator,
-		type ConnectedButtonItem
-	} from '$lib/components/m3e';
-	import ModerationTermsPanel from '$lib/components/moderate/ModerationTermsPanel.svelte';
-	import QueuePanel from '$lib/components/moderate/QueuePanel.svelte';
-	import SnapshotsPanel from '$lib/components/moderate/SnapshotsPanel.svelte';
-	import TasksPanel from '$lib/components/moderate/TasksPanel.svelte';
-	import TranslitAdminPanel from '$lib/components/moderate/TranslitAdminPanel.svelte';
-	import VoiceAdminPanel from '$lib/components/moderate/VoiceAdminPanel.svelte';
+	import { ExpressiveLoadingIndicator } from '$lib/components/m3e';
+	import ModerateWorkspace from '$lib/components/moderate/ModerateWorkspace.svelte';
+	import KeyBuddy, { type BuddyMood } from '$lib/components/play/KeyBuddy.svelte';
 	import { pickText } from '$lib/i18n';
 	import { usePreferences } from '$lib/preferences.svelte';
-
-	type TabId = 'queue' | 'voice_dashboard' | 'translit_dashboard' | 'voice_config' | 'tasks' | 'snapshots';
 
 	let { data }: { data: PageData } = $props();
 	const prefs = usePreferences();
 	const t = (en: string, ne: string) => pickText(prefs.locale, en, ne);
-	let active = $state<TabId>('queue');
+	let retrying = $state(false);
 
-	const tabs = $derived<ConnectedButtonItem[]>(
-		session.isAdmin
-			? [
-					{ id: 'queue', label: t('Review Queue', 'समीक्षा लाम'), lang: prefs.locale },
-					{ id: 'voice_dashboard', label: t('Voice Lab', 'स्वर प्रयोगशाला'), lang: prefs.locale },
-					{ id: 'translit_dashboard', label: t('Roman–Nepali Dataset', 'रोमन–नेपाली डेटासेट'), lang: prefs.locale },
-					{ id: 'voice_config', label: t('Moderation & Thresholds', 'मोडरेसन र सीमा'), lang: prefs.locale },
-					{ id: 'tasks', label: t('Tasks', 'कार्य'), lang: prefs.locale },
-					{ id: 'snapshots', label: t('Snapshots', 'स्न्यापसट'), lang: prefs.locale }
-				]
-			: [
-					{ id: 'queue', label: t('Review Queue', 'समीक्षा लाम'), lang: prefs.locale },
-					{ id: 'voice_dashboard', label: t('Voice Lab', 'स्वर प्रयोगशाला'), lang: prefs.locale },
-					{ id: 'translit_dashboard', label: t('Roman–Nepali Dataset', 'रोमन–नेपाली डेटासेट'), lang: prefs.locale }
-				]
+	const gateBuddyMood = $derived<BuddyMood>(
+		!session.ready || session.availability === 'failed'
+			? 'think'
+			: !session.accountsAvailable || (session.user && !session.isModerator)
+				? 'rest'
+				: 'idle'
 	);
 
-	const activeTabLabel = $derived(
-		tabs.find((item) => item.id === active)?.label ?? t('Moderation', 'मोडरेसन')
+	const anySignInMethod = $derived(
+		Boolean(
+			session.features?.signIn.google ||
+				session.features?.signIn.github ||
+				session.features?.signIn.email
+		)
 	);
+
+	async function retryAccess() {
+		retrying = true;
+		await session.refresh();
+		retrying = false;
+	}
 
 	onMount(() => void session.start(data.apiConfigured));
 </script>
 
 <svelte:head>
-	<title>{t('Moderation: Akshar', 'मोडरेसन: अक्षर')}</title>
+	<title>{t('Check entries: Akshar', 'प्रविष्टि जाँच्नुहोस्: अक्षर')}</title>
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<section class="mod-header">
-	<div class="container mod-header-row">
-		<div>
-			<h1>{t('Moderation Console', 'मोडरेसन कन्सोल')}</h1>
-			<p class="mod-lead">
-				{t(
-					'Fast, audited review for community submissions, Voice Lab recordings, and Roman–Nepali datasets.',
-					'सामुदायिक योगदान, स्वर प्रयोगशाला रेकर्डिङ र रोमन–नेपाली डेटासेटको छिटो र अभिलेखबद्ध समीक्षा।'
-				)}
-			</p>
-		</div>
-		<nav aria-label={t('Older consoles', 'पुराना कन्सोल')}>
-			<a href="/admin" class="btn btn-ghost btn-sm">{t('Older Lab queue', 'पुरानो ल्याब लाम')}</a>
-			<a href="/admin/vocabulary" class="btn btn-ghost btn-sm">{t('Vocabulary console', 'शब्दावली कन्सोल')}</a>
-		</nav>
-	</div>
-</section>
-
-<div class="container moderate">
-	{#if !session.ready}
-		<div class="state-card loading-card" role="status" aria-live="polite">
-			<ExpressiveLoadingIndicator
-				size="md"
-				contained={true}
-				label={t('Checking access', 'पहुँच जाँच्दै')}
-			/>
-			<span>{t('Checking your moderator access…', 'तपाईंको मोडरेटर पहुँच जाँचिँदैछ…')}</span>
-		</div>
-		<noscript><p>{t('This page needs JavaScript.', 'यो पृष्ठलाई JavaScript चाहिन्छ।')}</p></noscript>
-	{:else if !session.accountsAvailable}
-		<AccountsUnavailable />
-	{:else if !session.user}
-		<section class="state-card stack-md" aria-labelledby="mod-signin-heading">
-			<h2 id="mod-signin-heading">
-				{t('Moderator sign-in required', 'मोडरेटर साइन इन आवश्यक छ')}
-			</h2>
-			<p>
-				{t(
-					'This console needs a moderator or site administrator session, so that every decision is audited.',
-					'प्रत्येक निर्णय अभिलेखमा रहोस् भनेर यहाँ मोडरेटर वा साइट प्रशासक सत्र चाहिन्छ।'
-				)}
-			</p>
-			<div class="row-wrap">
-				{#if session.features?.signIn.google || session.features?.signIn.github || session.features?.signIn.email}
-					<a class="btn btn-primary" href={signInPath('/moderate')}>{t('Sign in', 'साइन इन')}</a>
-				{/if}
-				<a class="btn btn-tonal" href="/admin">
-					{t('Sign in as site admin (/admin)', 'साइट प्रशासकका रूपमा साइन इन (/admin)')}
-				</a>
+{#if session.ready && session.accountsAvailable && session.user && session.isModerator}
+	<ModerateWorkspace isAdmin={session.isAdmin} />
+{:else}
+	<div class="gate-shell">
+		<header class="gate-head">
+			<div class="gate-title">
+				<h1>{t('Check entries', 'प्रविष्टि जाँच्नुहोस्')}</h1>
+				<p class="lead-line">
+					{t('Help keep community words and voices clean.', 'सामुदायिक शब्द र आवाज सही राख्न मद्दत गर्नुहोस्।')}
+				</p>
 			</div>
-		</section>
-	{:else if !session.isModerator}
-		<div class="state-card">
-			<Notice>
-				{t('Your account is not a moderator account.', 'तपाईंको खाता मोडरेटर खाता होइन।')}
-				<a href="/profile">{t('Open your profile', 'आफ्नो प्रोफाइल खोल्नुहोस्')}</a>
-			</Notice>
-		</div>
-	{:else}
-		<div class="section-nav">
-			<ConnectedButtonGroup
-				items={tabs}
-				value={active}
-				onchange={(id) => (active = id as TabId)}
-				ariaLabel={t('Console sections', 'कन्सोल खण्ड')}
-				size="sm"
-				variant="primary"
-				wrap={true}
-			/>
-		</div>
-		<div class="panel" role="region" id="panel-{active}" aria-label={activeTabLabel}>
-			{#if active === 'queue'}
-				<QueuePanel />
-			{:else if active === 'voice_dashboard'}
-				<VoiceAdminPanel />
-			{:else if active === 'translit_dashboard'}
-				<TranslitAdminPanel />
-			{:else if active === 'voice_config' && session.isAdmin}
-				<ModerationTermsPanel />
-			{:else if active === 'tasks' && session.isAdmin}
-				<TasksPanel />
-			{:else if session.isAdmin}
-				<SnapshotsPanel />
-			{:else}
-				<QueuePanel />
-			{/if}
-		</div>
-	{/if}
-</div>
+			<div class="gate-buddy">
+				<KeyBuddy mood={gateBuddyMood} />
+			</div>
+		</header>
+
+		{#if !session.ready}
+			<div class="gate-card loading-row" role="status" aria-live="polite">
+				<ExpressiveLoadingIndicator
+					size="md"
+					contained={true}
+					label={t('Checking access', 'पहुँच जाँच्दै')}
+				/>
+				<span>{t('Checking your access...', 'तपाईंको पहुँच जाँचिँदैछ...')}</span>
+			</div>
+			<noscript>
+				<p>{t('This page needs JavaScript.', 'यो पृष्ठलाई JavaScript चाहिन्छ।')}</p>
+			</noscript>
+		{:else if !session.accountsAvailable}
+			<section class="gate-card stack-md" aria-labelledby="mod-unavailable-heading">
+				{#if session.availability === 'failed'}
+					<h2 id="mod-unavailable-heading">
+						{t('Could not check your account', 'तपाईंको खाता जाँच्न सकिएन')}
+					</h2>
+					<Notice kind="error">{describeError(session.error, prefs.locale)}</Notice>
+					<div>
+						<button
+							type="button"
+							class="btn btn-primary gate-btn"
+							disabled={retrying}
+							onclick={() => void retryAccess()}
+						>
+							{retrying ? t('Checking...', 'जाँचिँदैछ...') : t('Try again', 'फेरि प्रयास गर्नुहोस्')}
+						</button>
+					</div>
+				{:else}
+					<h2 id="mod-unavailable-heading">
+						{t('Sign-in is not open yet', 'साइन इन अझै खुलेको छैन')}
+					</h2>
+					<p>
+						{t(
+							'Accounts are not turned on for this server yet. You can still practice in the Playground.',
+							'यो सर्भरमा खाता सुविधा अझै खोलिएको छैन। तपाईं प्रयोगशालामा अभ्यास गर्न सक्नुहुन्छ।'
+						)}
+					</p>
+					<div class="row-wrap">
+						<a class="btn btn-primary gate-btn" href="/playground">
+							{t('Open Playground', 'प्रयोगशाला खोल्नुहोस्')}
+						</a>
+					</div>
+				{/if}
+			</section>
+		{:else if !session.user}
+			<section class="gate-card stack-md" aria-labelledby="mod-signin-heading">
+				<h2 id="mod-signin-heading">
+					{t('Sign in to check entries', 'प्रविष्टि जाँच्न साइन इन गर्नुहोस्')}
+				</h2>
+				<p>
+					{t(
+						'Sign in with a helper account so every decision is recorded safely.',
+						'प्रत्येक निर्णय सुरक्षित रूपमा अभिलेख रहोस् भनेर सहयोगी खाताबाट साइन इन गर्नुहोस्।'
+					)}
+				</p>
+				<div class="row-wrap">
+					{#if anySignInMethod}
+						<a class="btn btn-primary gate-btn" href={signInPath('/moderate')}>
+							{t('Sign in', 'साइन इन गर्नुहोस्')}
+						</a>
+					{/if}
+					<a class="btn btn-tonal gate-btn" href="/admin">
+						{t('Site admin sign-in', 'साइट प्रशासक साइन इन')}
+					</a>
+				</div>
+			</section>
+		{:else}
+			<section class="gate-card stack-md" aria-labelledby="mod-role-heading">
+				<h2 id="mod-role-heading">
+					{t('Helper access needed', 'सहयोगी पहुँच चाहिन्छ')}
+				</h2>
+				<p>
+					{t(
+						'Your account cannot check entries here yet. You can still help in the Playground.',
+						'तपाईंको खाताबाट यहाँ प्रविष्टि जाँच्ने अनुमति छैन। तपाईं प्रयोगशालाबाट सहयोग गर्न सक्नुहुन्छ।'
+					)}
+				</p>
+				<div class="row-wrap">
+					<a class="btn btn-primary gate-btn" href="/playground">
+						{t('Open Playground', 'प्रयोगशाला खोल्नुहोस्')}
+					</a>
+					<a class="btn btn-outline gate-btn" href="/profile">
+						{t('Open profile', 'प्रोफाइल खोल्नुहोस्')}
+					</a>
+				</div>
+			</section>
+		{/if}
+	</div>
+{/if}
 
 <style>
-	.mod-header {
-		padding: clamp(1.5rem, 3vw, 2.25rem) 0 1.35rem;
-		background: var(--surface-container-low);
-		border-bottom: 1px solid var(--outline-hairline);
+	.gate-shell {
+		width: 100%;
+		max-width: 38rem;
+		margin: 0 auto;
+		padding: clamp(1rem, 3vw, 2rem) var(--gutter) 4rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
 	}
 
-	.mod-header-row {
+	.gate-head {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: flex-end;
 		justify-content: space-between;
-		gap: 0.85rem 1.5rem;
+		gap: 0.85rem;
 	}
 
-	.mod-header h1 {
-		margin: 0 0 0.25rem;
-		font-size: var(--type-headline-emphasized);
+	.gate-title {
+		min-width: 0;
 	}
 
-	.mod-lead {
+	.gate-head h1 {
+		font-size: clamp(1.45rem, 4.5vw, 1.9rem);
+		margin: 0 0 0.2rem;
+	}
+
+	.lead-line {
 		margin: 0;
 		font-size: 0.95rem;
 		color: var(--ink-secondary);
-		max-width: 62ch;
 	}
 
-	nav {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.35rem;
+	.gate-buddy {
+		flex: none;
+		width: clamp(4.5rem, 19vw, 5.85rem);
+		margin: 0 0.85rem -0.95rem 0;
 	}
 
-	.moderate {
-		padding-top: 1.5rem;
-		padding-bottom: 4.25rem;
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 1.25rem;
-	}
-
-	.section-nav {
-		display: flex;
-		align-items: center;
-	}
-
-	.state-card {
-		background: var(--surface-container-low);
+	.gate-card {
+		background: var(--surface-container-lowest);
 		border: 1px solid var(--outline-hairline);
 		border-radius: var(--radius-2xl);
-		padding: clamp(1.35rem, 3vw, 2rem);
-		max-width: 46rem;
+		box-shadow: var(--shadow-tonal);
+		padding: clamp(1.25rem, 3.5vw, 1.85rem);
 	}
 
-	.state-card h2 {
+	:global([data-theme='dark']) .gate-card {
+		background: var(--surface-container-low);
+	}
+
+	.gate-card h2 {
 		margin: 0;
 		font-size: var(--type-title-emphasized);
 	}
 
-	.state-card p {
+	.gate-card p {
 		margin: 0;
 		max-width: var(--prose-max);
 	}
 
-	.loading-card {
+	.loading-row {
 		display: flex;
 		align-items: center;
-		gap: 0.9rem;
+		gap: 0.85rem;
 		color: var(--ink-secondary);
 		font-weight: 500;
 	}
 
-	.panel {
-		padding-top: 0.35rem;
-		min-height: 24rem;
+	.gate-btn {
+		min-height: 48px;
 	}
 
 	@media (prefers-contrast: more) {
-		.state-card {
+		.gate-card {
 			border-color: var(--border-control);
 		}
 	}
