@@ -9,30 +9,21 @@ All notable changes to **Akshar (अक्षर)** are tracked canonically in [
 <!-- AKSHAR:GENERATED:START id="changelog-recent" -->
 ### [Unreleased]
 
-- **Bundled offline in every edition**: a 2.5 MB Nepali word language model (94,301 words; OpenSLR 54 transcripts, Nepali Wikipedia and Wikibooks; CC BY-SA 4.0, kept as a separately licensed pack in `ime/lm/ne_NP/open-sa/`). Voice typing and typing share it. No download and no new permission.
-- **Voice typing**: word error rate 32.67 % before, 30.71 % after (FLEURS dev, 305 clips; 95 wrong words became right, 47 right words became wrong). Next-word suggestions are right more often (first place 1.40 % to 8.00 % on running text); Romanized typing is unchanged on the test sets. Measured on a Raspberry Pi 5 with a desktop JVM, not on a phone.
-- **Privacy check of the file**: no digits, addresses, e-mails or phone numbers, no word sequence seen fewer than three times, and no text of a single document can be rebuilt from it.
-- Today's date is offered for every spelling the keyboard reads as `आज`, `मिति` or `गते` (`aaj`, `aj`, `aajaa`, `mitee`), not only for a fixed list.
-- A Roman spelling with a consonant missing or wrong leads to the common word (`namte` gives `नमस्ते`, `dhanbad` offers `धन्यवाद`). A guess comes first only with strong evidence; otherwise it is offered behind the word as typed, so names and rare words stay as they are.
-- `xh` is read as `छ` in chat spelling (`hunxha`, `xha`).
-- Polite requests of any known verb (`khanus` gives `खानुस्`, `nakhanus` gives `नखानुस्`).
-- After `हामी` the verb takes its first-person ending (`hami janchhau` gives `हामी जान्छौँ`).
-- **Language Lab votes and reports**: one visitor could vote on the same entry again by changing the browser's User-Agent header, and so confirm an entry alone. The voter is now identified by the network address only (IPv4 address, or IPv6 /64), and the rate limits use the same rule.
-- **Voice typing in private sessions (Full edition)**: while incognito is on, or in a field that asks keyboards not to learn, a speech service that may send audio off the phone no longer starts, even when it was allowed earlier. On-device recognition is unchanged.
-- *…and 10 additional entries in [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md).*
+See [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md) for complete details.
 
-### [0.9.0-alpha.5] - 2026-12-30
+### [0.9.0-alpha.7] - 2027-01-02
 
-- **Today's date while typing (`DateSuggestions`)**: `today` or `date` keeps the word first and offers the Gregorian date behind it (`2026-12-30`, `30 December 2026`, `Wednesday, 30 December 2026` and others). `मिति`, `आज`, `गते` and `miti`, `aaja`, `aja`, `gate`, `gatey` offer the Bikram Sambat date (`२०८३ पुस १५`, `पुस १५ गते`, `2083-09-15` and others). A date replaces the word only when it is tapped, is never learned, and is not offered in password, e-mail or number fields. On the English layout `gate` stays an ordinary word.
-- **Top bar**: Collapse, Calendar, Stickers, Text editing, Clipboard, Options, Voice, Flag. Stickers open with one tap. The buttons shrink a little on narrow phones so that all eight fit. A bar that was customised keeps its order.
-- **Emoji key on the bottom row**: `?123`, `,`, emoji, Space, full stop, Enter. **Settings > Keyboard > Emoji or language key** switches it off or gives it another action.
-- The website keyboard has the same bar and emoji key; its themes are in the options panel. It offers dates in Romanized Nepali.
-- **Mixed-case names stay as typed**: `eSewa`, `connectIPS`, `YouTube` and 73,448 names in all, from Wikidata (CC0-1.0) and a list of names used in Nepal. A name on the list is never converted on Space (`MixedCaseNames`, `ime/dict/names/`). A mixed-case name that is not on the list may still be converted; the typed form stays in the suggestions.
-- **31,127 more Nepali words**: loanwords, places, people and modern terms the lexicon lacked, each shown by an open source and refused when the project's checked word table doubts it.
-- **Roman spellings that do not follow the sound**: `messi` gives मेस्सी, `huawei` gives हुवावे, also with endings (`messiko`). An English word typed as such stays first, a common Nepali word keeps its place (`man` stays मन), and a learned choice still wins.
-- **No Hindi word list is used.** Some sources labelled Nepali hold stray Hindi; words that are Hindi only are refused by rule and by the share of Hindi sentences they appear in.
-- **Measured** on the held-out Aksharantar Nepali test words (4,101, rule engine on a desktop JVM, not a phone): first suggestion right 42.9 % before, 50.3 % after; among the first five 54.7 % and 62.3 %. Foreign names 5.5 % to 17.3 %, Indian names 18.8 % to 32.9 %, common words 70.8 % to 72.9 %. 14 words lost their first place. The neural ranker was not measured.
-- The dictionaries add about 1.1 MB to the download.
+- **TalkBack labels** for keys and icon-only buttons (Shift, Enter, Space, panels, clipboard, top bar), in English and Nepali, contributed in PR #133. Not yet tested with TalkBack on a phone.
+- **Faster typing engine and glide typing, same suggestions**: Devanagari, English and Romanized suggestions, glide typing and engine start-up do less work and create far less temporary memory. Words, order and scores are unchanged, checked against the previous engine over 367,701 recorded results. Reusable buffers are wiped after each lookup and swipe.
+- **Burmese (Myanmar) keyboard** for Nepali speakers who also write Burmese: add it under **Settings > Languages & Layouts**. Standard Unicode key order, Burmese digits and punctuation. Typing only: no word suggestions, spell check or swipe typing.
+- **Playful Playground and Voice Lab**: a small Akshar key with a face reacts to what you do, and its mouth follows your voice while you record. Each answer or recording earns the next letter of the Nepali alphabet, eight to a row. Answers and the Send button press down like keys, and every game has its own sign. Nothing moves for people who ask their device for less motion.
+- **Top menu** no longer cuts off "Get Akshar" on medium-wide screens.
+- **Much simpler word pages**: Check, Fix and Add, one thing on each screen, in plain words. Checking shows one word and a few large buttons. Every Nepali box also takes English letters and offers the Nepali words to tap. Extra questions are under "More".
+- **224 new sentences in the Voice Lab** (Mozilla Common Voice, CC0), so volunteers no longer all read the same few. The prompts in English and in English letters are retired; recordings already made stay as they are.
+- **One consent box on every page**: a single tick with its points in one sentence, never ticked in advance, and the full wording one tap away. The separate boxes for publishing a recording and showing a name are gone, so new recordings are never published and carry no name.
+- **Simpler Playground**: opens straight onto a mixed round of one short question at a time with a thin progress bar, the inline Nepali input box, and a single main button. All ten game kinds sit under **Choose a game** with plain English and Nepali names, while the Preeti converter, add-your-own entries, sharing terms, and keyboard links stay reachable under **More**.
+- **Simpler Voice Lab**: shows one sentence in large letters, a round record button, "Another sentence", and one consent box. Speak freely, sentence kinds, send-automatically, speaker details and "Listen to others" sit under "More"; My recordings uses plain status words, and "Listen to others" asks Yes or No before showing extra choices.
+- *…and 36 additional entries in [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md).*
 
 *Full history: [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md)*
 <!-- AKSHAR:GENERATED:END id="changelog-recent" -->

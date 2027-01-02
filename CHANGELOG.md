@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [0.9.0-alpha.7] - 2027-01-02
+
+Permanently signed Android Alpha pre-release (`org.projectakshar.keyboard`, `versionCode 16`) for [GitHub Releases](https://github.com/Rajsitaula/akshar/releases/tag/v0.9.0-alpha.7) and Google Play Closed Testing (`voice` / Offline Complete Edition), in three editions: Strict Offline (`akshar-v0.9.0-alpha.7-offline.apk`), Offline Complete (`akshar-v0.9.0-alpha.7-offline-complete.apk`), and Full (`akshar-v0.9.0-alpha.7-full.apk`). Release notes in English and Nepali: [`.github/release-notes/v0.9.0-alpha.7.md`](.github/release-notes/v0.9.0-alpha.7.md). Play Console checklist: [`docs/releases/PLAY_CONSOLE_v0.9.0-alpha.7.md`](docs/releases/PLAY_CONSOLE_v0.9.0-alpha.7.md). The changes of `0.9.0-alpha.6` (`versionCode 15`), a Google Play build without a GitHub release, are included here.
+
+### Accessibility
+- **TalkBack labels** for keys and icon-only buttons (Shift, Enter, Space, panels, clipboard, top bar), in English and Nepali, contributed in PR #133. Not yet tested with TalkBack on a phone.
+
 ### Performance
 - **Faster typing engine and glide typing, same suggestions**: Devanagari, English and Romanized suggestions, glide typing and engine start-up do less work and create far less temporary memory. Words, order and scores are unchanged, checked against the previous engine over 367,701 recorded results. Reusable buffers are wiped after each lookup and swipe.
 
