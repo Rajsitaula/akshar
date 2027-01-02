@@ -391,7 +391,7 @@
 					{#if stage.extras.length > 0}
 						<div class="stage-extras">
 							{#each stage.extras as extra, idx (`${extra.label ?? ''}-${idx}`)}
-								<p class="extra-line">
+								<p class={['extra-line', extra.strong && 'strong']}>
 									{#if extra.label}
 										<span class="extra-label">{extra.label}:</span>
 									{/if}
@@ -587,7 +587,7 @@
 				</div>
 			{:else}
 				<div class="actions-area">
-					{#if controls.audioBlocksGood && controls.showGood}
+					{#if controls.audioBlocksGood && controls.showGood && recordingId}
 						<p class="listen-cue">
 							{t('Listen first to enable Good.', 'ठीक छ थिच्नुअघि आवाज सुन्नुहोस्।')}
 						</p>
@@ -828,6 +828,12 @@
 		flex-direction: column;
 		gap: 0.3rem;
 		padding-top: 0.25rem;
+	}
+
+	.extra-line.strong {
+		font-size: clamp(1.15rem, 4vw, 1.4rem);
+		font-weight: 700;
+		color: var(--ink-primary);
 	}
 
 	.extra-line {

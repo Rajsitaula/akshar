@@ -31,7 +31,7 @@ describe('questionForMode', () => {
 			expect(en.length).toBeLessThan(48);
 			expect(ne.length).toBeLessThan(60);
 		}
-		expect(questionForMode('vocabulary_verify')[0]).toBe('Is this word right?');
+		expect(questionForMode('vocabulary_verify')[0]).toBe('Is this answer right?');
 		expect(questionForMode('voice_prompt')[0]).toBe('Does the voice match the sentence?');
 	});
 });
@@ -341,6 +341,16 @@ describe('moreToolChoices', () => {
 describe('buildStageContent', () => {
 	it('formats each mode cleanly and handles erased payloads', () => {
 		expect(buildStageContent('vocabulary_verify', null, 'en').erased).toBe(true);
+
+		const misspelled = buildStageContent(
+			'vocabulary_verify',
+			{ word: 'परिक्षा', verdict: 'misspelling', correction: 'परीक्षा' },
+			'en'
+		);
+		expect(misspelled.extras.map((x) => [x.value, x.strong])).toEqual([
+			['Wrong spelling', true],
+			['परीक्षा', true]
+		]);
 
 		const vocab = buildStageContent(
 			'vocabulary_verify',

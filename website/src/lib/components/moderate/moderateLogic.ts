@@ -63,7 +63,8 @@ export function rejectReasonsFor(isVoice: boolean): QuickRejectReason[] {
 const MODE_QUESTIONS: Record<Mode, Bilingual> = {
 	transliteration: ['Does the Nepali match?', 'के यो नेपाली मिल्छ?'],
 	reverse_transliteration: ['Does the English spelling match?', 'के यो अङ्ग्रेजी हिज्जे मिल्छ?'],
-	vocabulary_verify: ['Is this word right?', 'के यो शब्द सही छ?'],
+	// The entry is someone's answer about a word, and that answer can be "Wrong spelling".
+	vocabulary_verify: ['Is this answer right?', 'के यो उत्तर सही छ?'],
 	word_correction: ['Is this fix right?', 'के यो सुधार सही छ?'],
 	best_suggestion: ['Is this the right pick?', 'के यो छनोट सही छ?'],
 	translation: ['Does this translation match?', 'के यो अनुवाद मिल्छ?'],
@@ -393,6 +394,8 @@ export interface StagePiece {
 	value: string;
 	lang: string | null;
 	struck?: boolean;
+	/** Part of what is being judged, so it is shown large. */
+	strong?: boolean;
 }
 
 export interface StageContent {
@@ -454,15 +457,15 @@ export function buildStageContent(
 				const verdictText = Object.hasOwn(VOCAB_VERDICT_LABELS, verdictKey)
 					? say(locale, VOCAB_VERDICT_LABELS[verdictKey])
 					: verdictKey.replaceAll('_', ' ');
-				extras.push({ label: t('Answer', 'उत्तर'), value: verdictText, lang: null });
+				extras.push({ label: t('Answer', 'उत्तर'), value: verdictText, lang: null, strong: true });
 			}
 			if (correction) {
-				extras.push({ label: t('Right spelling', 'सही हिज्जे'), value: correction, lang: 'ne' });
+				extras.push({ label: t('Right spelling', 'सही हिज्जे'), value: correction, lang: 'ne', strong: true });
 			}
 			if (region) {
 				extras.push({ label: t('Place', 'ठाउँ'), value: regionLabel(region, locale), lang: null });
 			}
-			return { erased: false, prompt: null, main: { value: word, lang: 'ne' }, extras };
+			return { erased: false, prompt: null, main: { label: t('Word', 'शब्द'), value: word, lang: 'ne' }, extras };
 		}
 		case 'transliteration': {
 			const roman = str(payload, 'roman');
