@@ -1021,6 +1021,7 @@ def readings(st: Dict[str, Dict[str, object]], L: List[str]) -> None:
                        [(f"{name}: {k}", c) for name in READINGS_LABELS for k, c in sorted((behind.get(name) or {}).items())],
                        right=(1,), compare=False))
     alternatives(st, L)
+    steps(st, L)
 
 
 ALT_ROWS = (("accepted", "accepted alternative: a rule accepts the spelling beside another"),
@@ -1063,3 +1064,200 @@ def alternatives(st: Dict[str, Dict[str, object]], L: List[str]) -> None:
                    sorted(by.items()), right=(1,), compare=False))
     add(f"What would decide: {alt.get('what_would_decide') or NM}.")
     add("")
+
+
+LEVEL_MOVE_ROWS = 30
+ELIGIBLE_ROWS = 30
+
+
+def share(d: object) -> str:
+    """'41.2% (33.0% to 49.4%, n=120)' from a stratified estimate, else NOT_MEASURED."""
+    if not isinstance(d, dict) or not isinstance(d.get("share"), (int, float)):
+        return NM
+    lo, hi = d["interval95"]
+    return f"{100 * d['share']:.1f}% ({100 * lo:.1f}% to {100 * hi:.1f}%, n={d['reviewed']})"
+
+
+def steps(st: Dict[str, Dict[str, object]], L: List[str]) -> None:
+    """Section 23: the rules of the strict reading one at a time, the revised spelling step and the
+    eligibilities (run r3e and later)."""
+    prop, cov, sample = st["properties"], st["coverage"], st["sample"]
+    by = get(prop, "strict_steps")
+    if not isinstance(by, dict):
+        return
+    add = L.append
+    add("## 23. The rules of the strict reading one at a time, the revised spelling and what a build may do with a word")
+    add("")
+    add("The column `strict_steps` holds one letter per reading (h high, v valid, - neither), in the order of the "
+        "table below; the last reading is the strict reading of this run (`validity_band_strict`). The first reading "
+        "and its columns did not change. A word a reading does not validate keeps its row and its evidence.")
+    add("")
+    names = by.get("steps") or []
+    L.extend(table(["reading", "what it asks"], [(s, (by.get("what") or {}).get(s, NM)) for s in names], compare=False))
+    per = by.get("by_step") or {}
+    L.extend(table(["reading", "validated words", "of them with one occurrence", "words that lose the band of r3d",
+                    "rows of the larger list kept", "rows of the cleared list kept", "offered rows of the larger list kept",
+                    "words kept that are no row of the list"],
+                   [(s, (per.get(s) or {}).get("validated_words", 0),
+                     (per.get(s) or {}).get("validated_words_with_one_occurrence", 0),
+                     (per.get(s) or {}).get("words_that_lose_the_band_of_r3d", 0),
+                     (per.get(s) or {}).get("rows_of_the_larger_list_kept", 0),
+                     (per.get(s) or {}).get("rows_of_the_cleared_list_kept", 0),
+                     (per.get(s) or {}).get("offered_rows_of_the_larger_list_kept", 0),
+                     (per.get(s) or {}).get("words_kept_that_are_no_row_of_the_list", 0)) for s in names],
+                   right=tuple(range(1, 8))))
+    lost = by.get("words_that_lose_the_band_of_r3d_by_their_basis_in_the_first_reading") or {}
+    routes = sorted({r for c in lost.values() for r in c})
+    if routes:
+        L.extend(table(["words that lose the band of r3d, by their route in the first reading"] + list(lost),
+                       [[r] + [(lost.get(s) or {}).get(r, 0) for s in lost] for r in routes],
+                       right=tuple(range(1, 1 + len(lost)))))
+    labelled = by.get("labelled_words_by_step") or {}
+    labels = sorted({lab for c in labelled.values() for lab in c})
+    add(f"Labelled words. {by.get('labels') or NM}. The cut-offs of the revised spelling step were set on counts over "
+        "these words, so every number of this table is in-sample. Each cell: rows of the larger list the reading "
+        "keeps / of them offered.")
+    add("")
+    L.extend(table(["reading"] + [f"label {lab} ({(labelled.get(names[0]) or {}).get(lab, {}).get('words', 0)} words)"
+                                  for lab in labels] if names else ["reading"],
+                   [[s] + [f"{(labelled.get(s) or {}).get(lab, {}).get('in_the_larger_list', 0)} / "
+                           f"{(labelled.get(s) or {}).get(lab, {}).get('offered', 0)}" for lab in labels] for s in names],
+                   right=tuple(range(1, 1 + len(labels)))))
+    steps_cov = get(cov, "strict_steps")
+    if isinstance(steps_cov, dict):
+        order = steps_cov.get("order_of_readings") or []
+        add("Development-text coverage under each reading (a share of development tokens that are words of the "
+            "list; not typing accuracy and not voice accuracy). Exact token counts per file are in the coverage "
+            "statistics.")
+        add("")
+        L.extend(table(["reading", "recognition, cleared list", "suggestion, cleared list", "recognition, larger list",
+                        "suggestion, larger list"],
+                       [(s, pct(get(steps_cov, "cleared", "recognition/" + s, "all_dev_text")),
+                         pct(get(steps_cov, "cleared", "suggestion/" + s, "all_dev_text")),
+                         pct(get(steps_cov, "larger", "recognition/" + s, "all_dev_text")),
+                         pct(get(steps_cov, "larger", "suggestion/" + s, "all_dev_text"))) for s in order],
+                       right=(1, 2, 3, 4)))
+        sets = [x for x in steps_cov.get("order_of_sets") or [] if "/" not in x]
+        L.extend(table(["set read from the eligibility columns", "dev types, cleared", "coverage, cleared",
+                        "dev types, larger", "coverage, larger"],
+                       [(x, get(steps_cov, "cleared", x, "dev_types"), pct(get(steps_cov, "cleared", x, "all_dev_text")),
+                         get(steps_cov, "larger", x, "dev_types"), pct(get(steps_cov, "larger", x, "all_dev_text")))
+                        for x in sets], right=(1, 2, 3, 4)))
+    else:
+        add("Development-text coverage under each reading: " + NM + ".")
+        add("")
+    rev = get(prop, "revised_spelling") or {}
+    add("The revised spelling step (`spelling_strict`, `standard_form`, `spelling_revision`). Rulings read: "
+        + ("; ".join(f"{r.get('rule')} ({r.get('source')})" for r in rev.get("rulings") or []) or NM)
+        + f". Cut-offs: {n(rev.get('cutoffs')) if rev.get('cutoffs') else NM}.")
+    add("")
+    by_rev = rev.get("words_by_revision") or {}
+    L.extend(table(["revision", "words", "validated, first reading", "validated, strict reading",
+                    "rows of the larger list", "labels of the labelled words among them"],
+                   [(k, v.get("words", 0), v.get("validated_first", 0), v.get("validated_strict", 0),
+                     v.get("rows_of_the_larger_list", 0),
+                     ", ".join(f"{x[6:]} {v[x]}" for x in sorted(v) if x.startswith("label ")) or "-")
+                    for k, v in sorted(by_rev.items())], right=(1, 2, 3, 4)))
+    moves = rev.get("level_of_the_first_reading_to_revised_level") or {}
+    L.extend(table([f"level of the first reading -> revised level (the {min(len(moves), LEVEL_MOVE_ROWS)} largest of "
+                    f"{len(moves)} rows)", "words"], list(moves.items())[:LEVEL_MOVE_ROWS], right=(1,)))
+    pairs = rev.get("colloquial_pairs")
+    add(f"Pairs of as-spoken and standard form: {n(pairs) if pairs else NM}.")
+    add("")
+    orth = get(prop, "orthography", "words") or {}
+    L.extend(table(["orthography", "words", "validated, strict reading", "rows of the larger list", "with a standard form"],
+                   [(k, v.get("words", 0), v.get("validated_strict", 0), v.get("rows_of_the_larger_list", 0),
+                     v.get("with_a_standard_form", 0)) for k, v in orth.items()], right=(1, 2, 3, 4)))
+    without = get(prop, "orthography", "kinds_without_a_source") or {}
+    for kind, why in sorted(without.items()):
+        add(f"`{kind}`: {why}.")
+        add("")
+    elig = get(prop, "eligibility") or {}
+    words = elig.get("words") or {}
+    L.extend(table(["property / value", "words"],
+                   [(f"{k} / {value}", c) for k in ("recognition", "suggestion", "correction")
+                    for value, c in sorted((words.get(k) or {}).items())], right=(1,)))
+    rows = elig.get("eligible_rows_by_recognition_suggestion_and_correction") or {}
+    L.extend(table([f"eligible words by list membership, recognition, suggestion and correction (the "
+                    f"{min(len(rows), ELIGIBLE_ROWS)} largest of {len(rows)} rows)", "words"],
+                   list(rows.items())[:ELIGIBLE_ROWS], right=(1,)))
+    added = get(st["outputs"], "recognition_added") or {}
+    add(f"`recognition-added.tsv.gz`: {n(added.get('rows')) if added else NM} words a build may recognise that are no "
+        f"row of the production list. {n(added.get('by_recognition_and_orthography')) if added else ''}")
+    add("")
+    readings = get(st["outputs"], "readings")
+    if isinstance(readings, dict):
+        rec, sug, cor = (readings.get(k) or {} for k in ("recognition", "suggestion", "corrections"))
+        offered = sug.get("rows_with_an_offered_tier_by_suggestion") or {}
+        apply = cor.get("by_apply") or {}
+
+        def cover(lst: str, key: str) -> str:
+            return pct(get(cov, "strict_steps", lst, key, "all_dev_text"))
+
+        def upto(*values: str) -> int:
+            return sum(int(offered.get(v, 0)) for v in values)
+
+        add("The two readings as files. A build recognises by the broader reading and suggests and corrects by the "
+            "strict one (owner decision of 2026-12-25). Coverage is the share of development tokens that are words "
+            "of the set; it is not typing accuracy and not voice accuracy. The rows counted are those of the "
+            "larger list; the cleared list is the rows whose `distribution` is `eligible`.")
+        add("")
+        L.extend(table(["purpose", "file and rows", "rows", "coverage, cleared list", "coverage, larger list"], [
+            ("recognise a typed word", "`reading-recognition.tsv.gz`, every row", rec.get("rows", NM),
+             cover("cleared", "recognition_yes_or_candidate"), cover("larger", "recognition_yes_or_candidate")),
+            ("suggest a word", "`reading-suggestion.tsv.gz`, `suggestion` yes and an offered tier", upto("yes"),
+             cover("cleared", "suggestion_yes"), cover("larger", "suggestion_yes")),
+            ("the same, accepted alternatives after their standard form", "the same file, `suggestion` yes or secondary",
+             upto("yes", "secondary"), cover("cleared", "suggestion_yes_or_secondary"),
+             cover("larger", "suggestion_yes_or_secondary")),
+            ("the same, open spellings as well", "the same file, every row with an offered tier",
+             upto("yes", "secondary", "doubted"), cover("cleared", "suggestion_yes_secondary_or_doubted"),
+             cover("larger", "suggestion_yes_secondary_or_doubted")),
+            ("correct a word unasked", "`reading-corrections.tsv`, `apply` auto", apply.get("auto", 0), "-", "-"),
+            ("name the standard form in an explicit check", "`reading-corrections.tsv`, `apply` explicit",
+             apply.get("explicit", 0), "-", "-"),
+            ("show another spelling beside a candidate, never applied", "`reading-corrections.tsv`, `apply` offer",
+             apply.get("offer", 0), "-", "-"),
+        ], right=(2, 3, 4), compare=False))
+        add(f"`reading-recognition.tsv.gz` by recognition: {n(rec.get('by_recognition'))}; by orthography: "
+            f"{n(rec.get('by_orthography'))}; rows with a standard form, by orthography: "
+            f"{n(rec.get('with_a_standard_form_by_orthography'))}. `reading-suggestion.tsv.gz` by suggestion: "
+            f"{n(sug.get('by_suggestion'))}. Alias rows left out of `reading-corrections.tsv` because the strict "
+            "reading does not make their preferred form a target: "
+            f"{n(cor.get('alias_rows_left_out_because_the_strict_reading_does_not_make_the_preferred_form_a_target'))}.")
+        add("")
+    drawn, review = get(sample, "dropped_drawn"), get(sample, "dropped_review") or {}
+    if not isinstance(drawn, dict):
+        add("Sample of the words the strict reading drops: " + NM + ".")
+        add("")
+        return
+    add(f"Sample of the words the strict reading drops. {n(drawn.get('words_dropped'))} words are validated by the "
+        f"first reading and not by the strict reading; {n(drawn.get('words_drawn'))} were drawn by hash from "
+        f"{len(drawn.get('stratum_sizes') or {})} strata ({drawn.get('strata')}), a stratum's share of "
+        f"{n(drawn.get('target'))} words and never fewer than {n(drawn.get('floor_per_stratum'))}. Judges: "
+        f"{n(review.get('judges')) if review.get('judges') else NM}. A judge whose name starts with `ai` is a language "
+        "model: the shares are that model's judgement, not a linguist's, and no label of it is stored as verified. "
+        "The sample is `samples/dropped-sample.tsv`, the review `samples/dropped-review.tsv`; a person can review the "
+        "same file.")
+    add("")
+    if "all_dropped_words" not in review:
+        add("Review: " + NM + " (no review file beside the sample).")
+        add("")
+        return
+    add(f"Estimator: {review.get('estimator')}.")
+    add("")
+
+    def rows_of(title: str, parts: Dict[str, object]) -> List[List[object]]:
+        return [[f"{title}: {k}", v.get("words", 0), share(v.get("valid")), share(v.get("misspelling")),
+                 share(v.get("invalid")), share(v.get("undecided"))] for k, v in parts.items()]
+
+    body_rows = rows_of("all", {"dropped words": review["all_dropped_words"]})
+    for title, key in (("dropped by", "by_reading_that_drops"), ("route", "by_route_of_the_first_reading"),
+                       ("frequency", "by_frequency")):
+        body_rows += rows_of(title, review.get(key) or {})
+    L.extend(table(["dropped words", "words", "valid", "misspelling", "invalid", "undecided"], body_rows, right=(1,),
+                   compare=False))
+    lists = review.get("valid_share_by_list_of_the_first_reading") or {}
+    L.extend(table(["list of the first reading the dropped word is a row of", "dropped words of the list", "valid"],
+                   [(k, v.get("words_of_the_list_among_the_dropped", 0), share(v)) for k, v in lists.items()],
+                   right=(1,), compare=False))

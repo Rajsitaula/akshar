@@ -20,6 +20,19 @@
                          fourth column says what the input is, and only ``mistake`` is a correction
     ambiguous-queue      the undecided cases, the most frequent first
 
+Two readings, each a file a build reads for one purpose (owner decision of 2026-12-25: "Use the
+broader validated vocabulary for recognition and stricter evidence requirements for suggestions and
+corrections."):
+
+    reading-recognition  the broader reading: every eligible word whose ``recognition`` is ``yes``
+                         or ``candidate``, a row of the production list or not, with its orthography
+                         and, for an accepted alternative, its standard form
+    reading-suggestion   the strict reading: the rows of the production list whose ``suggestion`` is
+                         ``yes``, ``secondary`` or ``doubted``, with every column of that list
+    reading-corrections  the strict reading of the alias table: the rows whose preferred form the
+                         strict reading validates with a firm spelling, and what a build may do with
+                         each (``apply``: ``auto``, ``explicit`` or ``offer``)
+
 The production list carries the evidence the ranking work needs: the count and the document count
 of every register of ``vp_common.DETAIL_REGISTERS`` (all sources and cleared sources), the pooled
 and the register-balanced rate, and four tiers per word: by the evidence of all sources or of
@@ -72,6 +85,11 @@ STRICT_NOTE = "strict_note"
 NOTE_NONE = "-"
 NOTE_NOT_VALIDATED = "not-in-strict"
 NOTE_ROOT = "root-not-in-strict"
+# Run r3e: the readings of the strict validity side by side, the revised spelling step and the
+# eligibilities, after every column the production list had before. With validity (validity_band,
+# validity_band_strict) and distribution these are the properties a build reads from one row.
+PROPERTY_COLUMNS = ("strict_steps", "spelling_strict", "standard_form", "orthography", "recognition", "suggestion",
+                    "correction")
 
 BAND_COLUMNS = (
     "word", "validity", "validity_band", "validity_basis", "spelling", "kind", "stem", "rule", "category", "w_all",
@@ -97,7 +115,24 @@ PRODUCTION_COLUMNS = (
     "count_all", "count_cleared", "docs", "text_groups", "text_groups_cleared", "freq_confidence",
     "pm_pooled_all", "pm_balanced_all", "pm_pooled_cleared", "pm_balanced_cleared",
     "detail_counts_all", "detail_counts_cleared", "detail_docs_all", "detail_docs_cleared",
-) + STRICT_PAIR + ("curated_docs", "curated_docs_strict", STRICT_NOTE, ALTERNATIVE)
+) + STRICT_PAIR + ("curated_docs", "curated_docs_strict", STRICT_NOTE, ALTERNATIVE) + PROPERTY_COLUMNS
+# recognition-added.tsv.gz: the words a build may recognise that are no row of the production list.
+RECOGNITION_COLUMNS = (
+    "word", "stem", "rule", "w_cleared", "w_all", "validity_band", "validity_basis", "spelling", "category",
+    "distribution", "n_sources", "n_groups", "count_all", "count_cleared", "docs",
+) + STRICT_PAIR + PROPERTY_COLUMNS
+# The two readings as files (run r3f). Recognition is the broader reading, suggestion and correction the strict one.
+READING_RECOGNITION = "reading-recognition.tsv.gz"
+READING_SUGGESTION = "reading-suggestion.tsv.gz"
+READING_CORRECTIONS = "reading-corrections.tsv"
+PRODUCTION_ROW = "production_row"
+READING_RECOGNITION_COLUMNS = (
+    "word", "recognition", "orthography", "standard_form", "distribution", PRODUCTION_ROW, "validity_band",
+    "validity_band_strict", "spelling", "spelling_strict", "category", "kind", "stem", "w_cleared", "w_all",
+)
+SUGGESTED = (vp.E_YES, vp.E_SECONDARY, vp.E_DOUBTED)
+CORRECTION_COLUMNS = ("input", "preferred", "kind", "source_class", "apply")
+APPLY_AUTO, APPLY_EXPLICIT, APPLY_OFFER = "auto", "explicit", "offer"
 QUEUE_COLUMNS = (
     "rank", "word", "reason", "question", "candidate", "count_all", "n_groups", "validity", "validity_band",
     "spelling", "w_all", "evidence",
@@ -148,7 +183,67 @@ def alias_kind(source: str, target: str, level: str) -> str:
         return "eyelash" if repairs.with_eyelash(source) == target else "joiner"
     if repairs.has_wrong_conjunct_order(source) and repairs.with_conjunct_order_fixed(source) == target:
         return "conjunct-order"
-    return "variant" if level in (vp.S_SECONDARY, vp.S_WEAKER) else "misspelling"
+    # only a confirmed mistake is called a misspelling; a suspected spelling is a variant until someone decides
+    return "misspelling" if level in (vp.S_MISSPELLING, vp.S_JOINED) else "variant"
+
+
+ALIAS_ORTHOGRAPHY = (vp.O_MISTAKE, vp.O_ALTERNATIVE, vp.O_COLLOQUIAL, vp.O_CANDIDATE)
+CLASS_COLLOQUIAL = "colloquial"
+
+
+def alias_of(row: Sequence[str]) -> Optional[Tuple[str, str, str]]:
+    """(standard form, revised level, source class) when the word is the input of an alias row, else None.
+
+    The revised spelling step decides (``spelling_strict``, ``standard_form``, ``orthography``)."""
+    target, kind, level = row[C["standard_form"]], row[C["orthography"]], row[C["spelling_strict"]]
+    if target == "-" or kind not in ALIAS_ORTHOGRAPHY:
+        return None
+    if kind == vp.O_MISTAKE:
+        return target, level, vp.ALT_MISTAKE
+    if kind == vp.O_ALTERNATIVE:
+        return target, level, vp.ALT_ACCEPTED
+    if kind == vp.O_COLLOQUIAL:
+        return target, level, CLASS_COLLOQUIAL
+    weaker = level == vp.S_WEAKER and vp.alternative(level, row[C["variant_kinds"]]) == vp.ALT_WEAKER
+    return target, level, vp.ALT_WEAKER if weaker else vp.ALT_CANDIDATE
+
+
+def apply_of(source_class: str) -> str:
+    """What a build may do with a row of the alias table, by the class of its input.
+
+    ``auto``: a confirmed mistake, may be corrected unasked. ``explicit``: an accepted alternative or
+    a colloquial form, recognised as typed; only an explicit grammar or spelling check names the
+    standard form. ``offer``: a candidate, the other spelling may be shown beside it, never applied."""
+    if source_class == vp.ALT_MISTAKE:
+        return APPLY_AUTO
+    if source_class in (vp.ALT_ACCEPTED, CLASS_COLLOQUIAL):
+        return APPLY_EXPLICIT
+    return APPLY_OFFER
+
+
+def write_corrections(path: Path, rows: Sequence[Tuple[str, str, str, str]], strict_targets: set) -> Dict[str, object]:
+    """``reading-corrections.tsv``: the alias rows whose preferred form is a target in the strict reading."""
+    by_apply: Dict[str, int] = {}
+    left_out: Dict[str, int] = {}
+    with vc.Writer(path) as out:
+        out.row(CORRECTION_COLUMNS)
+        for source, preferred, kind, source_class in sorted(rows):
+            apply = apply_of(source_class)
+            if preferred not in strict_targets:
+                left_out[apply] = left_out.get(apply, 0) + 1
+                continue
+            out.row((source, preferred, kind, source_class, apply))
+            by_apply[apply] = by_apply.get(apply, 0) + 1
+    return {
+        "file": READING_CORRECTIONS, "rows": sum(by_apply.values()), "by_apply": dict(sorted(by_apply.items())),
+        "alias_rows_left_out_because_the_strict_reading_does_not_make_the_preferred_form_a_target":
+            dict(sorted(left_out.items())),
+        "what": "the rows of aliases.tsv whose preferred form has correction = target (the strict reading validates "
+                "it and its revised spelling level is firm). apply auto: a confirmed mistake, the only rows a "
+                "keyboard may apply unasked. explicit: an accepted alternative or a colloquial form, recognised as "
+                "typed, never replaced; an explicit check may name the standard form. offer: a candidate, never "
+                "applied",
+    }
 
 
 class Queue:
@@ -241,6 +336,15 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     for w, cols in writers.values():
         w.row(cols)
     candidates = vc.Writer(run.work / "production.candidates.tsv")
+    added = vc.Writer(run.out / "recognition-added.tsv.gz")
+    added_by: Dict[str, int] = {}
+    added.row(RECOGNITION_COLUMNS)
+    recognised = vc.Writer(run.out / READING_RECOGNITION)
+    recognised.row(READING_RECOGNITION_COLUMNS)
+    recognised_by: Dict[str, Dict[str, int]] = {k: {} for k in (
+        "recognition", "orthography", "production_row", "list", "with_a_standard_form_by_orthography")}
+    production_rows_not_recognised = 0
+    strict_targets: set = set()      # words a correction may name in the strict reading
     for row in vc.rows(research, skip_header=True):
         band, level = row[C["validity_band"]], row[C["spelling"]]
         band_s = row[C["validity_band_strict"]]
@@ -274,6 +378,35 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
                     bump("production-cleared", in_strict)
                 else:
                     bump("validated_correct_but_not_eligible", in_strict)
+        if row[C["correction"]] == vp.K_TARGET:
+            strict_targets.add(row[0])
+        if row[C["distribution"]] in vp.ELIGIBLE:
+            in_list = validated and correct
+            if row[C["recognition"]] != vp.E_NO:
+                # the broader reading as one file: the rows of the production list and the words added to them
+                vals = {PRODUCTION_ROW: "yes" if in_list else "no"}
+                recognised.row([vals.get(c) or row[C[c]] for c in READING_RECOGNITION_COLUMNS])
+                for key, value in (("recognition", row[C["recognition"]]), ("orthography", row[C["orthography"]]),
+                                   ("production_row", vals[PRODUCTION_ROW])):
+                    recognised_by[key][value] = recognised_by[key].get(value, 0) + 1
+                for lst in ("larger", "cleared") if row[C["distribution"]] == vp.D_ELIGIBLE else ("larger",):
+                    recognised_by["list"][lst] = recognised_by["list"].get(lst, 0) + 1
+                if row[C["standard_form"]] != "-":
+                    by = recognised_by["with_a_standard_form_by_orthography"]
+                    by[row[C["orthography"]]] = by.get(row[C["orthography"]], 0) + 1
+            elif in_list:
+                production_rows_not_recognised += 1
+        if row[C["recognition"]] != vp.E_NO and row[C["distribution"]] in vp.ELIGIBLE \
+                and not (validated and correct):
+            # recognisable and no row of the production list: an accepted alternative that the first
+            # reading called a mistake, or a candidate spelling of a validated word
+            added.row(pick(row, RECOGNITION_COLUMNS))
+            key = f"recognition {row[C['recognition']]} / {row[C['orthography']]}"
+            added_by[key] = added_by.get(key, 0) + 1
+        # the lists of the first reading do not depend on the file above: a word the first reading
+        # leaves unverified stays in its list when the strict reading recognises it
+        if validated:
+            pass
         elif band in (vp.BAND_UNVERIFIED, vp.BAND_OTHER_LANGUAGE):
             writers["unverified"][0].row(pick(row, UNVERIFIED_COLUMNS))
             bump("unverified")
@@ -284,10 +417,10 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
             bump("proper-nouns")
             kinds = row[C["name_kinds"]]
             names_by_kind[kinds] = names_by_kind.get(kinds, 0) + 1
-        target = row[C["spelling_target"]]
-        if target != "-" and level in (vp.S_MISSPELLING, vp.S_SECONDARY, vp.S_SUSPECT, vp.S_WEAKER):
-            alias_candidates[row[0]] = (target, level)
-            alias_alternatives[row[0]] = row[C[ALTERNATIVE]]
+        alias = alias_of(row)
+        if alias is not None:
+            alias_candidates[row[0]] = (alias[0], alias[1])
+            alias_alternatives[row[0]] = alias[2]
         q = queue_row(row)
         if q is not None:
             queue.offer(int(row[C["count_all"]]), row[0], (
@@ -296,6 +429,8 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     for w, _ in writers.values():
         w.close()
     candidates.close()
+    added.close()
+    recognised.close()
 
     # Aliases: the target must itself be a validated word with an acceptable spelling.
     targets = {t for t, _ in alias_candidates.values()}
@@ -326,7 +461,8 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     part = run.out / "aliases.tsv.part"
     write_aliases(part, alias_rows)
     part.replace(run.out / "aliases.tsv")
-    del targets, good, alias_candidates
+    corrections = write_corrections(run.out / READING_CORRECTIONS, alias_rows, strict_targets)
+    del targets, good, alias_candidates, strict_targets
 
     # The review queue.
     with vc.Writer(run.out / "ambiguous-queue.tsv") as out:
@@ -354,15 +490,51 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
                     "corrections": alias_by_class.get(vp.ALT_MISTAKE, 0),
                     "by_kind_spelling_level_and_spelling_alternative": dict(sorted(alias_by_alternative.items())),
                     "note": "only a row whose source_class is mistake is a correction: a rule or the engine names "
-                            "the input as a mistake and the target as its spelling. A row whose input is a "
-                            "candidate, weaker or accepted spelling points from a rarer spelling to the most used "
-                            "one of its cluster on the spread alone; it is a fact for recognition and for review, "
-                            "not a correction a keyboard applies. source_class - is an input whose level is "
-                            "suspect: a defect is suspected and nothing is decided",
+                            "the input as a mistake and the target as its spelling. accepted: a rule or a ruling of "
+                            "the owner accepts the input, and the target is its standard form. colloquial: an "
+                            "as-spoken form and the form transcribers wrote for it. candidate and weaker: a rarer "
+                            "spelling and a far more used one, nothing confirmed. None of these is a correction a "
+                            "keyboard applies; they are facts for recognition, for an explicit check and for review",
                     "candidates_dropped_because_the_target_is_not_a_validated_spelling": dropped},
         "queue": {"rows": len(queue.heap), "cap": QUEUE_CAP, "cases_found_by_reason": dict(sorted(queue.offered.items())),
                   "rows_by_reason": dict(sorted(queue_reasons.items()))},
         "production": storage,
+        "recognition_added": {
+            "file": "recognition-added.tsv.gz",
+            "rows": sum(added_by.values()), "by_recognition_and_orthography": dict(sorted(added_by.items())),
+            "what": "eligible words whose recognition is yes or candidate and that are no row of the production "
+                    "list: the first reading did not validate them or held their spelling level back. No tier is "
+                    "assigned to them and nothing offers them; a build that recognises them reads recognition, "
+                    "orthography and standard_form",
+        },
+        "readings": {
+            "recognition": {
+                "file": READING_RECOGNITION, "rows": sum(recognised_by["recognition"].values()),
+                "by_recognition": dict(sorted(recognised_by["recognition"].items())),
+                "by_orthography": dict(sorted(recognised_by["orthography"].items())),
+                "by_production_row": dict(sorted(recognised_by["production_row"].items())),
+                "by_list": dict(sorted(recognised_by["list"].items())),
+                "with_a_standard_form_by_orthography": dict(sorted(
+                    recognised_by["with_a_standard_form_by_orthography"].items())),
+                "production_rows_whose_recognition_is_no": production_rows_not_recognised,
+                "what": "the broader reading: every eligible word whose recognition is yes or candidate, that is "
+                        "the rows of the production list and the words of recognition-added.tsv.gz in one file. A "
+                        "build recognises every row. An accepted alternative or a colloquial form is recognised "
+                        "as typed and standard_form names its standard form; a candidate is recognised and never "
+                        "preferred. The cleared list is the rows whose distribution is eligible",
+            },
+            "suggestion": storage.pop("reading_suggestion"),
+            "corrections": corrections,
+            "purposes": {
+                "recognise a typed word": READING_RECOGNITION,
+                "suggest, complete or predict a word": READING_SUGGESTION + ": suggestion yes, with the tier "
+                                                       "columns; secondary only after its standard form; doubted "
+                                                       "is an open spelling that a strict build holds back",
+                "correct a word": READING_CORRECTIONS + ": apply auto only",
+                "name the standard form in an explicit check": READING_CORRECTIONS + ": apply explicit, and "
+                                                               "standard_form in " + READING_RECOGNITION,
+            },
+        },
         "parameters": {
             "common_everyday": "high-confidence, a firm spelling, not a name, tier COMMON by the evidence of all sources",
             "rare_max_weight": RARE_MAX_WEIGHT, "literary_share": LITERARY_SHARE,
@@ -424,8 +596,11 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
     bytes_kept_at = {t: 0 for t in STORAGE_LEVELS}
     unrecognised = bytes_unrecognised = 0
     engine = vc.rows(analysed) if engine_ran else iter(())
-    with vc.Writer(run.out / "production-cleared.tsv.gz") as out:
+    suggested_by: Dict[str, Dict[str, int]] = {k: {} for k in ("suggestion", "list", "offered_by_suggestion", "strict_note")}
+    with vc.Writer(run.out / "production-cleared.tsv.gz") as out, \
+            vc.Writer(run.out / READING_SUGGESTION) as suggested:
         out.row(PRODUCTION_COLUMNS)
+        suggested.row(PRODUCTION_COLUMNS)
         for row in vc.rows(cand):
             word = row[0]
             size = len(word.encode("utf-8")) + 1
@@ -470,8 +645,19 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
                     note = NOTE_ROOT
             notes[note] = notes.get(note, 0) + 1
             vals = {"stored": stored, STRICT_NOTE: note}
-            out.row([vals.get(c) or row[C[c]] for c in PRODUCTION_COLUMNS])
+            cells = [vals.get(c) or row[C[c]] for c in PRODUCTION_COLUMNS]
+            out.row(cells)
             tier = row[C["tier"]]
+            if row[C["suggestion"]] in SUGGESTED:
+                # the strict reading as a file: the same row, when the strict reading lets it be suggested
+                suggested.row(cells)
+                sug = row[C["suggestion"]]
+                suggested_by["suggestion"][sug] = suggested_by["suggestion"].get(sug, 0) + 1
+                suggested_by["strict_note"][note] = suggested_by["strict_note"].get(note, 0) + 1
+                for lst in ("larger", "cleared") if row[C["distribution"]] == vp.D_ELIGIBLE else ("larger",):
+                    suggested_by["list"][lst] = suggested_by["list"].get(lst, 0) + 1
+                if tier in vt.OFFERED_NAMES:
+                    suggested_by["offered_by_suggestion"][sug] = suggested_by["offered_by_suggestion"].get(sug, 0) + 1
             by_tier[tier] = by_tier.get(tier, 0) + 1
             by_stored[stored] = by_stored.get(stored, 0) + 1
             dist = row[C["distribution"]]
@@ -533,6 +719,19 @@ def _production(run: vc.Run, sources: Sequence[vr.Source], jar: Path, java: Path
             },
             "note": "the rows, kinds, stored marks and tiers of the list are those of the first reading; these "
                     "counts say what is left when only rows with validity_band_strict high or valid are kept",
+        },
+        "reading_suggestion": {
+            "file": READING_SUGGESTION, "rows": sum(suggested_by["suggestion"].values()),
+            "by_suggestion": dict(sorted(suggested_by["suggestion"].items())),
+            "by_list": dict(sorted(suggested_by["list"].items())),
+            "rows_with_an_offered_tier_by_suggestion": dict(sorted(suggested_by["offered_by_suggestion"].items())),
+            "by_strict_note": dict(sorted(suggested_by["strict_note"].items())),
+            "what": "the strict reading: the rows of the production list whose suggestion is yes (the strict "
+                    "reading validates the word and its revised spelling level is firm), secondary (an accepted "
+                    "alternative or a colloquial form: after its standard form, never preferred) or doubted (an "
+                    "open spelling). Every column of the production list; the tier columns still decide whether a "
+                    "word is offered at all. A row with strict_note root-not-in-strict leans on a row that is "
+                    "not in this file",
         },
         "recognition_set": total,
         "suggestion_set_trusted_everywhere": offered,

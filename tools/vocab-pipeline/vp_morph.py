@@ -9,7 +9,11 @@ a rule-id and a status. This stage then looks the stem up in the attestation tab
 form of a stem the list does not have is told apart from a form of a stem nobody has seen.
 
 The engine never says that a word is correct. A rule-id ending in ``@MISSPELT`` or ``@JOINED``
-names a known mistake: such a word is not vocabulary, whatever its count.
+names a known mistake: such a word is not vocabulary, whatever its count. A rule-id ending in
+``@ALTERNATIVE`` names an accepted alternative (the short-u plural marker). The engine wrote
+``@MISSPELT`` for those forms before it had that label, and ``spelling_flag`` still reads them
+so: the first reading of a run keeps the columns it had, and the revised spelling step accepts
+the form by the ruling that gave the engine its label (``vp_rules.RULINGS``).
 
 Analyses are kept in a cache keyed by the jar and the root list, so a later run only sends new
 words to the JVM. The JVM runs in chunks, each under its own ``akshar-heavy`` slot.
@@ -67,12 +71,24 @@ def open_list_words(path: Path = OPEN_LIST) -> set:
     return words
 
 
+ALTERNATIVE = "ALTERNATIVE"
+
+
+def engine_alternative(rule: str) -> bool:
+    """Whether the engine names the form an accepted alternative of a standard form."""
+    return bool(rule) and rule.endswith("@" + ALTERNATIVE)
+
+
 def spelling_flag(rule: str) -> str:
-    """STANDARD, VARIANT, JOINED or MISSPELT from a rule-id; '' when there is no rule."""
+    """STANDARD, VARIANT, JOINED or MISSPELT from a rule-id; '' when there is no rule.
+
+    ``@ALTERNATIVE`` is read as MISSPELT, the flag the same forms had before the engine had the
+    label; ``engine_alternative`` tells the two apart."""
     if not rule or rule == "-":
         return ""
     if "@" in rule:
-        return rule.rsplit("@", 1)[1]
+        flag = rule.rsplit("@", 1)[1]
+        return "MISSPELT" if flag == ALTERNATIVE else flag
     return "STANDARD"
 
 

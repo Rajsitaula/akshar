@@ -32,9 +32,10 @@ COLUMN_NOTES: Dict[str, str] = {
     "validity_band": "high, valid, unverified, not-vocabulary or other-language; decided by validity_basis",
     "validity_basis": "the evidence route (evidence:...) or the rule (rule:...) that decided the band",
     "validity_band_strict": "the band by the strict reading (validity_readings of this manifest): the curated status "
-                            "of every origin as the policy file writes it, source by source, and the route "
-                            "curated-documents counting documents inside curated sources only; never above "
-                            "validity_band",
+                            "of every origin as the policy file writes it, source by source, the route "
+                            "curated-documents counting documents inside curated sources only, the rules a to d "
+                            "for lists and the revised spelling level; never above validity_band, except for a "
+                            "form that a ruling of the owner accepts (the short-u plural marker)",
     "validity_basis_strict": "the route or rule that decided validity_band_strict",
     "curated_docs": "documents that show the word inside the sources that the first reading counts as curated "
                     "(summed over those sources, so an upper bound like docs)",
@@ -46,6 +47,39 @@ COLUMN_NOTES: Dict[str, str] = {
                             "mistake), weaker (level weaker-variant, different in another class), open (no rule "
                             "decides and no spelling is far ahead), mistake (a rule or the engine names it); - for "
                             "a word outside these cases",
+    "strict_steps": "the strict validity read seven ways, one letter each (h high, v valid, - neither), in the order "
+                    "of stages.properties.strict_steps.steps: the strict reading of run r3d, the rules a, b, c and d "
+                    "for lists each alone, the revised spelling level alone, and all together; the last letter is "
+                    "validity_band_strict",
+    "spelling_strict": "the spelling level by the revised spelling step (the values of spelling): the owner's "
+                       "ruling on the short-u plural marker, as-spoken forms, list asymmetry in a variant cluster "
+                       "and far more frequent twins one hand slip away are read on top of the first reading; the "
+                       "column spelling is unchanged",
+    "spelling_strict_evidence": "what the revised level rests on, in words",
+    "standard_form": "the spelling a correction or a suggestion would name instead of this one (the standard form "
+                     "of an accepted alternative or an as-spoken form, the target of a mistake, the far more used "
+                     "spelling or twin of a candidate), else -; recorded, never applied by the pipeline",
+    "spelling_revision": "the fact that changed the level in the revised step: ruling:plural-haru, as-spoken-pair, "
+                         "cluster-list-asymmetry, list-entry-with-a-twin, twin-behind-an-undecided-cluster, stem; "
+                         "- when the level is that of the first reading",
+    "orthography": "orthographic confidence, the kind of spelling by the revised step: rule-standard, supported, "
+                   "accepted (beside another, neither preferred), accepted-alternative (accepted, standard_form is "
+                   "the standard), colloquial (an as-spoken form with its standard form), historical (no source "
+                   "marks one: no row), unchallenged, open (nothing decides), candidate (a far more used spelling "
+                   "exists; not confirmed as a mistake), mistake (a rule or the engine names it), unknown (scanned "
+                   "text only)",
+    "recognition": "recognition eligibility: yes (the strict reading validates the word and no rule calls it a "
+                   "mistake), candidate (only the first reading validates it: recognisable, never preferred), no",
+    "suggestion": "suggestion eligibility by validity and spelling: yes (recognition yes and a firm spelling), "
+                  "secondary (an accepted alternative or colloquial form: after its standard form), doubted (an "
+                  "open spelling), no; the tier still decides whether a word is offered at all",
+    "correction": "correction confidence, the side of a correction the word may stand on: target (a firm spelling), "
+                  "source:auto (a confirmed mistake with its standard form: the only kind to replace unasked), "
+                  "source:explicit (an accepted alternative or colloquial form: only an explicit check names the "
+                  "standard), source:offer (a candidate: the standard form may be offered beside it), none",
+    "production_row": "yes when the word is a row of production-cleared.tsv.gz (the first reading validates it with "
+                      "an acceptable spelling), no when only the revised spelling step or the candidate status "
+                      "makes it recognisable (the words of recognition-added.tsv.gz)",
     "strict_note": "- when the strict reading validates the row and every row it leans on; not-in-strict when it "
                    "does not validate the row; root-not-in-strict when it validates the row but not the root the "
                    "engine recognises it from, or not the entry in common use that makes it INFLECTED",
@@ -133,6 +167,16 @@ COLUMN_NOTES: Dict[str, str] = {
 }
 # Columns of the tables that are not word tables, and columns whose name means something else there.
 FILE_NOTES: Dict[str, Dict[str, str]] = {
+    "reading-corrections.tsv": {
+        "input": "a spelling that is not a row of the production list",
+        "preferred": "the spelling it points to: a word the strict reading validates with a firm spelling",
+        "kind": "misspelling, joiner, conjunct-order, eyelash or variant: how the two differ",
+        "source_class": "what the input is by the revised spelling step: mistake, accepted, colloquial, candidate "
+                        "or weaker",
+        "apply": "auto (a confirmed mistake: the only rows a keyboard may apply unasked), explicit (an accepted "
+                 "alternative or colloquial form: recognised as typed, never replaced; an explicit grammar or "
+                 "spelling check may name the standard form), offer (a candidate: never applied)",
+    },
     "ambiguous-queue.tsv": {
         "rank": "position in the review queue, by reach",
         "reason": "why the case is in the review queue",
@@ -160,7 +204,9 @@ FILE_NOTES: Dict[str, Dict[str, str]] = {
         "class": "production, pack or internal; production and pack are the cleared sources",
         "kind": "what the source is (running text, word list, dictionary, ...)",
         "register": "an older, coarser register of the source; read by nothing since the weights use register_detail",
-        "evidence": "text, text-derived-list, lexical, fragments, strings or names: what an entry is evidence of",
+        "evidence": "text, text-derived-list, lexical, fragments, strings, names or as-spoken: what an entry is evidence of "
+                    "(as-spoken: a transcript column that spells speech as heard; next to another source it adds "
+                    "nothing to a word but its name in the list of sources)",
         "language": "ne, or the code of another variety",
         "names_kind": "kind of name list, empty for other sources",
         "bulk_distribution": "cleared, unresolved or restricted: the terms for redistributing the source's list",
@@ -176,7 +222,7 @@ FILE_NOTES: Dict[str, Dict[str, str]] = {
         "ocr": "1 when a program read the text from page images",
     },
 }
-HEADER_STARTS = ("word", "rank", "form", "token", "index")
+HEADER_STARTS = ("word", "rank", "form", "token", "index", "input")
 
 
 def header_of(first_line: str) -> List[str]:
@@ -266,7 +312,10 @@ def readings_section(properties: Dict[str, object], outputs: Dict[str, object]) 
                                                            "as sources_policy.json writes it (curated_groups, "
                                                            "uncurated_groups, uncurated_sources), counted source "
                                                            "by source, and the route curated-documents asks for "
-                                                           "three documents inside curated sources",
+                                                           "three documents inside curated sources; since run r3e "
+                                                           "also the rules a to d for lists and the revised "
+                                                           "spelling level (strict_steps of this manifest shows "
+                                                           "each step alone)",
         },
         "row_sets": "every list holds the rows of the first reading, and the kinds, the stored marks, the weights "
                     "and the tiers are those of the first reading. A build that wants the strict reading keeps the "
@@ -305,6 +354,13 @@ PRODUCTION_GUIDE: Dict[str, str] = {
     "validity": "validity_band (high or valid) and validity_basis (the evidence route); validity_band_strict, "
                 "validity_basis_strict and strict_note for a build that reads the strict reading "
                 "(validity_readings of this manifest)",
+    "five_properties": "one row carries them all: lexical validity (validity_band, validity_band_strict, "
+                       "strict_steps), orthographic confidence (orthography, spelling_strict, standard_form), "
+                       "recognition eligibility (recognition), suggestion eligibility (suggestion, beside the tier "
+                       "columns) and correction confidence (correction); distribution is a sixth column of its own. "
+                       "The rows are those of the first reading: recognition says what the strict reading and the "
+                       "revised spelling step make of each, and recognition-added.tsv.gz holds the recognisable "
+                       "words that are no row here",
     "not_in_the_file": "words whose spelling level is weaker-variant, ocr-only, suspect, misspelling or joined, and "
                        "words that are not validated; they are in research.tsv.gz, and aliases.tsv points from a "
                        "mistake or a weaker spelling to its target",
@@ -346,18 +402,42 @@ def aliases_section(outputs: Dict[str, object]) -> Dict[str, object]:
             "input": "a spelling that is not a row of the production list",
             "preferred": "the validated spelling it points to",
             "kind": "misspelling, joiner, conjunct-order, eyelash or variant: how the two differ",
-            "source_class": "what the input is, the value of spelling_alternative of the input in research.tsv.gz: "
-                            "mistake, candidate, weaker, accepted, open or -",
+            "source_class": "what the input is by the revised spelling step (orthography of the input in "
+                            "research.tsv.gz): mistake, accepted (an accepted alternative and its standard form), "
+                            "colloquial (an as-spoken form and its standard form), candidate or weaker (a rarer "
+                            "spelling and a far more used one, nothing confirmed)",
         },
         "corrections": "only the rows whose source_class is mistake are corrections: a rule or the engine names the "
-                       "input as a mistake and the target as its spelling. Every other row is a fact for recognition "
-                       "and for review (a rarer spelling and the most used spelling of its cluster) and is not to be "
-                       "applied as a correction",
+                       "input as a mistake and the target as its spelling. Every other row is a fact for "
+                       "recognition, for an explicit grammar or spelling check and for review, and is not to be "
+                       "applied as a correction. The short-u plural marker is accepted by the owner's ruling of "
+                       "2026-12-25: its rows are accepted, never mistake",
         "three_column_readers": "the first three columns are those of the three-column table of tools/dict-pipeline; "
                                 "its reader takes exactly three fields and refuses this file, so a build cuts the "
                                 "mistake rows to three columns first",
         "rows_by_source_class": stats.get("by_source_class", "NOT_MEASURED"),
         "rows": stats.get("rows", "NOT_MEASURED"),
+    }
+
+
+def readings_as_files(outputs: Dict[str, object]) -> Dict[str, object]:
+    """Which file a build reads for which purpose, with the counts of the run."""
+    readings = outputs.get("readings")
+    return {
+        "decision": "owner decision of 2026-12-25: the broader validated vocabulary for recognition, stricter "
+                    "evidence for suggestions and corrections; the accepted short-u plural stays recognised and "
+                    "its standard long-u form is the one to prefer",
+        "recognition": "reading-recognition.tsv.gz: every eligible word whose recognition is yes or candidate. "
+                       "The first reading decides what is recognised; nothing in this file is thereby suggested",
+        "suggestion": "reading-suggestion.tsv.gz: the rows of the production list that the strict reading lets a "
+                      "keyboard suggest (suggestion yes; secondary only after the standard form; doubted is an "
+                      "open spelling), with the tier columns that decide whether a word is offered",
+        "correction": "reading-corrections.tsv: the alias rows whose preferred form is a target of the strict "
+                      "reading; only apply auto is a correction a keyboard applies",
+        "other_files": "production-cleared.tsv.gz, recognition-added.tsv.gz and aliases.tsv hold the same words "
+                       "with every column and stay as they were; the reading files are cut from them",
+        "counts": readings if isinstance(readings, dict) else "NOT_MEASURED",
+        "not_decided_here": "whether a file enters an application: these are build data",
     }
 
 
@@ -408,7 +488,11 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
         "tiers": tiers_section(run.read_stats("properties"), run.read_stats("outputs")),
         "validity_readings": readings_section(run.read_stats("properties"), run.read_stats("outputs")),
         "aliases": aliases_section(run.read_stats("outputs")),
+        "readings": readings_as_files(run.read_stats("outputs")),
         "production_list": PRODUCTION_GUIDE,
+        "strict_steps": (run.read_stats("properties").get("strict_steps") or "NOT_MEASURED"),
+        "revised_spelling": (run.read_stats("properties").get("revised_spelling") or "NOT_MEASURED"),
+        "eligibility": (run.read_stats("properties").get("eligibility") or "NOT_MEASURED"),
         "started_from": vc.compared_base(run) or "nothing: a full run",
         "rules": {
             "never_read": list(vc.FORBIDDEN_PARTS) + list(vc.FORBIDDEN_NAMES),

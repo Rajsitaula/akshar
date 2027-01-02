@@ -72,6 +72,33 @@ Wikipedia and of one Bible translation). Next to another origin the web-crawl gr
 not a second independent origin: a word in a curated source and in the crawls has one
 attestation for the route `curated-and-another`. A word seen in five crawls has one attestation.
 
+### Lists of as-spoken forms
+
+A speech corpus can carry two transcript columns of the same recordings: one in the transcribers'
+standard spelling and one that spells what was heard (चैँ, भाको, थ्यो). The owner's decision of
+2026-12-25 is that standard spelling is the default output and that spoken variants stay
+recognisable. The policy file therefore gives the as-heard column the evidence kind `as-spoken`,
+and the pipeline reads such a list as a statement that a form is spoken, never as a statement
+about how a word is written:
+
+- Next to any other source it adds nothing to a word but its name in the list of sources (the
+  columns `n_sources`, `sources`, `sole_source`). It adds no occurrence, no document, no text
+  origin, no register count and no origin group, and it is never a curated source. The clusters
+  of spellings, the spelling levels, the rates, the weights and the tiers are computed from
+  columns it does not touch, so none of them can rise by it. A test adds such a list to a
+  finished small run and compares every other column of every word.
+- A word that only such lists show gets a row without counts and the band `unverified` with the
+  basis `rule:as-spoken-source-only`. It is kept, like every uncertain word, and it brings no
+  origin to a cluster of spellings.
+- The first reading of the validity, which is the reading for recognition, counts the list as
+  one more origin of a word on the route `curated-and-another`: a form with one curated origin
+  that was also heard is recognised (`recognition` is `candidate`). The strict reading, which
+  decides what is suggested and what a correction may name, is never given that origin.
+
+The standard-spelling column of the same corpus is an ordinary text source in the same origin
+group. The pairs of as-spoken and standard form that the revised spelling step reads
+(`as-spoken-pair`) come from a separate pair table, not from these lists.
+
 ### Normalization and joiners
 
 The zero-width joiner and non-joiner are kept after a halanta, where they change what is
@@ -151,7 +178,8 @@ the other:
   documents inside curated sources (`curated_docs_strict`). One curated origin with 3 documents
   still validates a word, so one source is enough. A word with one curated origin that no curated
   route takes is judged by the web route like a word without one. The strict band is never above
-  the first.
+  the first, with one exception since run r3e: a form that a ruling accepts and the first
+  reading called a mistake (the short-u plural marker) is validated with its standard form.
 
 The rows of every list, the kinds, the stored marks, the weights and the tiers are those of the
 first reading. A word that the strict reading does not validate is not deleted from any table:
@@ -163,6 +191,36 @@ recognises it from on the device, or the entry in common use that makes it INFLE
 validated by it. The tier such a row would have without that entry is not computed. Both
 readings concern linguistic confidence only. Neither is a clearance for distribution, which is
 a property of its own, and which reading serves typing better is not measured.
+
+Lists in the strict reading (run r3e). A word must not be validated solely because a dictionary
+or a word list holds it: lists compiled by people hold misspellings. The strict reading therefore has four rules for lists. Each is computed alone and all
+together, and the column `strict_steps` holds one letter per reading (`h` high, `v` valid, `-`
+neither) in this order: the strict reading of r3d, rules a, b, c and d alone, the routes of r3d
+read with the revised spelling level, and all of them together. The last letter is
+`validity_band_strict`.
+
+- a. A list alone is not enough. A word that nothing but lists shows (no running text, no
+  software strings, no list derived from text) is validated by the route `lexical-list` only
+  when a second independent list holds it; lexical lists, name lists and the open list each
+  count as a list.
+- b. A dictionary project that writes inflected forms by templates
+  (`template_form_sources` in the policy file) is no list entry for a word the engine reads as
+  an inflected form. Such a word goes the engine's route, as a regular form of its stem.
+- c. A name list whose labels are partly written by programs (`bot_label_sources`) counts for
+  nothing on the route `name-list`.
+- d. The open list is a list like any other: its entry needs running text or another list. And
+  no list validates a word whose spelling the revised spelling step doubts (`weaker-variant`,
+  `suspect`, a mistake); this holds for the routes `known-root`, `regular-form`,
+  `lexical-list` and `name-list`.
+
+Measured results of single runs (word counts, shares and example words of the internal tables) are
+kept outside the repository, because those tables also read sources whose statistics are not
+cleared for publication.
+
+A word that these rules leave unvalidated is not deleted and not called wrong. It keeps its row
+and its evidence, its strict band is `unverified`, and the column `recognition` calls it a
+`candidate` when the first reading validates it. A rare, historical, literary or regional word
+that only one list holds is exactly such a word, and it stays recognisable.
 
 `unverified` means "no positive evidence yet". It is not a judgement that the word is wrong:
 most single-occurrence web tokens are there, and they stay in `unverified.tsv.gz`.
@@ -194,6 +252,19 @@ the forms the engine names as known mistakes (what would the evidence alone have
 them), the labelled words of earlier review rounds, and a fresh stratified sample of at most
 400 words judged once by a language model (`judge` is `ai:<reader>`; such a label is never
 stored or reported as verified).
+
+What the strict reading costs is measured by a second sample (`samples/dropped-sample.tsv`,
+stage `sample`): words that the first reading validates and the strict reading does not, drawn
+by hash from strata of the reading that drops the word, the route of the first reading, the
+origin group (the one group that shows the word, or several) and a frequency class. Each
+stratum gets its share of 360 words and never fewer than two. The share of valid words among
+the dropped ones is the stratum shares weighted by stratum size, with a 95% interval from the
+normal approximation of that estimator (the variance of a stratum is computed with half a word
+added to each side, so that a stratum whose reviewed words all agree does not count as
+certain). That share, not a coverage figure, says what recognition loses under the strict
+reading. A review by a language model is a model's judgement; the sample file is written so
+that a person can review the same words later (`samples/dropped-review.tsv`,
+`word<TAB>label<TAB>judge[<TAB>note]`).
 
 **2. Spelling confidence** (`spelling`, `spelling_evidence`, `spelling_target`).
 
@@ -246,6 +317,69 @@ stops correcting it, so the spelling column, not the count, decides what counts 
 word. A suspicion is not a verdict: the word stays in the research vocabulary and goes to the
 review queue with its twin beside it, and no alias is written for it.
 
+The revised spelling step (`spelling_strict`, `spelling_strict_evidence`, `standard_form`,
+`spelling_revision`; run r3e). The column `spelling` is the level of the first reading and does
+not change. A lexicon build found confirmed misspellings in its recognition list with the level
+`supported`, most of them shown by two or more sources, so counting sources cannot remove them.
+Three things let such a form through. An `undecided` verdict of its variant cluster was
+returned before its far more frequent twin was looked at. Any list support stopped the
+neighbours stage from asking for a twin at all. And a pair that differs in vowel length with a
+document ratio between 4 and 20 stayed open. The revised step reads four more facts, the first
+that applies, and it guesses nothing: where none applies the level of the first reading stands.
+
+1. A ruling. `vp_rules.RULINGS` holds named rulings with their date and source. The owner
+   ruling of 2026-12-25 says that the short-u plural marker (हरु) is a commonly used
+   alternative of the standard long-u marker (हरू): recognised, never replaced unasked. A form
+   that the first reading calls a mistake for that marker and for nothing else is
+   `secondary-variant` with its standard form recorded, and it is validated when its standard
+   form or its stem is (`evidence:accepted-alternative-of-a-validated-form`). The ruling also
+   says that frequency alone never determines a correct spelling; no step here reads a count
+   without a second kind of evidence.
+2. An as-spoken pair. Where transcribers wrote a verbatim form and a normalised form for the
+   same speech, the pair of the two columns is evidence for a colloquial form. The form counts
+   when one standard form was written for it in the speech of at least 5 speakers and in at
+   least half of its occurrences, and when at most one edited list holds it (a form that more
+   lists hold is a written word of its own). The pair table is an optional input
+   (`inputs/colloquial-pairs.tsv.gz`, `inputs/colloquial-as-spoken-counts.tsv.gz`); without it
+   nothing is marked and the statistics say `NOT_MEASURED`.
+3. List asymmetry inside a variant cluster. A member whose level is `undecided` or `contested`
+   becomes `weaker-variant` when the most used spelling of its cluster has at least ten times
+   its documents over at least three text origins, at least two edited lists hold that
+   spelling, and fewer lists hold the member.
+4. A twin one hand slip away: a sign such as the halanta or a nasal sign, or a sound-alike
+   letter. A word without list or engine support whose `undecided` cluster hid a supported twin
+   twenty times as frequent becomes `suspect`. So does a list entry that the engine does not
+   read as a form and that is no entry of the open list, when at least two edited lists hold
+   the twin and fewer hold the entry. In the tables of run r3e this fact for list entries also
+   took a conjunct member for a slip and read entries of the open list; the review below says
+   why it was narrowed (`vp_properties.LIST_TWIN_SLIPS`).
+
+Orthography and the three eligibilities (`orthography`, `recognition`, `suggestion`,
+`correction`). The owner's specification keeps five things apart: lexical validity,
+orthographic confidence, recognition eligibility, suggestion eligibility and correction
+confidence. Each has a column, so that a build reads all five from one row:
+
+| what | column | values |
+|---|---|---|
+| lexical validity | `validity_band_strict` (`validity_band`: the first reading) | `high`, `valid`, `unverified`, `not-vocabulary`, `other-language` |
+| orthographic confidence | `orthography` (from `spelling_strict`) | `rule-standard`, `supported`, `accepted`, `accepted-alternative`, `colloquial`, `historical`, `unchallenged`, `open`, `candidate`, `mistake`, `unknown` |
+| recognition eligibility | `recognition` | `yes`: the strict reading validates it and no rule calls it a mistake; `candidate`: only the first reading validates it; `no` |
+| suggestion eligibility | `suggestion` | `yes`; `secondary`: after its standard form, never preferred; `doubted`: an open spelling; `no`. The tier still decides whether a word is offered at all |
+| correction confidence | `correction` | `target`: a firm spelling a correction may name; `source:auto`: a confirmed mistake with its standard form; `source:explicit`: an accepted alternative or colloquial form, named only by an explicit check; `source:offer`: a candidate, its standard form may be shown beside it; `none` |
+
+Four kinds of non-standard spelling are kept apart where the evidence tells them: an accepted
+alternative (a rule of the skill or a ruling), a colloquial form (an as-spoken pair), a
+historical orthography, and a confirmed mistake (a rule or the engine names it). No source of
+the registry marks an older orthography, so no word has the value `historical`: such a spelling
+is `open` or `candidate` until a source or a reader names it. A recognition-only word (a
+`candidate`) is never a preferred spelling, is not offered, is never the target of a correction
+and never stands in the way of one. Only `source:auto` may be applied unasked.
+
+The words that a build may recognise and that are no row of the production list (an accepted
+alternative that the first reading called a mistake, a candidate spelling of a validated word)
+are written to `recognition-added.tsv.gz` with the same property columns. No tier is assigned
+to them and nothing offers them. No list is cut to a size.
+
 **3. Frequency confidence** (`freq_confidence`, `freq_rse`): how well the frequency is known,
 from the count and the number of independent text groups. It is not a statement about the word.
 
@@ -270,12 +404,17 @@ accepts both ways. Everything else is `undecided` and nothing is preferred.
 `input<TAB>preferred<TAB>kind<TAB>source_class`) holds rule-decided pairs, and the far weaker
 spelling of a cluster with the most widely used one as its target (kind `variant`: reported,
 never forced), in both cases only when the target is itself a validated word with an
-acceptable spelling. The fourth column is the value of `spelling_alternative` of the input.
-Only a row with `mistake` is a correction; a row with `candidate`, `weaker` or `accepted` says
-which spelling of a cluster is the most used one and is for recognition and review, and `-`
-is an input whose level is `suspect` (nothing decided). The first three columns are those of
-the three-column table of the dictionary pipeline, whose reader takes exactly three fields: a
-build keeps the `mistake` rows and cuts them to three columns.
+acceptable spelling. The fourth column is the class of the input. Up to run r3d it is the value
+of `spelling_alternative`; from run r3e it is read from the revised spelling step
+(`orthography`, `standard_form`): `mistake`, `accepted` (an accepted alternative with its
+standard form, among them every short-u plural form, by the owner ruling of 2026-12-25),
+`colloquial` (an as-spoken form with its standard form), `candidate` and `weaker`. Only a row
+with `mistake` is a correction that a keyboard may apply; every other row says which spelling
+is the standard or the most used one and is for recognition, for an explicit check and for
+review. The kind of a row is `misspelling` only when a rule or the engine names the mistake.
+The first three columns are those of the three-column table of the dictionary pipeline, whose
+reader takes exactly three fields: a build keeps the `mistake` rows and cuts them to three
+columns.
 
 Accepted alternatives and confirmed mistakes are kept apart in the column
 `spelling_alternative`. `accepted`: a rule accepts the spelling beside another one (levels
@@ -367,6 +506,25 @@ accuracy of the three choices are not measured by this pipeline.
   the rows of each tier under each, and under `production_list` where a row says whether it is
   a root or a form, its tier, the inputs of its weight per register and its spelling level. A
   consumer reads a file by its header, never by the position of a column.
+- **One file per purpose** (run r3f; owner decision of 2026-12-25: "Use the broader validated
+  vocabulary for recognition and stricter evidence requirements for suggestions and
+  corrections."). The three files are cut from the production list, `recognition-added.tsv.gz`
+  and `aliases.tsv`, which stay as they were.
+
+  | purpose | file | rows a build reads |
+  |---|---|---|
+  | recognise a typed word | `reading-recognition.tsv.gz` | every row: every eligible word whose `recognition` is `yes` or `candidate`. `production_row` says whether it is a row of the production list. An accepted alternative (`orthography` `accepted-alternative`, the short-u plural among them) or a colloquial form is recognised as typed and `standard_form` names its standard form; a `candidate` is recognised and never preferred |
+  | suggest, complete or predict a word | `reading-suggestion.tsv.gz` | `suggestion` `yes`, with the tier columns, which still decide whether a word is offered. `secondary` (an accepted alternative that is a row) only after its standard form. `doubted` is an open spelling: a strict build leaves it out |
+  | correct a word | `reading-corrections.tsv` | `apply` `auto` only: a confirmed mistake whose preferred form the strict reading validates with a firm spelling |
+  | name the standard form in an explicit grammar or spelling check | `reading-corrections.tsv` | `apply` `explicit` (accepted alternatives and colloquial forms: never replaced unasked). `apply` `offer` is a candidate and is never applied |
+
+  The recognition file is the broader reading: the first reading decides what is a word, and
+  the words that only the ruling on accepted alternatives lets in are added. The other two are
+  the strict reading. An alias row whose preferred form is no target of the strict reading is
+  left out of `reading-corrections.tsv` and stays in `aliases.tsv`; the run counts them.
+
+  Alias rows whose preferred form is no target of the strict reading are left out. Coverage
+  says how much running text the files know; it is not typing accuracy and not voice accuracy.
 - **Two production lists in one file**: rows with `distribution` `eligible` are the cleared
   list; rows with `eligible:unresolved-only` are attested only by sources whose bulk terms are
   unresolved and belong to the larger list alone.
@@ -374,7 +532,15 @@ accuracy of the three choices are not measured by this pipeline.
   for a shipped dictionary. `w_all` also uses internal corpora and is an experimental figure
   until the owner rules on shipping statistics derived from them. Both come from
   `tools/dict-pipeline/weighting.py`, with one part per register.
-- **Aliases** (contract C3): as above. A consumer must not add an alias for a `suspect` word.
+- **Aliases** (contract C3): as above. A consumer must not add an alias for a `suspect` word,
+  and applies unasked only the rows whose `source_class` is `mistake`.
+- **Five properties in one row** (run r3e): `production-cleared.tsv.gz` ends with the columns
+  `strict_steps`, `spelling_strict`, `standard_form`, `orthography`, `recognition`,
+  `suggestion` and `correction`, after every column it had before. A build reads lexical
+  validity, orthographic confidence and the three eligibilities from the row and joins no
+  table. `recognition` `candidate` is recognised and nothing else: not offered, not preferred,
+  not a correction target, and it does not suppress a correction that points elsewhere.
+  `recognition-added.tsv.gz` holds the recognisable words that are no row of the list.
 - **Recognition and suggestion** are different sets: every row of the production list may be
   recognized; only COMMON, INFLECTED and PROPER_NOUN are offered freely, RARE with a penalty,
   UNVERIFIED and BOUND_MARKER never. Which tier column a build reads, and whether it holds back
@@ -426,3 +592,28 @@ accuracy of the three choices are not measured by this pipeline.
   not by a linguist, and nobody has compared the descriptions with the text.
 - Development text is part of the text some type lists were counted from, so coverage of
   development text is measured on text the vocabulary has seen.
+- The cut-offs of the revised spelling step were set on fewer than a hundred labelled wrong
+  words, all judged by language models, and are in-sample. The rule for an unsupported word
+  behind an undecided cluster was adopted without one labelled word. One language model read
+  the most frequent words of each fact after run r3e, and the fact for list entries was
+  narrowed on that reading, with no labelled word behind what is left of it; no person has
+  checked the words the facts move.
+- The engine run behind r3e wrote `@MISSPELT` for a short-u plural form. A later engine writes
+  `@ALTERNATIVE`; `vp_morph.spelling_flag` reads that label as the earlier one, so the first
+  reading keeps its columns and the ruling of the revised step accepts the form. An
+  alternative of the engine that no ruling of `vp_rules.RULINGS` names stops the stage
+  `properties`. No run has been made with the new label yet.
+- The row sets, weights and tiers of every list are those of the first reading. The revised
+  spelling level changes the strict band, the orthography and the eligibilities of a row, not
+  its tier: a build that reads `suggestion` still reads the tier beside it.
+- A colloquial form is known from one transcribed speech collection. A form its transcribers
+  normalised can also be a regional written form; the pair says how those transcribers wrote,
+  not that the form is wrong, and it is never a correction applied unasked.
+- No source marks historical orthography, so the value `historical` is never assigned.
+- Rule a counts lists by origin group. Two lists of different groups that copied the same
+  entry from a third are two lists here.
+- Open, not started: a spelling judgment by a reader for the open and candidate pairs; a
+  source for historical orthography; the engine conditions for one-edit non-words as code under
+  `tools/`, so that the route `known-root` can use them; a human review of
+  `samples/dropped-sample.tsv`; a person's reading of the entries the narrowed fact for list
+  entries holds back.

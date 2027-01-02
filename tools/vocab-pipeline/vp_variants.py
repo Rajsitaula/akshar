@@ -23,6 +23,7 @@ import functools
 import re
 from typing import Callable, Dict, Iterator, List, NamedTuple, Optional, Sequence, Tuple
 
+import vp_attest
 import vp_common as vc
 import vp_morph as vm
 import vp_rules as vrules
@@ -277,7 +278,8 @@ def is_supported(status: str, rule: str, listed: bool, n_lexical: int) -> bool:
 
 def key_row(a: Sequence[str], m: Sequence[str]) -> Tuple[object, ...]:
     """One row of the key table from an attestation row and its morphology row."""
-    return (fold(a[0]), a[0], a[2], a[5], m[3], m[2], m[1], m[4], a[11], a[9], a[7])
+    groups = "0" if vp_attest.spoken_only(a) else a[2]     # as-spoken forms never decide which spelling is the widest
+    return (fold(a[0]), a[0], groups, a[5], m[3], m[2], m[1], m[4], a[11], a[9], a[7])
 
 
 def _members(run: vc.Run) -> Iterator[Tuple[object, ...]]:

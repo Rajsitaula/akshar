@@ -137,6 +137,32 @@ unchanged. Section 22 of the report counts them and the alias rows that start fr
 `aliases.tsv` carries the same value for its input in a fourth column, `source_class`: only the
 rows with `mistake` are corrections, every other row is a fact for recognition and review.
 
+The strict reading has four rules for lists (a list alone is not enough; template-written forms
+of a dictionary project are no list entries; labels written by programs do not count on the
+route `name-list`; no list validates a spelling the revised spelling step doubts). The column
+`strict_steps` holds one letter per reading (`h`, `v`, `-`) in the order of
+`vp_properties.STEPS`: `r3d`, `a`, `b`, `c`, `d`, `spelling`, `all`; the last one is
+`validity_band_strict`. `template_form_sources` and `bot_label_sources` of the policy file name
+the sources rules b and c read. The revised spelling step writes `spelling_strict`,
+`spelling_strict_evidence`, `standard_form` and `spelling_revision`; `orthography`,
+`recognition`, `suggestion` and `correction` say what a build may do with a word. Rulings on
+spelling (who ruled, when) are in `vp_rules.RULINGS`. Two optional inputs give as-spoken forms
+with their standard form: `work/vocab-pipeline/inputs/colloquial-pairs.tsv.gz` (as_spoken,
+standard, count, speakers, kind; a header row) and `colloquial-as-spoken-counts.tsv.gz` (word,
+count); without them no form is called colloquial and the statistics say `NOT_MEASURED`.
+`properties`, `coverage` and section 23 of the report give every figure per reading.
+
+## Lists of as-spoken forms
+
+`sources_policy.json`, key `evidence`, value `as-spoken`: a transcript column that spells speech
+as it was heard. Such a list adds a word's name to its list of sources and nothing else (no
+count, document, text origin, register count or origin group; never a curated source), so no
+spelling level, rate, weight or tier rises by it. A word only such lists show is kept as
+`unverified` (`rule:as-spoken-source-only`). The first reading of the validity counts the list as
+one more origin on the route `curated-and-another` (recognition); the strict reading never does
+(suggestion, correction). The method document has the reasons (section 2, "Lists of as-spoken
+forms").
+
 ## What is never read
 
 `vp_common.guard` refuses any path with a part named `quarantine`, `_excluded`, `excluded`,
@@ -162,9 +188,14 @@ Each data file is `word<TAB>...`, sorted, with a header line.
 | `production-cleared.tsv.gz` | validated, acceptable spelling, eligible; root or form, storage mark, `w_cleared`, four pairs of tier and flags (all sources or cleared sources; doubted spellings kept or held back), spelling level; `distribution` separates the cleared list (`eligible`) from the larger one (`eligible:unresolved-only` too); counts and document counts per register (`detail_*`, in the order of `vp_common.DETAIL_REGISTERS`) and the rates per million (`pm_*`) |
 | `rejected-malformed.tsv.gz` | mechanical rejects with reason codes |
 | `ambiguous-queue.tsv` | cases worth a review, the most frequent first, at most 20,000 |
+| `recognition-added.tsv.gz` | eligible words whose `recognition` is `yes` or `candidate` and that are no row of the production list (accepted alternatives, candidate spellings); no tier, never offered |
+| `reading-recognition.tsv.gz` | the broader reading, for recognition: every eligible word whose `recognition` is `yes` or `candidate` (the production rows and the added words in one file), with `orthography` and `standard_form` |
+| `reading-suggestion.tsv.gz` | the strict reading, for suggestions: the production rows whose `suggestion` is `yes`, `secondary` or `doubted`, with every column of the production list |
+| `reading-corrections.tsv` | the strict reading, for corrections: the alias rows whose preferred form is a target of the strict reading, with `apply` (`auto`, `explicit`, `offer`); only `auto` is applied unasked |
 | `aliases.tsv` | `# akshar-aliases-v1`, a comment line with the columns, then `input<TAB>preferred<TAB>kind<TAB>source_class`; only `source_class` `mistake` is a correction |
 | `registry.tsv`, `origin-groups.json` | the sources as used, and why sources count as one origin |
 | `samples/review-sample.tsv` | the stratified sample; `samples/review.tsv` is the review of it |
+| `samples/dropped-sample.tsv` | a stratified sample of the words the first reading validates and the strict reading does not; `samples/dropped-review.tsv` is the review of it (same format), and `sample` turns it into a share of valid words with an interval |
 | `MANIFEST.json` | inputs with checksums, code commit, counts of every stage, parameters, file checksums |
 
 The `sources` and `groups` columns of `research.tsv.gz` hold indexes into `registry.tsv`.

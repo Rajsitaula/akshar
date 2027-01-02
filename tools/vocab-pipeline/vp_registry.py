@@ -24,6 +24,10 @@ POLICY_FILE = Path(__file__).resolve().parent / "sources_policy.json"
 CLEARED_CLASSES = ("production", "pack")
 USED_CLASSES = ("production", "pack", "internal")
 TEXT_KINDS = ("running-text", "transcripts")
+# Evidence kind of a transcript column that spells speech as it was heard (चैँ for चाहिँ). Such a
+# list says that a form is spoken and nothing about how a word is written: it adds no occurrence,
+# document, text origin, register count or origin group to a word another source shows.
+AS_SPOKEN = "as-spoken"
 # Terms that forbid redistribution of a source's own list whatever the class says.
 RESTRICTED_LICENCE = re.compile(r"non-?commercial|\bNC\b|research use|research only", re.IGNORECASE)
 
@@ -41,7 +45,7 @@ class Source(NamedTuple):
     cls: str
     kind: str
     register: str
-    evidence: str       # text, text-derived-list, lexical, fragments, strings, names
+    evidence: str       # text, text-derived-list, lexical, fragments, strings, names, as-spoken
     language: str       # "ne" or the code of another variety
     names_kind: str     # place, person, organisation, other, or ""
     bulk: str           # cleared, unresolved, restricted
@@ -67,6 +71,10 @@ class Source(NamedTuple):
     def is_text(self) -> bool:
         return self.evidence == "text"
 
+    @property
+    def as_spoken(self) -> bool:
+        return self.evidence == AS_SPOKEN
+
 
 def load_policy(path: Optional[Path] = None) -> Dict[str, object]:
     return json.loads((path or POLICY_FILE).read_text(encoding="utf-8"))
@@ -90,6 +98,18 @@ class Curation(NamedTuple):
         return Curation(swap(self.curated), swap(self.uncurated), self.uncurated_sources,
                         tuple(by_digest.get(g, g) for g in self.first_reading),
                         tuple(by_digest.get(g, g) for g in self.undecided))
+
+
+class ListRules(NamedTuple):
+    """What the policy file says about lists whose entries are not all written by people (key ``_strict_lists``)."""
+
+    template_form_sources: Dict[str, str]   # source id -> reason: inflected forms written by templates
+    bot_label_sources: Dict[str, str]       # source id -> reason: labels partly written by programs
+
+
+def list_rules(policy: Optional[Dict[str, object]] = None) -> ListRules:
+    policy = policy or load_policy()
+    return ListRules(_named(policy.get("template_form_sources")), _named(policy.get("bot_label_sources")))
 
 
 def group_digest(name: str) -> str:

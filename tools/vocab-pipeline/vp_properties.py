@@ -41,6 +41,7 @@ from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Tuple
 import vp_attest
 import vp_common as vc
 import vp_morph as vm
+import vp_neighbours as vnb
 import vp_normalize as vn
 import vp_registry as vr
 import vp_rules as vrules
@@ -203,9 +204,11 @@ class Curated:
         cur = vr.check_curation(sources, cur or vr.curation())
         used = [s for s in sources if s.used]
         self.first = frozenset(s.group_index for s in used if s.group in cur.curated or s.group in cur.first_reading)
-        self.first_sources = frozenset(s.index for s in used if s.group_index in self.first)
+        # A list of as-spoken forms is never a curated source, whatever its origin group is: neither
+        # its documents nor the origin count for a word through it.
+        self.first_sources = frozenset(s.index for s in used if s.group_index in self.first and not s.as_spoken)
         self.strict_group = {s.index: s.group_index for s in used
-                             if s.group in cur.curated and s.id not in cur.uncurated_sources}
+                             if s.group in cur.curated and s.id not in cur.uncurated_sources and not s.as_spoken}
         self.group_names = {s.group_index: s.group for s in used}
         self.cur = cur
 
@@ -271,13 +274,106 @@ def web_group_index(run: vc.Run) -> int:
     return next((s.group_index for s in vr.read(run.work / "registry.tsv") if s.used and s.group == WEB_GROUP), -1)
 
 
+# The readings of the strict validity that a run measures side by side, one letter each in the
+# column ``strict_steps`` (h high, v valid, - neither): the strict reading as run r3d defined it,
+# each rule for lists alone, the revised spelling step alone, and all of them together. The last
+# one is the strict reading of the run (``validity_band_strict``).
+STEPS = ("r3d", "a", "b", "c", "d", "spelling", "all")
+STEP_RULES = ("", "a", "b", "c", "d", "s", "abcds")
+STEP_ALL = STEPS.index("all")
+STEP_TEXT = {
+    "r3d": "the strict reading of run r3d: curated origins source by source, documents inside curated sources",
+    "a": "a list compiled by people is not enough alone: the word also occurs in running text, software strings "
+         "or a list derived from text, or a second independent list holds it (lexical lists, name lists and the "
+         "open list each count as a list)",
+    "b": "an entry of a list whose inflected forms are written by templates is no list entry for a word the "
+         "engine reads as an inflected form: such a word goes the engine's route",
+    "c": "a name list whose labels are partly written by programs counts for nothing on the route name-list",
+    "d": "the open list is a list: its entry needs running text or another list like any list entry, and no "
+         "list validates a word whose spelling the revised spelling step doubts (weaker variant, suspect, mistake)",
+    "spelling": "the routes of r3d read with the revised spelling level, and the short-u plural marker accepted",
+    "all": "a, b, c, d and the revised spelling level together",
+}
+
+
+class ListFacts(NamedTuple):
+    """What the strict rules for lists read about one word."""
+
+    n_lexical: int      # lists compiled by people that hold it (rule b: without the template sources)
+    n_names: int        # name lists that hold it (rule c: without the sources with labels by programs)
+    second: bool        # rule a applies
+    open_list: bool     # rule d applies
+    doubted: bool       # rule d applies and the revised spelling step doubts the spelling
+
+
+class Lists:
+    """The lists of a word counted source by source (``sources_policy.json``: ``template_form_sources``,
+    ``bot_label_sources``)."""
+
+    def __init__(self, sources: Sequence[vr.Source], rules: Optional[vr.ListRules] = None) -> None:
+        self.rules = rules or vr.list_rules()
+        used = [s for s in sources if s.used]
+        self.lexical = {s.index: s.group_index for s in used if s.evidence == "lexical"}
+        self.names = {s.index: s.group_index for s in used if s.evidence == "names"}
+        self.template = frozenset(s.index for s in used if s.id in self.rules.template_form_sources)
+        self.bot = frozenset(s.index for s in used if s.id in self.rules.bot_label_sources)
+
+    def _count(self, a: Sequence[str], of: Dict[int, int], without: frozenset) -> int:
+        return len({of[i] for i in map(int, a[3].split(",")) if i in of and i not in without})
+
+    def lexical_without_templates(self, a: Sequence[str]) -> int:
+        if a[11] == "0" or not self.template:
+            return int(a[11])
+        return self._count(a, self.lexical, self.template)
+
+    def names_without_bots(self, a: Sequence[str]) -> int:
+        if a[13] == "0" or not self.bot:
+            return int(a[13])
+        return self._count(a, self.names, self.bot)
+
+    def described(self) -> Dict[str, object]:
+        return {"template_form_sources": dict(sorted(self.rules.template_form_sources.items())),
+                "template_form_sources_used": len(self.template),
+                "bot_label_sources": dict(sorted(self.rules.bot_label_sources.items())),
+                "bot_label_sources_used": len(self.bot)}
+
+
+def in_running_text(a: Sequence[str]) -> bool:
+    """The word occurs in running text, in a list derived from text or in software strings."""
+    return int(a[9]) + int(a[10]) + int(a[12]) > 0
+
+
+class Spoken:
+    """The sources of as-spoken forms of a run (``vr.AS_SPOKEN``): transcripts that spell speech as heard.
+
+    The attestation stage gives such a source no count, document or origin next to another source,
+    so no spelling level, tier or rate can rise by it. The first reading of the validity, which
+    decides what is recognised, counts it as one more origin of a word (``origins``); the strict
+    reading, which decides what is suggested and what a correction may name, never asks."""
+
+    def __init__(self, sources: Sequence[vr.Source]) -> None:
+        self.group = {s.index: s.group_index for s in sources if s.used and s.as_spoken}
+
+    def origins(self, a: Sequence[str]) -> int:
+        """Origins of as-spoken forms that show the word and are not among its origin groups already."""
+        if not self.group:
+            return 0
+        found = {self.group[i] for i in map(int, a[3].split(",")) if i in self.group}
+        return len(found - {int(g) for g in a[4].split(",")}) if found else 0
+
+
 def evidence_band(rec: Rec, level: str, curated: frozenset, web: int = -1, n_curated: Optional[int] = None,
-                  curated_docs: Optional[int] = None) -> Tuple[str, str]:
+                  curated_docs: Optional[int] = None, lists: Optional[ListFacts] = None,
+                  spoken: int = 0) -> Tuple[str, str]:
     """(band, basis) from positive evidence alone; rules that exclude a word are applied by ``validity``.
 
     ``n_curated`` and ``curated_docs`` are given by the strict reading: the curated origins counted
     source by source, and the documents inside curated sources. Without them the curated origins
     are the groups of ``curated`` and the route ``curated-documents`` counts every document.
+    ``lists`` is given by the strict rules for lists (``STEP_TEXT``); without it a list entry
+    validates as in the first reading. ``spoken`` is given by the first reading alone: origins of
+    as-spoken forms that show the word beside its other origins (``Spoken.origins``). They count as
+    another origin on the route ``curated-and-another`` and nowhere else.
 
     Routes, the first that applies:
 
@@ -302,17 +398,21 @@ def evidence_band(rec: Rec, level: str, curated: frozenset, web: int = -1, n_cur
     group_ids = [int(g) for g in a[4].split(",")]
     if n_curated is None:
         n_curated = sum(1 for g in group_ids if g in curated)
-    n_groups = len(group_ids) - (1 if web in group_ids and len(group_ids) > 1 else 0)
+    n_groups = len(group_ids) - (1 if web in group_ids and len(group_ids) > 1 else 0) + spoken
     docs = int(a[7])
     route_docs = docs if curated_docs is None else curated_docs
     clean = level not in UNCLEAN_LEVELS
-    if m[4] == "1" or m[3] == "root-known":
+    entry = m[4] == "1" or m[3] == "root-known"
+    n_lexical, n_names = (int(a[11]), int(a[13])) if lists is None else (lists.n_lexical, lists.n_names)
+    doubted = lists is not None and lists.doubted
+    alone = lists is not None and not in_running_text(a)     # nothing but lists shows the word
+    if entry and not doubted and not (alone and lists.open_list and n_lexical + n_names == 0):
         return BAND_HIGH, "evidence:known-root"
-    if m[3] == "form-of-known-root":
+    if m[3] == "form-of-known-root" and not doubted:
         return (BAND_HIGH if vm.spelling_flag(m[2]) == "STANDARD" else BAND_VALID), "evidence:regular-form"
-    if int(a[11]) > 0:
+    if n_lexical > 0 and not doubted and not (alone and lists.second and n_lexical + n_names + entry < 2):
         return (BAND_HIGH if n_curated >= HIGH_MIN_CURATED else BAND_VALID), "evidence:lexical-list"
-    if int(a[13]) > 0:
+    if n_names > 0 and not doubted:
         return (BAND_HIGH if n_curated >= HIGH_MIN_CURATED else BAND_VALID), "evidence:name-list"
     if n_curated >= HIGH_MIN_CURATED:
         return (BAND_HIGH if clean else BAND_VALID), "evidence:curated-origins"
@@ -331,7 +431,8 @@ def evidence_band(rec: Rec, level: str, curated: frozenset, web: int = -1, n_cur
     return BAND_UNVERIFIED, "no-positive-evidence-yet"
 
 
-def validity(rec: Rec, model: Model, level: str, curated: frozenset, web: int = -1) -> Tuple[float, str, str, str]:
+def validity(rec: Rec, model: Model, level: str, curated: frozenset, web: int = -1,
+             spoken: int = 0) -> Tuple[float, str, str, str]:
     """(diagnostic score, band, basis, band by evidence alone).
 
     A rule can only take a word out of the vocabulary, never put it in. The last value is what the
@@ -339,22 +440,23 @@ def validity(rec: Rec, model: Model, level: str, curated: frozenset, web: int = 
     evidence alone would have let through.
     """
     p = model.score(features(rec))
-    band, basis = evidence_band(rec, level, curated, web)
+    band, basis = evidence_band(rec, level, curated, web, spoken=spoken)
     return (p,) + ruled(rec, band, basis) + (band,)
 
 
-def ruled(rec: Rec, band: str, basis: str) -> Tuple[str, str]:
-    """(band, basis) after the rules that take a word out whatever its evidence."""
+def ruled(rec: Rec, band: str, basis: str, accepted: bool = False) -> Tuple[str, str]:
+    """(band, basis) after the rules that take a word out whatever its evidence. ``accepted``: a ruling
+    accepts the form the engine flags (the short-u plural marker), so the flag takes nothing out."""
     a, m = rec.a, rec.m
     flag = vm.spelling_flag(m[2])
-    if flag == "MISSPELT":
+    if flag == "MISSPELT" and not accepted:
         return BAND_NOT_VOCABULARY, "rule:paradigm-spelling"
     if flag == "JOINED":
         return BAND_NOT_VOCABULARY, "rule:written-apart"
     if rec.cat is not None and rec.cat[4] != "-":
         return BAND_OTHER_LANGUAGE, "rule:other-language:" + rec.cat[4]
     if int(a[9]) + int(a[10]) + int(a[11]) + int(a[12]) + int(a[13]) == 0:
-        return BAND_UNVERIFIED, "rule:fragment-source-only"
+        return BAND_UNVERIFIED, "rule:as-spoken-source-only" if vp_attest.spoken_only(a) else "rule:fragment-source-only"
     if ocr_only(a) and basis not in ("evidence:known-root", "evidence:regular-form"):
         # Only scanned text shows it: nothing vouches for the spelling. Kept, never called invalid.
         return BAND_UNVERIFIED, "rule:ocr-text-only"
@@ -528,6 +630,248 @@ def _support_text(m: Sequence[str], a: Sequence[str]) -> str:
 
 
 # ---------------------------------------------------------------------------------------------
+# Property 2 again: the revised spelling step (run r3e), and what follows from it
+# ---------------------------------------------------------------------------------------------
+#
+# The level of ``spelling`` above stays what it was (column ``spelling``): the rows and tiers of
+# the lists were built on it. The revised step reads the same evidence and four more facts, and
+# writes its level beside the first (``spelling_strict``):
+#
+# 1. A ruling of the owner (``vp_rules.RULINGS``): the short-u plural marker is an accepted
+#    alternative, with the long-u form as its standard.
+# 2. A pair of as-spoken and standard form from transcripts whose transcribers wrote both.
+# 3. A member of a variant cluster that the widest spelling outnumbers ten to one, while edited
+#    lists hold the widest spelling and fewer of them hold the member.
+# 4. A far more frequent supported word one hand slip away: of an unsupported word whose undecided
+#    cluster hid the twin so far, and of a list entry that the engine does not read as a form, when
+#    lists hold the twin and fewer of them hold the entry. Only a sign or a sound-alike letter
+#    counts as the slip (``LIST_TWIN_SLIPS``), and an entry of the open list is left alone. In run
+#    r3e the fact also took a conjunct member for a slip and read open-list entries: most of what
+#    it marked then were valid words whose twin is another word altogether (run r3f narrows it).
+#
+# The cut-offs below were set on the labelled words of the run (model-made labels, in-sample) and
+# on the mechanism a lexicon build reported; what was measured and not adopted is in the method
+# document (``docs/linguistics/VOCABULARY_CONSOLIDATION.md``).
+
+CLUSTER_ASYMMETRY_RATIO = 10     # documents of the widest spelling against documents of the member
+ASYMMETRY_MIN_LISTS = 2          # edited lists that hold the widest spelling, or the twin
+LIST_TWIN_SLIPS = (vnb.SLIP_SIGN, vnb.SLIP_SOUND)    # fact 4 for a list entry: never a conjunct member (run r3e)
+COLLOQUIAL_MIN_SPEAKERS = 5      # speakers behind a pair of as-spoken and standard form
+COLLOQUIAL_MIN_SHARE = 0.5       # share of the occurrences of the as-spoken form that were normalised to it
+COLLOQUIAL_MAX_LISTS = 1         # an as-spoken form that more edited lists hold is a written word of its own
+
+R_RULING = "ruling:plural-haru"
+R_COLLOQUIAL = "as-spoken-pair"
+R_CLUSTER = "cluster-list-asymmetry"
+R_LIST_TWIN = "list-entry-with-a-twin"
+R_HIDDEN_TWIN = "twin-behind-an-undecided-cluster"
+R_STEM = "stem"
+R_NONE = "-"
+REVISIONS = (R_RULING, R_COLLOQUIAL, R_CLUSTER, R_LIST_TWIN, R_HIDDEN_TWIN, R_STEM)
+
+LIST_TWINS_FILE = "list-twins.tsv"
+COLLOQUIAL_PAIRS = "colloquial-pairs.tsv.gz"
+COLLOQUIAL_COUNTS = "colloquial-as-spoken-counts.tsv.gz"
+
+
+def write_list_twins(run: vc.Run) -> Dict[str, object]:
+    """``list-twins.tsv``: word, twin, twin count, count, slip, edited lists that hold the twin.
+
+    For every supported word that the engine does not read as an inflected form: the most frequent
+    supported word that is one hand slip away and twenty times as frequent. The neighbours stage
+    asks this of unsupported words only, so a misspelling that one list holds never met its twin."""
+    def candidates() -> Iterator[Tuple[str, int]]:
+        morph = vc.rows(run.work / "morph.tsv")
+        for a in vc.rows(run.work / "attest.tsv"):
+            m = next(morph)
+            if m[3] not in ("form-of-known-root", "form-of-unknown-root") \
+                    and vv.is_supported(m[3], m[2], m[4] == "1", int(a[11])):
+                yield a[0], int(a[5])
+
+    keys = run.work / "neighbours.supported-keys.tsv"
+    if not keys.exists():
+        with vc.Writer(run.work / LIST_TWINS_FILE):
+            pass
+        return {"rows": 0, "note": "NOT_MEASURED: the run has no key table of the neighbours stage"}
+    found = list(vnb.twins(candidates(), keys, run.tmp, only=vnb.narrow_slip))
+    wanted = {r[1] for r in found}
+    lexical: Dict[str, str] = {}
+    for a in vc.rows(run.work / "attest.tsv"):
+        if a[0] in wanted:
+            lexical[a[0]] = a[11]
+    by_slip: Dict[str, int] = {}
+    with vc.Writer(run.work / LIST_TWINS_FILE) as out:
+        for word, twin, twin_count, count, via in found:
+            slip = vnb.slip_class(word, twin, via)
+            by_slip[slip] = by_slip.get(slip, 0) + 1
+            out.row((word, twin, twin_count, count, slip, lexical.get(twin, "0")))
+    return {"rows": len(found), "by_slip": dict(sorted(by_slip.items())), "ratio": vnb.RATIO,
+            "slips": list(vnb.NARROW_SLIPS)}
+
+
+class Colloquial:
+    """As-spoken forms with their standard form, from transcripts whose transcribers wrote both.
+
+    Two optional input files beside the pinned open list (``inputs/``): the pairs (as_spoken,
+    standard, count, speakers, kind; a header row) and the occurrences of every as-spoken word
+    (word, count). A form counts when one standard form was written for it by at least
+    ``COLLOQUIAL_MIN_SPEAKERS`` speakers' utterances and in at least ``COLLOQUIAL_MIN_SHARE`` of its
+    occurrences. Without the files nothing is marked and the statistics say so."""
+
+    def __init__(self, run: vc.Run) -> None:
+        self.standard: Dict[str, str] = {}
+        pairs, counts = run.base / "inputs" / COLLOQUIAL_PAIRS, run.base / "inputs" / COLLOQUIAL_COUNTS
+        if not (pairs.exists() and counts.exists()):
+            self.stats: Dict[str, object] = {"read": False, "note": "NOT_MEASURED: no pair table in inputs/ ("
+                                             + COLLOQUIAL_PAIRS + ", " + COLLOQUIAL_COUNTS + ")"}
+            return
+        best: Dict[str, Tuple[int, str]] = {}
+        seen = 0
+        for r in vc.rows(pairs, skip_header=True):
+            if len(r) < 5 or r[4] != "1:1":
+                continue
+            seen += 1
+            spoken, standard = vn.normalize(r[0])[0], vn.normalize(r[1])[0]
+            if int(r[3]) < COLLOQUIAL_MIN_SPEAKERS or spoken == standard:
+                continue
+            if spoken not in best or (int(r[2]), standard) > best[spoken]:
+                best[spoken] = (int(r[2]), standard)
+        for r in vc.rows(counts):
+            hit = best.get(vn.normalize(r[0])[0])
+            if hit is not None and len(r) > 1 and r[1].isdigit() and hit[0] >= COLLOQUIAL_MIN_SHARE * int(r[1]):
+                self.standard[vn.normalize(r[0])[0]] = hit[1]
+        self.stats = {
+            "read": True, "one_to_one_pairs": seen, "as_spoken_forms_with_enough_speakers": len(best),
+            "as_spoken_forms_mostly_normalised": len(self.standard),
+            "min_speakers": COLLOQUIAL_MIN_SPEAKERS, "min_share": COLLOQUIAL_MIN_SHARE,
+            "max_lists": COLLOQUIAL_MAX_LISTS,
+            "pairs_sha256": vc.sha256_file(pairs), "counts_sha256": vc.sha256_file(counts),
+        }
+
+
+def plural_alternative(rec: Rec, level: str) -> Optional[str]:
+    """The standard form of a word that the first reading calls a mistake for its short-u plural
+    marker and for nothing else, or None."""
+    standard = vrules.plural_standard(rec.a[0], rec.m[2])
+    if standard is None and vm.engine_alternative(rec.m[2]):
+        # the engine accepts a form that no ruling here names: calling it a mistake would make it a correction
+        raise RuntimeError(f"the engine names {rec.a[0]} an accepted alternative ({rec.m[2]}) and no ruling of "
+                           "vp_rules.RULINGS gives its standard form: add the ruling before this run")
+    if level != S_MISSPELLING:
+        return None
+    if standard is None or any(rid != "plural-haru" for rid in rule_violations(rec.ru)):
+        return None
+    if rec.v is not None and rec.v[1] == "misspelling" and rec.v[2] != standard:
+        return None     # the cluster names another difference as well
+    return standard
+
+
+def spelling_revised(rec: Rec, first: Tuple[str, str, str], list_twin: Optional[Sequence[str]],
+                     colloquial: Dict[str, str]) -> Tuple[str, str, str, str]:
+    """(level, evidence, standard form, revision) of the revised spelling step.
+
+    ``first`` is the result of ``spelling``. The standard form is the spelling a correction or a
+    suggestion would name instead of this one, or '-'; the revision is the fact of ``REVISIONS``
+    that changed the level, or '-'."""
+    level, evidence, target = first
+    a, m, v, nb = rec.a, rec.m, rec.v, rec.nb
+    word = a[0]
+    standard = plural_alternative(rec, level)
+    if standard is not None:
+        return S_SECONDARY, "owner ruling 2026-12-25 on the rule plural-haru: the short-u plural marker is an " \
+            "accepted alternative of " + standard, standard, R_RULING
+    if level in (S_PREFERRED, S_BOTH, S_SECONDARY, S_MISSPELLING, S_JOINED, S_OCR):
+        return level, evidence, target, R_NONE      # a rule decided, or nothing can
+    spoken = colloquial.get(word)
+    if spoken is not None and spoken != word and int(a[11]) <= COLLOQUIAL_MAX_LISTS:
+        return S_SECONDARY, "as spoken: transcribers who wrote both forms wrote " + spoken + " for it", spoken, \
+            R_COLLOQUIAL
+    n_lexical = int(a[11])
+    if v is not None and v[6] != word and level in (S_UNDECIDED, S_CONTESTED):
+        own = int(a[7]) or int(a[5])
+        a_tg, a_docs, a_lexical = int(v[11]), int(v[12]), int(v[15])
+        if a_tg >= WEAKER_MIN_TEXT_ORIGINS and a_docs >= CLUSTER_ASYMMETRY_RATIO * max(1, own) \
+                and a_lexical >= ASYMMETRY_MIN_LISTS and n_lexical < a_lexical:
+            return S_WEAKER, f"less used than {v[6]}: {a_docs} documents in {a_tg} text origins against {own}, and " \
+                f"{a_lexical} lists hold it against {n_lexical} ({v[3]})", v[6], R_CLUSTER
+    if list_twin is not None and level in (S_SUPPORTED, S_CONTESTED) and list_twin[4] in LIST_TWIN_SLIPS \
+            and m[4] != "1" and int(list_twin[5]) >= ASYMMETRY_MIN_LISTS and n_lexical < int(list_twin[5]):
+        return S_SUSPECT, f"twin {list_twin[1]} ({list_twin[2]} against {list_twin[3]}; {list_twin[4]}); " \
+            f"{list_twin[5]} lists hold the twin against {n_lexical}", list_twin[1], R_LIST_TWIN
+    if nb is not None and not nb[4].startswith("stem:"):
+        slip = vnb.slip_class(word, nb[1], nb[4])
+        if slip in (vnb.SLIP_SIGN, vnb.SLIP_SOUND):
+            if level == S_UNDECIDED and not vv.is_supported(m[3], m[2], m[4] == "1", n_lexical):
+                return S_SUSPECT, f"twin {nb[1]} ({nb[2]} against {nb[3]}; {slip}), which its undecided cluster " \
+                    "hid", nb[1], R_HIDDEN_TWIN
+            if level == S_SUSPECT and target == "-":
+                return level, evidence, nb[1], R_NONE       # the twin of the first reading, named as the standard
+    return level, evidence, target, R_NONE
+
+
+# Orthography: what kind of spelling the revised step found. Four kinds are kept apart where the
+# evidence tells them; where it does not, the word is open or a candidate and nothing is guessed.
+O_RULE = "rule-standard"            # a rule names it as the standard spelling
+O_SUPPORTED = "supported"           # a list or the engine supports it and nothing competes
+O_BOTH = "accepted"                 # the skill accepts it beside another spelling, neither preferred
+O_ALTERNATIVE = "accepted-alternative"   # accepted, another form is the standard (a rule, or a ruling of the owner)
+O_COLLOQUIAL = "colloquial"         # an as-spoken form that transcribers normalised to a standard form
+O_HISTORICAL = "historical"         # an older orthography: no source of the registry marks one, so no row has it
+O_UNCHALLENGED = "unchallenged"
+O_OPEN = "open"                     # no rule decides and no spelling is far ahead
+O_CANDIDATE = "candidate"           # a far more used spelling or twin exists; not confirmed as a mistake
+O_MISTAKE = "mistake"               # a rule or the engine names the mistake
+O_UNKNOWN = "unknown"               # only scanned text shows it
+ORTHOGRAPHY = (O_RULE, O_SUPPORTED, O_BOTH, O_ALTERNATIVE, O_COLLOQUIAL, O_HISTORICAL, O_UNCHALLENGED, O_OPEN,
+               O_CANDIDATE, O_MISTAKE, O_UNKNOWN)
+_ORTHOGRAPHY_OF = {
+    S_PREFERRED: O_RULE, S_SUPPORTED: O_SUPPORTED, S_BOTH: O_BOTH, S_SECONDARY: O_ALTERNATIVE,
+    S_UNCHALLENGED: O_UNCHALLENGED, S_UNDECIDED: O_OPEN, S_CONTESTED: O_OPEN, S_WEAKER: O_CANDIDATE,
+    S_SUSPECT: O_CANDIDATE, S_MISSPELLING: O_MISTAKE, S_JOINED: O_MISTAKE, S_OCR: O_UNKNOWN,
+}
+
+
+def orthography(level: str, revision: str) -> str:
+    return O_COLLOQUIAL if revision == R_COLLOQUIAL else _ORTHOGRAPHY_OF[level]
+
+
+E_YES, E_NO = "yes", "no"
+E_CANDIDATE = "candidate"           # recognition: only the first reading validates it
+E_SECONDARY = "secondary"           # suggestion: after its standard form, never preferred
+E_DOUBTED = "doubted"               # suggestion: an open spelling, held back by a strict build
+K_TARGET = "target"                 # correction: a firm spelling, may be what a correction names
+K_AUTO = "source:auto"              # a confirmed mistake with its standard form: may be corrected unasked
+K_EXPLICIT = "source:explicit"      # an accepted alternative or colloquial form: only an explicit check names the standard
+K_OFFER = "source:offer"            # a candidate: the standard form may be offered beside it, never applied
+K_NONE = "none"
+
+
+def eligibility(validated_first: bool, validated_strict: bool, level: str, standard: str) -> Tuple[str, str, str]:
+    """(recognition, suggestion, correction) from the two readings of the validity and the revised level.
+
+    Recognition: ``yes`` when the strict reading validates the word and no rule calls it a mistake,
+    ``candidate`` when only the first reading validates it (recognisable, never preferred), else ``no``.
+    Suggestion asks for recognition ``yes`` and reads the level; the tier still decides whether a word
+    is offered at all. Correction says on which side of a correction the word may stand."""
+    mistake = level in (S_MISSPELLING, S_JOINED)
+    recognition = E_NO if mistake else E_YES if validated_strict else E_CANDIDATE if validated_first else E_NO
+    suggestion = E_NO
+    if recognition == E_YES:
+        suggestion = E_YES if level in FIRM_LEVELS else E_SECONDARY if level == S_SECONDARY \
+            else E_DOUBTED if level in (S_UNDECIDED, S_CONTESTED) else E_NO
+    named = standard not in ("", "-")
+    if mistake:
+        correction = K_AUTO if named else K_NONE
+    elif level == S_SECONDARY and named:
+        correction = K_EXPLICIT
+    elif level in (S_WEAKER, S_SUSPECT) and named:
+        correction = K_OFFER
+    else:
+        correction = K_TARGET if recognition == E_YES and level in FIRM_LEVELS else K_NONE
+    return recognition, suggestion, correction
+
+
+# ---------------------------------------------------------------------------------------------
 # Property 5: distribution eligibility
 # ---------------------------------------------------------------------------------------------
 
@@ -665,6 +1009,10 @@ COLUMNS = (
     # the strict reading of the validity (added after the columns of run r3c, which keep their places)
     "validity_band_strict", "validity_basis_strict", "curated_docs", "curated_docs_strict",
     "spelling_alternative",
+    # run r3e, after every column of run r3d: the readings of the strict validity side by side, the revised
+    # spelling step, and the three eligibilities that a build reads beside validity and orthography
+    "strict_steps", "spelling_strict", "spelling_strict_evidence", "standard_form", "spelling_revision",
+    "orthography", "recognition", "suggestion", "correction",
 )
 # The four tiers of a word: the scope of the evidence, and whether a doubted spelling is held back.
 TIER_VARIANTS = {
@@ -716,6 +1064,80 @@ def docs_bucket(n: int) -> str:
     return str(n) if n < 3 else "3 or more"
 
 
+LIST_ROUTES = ("evidence:known-root", "evidence:regular-form", "evidence:lexical-list", "evidence:name-list")
+
+
+def step_letter(band: str, basis: str) -> str:
+    """One reading of one word before its stem is known: h, v, n (nothing yet: a validated stem can
+    still carry it) or x (a rule keeps it out)."""
+    if band == BAND_HIGH:
+        return "h"
+    if band == BAND_VALID:
+        return "v"
+    return "n" if band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet" else "x"
+
+
+def lift_by_stem(m: Sequence[str], letter: str, level: str, stem_letter: str) -> str:
+    """``with_stem_strict`` for one reading: a regular form of a stem that the same reading validates."""
+    if letter == "n" and m[3] == "form-of-unknown-root" and stem_letter in "hv" \
+            and level not in UNCLEAN_LEVELS and level != S_UNDECIDED:
+        return "v"
+    return letter
+
+
+def step_keeps(steps: str, i: int, level_revised: str) -> bool:
+    """Whether reading ``i`` keeps a word as a word of a list: it validates it and, where the reading
+    reads the revised spelling level, that level is one a keyboard may treat as a word."""
+    return steps[i] in "hv" and ("s" not in STEP_RULES[i] or level_revised in CORRECT_LEVELS)
+
+
+class StrictReader:
+    """The readings of the strict validity for one word after another (``STEPS``)."""
+
+    def __init__(self, curation: Curated, web: int, lists: Lists) -> None:
+        self.curation, self.web, self.lists = curation, web, lists
+
+    def one(self, rec: Rec, rules: str, level: str, revised: str, docs_strict: int,
+            accepted: bool, n_curated: Optional[int] = None) -> Tuple[str, str, str]:
+        """(band, basis, basis before the excluding rules) of the reading that applies ``rules``."""
+        a = rec.a
+        if n_curated is None:
+            n_curated = self.curation.strict_origins(a)
+        is_form = rec.m[3] in ("form-of-known-root", "form-of-unknown-root")
+        n_lexical = self.lists.lexical_without_templates(a) if "b" in rules and is_form else int(a[11])
+        n_names = self.lists.names_without_bots(a) if "c" in rules else int(a[13])
+        facts = ListFacts(n_lexical, n_names, "a" in rules, "d" in rules, "d" in rules and revised in UNCLEAN_LEVELS)
+        raw = evidence_band(rec, revised if "s" in rules else level, self.curation.first, self.web,
+                            n_curated, docs_strict, facts)
+        return ruled(rec, raw[0], raw[1], accepted and "s" in rules) + (raw[1],)
+
+    def all(self, rec: Rec, level: str, revised: str, docs_strict: int, accepted: bool) -> List[Tuple[str, str, str]]:
+        """Every reading of ``STEPS``. A rule is asked only where it can change the answer."""
+        a = rec.a
+        n = self.curation.strict_origins(a)
+        base = self.one(rec, "", level, revised, docs_strict, accepted, n)
+        out = [base] * len(STEPS)
+        raw, touched = base[2], False
+        if raw == "evidence:lexical-list":
+            out[1] = self.one(rec, "a", level, revised, docs_strict, accepted, n)
+            touched = True
+            if self.lists.template and rec.m[3] in ("form-of-known-root", "form-of-unknown-root") \
+                    and self.lists.lexical_without_templates(a) != int(a[11]):
+                out[2] = self.one(rec, "b", level, revised, docs_strict, accepted, n)
+        if raw == "evidence:name-list" and self.lists.names_without_bots(a) != int(a[13]):
+            out[3] = self.one(rec, "c", level, revised, docs_strict, accepted, n)
+            touched = True
+        if raw in LIST_ROUTES and (revised in UNCLEAN_LEVELS or raw == "evidence:known-root"):
+            out[4] = self.one(rec, "d", level, revised, docs_strict, accepted, n)
+            touched = True
+        if revised != level or accepted:
+            out[5] = self.one(rec, "s", level, revised, docs_strict, accepted, n)
+            touched = True
+        if touched:
+            out[6] = self.one(rec, STEP_RULES[STEP_ALL], level, revised, docs_strict, accepted, n)
+        return out
+
+
 def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     model_path = Path(model) if model else run.work / "validity-model.json"
     mdl = load_model(model_path)
@@ -728,11 +1150,18 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     starters = vt.starter_words()
     cleared_groups = ClearedGroups(sources)
     words_with_curated_docs = write_curated_docs(run, curation)
+    lists = Lists(sources)
+    reader = StrictReader(curation, web, lists)
+    list_twin_stats = write_list_twins(run)
+    list_twins = vc.Side(run.work / LIST_TWINS_FILE)
+    colloquial = Colloquial(run)
+    spoken = Spoken(sources)
 
     # Pass 1: spelling and validity of every word; (stem, word) for forms of stems outside the list
     # that have no evidence of their own yet; and the words whose own evidence makes them an entry
     # in common use, which the tier of their regular forms asks for (rule 8 of the tier rules).
     stem_sink = vc.SortSink(run.tmp, memory="300M")
+    standard_sink = vc.SortSink(run.tmp, memory="200M")     # (standard form, word) of the forms a ruling accepts
     freq1 = vc.rows(run.work / "freq.tsv")
     mistakes: Dict[str, int] = {}
     cluster_decided: Dict[str, int] = {}
@@ -751,11 +1180,15 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             if rec.v is not None and level in (S_WEAKER, S_CONTESTED) \
                     and vv.is_supported(rec.m[3], rec.m[2], rec.m[4] == "1", int(rec.a[11])):
                 cluster_decided[level] = cluster_decided.get(level, 0) + 1
-            p, band, basis, by_evidence = validity(rec, mdl, level, curated, web)
+            p, band, basis, by_evidence = validity(rec, mdl, level, curated, web, spoken.origins(rec.a))
             cd = curated_docs.get(rec.a[0])
             docs_first, docs_strict = (int(cd[1]), int(cd[2])) if cd is not None else (0, 0)
-            band_s, basis_s = ruled(rec, *evidence_band(
-                rec, level, curated, web, curation.strict_origins(rec.a), docs_strict))
+            level2, evidence2, standard, revision = spelling_revised(
+                rec, (level, evidence, target), list_twins.get(rec.a[0]), colloquial.standard)
+            accepted = revision == R_RULING
+            steps = reader.all(rec, level, level2, docs_strict, accepted)
+            letters = "".join(step_letter(b, bs) for b, bs, _ in steps)
+            band_s, basis_s = steps[STEP_ALL][0], steps[STEP_ALL][1]
             if band in VALIDATED_BANDS:
                 seen = readings.setdefault(basis, {"words": 0, "not_validated_when_only_the_documents_are_counted_"
                                                    "inside_curated_sources": 0, "not_validated_in_the_strict_reading": 0,
@@ -775,7 +1208,8 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                     if basis == "evidence:curated-documents" and ruled(rec, *evidence_band(
                             rec, level, curated, web, None, docs_first))[0] not in VALIDATED_BANDS:
                         seen["not_validated_when_only_the_documents_are_counted_inside_curated_sources"] += 1
-            out.row((rec.a[0], f"{p:.3f}", band, basis, level, evidence, target, band_s, basis_s, docs_first, docs_strict))
+            out.row((rec.a[0], f"{p:.3f}", band, basis, level, evidence, target, band_s, basis_s, docs_first, docs_strict,
+                     letters, level2, evidence2, standard, revision))
             if band == BAND_UNVERIFIED and basis == "no-positive-evidence-yet" and level not in UNCLEAN_LEVELS \
                     and level != S_UNDECIDED and int(rec.a[7]) >= WEB_MIN_DOCS \
                     and not any(int(g) in curated for g in rec.a[4].split(",")):
@@ -785,12 +1219,18 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             if band == BAND_NOT_VOCABULARY:
                 key = basis + " / evidence alone would say " + by_evidence
                 mistakes[key] = mistakes.get(key, 0) + 1
-            if band in VALIDATED_BANDS or level in WEAK_STEM_LEVELS:
+            if band in VALIDATED_BANDS or level in WEAK_STEM_LEVELS or level2 in WEAK_STEM_LEVELS \
+                    or "h" in letters or "v" in letters:
                 bands.row((rec.a[0], band if band in VALIDATED_BANDS else "-", level,
-                           band_s if band_s in VALIDATED_BANDS else "-"))
+                           band_s if band_s in VALIDATED_BANDS else "-", letters, level2))
             looks_up_stem = wants_stem(rec.m, rec.a[0], band, basis, level)
-            if looks_up_stem:
+            # the strict readings ask for the stem in three more cases; none of them changes the first reading
+            if looks_up_stem or (rec.m[1] not in ("-", rec.a[0]) and (
+                    accepted or (rec.m[3] == "form-of-unknown-root" and "n" in letters)
+                    or (rec.m[3] == "form-of-known-root" and level2 in (S_SUPPORTED, S_UNCHALLENGED)))):
                 stem_sink.row((rec.m[1], rec.a[0]))
+            if accepted:
+                standard_sink.row((standard, rec.a[0]))
             if level in CORRECT_LEVELS and (band in VALIDATED_BANDS or looks_up_stem):
                 # band and level can still change with the stem (pass 2); the candidates are settled after it
                 word = rec.a[0]
@@ -801,33 +1241,40 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                     if vt.is_common_root(vt.first(own_facts), own_facts):
                         common += name[0]
                 if common:
-                    roots_out.row((word, common, band, basis, level, rec.m[3], band_s, basis_s))
+                    roots_out.row((word, common, band, basis, level, rec.m[3], letters[STEP_ALL], level2))
 
     # Pass 2: the band of each such stem.
-    back = vc.SortSink(run.tmp, memory="300M")
-    side = vc.Side(run.work / "bands.tsv")
-    for stem, bucket in vc.groups(stem_sink.sorted_rows()):
-        hit = side.get(stem)
-        if hit is not None:
-            for _, word in bucket:
-                back.row((word, hit[1], hit[2], hit[3]))
-    with vc.Writer(run.work / "stem-bands.tsv") as out:
-        for r in back.sorted_rows():
-            out.row(r)
+    def bands_of(sink: vc.SortSink, name: str) -> None:
+        """word, then the row of ``bands.tsv`` of the word it was sent with (its stem, or its standard form)."""
+        back = vc.SortSink(run.tmp, memory="300M")
+        side = vc.Side(run.work / "bands.tsv")
+        for key, bucket in vc.groups(sink.sorted_rows()):
+            hit = side.get(key)
+            if hit is not None:
+                for _, word in bucket:
+                    back.row([word] + hit[1:])
+        with vc.Writer(run.work / name) as out:
+            for r in back.sorted_rows():
+                out.row(r)
+
+    bands_of(stem_sink, "stem-bands.tsv")
+    bands_of(standard_sink, "standard-bands.tsv")
     # The entries in common use: a candidate of pass 1 that is still a validated word with an
     # acceptable spelling once its stem is known. Held in memory: a word at the common rate takes
     # 2.5 of a million occurrences, so the pooled rate alone allows at most 400,000 of them.
     common_roots: Dict[str, set] = {name: set() for name in vt.SCOPES}
     common_not_strict: set = set()      # entries in common use that the strict reading does not validate
     stem_side = vc.Side(run.work / "stem-bands.tsv")
-    for word, common, band, basis, own_level, status, band_s, basis_s in vc.rows(run.work / "common-root-candidates.tsv"):
+    for word, common, band, basis, own_level, status, letter, own_level2 in vc.rows(
+            run.work / "common-root-candidates.tsv"):
         sb = stem_side.get(word)
         band, _, level, _ = with_stem(("", "", "", status), (word, "", band, basis, own_level, ""), sb)
         if band in VALIDATED_BANDS and level in CORRECT_LEVELS:
             for name in vt.SCOPES:
                 if name[0] in common:
                     common_roots[name].add(word)
-            if with_stem_strict(("", "", "", status), band_s, basis_s, own_level, sb)[0] not in VALIDATED_BANDS:
+            if lift_by_stem(("", "", "", status), letter, own_level2,
+                            sb[4][STEP_ALL] if sb is not None else "-") not in "hv":
                 common_not_strict.add(word)
     (run.work / "common-root-candidates.tsv").unlink()
 
@@ -835,7 +1282,21 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
     val = vc.rows(run.work / "validity.tsv")
     freq = vc.rows(run.work / "freq.tsv")
     stem_bands = vc.Side(run.work / "stem-bands.tsv")
+    standard_bands = vc.Side(run.work / "standard-bands.tsv")
     labels = vc.Side(run.work / "labels.tsv")
+    by_step: Dict[str, Dict[str, int]] = {s: {} for s in STEPS}
+    lost_by_basis: Dict[str, Dict[str, int]] = {s: {} for s in STEPS}
+    labelled_by_step: Dict[str, Dict[str, Dict[str, int]]] = {s: {} for s in STEPS}
+    by_revision: Dict[str, Dict[str, int]] = {}
+    level_moves: Dict[str, int] = {}
+    by_orthography: Dict[str, Dict[str, int]] = {}
+    by_eligibility: Dict[str, Dict[str, int]] = {"recognition": {}, "suggestion": {}, "correction": {}}
+    rows_by_eligibility: Dict[str, int] = {}
+    accepted_by_basis: Dict[str, int] = {}
+    colloquial_not_marked: Dict[str, int] = {}
+
+    def bump(table: Dict[str, int], key: str, n: int = 1) -> None:
+        table[key] = table.get(key, 0) + n
     by_band: Dict[str, int] = {}
     by_basis: Dict[str, int] = {}
     by_level: Dict[str, int] = {}
@@ -871,9 +1332,46 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                 raise RuntimeError("validity.tsv or freq.tsv is not aligned with attest.tsv; run the stages again")
             sb = stem_bands.get(word)
             band, basis, level, level_evidence = with_stem(m, vrow, sb)
-            band_s, basis_s = with_stem_strict(m, vrow[7], vrow[8], vrow[4], sb)
+            # The readings of the strict validity, each once the same reading of the stem is known.
+            band_s, basis_s = vrow[7], vrow[8]
+            letters = list(vrow[11])
+            level2, evidence2, standard, revision = vrow[12], vrow[13], vrow[14], vrow[15]
+            accepted = revision == R_RULING
+            tb = standard_bands.get(word)
+            if accepted and tb is not None:
+                for i, rules in enumerate(STEP_RULES):
+                    if "s" in rules and letters[i] == "n" and tb[4][i] in "hv":
+                        letters[i] = "v"
+                        if i == STEP_ALL:
+                            band_s, basis_s = BAND_VALID, "evidence:accepted-alternative-of-a-validated-form"
+            if sb is not None and m[3] == "form-of-known-root":
+                if level2 in (S_SUPPORTED, S_UNCHALLENGED) and sb[5] in WEAK_STEM_LEVELS:
+                    # the stem carries the revised spelling of its regular forms, as it carries the first
+                    level2, evidence2, revision = sb[5], f"its stem {m[1]} is {sb[5]}", R_STEM
+                    for i, rules in enumerate(STEP_RULES):
+                        if "s" in rules or "d" in rules:
+                            again = reader.one(rec, rules, vrow[4], level2, int(vrow[10]), False)
+                            letters[i] = step_letter(again[0], again[1])
+                            if i == STEP_ALL:
+                                band_s, basis_s = again[0], again[1]
+            elif sb is not None:
+                for i, rules in enumerate(STEP_RULES):
+                    if accepted and "s" in rules:
+                        if letters[i] == "n" and sb[4][i] in "hv":
+                            letters[i] = "v"
+                            if i == STEP_ALL:
+                                band_s, basis_s = BAND_VALID, "evidence:accepted-alternative-form-of-a-validated-stem"
+                    elif lift_by_stem(m, letters[i], vrow[12] if "s" in rules else vrow[4], sb[4][i]) != letters[i]:
+                        letters[i] = "v"
+                        if i == STEP_ALL:
+                            band_s, basis_s = BAND_VALID, "evidence:form-of-validated-stem"
+            steps = "".join(x if x in "hv" else "-" for x in letters)
             validated = band in VALIDATED_BANDS
             validated_s = band_s in VALIDATED_BANDS
+            if validated_s != (steps[STEP_ALL] != "-"):
+                raise RuntimeError("the strict band of " + word + " and its letter disagree")
+            orth = orthography(level2, revision)
+            recognition, suggestion, correction = eligibility(validated, validated_s, level2, standard)
             kind = kind_of(m, sb[1] if sb else "") if validated else "-"
             dist = distribution(a)
             n_cleared_groups = cleared_groups.count(a)
@@ -925,8 +1423,64 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
                 lab[1] if lab else "-", lab[2] if lab else "-",
                 band_s, basis_s, vrow[9], vrow[10],
                 alt,
+                steps, level2, evidence2, standard, revision, orth, recognition, suggestion, correction,
             ))
             words += 1
+            # What each reading keeps: of all words, of the rows of the production list, of the labelled words.
+            row_of_list = validated and level in CORRECT_LEVELS and dist in ELIGIBLE
+            offered = row_of_list and tier_cols[0] in vt.OFFERED_NAMES
+            label = lab[1] if lab else "-"
+            for i, name in enumerate(STEPS):
+                per = by_step[name]
+                if steps[i] != "-":
+                    bump(per, "validated_words")
+                    if a[5] == "1":
+                        bump(per, "validated_words_with_one_occurrence")
+                    if steps[0] == "-":
+                        bump(per, "validated_words_that_r3d_does_not_validate")
+                elif steps[0] != "-":
+                    bump(per, "words_that_lose_the_band_of_r3d")
+                    bump(lost_by_basis[name], basis)
+                keeps = step_keeps(steps, i, level2)
+                if row_of_list and keeps:
+                    bump(per, "rows_of_the_larger_list_kept")
+                    if dist == D_ELIGIBLE:
+                        bump(per, "rows_of_the_cleared_list_kept")
+                    if offered:
+                        bump(per, "offered_rows_of_the_larger_list_kept")
+                elif keeps and dist in ELIGIBLE and not row_of_list:
+                    bump(per, "words_kept_that_are_no_row_of_the_list")
+                if label != "-":
+                    seen_l = labelled_by_step[name].setdefault(label, {"words": 0, "in_the_larger_list": 0, "offered": 0})
+                    seen_l["words"] += 1
+                    if row_of_list and keeps:
+                        seen_l["in_the_larger_list"] += 1
+                        seen_l["offered"] += offered
+            if revision != R_NONE:
+                per = by_revision.setdefault(revision, {"words": 0, "validated_first": 0, "validated_strict": 0,
+                                                        "rows_of_the_larger_list": 0})
+                per["words"] += 1
+                per["validated_first"] += validated
+                per["validated_strict"] += validated_s
+                per["rows_of_the_larger_list"] += row_of_list
+                if label != "-":
+                    bump(per, "label " + label)
+            if level2 != level:
+                bump(level_moves, f"{level} -> {level2}")
+            per = by_orthography.setdefault(orth, {"words": 0, "validated_strict": 0, "rows_of_the_larger_list": 0,
+                                                   "with_a_standard_form": 0})
+            per["words"] += 1
+            per["validated_strict"] += validated_s
+            per["rows_of_the_larger_list"] += row_of_list
+            per["with_a_standard_form"] += standard != "-"
+            bump(by_eligibility["recognition"], recognition)
+            bump(by_eligibility["suggestion"], suggestion)
+            bump(by_eligibility["correction"], correction)
+            if row_of_list or (recognition != E_NO and dist in ELIGIBLE):
+                bump(rows_by_eligibility, ("row" if row_of_list else "no row") + f" / recognition {recognition} / "
+                     f"suggestion {suggestion} / correction {correction}")
+            if accepted:
+                bump(accepted_by_basis, basis_s if validated_s else "not validated: " + basis_s)
             seen = by_occurrences[bucket]
             seen["words"] += 1
             for reading, yes, route in (("first", validated, basis), ("strict", validated_s, basis_s),
@@ -965,6 +1519,61 @@ def run_stage(run: vc.Run, model: Optional[str] = None) -> Dict[str, object]:
             cross[key] = cross.get(key, 0) + 1
     stats: Dict[str, object] = {
         "words": words, "diagnostic_score_model": str(model_path),
+        "strict_steps": {
+            "steps": list(STEPS), "what": dict(STEP_TEXT),
+            "column": "strict_steps holds one letter per step in this order: h high, v valid, - neither. The last "
+                      "step is the strict reading of the run (validity_band_strict, validity_basis_strict)",
+            "kept": "a step keeps a row of the list when it validates the word; the steps spelling and all also ask "
+                    "that the revised spelling level is one a keyboard may treat as a word",
+            "by_step": {s: dict(sorted(c.items())) for s, c in by_step.items()},
+            "words_that_lose_the_band_of_r3d_by_their_basis_in_the_first_reading": {
+                s: dict(sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))) for s, c in lost_by_basis.items() if s != "r3d"},
+            "labelled_words_by_step": {s: {lab: c for lab, c in sorted(per.items())}
+                                       for s, per in labelled_by_step.items()},
+            "labels": "agreements of language models on a small set; not a linguist's judgement",
+            "lists": lists.described(),
+            "list_twins": list_twin_stats,
+        },
+        "revised_spelling": {
+            "columns": "spelling_strict, spelling_strict_evidence, standard_form, spelling_revision; the column "
+                       "spelling is the level of the first reading and did not change",
+            "rulings": [r._asdict() for r in vrules.RULINGS],
+            "cutoffs": {"cluster_asymmetry_ratio": CLUSTER_ASYMMETRY_RATIO, "asymmetry_min_lists": ASYMMETRY_MIN_LISTS,
+                        "colloquial_min_speakers": COLLOQUIAL_MIN_SPEAKERS, "colloquial_min_share": COLLOQUIAL_MIN_SHARE,
+                        "colloquial_max_lists": COLLOQUIAL_MAX_LISTS, "twin_ratio": vnb.RATIO,
+                        "set_on": "the labelled words of the run (model-made labels, in-sample)"},
+            "words_by_revision": {k: dict(sorted(c.items())) for k, c in sorted(by_revision.items())},
+            "level_of_the_first_reading_to_revised_level": dict(sorted(level_moves.items(), key=lambda kv: (-kv[1], kv[0]))),
+            "words_a_ruling_accepts_by_strict_basis": dict(sorted(accepted_by_basis.items())),
+            "colloquial_pairs": colloquial.stats,
+        },
+        "orthography": {
+            "values": list(ORTHOGRAPHY),
+            "words": {k: by_orthography[k] for k in ORTHOGRAPHY if k in by_orthography},
+            "kinds_without_a_source": {
+                O_HISTORICAL: "no source of the registry marks an older orthography, so no word has this value; "
+                              "such a spelling is open or a candidate until a source or a reader names it",
+            },
+        },
+        "eligibility": {
+            "words": {k: dict(sorted(c.items())) for k, c in by_eligibility.items()},
+            "eligible_rows_by_recognition_suggestion_and_correction": dict(
+                sorted(rows_by_eligibility.items(), key=lambda kv: (-kv[1], kv[0]))),
+            "recognition": {E_YES: "the strict reading validates the word and no rule calls it a mistake",
+                            E_CANDIDATE: "only the first reading validates it: recognisable, never preferred",
+                            E_NO: "a confirmed mistake, or no reading validates it"},
+            "suggestion": {E_YES: "recognition yes and a firm spelling; the tier still decides whether it is offered",
+                           E_SECONDARY: "an accepted alternative or colloquial form: after its standard form, never "
+                                        "preferred",
+                           E_DOUBTED: "an open spelling: a strict build holds it back", E_NO: "not offered"},
+            "correction": {K_TARGET: "a firm spelling that a correction may name",
+                           K_AUTO: "a confirmed mistake with its standard form (the only kind a keyboard may "
+                                   "replace unasked)",
+                           K_EXPLICIT: "an accepted alternative or colloquial form: only an explicit grammar or "
+                                       "spelling check names its standard form",
+                           K_OFFER: "a candidate: its standard form may be offered beside it, never applied",
+                           K_NONE: "no part in a correction"},
+        },
         "evidence_cutoffs": {
             "curated_alone_min_docs": CURATED_ALONE_MIN_DOCS, "web_min_docs": WEB_MIN_DOCS,
             "web_min_nepali_sentences": WEB_MIN_NEPALI_SENTENCES, "web_min_purity": WEB_MIN_PURITY,

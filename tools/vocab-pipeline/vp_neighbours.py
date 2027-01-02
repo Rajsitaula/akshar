@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Dict, Iterator, List, Set, Tuple
+from typing import Callable, Dict, Iterator, List, Optional, Set, Tuple
 
 import vp_common as vc
 import vp_variants as vv
@@ -98,6 +98,43 @@ def neighbours(a: str, b: str, key: str) -> bool:
     return admission.within_one_edit(a, b) or conjunct_member_edit(a, b)
 
 
+# The slips a hand makes on a word it knows: a sign left out or added (halanta, candrabindu,
+# anusvara, visarga), a conjunct member left out, a conjunct written by its sound. One letter or
+# vowel sign more or less is as often another word (बयान, बयाना) and is not in this set.
+SIGNS = frozenset("\u094d\u0901\u0902\u0903")
+SLIP_SOUND = "sound-alike"
+SLIP_CONJUNCT = "conjunct-member"
+SLIP_SIGN = "sign"
+SLIP_OTHER = "other-edit"
+NARROW_SLIPS = (SLIP_SOUND, SLIP_CONJUNCT, SLIP_SIGN)
+
+
+def sign_edit(a: str, b: str) -> bool:
+    """True when one word is the other with one sign of ``SIGNS`` left out."""
+    if abs(len(a) - len(b)) != 1:
+        return False
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    return any(ch in SIGNS and long_[:i] + long_[i + 1:] == short for i, ch in enumerate(long_))
+
+
+def slip_class(word: str, twin: str, via: str = "") -> str:
+    """Which slip separates a word from its twin; ``via`` is the last column of a twin row."""
+    if via == SLIP_SOUND:
+        return SLIP_SOUND
+    if conjunct_member_edit(word, twin):
+        return SLIP_CONJUNCT
+    if sign_edit(word, twin):
+        return SLIP_SIGN
+    if sound_key(word) and sound_key(word) == sound_key(twin):
+        return SLIP_SOUND
+    return SLIP_OTHER
+
+
+def narrow_slip(word: str, twin: str, key: str) -> bool:
+    """A filter for ``twins``: only the slips of ``NARROW_SLIPS``."""
+    return key.startswith("~") or conjunct_member_edit(word, twin) or sign_edit(word, twin)
+
+
 def supported(status: str, rule: str, listed: bool, n_lexical: int) -> bool:
     return vv.is_supported(status, rule, listed, n_lexical)
 
@@ -113,11 +150,12 @@ def _members(run: vc.Run) -> Iterator[Tuple[str, int, bool, str]]:
             yield a[0], count, ok, m[1]
 
 
-def twins(candidates: Iterator[Tuple[str, int]], supported_keys: Path, tmp: Path,
-          ratio: int = RATIO) -> Iterator[Tuple[str, str, int, int, str]]:
+def twins(candidates: Iterator[Tuple[str, int]], supported_keys: Path, tmp: Path, ratio: int = RATIO,
+          only: Optional[Callable[[str, str, str], bool]] = None) -> Iterator[Tuple[str, str, int, int, str]]:
     """(word, twin, twin count, count, via) for every candidate that is one slip away from a supported
     word at least ``ratio`` times as frequent; the most frequent such twin. ``supported_keys`` is the
-    kept table of the stage (key, count, word; sorted by key). Sorted by word."""
+    kept table of the stage (key, count, word; sorted by key). Sorted by word. ``only`` takes
+    (word, twin, key) and leaves out the pairs it refuses."""
     sink = vc.SortSink(tmp, memory="600M", stable=False)
     for word, count in candidates:
         for key in sorted(keys_of(word)):
@@ -136,7 +174,8 @@ def twins(candidates: Iterator[Tuple[str, int]], supported_keys: Path, tmp: Path
         for b in bucket:
             count, word = int(b[1]), b[2]
             for s_count, s_word in strong:
-                if s_count >= ratio * max(count, 1) and neighbours(word, s_word, key):
+                if s_count >= ratio * max(count, 1) and neighbours(word, s_word, key) \
+                        and (only is None or only(word, s_word, key)):
                     found.row((word, s_word, s_count, count, "sound-alike" if key.startswith("~") else "one-edit"))
     for word, bucket in vc.groups(found.sorted_rows()):
         best = max(bucket, key=lambda b: (int(b[2]), b[1]))

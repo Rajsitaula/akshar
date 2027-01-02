@@ -20,6 +20,11 @@ ordered by its cleared weight and count, the larger list by the weight and count
 This is a share of development-text tokens that are words of the list. It is not typing accuracy
 and not voice accuracy.
 
+The readings of the strict validity (``vp_properties.STEPS``) are measured one by one where the
+table has them: for each reading the development tokens that the rows it keeps cover (recognition)
+and those of the kept rows with an offered tier (suggestion), as exact token counts per file, so
+that any group of files can be summed. The same is counted for the eligibility columns.
+
 The suggestion policies are computed from the tier and the spelling level of a row, so the table
 of an earlier run can be measured with them too. Whether the tier of a run already holds back a
 level is that run's own rule; the policy only says which levels are held back on top of it.
@@ -192,6 +197,94 @@ def size_sweep(research: Path, counts: Dict[str, List[int]], total: int, strict:
     return out
 
 
+STEP_COLUMN = "strict_steps"
+FIRST_READING = "first"
+# Sets read from the eligibility columns: name -> (column, values, whether an offered tier is asked).
+ELIGIBILITY_SETS: Dict[str, Tuple[str, Tuple[str, ...], bool]] = {
+    "recognition_yes": ("recognition", (vp.E_YES,), False),
+    "recognition_yes_or_candidate": ("recognition", (vp.E_YES, vp.E_CANDIDATE), False),
+    "suggestion_yes": ("suggestion", (vp.E_YES,), True),
+    "suggestion_yes_or_secondary": ("suggestion", (vp.E_YES, vp.E_SECONDARY), True),
+    "suggestion_yes_secondary_or_doubted": ("suggestion", (vp.E_YES, vp.E_SECONDARY, vp.E_DOUBTED), True),
+}
+
+
+def step_sets(row: Sequence[str], col: Dict[str, int]) -> List[Tuple[bool, bool]]:
+    """(recognised, offered) of one row for the first reading and then for each reading of ``vp.STEPS``.
+
+    A row of the production list (validated and a correct spelling level in the first reading) is
+    recognised by a reading that keeps it, and offered when its tier is one a keyboard offers. A
+    reading that reads the revised spelling level also recognises the words that only that level
+    lets in (an accepted alternative that the first reading called a mistake); no tier is assigned
+    to those, so nothing offers them."""
+    steps, revised = row[col[STEP_COLUMN]], row[col["spelling_strict"]]
+    in_list = row[col["validity_band"]] in vp.VALIDATED_BANDS and row[col["spelling"]] in vp.CORRECT_LEVELS
+    offered = in_list and row[col["tier"]] in OFFERED_TIERS
+    out = [(in_list, offered)]
+    for i, rules in enumerate(vp.STEP_RULES):
+        kept = vp.step_keeps(steps, i, revised) and (in_list or "s" in rules)
+        out.append((kept, kept and offered))
+    return out
+
+
+def eligibility_sets(row: Sequence[str], col: Dict[str, int]) -> Dict[str, bool]:
+    """Set of ``ELIGIBILITY_SETS`` -> whether the row is in it."""
+    offered = row[col["tier"]] in OFFERED_TIERS
+    return {name: row[col[column]] in values and (offered or not tier)
+            for name, (column, values, tier) in ELIGIBILITY_SETS.items()}
+
+
+class StepCoverage:
+    """Development tokens covered under each reading of the strict validity, per list and per file."""
+
+    def __init__(self, files: Sequence[str]) -> None:
+        self.files = list(files)
+        self.names = [FIRST_READING] + list(vp.STEPS)
+        self.sets = [f"{v}/{n}" for v in ("recognition", "suggestion") for n in self.names] + list(ELIGIBILITY_SETS)
+        self.covered = {l: {s: [0] * len(self.files) for s in self.sets} for l in LISTS}
+        self.types = {l: {s: 0 for s in self.sets} for l in LISTS}
+
+    def add(self, row: Sequence[str], col: Dict[str, int], c: Sequence[int]) -> None:
+        dist = row[col["distribution"]]
+        if dist not in vp.ELIGIBLE:
+            return
+        inside = [name for name, yes in eligibility_sets(row, col).items() if yes]
+        for name, (recognised, offered) in zip(self.names, step_sets(row, col)):
+            if recognised:
+                inside.append("recognition/" + name)
+            if offered:
+                inside.append("suggestion/" + name)
+        for l in LISTS if dist == vp.D_ELIGIBLE else LISTS[1:]:
+            for s in inside:
+                self.types[l][s] += 1
+                cov = self.covered[l][s]
+                for i, n in enumerate(c):
+                    cov[i] += n
+
+    def stats(self, totals: Sequence[int]) -> Dict[str, object]:
+        total = sum(totals)
+        out: Dict[str, object] = {
+            "what": "development tokens that are words of the list under each reading of the strict validity: "
+                    "recognition is every row the reading keeps (a reading that reads the revised spelling level "
+                    "also keeps the accepted alternatives that are no row of the production list), suggestion the "
+                    "kept rows whose tier a keyboard offers. The sets after them are read from the columns "
+                    "recognition and suggestion; a suggestion set also asks for an offered tier. Exact token counts "
+                    "per file, so that a group of files can be summed. A share of development tokens: not typing "
+                    "accuracy and not voice accuracy",
+            "readings": {FIRST_READING: "the production list of the first reading", **vp.STEP_TEXT},
+            "order_of_readings": self.names, "order_of_sets": self.sets,
+            "files": self.files, "word_tokens": dict(zip(self.files, totals)),
+        }
+        for l in LISTS:
+            table: Dict[str, object] = {}
+            for s in self.sets:
+                cov = self.covered[l][s]
+                table[s] = {"dev_types": self.types[l][s], "covered_tokens": dict(zip(self.files, cov)),
+                            "all_dev_text": round(sum(cov) / total, 6) if total else "NOT_MEASURED"}
+            out[l] = table
+        return out
+
+
 def dev_files(run: vc.Run) -> List[Path]:
     return [vc.guard(p) for p in sorted(run.corpus.glob("*/dev.txt"))] if run.corpus.exists() else []
 
@@ -235,6 +328,7 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
     covered_s = {s: [0] * len(files) for s in SETS}
     types_s = {s: 0 for s in SETS}
     in_strict = False
+    by_step = StepCoverage(names) if STEP_COLUMN in C else None
 
     def add(name: str, c: List[int]) -> None:
         types[name] += 1
@@ -264,6 +358,8 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
             continue
         in_strict = False
         add("research", c)
+        if by_step is not None:
+            by_step.add(row, C, c)
         band, level = row[C["validity_band"]], row[C["spelling"]]
         if band not in vp.VALIDATED_BANDS:
             continue
@@ -321,6 +417,8 @@ def run_stage(run: vc.Run, jar: Optional[str] = None, java: Optional[str] = None
             "token_coverage": {s: table(s, True) for s in by_band},
             "size_sweep": size_sweep(run.out / "research.tsv.gz", counts, sum(totals), True),
         } if with_strict else "NOT_MEASURED: the table has no strict reading",
+        "strict_steps": by_step.stats(totals) if by_step is not None
+        else "NOT_MEASURED: the table has no column " + STEP_COLUMN,
         "notes": {
             "storage": "production_cleared is choice (a), all forms stored. Under (b) and (c) the engine recognises "
                        "the forms that are not stored (each was seen to be recognised from a stored root), so with "

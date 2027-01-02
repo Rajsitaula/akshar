@@ -64,7 +64,8 @@ STAGE_FILES: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {
     "categories": (("categories.tsv",), ()),
     "frequency": (("freq.tsv",), ()),
     "fit": (("labels.tsv", "validity-model.json", "labels.scored.tsv"), ()),
-    "properties": (("validity.tsv", "bands.tsv", "stem-bands.tsv"), ("research.tsv.gz",)),
+    "properties": (("validity.tsv", "bands.tsv", "stem-bands.tsv", "standard-bands.tsv", "list-twins.tsv"),
+                   ("research.tsv.gz",)),
 }
 EXTRA: Dict[str, str] = {
     "evaluate": "vp_evaluate",

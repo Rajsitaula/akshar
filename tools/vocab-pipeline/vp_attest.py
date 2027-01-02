@@ -96,7 +96,12 @@ def merged_hits(dirs: Sequence[Tuple[int, str, Path]], tmp: Path) -> Iterator[Tu
 
 
 def _structure(indices: Sequence[int], sources: Sequence[vr.Source]) -> Dict[str, object]:
-    """Everything in a row that follows from which sources show the word, without the counts."""
+    """Everything in a row that follows from which sources show the word, without the counts.
+
+    A source of as-spoken forms (``vr.AS_SPOKEN``) describes a word only when no other source shows
+    it: next to another source it is named in the list of sources and changes nothing else."""
+    if any(not sources[idx].as_spoken for idx in indices):
+        indices = [idx for idx in indices if not sources[idx].as_spoken]
     groups = set()
     cleared_groups = set()
     plain_groups = set()
@@ -117,7 +122,7 @@ def _structure(indices: Sequence[int], sources: Sequence[vr.Source]) -> Dict[str
             plain_groups.add(s.group_index)
         if s.evidence == "fragments":
             n_frag += 1
-        else:
+        elif not s.as_spoken:
             by_evidence[s.evidence].add(s.group_index)
         if s.evidence == "names":
             names_kinds.add(s.names_kind or "other")
@@ -128,6 +133,11 @@ def _structure(indices: Sequence[int], sources: Sequence[vr.Source]) -> Dict[str
         "n_frag": n_frag, "names_kinds": ",".join(sorted(names_kinds)) or "-", "langs": "+".join(sorted(langs)),
         "bulk": "cur"[bulk_rank], "n_cleared": len(cleared_groups), "n_ocr": n_ocr, "n_plain_groups": len(plain_groups),
     }
+
+
+def spoken_only(a: Sequence[str]) -> bool:
+    """Only sources of as-spoken forms show the word (a row of ``attest.tsv``): no column of evidence counts it."""
+    return all(a[c] == "0" for c in range(9, 15))
 
 
 def _row(word: str, indices: Sequence[int], sources: Sequence[vr.Source], count_all: int, count_cleared: int,
@@ -168,6 +178,8 @@ def aggregate(word: str, hits: List[Tuple[str, int, int, int]], sources: Sequenc
     count_all = count_cleared = docs = max_docs = 0
     for _, idx, count, ndocs in hits:
         s = sources[idx]
+        if s.as_spoken:
+            continue    # no occurrence, document or register count: see ``_structure``
         count_all += count
         docs += ndocs
         max_docs = max(max_docs, ndocs)
@@ -182,6 +194,8 @@ def add_hit(row: Sequence[str], idx: int, count: int, ndocs: int, sources: Seque
     s = sources[idx]
     indices = [int(x) for x in row[3].split(",")] + [idx]
     registers = [[int(x) for x in row[c].split(",")] for c in range(19, 25)]
+    if s.as_spoken:
+        count = ndocs = 0
     _add_registers(registers, s, count, ndocs)
     return _row(row[0], indices, sources, int(row[5]) + count, int(row[6]) + (count if s.cleared else 0),
                 int(row[7]) + ndocs, max(int(row[8]), ndocs), registers)

@@ -55,6 +55,50 @@ def plural_haru(word: str, rule: str = "", status: str = "") -> str:
     return PASS if m.group(2) == "हरू" else VIOLATES
 
 
+def plural_standard(word: str, rule: str = "") -> Optional[str]:
+    """The standard spelling of a word written with the short-u plural marker, else None.
+
+    ``rule`` is the engine's rule-id: the engine also reads the marker in words this rule's pattern
+    does not take (the marker by itself, a marker after a short stem)."""
+    if word == "हरु":
+        return "हरू"
+    m = _PLURAL.match(word)
+    if m and word not in _NOT_PLURAL:
+        return m.group(1) + "हरू" + m.group(3) if m.group(2) == "हरु" else None
+    if vm.spelling_flag(rule) == "MISSPELT" and ":" in rule:
+        suffixes = rule.rsplit("@", 1)[0].split(":", 1)[1].split("+")
+        tail = "".join(suffixes)
+        if "हरु" in suffixes and tail and word.endswith(tail):
+            at = len(word) - len(tail) + len("".join(suffixes[:suffixes.index("हरु")]))
+            return word[:at] + "हरू" + word[at + len("हरु"):]
+    return None
+
+
+class Ruling(NamedTuple):
+    """A decision of the owner about a rule: what it says, when and where it was given."""
+
+    rule: str            # id of the rule of ``RULES`` it is about
+    date: str
+    source: str
+    statement: str
+    effect: str
+
+
+# Rulings change what follows from a violation; the rule itself still says which spelling is the
+# standard one. They are read by the revised spelling step of ``vp_properties``; the spelling level
+# of the first reading (column ``spelling``) is the one of the runs before the ruling.
+RULINGS: Tuple[Ruling, ...] = (
+    Ruling("plural-haru", "2026-12-25", "owner ruling 2026-12-25",
+           "Prefer हरू in standard Nepali suggestions. Recognize हरु as a commonly used alternative during ordinary "
+           "typing. Do not automatically replace it. Explicit grammar and spelling correction may recommend the "
+           "standard form.",
+           "a word written with the short-u plural marker is an accepted alternative of the same word with the "
+           "long-u marker, which is recorded as its standard form; it is never a mistake, and its alias row is "
+           "not a correction"),
+)
+RULING_BY_RULE = {r.rule: r for r in RULINGS}
+
+
 # ---------------------------------------------------------------------------------------------
 # R2: a class nasal stands before a stop of its own class
 # ---------------------------------------------------------------------------------------------
@@ -216,6 +260,7 @@ def run_stage(run: vc.Run) -> Dict[str, object]:
     stats: Dict[str, object] = {
         "words": words, "words_with_a_rule_result": applied, "by_rule": counts,
         "rules": [{"id": r.id, "cite": r.cite, "statement": r.statement} for r in RULES],
+        "rulings": [r._asdict() for r in RULINGS],
         "not_encoded": [{"rule": a, "cite": b, "why": c} for a, b, c in NOT_ENCODED],
     }
     run.write_stats("rules", stats)
