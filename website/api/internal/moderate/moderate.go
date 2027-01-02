@@ -49,7 +49,13 @@ type queueItem struct {
 
 var queueStatuses = []string{"pending", "validated", "moderated", "accepted", "rejected", "appealed", "withdrawn"}
 
-// Queue answers GET /mod/queue: disputed and reported items first, then appeals.
+// notOwn keeps a moderator's own entries out of a list: nobody may decide their own entry, so
+// another moderator gets it. $1 is the moderator. A voice entry also counts as own by its recording.
+const notOwn = `s.user_id IS DISTINCT FROM $1::uuid AND NOT EXISTS (SELECT 1 FROM sub_voice_prompt p
+	JOIN voice_recordings v ON v.id = p.recording_id WHERE p.submission_id = s.id AND v.user_id = $1::uuid)`
+
+// Queue answers GET /mod/queue: disputed and reported items first, then appeals. The moderator's
+// own entries are left out; ownWaiting says how many of them wait for somebody else.
 func (h *Handlers) Queue(w http.ResponseWriter, r *http.Request) error {
 	status, mode := r.URL.Query().Get("status"), r.URL.Query().Get("mode")
 	if status != "" && !slices.Contains(queueStatuses, status) {
@@ -59,14 +65,15 @@ func (h *Handlers) Queue(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	moderator := auth.From(r).UserID
 	rows, err := h.Store.Query(r.Context(), `WITH q AS (
 			SELECT s.id, s.mode, s.status, s.revision, `+lab.PayloadSQL+` AS payload, s.created_at, `+flagCounts+`
 			FROM lab_submissions s
-			WHERE CASE WHEN $1 = '' THEN s.status IN ('pending', 'validated', 'moderated', 'appealed') ELSE s.status = $1 END
-			  AND ($2 = '' OR s.mode = $2))
+			WHERE CASE WHEN $2 = '' THEN s.status IN ('pending', 'validated', 'moderated', 'appealed') ELSE s.status = $2 END
+			  AND ($3 = '' OR s.mode = $3) AND `+notOwn+`)
 		SELECT * FROM q ORDER BY (pii OR disagree > 0 OR reports >= 2) DESC,
-			status = 'appealed' DESC, status = 'validated' DESC, created_at, id LIMIT $3 OFFSET $4`,
-		status, mode, limit+1, offset)
+			status = 'appealed' DESC, status = 'validated' DESC, created_at, id LIMIT $4 OFFSET $5`,
+		moderator, status, mode, limit+1, offset)
 	if err != nil {
 		return err
 	}
@@ -74,8 +81,15 @@ func (h *Handlers) Queue(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	var ownWaiting int
+	if err := h.Store.QueryRow(r.Context(), `SELECT COUNT(*) FROM lab_submissions s
+		WHERE s.status IN ('pending', 'validated', 'moderated', 'appealed') AND NOT (`+notOwn+`)`, moderator).Scan(&ownWaiting); err != nil {
+		return err
+	}
 	next := httpx.NextCursor(offset, limit, len(items))
-	return httpx.JSON(w, http.StatusOK, map[string]any{"items": items[:min(limit, len(items))], "nextCursor": next})
+	return httpx.JSON(w, http.StatusOK, map[string]any{
+		"items": items[:min(limit, len(items))], "nextCursor": next, "ownWaiting": ownWaiting,
+	})
 }
 
 // jsonList returns the rows of a query as a JSON array, built by the database.

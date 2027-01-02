@@ -166,7 +166,8 @@ func summaryOf(ctx context.Context, q store.Querier, id string) (json.RawMessage
 }
 
 // AdminListRecordings answers GET /admin/voice/recordings: escalated and flagged first, then the
-// oldest undecided.
+// oldest undecided. The moderator's own recordings are left out, because another moderator has to
+// decide them; a search still finds them.
 func (s *Service) AdminListRecordings(w http.ResponseWriter, r *http.Request) error {
 	state, mode, tier := first(r, "state", "lifecycleState"), first(r, "mode", "recordingMode"), first(r, "tier", "confidenceTier")
 	if state != "" && !slices.Contains(lifecycleStates, state) {
@@ -205,10 +206,12 @@ func (s *Service) AdminListRecordings(w http.ResponseWriter, r *http.Request) er
 		  AND ($6 = '' OR v.speaker_metadata->>'province' = $6) AND ($7 = '' OR v.prompt_category = $7)
 		  AND ($8 = '' OR v.id::text = lower($8) OR strpos(lower(concat_ws(' ', v.expected_transcript, v.contributor_transcript,
 			v.final_verified_transcript)), lower($8)) > 0)
+		  AND ($8 <> '' OR v.user_id IS DISTINCT FROM $11::uuid)
 		ORDER BY (v.escalated_to_moderator OR v.lifecycle_state = 'QUARANTINED') DESC,
 			(v.state = 'stored' AND v.lifecycle_state NOT IN ('TRAINING_APPROVED', 'EVALUATION_RESERVED', 'REJECTED', 'WITHDRAWN')) DESC,
 			v.created_at, v.id LIMIT $9 OFFSET $10`,
-		state, mode, tier, flagged, escalated, first(r, "province"), first(r, "category"), search, limit+1, offset)
+		state, mode, tier, flagged, escalated, first(r, "province"), first(r, "category"), search, limit+1, offset,
+		auth.From(r).UserID)
 	if err != nil {
 		return err
 	}
