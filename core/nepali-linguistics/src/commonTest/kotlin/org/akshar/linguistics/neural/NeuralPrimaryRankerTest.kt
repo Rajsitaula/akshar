@@ -338,6 +338,36 @@ class NeuralPrimaryRankerTest {
     }
 
     @Test
+    fun aSpellingReadInRunningTextWinsACloseCallBetweenUnlistedSpellings() {
+        fun input(evidence: ((String) -> Double)?) = NeuralRankingInput(
+            token = "kwantampur",
+            lowerQuery = "kwantampur",
+            ruleCandidates = listOf(typed("kwantampur")),
+            beam = listOf(unlisted to -0.5, unlistedOther to -0.9),
+            spellingEvidence = evidence,
+        )
+        val seenOther: (String) -> Double = { word -> if (word == unlistedOther) 2.0 else 0.0 }
+        assertEquals(unlisted, ranker.scoreDevanagari(input(null)).first().first)
+        assertEquals(unlistedOther, ranker.scoreDevanagari(input(seenOther)).first().first)
+        val deaf = NeuralPrimaryRanker(lexicon, settings.copy(spellingEvidenceWeight = 0.0))
+        assertEquals(unlisted, deaf.scoreDevanagari(input(seenOther)).first().first)
+    }
+
+    @Test
+    fun aListedWordGetsNothingForBeingReadOften() {
+        fun score(evidence: ((String) -> Double)?) = ranker.scoreDevanagari(
+            NeuralRankingInput(
+                token = "namaste",
+                lowerQuery = "namaste",
+                ruleCandidates = listOf(typed("namaste")),
+                beam = listOf(listed to -0.4, unlisted to -6.0),
+                spellingEvidence = evidence,
+            ),
+        ).toMap()
+        assertEquals(score(null), score { word -> if (word == listed) 9.0 else 0.0 })
+    }
+
+    @Test
     fun onlyRuleWordsTheModelHasNotFoundAreSentForScoring() {
         val rules = listOf(rule(listed), rule(unlisted), typed("namaste"), rule("काम"))
         assertEquals(listOf(listed, "काम"), ranker.candidatesToScore(rules, listOf(unlisted to -0.4)))

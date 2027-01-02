@@ -1,0 +1,16 @@
+{
+  "uniqueId": "transliteration-lm-v11",
+  "name": "TransliterationLM v11 model (Romanized Nepali transliteration weights)",
+  "artifactVersion": "1bf1b13",
+  "description": "TransliterationLM v11 by Nikit Hamal (https://huggingface.co/NikitHamal/transliteration-lm), Copyright (c) 2026 Nikit Hamal, licensed under the MIT License. Changes: none. Bundled in every edition (Strict Offline, Offline Complete and Full): encoder.int8.onnx, decoder.int8.onnx, vocab.json and config.json exactly as upstream publishes them (https://huggingface.co/NikitHamal/transliteration-lm at revision 1bf1b137b6524d692fb4fc68e189fd3aa93b995a, folder standard/), with upstream's licence text LICENSE next to them. Copyright (c) 2026 Nikit Hamal. The model files are a separate work under the MIT License: Akshar's Apache-2.0 licence does not apply to them, and their licence does not apply to Akshar's code. They come without warranty of any kind. This credit does not mean that Nikit Hamal endorses Akshar. Training data of the model: not stated by upstream (not verified). The model card and the repositories do not say what the weights were trained on, and Akshar has not established it. The author told the project on 2027-01-02 that no text of the Nepalipi benchmark was used, and showed it the training scripts of v11, which drop every word of that benchmark from the training pairs. Akshar has read those scripts and has not repeated the training; what the earlier model that v11 was trained from had seen is not known. Upstream's lexicons, counts and context resources are not bundled. Inference runs on the device through ONNX Runtime (MIT, Microsoft).",
+  "developers": [
+    {
+      "name": "Nikit Hamal",
+      "organisationUrl": "https://huggingface.co/NikitHamal/transliteration-lm"
+    }
+  ],
+  "website": "https://huggingface.co/NikitHamal/transliteration-lm",
+  "licenses": [
+    "transliteration-lm-mit"
+  ]
+}

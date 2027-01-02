@@ -110,7 +110,7 @@ Statuses reflect the verified repository state on `main`:
 | **Animated Nepali Stickers (24 Characters + 116 Artistic Text + Custom Generator)** | Available *(Alpha)* | 100% Offline | [Features](Features) |
 | **10 Built-In Nepali Themes, 9-Step Quick Guide Tour, 1-Step Onboarding & Smartbar Selection Actions** | Available *(Alpha)* | 100% Offline | [Features](Features) |
 | **On-Device Nepali Voice Typing (Shrota Tiny v9)** | Experimental *(Offline Complete & Full Editions)* | 100% Offline | [Features](Features) |
-| **Neural Romanized Nepali Transliteration (TransliterationLM v8_compact)** | Experimental *(all three editions, on by default)* | 100% Offline | [Features](Features) |
+| **Neural Romanized Nepali Transliteration (TransliterationLM v11)** | Experimental *(all three editions, on by default)* | 100% Offline | [Features](Features) |
 | **Emoji Studio (Blend Two Emoji Into One Sticker)** | Experimental *(all three editions)* | 100% Offline | [Features](Features) |
 | **Voice Typing Through Android Speech (English, and Nepali by Choice)** | Available *(Full Edition only)* | Depends on the Android speech service | [Offline & Privacy](Offline-Privacy) |
 | **Optional Ad-Free GIFs & Physical-Device Comparative Benchmarks** | Planned *(Phase 4-5)* | Opt-in (`full`) | [Roadmap](Roadmap) |

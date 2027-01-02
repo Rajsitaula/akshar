@@ -41,6 +41,10 @@ import org.akshar.linguistics.softmax
  * - a word that is not listed but is a regular form of a listed root: [formBonus];
  * - a word Akshar does not know at all: [confidentUnlistedBonus] when the model is confident of it
  *   (log-probability at least [confidentLogProbability]), nothing otherwise. It is never removed.
+ * - a word that is not listed (the last two cases) also gets `spellingEvidenceWeight * e`, where `e`
+ *   says how often the word model has read exactly this spelling in running text
+ *   ([org.akshar.linguistics.lm.NepaliTypingLanguageModel.spellingEvidence]). It settles close calls
+ *   between spellings of a name. A listed word already has its own frequency and gets nothing here.
  * - the rule engine's own judgement: `ruleMarginWeight * d`, where `d` is its score of the candidate
  *   relative to its best one (0 for its first candidate, negative below it, never under
  *   `-ruleMarginCap`). A candidate it did not offer gets the lowest `d` of its row. So a reading the
@@ -60,7 +64,7 @@ import org.akshar.linguistics.softmax
  *   `gateSlope * max(0, (best - logProbability) - gateMargin)`.
  *
  * `listedBonus` and `confidentLogProbability` are the values the model's authors publish for the
- * `v8_compact` profile. The other weights were chosen on development words only (Akshar's two
+ * model (the same for `v8_compact` and `v11`). The other weights were chosen on development words only (Akshar's two
  * development sets and the development split of the independent evaluation set), as one setting for
  * all words; near the chosen values the result is flat (a few words in four thousand). See
  * `docs/architecture/NEURAL_PRIMARY_RANKING.md` for what was measured and how the values were chosen.
@@ -90,6 +94,7 @@ data class NeuralRankingConfig(
     val confidentLogProbability: Double = -1.2,
     val penalizedCost: Double = 1.5,
     val formBonus: Double = 3.0,
+    val spellingEvidenceWeight: Double = 0.4,
     val ruleMarginWeight: Double = 1.5,
     val ruleMarginCap: Double = 6.0,
     val modelDeficitCap: Double = 8.0,
@@ -126,6 +131,8 @@ data class NeuralRankingConfig(
  * @property englishFirst the rule engine decided that the typed word stays first.
  * @property properNounOnly that decision rests only on a capitalised entry of the English list.
  * @property context adds the shifts of the words before the cursor to a map of scores, in place.
+ * @property spellingEvidence how often running text has this spelling, on a logarithmic scale; zero
+ *   for a spelling never read. `null` when there is no word model.
  */
 class NeuralRankingInput(
     val token: String,
@@ -140,6 +147,7 @@ class NeuralRankingInput(
     val allowPossiblyOffensive: Boolean = false,
     val context: ((MutableMap<String, Double>) -> Unit)? = null,
     val immediateRow: List<TransliterationCandidate> = emptyList(),
+    val spellingEvidence: ((String) -> Double)? = null,
 )
 
 /**
@@ -244,6 +252,10 @@ class NeuralPrimaryRanker(
                     formUse == CandidateUse.NORMAL -> score += config.formBonus
                     formUse == CandidateUse.PENALIZED -> score += config.formBonus - config.penalizedCost
                     own >= config.confidentLogProbability -> score += config.confidentUnlistedBonus
+                }
+                val evidence = input.spellingEvidence
+                if (evidence != null && config.spellingEvidenceWeight > 0.0) {
+                    score += config.spellingEvidenceWeight * evidence(word)
                 }
             }
             if (config.gateSlope > 0.0 && word !in inBeam && (entry != null || recognition.isForm)) {

@@ -3,7 +3,7 @@
 # Upstream Shrota voice files stay byte-identical (they are credited with "Changes: none" and pinned by SHA-256).
 app/src/shrota/assets/voice/shrota/* -text
 # Upstream TransliterationLM files stay byte-identical (credited with "Changes: none" and pinned by SHA-256).
-app/src/neuralModel/assets/ime/translit/tlm-v8-compact/* -text
+app/src/neuralModel/assets/ime/translit/tlm-v11/* -text
 # Separately licensed Nepali word language model pack (open-sa, CC BY-SA 4.0; pinned by SHA-256).
 app/src/main/assets/ime/lm/ne_NP/open-sa/* -text
 # The reference answers of the parity self-test are pinned by SHA-256 too.

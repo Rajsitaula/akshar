@@ -23,7 +23,7 @@ import validate_compliance as val  # noqa: E402
 
 def write_translit_model_and_runtime(zf: zipfile.ZipFile, prov: dict, abi: str = "arm64-v8a") -> None:
     """What every build carries since v0.9.0-alpha.1: the recorded transliteration model and its runtime."""
-    group = next(g for g in prov["bundled_asset_groups"] if g["id"] == "transliteration-lm-v8-compact")
+    group = next(g for g in prov["bundled_asset_groups"] if g["id"] == "transliteration-lm-v11")
     record = group["model_record"]
     for entry in record["files"]:
         zf.write(REPO_ROOT / record["asset_dir"] / entry["name"], f"{record['asset_path_in_package']}/{entry['name']}")
@@ -577,7 +577,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
 
     def test_every_build_carries_the_whole_transliteration_model_and_its_runtime_and_the_sbom_lists_it(self) -> None:
         prov = json.loads((REPO_ROOT / "docs" / "ASSET_PROVENANCE.json").read_text(encoding="utf-8"))
-        group = next(g for g in prov["bundled_asset_groups"] if g["id"] == "transliteration-lm-v8-compact")
+        group = next(g for g in prov["bundled_asset_groups"] if g["id"] == "transliteration-lm-v11")
         record = group["model_record"]
         model_dir = REPO_ROOT / record["asset_dir"]
         ab_payload = json.dumps({
@@ -707,7 +707,7 @@ class TestCycloneDxSbomAndCompliance(unittest.TestCase):
                 )
 
             def model_components(bom: dict) -> list:
-                return [c for c in bom["components"] if c["bom-ref"].startswith("data:transliteration-lm-v8-compact@")]
+                return [c for c in bom["components"] if c["bom-ref"].startswith("data:transliteration-lm-v11@")]
 
             for edition in ("offline", "voice", "full"):
                 for build_type in ("debug", "release"):

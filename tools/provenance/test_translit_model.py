@@ -118,9 +118,14 @@ class TestRepositoryTranslitModelRecord(unittest.TestCase):
         notice = " ".join((REPO_ROOT / "NOTICE").read_text(encoding="utf-8").split())
         self.assertIn("not stated by upstream (not verified)", notice)
 
-    def test_checksums_are_stated_as_akshars_own_and_match_the_saved_listing(self) -> None:
+    def test_the_checksums_match_the_saved_listing_and_upstreams_own_list(self) -> None:
         r = self.record
         self.assertIn("Akshar's own", str(r.checksums["statement"]))
+        self.assertEqual(r.checksums["listed_by_upstream"], [e["upstream_path"] for e in r.model_files()])
+        sums = REPO_ROOT / str(r.checksums["evidence_dir"]) / str(r.checksums["upstream_checksums_file"])
+        rows = dict(reversed(line.split()) for line in sums.read_text("utf-8").splitlines() if line.strip())
+        for entry in r.model_files():
+            self.assertEqual(rows[str(entry["upstream_path"])], entry["sha256"], entry["name"])
         listing = json.loads(
             (REPO_ROOT / str(r.checksums["evidence_dir"]) / str(r.checksums["listing_file"])).read_text("utf-8")
         )
@@ -135,9 +140,10 @@ class TestRepositoryTranslitModelRecord(unittest.TestCase):
 
     def test_uncleared_upstream_files_are_named_forbidden_and_absent(self) -> None:
         prov = self.record.prov
-        for name in ("lex_ne.tsv", "lex_hi.tsv", "subword_lm.tsv", "ctx_vocab.txt", "ctx.int8.onnx", "direct_ne.tsv"):
+        for name in ("lex_ne.tsv", "lex_hi.tsv", "subword_lm.tsv", "ctx_vocab.txt", "ctx.int8.onnx", "direct_ne.tsv",
+                     "freq_ne.bin"):
             self.assertIn(f"**/{name}", prov["forbidden_asset_globs"])
-            self.assertTrue(val.match_any_glob(f"ime/translit/tlm-v8-compact/{name}", prov["forbidden_asset_globs"]))
+            self.assertTrue(val.match_any_glob(f"ime/translit/tlm-v11/{name}", prov["forbidden_asset_globs"]))
         self.assertTrue(val.match_any_glob("ime/translit/x/model.q8_0.gguf", prov["forbidden_asset_globs"]))
         self.assertEqual(tm.uncleared_errors(self.record), [])
 
@@ -158,7 +164,7 @@ class TestRepositoryTranslitModelRecord(unittest.TestCase):
             self.assertTrue(url.startswith(f"{r.model_repo}/resolve/{r.revision}/"), url)
         self.assertEqual(
             r.download_url(r.file("encoder")),
-            f"https://huggingface.co/NikitHamal/transliteration-lm/resolve/{r.revision}/v8_compact/encoder.int8.onnx",
+            f"https://huggingface.co/NikitHamal/transliteration-lm/resolve/{r.revision}/standard/encoder.int8.onnx",
         )
 
 
@@ -270,7 +276,8 @@ class TestDriftIsNoticed(unittest.TestCase):
             "sha": rec["model_repository_revision"], "cardData": {"license": "mit"}, "siblings": siblings,
         }).encode("utf-8")
         card = b"---\nlicense: mit\n---\n# TransliterationLM\n"
-        sums = f"{'a' * 64}  v8_compact/model.q8_0.gguf\n".encode("utf-8")
+        sums = "".join(f"{e['sha256']}  {e['upstream_path']}\n" for e in rec["files"] if e["name"] != "LICENSE")
+        sums = f"{'a' * 64}  standard/model.q8_0.gguf\n{sums}".encode("utf-8")
         for key, data in (("listing_file", listing), ("model_card_file", card), ("upstream_checksums_file", sums)):
             self.put(f"{evidence}/{rec['checksums'][key]}", data)
             rec["checksums"][f"{key}_sha256"] = sha(data)
@@ -295,7 +302,7 @@ class TestDriftIsNoticed(unittest.TestCase):
             f'const val MODEL_REVISION = "{record.revision}"',
             f'const val CODE_REPOSITORY = "{record.code_repo}"',
             f'const val LICENSE_NAME = "{record.licence["short_name"]}"',
-            'const val ASSET_DIR = "ime/translit/tlm-v8-compact"',
+            'const val ASSET_DIR = "ime/translit/tlm-v11"',
         ]
         for entry in record.files:
             kotlin.append(f'Entry("{entry["name"]}", "{entry["sha256"]}", {int(entry["bytes"]):_}L)')
@@ -303,7 +310,7 @@ class TestDriftIsNoticed(unittest.TestCase):
         names = ", ".join(f'"{entry["name"]}"' for entry in record.files)
         self.put(tm.GRADLE_FILE, (
             'val neuralModelAssetRoot = "src/neuralModel/assets"\n'
-            'val neuralModelAssetDir = "ime/translit/tlm-v8-compact"\n'
+            'val neuralModelAssetDir = "ime/translit/tlm-v11"\n'
             f"val neuralModelFiles = listOf({names})\n"
             "                assets.directories += neuralModelAssetRoot\n"
             "dependencies {\n"
@@ -379,16 +386,18 @@ class TestDriftIsNoticed(unittest.TestCase):
         self.assertIn("differs from the recorded SHA-256", problems)
         self.assertIn("does not declare 'license: mit'", problems)
 
-    def test_an_upstream_checksum_list_that_starts_to_cover_the_files_is_noticed(self) -> None:
+    def test_an_upstream_checksum_list_that_covers_other_files_or_gives_other_values_is_noticed(self) -> None:
         record = tm.TranslitRecord(self.root)
-        sums = f"{'a' * 64}  v8_compact/encoder.int8.onnx\n".encode("utf-8")
+        sums = f"{'a' * 64}  standard/encoder.int8.onnx\n".encode("utf-8")
         self.put(f"{record.checksums['evidence_dir']}/{record.checksums['upstream_checksums_file']}", sums)
         self.edit_record(
             lambda prov, group: group["model_record"]["checksums"].__setitem__(
                 "upstream_checksums_file_sha256", sha(sums)
             )
         )
-        self.assertIn("upstream's checksum list now names bundled files", self.problems())
+        problems = self.problems()
+        self.assertIn("upstream's checksum list names other bundled files", problems)
+        self.assertIn("gives another SHA-256 for standard/encoder.int8.onnx", problems)
 
     def test_hand_edited_library_entry_is_noticed(self) -> None:
         self.edit(tm.MODEL_LIBRARY, "Nikit Hamal", "Somebody Else")
@@ -574,8 +583,8 @@ class TestParitySelfTestRecord(unittest.TestCase):
 
     def test_a_file_in_the_folder_of_the_model_is_noticed(self) -> None:
         def move(group, prov) -> None:  # type: ignore[no-untyped-def]
-            group["asset_globs"] = ["ime/translit/tlm-v8-compact/parity.v1.json"]
-            group["file_record"]["asset_file"] = "app/src/neuralModel/assets/ime/translit/tlm-v8-compact/parity.v1.json"
+            group["asset_globs"] = ["ime/translit/tlm-v11/parity.v1.json"]
+            group["file_record"]["asset_file"] = "app/src/neuralModel/assets/ime/translit/tlm-v11/parity.v1.json"
 
         self.edit_group(move)
         self.assertIn("must not lie in the folder of the model", self.problems())

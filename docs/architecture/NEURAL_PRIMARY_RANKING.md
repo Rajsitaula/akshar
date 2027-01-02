@@ -43,6 +43,8 @@ score = max(model log-probability, best log-probability - modelDeficitCap)
       + formBonus                                              not listed, a regular form of a listed root
       + confidentUnlistedBonus                                 not known at all, model log-probability
                                                                at least confidentLogProbability
+      + spellingEvidenceWeight * e                             not listed (the last two cases): how often
+                                                               the word model has read this spelling
       + ruleMarginWeight * d                                   the rule engine's judgement (see below)
       + bounded boosts for the user's own words and choices
       + shifts of the context rule and the language model for the words before the cursor
@@ -62,12 +64,13 @@ Defaults (`NeuralRankingConfig.DEFAULT`):
 | `beamWidth` | 5 | the published decoding of the model |
 | `ruleDepth` | 12 | fixed |
 | `minTokenLength` | 2 | fixed (one letter is left to the rule engine) |
-| `listedBonus` | 2.0 | value the model's authors publish for `v8_compact` |
-| `confidentLogProbability` | -1.2 | value the model's authors publish for `v8_compact` |
+| `listedBonus` | 2.0 | value the model's authors publish (the same for `v8_compact` and `v11`) |
+| `confidentLogProbability` | -1.2 | value the model's authors publish (the same for `v8_compact` and `v11`) |
 | `penalizedCost` | 1.5 | fixed, not tuned |
 | `frequencyWeight` | 0.45 | chosen on development words |
 | `confidentUnlistedBonus` | 1.5 | chosen on development words |
 | `formBonus` | 3.0 | chosen on development words |
+| `spellingEvidenceWeight` | 0.4 | chosen on development words (2027-01-02, see "Spellings read in running text") |
 | `ruleMarginWeight` | 1.5 | chosen on development words |
 | `ruleMarginCap` | 6.0 | chosen on development words |
 | `modelDeficitCap` | 8.0 | chosen on development words |
@@ -83,6 +86,27 @@ mode pairs the committed setting has 3,114 right at first place. Over the whole 
 weights the count moved between 3,022 and 3,114 (2.2 points); near the chosen values it is flat (eight
 of ten neighbouring settings within three words of the best, which is 3,117 with `formBonus` 4.0), so
 the exact values matter little.
+
+### Spellings read in running text
+
+A listed word brings its own frequency. For a word no lexicon lists, most of them names, the model's own
+probability used to be all there was to choose between two spellings of the same sound. The word model the
+keyboard already carries for next-word prediction (`open-sa`, built from openly licensed Nepali text) knows
+how often it has read many of them, so an unlisted candidate now also gets `0.4 * e` with
+`e = ln(1 + n)`, where `n` is close to the number of times the spelling stands in that text
+(`NepaliTypingLanguageModel.spellingEvidence`). A spelling never read gets nothing and loses nothing, a
+listed word gets nothing, and without the word model the ranking is what it was. It adds no file.
+
+Measured with a replay of the ranking formula, first place right, in percent, 1,506 development words:
+
+| Model and ranking | Names | Other words | Words repaired / broken against the first row |
+| --- | --- | --- | --- |
+| `v8_compact`, as in v0.9.0-alpha.7 | 65.9 | 88.2 | |
+| `v11` | 69.4 | 88.6 | 27 / 6 |
+| **`v11` with spelling evidence (this code)** | **70.2** | **88.7** | **31 / 5** |
+
+On 753 validation words, looked at once, a count table with the same meaning gave 65.4 and 85.2 against
+64.2 and 84.7 for `v8_compact`: the gain is real but small.
 
 ### The user's own choice
 
@@ -179,7 +203,8 @@ This is also recorded in `docs/THREAT_MODEL.md` (sensitive input field matrix).
 
 ## What was measured
 
-All figures: Raspberry Pi 5, desktop. Model `v8_compact` (MIT, `NikitHamal/transliteration-lm` at
+Figures of 2026-12-25, for the model bundled up to v0.9.0-alpha.7 and without the spelling evidence;
+the change to `v11` is in "Spellings read in running text" above. Raspberry Pi 5, desktop. Model `v8_compact` (MIT, `NikitHamal/transliteration-lm` at
 `ac9a8b83b795b9c981a8db4250cb46d893c03b25`), int8, ONNX Runtime 1.22.0, Akshar's own lexicon and
 morphology, no upstream lexicon, no language-model pack. The table is from runs of the Kotlin
 coordinator itself with its default settings; a replay of the ranking formula over recorded outputs

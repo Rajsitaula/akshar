@@ -203,25 +203,29 @@ Additional Attribution Notices
    transliteration model only.
 
 9. TransliterationLM Neural Transliteration Model (All Editions)
-   Model files (MIT License, not Apache-2.0). The TransliterationLM v8_compact
-   model files encoder.int8.onnx, decoder.int8.onnx, vocab.json and config.json
-   under assets/ime/translit/tlm-v8-compact/ are Copyright (c) 2026 Nikit Hamal
-   and are licensed under the MIT License. They are a separate work from
-   Akshar's Apache-2.0 code: Akshar's licence does not apply to them and their
-   licence does not apply to Akshar's code. Upstream's licence text, with its
-   copyright line, is bundled next to them as LICENSE and is shown in Settings
-   -> About -> Third-party licenses.
-   Credit: TransliterationLM v8_compact by Nikit Hamal
+   Model files (MIT License, not Apache-2.0). The TransliterationLM v11 model
+   files encoder.int8.onnx, decoder.int8.onnx, vocab.json and config.json under
+   assets/ime/translit/tlm-v11/ are Copyright (c) 2026 Nikit Hamal and are
+   licensed under the MIT License. They are a separate work from Akshar's
+   Apache-2.0 code: Akshar's licence does not apply to them and their licence
+   does not apply to Akshar's code. Upstream's licence text, with its copyright
+   line, is bundled next to them as LICENSE and is shown in Settings -> About
+   -> Third-party licenses.
+   Credit: TransliterationLM v11 by Nikit Hamal
    (https://huggingface.co/NikitHamal/transliteration-lm), Copyright (c) 2026
    Nikit Hamal, licensed under the MIT License. Changes: none.
    The files are byte-identical to
    https://huggingface.co/NikitHamal/transliteration-lm at revision
-   ac9a8b83b795b9c981a8db4250cb46d893c03b25. They are provided "as is", without
+   1bf1b137b6524d692fb4fc68e189fd3aa93b995a. They are provided "as is", without
    warranty of any kind, as the MIT License sets out. This credit does not mean
    that Nikit Hamal endorses Project Akshar.
    Training data of the model: not stated by upstream (not verified). The model
    card and the repositories do not say what the weights were trained on, and
-   Akshar has not established it.
+   Akshar has not established it. The author told the project on 2027-01-02
+   that no text of the Nepalipi benchmark was used, and showed it the training
+   scripts of v11, which drop every word of that benchmark from the training
+   pairs. Akshar has read those scripts and has not repeated the training; what
+   the earlier model that v11 was trained from had seen is not known.
    Every build of every edition (Strict Offline, Offline Complete and Full)
    contains these files. Inference runs on the device through ONNX Runtime,
    Copyright (c) Microsoft Corporation, under the MIT License; the Strict

@@ -243,7 +243,7 @@
     },
     {
       "id": "neural_romanized_transliteration",
-      "name": "Neural Romanized Nepali Transliteration (TransliterationLM v8_compact, On-Device, On by Default)",
+      "name": "Neural Romanized Nepali Transliteration (TransliterationLM v11, On-Device, On by Default)",
       "android_status": "experimental",
       "ios_status": "deferred",
       "editions": ["offline", "voice", "full"],

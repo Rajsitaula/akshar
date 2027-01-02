@@ -15,7 +15,7 @@ from the Raspberry Pi is a desktop number and says nothing about a phone.
 Romanized Nepali typing has a rule-based engine (`RomanizedNepaliTransliterator` in
 `core/nepali-linguistics`). It answers at once and stays the immediate candidate generator and the
 fallback in every build. Every build of every edition (Strict Offline, Offline Complete and Full) also
-carries TransliterationLM `v8_compact`, a character-level encoder and decoder by Nikit Hamal (MIT). After the rule row is shown, the
+carries TransliterationLM `v11` (upstream's `standard` profile), a character-level encoder and decoder by Nikit Hamal (MIT). After the rule row is shown, the
 core's neural-primary ranker (`NeuralPrimaryCoordinator`; design, weights and accuracy in
 [NEURAL_PRIMARY_RANKING.md](NEURAL_PRIMARY_RANKING.md)) builds the row from the model's spellings, the
 model's scores of the rule engine's candidates and the lexicon, and that row replaces the rule row. The
@@ -30,7 +30,7 @@ has the `INTERNET` permission, and the model path contains no network code.
 | Question | Decision | Basis |
 | --- | --- | --- |
 | Runtime | **ONNX Runtime 1.22.0** (`com.microsoft.onnxruntime:onnxruntime-android`), the version the voice editions already link | Owner decisions of 2026-12-25 ("ONNX Runtime 1.22.0 as the initial runtime", then "Retain ONNX Runtime 1.22.0 for this release."). It runs upstream's published files unchanged, and its answers are upstream's answers (section 10). |
-| Default profile | **`v8_compact`**, provisional | Owner decision of 2026-12-25: default "subject to comparative benchmark results". The final choice between `v8_compact` and `v7_ultra_tiny` is the owner's, on integrated accuracy and on Android memory, CPU, battery, cold start and latency. |
+| Default profile | **`v11`**, upstream's `standard` profile | Owner decision of 2027-01-02, after comparison on development words ([NEURAL_PRIMARY_RANKING.md](NEURAL_PRIMARY_RANKING.md)). It replaces `v8_compact`, the default from v0.9.0-alpha.1 to alpha.7: same architecture, layout, symbol tables and file sizes, other weights. Measurements below that name `v8_compact` were made with that model. |
 | How many profiles in an APK | **One** | Owner decision of 2026-12-25: "Do not bundle multiple model profiles unnecessarily." What a change of profile touches today is listed in section 9. |
 | Where the model files live | In the repository, as plain git blobs, next to their licence | Owner decision of 2026-12-25. CI does not download anything. |
 | How a build gets them | Always: the main source set adds the model folder, every flavor links the runtime | Owner decision 11 of 2026-12-25 (neural transliteration in every edition by default). The earlier build property `-Pakshar.neural=true` is removed, not kept as an escape hatch: a second kind of build that nobody builds or tests would drift. The user's switch is the way to type without the model (section 5). |
@@ -45,21 +45,21 @@ ONNX Runtime. A second runtime is one more implementation of that interface.
 ## 3. Bundled files
 
 <!-- AKSHAR:TRANSLIT-MODEL:START id="files" -->
-`app/src/neuralModel/assets/ime/translit/tlm-v8-compact/` holds five files, all exactly as upstream publishes them (Changes: none), from <https://huggingface.co/NikitHamal/transliteration-lm> at revision `ac9a8b83b795b9c981a8db4250cb46d893c03b25` (2026-12-23T19:32:56Z), checked on 2026-12-25.
+`app/src/neuralModel/assets/ime/translit/tlm-v11/` holds five files, all exactly as upstream publishes them (Changes: none), from <https://huggingface.co/NikitHamal/transliteration-lm> at revision `1bf1b137b6524d692fb4fc68e189fd3aa93b995a` (2027-01-02T13:07:13Z), checked on 2027-01-02.
 
 | Role | File | Upstream path | Licence | Bytes | SHA-256 | Source of the checksum |
 | --- | --- | --- | --- | --- | --- | --- |
-| Encoder | `encoder.int8.onnx` | `v8_compact/encoder.int8.onnx` | MIT | 3,910,940 | `d790134761480575315fff371177ab568631d05d0d86bf9c5f13cf75451a0798` | LFS metadata of the revision |
-| Decoder | `decoder.int8.onnx` | `v8_compact/decoder.int8.onnx` | MIT | 2,684,506 | `ad3e11ca7295abc54aa0eb6ca14a39d5de8d12890aaa04f46adc76d5933fb511` | LFS metadata of the revision |
-| Symbol tables | `vocab.json` | `v8_compact/vocab.json` | MIT | 732 | `3807453c8ae5968fdb6af2825db1759692d81767e352419ae7679d2c6636af24` | computed; git blob id matches the revision |
-| Model settings | `config.json` | `v8_compact/config.json` | MIT | 5,795 | `05c1e4741f884e626af608b180684862f5b9bcf0b223a70837b79f3d8d304d4c` | computed; git blob id matches the revision |
+| Encoder | `encoder.int8.onnx` | `standard/encoder.int8.onnx` | MIT | 3,910,940 | `1c620efc0ce517beb4a82530cfa665a48be46aedef2882dff0db29f00eb0a949` | LFS metadata of the revision |
+| Decoder | `decoder.int8.onnx` | `standard/decoder.int8.onnx` | MIT | 2,684,506 | `d7043462e11ba6b6d0c681b81b929536871c21c973aade741b17e7df95ac876e` | LFS metadata of the revision |
+| Symbol tables | `vocab.json` | `standard/vocab.json` | MIT | 732 | `3807453c8ae5968fdb6af2825db1759692d81767e352419ae7679d2c6636af24` | computed; git blob id matches the revision |
+| Model settings | `config.json` | `standard/config.json` | MIT | 5,738 | `85c2ef4d3f7339add83fa31689631af25634f59713e19a346ebd4d8850051532` | computed; git blob id matches the revision |
 | Upstream licence text | `LICENSE` | `LICENSE` | MIT | 1,068 | `428ea913b32bb7f1f3b9a3b75cd3125004b2831475bfe2883b4df13cb399ab1f` | computed; git blob id matches the revision |
 
-Upstream's SHA256SUMS.txt at the pinned revision does not list these files (of this profile it names only model.q8_0.gguf), so the SHA-256 values here are Akshar's own. For the two model files they are the SHA-256 that the Hugging Face LFS metadata of the pinned revision states, and the downloaded bytes have that digest. For the three small files they were computed over the downloaded bytes, whose git blob ids equal the ones the file listing of the pinned revision states.
+Upstream's SHA256SUMS.txt at the pinned revision lists the four files of this profile, and its values equal the ones here. It does not list LICENSE; that SHA-256 is Akshar's own, computed over the downloaded bytes. The Hugging Face LFS metadata of the revision states the same SHA-256 for the two model files, and the git blob ids of the three small files equal the ones the file listing of the revision states.
 
 The file listing, the model card and upstream's checksum list of that revision are kept in `tools/provenance/evidence/transliteration-lm/`. To reproduce the files: `python3 tools/provenance/translit_model.py --fetch <empty folder>`.
 
-Training data of the model: not stated by upstream (not verified). The model card and the repositories do not say what the weights were trained on, and Akshar has not established it.
+Training data of the model: not stated by upstream (not verified). The model card and the repositories do not say what the weights were trained on, and Akshar has not established it. The author told the project on 2027-01-02 that no text of the Nepalipi benchmark was used, and showed it the training scripts of v11, which drop every word of that benchmark from the training pairs. Akshar has read those scripts and has not repeated the training; what the earlier model that v11 was trained from had seen is not known.
 <!-- AKSHAR:TRANSLIT-MODEL:END id="files" -->
 
 From `config.json` the app reads `max_src`, `rev`, `d` and `cfg.h` and nothing else. The blocks `keep`,
@@ -78,11 +78,13 @@ unexpected size and a wrong digest are told apart in the status line of the deve
 | --- | --- |
 | lex_ne.tsv, lex_hi.tsv | Not cleared: origin and rights of the lexicons are not established (upstream's commit message calls them Reddit-mined). Never bundled; the packaging guard forbids them by name. |
 | subword_lm.tsv | Not cleared: derived counts of unknown origin. Never bundled; forbidden by name. |
+| freq_ne.bin | Not cleared: a spelling frequency table counted from web-crawled text. Never bundled; forbidden by name. |
+| byakaran-v0.1 | The author's grammar and spelling model (44 MB). Not part of any package. |
 | ctx_vocab.txt, ctx.int8.onnx, ctx.q8_0.gguf | Not cleared: sentence-context scorer and its word list, origin not established. Never bundled; forbidden by name. |
 | direct_ne.tsv | Upstream's alias table. Not bundled as a file; forbidden by name. (An earlier, filtered subset lives in Akshar's code under MIT, see THIRD_PARTY_NOTICES.md.) |
 | model.q8_0.gguf | GGUF copy of the same model. Not used by Akshar. |
-| v8_pro, v7_ultra_tiny, v6_pro, v5_pro, v5_tiny, a4kd, m2 and the files at the top level | Other profiles. Only the default profile is bundled; the others are measured on a desktop machine and are not part of any package. |
-| SHA256SUMS.txt | Upstream's checksum list does not cover the bundled files; a copy is kept as evidence, not as an asset. |
+| lite and the files at the top level | Other profiles. Only the default profile is bundled; the others are measured on a desktop machine and are not part of any package. |
+| SHA256SUMS.txt | Upstream's checksum list; a copy is kept as evidence, not as an asset. |
 <!-- AKSHAR:TRANSLIT-MODEL:END id="not-bundled" -->
 
 `docs/ASSET_PROVENANCE.json` forbids these names in every asset folder (`forbidden_asset_globs`), so
@@ -413,8 +415,8 @@ open, in the order it matters:
    not affected: it publishes the signed Strict Offline APK that CI builds. This is the owner's decision.
 4. APK size: what the runtime and the model add to each APK is read from the CI summary of the Android
    job ("Debug APK sizes"); see section 10 for the numbers known without a build.
-5. The owner's choice between `v8_compact` and `v7_ultra_tiny`, on integrated accuracy and on Android
-   memory, CPU, battery, cold start and latency, is still to come; `v8_compact` is the one bundled profile.
+5. Android memory, CPU, battery, cold start and latency of `v11` have not been measured. Its files have the
+   size and the network shape of `v8_compact`, so no difference is expected.
 6. The decision on late changes of the first candidate (section 6).
 7. Release packaging: release APKs and the Play bundles carry the model for the first time with this
    change. `release.yml` runs `validate_compliance.py` over the three APKs it built (model bytes, runtime
@@ -425,7 +427,7 @@ open, in the order it matters:
 8. What is open about the ranking itself is in [NEURAL_PRIMARY_RANKING.md](NEURAL_PRIMARY_RANKING.md).
 
 **One profile, and what a change of profile touches.** An APK holds one profile. Today the profile name is
-part of the asset folder (`ime/translit/tlm-v8-compact`), of the record's group id and of the pinned
+part of the asset folder (`ime/translit/tlm-v11`), of the record's group id and of the pinned
 constants in `TransliterationModelPack.kt`, so a change of profile is: replace the five files, update the
 record (names, sizes, SHA-256, blob ids, profile), run `translit_model.py` and correct what its check names.
 The decoding code needs nothing: width, heads, source length and direction are read from the profile's own

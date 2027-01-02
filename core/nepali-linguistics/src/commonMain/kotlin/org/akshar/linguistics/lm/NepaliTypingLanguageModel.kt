@@ -24,6 +24,7 @@ import org.akshar.linguistics.TransliterationCandidate
 import org.akshar.linguistics.UserLexiconOverlay
 import org.akshar.linguistics.morph.NepaliMorphology
 import kotlin.math.exp
+import kotlin.math.ln
 
 /** Which words of the model may fill empty next-word slots. */
 enum class ModelNextWordRule {
@@ -171,6 +172,19 @@ class NepaliTypingLanguageModel(
     }
 
     /**
+     * How often the model has read [word], with no history, on a logarithmic scale: `ln(1 + n)`,
+     * where `n` is close to the number of times the word stands in the text the model was built
+     * from. Zero for a word the model does not know, so absence never counts against a spelling.
+     *
+     * For ranking spellings no lexicon lists, names above all. A listed word has its own frequency.
+     */
+    fun spellingEvidence(word: String): Double {
+        val id = model.wordId(word)
+        if (id == NepaliLanguageModel.UNKNOWN) return 0.0
+        return ln(1.0 + exp(model.logProb(NO_HISTORY, id).toDouble() - SEEN_ONCE_LOG_PROB))
+    }
+
+    /**
      * Adds the context evidence of the model to the [scores] of Romanized candidates, in place.
      *
      * One rule for every word: `score += weight * min(evidence, cap)` with [contextEvidence].
@@ -231,5 +245,11 @@ class NepaliTypingLanguageModel(
     companion object {
         /** The state of an unknown history. */
         const val NO_HISTORY: Long = 0L
+
+        /**
+         * ln P(word) of a word read about once in the text of the shipped model: the median of
+         * `ln P(word) - ln(count)` over the words read at least twenty times.
+         */
+        private const val SEEN_ONCE_LOG_PROB: Double = -15.13
     }
 }

@@ -165,8 +165,8 @@
 			),
 			desc: pickText(
 				prefs.locale,
-				'On-device TransliterationLM v8_compact (ONNX Runtime, no network code) and Emoji Studio blending two emoji into one sticker locally. Not yet tested on a physical device by the project.',
-				'फोनमै चल्ने TransliterationLM v8_compact मोडेल (नेटवर्क कोड छैन) र दुई इमोजी मिसाएर स्टिकर बनाउने इमोजी स्टुडियो। परियोजनाले भौतिक फोनमा परीक्षण गर्न बाँकी छ।'
+				'On-device TransliterationLM v11 (ONNX Runtime, no network code) and Emoji Studio blending two emoji into one sticker locally. Not yet tested on a physical device by the project.',
+				'फोनमै चल्ने TransliterationLM v11 मोडेल (नेटवर्क कोड छैन) र दुई इमोजी मिसाएर स्टिकर बनाउने इमोजी स्टुडियो। परियोजनाले भौतिक फोनमा परीक्षण गर्न बाँकी छ।'
 			)
 		}
 	]);

@@ -281,6 +281,7 @@ class NeuralPrimaryCoordinator(
                         languageModel?.addContextEvidence(scores, previousNepaliWord, previousPreviousNepaliWord)
                         (contextRule ?: RomanContextRule.DEFAULT).apply(scores, previousNepaliWord, lexicon)
                     },
+                    spellingEvidence = languageModel?.let { model -> model::spellingEvidence },
                 ),
             )
             if (canCache) cachePut(session, languageModel, contextRule, key, ranked)

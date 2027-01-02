@@ -84,11 +84,11 @@ the model in [`ASSET_PROVENANCE.json`](ASSET_PROVENANCE.json) by `tools/provenan
 | Part | Where | Holder | Licence |
 | --- | --- | --- | --- |
 | Akshar's code that runs the model: beam search, lifecycle, row merging | `core/nepali-linguistics/`, `app/src/main/kotlin/.../ime/nlp/nepali/neural/` | The Akshar Contributors | **Apache-2.0** |
-| TransliterationLM v8_compact model files: `encoder.int8.onnx`, `decoder.int8.onnx`, `vocab.json` and `config.json` | `app/src/neuralModel/assets/ime/translit/tlm-v8-compact/` | Copyright (c) 2026 Nikit Hamal | **MIT** |
-| Upstream's licence text `LICENSE` | `app/src/neuralModel/assets/ime/translit/tlm-v8-compact/` | Copyright (c) 2026 Nikit Hamal | **MIT** |
+| TransliterationLM v11 model files: `encoder.int8.onnx`, `decoder.int8.onnx`, `vocab.json` and `config.json` | `app/src/neuralModel/assets/ime/translit/tlm-v11/` | Copyright (c) 2026 Nikit Hamal | **MIT** |
+| Upstream's licence text `LICENSE` | `app/src/neuralModel/assets/ime/translit/tlm-v11/` | Copyright (c) 2026 Nikit Hamal | **MIT** |
 | ONNX Runtime | Maven dependency of every edition | Microsoft Corporation | **MIT** |
 
-The model files are data that the app loads at run time. They are a separate work: the Apache-2.0 licence of the code does not apply to them, and their licence does not apply to the code. The two are kept apart in the tree as well: no Akshar source file lies in the model folder, and the model folder holds nothing but upstream's files. Anyone who redistributes a build that contains them passes on both, each under its own licence, and keeps upstream's copyright line and licence text: "TransliterationLM v8_compact by Nikit Hamal (https://huggingface.co/NikitHamal/transliteration-lm), Copyright (c) 2026 Nikit Hamal, licensed under the MIT License. Changes: none."
+The model files are data that the app loads at run time. They are a separate work: the Apache-2.0 licence of the code does not apply to them, and their licence does not apply to the code. The two are kept apart in the tree as well: no Akshar source file lies in the model folder, and the model folder holds nothing but upstream's files. Anyone who redistributes a build that contains them passes on both, each under its own licence, and keeps upstream's copyright line and licence text: "TransliterationLM v11 by Nikit Hamal (https://huggingface.co/NikitHamal/transliteration-lm), Copyright (c) 2026 Nikit Hamal, licensed under the MIT License. Changes: none."
 <!-- AKSHAR:TRANSLIT-MODEL:END id="separation" -->
 
 The Strict Offline Edition therefore links ONNX Runtime too, as a prebuilt library from Maven Central, and uses it for

@@ -17,8 +17,8 @@
 package dev.patrickgold.florisboard.ime.nlp.nepali.neural
 
 /**
- * The TransliterationLM `v8_compact` model files that a build with neural transliteration bundles
- * under `assets/ime/translit/tlm-v8-compact/`.
+ * The TransliterationLM `v11` model files that a build with neural transliteration bundles
+ * under `assets/ime/translit/tlm-v11/`.
  *
  * The files are the unmodified upstream release by Nikit Hamal, licensed under the MIT License and
  * shipped with upstream's licence text next to them. They are a separate work from this Apache-2.0
@@ -28,17 +28,17 @@ package dev.patrickgold.florisboard.ime.nlp.nepali.neural
  * file against the digests below before it loads the model.
  */
 object TransliterationModelPack {
-    const val PACK_ID = "transliteration-lm-v8-compact"
-    const val DISPLAY_NAME = "TransliterationLM v8_compact"
-    const val PROFILE = "v8_compact"
+    const val PACK_ID = "transliteration-lm-v11"
+    const val DISPLAY_NAME = "TransliterationLM v11"
+    const val PROFILE = "standard"
     const val AUTHOR = "Nikit Hamal"
     const val MODEL_REPOSITORY = "https://huggingface.co/NikitHamal/transliteration-lm"
-    const val MODEL_REVISION = "ac9a8b83b795b9c981a8db4250cb46d893c03b25"
+    const val MODEL_REVISION = "1bf1b137b6524d692fb4fc68e189fd3aa93b995a"
     const val CODE_REPOSITORY = "https://github.com/NikitHamal/transliteration"
     const val LICENSE_NAME = "MIT"
 
     /** Asset directory that holds the model, its vocabulary, its settings and upstream's licence text. */
-    const val ASSET_DIR = "ime/translit/tlm-v8-compact"
+    const val ASSET_DIR = "ime/translit/tlm-v11"
 
     enum class Role { ENCODER, DECODER, VOCABULARY, CONFIG, LICENCE }
 
@@ -50,13 +50,13 @@ object TransliterationModelPack {
         Entry(
             role = Role.ENCODER,
             fileName = "encoder.int8.onnx",
-            sha256 = "d790134761480575315fff371177ab568631d05d0d86bf9c5f13cf75451a0798",
+            sha256 = "1c620efc0ce517beb4a82530cfa665a48be46aedef2882dff0db29f00eb0a949",
             sizeBytes = 3_910_940L,
         ),
         Entry(
             role = Role.DECODER,
             fileName = "decoder.int8.onnx",
-            sha256 = "ad3e11ca7295abc54aa0eb6ca14a39d5de8d12890aaa04f46adc76d5933fb511",
+            sha256 = "d7043462e11ba6b6d0c681b81b929536871c21c973aade741b17e7df95ac876e",
             sizeBytes = 2_684_506L,
         ),
         Entry(
@@ -68,8 +68,8 @@ object TransliterationModelPack {
         Entry(
             role = Role.CONFIG,
             fileName = "config.json",
-            sha256 = "05c1e4741f884e626af608b180684862f5b9bcf0b223a70837b79f3d8d304d4c",
-            sizeBytes = 5_795L,
+            sha256 = "85c2ef4d3f7339add83fa31689631af25634f59713e19a346ebd4d8850051532",
+            sizeBytes = 5_738L,
         ),
         Entry(
             role = Role.LICENCE,

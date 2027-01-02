@@ -282,7 +282,7 @@ curl -fsS --max-time 8 http://127.0.0.1:8090/api/v1/health   # when api service 
   - Nepali/English dictionaries and mixed-case names: `app/src/main/assets/ime/dict/`, `tools/dict-pipeline/build_dictionaries.py`, `tools/dict-pipeline/build_names.py`, `tools/dict-pipeline/pack_manifests.py`, `tools/provenance/sync.py`.
   - Website compiled engine and gzipped dictionary copies: `website/static/engine/`, `website/src/lib/engine/generated/`, `scripts/web/build-core-js.sh`, `scripts/web/bundle-core-js.mjs`.
   - Bundled Nepali word language model pack (`open-sa`, CC BY-SA 4.0): `app/src/main/assets/ime/lm/ne_NP/open-sa/`, `tools/lm/lmbuild.py`, `tools/provenance/language_model.py`.
-  - Bundled transliteration neural model (`tlm-v8-compact`): `app/src/neuralModel/assets/ime/translit/tlm-v8-compact/`, `tools/provenance/translit_model.py`.
+  - Bundled transliteration neural model (`tlm-v11`): `app/src/neuralModel/assets/ime/translit/tlm-v11/`, `tools/provenance/translit_model.py`.
   - Bundled Shrota on-device voice model: `app/src/shrota/assets/voice/`, `tools/provenance/voice_model.py`.
   - Emoji Studio pack and corpus manifests: `app/src/main/assets/ime/emojistudio/`, `tools/emoji-studio/test_build_pack.py`, `corpus/manifests/`, `tools/corpus/akshar_corpus.py`.
   - Keyboard layouts, themes, stickers, and website copies: `scripts/web/sync-keyboard-assets.mjs`.
