@@ -110,13 +110,26 @@
 				`${CURRENT_RELEASE_TAG} का प्रकाशित मूल्याङ्कन तथ्यहरू। हामी CI मापनलाई CI मापनकै रूपमा देखाउँछौं, भौतिक उपकरणमा नगरिएका परीक्षणलाई NOT_MEASURED लेख्छौं र काल्पनिक तुलना अङ्क राख्दैनौं।`
 			)}
 		</p>
+		<div class="row-wrap page-header-actions">
+			<a
+				href={githubTreeUrl(data.siteConfig.githubRepoUrl, 'benchmarks')}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="btn btn-primary"
+			>
+				benchmarks/
+			</a>
+			<a href="/lab/sentences" class="btn btn-tonal">
+				{pickText(prefs.locale, 'Contribute sentences', 'वाक्य योगदान')}
+			</a>
+		</div>
 	</div>
 </section>
 
-<div class="container stack-xl bench-body">
-	<section class="grid-4" aria-label={pickText(prefs.locale, 'CI JVM snapshot', 'CI JVM मापन')}>
+<div class="container stack-xl page-body">
+	<section class="stat-strip" aria-label={pickText(prefs.locale, 'CI JVM snapshot', 'CI JVM मापन')}>
 		{#each snapshot as stat (stat.label)}
-			<div class="card stack-xs">
+			<div class="stat-cell">
 				<div class="stat-value">{stat.value}</div>
 				<strong class="stat-title">{stat.label}</strong>
 				<span class="stat-label">{stat.note}</span>
@@ -125,7 +138,7 @@
 	</section>
 
 	<section class="stack-md" aria-labelledby="dimensions-heading">
-		<h2 id="dimensions-heading">
+		<h2 id="dimensions-heading" class="section-heading">
 			{pickText(prefs.locale, 'Evaluation dimensions', 'मूल्याङ्कन आयामहरू')}
 		</h2>
 		<div class="table-wrap">
@@ -152,7 +165,7 @@
 
 	<section class="grid-2" aria-label={pickText(prefs.locale, 'Evaluation rules', 'मूल्याङ्कन नियमहरू')}>
 		<article class="card stack-sm">
-			<h2>{pickText(prefs.locale, 'Methodology rules', 'मूल्याङ्कनका नियमहरू')}</h2>
+			<h2 class="section-heading">{pickText(prefs.locale, 'Methodology rules', 'मूल्याङ्कनका नियमहरू')}</h2>
 			<ul class="clean-list">
 				<li>
 					{pickText(
@@ -179,8 +192,8 @@
 		</article>
 
 		<article class="card stack-sm">
-			<h2>{pickText(prefs.locale, 'Artifacts and legacy route', 'स्रोत र कागजात')}</h2>
-			<p class="card-copy">
+			<h2 class="section-heading">{pickText(prefs.locale, 'Artifacts and legacy route', 'स्रोत र कागजात')}</h2>
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'Inspect the seed datasets and scripts in the repository, or contribute clean evaluation sentences under CC0-1.0.',
@@ -192,7 +205,7 @@
 					href={githubTreeUrl(data.siteConfig.githubRepoUrl, 'benchmarks')}
 					target="_blank"
 					rel="noopener noreferrer"
-					class="btn btn-primary btn-sm"
+					class="btn btn-tonal btn-sm"
 				>
 					benchmarks/
 				</a>
@@ -200,7 +213,7 @@
 					href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'docs/BENCHMARK_METHODOLOGY.md')}
 					target="_blank"
 					rel="noopener noreferrer"
-					class="btn btn-outline btn-sm"
+					class="btn btn-ghost btn-sm"
 				>
 					BENCHMARK_METHODOLOGY.md
 				</a>
@@ -213,40 +226,12 @@
 </div>
 
 <style>
-	.bench-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.75rem;
-	}
-
-	.stack-xs {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
+	.section-heading {
+		margin: 0;
 	}
 
 	.stat-title {
 		font-size: 0.94rem;
 		color: var(--ink-primary);
-	}
-
-	.card-copy {
-		margin: 0;
-		font-size: 0.94rem;
-		color: var(--ink-secondary);
-	}
-
-	.clean-list {
-		margin: 0;
-		padding-left: 1.2rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-		color: var(--ink-secondary);
-		font-size: 0.94rem;
 	}
 </style>

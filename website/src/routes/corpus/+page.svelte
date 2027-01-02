@@ -104,25 +104,25 @@
 				'खुला, परीक्षणीय र स्पष्ट इजाजतपत्र भएका नेपाली भाषिक तथ्याङ्क। हामी निजी सन्देश संकलन गर्दैनौं र स्रोत कहिल्यै लुकाउँदैनौं।'
 			)}
 		</p>
-		<div class="row-wrap header-links">
+		<div class="row-wrap page-header-actions">
 			<a href="/datasets" class="btn btn-primary">
 				{pickText(prefs.locale, 'Open Datasets and Provenance', 'खुला तथ्याङ्क र स्रोत')}
 			</a>
-			<a href="/lab" class="btn btn-outline">
+			<a href="/lab" class="btn btn-tonal">
 				{pickText(prefs.locale, 'Contribute in Akshar Lab', 'अक्षर ल्याबमा योगदान')}
 			</a>
 		</div>
 	</div>
 </section>
 
-<div class="container stack-xl corpus-body">
+<div class="container stack-xl page-body">
 	<div class="callout callout-amber">
 		<strong>{pickText(prefs.locale, 'Lexicon provenance disclosure:', 'शब्दकोश स्रोत विवरण:')}</strong>
 		{` ${lexiconFacts.summaryText}`}
 	</div>
 
 	<section class="stack-md" aria-labelledby="catalog-heading">
-		<h2 id="catalog-heading" style="margin: 0;">
+		<h2 id="catalog-heading" class="section-heading">
 			{pickText(prefs.locale, 'Dataset catalog and provenance', 'तथ्याङ्क सूची र स्रोत')}
 		</h2>
 		<div class="table-wrap">
@@ -153,10 +153,10 @@
 
 	<div class="grid-2">
 		<section class="card stack-sm">
-			<h2 style="margin: 0; font-size: var(--type-h3);">
+			<h2 class="card-heading">
 				{pickText(prefs.locale, 'Verified JSONL export schema', 'प्रमाणित JSONL निकासी संरचना')}
 			</h2>
-			<p class="card-copy">
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'Unverified submissions are never exported. Only verified entries with explicit CC0-1.0 consent enter dataset drops:',
@@ -167,7 +167,7 @@
 		</section>
 
 		<section class="card stack-sm">
-			<h2 style="margin: 0; font-size: var(--type-h3);">
+			<h2 class="card-heading">
 				{pickText(prefs.locale, 'Provenance and licensing rules', 'स्रोत र इजाजतपत्र नियम')}
 			</h2>
 			<ul class="clean-list">
@@ -198,7 +198,7 @@
 					href={githubTreeUrl(data.siteConfig.githubRepoUrl, 'corpus')}
 					target="_blank"
 					rel="noopener noreferrer"
-					class="btn btn-sm btn-outline"
+					class="btn btn-sm btn-tonal"
 				>
 					corpus/
 				</a>
@@ -216,37 +216,16 @@
 </div>
 
 <style>
-	.corpus-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.5rem;
-	}
-
-	.header-links {
-		margin-top: 1.25rem;
-	}
-
-	.card-copy {
+	.section-heading {
 		margin: 0;
-		font-size: 0.94rem;
-		color: var(--ink-secondary);
 	}
 
-	.clean-list {
+	.card-heading {
 		margin: 0;
-		padding-left: 1.2rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.45rem;
-		color: var(--ink-secondary);
-		font-size: 0.94rem;
+		font-size: var(--type-h3);
 	}
 
 	.action-row {
-		padding-top: 0.4rem;
+		padding-top: 0.35rem;
 	}
 </style>

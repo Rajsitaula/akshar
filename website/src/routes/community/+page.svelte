@@ -260,7 +260,7 @@
 	/>
 </svelte:head>
 
-<section class="page-header community-hero">
+<section class="page-header">
 	<div class="container">
 		<h1>{pickText(prefs.locale, 'Akshar Community', 'अक्षर समुदाय')}</h1>
 		<p class="lead">
@@ -270,7 +270,7 @@
 				'वक्ता, लेखक र समीक्षकहरूले सँगै मिलेर काम गर्दा खुला नेपाली किबोर्ड अझ राम्रो हुन्छ। हरेक योगदान स्पष्ट, सहकर्मीद्वारा समीक्षित र सार्वजनिक हितका लागि समर्पित हुन्छ।'
 			)}
 		</p>
-		<div class="row-wrap header-actions">
+		<div class="row-wrap page-header-actions">
 			<SplitButton
 				primaryLabel={pickText(prefs.locale, 'Open Language Lab', 'भाषा ल्याब खोल्नुहोस्')}
 				onPrimary={() => void goto('/lab')}
@@ -292,7 +292,7 @@
 	</div>
 </section>
 
-<div class="container stack-xl community-body">
+<div class="container stack-xl page-body">
 	<section class="stack-md" aria-labelledby="pathways-heading">
 		<div class="section-head">
 			<h2 id="pathways-heading">
@@ -393,7 +393,7 @@
 						'तपाईं अहिले पनि शब्द समीक्षा लाममा सहयोग गर्न वा अक्षर ल्याबमा दैनिक रोमनाइज्ड जोडी पठाउन सक्नुहुन्छ।'
 					)}
 				</p>
-				<a href="/lab/words" class="btn btn-outline btn-sm">
+				<a href="/lab/words" class="btn btn-tonal btn-sm">
 					{pickText(prefs.locale, 'Open Word Review', 'शब्द समीक्षा खोल्नुहोस्')}
 				</a>
 			</div>
@@ -413,7 +413,7 @@
 						'यो सेवा सक्रिय नहुँदासम्म सबै योगदान कार्यहरू खाता बिना नै अक्षर ल्याबमा खुला छन्।'
 					)}
 				</p>
-				<a href="/lab" class="btn btn-outline btn-sm">
+				<a href="/lab" class="btn btn-tonal btn-sm">
 					{pickText(prefs.locale, 'Go to Akshar Lab', 'अक्षर ल्याबमा जानुहोस्')}
 				</a>
 			</div>
@@ -564,7 +564,7 @@
 						'भाषा ल्याब डेटाबेसमा हाल दर्ता भएका प्रमाणित योगदानकर्ताहरू अहिल्यै हेर्न सक्नुहुन्छ।'
 					)}
 				</p>
-				<a href="/contributors" class="btn btn-outline btn-sm">
+				<a href="/contributors" class="btn btn-tonal btn-sm">
 					{pickText(prefs.locale, 'View Contributors', 'योगदानकर्ता हेर्नुहोस्')}
 				</a>
 			</div>
@@ -608,7 +608,7 @@
 				</p>
 			</div>
 		{:else}
-			<ul class="recent-list">
+			<ul class="tonal-list">
 				{#each data.recentVerified as item (item.id)}
 					<li class="recent-row">
 						<div class="recent-main">
@@ -647,42 +647,13 @@
 				)}
 			</p>
 		</div>
-		<a href="/support" class="btn btn-outline">
+		<a href="/support" class="btn btn-tonal">
 			{pickText(prefs.locale, 'Support Akshar', 'अक्षरलाई सहयोग')}
 		</a>
 	</section>
 </div>
 
 <style>
-	.community-hero {
-		background: var(--surface-container-low);
-		border-bottom: 1px solid var(--outline-hairline);
-	}
-
-	.community-hero h1 {
-		font-size: var(--type-headline-emphasized);
-	}
-
-	.community-body {
-		padding-bottom: 4.25rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 3.25rem;
-	}
-
-	.stack-xs {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-
-	.header-actions {
-		margin-top: 1.35rem;
-	}
-
 	.section-head h2 {
 		margin-bottom: 0.35rem;
 	}
@@ -693,30 +664,17 @@
 		color: var(--ink-secondary);
 	}
 
-	.row-between {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-
 	.pathway-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
-		gap: 1.1rem;
+		gap: 1rem;
 	}
 
 	.pathway-card {
 		display: flex;
 		flex-direction: column;
 		justify-content: space-between;
-		gap: 1.35rem;
-		background: var(--surface-container-low);
-		border: 1px solid transparent;
-		border-radius: var(--radius-2xl);
-		box-shadow: none;
-		padding: 1.45rem;
+		gap: 1.15rem;
 		transition: background-color var(--motion-effects-fast);
 	}
 
@@ -730,37 +688,17 @@
 		margin: 0;
 	}
 
-	.pathway-desc,
-	.muted-copy {
+	.pathway-desc {
 		margin: 0;
 		font-size: 0.95rem;
 		color: var(--ink-secondary);
-	}
-
-	.text-action {
-		font-weight: 600;
-		font-size: 0.93rem;
-		align-self: flex-start;
-		text-decoration: underline;
-		text-underline-offset: 0.22em;
 	}
 
 	.tonal-card {
 		padding: 1.4rem;
 		border-radius: var(--radius-2xl);
 		background: var(--surface-container-low);
-		border: 1px solid var(--outline-hairline);
-	}
-
-	.surface-note {
-		padding: 1.4rem 1.55rem;
-		border-radius: var(--radius-xl);
-		background: var(--surface-container-low);
-		border: 1px solid var(--outline-hairline);
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.55rem;
+		border: 1px solid transparent;
 	}
 
 	.loading-note {
@@ -790,22 +728,23 @@
 		padding: 0;
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-		gap: 1rem;
+		gap: 3px;
+		border-radius: var(--radius-2xl);
+		overflow: hidden;
 	}
 
 	.badge-item {
 		display: flex;
 		align-items: flex-start;
 		gap: 0.95rem;
-		padding: 1.15rem 1.25rem;
-		border-radius: var(--radius-xl);
+		padding: 1.2rem 1.3rem;
 		background: var(--surface-container-low);
 		border: 1px solid transparent;
 	}
 
 	.badge-icon {
-		width: 42px;
-		height: 42px;
+		width: 44px;
+		height: 44px;
 		border-radius: var(--radius-md);
 		background: var(--secondary-container);
 		color: var(--on-secondary-container);
@@ -841,28 +780,12 @@
 		color: var(--ink-secondary);
 	}
 
-	.recent-list {
-		list-style: none;
-		margin: 0;
-		padding: 0.25rem 1.25rem;
-		border-radius: var(--radius-2xl);
-		background: var(--surface-container-lowest);
-		border: 1px solid var(--outline-hairline);
-		box-shadow: var(--shadow-tonal);
-	}
-
 	.recent-row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem 1.25rem;
-		padding: 0.95rem 0;
-		border-bottom: 1px solid var(--outline-hairline);
-	}
-
-	.recent-row:last-child {
-		border-bottom: 0;
 	}
 
 	.recent-main {
@@ -899,10 +822,6 @@
 		color: var(--ink-muted);
 	}
 
-	.tabular {
-		font-variant-numeric: tabular-nums;
-	}
-
 	.meta-line {
 		margin: 0;
 		font-size: 0.88rem;
@@ -915,10 +834,6 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 1.25rem;
-		background: var(--surface-container-low);
-		border-radius: var(--radius-2xl);
-		border: 1px solid var(--outline-hairline);
-		box-shadow: none;
 		padding: clamp(1.35rem, 3vw, 1.85rem);
 	}
 
@@ -932,12 +847,8 @@
 	}
 
 	@media (prefers-contrast: more) {
-		.pathway-card,
 		.badge-item,
-		.tonal-card,
-		.surface-note,
-		.recent-list,
-		.support-strip {
+		.tonal-card {
 			border-color: var(--border-control);
 		}
 	}

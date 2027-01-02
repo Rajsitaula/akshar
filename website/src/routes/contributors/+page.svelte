@@ -34,26 +34,39 @@
 				'अक्षर खुला स्रोत किबोर्ड इन्जिनियर, नेपाली भाषाविद्, बकमान टाइपिस्ट र हरेक शब्द तथा म्यापिङ रुजु गर्ने सामुदायिक समीक्षकहरूको परिश्रममा उभिएको छ।'
 			)}
 		</p>
+		<div class="row-wrap page-header-actions">
+			<a href="/lab" class="btn btn-primary">
+				{pickText(prefs.locale, 'Contribute in Lab', 'ल्याबमा योगदान गर्नुहोस्')}
+			</a>
+			<a
+				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'AI_POLICY.md')}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="btn btn-tonal"
+			>
+				AI_POLICY.md
+			</a>
+		</div>
 	</div>
 </section>
 
-<div class="container stack-xl contributors-body">
+<div class="container stack-xl page-body">
 	<div class="grid-2">
 		<article class="card stack-sm">
-			<span class="badge badge-crimson" style="align-self: flex-start;">
+			<span class="badge badge-crimson self-start">
 				{pickText(prefs.locale, 'Upstream foundation', 'मूल आधार')}
 			</span>
-			<h2 style="margin: 0; font-size: var(--type-h2);">
+			<h2 class="section-heading">
 				{pickText(prefs.locale, 'FlorisBoard contributors', 'FlorisBoard योगदानकर्ताहरू')}
 			</h2>
-			<p class="card-copy">
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'Akshar preserves FlorisBoard’s original Git history, copyright notices, and Apache License 2.0 attribution starting from upstream commit 2a44855c. We thank Patrick Goldinger and every upstream FlorisBoard contributor whose engineering made the Android base possible.',
 					'अक्षरले कमिट 2a44855c देखिको FlorisBoard को मूल Git इतिहास, प्रतिलिपि अधिकार सूचना र Apache License 2.0 श्रेय सुरक्षित राखेको छ। हामी Patrick Goldinger र सम्पूर्ण FlorisBoard योगदानकर्ताहरूप्रति आभारी छौं।'
 				)}
 			</p>
-			<p class="card-copy">
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'Akshar is independently maintained and is not affiliated with, sponsored by, or endorsed by the FlorisBoard project.',
@@ -63,10 +76,10 @@
 		</article>
 
 		<article class="card stack-sm">
-			<span class="badge badge-forest" style="align-self: flex-start;">
+			<span class="badge badge-forest self-start">
 				{pickText(prefs.locale, 'Transparent engineering', 'पारदर्शी इन्जिनियरिङ')}
 			</span>
-			<h2 style="margin: 0; font-size: var(--type-h2);">
+			<h2 class="section-heading">
 				{pickText(prefs.locale, 'AI-assisted development statement', 'AI-सहायता विकास वक्तव्य')}
 			</h2>
 			<blockquote class="policy-quote">
@@ -76,7 +89,7 @@
 					'AI को सहायतामा निर्मित। मानवद्वारा सञ्चालित। सबैका लागि खुला।'
 				)}
 			</blockquote>
-			<p class="card-copy">
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'Human maintainers remain accountable for code correctness, security, privacy, licensing compliance, and Nepali linguistic review. Out of respect for FlorisBoard’s human-only policy, AI-assisted work from Akshar is never submitted upstream.',
@@ -88,7 +101,7 @@
 					href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'AI_POLICY.md')}
 					target="_blank"
 					rel="noopener noreferrer"
-					class="btn btn-sm btn-outline"
+					class="btn btn-sm btn-tonal"
 				>
 					AI_POLICY.md
 				</a>
@@ -98,8 +111,8 @@
 
 	<section class="stack-md" aria-labelledby="leaderboard-heading">
 		<div class="row-between">
-			<div>
-				<h2 id="leaderboard-heading" style="margin: 0;">
+			<div class="stack-xs">
+				<h2 id="leaderboard-heading" class="section-heading">
 					{pickText(
 						prefs.locale,
 						'Verified Language Lab contributors',
@@ -114,7 +127,7 @@
 					)}
 				</p>
 			</div>
-			<a href="/lab" class="btn btn-sm btn-primary">
+			<a href="/lab" class="btn btn-sm btn-tonal">
 				{pickText(prefs.locale, 'Contribute in Lab', 'ल्याबमा योगदान गर्नुहोस्')}
 			</a>
 		</div>
@@ -161,51 +174,21 @@
 </div>
 
 <style>
-	.contributors-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.75rem;
-	}
-
-	.row-between {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		justify-content: space-between;
-		gap: 0.75rem 1rem;
-	}
-
-	.card-copy,
-	.muted-copy {
+	.section-heading {
 		margin: 0;
-		font-size: 0.95rem;
-		color: var(--ink-secondary);
-		max-width: var(--prose-max);
+	}
+
+	.self-start {
+		align-self: flex-start;
 	}
 
 	.policy-quote {
-		margin: 0.2rem 0 0.4rem;
-		padding: 0.75rem 1rem;
-		border-left: 3px solid var(--accent-primary);
-		background: var(--surface-subtle);
-		border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-		font-weight: 700;
-		font-size: 1.02rem;
-		color: var(--ink-primary);
-	}
-
-	.surface-note {
-		padding: 1.35rem 1.5rem;
+		margin: 0.15rem 0 0.25rem;
+		padding: 0.85rem 1.05rem;
+		background: var(--primary-container);
+		color: var(--on-primary-container);
 		border-radius: var(--radius-lg);
-		background: var(--surface-subtle);
-		border-left: 3px solid var(--border-control);
-	}
-
-	.tabular {
-		font-variant-numeric: tabular-nums;
+		font-weight: 700;
+		font-size: 1rem;
 	}
 </style>

@@ -218,39 +218,47 @@
 				`हालको संस्करण: ${CURRENT_RELEASE_TAG}। हरेक माइलस्टोन भाषिक शुद्धता, गोपनीयता नियम र सफा इजाजतपत्रमा आधारित छ; हाल मुख्य ध्यान एन्ड्रोइडको दैनिक परिपक्वतामा छ।`
 			)}
 		</p>
-	</div>
-</section>
-
-<div class="container stack-xl roadmap-body">
-	<section class="card stack-md" aria-labelledby="focus-heading">
-		<div class="row-between">
-			<div>
-				<h2 id="focus-heading" style="margin: 0;">
-					{pickText(prefs.locale, 'Where engineering effort goes today', 'हाल इन्जिनियरिङ प्रयासको विभाजन')}
-				</h2>
-			</div>
+		<div class="row-wrap page-header-actions">
 			<a
 				href={releasePageUrl(data.siteConfig.githubRepoUrl)}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn btn-sm btn-outline"
+				class="btn btn-primary"
 			>
 				{pickText(prefs.locale, `Release ${CURRENT_RELEASE_TAG}`, `रिलिज ${CURRENT_RELEASE_TAG}`)}
 			</a>
+			<a
+				href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'ROADMAP.md')}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="btn btn-tonal"
+			>
+				ROADMAP.md
+			</a>
 		</div>
-		<p class="muted-copy">
-			{pickText(
-				prefs.locale,
-				'75% of active focus goes into Android Keyboard (40%) and Akshar Engine (35%) so daily Nepali typing feels reliable. Native iOS and public SDK stability stay at 0% until Android v1.0.',
-				'७५% सक्रिय ध्यान एन्ड्रोइड किबोर्ड (४०%) र अक्षर इन्जिन (३५%) मा छ ताकि दैनिक नेपाली टाइपिङ भरपर्दो बनोस्। नेटिभ iOS र सार्वजनिक SDK स्थिरता एन्ड्रोइड v1.0 सम्म स्थगित छन्।'
-			)}
-		</p>
+	</div>
+</section>
+
+<div class="container stack-xl page-body">
+	<section class="card stack-md" aria-labelledby="focus-heading">
+		<div class="stack-xs">
+			<h2 id="focus-heading" class="section-heading">
+				{pickText(prefs.locale, 'Where engineering effort goes today', 'हाल इन्जिनियरिङ प्रयासको विभाजन')}
+			</h2>
+			<p class="muted-copy focus-lead">
+				{pickText(
+					prefs.locale,
+					'75% of active focus goes into Android Keyboard (40%) and Akshar Engine (35%) so daily Nepali typing feels reliable. Native iOS and public SDK stability stay at 0% until Android v1.0.',
+					'७५% सक्रिय ध्यान एन्ड्रोइड किबोर्ड (४०%) र अक्षर इन्जिन (३५%) मा छ ताकि दैनिक नेपाली टाइपिङ भरपर्दो बनोस्। नेटिभ iOS र सार्वजनिक SDK स्थिरता एन्ड्रोइड v1.0 सम्म स्थगित छन्।'
+				)}
+			</p>
+		</div>
 
 		<div class="allocation-list">
 			{#each focusAllocation as item (item.area)}
 				<div class="alloc-row">
 					<div class="alloc-head">
-						<div class="row-wrap">
+						<div class="row-between">
 							<strong>{item.area}</strong>
 							<span class={`badge ${item.badge} tabular`}>{item.percent}%</span>
 						</div>
@@ -275,9 +283,9 @@
 		<p class="callout-copy">{lexiconFacts.quarantineText}</p>
 	</section>
 
-	<section class="stack-md" aria-label={pickText(prefs.locale, 'Roadmap phases', 'कार्ययोजनाका चरणहरू')}>
+	<section class="tonal-list" aria-label={pickText(prefs.locale, 'Roadmap phases', 'कार्ययोजनाका चरणहरू')}>
 		{#each phases as p (p.phase)}
-			<article class="card stack-sm">
+			<article class="tonal-item stack-sm">
 				<div class="row-between">
 					<h2 class="phase-title">{p.phase}</h2>
 					<span class={`badge ${p.badge}`}>{p.status}</span>
@@ -303,7 +311,7 @@
 			href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'ROADMAP.md')}
 			target="_blank"
 			rel="noopener noreferrer"
-			class="btn btn-sm btn-outline"
+			class="btn btn-sm btn-tonal"
 		>
 			ROADMAP.md
 		</a>
@@ -311,67 +319,55 @@
 </div>
 
 <style>
-	.roadmap-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.5rem;
-	}
-
-	.stack-xs {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
-	}
-
-	.row-between {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem 1rem;
-	}
-
-	.muted-copy {
+	.section-heading {
 		margin: 0;
+	}
+
+	.focus-lead {
 		max-width: var(--prose-max);
-		font-size: 0.95rem;
-		color: var(--ink-secondary);
 	}
 
 	.callout-title {
 		margin: 0;
 		font-size: var(--type-h3);
+		color: inherit;
 	}
 
 	.callout-copy {
 		margin: 0;
 		font-size: 0.94rem;
-		color: var(--ink-primary);
 	}
 
 	.allocation-list {
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
+		gap: 3px;
 	}
 
 	.alloc-row {
 		display: flex;
 		flex-direction: column;
-		gap: 0.45rem;
-		padding: 0.9rem 1rem;
-		border-radius: var(--radius-md);
-		background: var(--surface-subtle);
+		gap: 0.5rem;
+		padding: 0.95rem 1.1rem;
+		border-radius: var(--shape-connected-inner);
+		background: var(--surface-container-lowest);
+		border: 1px solid transparent;
+	}
+
+	.alloc-row:first-child {
+		border-top-left-radius: var(--radius-xl);
+		border-top-right-radius: var(--radius-xl);
+	}
+
+	.alloc-row:last-child {
+		border-bottom-left-radius: var(--radius-xl);
+		border-bottom-right-radius: var(--radius-xl);
 	}
 
 	.alloc-head {
 		display: flex;
 		flex-direction: column;
-		gap: 0.2rem;
+		gap: 0.25rem;
 	}
 
 	.alloc-note {
@@ -381,15 +377,15 @@
 
 	.alloc-bar-track {
 		width: 100%;
-		height: 7px;
-		border-radius: 999px;
-		background: var(--surface-well);
+		height: 8px;
+		border-radius: var(--radius-pill);
+		background: var(--surface-container-high);
 		overflow: hidden;
 	}
 
 	.alloc-bar-fill {
 		height: 100%;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--accent-primary);
 	}
 
@@ -402,22 +398,14 @@
 		margin: 0;
 	}
 
-	.clean-list {
-		margin: 0;
-		padding-left: 1.2rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.45rem;
-		color: var(--ink-secondary);
-		font-size: 0.94rem;
-	}
-
 	.footer-strip {
 		padding-top: 1.25rem;
-		border-top: 1px solid var(--border-subtle);
+		border-top: 1px solid var(--outline-hairline);
 	}
 
-	.tabular {
-		font-variant-numeric: tabular-nums;
+	@media (prefers-contrast: more) {
+		.alloc-row {
+			border-color: var(--border-control);
+		}
 	}
 </style>

@@ -90,10 +90,21 @@
 				'तपाईंको भाषा। तपाईंको किबोर्ड। तपाईंको गोपनीयता। स्वतन्त्र, समुदाय-सञ्चालित र Apache-2.0 खुला स्रोत नेपाली भाषा प्रविधि इकोसिस्टम।'
 			)}
 		</p>
+		<div class="row-wrap page-header-actions">
+			<a href="/keyboard" class="btn btn-primary">
+				{pickText(prefs.locale, 'Try the keyboard', 'किबोर्ड चलाउनुहोस्')}
+			</a>
+			<a href="/vision" class="btn btn-tonal">
+				{pickText(prefs.locale, 'Read vision', 'दृष्टिकोण पढ्नुहोस्')}
+			</a>
+			<a href="/privacy" class="btn btn-ghost">
+				{pickText(prefs.locale, 'Privacy Policy', 'गोपनीयता नीति')}
+			</a>
+		</div>
 	</div>
 </section>
 
-<div class="container stack-xl about-body">
+<div class="container stack-xl page-body">
 	<div class="grid-2">
 		<section class="editorial-col stack-sm">
 			<h2>{pickText(prefs.locale, 'Why Akshar exists', 'अक्षर किन आवश्यक छ')}</h2>
@@ -127,7 +138,7 @@
 					href={githubBlobUrl(data.siteConfig.githubRepoUrl, 'GOVERNANCE.md')}
 					target="_blank"
 					rel="noopener noreferrer"
-					class="btn btn-sm btn-outline"
+					class="btn btn-sm btn-tonal"
 				>
 					GOVERNANCE.md
 				</a>
@@ -142,56 +153,48 @@
 	</div>
 
 	<section class="stack-md" aria-labelledby="pillars-heading">
-		<h2 id="pillars-heading">
+		<h2 id="pillars-heading" class="section-heading">
 			{pickText(prefs.locale, 'The six-pillar ecosystem', 'छ-आधारस्तम्भ इकोसिस्टम')}
 		</h2>
-		<div class="pillars-grid">
+		<div class="pillars-group">
 			{#each pillars as pillar (pillar.name)}
 				<div class="pillar-item">
 					<h3>{pillar.name}</h3>
-					<p>{pillar.desc}</p>
+					<p class="muted-copy">{pillar.desc}</p>
 				</div>
 			{/each}
 		</div>
 	</section>
 
-	<section class="card attribution-panel" aria-labelledby="upstream-heading">
-		<div class="stack-sm">
-			<h2 id="upstream-heading" style="margin: 0; font-size: var(--type-h2);">
-				{pickText(
-					prefs.locale,
-					'Built on FlorisBoard (Apache-2.0)',
-					'FlorisBoard (Apache-2.0) को आधारमा निर्मित'
-				)}
-			</h2>
-			<p class="prose-copy">
-				{pickText(
-					prefs.locale,
-					'Akshar is an independent Apache-2.0 derivative of FlorisBoard, preserving full upstream Git history and copyright notices from commit 2a44855c. Akshar is not affiliated with, sponsored by, or endorsed by the FlorisBoard project.',
-					'अक्षर FlorisBoard को स्वतन्त्र Apache-2.0 परियोजना हो, जसमा कमिट 2a44855c देखिको मूल Git इतिहास र प्रतिलिपि अधिकार सूचना सुरक्षित छन्। अक्षर FlorisBoard परियोजनासँग आबद्ध वा समर्थित छैन।'
-				)}
-			</p>
-			<div class="row-wrap">
-				<a href="/licenses" class="btn btn-outline btn-sm">
-					{pickText(prefs.locale, 'Licenses and notices', 'इजाजतपत्र र सूचना')}
-				</a>
-				<a href="/support" class="btn btn-ghost btn-sm">
-					{pickText(prefs.locale, 'Support Akshar', 'अक्षरलाई सहयोग')}
-				</a>
-			</div>
+	<section class="card attribution-panel stack-sm" aria-labelledby="upstream-heading">
+		<h2 id="upstream-heading" class="section-heading">
+			{pickText(
+				prefs.locale,
+				'Built on FlorisBoard (Apache-2.0)',
+				'FlorisBoard (Apache-2.0) को आधारमा निर्मित'
+			)}
+		</h2>
+		<p class="prose-copy">
+			{pickText(
+				prefs.locale,
+				'Akshar is an independent Apache-2.0 derivative of FlorisBoard, preserving full upstream Git history and copyright notices from commit 2a44855c. Akshar is not affiliated with, sponsored by, or endorsed by the FlorisBoard project.',
+				'अक्षर FlorisBoard को स्वतन्त्र Apache-2.0 परियोजना हो, जसमा कमिट 2a44855c देखिको मूल Git इतिहास र प्रतिलिपि अधिकार सूचना सुरक्षित छन्। अक्षर FlorisBoard परियोजनासँग आबद्ध वा समर्थित छैन।'
+			)}
+		</p>
+		<div class="row-wrap">
+			<a href="/licenses" class="btn btn-tonal btn-sm">
+				{pickText(prefs.locale, 'Licenses and notices', 'इजाजतपत्र र सूचना')}
+			</a>
+			<a href="/support" class="btn btn-ghost btn-sm">
+				{pickText(prefs.locale, 'Support Akshar', 'अक्षरलाई सहयोग')}
+			</a>
 		</div>
 	</section>
 </div>
 
 <style>
-	.about-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 3rem;
+	.section-heading {
+		margin: 0;
 	}
 
 	.editorial-col h2 {
@@ -207,18 +210,21 @@
 	}
 
 	.action-row {
-		padding-top: 0.4rem;
+		padding-top: 0.35rem;
 	}
 
-	.pillars-grid {
+	.pillars-group {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-		gap: 1.5rem;
+		gap: 3px;
+		border-radius: var(--radius-2xl);
+		overflow: hidden;
 	}
 
 	.pillar-item {
-		border-top: 1px solid var(--border-subtle);
-		padding-top: 1rem;
+		background: var(--surface-container-low);
+		border: 1px solid transparent;
+		padding: 1.25rem 1.35rem;
 	}
 
 	.pillar-item h3 {
@@ -226,13 +232,13 @@
 		font-size: var(--type-h3);
 	}
 
-	.pillar-item p {
-		margin: 0;
-		font-size: 0.94rem;
-		color: var(--ink-secondary);
-	}
-
 	.attribution-panel {
 		max-width: 78ch;
+	}
+
+	@media (prefers-contrast: more) {
+		.pillar-item {
+			border-color: var(--border-control);
+		}
 	}
 </style>

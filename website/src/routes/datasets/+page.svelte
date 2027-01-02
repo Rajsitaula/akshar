@@ -117,13 +117,21 @@
 				`रिपोजिटरीको स्रोत अभिलेख (${lexiconFacts.dictionaryVersion}, निर्मित ${lexiconFacts.builtUtc}) बाट प्रत्यक्ष प्रस्तुत। हरेक योगदान श्रेणी अलग, मानव-समीक्षित हुन्छ र कुनै पनि मोडेल गोप्य रूपमा बदलिँदैन।`
 			)}
 		</p>
+		<div class="row-wrap page-header-actions">
+			<a href="/licenses" class="btn btn-primary">
+				{pickText(prefs.locale, 'View all 33 sources', 'सबै ३३ स्रोत हेर्नुहोस्')}
+			</a>
+			<a href="/corpus" class="btn btn-tonal">
+				{pickText(prefs.locale, 'Corpus overview', 'भाषा कोष विवरण')}
+			</a>
+		</div>
 	</div>
 </section>
 
-<div class="container stack-xl datasets-body">
-	<section class="grid-4" aria-label={pickText(prefs.locale, 'Current lexicon metrics', 'हालको शब्दकोश तथ्याङ्क')}>
+<div class="container stack-xl page-body">
+	<section class="stat-strip" aria-label={pickText(prefs.locale, 'Current lexicon metrics', 'हालको शब्दकोश तथ्याङ्क')}>
 		{#each stats as stat (stat.label)}
-			<div class="card stack-xs">
+			<div class="stat-cell">
 				<div class="stat-value">{stat.value}</div>
 				<div class="stat-label">{stat.label}</div>
 			</div>
@@ -140,7 +148,7 @@
 	</section>
 
 	<section class="stack-md" aria-labelledby="tracks-heading">
-		<h2 id="tracks-heading">
+		<h2 id="tracks-heading" class="section-heading">
 			{pickText(prefs.locale, 'Separate community dataset tracks', 'अलग सामुदायिक तथ्याङ्क श्रेणीहरू')}
 		</h2>
 		<div class="table-wrap">
@@ -169,8 +177,8 @@
 
 	<section class="grid-2" aria-label={pickText(prefs.locale, 'Governance links', 'नीति र अभिलेख')}>
 		<article class="card stack-sm">
-			<h3>{pickText(prefs.locale, 'No silent model overwrite', 'गोप्य मोडेल परिवर्तन निषेध')}</h3>
-			<p class="card-copy">
+			<h3 class="section-heading">{pickText(prefs.locale, 'No silent model overwrite', 'गोप्य मोडेल परिवर्तन निषेध')}</h3>
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'Community submissions never automatically retrain or overwrite the shipped keyboard lexicon or transliteration model. Verified records are exported in versioned snapshots after PII checks, human moderation, and leakage verification against held-out benchmarks.',
@@ -178,7 +186,7 @@
 				)}
 			</p>
 			<div class="row-wrap">
-				<a href="/licenses" class="btn btn-outline btn-sm">
+				<a href="/licenses" class="btn btn-tonal btn-sm">
 					{pickText(prefs.locale, 'View all 33 sources', 'सबै ३३ स्रोत हेर्नुहोस्')}
 				</a>
 				<a href="/corpus" class="btn btn-ghost btn-sm">
@@ -188,8 +196,8 @@
 		</article>
 
 		<article class="card stack-sm">
-			<h3>{pickText(prefs.locale, 'Inspect source files', 'स्रोत फाइलहरू हेर्नुहोस्')}</h3>
-			<p class="card-copy">
+			<h3 class="section-heading">{pickText(prefs.locale, 'Inspect source files', 'स्रोत फाइलहरू हेर्नुहोस्')}</h3>
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					'Read the corpus schemas, provenance generator, and governance policy directly in the public GitHub repository.',
@@ -201,7 +209,7 @@
 					href={githubTreeUrl(data.siteConfig.githubRepoUrl, 'corpus')}
 					target="_blank"
 					rel="noopener noreferrer"
-					class="btn btn-outline btn-sm"
+					class="btn btn-tonal btn-sm"
 				>
 					corpus/
 				</a>
@@ -219,36 +227,18 @@
 </div>
 
 <style>
-	.datasets-body {
-		padding-bottom: 4rem;
-	}
-
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.75rem;
-	}
-
-	.stack-xs {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
+	.section-heading {
+		margin: 0;
 	}
 
 	.callout-title {
 		margin: 0;
 		font-size: var(--type-h3);
+		color: inherit;
 	}
 
 	.callout-copy {
 		margin: 0;
 		font-size: 0.94rem;
-		color: var(--ink-primary);
-	}
-
-	.card-copy {
-		margin: 0;
-		font-size: 0.94rem;
-		color: var(--ink-secondary);
 	}
 </style>
