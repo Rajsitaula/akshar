@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Website
+- **205 more sentences in the Voice Lab** about daily life: numbers, money, dates, places, health, farming, offices, phones and festivals, with more of the rare Nepali letters. Sentences with the fewest recordings come first. Written with an AI tool, not yet checked by a language expert.
 - **Moderators no longer get their own entries**: their own voice recordings and other entries are left out of the checking queue and the Voice Lab list and go to another moderator, so there is nothing to skip. When only their own entries are left, the page says how many wait for somebody else.
 - **One look for the whole site**: every page uses the same Material 3 Expressive surfaces, shapes, buttons and lists as the Playground and Voice Lab, in light and dark, with fewer boxes and one main button per page. Facts, legal and privacy wording are unchanged.
 - **Error pages** say in plain words whether a page is missing or could not be loaded.
