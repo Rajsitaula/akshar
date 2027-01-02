@@ -124,8 +124,8 @@ credit line says what `changes` says.
 
 ## The transliteration model: a third record, the same rule
 
-The TransliterationLM `v8_compact` files that every build of every edition carries have a record of their
-own: `model_record` in the group `transliteration-lm-v8-compact` of `docs/ASSET_PROVENANCE.json`. It
+The TransliterationLM `v11` files that every build of every edition carries have a record of their
+own: `model_record` in the group `transliteration-lm-v11` of `docs/ASSET_PROVENANCE.json`. It
 states the licence (MIT), the copyright line, the credit, the pinned revision of the model repository, the
 SHA-256, size and source of the checksum of every bundled file, that nothing was changed, that the training
 data is not stated by upstream and not verified, and the upstream files that are deliberately not bundled.

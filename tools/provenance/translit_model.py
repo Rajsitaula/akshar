@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Keeps every statement about the bundled transliteration model in step with the one record of it.
 
-The record is ``model_record`` of the group ``transliteration-lm-v8-compact`` in
+The record is ``model_record`` of the group ``transliteration-lm-v11`` in
 ``docs/ASSET_PROVENANCE.json``. It holds the licence, the upstream revision, the checksum of every
 bundled file and where that checksum comes from, the credit line, what is known and not known about
 the training data, and the upstream files that are deliberately not bundled. Nothing else states
@@ -56,7 +56,7 @@ sys.path.insert(0, str(TOOL_DIR))
 import voice_model  # noqa: E402
 
 RECORD_FILE = voice_model.RECORD_FILE
-MODEL_GROUP = "transliteration-lm-v8-compact"
+MODEL_GROUP = "transliteration-lm-v11"
 SCHEMA = "akshar-translit-model-record-v1"
 
 NOTICE_TEMPLATE = voice_model.NOTICE_TEMPLATE
@@ -87,7 +87,7 @@ EDITIONS_TEXT = "every edition (Strict Offline, Offline Complete and Full)"
 # Upstream files that are not cleared for distribution. None of them may be in any asset folder.
 UNCLEARED_NAMES: Tuple[str, ...] = (
     "lex_ne.tsv", "lex_hi.tsv", "subword_lm.tsv", "ctx_vocab.txt", "ctx.int8.onnx", "ctx.q8_0.gguf",
-    "direct_ne.tsv",
+    "direct_ne.tsv", "freq_ne.bin",
 )
 ASSET_PATH_RE = re.compile(r"^app/src/[^/]+/assets/")
 
@@ -299,13 +299,18 @@ def evidence_errors(r: TranslitRecord, evidence: Path) -> List[str]:
         errors.append("the saved model card does not declare 'license: mit'")
     sums = evidence / str(r.checksums["upstream_checksums_file"])
     if sums.is_file():
-        listed_paths = {line.split()[-1].lstrip("*") for line in sums.read_text(encoding="utf-8").splitlines() if line}
-        covered = [str(e["upstream_path"]) for e in r.files if str(e["upstream_path"]) in listed_paths]
-        if covered:
+        rows = [line.split() for line in sums.read_text(encoding="utf-8").splitlines() if line.strip()]
+        listed = {row[-1].lstrip("*"): row[0] for row in rows}
+        covered = sorted(str(e["upstream_path"]) for e in r.files if str(e["upstream_path"]) in listed)
+        if covered != sorted(r.checksums.get("listed_by_upstream", [])):
             errors.append(
-                "upstream's checksum list now names bundled files (" + ", ".join(covered) + "): compare them and "
-                "rewrite checksums.statement, which says that it does not"
+                "upstream's checksum list names other bundled files (" + ", ".join(covered) + ") than "
+                "checksums.listed_by_upstream: compare them and rewrite checksums.statement"
             )
+        for entry in r.files:
+            stated = listed.get(str(entry["upstream_path"]))
+            if stated is not None and stated != entry["sha256"]:
+                errors.append(f"upstream's checksum list gives another SHA-256 for {entry['upstream_path']}")
     notice = (r.repo_root / r.asset_dir / str(r.file("licence-notice")["name"]))
     if notice.is_file():
         text = notice.read_text(encoding="utf-8")
@@ -409,7 +414,7 @@ def inline_values(r: TranslitRecord) -> Dict[str, str]:
     notes = (
         f"{r.attribution} Bundled byte for byte in {EDITIONS_TEXT}. A separate work from Akshar's "
         f"Apache-2.0 code: neither licence extends to the other. {training_sentence(r)} Upstream's lexicons, "
-        f"counts and context resources (`lex_ne.tsv`, `lex_hi.tsv`, `subword_lm.tsv`, `ctx_vocab.txt`, "
+        f"counts and context resources (`lex_ne.tsv`, `lex_hi.tsv`, `subword_lm.tsv`, `freq_ne.bin`, `ctx_vocab.txt`, "
         f"`ctx.int8.onnx`, `direct_ne.tsv`) are not bundled. SHA-256 values, the upstream revision and where each "
         f"checksum comes from are in `{RECORD_FILE}` and are checked by "
         f"`tools/provenance/translit_model.py --check` and `tools/sbom/validate_compliance.py`. See "

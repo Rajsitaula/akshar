@@ -464,7 +464,7 @@ class RepositoryTests(unittest.TestCase):
                 [p.rule for p in rules.check_recorded_file(rel, data + b"\n", record)], ["recorded-file"], rel
             )
 
-    TRANSLIT_DIR = "ime/translit/tlm-v8-compact"
+    TRANSLIT_DIR = "ime/translit/tlm-v11"
     TRANSLIT_NAMES = ("encoder.int8.onnx", "decoder.int8.onnx", "vocab.json", "config.json", "LICENSE")
 
     def test_the_transliteration_model_files_of_the_repository_are_compared_with_the_record(self):
@@ -512,7 +512,7 @@ class RepositoryTests(unittest.TestCase):
             script = str(REPO / "scripts" / "ci" / "check_private_corpus.py")
             done = subprocess.run([sys.executable, "-B", script, "--archives", str(path)], capture_output=True, text=True)
         self.assertEqual(done.returncode, 1, done.stderr)
-        group = "group transliteration-lm-v8-compact"
+        group = "group transliteration-lm-v11"
         self.assertIn(
             f"recorded-file: app.apk!assets/{self.TRANSLIT_DIR}/LICENSE: {group}: the file differs", done.stderr
         )

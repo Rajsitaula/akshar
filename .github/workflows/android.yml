@@ -401,7 +401,7 @@ jobs:
             grep -q "^package: name='org.projectakshar.keyboard.debug'" build/apk-checks/badging.txt
             grep -q "^application-label:'Akshar Debug'" build/apk-checks/badging.txt
             for NAME in encoder.int8.onnx decoder.int8.onnx vocab.json config.json LICENSE; do
-              unzip -l "$APK" "assets/ime/translit/tlm-v8-compact/$NAME" > /dev/null
+              unzip -l "$APK" "assets/ime/translit/tlm-v11/$NAME" > /dev/null
             done
             # The reference answers of the parity self-test of the developer tools (debug builds only).
             unzip -l "$APK" "assets/ime/translit-selftest/parity.v1.json" > /dev/null

@@ -104,6 +104,16 @@ class NepaliTypingLanguageModelTest {
     }
 
     @Test
+    fun spellingEvidenceGrowsWithHowOftenAWordWasReadAndIsZeroForAnUnknownOne() {
+        val typing = NepaliTypingLanguageModel(
+            PairModel(listOf("घर", UNLISTED), mapOf("घर" to -7f, UNLISTED to -14f), emptyMap()),
+        )
+        assertEquals(0.0, typing.spellingEvidence("पानी"))
+        assertTrue(typing.spellingEvidence(UNLISTED) > 0.0)
+        assertTrue(typing.spellingEvidence("घर") > typing.spellingEvidence(UNLISTED) + 5.0)
+    }
+
+    @Test
     fun withoutAModelEveryPredictionIsWhatItWas() {
         for (previous in listOf("मेरो", "के", "नेपाल", CONTEXT)) {
             assertEquals(

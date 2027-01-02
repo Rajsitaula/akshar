@@ -33,7 +33,7 @@ ProductionParity <model dir> <reference vectors.jsonl | inputs.txt> <out dir>
                  [--threads N] [--unpinned] [--label TEXT]
 ```
 
-- `<model dir>`: `app/src/neuralModel/assets/ime/translit/tlm-v8-compact` for the bundled model.
+- `<model dir>`: `app/src/neuralModel/assets/ime/translit/tlm-v11` for the bundled model.
 - `--unpinned` reads another profile's files without the pinned checksums, to time profiles that are
   not bundled. The production loader is skipped; the production runtime class is not.
 - A reference that is a plain list of Romanized words (one a line, `#` starts a comment line) gives

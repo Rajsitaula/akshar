@@ -71,7 +71,7 @@ val projectVersionNameSuffix = projectVersionName.substringAfter("-", "").let { 
 // property for it, so that no untested second build can drift from the one CI checks.
 // Decision record: docs/architecture/NEURAL_TRANSLITERATION_RUNTIME.md
 val neuralModelAssetRoot = "src/neuralModel/assets"
-val neuralModelAssetDir = "ime/translit/tlm-v8-compact"
+val neuralModelAssetDir = "ime/translit/tlm-v11"
 val neuralModelFiles = listOf("encoder.int8.onnx", "decoder.int8.onnx", "vocab.json", "config.json", "LICENSE")
 // Reference answers of the parity self-test in the developer tools: debug builds only (group
 // transliteration-parity-selftest of docs/ASSET_PROVENANCE.json). Never in a release.

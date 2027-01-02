@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Typing
+- **Better first guess for names in Romanized typing**: the bundled spelling model is now TransliterationLM `v11` by Nikit Hamal (MIT, upstream's `standard` profile, same size as before), and for words no dictionary lists the keyboard also looks at how often its own word model has read a spelling. On 1,506 development words the first suggestion is right for 70.2 % of names (was 65.9 %) and 88.7 % of other words (was 88.2 %). Measured on a desktop, not yet on a phone.
+
 ### Website
 - **205 more sentences in the Voice Lab** about daily life: numbers, money, dates, places, health, farming, offices, phones and festivals, with more of the rare Nepali letters. Sentences with the fewest recordings come first. Written with an AI tool, not yet checked by a language expert.
 - **Moderators no longer get their own entries**: their own voice recordings and other entries are left out of the checking queue and the Voice Lab list and go to another moderator, so there is nothing to skip. When only their own entries are left, the page says how many wait for somebody else.

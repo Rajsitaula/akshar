@@ -92,7 +92,7 @@ jobs:
           # Every edition carries the transliteration model and its runtime for ARM devices. The guard
           # above compares the bytes of whatever model files are inside; this makes sure they are inside.
           for NAME in encoder.int8.onnx decoder.int8.onnx vocab.json config.json LICENSE; do
-            unzip -l "$aab" "base/assets/ime/translit/tlm-v8-compact/$NAME" > /dev/null
+            unzip -l "$aab" "base/assets/ime/translit/tlm-v11/$NAME" > /dev/null
           done
           for ABI in arm64-v8a armeabi-v7a; do
             unzip -l "$aab" "base/lib/$ABI/libonnxruntime.so" > /dev/null
