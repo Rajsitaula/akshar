@@ -461,9 +461,9 @@
 	<!-- 1. Analytics Overview Grid (All 14 §11 Metrics) -->
 	<section class="stack-md" aria-labelledby="{uid}-analytics">
 		<div class="section-head">
-			<h2 id="{uid}-analytics">{t('Voice Pipeline Analytics', 'आवाज पाइपलाइन विश्लेषण')}</h2>
+			<h2 id="{uid}-analytics">{t('Voice Lab overview', 'स्वर प्रयोगशाला सारांश')}</h2>
 			<button type="button" class="btn btn-outline btn-sm" disabled={analyticsLoading} onclick={() => void loadAnalytics()}>
-				{analyticsLoading ? t('Refreshing…', 'ताजा हुँदैछ…') : t('Refresh metrics', 'तथ्याङ्क ताजा गर्नुहोस्')}
+				{analyticsLoading ? t('Refreshing...', 'ताजा हुँदैछ...') : t('Refresh stats', 'तथ्याङ्क ताजा गर्नुहोस्')}
 			</button>
 		</div>
 
@@ -549,7 +549,7 @@
 							{/if}
 						</div>
 						<div>
-							<p class="subhead">{t('Profanity / PII flags', 'अपशब्द / PII चिह्न')}</p>
+							<p class="subhead">{t('Blocked words and private info', 'रोकिएका शब्द र निजी विवरण')}</p>
 							{#if entriesOf(analytics.moderationFlags).length === 0}
 								<p class="muted">{t('None recorded', 'कुनै छैन')}</p>
 							{:else}
@@ -732,7 +732,7 @@
 	<!-- 2. Filterable Recordings Queue + Bulk Actions + Detailed Inspector -->
 	<section class="stack-md" aria-labelledby="{uid}-queue">
 		<div class="section-head">
-			<h2 id="{uid}-queue">{t('Voice Recordings Queue & Inspector', 'आवाज रेकर्डिङ लाम र निरीक्षण')}</h2>
+			<h2 id="{uid}-queue">{t('Voice recordings list', 'आवाज रेकर्डिङ सूची')}</h2>
 		</div>
 
 		{#if actionFeedback}
@@ -1215,7 +1215,7 @@
 	<!-- 3. Speaker-Disjoint Dataset Export Builder (Admin only) -->
 	{#if session.isAdmin}
 		<section class="card stack-md" aria-labelledby="{uid}-exports">
-			<h2 id="{uid}-exports">{t('Speaker-Disjoint Voice Dataset Exports', 'वक्ता-पृथक् आवाज डेटासेट निकासी')}</h2>
+			<h2 id="{uid}-exports">{t('Voice dataset exports', 'आवाज डेटासेट निकासी')}</h2>
 			<p class="muted">
 				{t(
 					'Only TRAINING_APPROVED (and optionally EVALUATION_RESERVED) recordings with valid non-withdrawn consent enter exports. Speakers stay locked to one split (train / validation / evaluation) forever.',
