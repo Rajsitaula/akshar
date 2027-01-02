@@ -1,0 +1,9 @@
+[Alpha] v0.9.0-alpha.7
+- Smart Phrase: save text with a short shortcut, tap to insert it
+- 14 new theme pairs for light and dark mode, and themes from your own photo
+- Roman typing forgives missing letters: namte gives नमस्ते
+- Better next-word suggestions
+- Voice typing repairs misheard words, offline
+- Labels for TalkBack
+- Burmese keyboard
+- Not yet tested on a physical phone by the project

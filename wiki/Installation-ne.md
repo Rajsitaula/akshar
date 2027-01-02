@@ -66,18 +66,19 @@ https://play.google.com/store/apps/details?id=org.projectakshar.keyboard *(न�
 | **कहाँ पाइन्छ** | GitHub Releases, अक्षरको F-Droid रिपोजिटरी | GitHub Releases, Google Play Closed Testing | GitHub Releases |
 
 > [!NOTE]
-> `v0.9.0-alpha.5` को भौतिक फोनमा परीक्षण परियोजनाले गर्न बाँकी नै छ। भ्वाइस टाइपिङ, न्युरल रूपान्तरण र इमोजी स्टुडियो प्रयोगात्मक नै छन्।
+> `v0.9.0-alpha.7` को भौतिक फोनमा परीक्षण परियोजनाले गर्न बाँकी नै छ। भ्वाइस टाइपिङ, न्युरल रूपान्तरण र इमोजी स्टुडियो प्रयोगात्मक नै छन्।
 
 ---
 
 ## प्रमाणित रिलिज र सिधा डाउनलोड लिंकहरू
 
 <!-- AKSHAR:GENERATED:START id="installation-releases-ne" -->
-- **न्यूनतम आवश्यकता:** Android 8.0+ (API `26`+), वर्तमान स्रोत संस्करण `0.9.0-alpha.6` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन)।
+- **न्यूनतम आवश्यकता:** Android 8.0+ (API `26`+), वर्तमान स्रोत संस्करण `0.9.0-alpha.7` (प्रारम्भिक अल्फा - अझै उत्पादन-तयार होइन)।
 - **आधिकारिक रिलिज पृष्ठ:** [GitHub Releases](https://github.com/Rajsitaula/akshar/releases) (रिलिज नोट्स: [`CHANGELOG.md`](https://github.com/Rajsitaula/akshar/blob/main/CHANGELOG.md))।
 
 | ट्याग | च्यानल | रिलिज नोट्स |
 | :--- | :--- | :--- |
+| `v0.9.0-alpha.7` | अल्फा प्रि-रिलिज | [`v0.9.0-alpha.7.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.7.md) |
 | `v0.9.0-alpha.5` | अल्फा प्रि-रिलिज | [`v0.9.0-alpha.5.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.5.md) |
 | `v0.9.0-alpha.4` | अल्फा प्रि-रिलिज | [`v0.9.0-alpha.4.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.4.md) |
 | `v0.9.0-alpha.3` | अल्फा प्रि-रिलिज | [`v0.9.0-alpha.3.md`](https://github.com/Rajsitaula/akshar/blob/main/.github/release-notes/v0.9.0-alpha.3.md) |

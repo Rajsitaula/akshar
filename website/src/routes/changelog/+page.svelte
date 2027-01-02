@@ -54,7 +54,7 @@
 	<article class="card stack-sm">
 		<div class="row-between">
 			<h2 class="release-title">
-				{CURRENT_RELEASE_TAG}: Names, Dates &amp; a New Top Bar
+				{CURRENT_RELEASE_TAG}: Smart Phrase, New Themes &amp; Better Typing
 			</h2>
 			<div class="row-wrap">
 				<span class="badge badge-forest">{pickText(prefs.locale, 'Latest pre-release', 'नयाँ पूर्व-रिलिज')}</span>
@@ -67,6 +67,23 @@
 					{pickText(prefs.locale, 'GitHub Release', 'GitHub रिलिज')}
 				</a>
 			</div>
+		</div>
+		<ul class="clean-list">
+			<li><strong>Smart Phrase</strong> (<code>versionCode 16</code>): save text you type often with a short shortcut, then tap to insert it.</li>
+			<li><strong>14 new theme pairs</strong> that follow light and dark mode, and themes from your own photo.</li>
+			<li><strong>Typing forgives missing letters:</strong> <code>namte</code> gives नमस्ते. Next-word suggestions are right more often.</li>
+			<li><strong>Voice typing uses the sentence</strong> to choose words and repair misheard ones, on the phone.</li>
+			<li><strong>TalkBack labels</strong> in English and Nepali, and a Burmese keyboard.</li>
+			<li>Checked with automated tests. The project has not tested it on a physical phone yet.</li>
+		</ul>
+	</article>
+
+	<article class="card stack-sm">
+		<div class="row-between">
+			<h2 class="release-title">
+				v0.9.0-alpha.5: Names, Dates &amp; a New Top Bar
+			</h2>
+			<span class="badge">{pickText(prefs.locale, 'Published pre-release', 'प्रकाशित पूर्व-रिलिज')}</span>
 		</div>
 		<ul class="clean-list">
 			<li><strong>Names and brands stay as you type them</strong> (<code>versionCode 14</code>): <code>eSewa</code>, <code>connectIPS</code>, <code>YouTube</code> and 73,448 mixed-case names in all.</li>
