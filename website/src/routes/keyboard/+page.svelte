@@ -102,26 +102,28 @@
 </div>
 
 <section class="kb-notes">
-	<div class="container notes-grid">
-		<div class="note-card">
-			<h2>{pickText(prefs.locale, 'Same rule engine & dictionary', 'एपकै नियम इन्जिन र शब्दकोश')}</h2>
-			<p>
-				{pickText(
-					prefs.locale,
-					'This demo runs Akshar’s compiled Kotlin rule engine and dictionary in a local Web Worker. Nothing you type is sent over the network. The Android app can also re-rank candidates with an on-device neural model.',
-					'यो परीक्षणले अक्षरको कम्पाइल गरिएको Kotlin नियम इन्जिन र शब्दकोश स्थानीय वेब वर्करमा चलाउँछ। टाइप गरिएको कुनै पाठ नेटवर्कमा जाँदैन।'
-				)}
-			</p>
-		</div>
-		<div class="note-card">
-			<h2>{pickText(prefs.locale, 'Desktop & mobile tips', 'डेस्कटप र मोबाइल टिप्स')}</h2>
-			<p>
-				{pickText(
-					prefs.locale,
-					'Hold any key for 300 ms (or right-click / Alt-click on desktop) for alternate characters and digits. Tap the Smartbar flag to cycle layouts, or hold it to open all six layouts.',
-					'वैकल्पिक अक्षर र अङ्कका लागि कुनै पनि कुञ्जी ३०० मिलिसेकेन्ड थिचिराख्नुहोस् (वा डेस्कटपमा राइट-क्लिक गर्नुहोस्)। लेआउट बदल्न स्मार्टबारको झण्डा थिच्नुहोस्।'
-				)}
-			</p>
+	<div class="container">
+		<div class="notes-group">
+			<div class="note-item">
+				<h2>{pickText(prefs.locale, 'Same rule engine & dictionary', 'एपकै नियम इन्जिन र शब्दकोश')}</h2>
+				<p>
+					{pickText(
+						prefs.locale,
+						'This demo runs Akshar’s compiled Kotlin rule engine and dictionary in a local Web Worker. Nothing you type is sent over the network. The Android app can also re-rank candidates with an on-device neural model.',
+						'यो परीक्षणले अक्षरको कम्पाइल गरिएको Kotlin नियम इन्जिन र शब्दकोश स्थानीय वेब वर्करमा चलाउँछ। टाइप गरिएको कुनै पाठ नेटवर्कमा जाँदैन।'
+					)}
+				</p>
+			</div>
+			<div class="note-item">
+				<h2>{pickText(prefs.locale, 'Desktop & mobile tips', 'डेस्कटप र मोबाइल टिप्स')}</h2>
+				<p>
+					{pickText(
+						prefs.locale,
+						'Hold any key for 300 ms (or right-click / Alt-click on desktop) for alternate characters and digits. Tap the Smartbar flag to cycle layouts, or hold it to open all six layouts.',
+						'वैकल्पिक अक्षर र अङ्कका लागि कुनै पनि कुञ्जी ३०० मिलिसेकेन्ड थिचिराख्नुहोस् (वा डेस्कटपमा राइट-क्लिक गर्नुहोस्)। लेआउट बदल्न स्मार्टबारको झण्डा थिच्नुहोस्।'
+					)}
+				</p>
+			</div>
 		</div>
 	</div>
 </section>
@@ -173,28 +175,35 @@
 		padding: clamp(2rem, 4vw, 3rem) 0 clamp(2.5rem, 5vw, 3.5rem);
 	}
 
-	.notes-grid {
+	.notes-group {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-		gap: 1.25rem;
+		gap: 3px;
+		border-radius: var(--radius-2xl);
+		overflow: hidden;
 	}
 
-	.note-card {
-		padding: 1.25rem 1.35rem;
-		border-radius: var(--radius-xl);
+	.note-item {
+		padding: 1.35rem 1.5rem;
 		background: var(--surface-container-low);
-		border: 1px solid var(--outline-hairline);
+		border: 1px solid transparent;
 	}
 
-	.note-card h2 {
+	.note-item h2 {
 		font-size: 1.06rem;
 		font-weight: 700;
 		margin-bottom: 0.4rem;
 	}
 
-	.note-card p {
+	.note-item p {
 		margin: 0;
 		font-size: 0.92rem;
 		line-height: 1.62;
+	}
+
+	@media (prefers-contrast: more) {
+		.note-item {
+			border-color: var(--border-control);
+		}
 	}
 </style>

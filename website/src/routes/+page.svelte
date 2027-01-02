@@ -394,7 +394,7 @@
 				<div class="roman-actions">
 					<button
 						type="button"
-						class="btn btn-primary btn-sm"
+						class="btn btn-tonal-primary btn-sm"
 						onclick={() => playRomanExample(activeExample.latin)}
 					>
 						{s.sections.romanPlay}
@@ -492,7 +492,7 @@
 				<h2>{s.sections.downloadTitle}</h2>
 				<p>{s.sections.downloadBody}</p>
 			</div>
-			<a href="/download" class="btn btn-primary">{s.sections.downloadCta}</a>
+			<a href="/download" class="btn btn-tonal-primary">{s.sections.downloadCta}</a>
 		</div>
 
 		<div class="editions-grid">
@@ -619,11 +619,11 @@
 		align-items: center;
 		justify-content: center;
 		gap: 0.65rem;
-		padding: 0.56rem 1.05rem;
+		padding: 0.62rem 1.1rem;
 		margin-bottom: clamp(1.25rem, 2.6vw, 2rem);
-		border-radius: var(--radius-xl);
+		border-radius: var(--radius-2xl);
 		background: var(--surface-container-low);
-		border: 1px solid var(--outline-hairline);
+		border: 1px solid transparent;
 	}
 
 	.flag-tip-badge {
@@ -631,9 +631,9 @@
 		align-items: center;
 		justify-content: center;
 		padding: 0.24rem 0.52rem;
-		border-radius: var(--radius-xs);
+		border-radius: var(--radius-sm);
 		background: var(--surface-container-lowest);
-		border: 1px solid var(--outline-hairline);
+		border: 1px solid transparent;
 		color: var(--ink-primary);
 		flex-shrink: 0;
 	}
@@ -654,7 +654,7 @@
 		.flag-tip-bar {
 			align-items: flex-start;
 			justify-content: flex-start;
-			padding: 0.58rem 0.8rem;
+			padding: 0.62rem 0.85rem;
 		}
 		.flag-tip-badge {
 			margin-top: 0.1rem;
@@ -668,8 +668,6 @@
 
 	.home-section.alt {
 		background: var(--surface-container-low);
-		border-top: 1px solid var(--outline-hairline);
-		border-bottom: 1px solid var(--outline-hairline);
 	}
 
 	.section-head {
@@ -695,7 +693,7 @@
 		flex-wrap: wrap;
 	}
 
-	/* Original Akshar Themes Strip — M3E tonal tiles with expressive shape morphing */
+	/* Original Akshar Themes Strip: M3E tonal tiles with expressive shape morphing */
 	.themes-band {
 		padding-top: clamp(1.5rem, 3vw, 2.4rem);
 		padding-bottom: clamp(2.25rem, 4.2vw, 3.25rem);
@@ -738,9 +736,9 @@
 		flex-direction: column;
 		align-items: stretch;
 		gap: 0.48rem;
-		padding: 0.48rem;
-		border-radius: var(--radius-lg);
-		border: 1px solid var(--outline-hairline);
+		padding: 0.5rem;
+		border-radius: var(--radius-xl);
+		border: 1px solid transparent;
 		background: var(--surface-container-low);
 		color: var(--ink-primary);
 		cursor: pointer;
@@ -749,8 +747,7 @@
 		transition:
 			border-radius var(--motion-spatial-fast),
 			background-color var(--motion-effects-fast),
-			box-shadow var(--motion-effects-fast),
-			transform var(--motion-effects-fast);
+			box-shadow var(--motion-effects-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
@@ -760,12 +757,11 @@
 	}
 
 	.theme-tile:active {
-		transform: scale(0.97);
+		border-radius: var(--shape-morph-active);
 	}
 
 	.theme-tile.active {
 		border-radius: var(--radius-2xl);
-		border-color: transparent;
 		background: var(--primary-container);
 		box-shadow: inset 0 0 0 2px var(--accent-primary);
 	}
@@ -773,7 +769,7 @@
 	.theme-preview {
 		width: 100%;
 		aspect-ratio: 16 / 10;
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-md);
 		padding: 0.35rem;
 		display: flex;
 		flex-direction: column;
@@ -785,7 +781,7 @@
 	}
 
 	.theme-tile.active .theme-preview {
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-lg);
 	}
 
 	.tp-row {
@@ -900,11 +896,10 @@
 	}
 
 	.equation-box {
-		padding: 1.45rem 1.6rem;
-		border-radius: var(--radius-xl);
-		border: 1px solid var(--outline-hairline);
-		background: var(--surface-container-lowest);
-		box-shadow: var(--shadow-tonal);
+		padding: 1.5rem 1.65rem;
+		border-radius: var(--radius-2xl);
+		border: 1px solid transparent;
+		background: var(--surface-container-low);
 		display: flex;
 		flex-direction: column;
 		gap: 0.38rem;
@@ -946,17 +941,15 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.3rem;
-		padding: 1.15rem 1.25rem;
-		border-radius: var(--radius-xl);
-		border: 1px solid var(--outline-hairline);
+		padding: 1.25rem 1.35rem;
+		border-radius: var(--radius-2xl);
+		border: 1px solid transparent;
 		background: var(--surface-container-lowest);
-		box-shadow: var(--shadow-tonal);
 		color: var(--ink-primary);
 		text-decoration: none;
 		transition:
 			background-color var(--motion-effects-fast),
-			border-radius var(--motion-spatial-fast),
-			transform var(--motion-effects-fast);
+			border-radius var(--motion-spatial-fast);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
@@ -967,8 +960,7 @@
 	}
 
 	.open-tile:active {
-		transform: scale(0.98);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-lg);
 	}
 
 	.open-tile strong {
@@ -987,17 +979,23 @@
 	.editions-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-		gap: 1rem;
+		gap: 3px;
+		border-radius: var(--radius-2xl);
+		overflow: hidden;
 	}
 
 	.edition-item {
-		padding: 1.2rem 1.3rem;
-		border-radius: var(--radius-xl);
+		padding: 1.3rem 1.4rem;
 		background: var(--surface-container-low);
 		border: 1px solid transparent;
 	}
 
 	@media (prefers-contrast: more) {
+		.flag-tip-bar,
+		.flag-tip-badge,
+		.theme-tile,
+		.equation-box,
+		.open-tile,
 		.edition-item {
 			border-color: var(--border-control);
 		}

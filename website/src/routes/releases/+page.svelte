@@ -56,7 +56,7 @@
 				`हालको संस्करण: ${CURRENT_RELEASE_TAG}। हरेक एन्ड्रोइड संस्करण पारदर्शी हस्ताक्षर विवरण, CycloneDX SBOM र SHA-256 चेकसमसहित प्रकाशित हुन्छ।`
 			)}
 		</p>
-		<div class="row-wrap header-actions">
+		<div class="row-wrap page-header-actions">
 			<a href="/download" class="btn btn-primary">
 				{pickText(prefs.locale, 'Open Download page', 'डाउनलोड पृष्ठ खोल्नुहोस्')}
 			</a>
@@ -64,7 +64,7 @@
 				href={releasePageUrl(data.siteConfig.githubRepoUrl)}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn btn-outline"
+				class="btn btn-tonal"
 			>
 				{pickText(prefs.locale, 'GitHub Release notes', 'GitHub रिलिज विवरण')}
 			</a>
@@ -75,22 +75,22 @@
 	</div>
 </section>
 
-<div class="container stack-xl releases-body">
+<div class="container stack-xl page-body">
 	<section class="stack-md" aria-labelledby="channels-heading">
-		<h2 id="channels-heading">
+		<h2 id="channels-heading" class="section-heading">
 			{pickText(prefs.locale, 'Release channels', 'रिलिज च्यानलहरू')}
 		</h2>
-		<div class="grid-3">
+		<div class="stat-strip">
 			{#each RELEASE_CHANNELS as channel (channel.id)}
-				<article class="card stack-sm">
+				<article class="stat-cell channel-cell">
 					<div class="row-between">
-						<h3 style="margin: 0;">{pickText(prefs.locale, channel.labelEn, channel.labelNe)}</h3>
+						<h3 class="section-heading">{pickText(prefs.locale, channel.labelEn, channel.labelNe)}</h3>
 						<span class={`badge ${channel.active ? 'badge-amber' : ''}`}>
 							{pickText(prefs.locale, channel.statusEn, channel.statusNe)}
 						</span>
 					</div>
 					<code class="tag-pattern">{channel.tagPattern}</code>
-					<p class="card-copy">{pickText(prefs.locale, channel.summaryEn, channel.summaryNe)}</p>
+					<p class="muted-copy">{pickText(prefs.locale, channel.summaryEn, channel.summaryNe)}</p>
 				</article>
 			{/each}
 		</div>
@@ -98,7 +98,7 @@
 
 	<section class="stack-md" aria-labelledby="artifacts-heading">
 		<div class="row-between">
-			<h2 id="artifacts-heading">
+			<h2 id="artifacts-heading" class="section-heading">
 				{pickText(prefs.locale, `Artifacts for ${CURRENT_RELEASE_TAG}`, `${CURRENT_RELEASE_TAG} का APK संस्करणहरू`)}
 			</h2>
 			<a
@@ -140,7 +140,7 @@
 								<a
 									href={releaseDownloadUrl(data.siteConfig.githubRepoUrl, artifact.filename)}
 									rel="noopener noreferrer"
-									class="btn btn-outline btn-sm"
+									class="btn btn-tonal btn-sm"
 								>
 									{pickText(prefs.locale, 'Download APK', 'APK डाउनलोड')}
 								</a>
@@ -154,8 +154,8 @@
 
 	<section class="grid-2" aria-label={pickText(prefs.locale, 'Distribution channels', 'वितरण माध्यमहरू')}>
 		<article class="card stack-sm">
-			<h2>{pickText(prefs.locale, 'Google Play Closed Testing', 'गुगल प्ले क्लोज्ड टेस्टिङ')}</h2>
-			<p class="card-copy">
+			<h2 class="section-heading">{pickText(prefs.locale, 'Google Play Closed Testing', 'गुगल प्ले क्लोज्ड टेस्टिङ')}</h2>
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					`Active under package ID ${PLAY_CLOSED_TESTING.packageId}. Register once to join testing and receive Play Store updates.`,
@@ -163,15 +163,15 @@
 				)}
 			</p>
 			<div class="row-wrap">
-				<a href="/download#google-play-testing" class="btn btn-outline btn-sm">
+				<a href="/download#google-play-testing" class="btn btn-tonal btn-sm">
 					{pickText(prefs.locale, 'Setup instructions', 'सहभागी हुने विधि')}
 				</a>
 			</div>
 		</article>
 
 		<article class="card stack-sm">
-			<h2>{pickText(prefs.locale, 'Akshar F-Droid repository', 'अक्षर F-Droid रिपोजिटरी')}</h2>
-			<p class="card-copy">
+			<h2 class="section-heading">{pickText(prefs.locale, 'Akshar F-Droid repository', 'अक्षर F-Droid रिपोजिटरी')}</h2>
+			<p class="muted-copy">
 				{pickText(
 					prefs.locale,
 					`Self-hosted repository carrying the Strict Offline Edition (${FDROID_DISTRIBUTION.packageId}) signed with the same key as GitHub APKs.`,
@@ -180,7 +180,7 @@
 			</p>
 			<div class="sha-box">{FDROID_DISTRIBUTION.repoUrl}</div>
 			<div class="row-wrap">
-				<a href="/download#fdroid" class="btn btn-outline btn-sm">
+				<a href="/download#fdroid" class="btn btn-tonal btn-sm">
 					{pickText(prefs.locale, 'QR code and fingerprint', 'QR कोड र फिंगरप्रिन्ट')}
 				</a>
 			</div>
@@ -189,16 +189,16 @@
 
 	<section class="card stack-sm" aria-labelledby="verify-heading">
 		<div class="row-between">
-			<h2 id="verify-heading" style="margin: 0;">
+			<h2 id="verify-heading" class="section-heading">
 				{pickText(prefs.locale, 'Verify SHA-256 checksums', 'SHA-256 चेकसम रुजु गर्नुहोस्')}
 			</h2>
-			<button type="button" class="btn btn-outline btn-sm copy-btn" onclick={copyCommands}>
+			<button type="button" class="btn btn-tonal btn-sm copy-btn" onclick={copyCommands}>
 				{copiedCmd
 					? pickText(prefs.locale, 'Copied', 'कपी भयो')
 					: pickText(prefs.locale, 'Copy commands', 'कमान्ड कपी गर्नुहोस्')}
 			</button>
 		</div>
-		<p class="card-copy">
+		<p class="muted-copy">
 			{pickText(
 				prefs.locale,
 				'Check downloaded APKs against SHA256SUMS.txt on Linux, macOS, or Termux before installing.',
@@ -210,26 +210,12 @@
 </div>
 
 <style>
-	.releases-body {
-		padding-bottom: 4rem;
+	.section-heading {
+		margin: 0;
 	}
 
-	.stack-xl {
-		display: flex;
-		flex-direction: column;
-		gap: 2.75rem;
-	}
-
-	.header-actions {
-		margin-top: 1.25rem;
-	}
-
-	.row-between {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem 1rem;
+	.channel-cell {
+		gap: 0.55rem;
 	}
 
 	.tag-pattern {
@@ -237,23 +223,10 @@
 		font-size: 0.8rem;
 	}
 
-	.card-copy {
-		margin: 0;
-		font-size: 0.94rem;
-		color: var(--ink-secondary);
-	}
-
 	.cell-sub {
 		margin-top: 0.25rem;
 		font-size: 0.84rem;
 		color: var(--ink-muted);
-	}
-
-	.text-action {
-		font-weight: 600;
-		font-size: 0.92rem;
-		text-decoration: underline;
-		text-underline-offset: 0.2em;
 	}
 
 	.copy-btn {

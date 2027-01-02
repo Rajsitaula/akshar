@@ -16,23 +16,23 @@
 </script>
 
 <div class="stack-md">
-	<div class="row-wrap" style="justify-content: space-between; align-items: flex-end;">
+	<div class="row-between">
 		<div class="stack-xs">
-			<span class="badge badge-crimson" style="align-self: flex-start;">
+			<span class="badge badge-crimson self-start">
 				{pickText(
 					prefs.locale,
 					'5 Nepali Layouts + English US',
 					'५ नेपाली लेआउट + अङ्ग्रेजी US'
 				)}
 			</span>
-			<h2 style="margin: 0;">
+			<h2 class="comp-title">
 				{pickText(
 					prefs.locale,
 					'Compare Akshar Keyboard Layouts',
 					'अक्षर किबोर्ड लेआउटहरूको तुलना'
 				)}
 			</h2>
-			<p style="margin: 0; max-width: 74ch;">
+			<p class="muted-copy comp-lead">
 				{pickText(
 					prefs.locale,
 					'Choose the key arrangement that matches your muscle memory - from Traditional Bakaman and Preeti half-shift to smart Romanized transliteration, Direct Unicode Phonetic, and Varnamala Alphabet.',
@@ -43,10 +43,10 @@
 
 		{#if showTryLinks}
 			<div class="row-wrap">
-				<a href="/playground" class="btn btn-sm btn-secondary">
+				<a href="/playground" class="btn btn-sm btn-tonal">
 					{pickText(prefs.locale, 'Try Romanized', 'रोमनाइज्ड परीक्षण')}
 				</a>
-				<a href="/playground?tab=phonetic" class="btn btn-sm btn-primary">
+				<a href="/playground?tab=phonetic" class="btn btn-sm btn-tonal-primary">
 					{pickText(prefs.locale, 'Try Unicode Phonetic', 'युनिकोड ध्वन्यात्मक परीक्षण')}
 				</a>
 			</div>
@@ -90,7 +90,7 @@
 								<span class="deva layout-alt-name">
 									{pickText(prefs.locale, layout.nameNe, layout.nameEn)}
 								</span>
-								<div class="row-wrap" style="gap: 0.35rem; margin-top: 0.2rem;">
+								<div class="row-wrap layout-tags">
 									<code class="layout-id">{layout.id}</code>
 									<span class={`badge ${layout.highlight ? 'badge-crimson' : ''}`}>
 										{pickText(prefs.locale, layout.tagEn, layout.tagNe)}
@@ -109,8 +109,7 @@
 						</td>
 						<td>
 							<span
-								class={`badge ${layout.outputUnicodeDevanagari ? 'badge-forest' : ''}`}
-								style="white-space: normal;"
+								class={`badge output-badge ${layout.outputUnicodeDevanagari ? 'badge-forest' : ''}`}
 							>
 								{pickText(prefs.locale, layout.outputLabelEn, layout.outputLabelNe)}
 							</span>
@@ -123,44 +122,65 @@
 </div>
 
 <style>
-	.stack-xs {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
+	.self-start {
+		align-self: flex-start;
+	}
+
+	.comp-title {
+		margin: 0;
+	}
+
+	.comp-lead {
+		max-width: 70ch;
 	}
 
 	.layout-name-cell {
 		display: flex;
 		flex-direction: column;
-		gap: 0.12rem;
+		gap: 0.14rem;
 		min-width: 195px;
 	}
 
 	.layout-alt-name {
 		font-size: 0.84rem;
-		color: var(--text-muted);
+		color: var(--ink-muted);
 		line-height: 1.35;
+	}
+
+	.layout-tags {
+		gap: 0.35rem;
+		margin-top: 0.2rem;
 	}
 
 	.layout-id {
 		font-size: 0.74rem;
-		padding: 0.06rem 0.32rem;
+		padding: 0.06rem 0.36rem;
 	}
 
 	.sample-keys {
 		display: inline-block;
-		padding: 0.25rem 0.55rem;
-		border-radius: 7px;
-		background: var(--bg-subtle);
-		border: 1px solid var(--border);
+		padding: 0.26rem 0.62rem;
+		border-radius: var(--radius-sm);
+		background: var(--surface-container-lowest);
+		border: 1px solid transparent;
 		font-size: 0.96rem;
 		font-weight: 700;
 		line-height: 1.4;
-		color: var(--text);
+		color: var(--ink-primary);
 		white-space: nowrap;
 	}
 
+	.output-badge {
+		white-space: normal;
+	}
+
 	.layout-highlight-row td {
-		background: var(--accent-soft);
+		background: var(--surface-tint);
+	}
+
+	@media (prefers-contrast: more) {
+		.sample-keys {
+			border-color: var(--border-control);
+		}
 	}
 </style>
