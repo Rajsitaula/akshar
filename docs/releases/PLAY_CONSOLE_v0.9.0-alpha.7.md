@@ -4,14 +4,14 @@ For the project owner, who uploads the bundle by hand. Nothing in this repositor
 
 ## 1. What changes on Google Play with this release
 
-| | Previous Play upload (`v0.9.0-alpha.6`, versionCode 15) | This upload (`v0.9.0-alpha.7`, versionCode 16) |
+| | Previous Play upload (`v0.9.0-alpha.5`, versionCode 14) | This upload (`v0.9.0-alpha.7`, versionCode 16) |
 | :--- | :--- | :--- |
 | Edition | **Offline Complete** (Gradle flavor `voice`) | **Offline Complete** (Gradle flavor `voice`) |
 | Application ID | `org.projectakshar.keyboard` | `org.projectakshar.keyboard` (in-place update) |
 | `INTERNET` permission | absent | absent (CI-verified) |
 | `RECORD_AUDIO` permission | declared | declared (unchanged) |
 | Target / Min / Compile SDK | `36` / `26` / `37.1` | `36` / `26` / `37.1` (unchanged) |
-| Key changes | Material 3 Expressive day and night themes, theme from your own photo, offline sentence context for typing and voice, misheard-word repair | Smart Phrase, faster suggestions, TalkBack labels, Burmese keyboard |
+| Key changes | Names and brands kept as typed, more Nepali words, date suggestions, new top bar, emoji key on the bottom row | Smart Phrase, Material 3 Expressive day and night themes, theme from your own photo, offline sentence context for typing and voice, misheard-word repair, faster suggestions, TalkBack labels, Burmese keyboard |
 
 ## 2. Build the signed AAB (GitHub Actions -> `Prepare signed Google Play bundle`)
 
