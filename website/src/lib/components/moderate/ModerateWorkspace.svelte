@@ -9,6 +9,7 @@
 	import { getModerationQueue, type SubmissionStatus } from '$lib/client/api';
 	import {
 		describeError,
+		formatNumber,
 		say,
 		type Decision,
 		type ModerationDetail,
@@ -49,6 +50,7 @@
 		moreOpen?: boolean;
 		feedbackText?: string;
 		errorMessage?: string;
+		ownWaiting?: number;
 	}
 
 	interface Props {
@@ -61,7 +63,12 @@
 	const prefs = usePreferences();
 	const t = (en: string, ne: string) => pickText(prefs.locale, en, ne);
 
-	const list = new PagedList<QueueItem>((cursor) => getModerationQueue({ cursor }));
+	let ownWaitingCount = $state(0);
+	const list = new PagedList<QueueItem>(async (cursor) => {
+		const page = await getModerationQueue({ cursor });
+		ownWaitingCount = page.ownWaiting ?? 0;
+		return page;
+	});
 
 	const initialFixture = untrack(() => fixture);
 	let activeSection = $state<ModerateSectionId>('check');
@@ -95,6 +102,7 @@
 	let checkHeadingEl = $state<HTMLHeadingElement | null>(null);
 
 	const isFixture = $derived(Boolean(fixture));
+	const ownWaiting = $derived(fixture?.ownWaiting ?? ownWaitingCount);
 	const effectiveCount = $derived(fixture?.decidedCount ?? decidedCount);
 	const roundComplete = $derived(letterRound(effectiveCount).complete);
 
@@ -364,6 +372,14 @@
 						'सामुदायिक प्रविष्टि जाँच्न मद्दत गर्नुभएकोमा धन्यवाद।'
 					)}
 				</p>
+				{#if ownWaiting > 0}
+					<p>
+						{t(
+							`Your own entries (${ownWaiting}) go to another moderator.`,
+							`तपाईंका आफ्नै प्रविष्टि (${formatNumber(ownWaiting, 'ne')}) अर्को मोडरेटरले जाँच्नुहुन्छ।`
+						)}
+					</p>
+				{/if}
 				<div class="row-wrap">
 					<button
 						type="button"

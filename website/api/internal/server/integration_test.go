@@ -383,7 +383,19 @@ func TestSubmissionReviewModerationAndPoints(t *testing.T) {
 		t.Error("the database let a moderator decide their own entry")
 	}
 
-	moderator.want(moderator.get("/api/v1/mod/queue"), 200)
+	// The queue gives a moderator's own entry to the others and only says that it waits.
+	for _, query := range []string{"", "?status=pending", "?mode=transliteration"} {
+		if mine := moderator.want(moderator.get("/api/v1/mod/queue"+query), 200); strings.Contains(string(mine.raw), ownID) {
+			t.Errorf("queue%s offers the moderator their own entry", query)
+		} else if mine.num("ownWaiting") != 1 {
+			t.Errorf("queue%s: own entries waiting: %s", query, mine.raw)
+		}
+	}
+	if others := second.want(second.get("/api/v1/mod/queue"), 200); !strings.Contains(string(others.raw), ownID) {
+		t.Error("the other moderator does not get the entry")
+	} else if others.num("ownWaiting") != 0 {
+		t.Errorf("the other moderator has no own entries: %s", others.raw)
+	}
 	moderator.want(moderator.get("/api/v1/mod/submissions/"+id), 200)
 
 	// Withdrawal takes back the points.

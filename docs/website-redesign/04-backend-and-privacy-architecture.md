@@ -334,7 +334,7 @@ Per-IP limits are in memory (one instance, bounded to 10,000 keys). Daily and e-
 | `PUT /voice/recordings/{id}/audio` | U (owner) | 3 MiB | `audio/wav`, once, within 15 min |
 | `GET /me/recordings`, `GET /me/recordings/{id}/audio` | U | | works with collection off |
 | `DELETE /me/recordings/{id}`, `POST /me/voice/withdrawals` | U | 2 KiB | works with collection off |
-| `GET /mod/queue`, `GET /mod/submissions/{id}` | M | | includes history |
+| `GET /mod/queue`, `GET /mod/submissions/{id}` | M | | the queue leaves out the moderator's own entries and counts them in `ownWaiting`; a submission includes its history |
 | `POST /mod/submissions/{id}/decision` | M | 8 KiB | |
 | `GET /mod/recordings/{id}/audio` | M | | each listen is audited |
 | `POST /admin/tasks`, `POST /admin/tasks/{id}/publish\|retire` | Ad | 64 KiB | |

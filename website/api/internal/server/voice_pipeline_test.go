@@ -322,6 +322,14 @@ func TestZAdministration(t *testing.T) {
 
 	own := give(mod, "read_aloud", "", false, nil, speech(16000, 4, 201))
 	is(t, "own", set(mod, own, "REJECTED", nil).code(), "self_moderation")
+	// A moderator is never handed their own recording; another moderator is, and a search finds it.
+	offers := func(b *browser, path string) bool { return strings.Contains(string(b.want(b.get(v1+path), 200).raw), own) }
+	is(t, "own in voice list", offers(mod, "/admin/voice/recordings"), false)
+	is(t, "own in search", offers(mod, "/admin/voice/recordings?q="+own), true)
+	is(t, "own in queue", offers(mod, "/mod/queue?mode=voice_prompt"), false)
+	is(t, "own waiting", mod.want(mod.get(v1+"/mod/queue"), 200).num("ownWaiting"), 1)
+	is(t, "voice list of another moderator", offers(admin, "/admin/voice/recordings"), true)
+	is(t, "queue of another moderator", offers(admin, "/mod/queue?mode=voice_prompt"), true)
 	is(t, "own transcript", mod.call("PATCH", v1+"/admin/voice/recordings/"+own+"/transcript", map[string]any{"transcript": "x"}).status, 403)
 	b := mod.want(mod.post(v1+"/admin/voice/recordings/bulk", map[string]any{"recordingIds": []string{id, own, zeroID, "junk"}, "action": "quarantine"}), 200)
 	is(t, "bulk", fmt.Sprint(b.num("updated"), len(b.list("failed"))), "1 3")

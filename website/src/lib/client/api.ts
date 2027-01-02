@@ -1329,8 +1329,9 @@ export const adminTranslitExportDownloadUrl = (
 
 // Moderation and administration.
 
+/** The moderator's own entries are never in `items`; `ownWaiting` counts those that wait for others. */
 export const getModerationQueue = (query?: Query) =>
-	call<Page<Record<string, unknown>>>('/mod/queue', { query });
+	call<Page<Record<string, unknown>> & { ownWaiting?: number }>('/mod/queue', { query });
 export const getModerationItem = (submissionId: string) =>
 	call<Record<string, unknown>>(`/mod/submissions/${id(submissionId)}`);
 export const decideSubmission = (

@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Website
+- **Moderators no longer get their own entries**: their own voice recordings and other entries are left out of the checking queue and the Voice Lab list and go to another moderator, so there is nothing to skip. When only their own entries are left, the page says how many wait for somebody else.
 - **One look for the whole site**: every page uses the same Material 3 Expressive surfaces, shapes, buttons and lists as the Playground and Voice Lab, in light and dark, with fewer boxes and one main button per page. Facts, legal and privacy wording are unchanged.
 - **Error pages** say in plain words whether a page is missing or could not be loaded.
 - **Simple Moderate page**: one entry at a time with Good, Not good and Skip, one-tap reasons, and the Akshar key and letters from the Playground. A recording must be played before it can be marked good, and reports and appeals show before the buttons. The list, filters and all tools are under "More".
